@@ -1,4 +1,4 @@
-import { parseAgentEvent, type AgentEvent } from "@parks-and-recs/core";
+import { parseAgentEvent, type AgentEvent, type TeamMember } from "@parks-and-recs/core";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { EventBus } from "../bus/event-bus.ts";
@@ -26,6 +26,8 @@ export interface OfficeAppDeps {
   readonly projection: OfficeProjection;
   readonly bus: EventBus<OfficeMessage>;
   readonly writeLog: (line: RequestLogLine) => void;
+  /** Who is on the team, in roster order, for the office window. */
+  readonly team: readonly TeamMember[];
   /** How long a new window has to send the key. Tests shorten it. */
   readonly liveAuthTimeoutMs?: number;
 }
@@ -90,6 +92,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
       handleLiveWindow(socket as LiveSocket, {
         token: deps.token,
         projection: deps.projection,
+        team: deps.team,
         bus: deps.bus,
         authTimeoutMs: deps.liveAuthTimeoutMs ?? LIVE_AUTH_TIMEOUT_MS,
       });

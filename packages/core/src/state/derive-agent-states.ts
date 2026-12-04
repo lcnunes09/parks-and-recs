@@ -11,14 +11,18 @@ export interface AgentDisplayState {
   readonly project?: string;
   /** Only set while calling_tool. */
   readonly tool?: string;
+  /** When the shown state started, in milliseconds since the epoch. Absent when the agent has no sessions. */
+  readonly since?: number;
+  /** The agent's own one-line status, when its latest notes in this state carried one. */
+  readonly statusLine?: string;
 }
 
 /** Falls back to idle when a session has been quiet for longer than its state allows. */
 export function withQuietPeriod(session: SessionState, nowMs: number): SessionState {
   const limit = QUIET_PERIODS_MS[session.state];
   if (limit === undefined || nowMs - session.lastEventAt < limit) return session;
-  const { tool: _tool, ...rest } = session;
-  return { ...rest, state: "idle" };
+  const { tool: _tool, statusLine: _statusLine, ...rest } = session;
+  return { ...rest, state: "idle", stateSince: session.lastEventAt + limit };
 }
 
 const rank = (state: WorkState): number => WORK_STATE_PRIORITY.indexOf(state);
@@ -37,7 +41,9 @@ function displayFor(agent: RosterAgent, sessions: readonly SessionState[]): Agen
     agentId: agent.id,
     state: winner.state,
     project: winner.project,
+    since: winner.stateSince,
     ...(winner.tool !== undefined ? { tool: winner.tool } : {}),
+    ...(winner.statusLine !== undefined ? { statusLine: winner.statusLine } : {}),
   };
 }
 

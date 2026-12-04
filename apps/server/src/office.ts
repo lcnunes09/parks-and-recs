@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import type { Clock, Roster } from "@parks-and-recs/core";
+import { teamFrom, type Clock, type Roster } from "@parks-and-recs/core";
 import { InProcessEventBus } from "./bus/in-process-event-bus.ts";
 import type { OfficeMessage } from "./bus/office-messages.ts";
 import { ensureToken, type OfficeConfig } from "./config.ts";
@@ -46,6 +46,7 @@ export async function startOffice({ config, clock, roster, writeLog }: OfficeDep
     projection,
     bus,
     writeLog,
+    team: teamFrom(roster.agents()),
   });
   await app.listen({ host: LOOPBACK, port: config.port });
 

@@ -25,6 +25,7 @@ const roster: Roster = {
   ],
 };
 const clock: Clock = { now: () => new Date("2026-12-04T09:10:00-07:00") };
+const at = (time: string): number => Date.parse(`2026-12-04T${time}-07:00`);
 
 describe("replay", () => {
   it("produces identical states when the same events are replayed twice with the same clock", () => {
@@ -33,9 +34,21 @@ describe("replay", () => {
 
   it("matches the expected office at 09:10", () => {
     expect(deriveAgentStates(events, clock, roster)).toEqual([
-      { agentId: "builder", state: "blocked", project: "parks-and-recs" },
-      { agentId: "reviewer", state: "calling_tool", project: "mobile-app", tool: "Read" },
-      { agentId: "inbox-manager", state: "clocked_out", project: "inbox" },
+      {
+        agentId: "builder",
+        state: "blocked",
+        project: "parks-and-recs",
+        since: at("09:04:00"),
+        statusLine: "Wants to push a branch",
+      },
+      {
+        agentId: "reviewer",
+        state: "calling_tool",
+        project: "mobile-app",
+        tool: "Read",
+        since: at("09:07:00"),
+      },
+      { agentId: "inbox-manager", state: "clocked_out", project: "inbox", since: at("09:06:30") },
     ]);
   });
 

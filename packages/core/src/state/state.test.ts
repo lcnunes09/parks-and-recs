@@ -101,6 +101,7 @@ describe("event-driven transitions", () => {
       state: "calling_tool",
       project: "parks-and-recs",
       tool: "Bash",
+      since: T0 + SECOND,
     });
   });
 
@@ -113,6 +114,7 @@ describe("event-driven transitions", () => {
       agentId: "builder",
       state: "thinking",
       project: "parks-and-recs",
+      since: T0 + SECOND,
     });
   });
 
@@ -182,6 +184,7 @@ describe("one displayed state per agent", () => {
       agentId: "builder",
       state: "blocked",
       project: "parks-and-recs",
+      since: T0,
     });
   });
 
@@ -271,5 +274,65 @@ describe("agentStatesFrom", () => {
     expect(agentStatesFrom(engine, fixedClock(now), roster)).toEqual(
       deriveAgentStates(events, fixedClock(now), roster),
     );
+  });
+});
+
+// ---------- since when, and the agent's own status line ----------
+
+describe("since when", () => {
+  it("is the time the current state started, not the latest note", () => {
+    const events = [
+      event("prompt_received"),
+      event("tool_started", { tool: "Bash", at: T0 + SECOND }),
+      event("tool_started", { tool: "Edit", at: T0 + 5 * SECOND }),
+    ];
+    expect(stateOf("builder", events, T0 + 6 * SECOND).since).toBe(T0 + SECOND);
+  });
+
+  it("starts again when the state changes", () => {
+    const events = [event("prompt_received"), event("tool_started", { tool: "Bash", at: T0 + SECOND })];
+    expect(stateOf("builder", events, T0 + SECOND).since).toBe(T0 + SECOND);
+  });
+
+  it("is the moment the quiet period ran out when an agent goes idle by itself", () => {
+    const events = [event("prompt_received")];
+    const shown = stateOf("builder", events, T0 + 20 * MINUTE);
+    expect(shown.state).toBe("idle");
+    expect(shown.since).toBe(T0 + 5 * MINUTE);
+  });
+
+  it("is the same after replaying the same history", () => {
+    const events = [event("prompt_received"), event("needs_attention", { at: T0 + MINUTE })];
+    const first = stateOf("builder", events, T0 + 2 * MINUTE);
+    const again = stateOf("builder", events, T0 + 2 * MINUTE);
+    expect(again).toEqual(first);
+  });
+});
+
+describe("status line", () => {
+  it("shows the agent's own status line while the state lasts", () => {
+    const events = [event("tool_started", { tool: "Edit", label: "Reviewing the server change" })];
+    expect(stateOf("builder", events).statusLine).toBe("Reviewing the server change");
+  });
+
+  it("keeps the line when a later note in the same state has none", () => {
+    const events = [
+      event("tool_started", { tool: "Edit", label: "Reviewing the server change" }),
+      event("tool_started", { tool: "Read", at: T0 + SECOND }),
+    ];
+    expect(stateOf("builder", events, T0 + SECOND).statusLine).toBe("Reviewing the server change");
+  });
+
+  it("drops the line when the state changes", () => {
+    const events = [
+      event("tool_started", { tool: "Edit", label: "Reviewing the server change" }),
+      event("session_finished", { at: T0 + SECOND }),
+    ];
+    expect(stateOf("builder", events, T0 + SECOND).statusLine).toBeUndefined();
+  });
+
+  it("drops the line when the agent goes quiet", () => {
+    const events = [event("prompt_received", { label: "Planning the release" })];
+    expect(stateOf("builder", events, T0 + 20 * MINUTE).statusLine).toBeUndefined();
   });
 });
