@@ -19,11 +19,14 @@ context: |
 
 rules:
   proposal:
+    - Write in product language, like a product brief; no code, field names, libraries or file paths.
     - State what is out of scope.
     - Name the sign-off points the owner must approve, if any.
   specs:
+    - Write in product language - what the owner sees and does in the office - never code, field names, libraries or file paths.
     - Every requirement has at least one WHEN/THEN scenario that can become a test.
   design:
+    - This is the only technical part - put schemas, field names, libraries and code structure here.
     - Explain trade-offs in plain language and how the design follows SOLID.
     - Include a short security section.
   tasks:
