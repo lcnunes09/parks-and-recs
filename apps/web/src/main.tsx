@@ -1,6 +1,11 @@
 import { lazy, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+// The prototype's fonts, bundled with the page (latin only), so nothing loads from the internet.
+import "@fontsource/inter/latin-400.css";
+import "@fontsource/inter/latin-500.css";
+import "@fontsource/inter/latin-600.css";
+import "@fontsource/outfit/latin-600.css";
 import "./styles.css";
 import { canDraw3D, isNarrow, watchReducedMotion } from "./device/capabilities.ts";
 import { KeyStore } from "./key/key-store.ts";
