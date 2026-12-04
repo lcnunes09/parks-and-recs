@@ -6,6 +6,10 @@
   "engines": {
     "node": ">=22.20.0"
   },
+  "allowScripts": {
+    "better-sqlite3": false,
+    "lefthook": false
+  },
   "scripts": {
     "spec:validate": "openspec validate --all --strict --no-interactive",
     "test": "npm run test --workspaces --if-present",
