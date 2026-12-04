@@ -2,7 +2,7 @@ import { STATUS, type AgentView, type StatusGroup } from "../status.ts";
 import { placeForSeat } from "../places.ts";
 import { chooseSpot } from "./choose.ts";
 import { decay, fill, FULL, type Needs } from "./needs.ts";
-import { DOOR, pathBetween, pathLength, type Point } from "./paths.ts";
+import { DOOR, pathBetween, pathLength, pointAlong, WALK_SPEED, type Point } from "./paths.ts";
 import { hasRoom, SPOTS, spotById, type PlaceId, type Spot, type SpotId } from "./spots.ts";
 
 /**
@@ -61,8 +61,6 @@ export interface World {
 
 export const EMPTY_WORLD: World = { wings: 0, agents: new Map() };
 
-/** Room units per second: a calm stroll. */
-const WALK_SPEED = 1.4;
 /** Seconds ranges, picked with the injected random source. */
 const DESK_REST = [30, 90] as const;
 const SPOT_STAY = [60, 180] as const;
@@ -206,20 +204,6 @@ function freeTime(
   return random() < BACK_TO_DESK
     ? walk(agent, row.desk, { place: "desk" }, wings)
     : goSomewhere(agent, row, agents, wings, random, plan.spot);
-}
-
-function pointAlong(route: readonly Point[], distance: number): Point {
-  let remaining = distance;
-  for (const [i, b] of route.slice(1).entries()) {
-    const a = route.at(i) ?? b;
-    const length = Math.hypot(b.x - a.x, b.z - a.z);
-    if (remaining <= length) {
-      const t = length === 0 ? 1 : remaining / length;
-      return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
-    }
-    remaining -= length;
-  }
-  return route.at(-1) ?? DOOR;
 }
 
 /** Moves a walker along its route; on arrival it sits, rests or leaves the room. */

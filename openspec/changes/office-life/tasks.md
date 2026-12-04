@@ -10,8 +10,8 @@
 - [x] 1.6 Test then add rule 3, free time with dwell timers (verify: "A free agent gets up")
 - [x] 1.7 Test then add ping-pong pairing, the lone-player timeout and the partner leaving (verify: "Two players", "Nobody comes", "Partner called away")
 - [x] 1.8 Test then add rule 2, shifts through the front door (verify: "Clocking in", "Clocking out")
-- [ ] 1.9 Test then add pets wandering, napping and sometimes following the CEO, never on a desk or the door (verify: "Pets in the office", "A pet follows you")
-- [ ] 1.10 Test then add the CEO's walk to a point or a named spot (verify: unit test for arriving at the café)
+- [x] 1.9 Test then add pets wandering, napping and sometimes following the CEO, never on a desk or the door (verify: "Pets in the office", "A pet follows you")
+- [x] 1.10 Test then add the CEO's walk to a point or a named spot (verify: unit test for arriving at the café)
 
 ## 2. Your look
 

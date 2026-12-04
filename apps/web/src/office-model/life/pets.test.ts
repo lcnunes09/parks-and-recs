@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { placeForSeat } from "../places.ts";
+import { seededRandom } from "../random.ts";
+import { DOOR, type Point } from "./paths.ts";
+import { PET_SPOTS, startPets, stepPets, type PetLife } from "./pets.ts";
+
+const away = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
+const DESKS = Array.from({ length: 12 }, (_, seat) => placeForSeat(seat));
+const STILL = { at: { x: 9.2, z: 7.2 }, startedWalk: false };
+
+function run(pets: readonly PetLife[], seconds: number, random: () => number, calm = false) {
+  let now = pets;
+  for (let i = 0; i < seconds; i += 1) now = stepPets(now, STILL, 1, random, 0, calm);
+  return now;
+}
+
+describe("pets", () => {
+  it("Pets in the office: Pixel the dog and Mochi the cat, with their names", () => {
+    expect(startPets().map((pet) => [pet.name, pet.kind])).toEqual([
+      ["Pixel", "dog"],
+      ["Mochi", "cat"],
+    ]);
+  });
+
+  it("only naps on spots that are clear of every desk and the front door", () => {
+    for (const spot of PET_SPOTS) {
+      expect(away(spot, DOOR)).toBeGreaterThan(1.5);
+      for (const desk of DESKS) expect(away(spot, desk)).toBeGreaterThan(1.5);
+    }
+  });
+
+  it("wanders between spots and naps, never on a desk or the door", () => {
+    const random = seededRandom(3);
+    let pets = startPets();
+    const napSpots = new Set<string>();
+    for (let i = 0; i < 60 * 60; i += 1) {
+      pets = stepPets(pets, STILL, 1, random, 0, false);
+      for (const pet of pets) {
+        if (pet.plan.kind === "nap") {
+          napSpots.add(`${String(pet.at.x)},${String(pet.at.z)}`);
+          expect(away(pet.at, DOOR)).toBeGreaterThan(1.5);
+        }
+      }
+    }
+    expect(napSpots.size).toBeGreaterThan(2);
+  });
+
+  it("A pet follows you: over several walks a pet sometimes follows, but not every time", () => {
+    const random = seededRandom(4);
+    let pets = startPets();
+    let follows = 0;
+    for (let walk = 0; walk < 20; walk += 1) {
+      const startedWalk = { at: { x: walk % 2 === 0 ? -8 : 8, z: 0 }, startedWalk: true };
+      pets = stepPets(pets, startedWalk, 1, random, 0, false);
+      if (pets.some((pet) => pet.plan.kind === "follow")) follows += 1;
+      pets = run(pets, 60, random);
+    }
+
+    expect(follows).toBeGreaterThan(0);
+    expect(follows).toBeLessThan(20);
+  });
+
+  it("a following pet trots after you and keeps a little distance", () => {
+    const random = seededRandom(1);
+    const you = { at: { x: -8, z: 0 }, startedWalk: false };
+    const first = startPets().at(0);
+    if (!first) throw new Error("no pets");
+    let pets: readonly PetLife[] = [{ ...first, plan: { kind: "follow", left: 30 } }];
+    for (let i = 0; i < 20; i += 1) pets = stepPets(pets, you, 1, random, 0, false);
+    const pet = pets.at(0);
+
+    expect(pet && away(pet.at, you.at)).toBeLessThan(2);
+    expect(pet && away(pet.at, you.at)).toBeGreaterThan(0.5);
+  });
+
+  it("stays asleep with reduced motion, and does not follow you", () => {
+    const random = seededRandom(2);
+    const start = startPets();
+    let pets = stepPets(start, { at: { x: -8, z: 0 }, startedWalk: true }, 1, random, 0, true);
+    pets = run(pets, 600, random, true);
+
+    expect(pets.map((pet) => pet.plan.kind)).toEqual(["nap", "nap"]);
+    expect(pets.map((pet) => pet.at)).toEqual(start.map((pet) => pet.at));
+  });
+
+  it("a pet that is walking or following when reduced motion turns on settles down to nap at once", () => {
+    const [pixel, mochi] = startPets();
+    if (!pixel || !mochi) throw new Error("no pets");
+    const to = PET_SPOTS.at(3) ?? DOOR;
+    const pets: readonly PetLife[] = [
+      { ...pixel, plan: { kind: "walk", route: [pixel.at, to], walked: 1 } },
+      { ...mochi, at: { x: 0.2, z: -5.1 }, plan: { kind: "follow", left: 10 } },
+    ];
+    const calm = stepPets(pets, STILL, 1, seededRandom(1), 0, true);
+
+    expect(calm.map((pet) => pet.plan.kind)).toEqual(["nap", "nap"]);
+    expect(calm.map((pet) => pet.at)).toEqual([to, PET_SPOTS.at(2)]);
+  });
+});
