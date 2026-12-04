@@ -10,6 +10,13 @@ updates:
       time: "07:00"
       timezone: America/Denver
     open-pull-requests-limit: 5
+    ignore:
+      # The office runs on Node 22 (package.json "engines"), so Node's type definitions stay on 22.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # typescript-eslint supports TypeScript only below 6.1 for now. Remove this when it supports 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: chore
       include: scope
