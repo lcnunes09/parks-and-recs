@@ -8,7 +8,7 @@ export interface Pose {
   readonly leftArm: number;
   readonly rightArm: number;
   /** The small movement on top of the pose. Reduced motion turns it off and keeps the pose. */
-  readonly motion: "typing" | "bobbing" | "waving" | "none";
+  readonly motion: "typing" | "bobbing" | "waving" | "walking" | "playing" | "none";
   /** The pulsing orange ring: only for waiting for you, the most noticeable status. */
   readonly ring: boolean;
   readonly thoughtBubble: boolean;
@@ -92,6 +92,23 @@ export const POSES: Readonly<Record<WorkState, Pose>> = {
   },
 };
 
+const still = {
+  present: true,
+  leftArm: 0,
+  rightArm: 0,
+  ring: false,
+  thoughtBubble: false,
+  parcel: false,
+} as const;
+
+/** Office life's poses, away from the desk. Free agents only, so no rings, bubbles or parcels. */
+export const LIFE_POSES = {
+  walking: { ...still, seated: false, motion: "walking" },
+  sitting: { ...still, seated: true, motion: "none" },
+  standing: { ...still, seated: false, motion: "none" },
+  playing: { ...still, seated: false, rightArm: FORWARD, motion: "playing" },
+} as const satisfies Readonly<Record<string, Pose>>;
+
 /**
  * The extra movement at time `t` (seconds), as a small angle or offset. With reduced motion it is always 0,
  * so characters still change pose but never move on their own.
@@ -105,6 +122,10 @@ export function motionAt(motion: Pose["motion"], t: number, reducedMotion: boole
       return Math.sin(t * 2) * 0.03;
     case "waving":
       return Math.sin(t * 6) * 0.35;
+    case "walking":
+      return Math.sin(t * 8) * 0.6;
+    case "playing":
+      return Math.sin(t * 5) * 0.5;
     case "none":
       return 0;
   }

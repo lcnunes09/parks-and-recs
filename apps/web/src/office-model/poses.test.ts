@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { motionAt, POSES } from "./poses.ts";
+import { LIFE_POSES, motionAt, POSES } from "./poses.ts";
 
 describe("POSES", () => {
   it("raises a hand with an orange ring when waiting for you", () => {
@@ -37,5 +37,20 @@ describe("motionAt", () => {
     for (const motion of ["typing", "bobbing", "waving", "none"] as const) {
       for (const t of [0.1, 0.5, 1.7]) expect(motionAt(motion, t, true)).toBe(0);
     }
+  });
+});
+
+describe("LIFE_POSES", () => {
+  it("walks standing with swinging arms, sits with hands down, and plays standing with a bat arm", () => {
+    expect(LIFE_POSES.walking).toMatchObject({ present: true, seated: false, motion: "walking" });
+    expect(LIFE_POSES.sitting).toMatchObject({ present: true, seated: true, motion: "none" });
+    expect(LIFE_POSES.standing).toMatchObject({ present: true, seated: false, motion: "none" });
+    expect(LIFE_POSES.playing).toMatchObject({ present: true, seated: false, motion: "playing" });
+  });
+
+  it("swings when walking or playing, and keeps still with reduced motion", () => {
+    expect(Math.abs(motionAt("walking", 0.2, false))).toBeGreaterThan(0);
+    expect(Math.abs(motionAt("playing", 0.2, false))).toBeGreaterThan(0);
+    expect(motionAt("walking", 0.2, true)).toBe(0);
   });
 });

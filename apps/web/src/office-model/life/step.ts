@@ -264,3 +264,11 @@ export function step(world: World, rows: readonly LifeRow[], seconds: number, ra
   }
   return { wings, agents };
 }
+
+/** Reduced motion: every walker is where it was going, at once. Same rules, just no walking in between. */
+export function arriveNow(world: World, random: Random): World {
+  const agents = new Map(
+    [...world.agents].map(([id, agent]) => [id, advance(agent, Infinity, random)] as const),
+  );
+  return { ...world, agents };
+}

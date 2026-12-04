@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import { seededRandom } from "../office-model/index.ts";
+import { createOfficeStore } from "./office-store.ts";
+import { createLifeStore, startLifeClock, tickLife } from "./life-store.ts";
+
+const team = [
+  { agentId: "builder", title: "Builder", kind: "claude-code-subagent", desk: [], seat: 4 },
+  { agentId: "reviewer", title: "Reviewer", kind: "claude-code-subagent", desk: [], seat: 5 },
+];
+
+function officeWith(states: Record<string, "idle" | "calling_tool" | "clocked_out">) {
+  const office = createOfficeStore();
+  office.getState().apply({
+    type: "snapshot",
+    team,
+    agents: Object.entries(states).map(([agentId, state]) => ({ agentId, state })),
+  });
+  return office;
+}
+
+describe("life store", () => {
+  it("starts with nobody, two sleeping pets and you at your desk", () => {
+    const state = createLifeStore({ random: seededRandom(1) }).getState();
+
+    expect(state.world.agents.size).toBe(0);
+    expect(state.pets.map((p) => [p.name, p.plan.kind])).toEqual([
+      ["Pixel", "nap"],
+      ["Mochi", "nap"],
+    ]);
+    expect(state.ceo.plan).toEqual({ kind: "stand", place: "desk" });
+  });
+
+  it("follows the office's team on each tick, using the status rows only to read", () => {
+    const office = officeWith({ builder: "calling_tool", reviewer: "idle" });
+    const life = createLifeStore({ random: seededRandom(1) });
+    const before = office.getState();
+
+    tickLife(office.getState(), life, 1);
+
+    expect([...life.getState().world.agents.keys()]).toEqual(["builder", "reviewer"]);
+    expect(office.getState()).toBe(before);
+  });
+
+  it("walks you to a named spot, and lets the pets know you set off", () => {
+    const life = createLifeStore({ random: seededRandom(1) });
+    life.getState().walkToPlace("cafe", 0);
+    expect(life.getState().setOff).toBe(true);
+
+    life.getState().tick([], 0, 1, false);
+    expect(life.getState().setOff).toBe(false);
+    expect(life.getState().ceo.plan.kind).toBe("walk");
+  });
+
+  it("walks you to a clicked point", () => {
+    const life = createLifeStore({ random: seededRandom(1) });
+    life.getState().walkTo({ x: -5, z: 0 }, 0);
+    for (let i = 0; i < 60; i += 1) life.getState().tick([], 0, 1, false);
+
+    expect(life.getState().ceo.at).toEqual({ x: -5, z: 0 });
+  });
+
+  it("Reduced motion: everyone appears where they are going, without walking across the room", () => {
+    const office = officeWith({ builder: "idle", reviewer: "idle" });
+    const life = createLifeStore({ random: seededRandom(1) });
+    office.getState().setReducedMotion(true);
+    life.getState().walkToPlace("park", 0);
+
+    for (let i = 0; i < 10 * 60; i += 1) {
+      tickLife(office.getState(), life, 1);
+      for (const agent of life.getState().world.agents.values()) expect(agent.plan.kind).not.toBe("walk");
+      expect(life.getState().ceo.plan.kind).toBe("stand");
+    }
+    const places = [...life.getState().world.agents.values()].map((a) => a.plan.kind);
+    expect(places).toContain("spot");
+  });
+});
+
+describe("startLifeClock", () => {
+  function fakeClock() {
+    let run: (() => void) | undefined;
+    let now = 1_000_000;
+    let stopped = false;
+    const seconds: number[] = [];
+    const stop = startLifeClock({
+      every: (callback, ms) => {
+        expect(ms).toBe(1000);
+        run = callback;
+        return () => {
+          stopped = true;
+        };
+      },
+      now: () => now,
+      tick: (s) => seconds.push(s),
+    });
+    return {
+      after(ms: number) {
+        now += ms;
+        run?.();
+      },
+      seconds,
+      stop,
+      stopped: () => stopped,
+    };
+  }
+
+  it("ticks once a second with the real time that passed", () => {
+    const clock = fakeClock();
+    clock.after(1000);
+    clock.after(1500);
+
+    expect(clock.seconds).toEqual([1, 1.5]);
+  });
+
+  it("catches up at most five seconds after a hidden tab or a sleeping laptop", () => {
+    const clock = fakeClock();
+    clock.after(60 * 60_000);
+
+    expect(clock.seconds).toEqual([5]);
+  });
+
+  it("does nothing if the clock went backwards, and stops when asked", () => {
+    const clock = fakeClock();
+    clock.after(-5000);
+    clock.stop();
+
+    expect(clock.seconds).toEqual([]);
+    expect(clock.stopped()).toBe(true);
+  });
+});

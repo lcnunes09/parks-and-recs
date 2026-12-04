@@ -12,6 +12,7 @@ import { Tabs } from "./panels/Tabs.tsx";
 import { TeamList } from "./panels/TeamList.tsx";
 import { YouCard } from "./panels/YouCard.tsx";
 import type { FullLook } from "./office-model/index.ts";
+import type { LifeStore } from "./store/life-store.ts";
 import { rowsOf, type AgentRow, type OfficeStore } from "./store/office-store.ts";
 
 /** What the 3D room needs. Injected, so tests and browsers without 3D never load three.js. */
@@ -21,6 +22,8 @@ export interface RoomProps {
   readonly onSelect: (agentId: string) => void;
   /** Your look, so the room draws you as you chose. */
   readonly ceoLook: FullLook;
+  /** Office life, ticked by the clock in main.tsx. Left out (as in tests), everyone stays at their desks. */
+  readonly life?: LifeStore;
 }
 
 const TICK_MS = 15_000;
@@ -48,6 +51,8 @@ export interface AppProps {
   readonly Room?: ComponentType<RoomProps>;
   /** Phone-sized screen: the team starts folded, as in the prototype. */
   readonly narrow?: boolean;
+  /** Office life, passed through to the room. */
+  readonly life?: LifeStore;
 }
 
 /**
@@ -56,7 +61,7 @@ export interface AppProps {
  * section folding on its header, so the office stays clear; views top right; camera and agent card bottom
  * right. Without the room (no 3D, or in tests), the same panels stack on a plain page.
  */
-export function App({ store, clock = Date.now, has3D = true, Room, narrow = false }: AppProps) {
+export function App({ store, clock = Date.now, has3D = true, Room, narrow = false, life }: AppProps) {
   const status = useStore(store, (s) => s.status);
   const team = useStore(store, (s) => s.team);
   const agents = useStore(store, (s) => s.agents);
@@ -86,7 +91,13 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
     <div className={floating ? "office floating" : "office"} data-view={view}>
       {floating ? (
         <Suspense fallback={<p className="room-loading">Opening the 3D room…</p>}>
-          <Room rows={rows} reducedMotion={reducedMotion} onSelect={select} ceoLook={ceoLook} />
+          <Room
+            rows={rows}
+            reducedMotion={reducedMotion}
+            onSelect={select}
+            ceoLook={ceoLook}
+            {...(life ? { life } : {})}
+          />
         </Suspense>
       ) : (
         !has3D && (
