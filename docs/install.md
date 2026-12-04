@@ -66,6 +66,24 @@ If a browser ever shows "This window needs your office's private link", run the 
 
 The page loads nothing from the internet and talks only to the office on your computer.
 
+### What you will see
+
+- **The team at work.** Working agents sit at their desks. An agent waiting for your OK raises a hand inside
+  an orange ring, and shows in **Needs you** at once.
+- **Office life.** Free agents get up after a while and go to the café, the sofa corner, the game corner (where
+  ping-pong takes two) or out of the front door to the lakeside park. The moment one starts working, it walks
+  straight back to its desk. Scheduled agents walk in and out through the front door. Pixel the dog and
+  Mochi the cat nap and wander, and sometimes follow you.
+- **Each agent's card** says where they are ("At the café") and shows their energy, coffee, fun and company.
+- **You.** Click **You** at the top of the team list to choose your look (hair, skin, shirt, accessory) and to
+  walk somewhere with **Walk to**. You can also click the floor to walk there; dragging only turns the camera.
+  Your look is remembered in this browser.
+- **Calm mode.** With reduced motion turned on in your computer's settings, people appear where they are going
+  without walking, and the pets stay asleep.
+
+Office life runs only in your browser: it uses no tokens and sends nothing anywhere. Two browsers may show
+agents in different spots; status, Needs you and the Board are always the same.
+
 ## Run it by hand (for development)
 
 ```bash

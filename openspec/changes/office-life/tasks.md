@@ -23,16 +23,16 @@
 - [x] 3.1 Test then add the life store and once-a-second clock, with clock and seed injected at the composition root (verify: store tests with fake timers)
 - [x] 3.2 Draw characters at their life positions with walking, sitting and playing poses, interpolated in the room (verify: screenshot at a fixed seed)
 - [x] 3.3 Draw Pixel the dog and Mochi the cat with name tags (verify: screenshot)
-- [ ] 3.4 Test then add click-to-walk for the CEO, ignoring drags, and the keyboard "Walk to" menu (verify: "Click to walk", "Dragging is not walking", "Walk without a mouse")
-- [ ] 3.5 Test then add need bars and the place line to the agent card (verify: "Reading needs")
-- [ ] 3.6 Test then make reduced motion jump to targets, freeze the ball and keep the pets asleep (verify: "Reduced motion")
-- [ ] 3.7 Browser test: the CEO walks on click, and an agent that starts working while away ends at its desk (verify: e2e passes in CI)
-- [ ] 3.8 Check no request leaves the page because of life during a simulated afternoon (verify: "No tokens, nothing sent")
+- [x] 3.4 Test then add click-to-walk for the CEO, ignoring drags, and the keyboard "Walk to" menu (verify: "Click to walk", "Dragging is not walking", "Walk without a mouse")
+- [x] 3.5 Test then add need bars and the place line to the agent card (verify: "Reading needs")
+- [x] 3.6 Test then make reduced motion jump to targets, freeze the ball and keep the pets asleep (verify: "Reduced motion")
+- [x] 3.7 Browser test: the CEO walks on click, and an agent that starts working while away ends at its desk (verify: e2e passes in CI)
+- [x] 3.8 Check no request leaves the page because of life during a simulated afternoon (verify: "No tokens, nothing sent")
 
 ## 4. Design and docs
 
-- [ ] 4.1 Fix the life seed in the design check so its screenshots stay comparable; compare with the prototype and note differences in `docs/design/README.md` (verify: design-shots in CI)
-- [ ] 4.2 Update the install docs' "what you will see" section with office life and your look (verify: docs reviewed in the pull request)
+- [x] 4.1 Fix the life seed in the design check so its screenshots stay comparable; compare with the prototype and note differences in `docs/design/README.md` (verify: design-shots in CI)
+- [x] 4.2 Update the install docs' "what you will see" section with office life and your look (verify: docs reviewed in the pull request)
 
 ## Workflow follow-up
 

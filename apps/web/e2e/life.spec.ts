@@ -1,0 +1,66 @@
+import { expect, test } from "@playwright/test";
+import { TestOffice } from "./office.ts";
+
+/**
+ * Office life in a real browser, at a fixed life seed so the same day plays out on every run. The agent's
+ * card says where the agent is, and your card says where you are, so the test reads words, not 3D pixels.
+ */
+const office = new TestOffice();
+
+// Agents rest at their desks for 30 to 90 seconds before they get up, so this test waits in real time.
+test.describe.configure({ timeout: 240_000 });
+
+test.beforeAll(async () => {
+  await office.start();
+});
+
+test.afterAll(async () => {
+  await office.remove();
+});
+
+test("you walk on a click but not on a drag; an agent called back to work ends at its desk; nothing is sent", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${office.address}?life-seed=7#key=${office.key}`);
+  const canvas = page.locator(".room canvas");
+  await expect(canvas).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(3_000);
+
+  // From here on, office life must not make the page send anything.
+  const sent: string[] = [];
+  page.on("request", (request) => sent.push(request.url()));
+
+  // Dragging is not walking.
+  await page.getByRole("button", { name: /^You/ }).click();
+  const you = page.getByRole("dialog", { name: "You" });
+  await expect(you).toContainText("At your desk");
+  await page.mouse.move(900, 450);
+  await page.mouse.down();
+  await page.mouse.move(980, 470, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(1_500);
+  await expect(you).toContainText("At your desk");
+
+  // Click to walk.
+  await page.mouse.click(900, 450);
+  await expect(you).toContainText(/Walking|Out and about/, { timeout: 5_000 });
+  await page.keyboard.press("Escape");
+
+  // A free agent gets up after a while…
+  await page
+    .getByRole("navigation", { name: "Team" })
+    .getByRole("button", { name: /Builder/ })
+    .click();
+  const card = page.getByRole("dialog", { name: "Builder" });
+  await expect(card).toContainText("At the desk");
+  await expect(card.getByRole("meter")).toHaveCount(4);
+  await expect(card).not.toContainText("At the desk", { timeout: 150_000 });
+
+  // …and the moment it starts working, its status shows at once and it walks back to its desk.
+  await office.post("tool_started", "builder", { tool: "Edit", project: "website" });
+  await expect(card).toContainText("Editing a file", { timeout: 5_000 });
+  await expect(card).toContainText("At the desk", { timeout: 60_000 });
+
+  expect(sent).toEqual([]);
+});
