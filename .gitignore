@@ -11,3 +11,6 @@ data/
 *.db
 *.db-journal
 *.sqlite
+# Browser test output
+test-results/
+playwright-report/

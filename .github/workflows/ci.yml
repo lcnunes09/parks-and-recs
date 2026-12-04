@@ -64,3 +64,23 @@ jobs:
       - run: npm run typecheck
       # Fails if line, branch, function or statement coverage drops below 90%.
       - run: npm run test:coverage
+
+  browser:
+    name: Browser smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Chromium only, at the version pinned by @playwright/test in package-lock.json.
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      # Starts a real office with a throwaway home folder, opens the private link, posts notes,
+      # and checks the summary, order, agent card, "no key", "wrong key" and "offline then back".
+      - run: npm run e2e -w @parks-and-recs/web

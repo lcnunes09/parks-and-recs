@@ -30,8 +30,8 @@ export default tseslint.config(
     languageOptions: { globals: globals.browser },
   },
   {
-    // Tests read fixed fixture files next to them; the path is never user input.
-    files: ["**/*.test.ts"],
+    // Tests (and the browser test helper) read fixed files they create; the path is never user input.
+    files: ["**/*.test.{ts,tsx}", "apps/web/e2e/**/*.ts"],
     rules: { "security/detect-non-literal-fs-filename": "off" },
   },
   { files: ["**/*.js"], extends: [tseslint.configs.disableTypeChecked] },
