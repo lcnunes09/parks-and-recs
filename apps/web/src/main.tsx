@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+import { canDraw3D, watchReducedMotion } from "./device/capabilities.ts";
 import { KeyStore } from "./key/key-store.ts";
 import { browserSocket, liveUrl } from "./live/browser-socket.ts";
 import { OfficeConnection } from "./live/office-connection.ts";
@@ -43,8 +44,12 @@ new OfficeConnection({
   },
 }).start();
 
+watchReducedMotion(window.matchMedia.bind(window), (reduced) => {
+  store.getState().setReducedMotion(reduced);
+});
+
 createRoot(root).render(
   <StrictMode>
-    <App store={store} />
+    <App store={store} has3D={canDraw3D(() => document.createElement("canvas"))} />
   </StrictMode>,
 );

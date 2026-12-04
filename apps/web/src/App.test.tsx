@@ -60,4 +60,37 @@ describe("App", () => {
     expect(screen.getByRole("banner").textContent).not.toBe(before);
     vi.useRealTimers();
   });
+
+  it("opens the agent card from the Needs you tray and closes it with Escape", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "blocked" }] });
+    render(<App store={store} clock={() => NOW} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show me" }));
+    expect(screen.getByRole("dialog", { name: "Builder" })).toBeDefined();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("switches to the Board and Projects tabs", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "idle" }] });
+    render(<App store={store} clock={() => NOW} />);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Board" }));
+    expect(screen.getByRole("table")).toBeDefined();
+    fireEvent.click(screen.getByRole("tab", { name: "Projects" }));
+    expect(screen.getByText(/No projects yet/)).toBeDefined();
+  });
+
+  it("keeps every panel working, with a note, when the browser cannot draw 3D", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [] });
+    render(<App store={store} clock={() => NOW} has3D={false} />);
+
+    expect(screen.getByText(/3D room is unavailable/)).toBeDefined();
+    expect(screen.getByRole("complementary", { name: "Needs you" })).toBeDefined();
+    expect(screen.getByRole("tablist")).toBeDefined();
+  });
 });

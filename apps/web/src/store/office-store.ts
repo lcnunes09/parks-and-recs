@@ -11,6 +11,8 @@ export interface OfficeState {
   readonly agents: ReadonlyMap<string, AgentView>;
   /** The agent whose card is open, if any. */
   readonly selected: string | undefined;
+  /** The system asks for less motion: characters change pose without moving animations. */
+  readonly reducedMotion: boolean;
 }
 
 export interface OfficeActions {
@@ -18,6 +20,7 @@ export interface OfficeActions {
   readonly apply: (event: ConnectionEvent) => void;
   /** Arrow-function properties (not methods), so passing `select` around keeps working. */
   readonly select: (agentId: string | undefined) => void;
+  readonly setReducedMotion: (reduced: boolean) => void;
 }
 
 export type OfficeStore = ReturnType<typeof createOfficeStore>;
@@ -38,6 +41,7 @@ export function createOfficeStore() {
     team: [],
     agents: new Map(),
     selected: undefined,
+    reducedMotion: false,
     apply: (event) => {
       switch (event.type) {
         case "status":
@@ -53,6 +57,9 @@ export function createOfficeStore() {
     },
     select: (agentId) => {
       set({ selected: agentId });
+    },
+    setReducedMotion: (reduced) => {
+      set({ reducedMotion: reduced });
     },
   }));
 }

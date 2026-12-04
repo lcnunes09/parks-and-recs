@@ -51,4 +51,13 @@ describe("office store", () => {
     store.getState().select(undefined);
     expect(store.getState().selected).toBeUndefined();
   });
+
+  it("remembers whether the system asks for less motion", () => {
+    const store = createOfficeStore();
+    expect(store.getState().reducedMotion).toBe(false);
+
+    store.getState().setReducedMotion(true);
+
+    expect(store.getState().reducedMotion).toBe(true);
+  });
 });
