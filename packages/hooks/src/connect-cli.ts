@@ -1,0 +1,78 @@
+import { chmodSync, existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline/promises";
+import { planConnect, planDisconnect, reporterCommand } from "./settings.ts";
+
+/* eslint-disable security/detect-non-literal-fs-filename --
+   Paths are the owner's own ~/.claude/settings.json and office folder, never outside input. */
+
+const settingsPath = join(homedir(), ".claude", "settings.json");
+const backupPath = `${settingsPath}.parks-and-recs-backup`;
+const officeCurrent = join(process.env.OFFICE_HOME ?? join(homedir(), ".parks-and-recs"), "current");
+const command = (hook: string): string => reporterCommand(process.execPath, officeCurrent, hook);
+
+const read = (path: string): string | undefined =>
+  existsSync(path) ? readFileSync(path, "utf8") : undefined;
+
+/** Write to a temporary file, then rename: Claude Code never sees a half-written settings file. */
+function writeAtomically(path: string, text: string): void {
+  const mode = existsSync(path) ? statSync(path).mode & 0o777 : 0o600;
+  const temporary = `${path}.parks-and-recs-tmp`;
+  writeFileSync(temporary, text, { mode });
+  chmodSync(temporary, mode);
+  renameSync(temporary, path);
+}
+
+async function ask(question: string): Promise<boolean> {
+  const prompt = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return /^y(es)?$/i.test((await prompt.question(question)).trim());
+  } finally {
+    prompt.close();
+  }
+}
+
+async function connect(): Promise<number> {
+  if (!existsSync(join(officeCurrent, "packages", "hooks", "src", "report.ts"))) {
+    console.log("The office is not installed yet. Run `npm run office:update` first, then try again.");
+    return 1;
+  }
+  const original = read(settingsPath);
+  const plan = planConnect(original, command);
+  if (plan.added.length === 0) {
+    console.log("Claude Code is already connected to the office. Nothing to change.");
+    return 0;
+  }
+  console.log(`This adds ${String(plan.added.length)} background hooks to ${settingsPath}:\n`);
+  for (const { hook, command: line } of plan.added) console.log(`  ${hook}: ${line}`);
+  console.log("\nThey send only: the moment, the tool's name, the project folder's name and the session id.");
+  console.log(`Your current settings are backed up to ${backupPath} first.\n`);
+  if (!(await ask("Connect? [y/N] "))) {
+    console.log("Nothing was changed.");
+    return 0;
+  }
+  writeFileSync(backupPath, original ?? "", { mode: 0o600 });
+  writeAtomically(settingsPath, plan.newText);
+  console.log("Connected. New Claude Code sessions will show up in the office.");
+  return 0;
+}
+
+function disconnect(): number {
+  const current = read(settingsPath);
+  if (current === undefined) {
+    console.log("There is no Claude Code settings file, so nothing to disconnect.");
+    return 0;
+  }
+  writeAtomically(settingsPath, planDisconnect(current, read(backupPath), command));
+  console.log("Disconnected. Your own hooks and settings are kept.");
+  return 0;
+}
+
+const action = process.argv[2];
+process.exitCode =
+  action === "connect"
+    ? await connect()
+    : action === "disconnect"
+      ? disconnect()
+      : (console.error("Usage: connect-cli <connect|disconnect>"), 2);

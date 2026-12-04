@@ -4,6 +4,10 @@
 # so they are left empty here on purpose.
 version: 1
 agents:
+  - id: generalist
+    kind: main-session # shows your main Claude Code sessions, and helpers not on this roster
+    scope: shared
+    sign_off: []
   - id: spec-writer
     kind: claude-code-subagent
     definition: team/agents/spec-writer.md
