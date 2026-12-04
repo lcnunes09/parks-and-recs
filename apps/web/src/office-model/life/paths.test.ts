@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { placeForSeat } from "../places.ts";
+import { DOOR, pathBetween, pathLength, wallsFor, type Point } from "./paths.ts";
+import { SPOTS } from "./spots.ts";
+
+/** True when segment a–b crosses segment c–d (touching ends do not count). */
+function crosses(a: Point, b: Point, c: Point, d: Point): boolean {
+  const side = (p: Point, q: Point, r: Point) => (q.x - p.x) * (r.z - p.z) - (q.z - p.z) * (r.x - p.x);
+  const d1 = side(c, d, a);
+  const d2 = side(c, d, b);
+  const d3 = side(a, b, c);
+  const d4 = side(a, b, d);
+  return d1 * d2 < 0 && d3 * d4 < 0;
+}
+
+function hitsAWall(path: readonly Point[], wings: number): boolean {
+  return path.slice(1).some((b, i) => {
+    const a = path.at(i) ?? b;
+    return wallsFor(wings).some(([c, d]) => crosses(a, b, c, d));
+  });
+}
+
+const CEO_SPOT: Point = { x: 9.2, z: 7.2 };
+
+function everyPlace(wings: number): Point[] {
+  const desks = Array.from({ length: 12 + wings * 8 }, (_, seat) => placeForSeat(seat));
+  return [...desks, ...SPOTS.flatMap((spot) => spot.seats), DOOR, CEO_SPOT];
+}
+
+describe("paths", () => {
+  it("a straight line from a desk to the park would go through a wall (so routes matter)", () => {
+    const park = SPOTS.find((s) => s.id === "park")?.seats[0] ?? DOOR;
+    expect(hitsAWall([placeForSeat(4), park], 0)).toBe(true);
+  });
+
+  it.each([0, 1, 2])("never walks through a wall between any two places, with %i wings", (wings) => {
+    const places = everyPlace(wings);
+    for (const from of places) {
+      for (const to of places) {
+        const path = pathBetween(from, to, wings);
+        expect(path[0]).toEqual(from);
+        expect(path.at(-1)).toEqual(to);
+        expect(hitsAWall(path, wings)).toBe(false);
+      }
+    }
+  });
+
+  it("walks straight across the room when nothing is in the way", () => {
+    const from = placeForSeat(2);
+    const to = placeForSeat(4);
+
+    expect(pathBetween(from, to, 0)).toEqual([from, to]);
+  });
+
+  it("goes out through the front door to reach the lakeside park", () => {
+    const park = SPOTS.find((s) => s.id === "park")?.seats[0] ?? DOOR;
+    const path = pathBetween(placeForSeat(0), park, 0);
+    // Where the walk crosses the front wall (z = 11), it is inside the door gap, x 1.6 to 4.4.
+    const crossings = path.slice(1).flatMap((b, i) => {
+      const a = path.at(i) ?? b;
+      if ((a.z - 11) * (b.z - 11) >= 0) return [];
+      return [a.x + ((11 - a.z) / (b.z - a.z)) * (b.x - a.x)];
+    });
+    // Walking past the building's corner outside also passes z = 11, but beyond the wall's end (x -14).
+    const throughTheFront = crossings.filter((x) => Math.abs(x) <= 14);
+
+    expect(throughTheFront).toHaveLength(1);
+    expect(throughTheFront[0]).toBeGreaterThan(1.6);
+    expect(throughTheFront[0]).toBeLessThan(4.4);
+  });
+
+  it("measures a path's length", () => {
+    expect(
+      pathLength([
+        { x: 0, z: 0 },
+        { x: 3, z: 4 },
+        { x: 3, z: 0 },
+      ]),
+    ).toBe(9);
+  });
+});
