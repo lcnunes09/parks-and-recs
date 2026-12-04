@@ -17,3 +17,4 @@ export {
   type LifeRow,
   type World,
 } from "./step.ts";
+export { PLANTERS, PLANTS, wingPlants } from "./obstacles.ts";

@@ -1,10 +1,11 @@
 import { ROOM, WING_WIDTH } from "../places.ts";
+import { furnitureFor, insideAny, type Piece } from "./obstacles.ts";
 
 /**
- * Walking routes. The room is mostly open floor, so most walks are a straight line. Only the outer walls and
- * the low glass walls of your corner office are in the way; routes around them go through a few hallway
- * points (the front door, the office doorway and the building's corners). A tiny shortest-path search picks
- * the route, so adding a wall or a wing needs no new special cases.
+ * Walking routes. The room is mostly open floor, so many walks are a straight line. The outer walls, the low
+ * glass walls of your corner office and the furniture (planters, plants, desks…, see `obstacles.ts`) are in
+ * the way; routes around them go through a few hallway points and the corners of each piece of furniture. A
+ * small shortest-path search picks the route, so adding a wall, a wing or a plant needs no new special cases.
  */
 export interface Point {
   readonly x: number;
@@ -85,30 +86,117 @@ export function pathLength(path: readonly Point[]): number {
   return path.slice(1).reduce((sum, b, i) => sum + distance(path.at(i) ?? b, b), 0);
 }
 
+/** How far people and pets keep from furniture: about half a body. */
+const BODY = 0.2;
+/** Corner points sit a little further out than that, so a route round a corner never touches it. */
+const ROUND_CORNER = 0.45;
+
 /**
- * The shortest route from `from` to `to` that crosses no wall, as a list of points starting at `from` and
- * ending at `to`. Dijkstra over the two ends plus the hallway points: about ten points, so it is instant.
+ * True when the straight walk a–b goes through the piece grown by BODY. Clips the walk to the rectangle
+ * (Liang–Barsky) and checks that the clipped part runs through its inside, so walking along an edge or
+ * touching a corner is fine but cutting across, even exactly corner to corner, is not.
+ */
+function blocks(piece: Piece, a: Point, b: Point): boolean {
+  const halfW = piece.w / 2 + BODY;
+  const halfD = piece.d / 2 + BODY;
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  let enter = 0;
+  let leave = 1;
+  for (const [step, room] of [
+    [-dx, a.x - (piece.x - halfW)],
+    [dx, piece.x + halfW - a.x],
+    [-dz, a.z - (piece.z - halfD)],
+    [dz, piece.z + halfD - a.z],
+  ] as const) {
+    if (step === 0) {
+      if (room < 0) return false;
+    } else if (step < 0) enter = Math.max(enter, room / step);
+    else leave = Math.min(leave, room / step);
+  }
+  if (enter >= leave) return false;
+  const t = (enter + leave) / 2;
+  const mid = p(a.x + dx * t, a.z + dz * t);
+  return Math.abs(mid.x - piece.x) < halfW - 1e-6 && Math.abs(mid.z - piece.z) < halfD - 1e-6;
+}
+
+function corners(piece: Piece): Point[] {
+  const dx = piece.w / 2 + ROUND_CORNER;
+  const dz = piece.d / 2 + ROUND_CORNER;
+  return [
+    p(piece.x - dx, piece.z - dz),
+    p(piece.x + dx, piece.z - dz),
+    p(piece.x + dx, piece.z + dz),
+    p(piece.x - dx, piece.z + dz),
+  ];
+}
+
+/**
+ * A wall made 1 cm longer at each end, so walls that meet at a corner overlap. Without this, a route aimed
+ * exactly at a corner touches both walls without crossing either, and slips out of the building.
+ */
+function sealed([a, b]: Wall): Wall {
+  const length = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+  const ux = ((b.x - a.x) / length) * 0.01;
+  const uz = ((b.z - a.z) / length) * 0.01;
+  return [p(a.x - ux, a.z - uz), p(b.x + ux, b.z + uz)];
+}
+
+interface Graph {
+  readonly clear: (a: Point, b: Point) => boolean;
+  readonly nodes: readonly Point[];
+  /** Which nodes can see each other in a straight line, worked out once per office size. */
+  readonly sees: ReadonlyMap<Point, readonly Point[]>;
+}
+
+const graphs = new Map<number, Graph>();
+
+/** The walls, the furniture and the walking graph for an office with this many wings (built once, then kept). */
+function graphFor(wings: number): Graph {
+  const known = graphs.get(wings);
+  if (known) return known;
+  const furniture = furnitureFor(wings);
+  const walls = wallsFor(wings).map(sealed);
+  const clear = (a: Point, b: Point) =>
+    !walls.some((wall) => crosses(a, b, wall)) && !furniture.some((piece) => blocks(piece, a, b));
+  // Furniture corners count only inside the building: one outside would let a route slip past a wall's end.
+  const right = HALF_W + wings * WING_WIDTH;
+  const indoors = (at: Point) => at.x > -HALF_W && at.x < right && at.z > -HALF_D && at.z < HALF_D;
+  const nodes = [...hallwayPoints(wings), ...furniture.flatMap(corners).filter(indoors)].filter(
+    (node) => !insideAny(node, furniture, BODY),
+  );
+  const sees = new Map(nodes.map((a) => [a, nodes.filter((b) => b !== a && clear(a, b))]));
+  const graph = { clear, nodes, sees };
+  graphs.set(wings, graph);
+  return graph;
+}
+
+/**
+ * The shortest route from `from` to `to` that crosses no wall or furniture, as a list of points starting at
+ * `from` and ending at `to`. Dijkstra over the two ends plus the hallway and furniture-corner points.
  */
 export function pathBetween(from: Point, to: Point, wings: number): readonly Point[] {
-  const walls = wallsFor(wings);
-  const clear = (a: Point, b: Point) => !walls.some((wall) => crosses(a, b, wall));
+  const { clear, nodes, sees } = graphFor(wings);
   if (clear(from, to)) return [from, to];
 
-  const nodes: readonly Point[] = [from, ...hallwayPoints(wings), to];
+  const neighbours = (here: Point): readonly Point[] => {
+    if (here === from) return [...nodes.filter((n) => clear(from, n)), ...(clear(from, to) ? [to] : [])];
+    const near = sees.get(here) ?? [];
+    return clear(here, to) ? [...near, to] : near;
+  };
+
   const cost = new Map<Point, number>([[from, 0]]);
   const cameFrom = new Map<Point, Point>();
-  const open = new Set(nodes);
-
-  while (open.size > 0) {
+  const done = new Set<Point>();
+  for (;;) {
     let here: Point | undefined;
-    for (const node of open) {
-      if ((cost.get(node) ?? Infinity) < (here ? (cost.get(here) ?? Infinity) : Infinity)) here = node;
+    for (const [node, c] of cost) {
+      if (!done.has(node) && (here === undefined || c < (cost.get(here) ?? Infinity))) here = node;
     }
     if (here === undefined || here === to) break;
-    open.delete(here);
+    done.add(here);
     const sofar = cost.get(here) ?? Infinity;
-    for (const there of open) {
-      if (!clear(here, there)) continue;
+    for (const there of neighbours(here)) {
       const through = sofar + distance(here, there);
       if (through < (cost.get(there) ?? Infinity)) {
         cost.set(there, through);

@@ -29,7 +29,7 @@ export {
   type Ask,
   type ProjectView,
 } from "./projects.ts";
-export { LIFE_POSES, motionAt, POSES, type Pose } from "./poses.ts";
+export { HIP_HEIGHT, LIFE_POSES, motionAt, POSES, SEATED, type Pose } from "./poses.ts";
 export { seededRandom } from "./random.ts";
 export { sinceWords } from "./since.ts";
 export { byUrgency, STATUS, summaryLine, type AgentView, type StatusGroup } from "./status.ts";

@@ -928,7 +928,14 @@ code {
 }
 
 .pet-tag {
-  padding: 1px 6px;
-  font-size: 10px;
-  opacity: 0.9;
+  /* A small white pill like the agents' tags, so the name reads on any floor. */
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid #d5e2d4;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(31 42 36 / 12%);
+  font-size: 11px;
+  font-weight: 600;
 }

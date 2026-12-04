@@ -46,8 +46,9 @@ describe("paths", () => {
   });
 
   it("walks straight across the room when nothing is in the way", () => {
-    const from = placeForSeat(2);
-    const to = placeForSeat(4);
+    // Open floor between the planning rug and the café.
+    const from = { x: -9, z: -7 };
+    const to = { x: -2, z: -7 };
 
     expect(pathBetween(from, to, 0)).toEqual([from, to]);
   });
