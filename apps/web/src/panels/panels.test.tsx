@@ -42,6 +42,14 @@ describe("TeamList", () => {
     ]);
   });
 
+  it("does not repeat the status word as doing-now words", () => {
+    render(
+      <TeamList rows={[row("qa", "QA tester", { state: "idle" })]} now={NOW} onSelect={() => undefined} />,
+    );
+
+    expect(screen.getByRole("button").textContent).toBe("QA testerFree");
+  });
+
   it("opens the agent's card when a row is clicked", () => {
     const onSelect = vi.fn();
     render(<TeamList rows={rows} now={NOW} onSelect={onSelect} />);

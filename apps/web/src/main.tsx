@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+import "./styles.css";
 import { canDraw3D, watchReducedMotion } from "./device/capabilities.ts";
 import { KeyStore } from "./key/key-store.ts";
 import { browserSocket, liveUrl } from "./live/browser-socket.ts";

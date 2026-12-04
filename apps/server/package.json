@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fastify/static": "10.1.12",
     "@fastify/websocket": "11.3.7",
     "@parks-and-recs/core": "0.0.0",
     "better-sqlite3": "13.2.0",

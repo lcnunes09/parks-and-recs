@@ -1,0 +1,297 @@
+/* Office window styles. System fonts only: the page loads nothing from the internet. */
+:root {
+  --bg: #eef4ec;
+  --panel: #ffffff;
+  --ink: #1f2a24;
+  --muted: #5d6b63;
+  --line: #d5e2d4;
+  --green: #2f8a5b;
+  --orange: #f08a24;
+  --orange-soft: #fff1e3;
+  --radius: 12px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #131a16;
+    --panel: #1c2520;
+    --ink: #e6efe8;
+    --muted: #9fb0a6;
+    --line: #2c3a32;
+    --orange-soft: #3a2a1a;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    15px/1.45 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+}
+
+.office {
+  display: grid;
+  gap: 16px;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: baseline;
+  padding: 12px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.summary strong {
+  color: var(--green);
+  font-size: 1.1rem;
+}
+
+.summary time {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.offline,
+.note {
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  background: var(--orange-soft);
+  border: 1px solid var(--orange);
+}
+
+.needs-you,
+.tabs,
+.agent-card,
+.key-help {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+}
+
+.needs-you h2,
+.agent-card h2 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+
+.needs-you.waiting {
+  border: 2px solid var(--orange);
+  background: var(--orange-soft);
+}
+
+.needs-you.calm p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.needs-you ul,
+.team-list,
+.projects,
+.projects ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.needs-you li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 6px 0;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.project {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 0.85rem;
+}
+
+.since,
+.hint,
+.quiet,
+.role {
+  color: var(--muted);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.needs-you button {
+  margin-left: auto;
+  padding: 4px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--orange);
+  background: var(--panel);
+}
+
+[role="tablist"] {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+[role="tab"] {
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+}
+
+[role="tab"][aria-selected="true"] {
+  border-bottom-color: var(--green);
+  font-weight: 600;
+}
+
+.team-list button {
+  display: grid;
+  grid-template-columns: 12px minmax(8rem, 1fr) minmax(7rem, auto) 2fr auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  text-align: left;
+}
+
+.team-list button:hover,
+.board button:hover {
+  background: var(--bg);
+}
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.projects > li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.projects h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.projects li li {
+  display: flex;
+  gap: 12px;
+}
+
+.waiting {
+  margin: 0 0 4px;
+  color: var(--orange);
+  font-weight: 600;
+}
+
+.board {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.board th,
+.board td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.board tbody th button {
+  border: 0;
+  background: none;
+  font-weight: 600;
+  padding: 0;
+}
+
+.agent-card {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  width: min(360px, calc(100vw - 32px));
+  box-shadow: 0 8px 30px rgb(0 0 0 / 18%);
+}
+
+.agent-card .close {
+  float: right;
+  border: 0;
+  background: none;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.agent-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.agent-card dt {
+  color: var(--muted);
+}
+
+.agent-card dd {
+  margin: 0;
+}
+
+.key-help {
+  max-width: 640px;
+  margin: 48px auto;
+}
+
+code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .team-list button {
+    grid-template-columns: 12px 1fr auto;
+  }
+
+  .team-list .doing,
+  .team-list .since {
+    grid-column: 2 / -1;
+  }
+}

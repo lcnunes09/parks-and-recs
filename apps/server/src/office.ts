@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { seatTeam, teamFrom, type Clock, type Roster } from "@parks-and-recs/core";
 import { InProcessEventBus } from "./bus/in-process-event-bus.ts";
 import type { OfficeMessage } from "./bus/office-messages.ts";
@@ -10,6 +11,9 @@ import { OfficeProjection } from "./projection/office-projection.ts";
 import { recordActivity } from "./record-activity.ts";
 import { SqliteSeatBook } from "./seats/sqlite-seat-book.ts";
 import { startTicker } from "./ticker.ts";
+
+/** The built office page, inside the same installed version as this server (`apps/web/dist`). */
+export const WEB_ROOT = fileURLToPath(new URL("../../web/dist", import.meta.url));
 
 /** Never "0.0.0.0": the office must not be reachable from the network. */
 export const LOOPBACK = "127.0.0.1";
@@ -53,6 +57,7 @@ export async function startOffice({ config, clock, roster, writeLog }: OfficeDep
     bus,
     writeLog,
     team,
+    webRoot: WEB_ROOT,
   });
   await app.listen({ host: LOOPBACK, port: config.port });
 

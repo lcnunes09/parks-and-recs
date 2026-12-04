@@ -39,10 +39,10 @@
 
 ## 6. Serving, packaging and browser test
 
-- [ ] 6.1 Test then serve `apps/web/dist` from the server with the security headers; 404 outside `dist` (verify: server tests)
-- [ ] 6.2 Add `apps/web/dist` to the release package in `release.yml` (verify: workflow dry run lists the files)
+- [x] 6.1 Test then serve `apps/web/dist` from the server with the security headers; 404 outside `dist` (verify: server tests)
+- [x] 6.2 Add `apps/web/dist` to the release package in `release.yml` (verify: workflow dry run lists the files)
 - [ ] 6.3 Add the Playwright smoke test and a CI job for it (verify: job green; closes CI/CD task 2.5)
-- [ ] 6.4 Update `docs/install.md` and `docs/windows-wsl.md` with "Open the office" (verify: docs PR)
+- [x] 6.4 Update `docs/install.md` and `docs/windows-wsl.md` with "Open the office" (verify: docs PR)
 
 ## 7. Real-device check
 
