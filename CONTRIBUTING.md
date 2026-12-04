@@ -20,6 +20,18 @@ idea ──▶ spec PR (OpenSpec proposal) ──owner approves + merges──�
 3. **Archive last.** After the code merges, the Release keeper archives the change so `openspec/specs/`
    describes the system as it is.
 
+**Who each part is written for.** An OpenSpec change has four parts, and only one is technical:
+
+| Part          | Answers                                                | Written in                                                                                                                                             |
+| ------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `proposal.md` | Why are we doing this, and what changes for the owner? | Product language, like a product brief                                                                                                                 |
+| `specs/`      | What must the office do?                               | Product language: what the owner sees and does, as WHEN/THEN scenarios ("WHEN the Builder asks for approval THEN the office shows it waiting for you") |
+| `design.md`   | How will we build it?                                  | Technical: schemas, field names, libraries, code structure, trade-offs                                                                                 |
+| `tasks.md`    | In what order, test-first?                             | Short technical steps                                                                                                                                  |
+
+Proposals and specs never name code, fields, libraries or file paths; that detail moves to `design.md`. Every
+scenario must still be precise enough to become an automated test.
+
 _Why:_ the spec is the cheap place to change your mind. Fixing a requirement in a paragraph costs minutes;
 fixing it in shipped code costs hours.
 

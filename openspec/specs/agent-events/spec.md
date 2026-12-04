@@ -2,74 +2,78 @@
 
 ## Purpose
 
-Defines the single event format that every agent source is converted into, which fields it may carry, how it
-is validated, and what must never be recorded, so the office can show agent activity safely.
+Every time one of your agents does something (starts work, uses a tool, needs your approval, finishes),
+the office receives a short activity note about it. This spec describes what those notes may say, what the
+office refuses to accept, and how it protects your private work. The technical format lives in the change's
+design document.
 
 ## Requirements
 
-### Requirement: Agent event fields
-An agent event SHALL contain exactly these fields: event id, agent id, session id, project name, event type,
-occurred-at time, and source, plus an optional tool name and an optional short status label. No other field
-SHALL be kept.
+### Requirement: Activity notes carry only the basics
+An activity note SHALL say only which agent it is about, which work session, which project, what happened,
+when it happened and where it came from. It MAY also name the tool being used and include a short status
+line. Anything else sent along SHALL be thrown away before the office uses or saves the note.
 
-#### Scenario: Valid event is accepted
-- **WHEN** an event arrives with all required fields set to valid values
-- **THEN** it is accepted and keeps exactly the allowed fields
+#### Scenario: A complete note is accepted
+- **WHEN** the Builder starts running tests in Parks & Recs and the note has every required detail
+- **THEN** the office accepts it and keeps exactly those details
 
-#### Scenario: Unknown fields are dropped
-- **WHEN** an event arrives with an extra field such as "prompt" or "file_contents"
-- **THEN** the extra field is removed before the event is used or stored
-- **AND** the remaining event is accepted if it is otherwise valid
+#### Scenario: Extra details are thrown away
+- **WHEN** a note also includes the words of the prompt or the contents of a file
+- **THEN** the office throws those extra details away
+- **AND** still accepts the rest of the note if it is otherwise fine
 
-### Requirement: Supported event types
-The event type SHALL be one of: session_started, prompt_received, tool_started, tool_finished,
-needs_attention, approval_requested, subagent_started, subagent_finished, session_finished,
-scheduled_run_started, scheduled_run_finished.
+### Requirement: Only known kinds of activity
+A note SHALL describe one of these moments: a session starts, the owner sends a prompt, a tool starts, a tool
+finishes, the agent needs attention, the agent asks for approval, a helper agent starts, a helper agent
+finishes, a session ends, a scheduled shift starts, or a scheduled shift ends.
 
-#### Scenario: Unsupported event type is rejected
-- **WHEN** an event arrives with the type "launch_rocket"
-- **THEN** the event is rejected with a reason that names the invalid type
+#### Scenario: An unknown kind of activity is refused
+- **WHEN** a note says the agent did something the office does not know, such as "launch rocket"
+- **THEN** the office refuses the note and says the kind of activity was not recognised
 
-### Requirement: Event sources
-The source SHALL be one of: claude_code_hook, scheduled_task. New sources SHALL be added only by a new change.
+### Requirement: Only known senders
+A note SHALL come from one of two places: a Claude Code session on the owner's computer, or one of the
+owner's scheduled tasks. Adding a new place SHALL need its own approved change.
 
-#### Scenario: Unknown source is rejected
-- **WHEN** an event arrives with the source "email_body"
-- **THEN** the event is rejected with a reason that names the invalid source
+#### Scenario: A note from an unknown place is refused
+- **WHEN** a note claims to come from somewhere else, such as an email
+- **THEN** the office refuses the note and says where it came from was not recognised
 
-### Requirement: Field limits
-Ids, project names and tool names SHALL be at most 128 characters of letters, digits, dot, dash, underscore
-or colon. The status label SHALL be plain text of at most 80 characters. Occurred-at SHALL be a valid date
-and time with a time zone.
+### Requirement: Sensible sizes and a clear time
+Names (agents, sessions, projects, tools) SHALL be short, simple labels without spaces or symbols. The status
+line SHALL be a single line of at most 80 characters, shown as plain text. Every note SHALL include the time
+together with its time zone, so the office never guesses.
 
-#### Scenario: Oversized field is rejected
-- **WHEN** an event arrives with a project name of 500 characters
-- **THEN** the event is rejected with a reason that names the field
+#### Scenario: A very long project name is refused
+- **WHEN** a note names a project with 500 characters
+- **THEN** the office refuses the note and says the project name is the problem
 
-#### Scenario: Markup in the status label is kept as plain text
-- **WHEN** an event arrives with the status label "<b>hi</b>"
-- **THEN** the label is accepted as the literal text "<b>hi</b>" and is never treated as markup
+#### Scenario: Formatting in a status line is shown as typed
+- **WHEN** a status line contains formatting code such as "<b>hi</b>"
+- **THEN** the office shows exactly "<b>hi</b>" as text and never applies the formatting
 
-#### Scenario: Missing time zone is rejected
-- **WHEN** an event arrives with the occurred-at value "2026-12-04 10:00"
-- **THEN** the event is rejected with a reason that names the field
+#### Scenario: A time without a time zone is refused
+- **WHEN** a note says it happened at "2026-12-04 10:00" with no time zone
+- **THEN** the office refuses the note and says the time is the problem
 
-### Requirement: Sensitive content is never recorded
-The system SHALL NOT accept or store prompts, model responses, code, file contents, command arguments,
-environment variables or credentials in any event field.
+### Requirement: Private work is never recorded
+The office SHALL never accept or save the owner's prompts, the agent's replies, code, file contents, commands,
+settings or passwords and keys.
 
-#### Scenario: Prompt text is not kept
-- **WHEN** an event arrives with a "prompt" field containing the user's message
-- **THEN** no part of that message appears in the accepted event
+#### Scenario: A prompt never reaches the office
+- **WHEN** a note includes the owner's message to the agent
+- **THEN** no part of that message appears in what the office keeps
 
-#### Scenario: Secret-looking status label is rejected
-- **WHEN** an event arrives with a status label that looks like an API key, such as one starting with "sk-"
-- **THEN** the event is rejected with a reason that does not repeat the value
+#### Scenario: A status line that looks like a key is refused
+- **WHEN** a status line looks like an API key, for example text starting with "sk-"
+- **THEN** the office refuses the note without repeating the key anywhere
 
-### Requirement: Validation errors are safe to display
-A rejection SHALL report which field failed and why, and SHALL NOT include the rejected value itself.
+### Requirement: Refusals are safe to show
+When the office refuses a note, it SHALL say which detail was wrong and why, and SHALL never repeat what was
+sent.
 
-#### Scenario: Rejection message omits the value
-- **WHEN** an event is rejected because its agent id contains a space
-- **THEN** the reason names the agent id field and the rule it broke
-- **AND** the reason does not contain the submitted agent id
+#### Scenario: A refusal explains without repeating
+- **WHEN** a note is refused because the agent's name contains a space
+- **THEN** the refusal says the agent name broke the naming rule
+- **AND** the refusal does not show the name that was sent

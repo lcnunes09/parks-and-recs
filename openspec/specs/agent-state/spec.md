@@ -2,85 +2,88 @@
 
 ## Purpose
 
-Defines the work states an agent can be in and the rules that turn its events, plus the passing of time,
-into one current state per agent that the office can display.
+Describes what each agent is doing right now, as the office shows it: working, waiting for you, handing off,
+done, idle or off shift. It also covers how the office decides when an agent has gone quiet, and what it shows
+when one agent is busy in several projects at once. The technical rules live in the change's design document.
 
 ## Requirements
 
-### Requirement: Work states
-Each agent SHALL be in exactly one work state at a time: idle, thinking, calling_tool, blocked, handoff, done
-or clocked_out. The state SHALL carry the project and, for calling_tool, the tool name.
+### Requirement: What an agent can be doing
+Each agent SHALL show exactly one of these at a time: idle, thinking, using a tool, waiting for you, handing
+off to a helper, done, or off shift. The office SHALL also show which project it is about and, while the agent
+uses a tool, which tool.
 
-#### Scenario: New agent starts idle
-- **WHEN** an agent from the roster has no events yet
-- **THEN** its state is idle, or clocked_out if it is a scheduled agent
+#### Scenario: A new agent starts idle
+- **WHEN** an agent is on the team but has not done anything yet
+- **THEN** the office shows it as idle, or off shift if it is a scheduled agent
 
-### Requirement: Event-driven transitions
-Each accepted event SHALL move its session to a state: session_started to idle, prompt_received to thinking,
-tool_started to calling_tool, tool_finished to thinking, needs_attention or approval_requested to blocked,
-subagent_started to handoff, subagent_finished to thinking, session_finished to done.
+### Requirement: Activity moves the agent
+The office SHALL update an agent as its work happens: a new session makes it idle, a prompt from you makes it
+thinking, a tool starting makes it use that tool, a tool finishing makes it thinking again, a request for your
+attention or approval makes it wait for you, a helper starting makes it hand off, a helper finishing makes it
+thinking, and the session ending makes it done.
 
-#### Scenario: Tool call shows the tool
-- **WHEN** a session in thinking receives tool_started with the tool name "Bash"
-- **THEN** the session state becomes calling_tool with the tool name "Bash"
+#### Scenario: Using a tool shows the tool
+- **WHEN** the Builder is thinking and starts using the "Bash" tool
+- **THEN** the office shows the Builder using a tool, and that the tool is "Bash"
 
-#### Scenario: Waiting for permission
-- **WHEN** a session receives approval_requested
-- **THEN** the session state becomes blocked
+#### Scenario: Waiting for your permission
+- **WHEN** an agent asks for your approval
+- **THEN** the office shows it waiting for you
 
-#### Scenario: Work resumes after approval
-- **WHEN** a blocked session receives tool_started
-- **THEN** the session state becomes calling_tool
+#### Scenario: Work resumes after you approve
+- **WHEN** an agent that was waiting for you starts using a tool
+- **THEN** the office shows it using the tool again
 
 ### Requirement: Scheduled shifts
-A scheduled_run_started event SHALL move the scheduled agent to thinking, and scheduled_run_finished SHALL
-move it to clocked_out.
+When a scheduled agent's shift starts, the office SHALL show it thinking. When the shift ends, the office SHALL
+show it off shift.
 
-#### Scenario: Shift ends
-- **WHEN** the Inbox Manager's promo sweep sends scheduled_run_finished
-- **THEN** the Inbox Manager's state becomes clocked_out
+#### Scenario: The shift ends
+- **WHEN** the Inbox Manager finishes its promo sweep
+- **THEN** the office shows the Inbox Manager off shift
 
-### Requirement: Quiet periods
-A session in thinking or handoff with no new events for 5 minutes SHALL become idle. A session in
-calling_tool with no new events for 30 minutes SHALL become idle. A session in done SHALL become idle after
-60 seconds. Blocked SHALL never change because of time alone.
+### Requirement: Going quiet
+An agent that has been thinking or handing off with no news for 5 minutes SHALL show as idle. An agent using a
+tool with no news for 30 minutes SHALL show as idle. An agent that is done SHALL show as idle after 60 seconds.
+An agent waiting for you SHALL keep waiting, however long it takes.
 
-#### Scenario: Quiet thinking session goes idle
-- **WHEN** a session has been in thinking for 5 minutes with no new events
-- **THEN** its state becomes idle
+#### Scenario: A quiet thinker goes idle
+- **WHEN** an agent has been thinking for 5 minutes with no news
+- **THEN** the office shows it as idle
 
-#### Scenario: Long test run stays visible
-- **WHEN** a session has been in calling_tool for 20 minutes with no new events
-- **THEN** its state is still calling_tool
+#### Scenario: A long test run stays visible
+- **WHEN** an agent has been using a tool for 20 minutes with no news
+- **THEN** the office still shows it using the tool
 
-#### Scenario: Blocked waits for the owner
-- **WHEN** a session has been blocked for 2 hours with no new events
-- **THEN** its state is still blocked
+#### Scenario: Waiting for you never times out
+- **WHEN** an agent has been waiting for you for 2 hours
+- **THEN** the office still shows it waiting for you
 
-### Requirement: One displayed state per agent
-When an agent has several active sessions, its displayed state SHALL be the highest-priority session state,
-in this order: blocked, calling_tool, thinking, handoff, done, idle, clocked_out. The displayed project SHALL be
-that session's project.
+### Requirement: One status per agent, most urgent first
+When an agent is active in several projects, the office SHALL show the most urgent status, in this order:
+waiting for you, using a tool, thinking, handing off, done, idle, off shift. The project shown SHALL be the one
+behind that status.
 
-#### Scenario: Blocked in one project wins
-- **WHEN** the Builder is calling_tool in mobile-app and blocked in parks-and-recs
-- **THEN** the Builder's displayed state is blocked with the project parks-and-recs
+#### Scenario: Waiting for you wins
+- **WHEN** the Builder is using a tool in Mobile App and waiting for you in Parks & Recs
+- **THEN** the office shows the Builder waiting for you, in Parks & Recs
 
-### Requirement: Duplicate and late events
-An event whose id was already applied SHALL be ignored. An event older than the latest event already applied
-to the same session SHALL NOT change that session's state.
+### Requirement: Repeated and late news
+News the office has already seen SHALL be ignored. News that arrives late, after something newer about the same
+session, SHALL NOT turn the clock back.
 
-#### Scenario: Duplicate is ignored
-- **WHEN** the same event id arrives twice
+#### Scenario: The same news twice
+- **WHEN** the same activity note arrives twice
 - **THEN** the second copy changes nothing
 
-#### Scenario: Late event does not rewind
-- **WHEN** a session is done and a tool_started event with an earlier time arrives
+#### Scenario: Late news does not turn the clock back
+- **WHEN** a session is done and an older note about starting a tool arrives
 - **THEN** the session stays done
 
-### Requirement: Deterministic results
-Given the same events and the same current time, the derived states SHALL always be the same.
+### Requirement: Same history, same picture
+Given the same history of activity and the same time of day, the office SHALL always show the same thing.
 
-#### Scenario: Replay gives the same answer
-- **WHEN** a recorded list of events is replayed twice with the same clock
-- **THEN** both runs produce identical states for every agent
+#### Scenario: Replaying gives the same picture
+- **WHEN** a recorded day of activity is replayed twice at the same time
+- **THEN** both replays show every agent in the same state
