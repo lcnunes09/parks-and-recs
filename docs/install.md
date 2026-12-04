@@ -88,13 +88,22 @@ Why both? `office:update` installs the new office (the part that runs in the bac
 `~/.parks-and-recs`. The `npm run` commands themselves come from your copy of the project, so that copy
 needs `git pull` too. If npm says "Missing script", your copy is behind: run the first two lines again.
 
-If `git pull` says "Your local changes to the following files would be overwritten by merge:
-package-lock.json", an `npm install` changed that file on your computer. You did nothing wrong, and the
-file is only a list of exact library versions. Put it back, then update as usual:
+If `git pull` says "Your local changes to the following files would be overwritten by merge" and names
+`package.json` or `package-lock.json`, you did nothing wrong. Something on your computer rewrote that file,
+usually only its line endings (Windows and Linux end lines differently), so `git diff` may even show nothing.
+Since version 0.5 the project tells git to always use Linux line endings, so this should not come back.
+To get unstuck, put the files back and update as usual:
 
 ```bash
-git checkout -- package-lock.json
+git checkout -- package.json package-lock.json
 git pull && npm ci
+```
+
+Once, after that pull, refresh your copy so every file gets the right line endings. It only throws away
+changes to the project's own files, which you never make (your office's history lives in `~/.parks-and-recs`):
+
+```bash
+git rm -r --cached -q . && git reset --hard -q
 ```
 
 Use `npm ci` rather than `npm install`: it installs exactly what the project lists and never changes

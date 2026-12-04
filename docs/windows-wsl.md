@@ -95,7 +95,11 @@ git pull && npm ci && npm run office:update
 ```
 
 `git pull` brings new commands into your copy; `office:update` installs the new office itself. If `git pull` complains
-about `package-lock.json`, see "Update to the latest release" in [install.md](install.md).
+about `package.json` or `package-lock.json`, see "Update to the latest release" in [install.md](install.md).
+
+Tip: git inside Ubuntu should keep Linux line endings. If you copied your Windows git settings, run
+`git config --global core.autocrlf input` once in Ubuntu. The project now forces the right line endings
+itself, so this is only a belt-and-braces setting.
 
 ## Opening the office from Windows
 
