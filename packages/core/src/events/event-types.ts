@@ -22,3 +22,22 @@ export type EventType = (typeof EVENT_TYPES)[number];
 export const EVENT_SOURCES = ["claude_code_hook", "scheduled_task"] as const;
 
 export type EventSource = (typeof EVENT_SOURCES)[number];
+
+/**
+ * Claude Code's permission modes, as the hook input's `permission_mode` field sends them. Checked against the
+ * hooks reference on 2026-12-04 (https://code.claude.com/docs/en/hooks, "Common input fields"); the mode
+ * labelled Manual arrives as "default". A mode not on this list is dropped, never shown wrongly.
+ */
+export const PERMISSION_MODES = [
+  "default",
+  "plan",
+  "acceptEdits",
+  "auto",
+  "dontAsk",
+  "bypassPermissions",
+] as const;
+
+export type PermissionMode = (typeof PERMISSION_MODES)[number];
+
+/** The notes that are hand-offs, the only ones that may name a helper. */
+export const HANDOFF_TYPES: ReadonlySet<EventType> = new Set(["subagent_started", "subagent_finished"]);

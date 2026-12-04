@@ -1,4 +1,12 @@
-export { EVENT_SOURCES, EVENT_TYPES, type EventSource, type EventType } from "./event-types.ts";
+export {
+  EVENT_SOURCES,
+  EVENT_TYPES,
+  HANDOFF_TYPES,
+  PERMISSION_MODES,
+  type EventSource,
+  type EventType,
+  type PermissionMode,
+} from "./event-types.ts";
 export { agentEventSchema, type AgentEvent } from "./agent-event-schema.ts";
 export { parseAgentEvent, type ParseResult, type ValidationError } from "./parse-agent-event.ts";
 export { looksLikeSecret } from "./secret-detector.ts";

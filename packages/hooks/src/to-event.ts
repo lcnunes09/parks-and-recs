@@ -1,4 +1,9 @@
-import { parseAgentEvent, type AgentEvent } from "@parks-and-recs/core";
+import {
+  parseAgentEvent,
+  PERMISSION_MODES,
+  type AgentEvent,
+  type PermissionMode,
+} from "@parks-and-recs/core";
 import { HANDOFF_HOOKS, HOOK_TO_EVENT, isHookName } from "./hook-mapping.ts";
 
 export interface ReporterContext {
@@ -40,7 +45,8 @@ const textField = (payload: Record<string, unknown>, key: string): string | unde
 };
 
 /**
- * Builds the activity note for one hook call. It reads ONLY session_id, cwd, tool_name and agent_type;
+ * Builds the activity note for one hook call. It reads ONLY session_id, cwd, tool_name, agent_type and
+ * permission_mode;
  * prompts, commands, file contents, replies and paths are never touched (allow-list, not pass-through).
  * Returns null when there is nothing safe and valid to send.
  */
@@ -52,15 +58,18 @@ export function toEvent(hookName: string, payload: unknown, context: ReporterCon
   const cwd = textField(fields, "cwd");
   if (sessionId === undefined || cwd === undefined) return null;
 
+  // A roster helper's own work shows as that character; a hand-off shows on the one who handed off and
+  // names the helper instead.
   const helper = textField(fields, "agent_type");
-  const isRosterHelper =
-    helper !== undefined && context.rosterIds.has(helper) && !HANDOFF_HOOKS.has(hookName);
+  const helperOnRoster = helper !== undefined && context.rosterIds.has(helper) ? helper : undefined;
+  const isHandoff = HANDOFF_HOOKS.has(hookName);
   const tool = toId(textField(fields, "tool_name") ?? "");
+  const permissionMode = toPermissionMode(textField(fields, "permission_mode"));
   const toolIsPlainName = tool !== undefined && tool === textField(fields, "tool_name");
 
   const result = parseAgentEvent({
     eventId: context.newId(),
-    agentId: isRosterHelper ? helper : context.defaultAgent,
+    agentId: !isHandoff && helperOnRoster !== undefined ? helperOnRoster : context.defaultAgent,
     sessionId,
     project: toId(context.projectFor(cwd)) ?? "unknown",
     // eslint-disable-next-line security/detect-object-injection -- hookName was checked by isHookName
@@ -68,6 +77,13 @@ export function toEvent(hookName: string, payload: unknown, context: ReporterCon
     occurredAt: localIsoWithOffset(context.now),
     source: "claude_code_hook",
     ...(toolIsPlainName ? { tool } : {}),
+    ...(permissionMode === undefined ? {} : { permissionMode }),
+    ...(isHandoff && helperOnRoster !== undefined ? { helper: helperOnRoster } : {}),
   });
   return result.ok ? result.event : null;
+}
+
+/** The mode if it is one Claude Code is known to send; anything else is left out, not guessed. */
+function toPermissionMode(raw: string | undefined): PermissionMode | undefined {
+  return PERMISSION_MODES.find((mode) => mode === raw);
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EVENT_SOURCES, EVENT_TYPES } from "./event-types.ts";
+import { EVENT_SOURCES, EVENT_TYPES, PERMISSION_MODES, type PermissionMode } from "./event-types.ts";
 import { looksLikeSecret } from "./secret-detector.ts";
 
 /**
@@ -52,8 +52,20 @@ export const agentEventSchema = z.object(
     source: z.enum(EVENT_SOURCES, { error: RULES.source }),
     tool: id.optional(),
     label: label.optional(),
+    // Soft facts: a bad value is dropped (caught as undefined) instead of rejecting the whole note.
+    permissionMode: z.enum(PERMISSION_MODES).optional().catch(undefined),
+    helper: id.optional().catch(undefined),
   },
   { error: RULES.object },
 );
 
-export type AgentEvent = z.infer<typeof agentEventSchema>;
+type ParsedEvent = z.infer<typeof agentEventSchema>;
+
+/**
+ * A validated note. The two soft facts are left out when they were dropped (never present as `undefined`),
+ * which `parseAgentEvent` makes true.
+ */
+export type AgentEvent = Omit<ParsedEvent, "permissionMode" | "helper"> & {
+  readonly permissionMode?: PermissionMode;
+  readonly helper?: string;
+};
