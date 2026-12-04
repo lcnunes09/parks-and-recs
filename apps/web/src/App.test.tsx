@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { App, type RoomProps } from "./App.tsx";
 import { createOfficeStore } from "./store/office-store.ts";
@@ -101,11 +101,31 @@ describe("App", () => {
     render(<App store={store} clock={() => NOW} />);
     expect(screen.getByRole("tab", { name: "Office" }).getAttribute("aria-selected")).toBe("true");
 
-    fireEvent.click(screen.getByRole("button", { name: "Hide team" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Team/ }));
     expect(screen.queryByRole("navigation", { name: "Team" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Show team" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Team/ }));
     expect(screen.getByRole("navigation", { name: "Team" })).toBeDefined();
+  });
+
+  it("starts with the team folded on a phone, but keeps Needs you open", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "blocked" }] });
+    render(<App store={store} clock={() => NOW} narrow />);
+
+    expect(screen.queryByRole("navigation", { name: "Team" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Show me" })).toBeDefined();
+  });
+
+  it("keeps the summary, Needs you and the team together in one column on the left (prototype v4)", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "blocked" }] });
+    render(<App store={store} clock={() => NOW} />);
+
+    const column = screen.getByRole("region", { name: "Office panels" });
+    expect(within(column).getByRole("status")).toBeDefined();
+    expect(within(column).getByRole("complementary", { name: "Needs you" })).toBeDefined();
+    expect(within(column).getByRole("navigation", { name: "Team" })).toBeDefined();
   });
 
   it("opens Projects and Board as full pages over the room, and keeps Needs you in view", () => {

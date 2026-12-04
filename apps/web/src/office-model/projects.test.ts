@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { needsYou, projectsView } from "./projects.ts";
+import { needsYou, PROJECT_COLOURS, projectColour, projectsView } from "./projects.ts";
 import type { AgentView } from "./status.ts";
 
 describe("projectsView", () => {
@@ -66,5 +66,15 @@ describe("needsYou", () => {
     ];
 
     expect(needsYou(team)).toEqual([{ agentId: "y", since: 5 }, { agentId: "x" }]);
+  });
+});
+
+describe("projectColour", () => {
+  it("gives each project the same soft colour every time, from a fixed set", () => {
+    expect(projectColour("website")).toBe(projectColour("website"));
+    expect(PROJECT_COLOURS).toContain(projectColour("parks-and-recs"));
+    expect(
+      new Set(["website", "inbox", "parks-and-recs", "budget-app"].map(projectColour)).size,
+    ).toBeGreaterThan(1);
   });
 });

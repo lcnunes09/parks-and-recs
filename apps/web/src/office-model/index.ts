@@ -11,7 +11,14 @@ export {
   type AreaId,
   type Place,
 } from "./places.ts";
-export { needsYou, projectsView, type Ask, type ProjectView } from "./projects.ts";
+export {
+  needsYou,
+  PROJECT_COLOURS,
+  projectColour,
+  projectsView,
+  type Ask,
+  type ProjectView,
+} from "./projects.ts";
 export { motionAt, POSES, type Pose } from "./poses.ts";
 export { seededRandom } from "./random.ts";
 export { sinceWords } from "./since.ts";

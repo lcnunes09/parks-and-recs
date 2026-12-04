@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
-import { doingNow, sinceWords, STATUS } from "../office-model/index.ts";
+import { doingNow, projectColour, sinceWords, STATUS } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
+import { Avatar, ProjectChip } from "./Avatar.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 
 export interface AgentCardProps {
@@ -29,7 +30,10 @@ export function AgentCard({ row, now, onClose }: AgentCardProps) {
       <button ref={closeButton} type="button" className="close" aria-label="Close" onClick={onClose}>
         ×
       </button>
-      <h2 id="agent-card-title">{row.title}</h2>
+      <h2 id="agent-card-title">
+        <Avatar row={row} />
+        {row.title}
+      </h2>
       {member.role !== undefined && <p className="role">{member.role}</p>}
       <dl>
         <dt>Status</dt>
@@ -39,7 +43,13 @@ export function AgentCard({ row, now, onClose }: AgentCardProps) {
         <dt>Doing now</dt>
         <dd>{doingNow(row)}</dd>
         <dt>Project</dt>
-        <dd>{row.project ?? "—"}</dd>
+        <dd>
+          {row.project === undefined ? (
+            "—"
+          ) : (
+            <ProjectChip name={row.project} colour={projectColour(row.project)} />
+          )}
+        </dd>
         <dt>How long</dt>
         <dd>{sinceWords(row.since, now) || "—"}</dd>
         <dt>On the desk</dt>

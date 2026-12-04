@@ -1,5 +1,6 @@
 import { byUrgency, doingNow, sinceWords, STATUS } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
+import { Avatar, CeoAvatar } from "./Avatar.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 
 export interface TeamListProps {
@@ -8,11 +9,16 @@ export interface TeamListProps {
   readonly onSelect: (agentId: string) => void;
 }
 
-/** Every agent with dot, status and doing-now words, most urgent first. Each row opens the agent's card. */
+/** You (the CEO) first, then every agent with avatar, dot, status and doing-now words, most urgent first. Each row opens the agent's card. */
 export function TeamList({ rows, now, onSelect }: TeamListProps) {
   return (
     <nav aria-label="Team">
       <ul className="team-list">
+        <li className="ceo-row">
+          <CeoAvatar />
+          <span className="name">You</span>
+          <span className="role">CEO</span>
+        </li>
         {byUrgency(rows).map((row) => {
           const word = STATUS[row.state].word;
           const doing = doingNow(row);
@@ -24,6 +30,7 @@ export function TeamList({ rows, now, onSelect }: TeamListProps) {
                   onSelect(row.agentId);
                 }}
               >
+                <Avatar row={row} />
                 <StatusDot agent={row} />
                 <span className="name">{row.title}</span>
                 <span className="status">{word}</span>

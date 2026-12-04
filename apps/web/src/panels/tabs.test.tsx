@@ -84,7 +84,9 @@ describe("ProjectsTab", () => {
 
     render(<ProjectsTab rows={rows} />);
 
+    expect(screen.getByRole("heading", { level: 2, name: "Projects" })).toBeDefined();
     const items = screen.getAllByRole("heading", { level: 3 }).map((h) => h.closest("li"));
+    expect(items[0]?.style.borderTopColor).not.toBe("");
     expect(items.map((li) => li?.textContent)).toEqual([
       "parks-and-recs1 waiting for your OKReviewerNeeds your OK",
       "websiteBuilderEditing a file",
@@ -128,6 +130,8 @@ describe("BoardTab", () => {
       "QA tester FreeFree—",
     ]);
     expect(onSelect).toHaveBeenCalledWith("qa");
+    expect(screen.getByRole("heading", { level: 2, name: "Who is working on what" })).toBeDefined();
+    expect(within(body).getAllByRole("row")[0]?.querySelector(".avatar")).not.toBeNull();
   });
 });
 
@@ -159,6 +163,12 @@ describe("AgentCard", () => {
     ]) {
       expect(within(card).getByText(text, { exact: false })).toBeDefined();
     }
+  });
+
+  it("shows the agent's avatar next to the name", () => {
+    render(<AgentCard row={builder} now={NOW} onClose={() => undefined} />);
+
+    expect(screen.getByRole("dialog").querySelector(".avatar")).not.toBeNull();
   });
 
   it("closes with Escape or the close button, and takes focus so keyboards can", () => {

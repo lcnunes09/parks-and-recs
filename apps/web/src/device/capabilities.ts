@@ -32,3 +32,8 @@ export function watchReducedMotion(
     query.removeEventListener("change", listener);
   };
 }
+
+/** Phone-sized screens, where the prototype starts with the team and Needs you folded away. */
+export function isNarrow(matchMedia: ((query: string) => MediaQueryList) | undefined): boolean {
+  return matchMedia?.("(max-width: 760px)").matches ?? false;
+}

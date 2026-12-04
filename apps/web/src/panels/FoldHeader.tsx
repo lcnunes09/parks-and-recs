@@ -1,0 +1,26 @@
+export interface FoldHeaderProps {
+  readonly title: string;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+  /** A number badge after the title; orange when something waits for you. */
+  readonly count?: number;
+  readonly urgent?: boolean;
+}
+
+/**
+ * The clickable header of a section in the left column (prototype v4): a chevron, the title and an
+ * optional count. One component for every section, so they all fold the same way (no duplication).
+ */
+export function FoldHeader({ title, open, onToggle, count, urgent = false }: FoldHeaderProps) {
+  return (
+    <h2 className="fold-header">
+      <button type="button" aria-expanded={open} onClick={onToggle}>
+        <span className="chevron" aria-hidden="true">
+          {open ? "▾" : "▸"}
+        </span>
+        {title}
+        {count !== undefined && <span className={urgent ? "count" : "count calm"}>{count}</span>}
+      </button>
+    </h2>
+  );
+}

@@ -50,6 +50,16 @@ describe("TeamList", () => {
     expect(screen.getByRole("button").textContent).toBe("QA testerFree");
   });
 
+  it("starts with you, the CEO, then gives every agent a round avatar in their shirt colour", () => {
+    render(<TeamList rows={rows} now={NOW} onSelect={() => undefined} />);
+
+    const items = within(screen.getByRole("navigation", { name: "Team" })).getAllByRole("listitem");
+    expect(items[0]?.textContent).toBe("YouCEO");
+    const avatar = items[1]?.querySelector<HTMLElement>(".avatar");
+    expect(avatar?.dataset.initial).toBe("R");
+    expect(avatar?.style.backgroundColor).not.toBe("");
+  });
+
   it("opens the agent's card when a row is clicked", () => {
     const onSelect = vi.fn();
     render(<TeamList rows={rows} now={NOW} onSelect={onSelect} />);
@@ -77,6 +87,41 @@ describe("NeedsYouTray", () => {
     expect(within(tray).getByText(/Answer in Claude Code/)).toBeDefined();
     expect(within(tray).queryByRole("button", { name: /approve|deny/i })).toBeNull();
     expect(onShow).toHaveBeenCalledWith("reviewer");
+  });
+
+  it("shows how many wait in a badge, and folds the list away when its header is clicked", () => {
+    render(
+      <NeedsYouTray
+        rows={[row("qa", "QA tester", { state: "blocked" }), row("rv", "Reviewer", { state: "blocked" })]}
+        now={NOW}
+        onShow={() => undefined}
+      />,
+    );
+    const tray = screen.getByRole("complementary", { name: "Needs you" });
+    expect(within(tray).getByText("2", { selector: ".count" })).toBeDefined();
+
+    const header = within(tray).getByRole("button", { name: /Needs you/ });
+    expect(header.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.click(header);
+    expect(header.getAttribute("aria-expanded")).toBe("false");
+    expect(within(tray).queryByRole("list")).toBeNull();
+
+    fireEvent.click(header);
+    expect(within(tray).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("can start folded, as on a phone", () => {
+    render(
+      <NeedsYouTray
+        rows={[row("qa", "QA tester", { state: "blocked" })]}
+        now={NOW}
+        onShow={() => undefined}
+        startOpen={false}
+      />,
+    );
+
+    expect(screen.queryByRole("list")).toBeNull();
   });
 
   it('says "Nothing needs you right now" and looks calm when nobody waits', () => {

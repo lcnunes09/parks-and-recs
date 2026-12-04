@@ -57,26 +57,79 @@ body {
   padding: 12px 16px;
 }
 
-.corner {
-  display: grid;
-  gap: 16px;
-  align-content: start;
-  min-width: 0;
-}
-
-.team-card .summary {
-  padding: 0;
+.side .summary {
+  padding: 0 0 10px;
   border: 0;
   background: none;
 }
 
-.fold {
-  margin-top: 8px;
-  padding: 4px 12px;
-  border: 1px solid var(--line);
+/* Section headers in the left column: chevron, title, count. The whole header folds the section. */
+.fold-header {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.fold-header button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+}
+
+.fold-header button:hover {
+  background: var(--bg);
+}
+
+.chevron {
+  width: 14px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.count {
+  padding: 1px 8px;
   border-radius: 999px;
-  background: var(--panel);
-  font-size: 0.85rem;
+  background: #e8541a;
+  color: #ffffff;
+  font-size: 12px;
+}
+
+.count.calm {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.side > .needs-you,
+.side > .team-section {
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+
+.side > .needs-you.waiting {
+  margin: 0 -16px;
+  padding: 8px 16px 8px 12px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-left: 4px solid var(--orange);
+  background: none;
+}
+
+/* The tray's own buttons are outlined in orange; its fold header stays plain like the others. */
+.needs-you .fold-header button {
+  margin: 0;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  color: var(--ink);
 }
 
 .room {
@@ -433,10 +486,10 @@ code {
 }
 
 /*
- * With the 3D room: the room fills the window and the panels float over it, as in the prototype.
- * Summary and team top left; views and Needs you top right; camera and agent card bottom right;
- * Projects and Board open as full pages over the room. Cards are slightly see-through so the
- * office stays visible behind them.
+ * With the 3D room (prototype v4): the room fills the window. One connected column on the left holds
+ * the summary, Needs you and Team (Chat later); each section folds on its header, so the office stays
+ * clear. Views top right; camera and agent card bottom right; Projects and Board open as full pages.
+ * Cards are slightly see-through so the office stays visible behind them.
  */
 .floating {
   display: block;
@@ -456,7 +509,6 @@ code {
 }
 
 .floating .card,
-.floating .needs-you,
 .floating [role="tablist"],
 .floating .agent-card {
   background: color-mix(in srgb, var(--panel) 92%, transparent);
@@ -466,38 +518,140 @@ code {
   backdrop-filter: blur(6px);
 }
 
-.floating .team-card {
-  position: fixed; /* also anchors the fold button */
+/* The column is as tall as what it holds, up to the window, so a short team leaves the office clear. */
+.floating .side {
+  position: fixed;
   top: 14px;
   left: 14px;
-  z-index: 3;
-  width: min(340px, calc(100vw - 28px));
   max-height: calc(100vh - 28px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  width: min(340px, calc(100vw - 28px));
+  overflow: hidden;
+}
+
+/* Needs you takes what it needs (up to about a third); the team fills the rest and scrolls. */
+.floating .side > .needs-you {
+  flex: 0 1 auto;
+  max-height: 40%;
   overflow-y: auto;
 }
 
-.floating .corner {
-  position: fixed;
-  top: 14px;
-  right: 14px;
-  z-index: 3;
-  width: min(340px, calc(100vw - 28px));
-  justify-items: end;
+.floating .side > .team-section {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
-.floating .corner .tabs {
+.floating .side > .team-section:has([aria-expanded="false"]) {
+  flex: none;
+}
+
+/*
+ * Prototype v5: compact type in the left column, so more of the team fits without scrolling,
+ * and slim rounded scrollbars in the card colours instead of the system's dark ones with arrows.
+ */
+.side {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.side .summary {
+  gap: 2px 8px;
+  font-size: 12px;
+}
+
+.side .summary strong {
+  font-size: 1rem;
+}
+
+.side .fold-header {
+  font-size: 14px;
+}
+
+.side .fold-header button {
+  padding: 3px 4px;
+}
+
+.side .count {
+  padding: 0 7px;
+  font-size: 11px;
+}
+
+.side .team-list button,
+.side .ceo-row {
+  padding: 5px 4px;
+  gap: 0 8px;
+}
+
+.side .team-list .doing,
+.side .team-list .since,
+.side .ceo-row .role {
+  font-size: 11px;
+}
+
+.side .avatar {
+  width: 26px;
+  height: 26px;
+  font-size: 11px;
+}
+
+.side .team-list button {
+  grid-template-columns: 26px 10px 1fr auto;
+}
+
+.side .needs-you li {
+  gap: 2px 8px;
+  padding: 4px 0;
+}
+
+.side .needs-you li button {
+  padding: 2px 10px;
+  font-size: 12px;
+}
+
+.side * {
+  scrollbar-width: thin;
+  scrollbar-color: #c9d3c4 transparent;
+}
+
+.side ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.side ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.side ::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #c9d3c4;
+}
+
+.side ::-webkit-scrollbar-thumb:hover {
+  background: #9fb39a;
+}
+
+.side ::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* The tab section itself stays in the page flow, so the pages it opens sit below the left column. */
+.floating .tabs {
   padding: 0;
   border: 0;
   background: none;
 }
 
-.floating [role="tablist"],
-.floating .needs-you {
-  position: relative;
-  z-index: 3; /* above the Projects and Board pages, which share this corner */
-}
-
 .floating [role="tablist"] {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 3; /* above the Projects and Board pages, which open from these tabs */
   margin: 0;
   padding: 4px;
   border-radius: 999px;
@@ -514,18 +668,7 @@ code {
   box-shadow: 0 1px 4px rgb(0 0 0 / 15%);
 }
 
-.floating .needs-you {
-  width: 100%;
-  max-height: 45vh;
-  overflow-y: auto;
-}
-
-.floating .needs-you.waiting {
-  border: 2px solid var(--orange);
-  background: color-mix(in srgb, var(--orange-soft) 94%, transparent);
-}
-
-/* Projects and Board: a full page over the room, below the floating corner. */
+/* Projects and Board: a full page over the room, right of the left column. */
 .floating [role="tabpanel"] {
   position: fixed;
   inset: 0;
@@ -537,13 +680,20 @@ code {
 
 @media (min-width: 1100px) {
   .floating [role="tabpanel"] {
-    padding-right: 380px;
+    padding-left: 380px;
   }
 }
 
-.floating:not([data-view="office"]) .team-card,
+/* On Projects and Board only Needs you stays in the column. */
+.floating:not([data-view="office"]) .side > .summary,
+.floating:not([data-view="office"]) .side > .team-section,
 .floating:not([data-view="office"]) .camera-buttons {
   display: none;
+}
+
+.floating:not([data-view="office"]) .side > .needs-you {
+  max-height: none;
+  border-top: 0;
 }
 
 .floating .offline {
@@ -553,17 +703,6 @@ code {
   z-index: 4;
   transform: translateX(-50%);
   box-shadow: 0 2px 14px rgb(0 0 0 / 14%);
-}
-
-.floating .team-card {
-  padding-top: 14px;
-}
-
-.floating .fold {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  margin: 0;
 }
 
 /* Camera: a column of round icon buttons, bottom right; the agent card sits just left of it. */
@@ -593,36 +732,148 @@ code {
   z-index: 3;
 }
 
-/* Phones: the room takes the top of the screen and the panels follow it, so nothing hides the office. */
+/* Avatars: a round badge in the agent's shirt colour; the letter comes from data-initial. */
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.avatar::before {
+  content: attr(data-initial);
+}
+
+.avatar.ceo {
+  background: #e0b021;
+  color: #1d2124;
+  font-size: 10px;
+}
+
+.team-list button {
+  grid-template-columns: 28px 10px 1fr auto;
+}
+
+.team-list .avatar {
+  grid-row: span 2;
+}
+
+.team-list .dot {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.team-list .doing {
+  grid-column: 3;
+}
+
+.team-list .since {
+  grid-column: 4;
+}
+
+.ceo-row {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  gap: 2px 10px;
+  align-items: center;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ceo-row .name {
+  grid-column: 2;
+}
+
+.ceo-row .role {
+  grid-column: 3;
+}
+
+.project {
+  color: #1d2124;
+  border: 0;
+  font-weight: 600;
+}
+
+/* Needs you: a count badge and a fold button, as in the prototype. */
+
+/* Projects and Board pages: a title, a short intro, then cards or a table. */
+.page h2 {
+  margin: 0 0 4px;
+  font-size: 1.8rem;
+  letter-spacing: -0.02em;
+}
+
+.page .lede {
+  margin: 0 0 18px;
+  color: var(--muted);
+}
+
+.projects {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 14px;
+}
+
+.projects > li {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-top: 6px solid;
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+.projects li li {
+  align-items: center;
+  padding: 3px 0;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.board .who {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.agent-card h2 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Phones (prototype v4): the column sits on top with the team folded; views bottom left. */
 @media (max-width: 760px) {
-  .floating {
-    display: grid;
-    gap: 12px;
-    padding: 0 12px 12px;
+  .floating .side {
+    top: 12px;
+    left: 12px;
+    width: calc(100vw - 24px);
+    max-height: calc(100vh - 100px);
   }
 
-  .floating .room,
-  .floating .room-loading {
-    position: relative;
-    inset: auto;
-    height: 62vh;
-    margin: 0 -12px;
-  }
-
-  .floating .team-card,
-  .floating .corner {
-    position: static;
-    width: auto;
-    max-height: none;
-  }
-
-  .floating .corner {
-    justify-items: stretch;
+  .floating [role="tablist"] {
+    top: auto;
+    right: auto;
+    bottom: 12px;
+    left: 12px;
   }
 
   .floating [role="tabpanel"] {
-    position: static;
-    padding: 0;
-    background: none;
+    padding: 16px 16px 80px;
+  }
+
+  .floating .agent-card {
+    right: 64px;
+    bottom: 70px;
+    width: calc(100vw - 80px);
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { canDraw3D, watchReducedMotion } from "./capabilities.ts";
+import { canDraw3D, isNarrow, watchReducedMotion } from "./capabilities.ts";
 
 const canvasWith = (kinds: readonly string[]) => () =>
   ({ getContext: (kind: string) => (kinds.includes(kind) ? {} : null) }) as unknown as HTMLCanvasElement;
@@ -51,5 +51,15 @@ describe("watchReducedMotion", () => {
     watchReducedMotion(undefined, (reduced) => seen.push(reduced))();
 
     expect(seen).toEqual([false]);
+  });
+});
+
+describe("isNarrow", () => {
+  it("is true on a phone-sized screen, and false when the browser cannot tell", () => {
+    const media = (matches: boolean) => () => ({ matches }) as MediaQueryList;
+
+    expect(isNarrow(media(true))).toBe(true);
+    expect(isNarrow(media(false))).toBe(false);
+    expect(isNarrow(undefined)).toBe(false);
   });
 });
