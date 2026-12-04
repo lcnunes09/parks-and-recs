@@ -102,6 +102,10 @@ review in about 15 minutes (roughly under 400 changed lines, not counting lockfi
   logged or stored (see `SECURITY.md`).
 - New dependencies are named in the PR and approved by the owner; versions are pinned and the lockfile is
   committed.
+- Install scripts are decided on purpose. npm 12 blocks a dependency's install script unless
+  `allowScripts` in `package.json` allows it. Today both are `false`: `better-sqlite3` ships ready-made
+  binaries, so it needs no compiling, and `lefthook`'s script repeats our own `prepare` step. A new
+  dependency with an install script gets an entry here, with the reason in its PR.
 - Code is easy to read: small functions with one job (SOLID), no duplication, names that explain intent.
 - Docs updated where behaviour or setup changed.
 
