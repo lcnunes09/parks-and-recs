@@ -2,7 +2,6 @@ import { Html, OrbitControls, OrthographicCamera } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import { useEffect, useRef, type ComponentRef } from "react";
 import {
-  CEO_LOOK,
   doingNow,
   lookFor,
   placeForSeat,
@@ -11,6 +10,7 @@ import {
   STATUS,
   WING_WIDTH,
   wingsFor,
+  type FullLook,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Building } from "./Building.tsx";
@@ -133,10 +133,10 @@ function Agent({
 }
 
 /** You, the CEO, in the corner office. */
-function Ceo({ reducedMotion }: { readonly reducedMotion: boolean }) {
+function Ceo({ look, reducedMotion }: { readonly look: FullLook; readonly reducedMotion: boolean }) {
   return (
     <group position={[9.2, 0.16, 7.2]} rotation-y={(-3 * Math.PI) / 4}>
-      <Character look={CEO_LOOK} pose={POSES.done} reducedMotion={reducedMotion} />
+      <Character look={look} pose={POSES.done} reducedMotion={reducedMotion} />
       <Html position={[0, 2.4, 0]} center zIndexRange={[20, 0]}>
         <div className="tag tag-ceo">You · CEO</div>
       </Html>
@@ -187,10 +187,11 @@ export interface OfficeSceneProps {
   readonly rows: readonly AgentRow[];
   readonly reducedMotion: boolean;
   readonly onSelect: (agentId: string) => void;
+  readonly ceoLook: FullLook;
 }
 
 /** The 3D office. Reads only what it is given and draws it; all decisions live in the office model. */
-export default function OfficeScene({ rows, reducedMotion, onSelect }: OfficeSceneProps) {
+export default function OfficeScene({ rows, reducedMotion, onSelect, ceoLook }: OfficeSceneProps) {
   const controls = useRef<Controls | null>(null);
   const wings = wingsFor(rows.map((r) => r.member.seat));
   const distance = 60;
@@ -232,7 +233,7 @@ export default function OfficeScene({ rows, reducedMotion, onSelect }: OfficeSce
         {rows.map((row) => (
           <Agent key={row.agentId} row={row} reducedMotion={reducedMotion} onSelect={onSelect} />
         ))}
-        <Ceo reducedMotion={reducedMotion} />
+        <Ceo look={ceoLook} reducedMotion={reducedMotion} />
         <CameraRig wings={wings} controlsRef={controls} />
       </Canvas>
       <div className="camera-buttons" role="group" aria-label="Camera">

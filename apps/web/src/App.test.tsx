@@ -169,4 +169,20 @@ describe("App", () => {
 
     expect(store.getState().selected).toBe("builder");
   });
+
+  it("Change your hair: a red bun shows in the room and in your avatar in the team list", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [] });
+    const Room = ({ ceoLook }: RoomProps) => <p>{`room: you have ${ceoLook.style} ${ceoLook.hair} hair`}</p>;
+    render(<App store={store} clock={() => NOW} Room={Room} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /You/ }));
+    const look = screen.getByRole("group", { name: "Your look" });
+    fireEvent.change(within(look).getByLabelText("Hair style"), { target: { value: "bun" } });
+    fireEvent.change(within(look).getByLabelText("Hair colour"), { target: { value: "#b4472d" } });
+
+    expect(screen.getByText("room: you have bun #b4472d hair")).toBeDefined();
+    const you = within(screen.getByRole("navigation", { name: "Team" })).getByRole("button", { name: /You/ });
+    expect([...you.querySelectorAll("[fill]")].map((e) => e.getAttribute("fill"))).toContain("#b4472d");
+  });
 });

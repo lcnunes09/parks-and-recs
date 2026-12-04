@@ -24,8 +24,10 @@ test("the private link opens the office, clears the address bar and shows change
 
   await expect(page.getByRole("status")).toHaveText(/^1 working · 1 needs you · /);
   const team = page.getByRole("navigation", { name: "Team" }).getByRole("button");
-  await expect(team.nth(0)).toContainText("Reviewer");
-  await expect(team.nth(1)).toContainText("Editing a file");
+  // You come first (your own card), then the agents, most urgent first.
+  await expect(team.nth(0)).toContainText("You");
+  await expect(team.nth(1)).toContainText("Reviewer");
+  await expect(team.nth(2)).toContainText("Editing a file");
 
   await page.getByRole("button", { name: "Show me" }).click();
   await expect(page.getByRole("dialog", { name: "Reviewer" })).toContainText("Needs your OK");

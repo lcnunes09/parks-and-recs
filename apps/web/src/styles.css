@@ -468,6 +468,45 @@ button {
   margin: 0;
 }
 
+.your-look {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  align-items: center;
+  margin: 8px 0 0;
+  padding: 8px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.your-look legend {
+  float: left;
+  grid-column: 1 / -1;
+  margin-bottom: 4px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.your-look label {
+  display: contents;
+}
+
+.your-look span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.your-look select {
+  min-height: 26px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+
 .key-help {
   max-width: 640px;
   margin: 48px auto;
@@ -785,6 +824,14 @@ code {
   align-items: center;
   padding: 8px 4px;
   border-bottom: 1px solid var(--line);
+}
+
+.team-list button.ceo-row {
+  grid-template-columns: 28px 1fr auto;
+}
+
+.side .team-list button.ceo-row {
+  grid-template-columns: 26px 1fr auto;
 }
 
 .ceo-row .name {

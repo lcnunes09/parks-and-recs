@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { CEO_LOOK } from "../office-model/index.ts";
 import { createOfficeStore, rowsOf } from "./office-store.ts";
 
 const team = [
@@ -59,5 +60,33 @@ describe("office store", () => {
     store.getState().setReducedMotion(true);
 
     expect(store.getState().reducedMotion).toBe(true);
+  });
+
+  it("starts with your default look, or the one it is given", () => {
+    expect(createOfficeStore().getState().ceoLook).toEqual(CEO_LOOK);
+    const redBun = { ...CEO_LOOK, style: "bun", hair: "#b4472d" } as const;
+    expect(createOfficeStore({ ceoLook: redBun }).getState().ceoLook).toEqual(redBun);
+  });
+
+  it("changes your look and saves it", () => {
+    const saveCeoLook = vi.fn();
+    const store = createOfficeStore({ saveCeoLook });
+    const bun = { ...CEO_LOOK, style: "bun" } as const;
+
+    store.getState().setCeoLook(bun);
+
+    expect(store.getState().ceoLook).toEqual(bun);
+    expect(saveCeoLook).toHaveBeenCalledWith(bun);
+  });
+
+  it("shows one card at a time: your card or an agent's", () => {
+    const store = createOfficeStore();
+    store.getState().select("builder");
+    store.getState().openYou(true);
+    expect(store.getState().selected).toBeUndefined();
+    expect(store.getState().youOpen).toBe(true);
+
+    store.getState().select("builder");
+    expect(store.getState().youOpen).toBe(false);
   });
 });
