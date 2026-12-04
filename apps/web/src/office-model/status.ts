@@ -1,0 +1,59 @@
+import { WORK_STATE_PRIORITY, type WorkState } from "@parks-and-recs/core";
+
+/** What the window knows about one agent right now (the server's display state). */
+export interface AgentView {
+  readonly agentId: string;
+  readonly state: WorkState;
+  readonly project?: string;
+  readonly tool?: string;
+  readonly since?: number;
+  readonly statusLine?: string;
+}
+
+export type StatusGroup = "working" | "needs-you" | "free" | "off";
+
+interface StatusEntry {
+  /** The status in plain words, for the list, board and card. */
+  readonly word: string;
+  /** The dot colour, a plain hex colour. */
+  readonly colour: string;
+  /** Which number of the summary line the agent counts towards. */
+  readonly group: StatusGroup;
+  /** What the name tag says instead of the project, when it says something else. */
+  readonly tag?: string;
+}
+
+/**
+ * One table for every status (Open/Closed): the dot, list, board, card and summary all read from here, so
+ * they can never disagree. TypeScript fails the build if core adds a state this table does not cover.
+ */
+export const STATUS: Readonly<Record<WorkState, StatusEntry>> = {
+  blocked: { word: "Waiting for you", colour: "#f08a24", group: "needs-you" },
+  calling_tool: { word: "Working", colour: "#2fa36b", group: "working" },
+  thinking: { word: "Thinking", colour: "#3b82c4", group: "working" },
+  handoff: { word: "Handing off", colour: "#8a63d2", group: "working" },
+  done: { word: "Done", colour: "#7cc47f", group: "free" },
+  idle: { word: "Free", colour: "#9aa5a0", group: "free" },
+  clocked_out: { word: "Off shift", colour: "#5d6763", group: "off", tag: "back later" },
+};
+
+/** "2 working · 1 needs you · 5 free", plus "· 1 off shift" only when someone is. */
+export function summaryLine(team: readonly AgentView[]): string {
+  const count = (group: StatusGroup) => team.filter((a) => STATUS[a.state].group === group).length;
+  const needs = count("needs-you");
+  const parts = [
+    `${count("working")} working`,
+    `${needs} ${needs === 1 ? "needs" : "need"} you`,
+    `${count("free")} free`,
+  ];
+  const off = count("off");
+  if (off > 0) parts.push(`${off} off shift`);
+  return parts.join(" · ");
+}
+
+/** Most urgent first, using core's priority list; ties keep roster order (a stable sort). */
+export function byUrgency<T extends AgentView>(team: readonly T[]): T[] {
+  return [...team].sort(
+    (a, b) => WORK_STATE_PRIORITY.indexOf(a.state) - WORK_STATE_PRIORITY.indexOf(b.state),
+  );
+}
