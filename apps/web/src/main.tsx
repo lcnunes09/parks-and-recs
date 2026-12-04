@@ -1,12 +1,50 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+import { KeyStore } from "./key/key-store.ts";
+import { browserSocket, liveUrl } from "./live/browser-socket.ts";
+import { OfficeConnection } from "./live/office-connection.ts";
+import { createOfficeStore } from "./store/office-store.ts";
 
+// Composition root: the only place that touches the real browser. Everything it wires is tested on its own.
 const root = document.getElementById("root");
 if (root === null) throw new Error("The page is missing its #root element.");
 
+// Some browsers throw just for reading localStorage when site data is blocked; fall back to "not stored".
+function browserStorage(): Pick<Storage, "getItem" | "setItem" | "removeItem"> {
+  try {
+    return window.localStorage;
+  } catch {
+    return { getItem: () => null, setItem: () => undefined, removeItem: () => undefined };
+  }
+}
+
+const keys = new KeyStore({
+  location: window.location,
+  replaceUrl: (url) => {
+    window.history.replaceState(null, "", url);
+  },
+  storage: browserStorage(),
+});
+const store = createOfficeStore();
+new OfficeConnection({
+  url: liveUrl(window.location),
+  keys,
+  open: browserSocket(WebSocket),
+  schedule: (run, ms) => {
+    const timer = window.setTimeout(run, ms);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  },
+  random: Math.random,
+  onEvent: (event) => {
+    store.getState().apply(event);
+  },
+}).start();
+
 createRoot(root).render(
   <StrictMode>
-    <App />
+    <App store={store} />
   </StrictMode>,
 );
