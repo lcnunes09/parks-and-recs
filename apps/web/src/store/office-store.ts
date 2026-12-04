@@ -1,0 +1,67 @@
+import type { SeatedMember } from "@parks-and-recs/core";
+import { createStore } from "zustand/vanilla";
+import type { ConnectionEvent, ConnectionStatus } from "../live/office-connection.ts";
+import type { AgentView } from "../office-model/index.ts";
+
+export interface OfficeState {
+  readonly status: ConnectionStatus;
+  /** Who is on the team, in roster order, with their desks. */
+  readonly team: readonly SeatedMember[];
+  /** The latest state of each agent, by id. */
+  readonly agents: ReadonlyMap<string, AgentView>;
+  /** The agent whose card is open, if any. */
+  readonly selected: string | undefined;
+}
+
+export interface OfficeActions {
+  /** Feeds one event from OfficeConnection into the store: the only way office data gets in. */
+  readonly apply: (event: ConnectionEvent) => void;
+  /** Arrow-function properties (not methods), so passing `select` around keeps working. */
+  readonly select: (agentId: string | undefined) => void;
+}
+
+export type OfficeStore = ReturnType<typeof createOfficeStore>;
+
+/** One agent as the panels show it: roster details plus live state. */
+export interface AgentRow extends AgentView {
+  readonly title: string;
+  readonly member: SeatedMember;
+}
+
+/**
+ * The window's single source of truth. A factory (not a global) so every test gets a fresh store.
+ * Zustand lets the DOM panels and the 3D scene each subscribe to just the part they draw.
+ */
+export function createOfficeStore() {
+  return createStore<OfficeState & OfficeActions>()((set) => ({
+    status: "connecting",
+    team: [],
+    agents: new Map(),
+    selected: undefined,
+    apply: (event) => {
+      switch (event.type) {
+        case "status":
+          set({ status: event.status });
+          return;
+        case "snapshot":
+          set({ team: event.team, agents: new Map(event.agents.map((a) => [a.agentId, a])) });
+          return;
+        case "agent":
+          set((state) => ({ agents: new Map(state.agents).set(event.agent.agentId, event.agent) }));
+          return;
+      }
+    },
+    select: (agentId) => {
+      set({ selected: agentId });
+    },
+  }));
+}
+
+/** Every agent on the roster, in roster order. An agent the office has no news of yet shows as free. */
+export function rowsOf(state: Pick<OfficeState, "team" | "agents">): AgentRow[] {
+  return state.team.map((member) => ({
+    ...(state.agents.get(member.agentId) ?? { agentId: member.agentId, state: "idle" }),
+    title: member.title,
+    member,
+  }));
+}

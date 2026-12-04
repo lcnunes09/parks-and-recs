@@ -1,0 +1,118 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { row } from "../test-support/rows.ts";
+import { KeyHelp } from "./KeyHelp.tsx";
+import { NeedsYouTray } from "./NeedsYouTray.tsx";
+import { OfflineBanner } from "./OfflineBanner.tsx";
+import { SummaryLine } from "./SummaryLine.tsx";
+import { TeamList } from "./TeamList.tsx";
+
+const NOW = Date.UTC(2026, 11, 4, 17, 30);
+const MIN = 60_000;
+
+describe("SummaryLine", () => {
+  it('reads "2 working · 1 needs you · 5 free" with the local time', () => {
+    const rows = [
+      row("a", "A", { state: "calling_tool" }),
+      row("b", "B", { state: "calling_tool" }),
+      row("c", "C", { state: "blocked" }),
+      ...["d", "e", "f", "g", "h"].map((id) => row(id, id, { state: "idle" })),
+    ];
+
+    render(<SummaryLine rows={rows} now={NOW} timeZone="America/Denver" />);
+
+    expect(screen.getByRole("status").textContent).toBe("2 working · 1 needs you · 5 free");
+    expect(screen.getByText("10:30 AM")).toBeDefined();
+  });
+});
+
+describe("TeamList", () => {
+  const rows = [
+    row("builder", "Builder", { state: "calling_tool", tool: "Bash", since: NOW - 3 * MIN }),
+    row("reviewer", "Reviewer", { state: "blocked" }),
+  ];
+
+  it("lists the agent waiting for you above the one using a tool, with status and doing-now words", () => {
+    render(<TeamList rows={rows} now={NOW} onSelect={() => undefined} />);
+
+    const items = within(screen.getByRole("navigation", { name: "Team" })).getAllByRole("button");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "ReviewerWaiting for youNeeds your OK",
+      "BuilderWorkingRunning a commandfor 3 min",
+    ]);
+  });
+
+  it("opens the agent's card when a row is clicked", () => {
+    const onSelect = vi.fn();
+    render(<TeamList rows={rows} now={NOW} onSelect={onSelect} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Builder/ }));
+
+    expect(onSelect).toHaveBeenCalledWith("builder");
+  });
+});
+
+describe("NeedsYouTray", () => {
+  it("lists who waits for your OK with project and how long, and points to Claude Code", () => {
+    const onShow = vi.fn();
+    const rows = [
+      row("reviewer", "Reviewer", { state: "blocked", project: "parks-and-recs", since: NOW - 4 * MIN }),
+    ];
+
+    render(<NeedsYouTray rows={rows} now={NOW} onShow={onShow} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show me" }));
+
+    const tray = screen.getByRole("complementary", { name: "Needs you" });
+    expect(within(tray).getByText("Reviewer")).toBeDefined();
+    expect(within(tray).getByText("parks-and-recs")).toBeDefined();
+    expect(within(tray).getByText("for 4 min")).toBeDefined();
+    expect(within(tray).getByText(/Answer in Claude Code/)).toBeDefined();
+    expect(within(tray).queryByRole("button", { name: /approve|deny/i })).toBeNull();
+    expect(onShow).toHaveBeenCalledWith("reviewer");
+  });
+
+  it('says "Nothing needs you right now" and looks calm when nobody waits', () => {
+    render(
+      <NeedsYouTray
+        rows={[row("builder", "Builder", { state: "idle" })]}
+        now={NOW}
+        onShow={() => undefined}
+      />,
+    );
+
+    const tray = screen.getByRole("complementary", { name: "Needs you" });
+    expect(tray.textContent).toContain("Nothing needs you right now");
+    expect(tray.className).toContain("calm");
+  });
+
+  it("leaves out the project and the wait when the office does not know them", () => {
+    render(
+      <NeedsYouTray
+        rows={[row("qa", "QA tester", { state: "blocked" })]}
+        now={NOW}
+        onShow={() => undefined}
+      />,
+    );
+
+    const item = within(screen.getByRole("complementary", { name: "Needs you" })).getByRole("listitem");
+    expect(item.textContent).toBe("QA testerShow me");
+  });
+});
+
+describe("OfflineBanner", () => {
+  it("says the office is offline only while it is", () => {
+    const { rerender } = render(<OfflineBanner status="offline" />);
+    expect(screen.getByRole("alert").textContent).toBe("The office is offline, reconnecting…");
+
+    rerender(<OfflineBanner status="live" />);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("KeyHelp", () => {
+  it("explains how to get the private link", () => {
+    render(<KeyHelp />);
+
+    expect(screen.getByText("npm run office:open")).toBeDefined();
+  });
+});
