@@ -25,3 +25,5 @@
 - [ ] No secrets; untrusted input validated; nothing sensitive logged or stored
 - [ ] New dependencies named here and pinned (needs owner sign-off)
 - [ ] Docs updated where behaviour or setup changed
+- [ ] Screen changes: the CI "design-shots" screenshots match the approved prototype in `docs/design/`
+      (differences named here, never silent)

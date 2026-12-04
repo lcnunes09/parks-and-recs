@@ -83,4 +83,13 @@ jobs:
       - run: npm run build
       # Starts a real office with a throwaway home folder, opens the private link, posts notes,
       # and checks the summary, order, agent card, "no key", "wrong key" and "offline then back".
+      # The same run also takes the design-check screenshots (e2e/design.spec.ts).
       - run: npm run e2e -w @parks-and-recs/web
+      # Attaches them to this run as "design-shots", to compare with docs/design/prototype-v3/.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: design-shots
+          path: apps/web/design-shots/
+          retention-days: 14
+          if-no-files-found: warn
