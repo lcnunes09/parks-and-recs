@@ -1,4 +1,9 @@
 export { WORK_STATE_PRIORITY, TRANSITIONS, QUIET_PERIODS_MS, type WorkState } from "./work-states.ts";
 export type { Clock, Roster, RosterAgent } from "./ports.ts";
 export { applyEvent, emptyEngineState, type EngineState, type SessionState } from "./engine.ts";
-export { deriveAgentStates, withQuietPeriod, type AgentDisplayState } from "./derive-agent-states.ts";
+export {
+  agentStatesFrom,
+  deriveAgentStates,
+  withQuietPeriod,
+  type AgentDisplayState,
+} from "./derive-agent-states.ts";

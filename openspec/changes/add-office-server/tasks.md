@@ -2,12 +2,12 @@
 
 ## 1. Setup
 
-- [ ] 1.1 Create the `apps/server` workspace with the dependencies from design.md, pinned; verify `npm test` and `npm run typecheck` pass
+- [x] 1.1 Create the `apps/server` workspace with the dependencies from design.md, pinned; verify `npm test` and `npm run typecheck` pass
 
 ## 2. Storage and projection
 
-- [ ] 2.1 Write failing tests for the event log (append, duplicate ignored, replay order, survives reopen), then implement `SqliteEventLog`; verify with `npm test`
-- [ ] 2.2 Write failing tests for the projection (snapshot on start from history, publishes only changed agents, quiet-period tick), then implement it with the in-process bus; verify with `npm test`
+- [x] 2.1 Write failing tests for the event log (append, duplicate ignored, replay order, survives reopen), then implement `SqliteEventLog`; verify with `npm test`
+- [x] 2.2 Write failing tests for the projection (snapshot on start from history, publishes only changed agents, quiet-period tick), then implement it with the in-process bus; verify with `npm test`
 
 ## 3. HTTP, auth and live updates
 

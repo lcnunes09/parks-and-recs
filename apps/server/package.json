@@ -1,0 +1,21 @@
+{
+  "name": "@parks-and-recs/server",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The local office server: records activity notes and streams live agent states",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fastify/websocket": "11.3.7",
+    "@parks-and-recs/core": "0.0.0",
+    "better-sqlite3": "13.2.0",
+    "fastify": "5.12.8"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "9.6.0"
+  }
+}
