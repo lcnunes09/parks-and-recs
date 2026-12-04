@@ -26,6 +26,51 @@ const CEO_LOOK: FullLook = {
   shirt: "#1f2a24",
 };
 const START_ANGLE = Math.PI / 4;
+interface CameraActions {
+  readonly turn: (quarters: number) => void;
+  readonly zoom: (factor: number) => void;
+  readonly reset: () => void;
+}
+
+/** The camera buttons, stacked bottom right as in the prototype. A new button is one new row. */
+const CAMERA_BUTTONS: readonly { label: string; icon: string; act: (c: CameraActions) => void }[] = [
+  {
+    label: "Turn left",
+    icon: "⟲",
+    act: (c) => {
+      c.turn(-1);
+    },
+  },
+  {
+    label: "Turn right",
+    icon: "⟳",
+    act: (c) => {
+      c.turn(1);
+    },
+  },
+  {
+    label: "Zoom in",
+    icon: "+",
+    act: (c) => {
+      c.zoom(1.25);
+    },
+  },
+  {
+    label: "Zoom out",
+    icon: "−",
+    act: (c) => {
+      c.zoom(0.8);
+    },
+  },
+  {
+    label: "Reset view",
+    icon: "⤢",
+    act: (c) => {
+      c.reset();
+    },
+  },
+];
+
 const START_TILT = Math.PI / 3.4;
 
 type Controls = ComponentRef<typeof OrbitControls>;
@@ -157,10 +202,10 @@ export default function OfficeScene({ rows, reducedMotion, onSelect }: OfficeSce
   const wings = wingsFor(rows.map((r) => r.member.seat));
   const distance = 60;
 
-  const turn = () => {
+  const turn = (quarters: number) => {
     const c = controls.current;
     if (!c) return;
-    c.setAzimuthalAngle(c.getAzimuthalAngle() + Math.PI / 2);
+    c.setAzimuthalAngle(c.getAzimuthalAngle() + (quarters * Math.PI) / 2);
     c.update();
   };
   const zoom = (factor: number) => {
@@ -198,33 +243,19 @@ export default function OfficeScene({ rows, reducedMotion, onSelect }: OfficeSce
         <CameraRig wings={wings} controlsRef={controls} />
       </Canvas>
       <div className="camera-buttons" role="group" aria-label="Camera">
-        <button type="button" onClick={turn}>
-          Turn
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            zoom(1.25);
-          }}
-        >
-          Zoom in
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            zoom(0.8);
-          }}
-        >
-          Zoom out
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            controls.current?.reset();
-          }}
-        >
-          Reset view
-        </button>
+        {CAMERA_BUTTONS.map(({ label, icon, act }) => (
+          <button
+            key={label}
+            type="button"
+            aria-label={label}
+            title={label}
+            onClick={() => {
+              act({ turn, zoom, reset: () => controls.current?.reset() });
+            }}
+          >
+            {icon}
+          </button>
+        ))}
       </div>
     </section>
   );

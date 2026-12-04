@@ -3,6 +3,7 @@ import { useRef, type KeyboardEvent, type ReactNode } from "react";
 export interface Tab {
   readonly id: string;
   readonly label: string;
+  /** What the tab shows. `null` for a view drawn elsewhere, such as the 3D room behind the tabs. */
   readonly panel: ReactNode;
 }
 
@@ -43,7 +44,7 @@ export function Tabs({ tabs, selected, onSelect }: TabsProps) {
             role="tab"
             id={`tab-${tab.id}`}
             aria-selected={tab.id === current?.id}
-            aria-controls={`panel-${tab.id}`}
+            aria-controls={tab.panel === null ? undefined : `panel-${tab.id}`}
             tabIndex={tab.id === current?.id ? 0 : -1}
             onClick={() => {
               onSelect(tab.id);
@@ -53,7 +54,7 @@ export function Tabs({ tabs, selected, onSelect }: TabsProps) {
           </button>
         ))}
       </div>
-      {current && (
+      {current && current.panel !== null && (
         <div role="tabpanel" id={`panel-${current.id}`} aria-labelledby={`tab-${current.id}`}>
           {current.panel}
         </div>
