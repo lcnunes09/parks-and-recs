@@ -49,6 +49,22 @@ describe("Tabs", () => {
     expect(screen.getByRole("tabpanel").textContent).toBe("team panel");
   });
 
+  it("shows no panel for a view that is drawn elsewhere, such as the 3D room behind the tabs", () => {
+    render(
+      <Tabs
+        selected="office"
+        onSelect={() => undefined}
+        tabs={[
+          { id: "office", label: "Office", panel: null },
+          { id: "board", label: "Board", panel: <p>board</p> },
+        ]}
+      />,
+    );
+
+    expect(screen.getByRole("tab", { name: "Office" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("tabpanel")).toBeNull();
+  });
+
   it("falls back to the first tab when asked for one that does not exist", () => {
     render(
       <Tabs selected="nope" onSelect={() => undefined} tabs={[{ id: "a", label: "A", panel: <p>a</p> }]} />,

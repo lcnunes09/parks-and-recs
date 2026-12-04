@@ -43,7 +43,11 @@ export interface AppProps {
   readonly Room?: ComponentType<RoomProps>;
 }
 
-/** Composition root for the window: reads the store and lays out the panels. The 3D room joins later. */
+/**
+ * Composition root for the window. With the 3D room, the room fills the window and the panels float over
+ * it, as in the prototype: summary and team top left, views and Needs you top right, camera and agent card
+ * bottom right. Without it (no 3D, or in tests), the same panels stack on a plain page.
+ */
 export function App({ store, clock = Date.now, has3D = true, Room }: AppProps) {
   const status = useStore(store, (s) => s.status);
   const team = useStore(store, (s) => s.team);
@@ -52,7 +56,8 @@ export function App({ store, clock = Date.now, has3D = true, Room }: AppProps) {
   const selected = useStore(store, (s) => s.selected);
   const reducedMotion = useStore(store, (s) => s.reducedMotion);
   const now = useNow(clock);
-  const [tab, setTab] = useState("team");
+  const [view, setView] = useState("office");
+  const [teamOpen, setTeamOpen] = useState(true);
   const closeCard = useCallback(() => {
     select(undefined);
   }, [select]);
@@ -61,11 +66,10 @@ export function App({ store, clock = Date.now, has3D = true, Room }: AppProps) {
 
   const rows = rowsOf({ team, agents });
   const card = rows.find((r) => r.agentId === selected);
+  const floating = has3D && Room !== undefined;
   return (
-    <div className="office">
-      <SummaryLine rows={rows} now={now} />
-      <OfflineBanner status={status} />
-      {has3D && Room ? (
+    <div className={floating ? "office floating" : "office"} data-view={view}>
+      {floating ? (
         <Suspense fallback={<p className="room-loading">Opening the 3D room…</p>}>
           <Room rows={rows} reducedMotion={reducedMotion} onSelect={select} />
         </Suspense>
@@ -74,18 +78,33 @@ export function App({ store, clock = Date.now, has3D = true, Room }: AppProps) {
           <p className="note">The 3D room is unavailable in this browser. Everything else still works.</p>
         )
       )}
-      <div className="side">
-        <NeedsYouTray rows={rows} now={now} onShow={select} />
+      <section className="card team-card" aria-label="Office summary">
+        <SummaryLine rows={rows} now={now} />
+        <button
+          type="button"
+          className="fold"
+          aria-expanded={teamOpen}
+          onClick={() => {
+            setTeamOpen(!teamOpen);
+          }}
+        >
+          {teamOpen ? "Hide team" : "Show team"}
+        </button>
+        {teamOpen && <TeamList rows={rows} now={now} onSelect={select} />}
+      </section>
+      <div className="corner">
         <Tabs
-          selected={tab}
-          onSelect={setTab}
+          selected={view}
+          onSelect={setView}
           tabs={[
-            { id: "team", label: "Team", panel: <TeamList rows={rows} now={now} onSelect={select} /> },
+            { id: "office", label: "Office", panel: null },
             { id: "projects", label: "Projects", panel: <ProjectsTab rows={rows} /> },
             { id: "board", label: "Board", panel: <BoardTab rows={rows} now={now} onSelect={select} /> },
           ]}
         />
+        <NeedsYouTray rows={rows} now={now} onShow={select} />
       </div>
+      <OfflineBanner status={status} />
       {card && <AgentCard row={card} now={now} onClose={closeCard} />}
     </div>
   );

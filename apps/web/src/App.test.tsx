@@ -84,6 +84,41 @@ describe("App", () => {
     expect(screen.getByText(/No projects yet/)).toBeDefined();
   });
 
+  it("floats the panels over a 3D room that fills the window, like the prototype", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [] });
+    const { container, rerender } = render(<App store={store} clock={() => NOW} Room={() => <p>room</p>} />);
+
+    expect(container.querySelector(".office")?.classList.contains("floating")).toBe(true);
+
+    rerender(<App store={store} clock={() => NOW} has3D={false} Room={() => <p>room</p>} />);
+    expect(container.querySelector(".office")?.classList.contains("floating")).toBe(false);
+  });
+
+  it("starts on the Office view, with the team in a card that folds away", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [] });
+    render(<App store={store} clock={() => NOW} />);
+    expect(screen.getByRole("tab", { name: "Office" }).getAttribute("aria-selected")).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide team" }));
+    expect(screen.queryByRole("navigation", { name: "Team" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show team" }));
+    expect(screen.getByRole("navigation", { name: "Team" })).toBeDefined();
+  });
+
+  it("opens Projects and Board as full pages over the room, and keeps Needs you in view", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [] });
+    const { container } = render(<App store={store} clock={() => NOW} />);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Board" }));
+
+    expect(container.querySelector(".office")?.getAttribute("data-view")).toBe("board");
+    expect(screen.getByRole("complementary", { name: "Needs you" })).toBeDefined();
+  });
+
   it("keeps every panel working, with a note, when the browser cannot draw 3D", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [] });
