@@ -108,6 +108,8 @@ review in about 15 minutes (roughly under 400 changed lines, not counting lockfi
   dependency with an install script gets an entry here, with the reason in its PR.
 - Code is easy to read: small functions with one job (SOLID), no duplication, names that explain intent.
 - Docs updated where behaviour or setup changed.
+- Screen changes match the approved prototype: compare CI's "design-shots" with `docs/design/` and name
+  any difference in the PR (see `docs/design/README.md`).
 
 ## 6. Protecting `main`
 

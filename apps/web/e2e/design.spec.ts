@@ -1,0 +1,60 @@
+import { expect, test, type Page } from "@playwright/test";
+import { TestOffice } from "./office.ts";
+
+/**
+ * The design check. It takes the same screenshots on every run, so a reviewer (and the UX designer)
+ * can put them next to the approved prototype in docs/design/. CI attaches them to the pull request.
+ * It checks only that each view opens; how it looks is a human call against the prototype.
+ */
+const office = new TestOffice();
+const SHOTS = "design-shots";
+
+test.beforeAll(async () => {
+  await office.start();
+  // A small, fixed scene: one agent working, one waiting for you.
+  await office.post("tool_started", "builder", { tool: "Edit", project: "website" });
+  await office.post("approval_requested", "reviewer", { project: "parks-and-recs" });
+});
+
+test.afterAll(async () => {
+  await office.remove();
+});
+
+async function open(page: Page) {
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toHaveText(/1 needs you/);
+  // Give the 3D room time to draw where the browser can; otherwise the note is shown.
+  await expect(page.locator(".room canvas, .note").first()).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(2_000);
+}
+
+test.describe("desktop", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("office, agent card, Board and Projects", async ({ page }) => {
+    await open(page);
+    await page.screenshot({ path: `${SHOTS}/desktop-office.png` });
+
+    await page.getByRole("button", { name: "Show me" }).click();
+    await expect(page.getByRole("dialog", { name: "Reviewer" })).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/desktop-agent-card.png` });
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("tab", { name: "Board" }).click();
+    await expect(page.getByRole("table")).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/desktop-board.png` });
+
+    await page.getByRole("tab", { name: "Projects" }).click();
+    await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/desktop-projects.png` });
+  });
+});
+
+test.describe("phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+
+  test("office with the team folded", async ({ page }) => {
+    await open(page);
+    await page.screenshot({ path: `${SHOTS}/phone-office.png` });
+  });
+});
