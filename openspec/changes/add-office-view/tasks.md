@@ -9,7 +9,7 @@
 
 ## 2. Office model (no browser needed)
 
-- [ ] 2.1 Scaffold `apps/web` (Vite, React, strict TS, Vitest + jsdom, lint) with an empty page (verify: typecheck, lint, test pass in CI)
+- [x] 2.1 Scaffold `apps/web` (Vite, React, strict TS, Vitest + jsdom, lint) with an empty page (verify: typecheck, lint, test pass in CI)
 - [ ] 2.2 Test then build status words, colours, summary counts and most-urgent ordering from one table (verify: "Summary line and team list" scenarios)
 - [ ] 2.3 Test then build doing-now words from status line, tool phrases and status (verify: "Doing now in plain words" scenarios)
 - [ ] 2.4 Test then assign and remember seats (core `assignSeats`, server `seats` table, `seat` in the team list) and turn slots into places with wings (verify: "The office grows with the team" scenarios, including removal and restart)
