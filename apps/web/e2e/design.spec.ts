@@ -9,6 +9,10 @@ import { TestOffice } from "./office.ts";
 const office = new TestOffice();
 const SHOTS = "design-shots";
 
+// Each screenshot of the 3D room is drawn by a software GPU in CI, which takes several seconds,
+// so these tests get more time than the 30 s default.
+test.describe.configure({ timeout: 120_000 });
+
 test.beforeAll(async () => {
   await office.start();
   // A small, fixed scene: one agent working, one waiting for you.
