@@ -6,6 +6,13 @@ This is the first code in the repository, so there is nothing to integrate with 
 The code must be easy for a learning reader to follow, fully testable without a network or a database, and
 reusable later by the server (to store states) and by the 3D client (to animate them).
 
+### Where this fits in the event-driven architecture
+
+Parks & Recs is event-driven: sources emit agent events, the server appends them to an event log and
+publishes them on an in-process event bus, and subscribers (state engine, token ledger, WebSocket push)
+react. This change builds the shared core that every subscriber depends on, as the `packages/core`
+workspace: pure TypeScript with no I/O, so the server and the browser can both import it.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -20,8 +27,8 @@ reusable later by the server (to store states) and by the 3D client (to animate 
 ## Decisions
 
 ### 1. Two small modules with one job each (Single Responsibility)
-- `src/events/` validates and cleans raw input into an `AgentEvent`. It knows nothing about states.
-- `src/state/` turns a stream of `AgentEvent`s into states. It never sees raw input.
+- `packages/core/src/events/` validates and cleans raw input into an `AgentEvent`. It knows nothing about states.
+- `packages/core/src/state/` turns a stream of `AgentEvent`s into states. It never sees raw input.
 - *Why:* each module can change for only one reason (new fields vs new state rules), and each is tested alone.
 - *Alternative considered:* one "event processor" class doing both. Rejected: mixing untrusted-input handling
   with business rules makes both harder to test and review.
@@ -53,7 +60,7 @@ reusable later by the server (to store states) and by the 3D client (to animate 
 
 ## Security
 
-- Untrusted input only enters through `src/events/`; everything downstream receives validated data.
+- Untrusted input only enters through `packages/core/src/events/`; everything downstream receives validated data.
 - Allow-list, not block-list: only named fields survive, so a new sensitive field added by a future Claude Code
   version can never leak through by accident.
 - A secret detector rejects status labels that look like keys or tokens (for example `sk-`, `ghp_`, long

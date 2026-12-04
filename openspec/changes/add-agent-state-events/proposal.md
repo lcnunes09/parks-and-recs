@@ -44,7 +44,7 @@ animates states, whatever produced them.
 
 ## Impact
 
-- New TypeScript package code under `src/events/` and `src/state/`, with Vitest tests.
+- New TypeScript package code under `packages/core/src/events/` and `packages/core/src/state/`, with Vitest tests.
 - Adds dev dependencies: TypeScript, Vitest, and a schema validation library (Zod). Each needs the owner's
   sign-off as part of approving this proposal.
 - No network access, no data storage, no LLM calls.
