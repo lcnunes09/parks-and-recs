@@ -18,8 +18,8 @@ reliable command with an easy way back.
   every update goes through the same CI.
 - **Local guard rails**: a pre-commit hook runs the fast checks and the secret scan before code leaves a
   machine, so most problems never reach CI.
-- **Releases (CD)**: merges to `main` with Conventional Commit messages produce a versioned GitHub Release
-  with a changelog and a built package plus checksum.
+- **Releases (CD)**: when the owner publishes a release on GitHub, the release notes are written from the
+  merged PR titles, and a workflow re-checks the code and attaches a package plus checksum.
 - **"Deploy" means install on the owner's computer**: one command (`npm run office:update`) downloads the
   latest release, verifies its checksum, keeps the previous version, restarts the office as a background
   service, runs a health check, and rolls back automatically if the health check fails.
@@ -33,7 +33,7 @@ reliable command with an easy way back.
 
 - The owner approves this proposal.
 - New dev dependencies: ESLint, typescript-eslint, Prettier, Vitest coverage, Playwright, lefthook,
-  release-please and a PR-title lint action (GitHub Actions), gitleaks and osv-scanner (GitHub Actions / binaries). Approving the
+  a PR-title lint action (GitHub Actions), gitleaks and osv-scanner (GitHub Actions / binaries). Approving the
   proposal approves these.
 - Turning on branch protection for `main` in GitHub settings is done by the owner (a click-through guide is
   part of the tasks).
