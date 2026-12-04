@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { lookFor } from "../office-model/index.ts";
 import { row } from "../test-support/rows.ts";
 import { KeyHelp } from "./KeyHelp.tsx";
 import { NeedsYouTray } from "./NeedsYouTray.tsx";
@@ -50,14 +51,18 @@ describe("TeamList", () => {
     expect(screen.getByRole("button").textContent).toBe("QA testerFree");
   });
 
-  it("starts with you, the CEO, then gives every agent a round avatar in their shirt colour", () => {
+  it("starts with you, the CEO, then shows every agent's face, drawn from their look", () => {
     render(<TeamList rows={rows} now={NOW} onSelect={() => undefined} />);
 
     const items = within(screen.getByRole("navigation", { name: "Team" })).getAllByRole("listitem");
     expect(items[0]?.textContent).toBe("YouCEO");
-    const avatar = items[1]?.querySelector<HTMLElement>(".avatar");
-    expect(avatar?.dataset.initial).toBe("R");
-    expect(avatar?.style.backgroundColor).not.toBe("");
+    expect(items[0]?.querySelector("svg.avatar.ceo")).not.toBeNull();
+    const avatar = items[1]?.querySelector("svg.avatar");
+    expect(avatar?.getAttribute("aria-hidden")).toBe("true");
+    // The face is the agent's skin colour from their look, so it matches them in the 3D room.
+    const fills = [...(avatar?.querySelectorAll("[fill]") ?? [])].map((e) => e.getAttribute("fill"));
+    // The Reviewer comes first, because they are waiting for you.
+    expect(fills).toContain(lookFor(row("reviewer", "Reviewer", { state: "blocked" }).member).skin);
   });
 
   it("opens the agent's card when a row is clicked", () => {

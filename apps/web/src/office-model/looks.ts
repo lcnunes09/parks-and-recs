@@ -9,6 +9,15 @@ export interface FullLook {
   readonly shirt: string;
 }
 
+/** You, the CEO: the owner's own look (she has long dark hair). Used in the room and the team list. */
+export const CEO_LOOK: FullLook = {
+  skin: "#e8b896",
+  hair: "#2b1d14",
+  style: "long",
+  accessory: "none",
+  shirt: "#1f2a24",
+};
+
 const SKINS = ["#f6d2b5", "#e8b896", "#c98e66", "#a86b45", "#7a4a2c", "#5a3520"] as const;
 const HAIRS = ["#2b1d14", "#5b3a22", "#8a5a2b", "#d8b26a", "#b4472d", "#3c3c46", "#e4e0da"] as const;
 const SHIRTS = ["#2e9a95", "#3a7d44", "#e07a3f", "#4f6fb3", "#c4566a", "#8a63d2", "#d6a326"] as const;
