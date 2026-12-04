@@ -1,0 +1,29 @@
+# Local guard rails: fast checks run on your computer before code leaves it.
+# CI runs the same checks again, so skipping these (git commit --no-verify) only delays the bad news.
+# Installed automatically by `npm install` (the "prepare" script).
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: format
+      glob: "*.{ts,js,json,md,yml,yaml}"
+      run: npx prettier --check {staged_files}
+    - name: lint
+      glob: "*.{ts,js}"
+      run: npx eslint --max-warnings 0 {staged_files}
+    - name: secrets
+      # Uses gitleaks if it is installed (macOS: brew install gitleaks). CI always runs it.
+      run: |
+        if command -v gitleaks >/dev/null 2>&1; then
+          gitleaks git --staged --redact --no-banner
+        else
+          echo "gitleaks not installed: skipping local secret scan (CI will still run it). Install: brew install gitleaks"
+        fi
+
+pre-push:
+  parallel: true
+  jobs:
+    - name: typecheck
+      run: npm run typecheck
+    - name: tests
+      run: npm test
