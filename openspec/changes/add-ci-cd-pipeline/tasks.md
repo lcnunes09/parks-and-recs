@@ -2,12 +2,12 @@
 
 ## 1. Workspace and quality tooling
 
-- [ ] 1.1 Turn the root into an npm workspaces monorepo and add pinned Prettier, ESLint (typescript-eslint, eslint-plugin-security) and Vitest coverage config; verify `npm run lint`, `npm run format:check` and `npm run typecheck` pass on the empty workspace
+- [x] 1.1 Turn the root into an npm workspaces monorepo and add pinned Prettier, ESLint (typescript-eslint, eslint-plugin-security) and Vitest coverage config; verify `npm run lint`, `npm run format:check` and `npm run typecheck` pass on the empty workspace
 - [ ] 1.2 Add lefthook with pre-commit (format, lint, gitleaks on staged files) and pre-push (typecheck, unit tests); verify by committing a file containing a fake key and seeing it blocked
 
 ## 2. Continuous integration
 
-- [ ] 2.1 Expand `ci.yml` into parallel jobs (specs, format and lint, types, unit tests with coverage floor, build) with SHA-pinned actions, read-only permissions and npm cache; verify all jobs are green on this PR
+- [x] 2.1 Expand `ci.yml` into parallel jobs (specs, format and lint, types, unit tests with coverage floor, build) with SHA-pinned actions, read-only permissions and npm cache; verify all jobs are green on this PR
 - [ ] 2.2 Add `security.yml` running gitleaks and osv-scanner on pull requests and weekly; verify a run is green and that a test PR with a fake secret fails
 - [ ] 2.3 Add `.github/dependabot.yml` for npm and GitHub Actions, weekly and grouped; verify GitHub shows Dependabot as enabled
 - [ ] 2.4 Add a PR-title check for Conventional Commits; verify a PR titled "update stuff" fails and "ci: add title check" passes

@@ -22,9 +22,8 @@ export function parseAgentEvent(raw: unknown): ParseResult {
   const errors = result.error.issues.map((issue): ValidationError => {
     const field = issue.path.map(String).join(".");
     // A missing field gets "is required" instead of the field's format rule.
-    const rule = issue.code === "invalid_type" && issue.input === undefined && field
-      ? RULES.required
-      : issue.message;
+    const rule =
+      issue.code === "invalid_type" && issue.input === undefined && field ? RULES.required : issue.message;
     return { field, reason: field ? `${field}: ${rule}` : rule };
   });
   return { ok: false, errors };

@@ -3,17 +3,17 @@
 Every source (Claude Code hooks, scheduled tasks) is converted into this one event shape before anything
 else sees it. `parseAgentEvent(raw)` is the only door for untrusted input.
 
-| Field | Required | Rule |
-| --- | --- | --- |
-| `eventId` | yes | 1-128 chars of letters, digits, `.` `-` `_` `:`; used to ignore duplicates |
-| `agentId` | yes | same rule; matches an id in `team/roster.yaml` |
-| `sessionId` | yes | same rule |
-| `project` | yes | same rule |
-| `type` | yes | one of `EVENT_TYPES` in `event-types.ts` |
-| `occurredAt` | yes | ISO date and time **with** a time zone (`Z` or `-07:00`) |
-| `source` | yes | `claude_code_hook` or `scheduled_task` |
-| `tool` | no | same rule as ids, e.g. `Bash` |
-| `label` | no | one line of plain text, at most 80 chars, never secret-looking |
+| Field        | Required | Rule                                                                       |
+| ------------ | -------- | -------------------------------------------------------------------------- |
+| `eventId`    | yes      | 1-128 chars of letters, digits, `.` `-` `_` `:`; used to ignore duplicates |
+| `agentId`    | yes      | same rule; matches an id in `team/roster.yaml`                             |
+| `sessionId`  | yes      | same rule                                                                  |
+| `project`    | yes      | same rule                                                                  |
+| `type`       | yes      | one of `EVENT_TYPES` in `event-types.ts`                                   |
+| `occurredAt` | yes      | ISO date and time **with** a time zone (`Z` or `-07:00`)                   |
+| `source`     | yes      | `claude_code_hook` or `scheduled_task`                                     |
+| `tool`       | no       | same rule as ids, e.g. `Bash`                                              |
+| `label`      | no       | one line of plain text, at most 80 chars, never secret-looking             |
 
 Any other field (for example `prompt`) is dropped. Prompts, responses, code, file contents, command
 arguments, environment variables and credentials are never accepted.
@@ -21,6 +21,7 @@ arguments, environment variables and credentials are never accepted.
 ## Example
 
 <!-- example:start -->
+
 ```json
 {
   "eventId": "evt-0001",
@@ -34,6 +35,7 @@ arguments, environment variables and credentials are never accepted.
   "label": "Running tests"
 }
 ```
+
 <!-- example:end -->
 
 ## Errors
