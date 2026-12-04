@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { byUrgency, STATUS, summaryLine, type AgentView } from "./status.ts";
+
+const agent = (agentId: string, state: AgentView["state"]): AgentView => ({ agentId, state });
+
+describe("STATUS", () => {
+  it("has words and a colour for every state, with waiting for you in orange", () => {
+    expect(STATUS.blocked).toMatchObject({ word: "Waiting for you", colour: "#f08a24", group: "needs-you" });
+    expect(STATUS.calling_tool.group).toBe("working");
+    expect(STATUS.clocked_out).toMatchObject({ word: "Off shift", tag: "back later" });
+    for (const entry of Object.values(STATUS)) expect(entry.colour).toMatch(/^#[0-9a-f]{6}$/);
+  });
+});
+
+describe("summaryLine", () => {
+  it('reads "2 working · 1 needs you · 5 free"', () => {
+    const team = [
+      agent("a", "calling_tool"),
+      agent("b", "calling_tool"),
+      agent("c", "blocked"),
+      ...["d", "e", "f", "g", "h"].map((id) => agent(id, "idle")),
+    ];
+
+    expect(summaryLine(team)).toBe("2 working · 1 needs you · 5 free");
+  });
+
+  it("counts thinking and handing off as working, done as free, and adds who is off shift only when someone is", () => {
+    const team = [
+      agent("a", "thinking"),
+      agent("b", "handoff"),
+      agent("c", "done"),
+      agent("d", "clocked_out"),
+    ];
+
+    expect(summaryLine(team)).toBe("2 working · 0 need you · 1 free · 1 off shift");
+  });
+});
+
+describe("byUrgency", () => {
+  it("lists the agent waiting for you above the one using a tool", () => {
+    const sorted = byUrgency([agent("builder", "calling_tool"), agent("reviewer", "blocked")]);
+
+    expect(sorted.map((a) => a.agentId)).toEqual(["reviewer", "builder"]);
+  });
+
+  it("keeps roster order between agents with the same status, and leaves the input alone", () => {
+    const team = [agent("b", "idle"), agent("a", "idle"), agent("c", "thinking")];
+
+    expect(byUrgency(team).map((a) => a.agentId)).toEqual(["c", "b", "a"]);
+    expect(team.map((a) => a.agentId)).toEqual(["b", "a", "c"]);
+  });
+});
