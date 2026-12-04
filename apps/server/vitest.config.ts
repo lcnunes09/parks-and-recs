@@ -6,7 +6,8 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
-      exclude: ["src/**/*.test.ts"],
+      // main.ts only reads the real environment and starts the office; startOffice() is tested.
+      exclude: ["src/**/*.test.ts", "src/test-support/**", "src/main.ts"],
       thresholds: { lines: 90, functions: 90, branches: 90, statements: 90 },
     },
   },

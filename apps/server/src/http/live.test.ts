@@ -1,5 +1,5 @@
-import { createServer } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
+import { freePort } from "../test-support/net.ts";
 import { InProcessEventBus } from "../bus/in-process-event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import { SqliteEventLog } from "../event-log/sqlite-event-log.ts";
@@ -9,21 +9,6 @@ import { makeEvent, manualClock, testRoster } from "../test-support/events.ts";
 import { buildOfficeApp, type OfficeApp } from "./office-app.ts";
 
 const TOKEN = "test-token-that-is-long-enough-0123456789";
-
-/** Asks the computer for a free port, so tests never clash with a real office on 4317. */
-async function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.once("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const address = probe.address();
-      probe.close(() => {
-        if (address && typeof address === "object") resolve(address.port);
-        else reject(new Error("no port"));
-      });
-    });
-  });
-}
 
 const apps: OfficeApp[] = [];
 async function setup() {
