@@ -65,11 +65,19 @@ export class GitHubReleases implements ReleaseSource {
   }
 }
 
+/**
+ * Packages whose install script we allow to run, because they build native code the office needs.
+ * Every other install script stays blocked (--ignore-scripts), which protects against a compromised
+ * dependency running code on the owner's computer during an update.
+ */
+export const NATIVE_PACKAGES = ["better-sqlite3"] as const;
+
 /** Unpacks the release and installs its runtime dependencies exactly as locked. */
 export const tarExtractor: Extractor = async (packagePath, targetDir) => {
   await run("mkdir", ["-p", targetDir]);
   await run("tar", ["-xzf", packagePath, "--strip-components", "1", "-C", targetDir]);
   await run("npm", ["ci", "--omit=dev", "--ignore-scripts"], { cwd: targetDir });
+  await run("npm", ["rebuild", ...NATIVE_PACKAGES], { cwd: targetDir });
 };
 
 /** Restarts the background service the office runs as (launchd on macOS, systemd on Linux). */

@@ -2,6 +2,46 @@
 
 The office runs only on your computer. "Deploying" a new version means installing it there, safely.
 
+## First-time setup
+
+Run these from your copy of this repository, once:
+
+```bash
+gh auth login                      # once, so the updater can read releases
+npm run office:update              # downloads and installs the latest release into ~/.parks-and-recs
+npm run office:install-service     # shows the login item it will add, and asks before adding it
+```
+
+The first `office:update` ends with an error at the restart step, because the background service does
+not exist yet. That is expected: the new version is installed, and `office:install-service` starts it.
+
+After that, the office starts by itself when you log in, and restarts itself within a few seconds if it
+ever crashes. Check it is running:
+
+```bash
+curl http://127.0.0.1:4317/health     # {"status":"ok"}
+```
+
+### Where things live
+
+| Path                                | What it is                                                               |
+| ----------------------------------- | ------------------------------------------------------------------------ |
+| `~/.parks-and-recs/current`         | the version that is running (a link to one of `versions/`)               |
+| `~/.parks-and-recs/data/office.db`  | the history of every activity note; updates never touch it               |
+| `~/.parks-and-recs/office.env`      | the office's secret key, readable only by you (never share or commit it) |
+| `~/.parks-and-recs/logs/office.log` | the office log on macOS (`journalctl --user -u parks-and-recs` on Linux) |
+
+The office only listens on `127.0.0.1`, so nothing else on your Wi-Fi or the internet can reach it.
+
+## Run it by hand (for development)
+
+```bash
+npm run office:start
+```
+
+Uses the same settings and the same history as the background service, so stop the service first, or set
+`OFFICE_HOME` to a test folder.
+
 ## Update to the latest release
 
 ```bash
@@ -32,12 +72,14 @@ npm run office:rollback
 - Settings you can change with environment variables: `OFFICE_HOME` (default `~/.parks-and-recs`) and
   `OFFICE_PORT` (default `4317`).
 
-## Not ready yet
+## Remove the background service
 
-The office server and its background service (launchd on macOS, systemd on Linux) arrive with the
-"local server" change. Until then, `office:update` downloads and installs correctly but cannot restart or
-health-check anything: it stops with an error at the restart step, leaving the new version installed but not
-running.
+```bash
+npm run office:uninstall-service
+```
+
+This removes the login item only. Your history and key stay in `~/.parks-and-recs` until you delete that
+folder yourself.
 
 ## Publishing a release (owner)
 
