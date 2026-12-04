@@ -2,6 +2,9 @@
 
 The office runs only on your computer. "Deploying" a new version means installing it there, safely.
 
+> **On Windows?** Follow [Running the office on Windows (with WSL)](windows-wsl.md) instead of the
+> first-time setup below. Everything after that works the same.
+
 ## First-time setup
 
 Run these from your copy of this repository, once:
