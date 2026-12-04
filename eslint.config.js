@@ -25,6 +25,11 @@ export default tseslint.config(
     },
   },
   {
+    // The office window runs in a browser, not in Node.
+    files: ["apps/web/**/*.{ts,tsx}"],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     // Tests read fixed fixture files next to them; the path is never user input.
     files: ["**/*.test.ts"],
     rules: { "security/detect-non-literal-fs-filename": "off" },
