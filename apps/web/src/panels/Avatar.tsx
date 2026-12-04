@@ -1,25 +1,61 @@
-import { lookFor } from "../office-model/index.ts";
+import {
+  CEO_LOOK,
+  lookFor,
+  PORTRAIT_SIZE,
+  portraitShapes,
+  type FullLook,
+  type Shape,
+} from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 
+/** One shape from the portrait model as SVG. Colours go in attributes, so the page's CSP needs no inline styles. */
+function ShapeSvg({ shape }: { readonly shape: Shape }) {
+  switch (shape.kind) {
+    case "rect":
+      return (
+        <rect
+          x={shape.x}
+          y={shape.y}
+          width={shape.width}
+          height={shape.height}
+          rx={shape.rx}
+          fill={shape.fill}
+        />
+      );
+    case "circle":
+      return <circle cx={shape.cx} cy={shape.cy} r={shape.r} fill={shape.fill} />;
+    case "line":
+      return <path d={shape.d} stroke={shape.stroke} strokeWidth={shape.width} fill="none" />;
+  }
+}
+
 /**
- * A round badge with the agent's first letter in their shirt colour, as in the prototype. It only
- * decorates: the name is always written next to it, so screen readers skip it and the letter comes
- * from CSS (`data-initial`), not from the text.
+ * A round face portrait drawn from a look: the same skin, hair, accessory and shirt as the character
+ * in the 3D room. It only decorates: the name is always written next to it, so screen readers skip it.
  */
-export function Avatar({ row }: { readonly row: Pick<AgentRow, "agentId" | "title" | "member"> }) {
+function Portrait({ look, className }: { readonly look: FullLook; readonly className: string }) {
   return (
-    <span
-      className="avatar"
+    <svg
+      className={className}
+      viewBox={`0 0 ${String(PORTRAIT_SIZE)} ${String(PORTRAIT_SIZE)}`}
       aria-hidden="true"
-      data-initial={row.title.charAt(0).toUpperCase()}
-      style={{ backgroundColor: lookFor(row.member).shirt }}
-    />
+    >
+      {portraitShapes(look).map((shape, index) => (
+        // The list never reorders, so the position is a stable key.
+        <ShapeSvg key={index} shape={shape} />
+      ))}
+    </svg>
   );
 }
 
-/** The CEO's gold badge: you. */
+/** An agent's face. */
+export function Avatar({ row }: { readonly row: Pick<AgentRow, "member"> }) {
+  return <Portrait look={lookFor(row.member)} className="avatar" />;
+}
+
+/** You, the CEO, with a gold ring. */
 export function CeoAvatar() {
-  return <span className="avatar ceo" aria-hidden="true" data-initial="You" />;
+  return <Portrait look={CEO_LOOK} className="avatar ceo" />;
 }
 
 /** A project's name on its own soft colour, the same everywhere in the window. */

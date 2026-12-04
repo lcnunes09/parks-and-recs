@@ -35,10 +35,11 @@ Screenshots are compared by eye, not pixel by pixel: the prototype uses sample d
 
 ## Differences on purpose
 
-| In the prototype                                                                        | In the office today      | Why                                                                                                      |
-| --------------------------------------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------- |
-| Approve, Deny, Chat, Tokens tab, token columns, need bars, walking, pets, Hire an agent | Not yet                  | Each comes with its own approved change ("office life", chat, tokens, answering from the office, hiring) |
-| Status shown only as a coloured dot                                                     | Dot plus the status word | Colour must never be the only signal (accessibility)                                                     |
-| Title "Office"                                                                          | "Parks & Recs"           | The window's name                                                                                        |
-| Warm beige page background                                                              | Soft green               | Matches the lot; to review with the UX designer                                                          |
-| Sample data buttons (Pause, Simulate a restart)                                         | None                     | The office shows real activity                                                                           |
+| In the prototype                                                                        | In the office today                            | Why                                                                                                      |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Approve, Deny, Chat, Tokens tab, token columns, need bars, walking, pets, Hire an agent | Not yet                                        | Each comes with its own approved change ("office life", chat, tokens, answering from the office, hiring) |
+| Status shown only as a coloured dot                                                     | Dot plus the status word                       | Colour must never be the only signal (accessibility)                                                     |
+| Title "Office"                                                                          | "Parks & Recs"                                 | The window's name                                                                                        |
+| Warm beige page background                                                              | Soft green                                     | Matches the lot; to review with the UX designer                                                          |
+| Avatars show the first letter                                                           | A face portrait drawn from the agent's 3D look | The owner asked for pictures (2026-12-04); the prototype will follow                                     |
+| Sample data buttons (Pause, Simulate a restart)                                         | None                                           | The office shows real activity                                                                           |

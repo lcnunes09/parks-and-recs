@@ -606,7 +606,6 @@ code {
 .side .avatar {
   width: 26px;
   height: 26px;
-  font-size: 11px;
 }
 
 .side .team-list button {
@@ -744,27 +743,18 @@ code {
   z-index: 3;
 }
 
-/* Avatars: a round badge in the agent's shirt colour; the letter comes from data-initial. */
+/* Avatars: a round face portrait drawn from the agent's look (see panels/Avatar.tsx). */
 .avatar {
-  display: inline-grid;
   flex: none;
-  place-items: center;
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 600;
+  background: #e9efe6;
 }
 
-.avatar::before {
-  content: attr(data-initial);
-}
-
+/* You: the same kind of face, with a gold ring. */
 .avatar.ceo {
-  background: #e0b021;
-  color: #1d2124;
-  font-size: 10px;
+  box-shadow: 0 0 0 2px #e0b021;
 }
 
 .team-list button {

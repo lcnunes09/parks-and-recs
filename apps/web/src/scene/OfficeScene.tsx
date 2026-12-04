@@ -2,6 +2,7 @@ import { Html, OrbitControls, OrthographicCamera } from "@react-three/drei";
 import { Canvas, useThree } from "@react-three/fiber";
 import { useEffect, useRef, type ComponentRef } from "react";
 import {
+  CEO_LOOK,
   doingNow,
   lookFor,
   placeForSeat,
@@ -10,7 +11,6 @@ import {
   STATUS,
   WING_WIDTH,
   wingsFor,
-  type FullLook,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Building } from "./Building.tsx";
@@ -18,13 +18,6 @@ import { Character } from "./Character.tsx";
 import { Desk } from "./Desk.tsx";
 import { Lot } from "./Lot.tsx";
 
-const CEO_LOOK: FullLook = {
-  skin: "#e8b896",
-  hair: "#2b1d14",
-  style: "short",
-  accessory: "none",
-  shirt: "#1f2a24",
-};
 const START_ANGLE = Math.PI / 4;
 interface CameraActions {
   readonly turn: (quarters: number) => void;
