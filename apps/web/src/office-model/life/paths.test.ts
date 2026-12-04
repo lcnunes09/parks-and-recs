@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { placeForSeat } from "../places.ts";
-import { DOOR, pathBetween, pathLength, wallsFor, type Point } from "./paths.ts";
+import { DOOR, pathBetween, pathLength, pointAlong, wallsFor, type Point } from "./paths.ts";
 import { SPOTS } from "./spots.ts";
 
 /** True when segment a–b crosses segment c–d (touching ends do not count). */
@@ -77,5 +77,17 @@ describe("paths", () => {
         { x: 3, z: 0 },
       ]),
     ).toBe(9);
+  });
+
+  it("finds the point a given distance along a route, and stops at its end", () => {
+    const route = [
+      { x: 0, z: 0 },
+      { x: 4, z: 0 },
+      { x: 4, z: 4 },
+    ];
+
+    expect(pointAlong(route, 2)).toEqual({ x: 2, z: 0 });
+    expect(pointAlong(route, 6)).toEqual({ x: 4, z: 2 });
+    expect(pointAlong(route, 99)).toEqual({ x: 4, z: 4 });
   });
 });

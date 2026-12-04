@@ -63,6 +63,24 @@ function crosses(a: Point, b: Point, [c, d]: Wall): boolean {
 
 const distance = (a: Point, b: Point): number => Math.hypot(b.x - a.x, b.z - a.z);
 
+/** Room units per second: a calm stroll, shared by agents, pets and you. */
+export const WALK_SPEED = 1.4;
+
+/** The point `distance` along a route; the route's end once the distance is longer than the route. */
+export function pointAlong(route: readonly Point[], distance: number): Point {
+  let remaining = distance;
+  for (const [i, b] of route.slice(1).entries()) {
+    const a = route.at(i) ?? b;
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    if (remaining <= length) {
+      const t = length === 0 ? 1 : remaining / length;
+      return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+    }
+    remaining -= length;
+  }
+  return route.at(-1) ?? DOOR;
+}
+
 export function pathLength(path: readonly Point[]): number {
   return path.slice(1).reduce((sum, b, i) => sum + distance(path.at(i) ?? b, b), 0);
 }
