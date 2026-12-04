@@ -17,7 +17,8 @@
     "build": "npm run build --workspaces --if-present",
     "prepare": "lefthook install",
     "office:update": "node packages/updater/src/cli.ts update",
-    "office:rollback": "node packages/updater/src/cli.ts rollback"
+    "office:rollback": "node packages/updater/src/cli.ts rollback",
+    "office:start": "node apps/server/src/main.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

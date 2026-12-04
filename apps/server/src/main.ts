@@ -1,0 +1,27 @@
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { loadConfig } from "./config.ts";
+import { startOffice } from "./office.ts";
+import { parseRoster } from "./roster.ts";
+
+// Entry point: `npm run office:start` and the background service run this file.
+// eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed path inside this package
+const roster = parseRoster(readFileSync(new URL("../../../team/roster.yaml", import.meta.url), "utf8"));
+const config = loadConfig(process.env, homedir());
+
+const office = await startOffice({
+  config,
+  clock: { now: () => new Date() },
+  roster: { agents: () => roster },
+  // One JSON line per note: type, agent and outcome only, never the note itself.
+  writeLog: (line) => {
+    console.log(JSON.stringify({ at: new Date().toISOString(), ...line }));
+  },
+});
+console.log(`Parks & Recs office is open at http://${office.address.host}:${office.address.port}`);
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => {
+    void office.stop().then(() => process.exit(0));
+  });
+}

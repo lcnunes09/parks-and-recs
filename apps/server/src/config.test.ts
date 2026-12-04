@@ -1,0 +1,71 @@
+import { mkdtempSync, rmSync, statSync, writeFileSync, chmodSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { DEFAULT_PORT, ensureToken, loadConfig } from "./config.ts";
+
+const tempDirs: string[] = [];
+function tempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "office-config-"));
+  tempDirs.push(dir);
+  return dir;
+}
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+const fixedRandom = (byte: number) => (size: number) => Buffer.alloc(size, byte);
+
+describe("loadConfig", () => {
+  it("uses ~/.parks-and-recs and port 4317 by default", () => {
+    expect(loadConfig({}, "/home/owner")).toEqual({
+      home: "/home/owner/.parks-and-recs",
+      port: DEFAULT_PORT,
+      dbPath: "/home/owner/.parks-and-recs/data/office.db",
+      tokenPath: "/home/owner/.parks-and-recs/office.env",
+    });
+  });
+
+  it("follows OFFICE_HOME and OFFICE_PORT", () => {
+    const config = loadConfig({ OFFICE_HOME: "/srv/office", OFFICE_PORT: "5000" }, "/home/owner");
+    expect(config.home).toBe("/srv/office");
+    expect(config.port).toBe(5000);
+  });
+
+  it.each(["0", "80", "70000", "4317abc", ""])("refuses the port %j", (port) => {
+    expect(() => loadConfig({ OFFICE_PORT: port }, "/home/owner")).toThrow(/OFFICE_PORT/);
+  });
+});
+
+describe("ensureToken (the secret key)", () => {
+  it("creates a new random key on first start, readable only by the owner", () => {
+    const path = join(tempDir(), "nested", "office.env");
+
+    const token = ensureToken(path, fixedRandom(7));
+
+    expect(token).toBe(Buffer.alloc(32, 7).toString("base64url"));
+    expect(statSync(path).mode & 0o777).toBe(0o600);
+  });
+
+  it("keeps the same key on later starts", () => {
+    const path = join(tempDir(), "office.env");
+    const first = ensureToken(path, fixedRandom(1));
+
+    expect(ensureToken(path, fixedRandom(2))).toBe(first);
+  });
+
+  it("refuses to start when other users could read the key file", () => {
+    const path = join(tempDir(), "office.env");
+    ensureToken(path, fixedRandom(1));
+    chmodSync(path, 0o644);
+
+    expect(() => ensureToken(path, fixedRandom(1))).toThrow(/chmod 600/);
+  });
+
+  it("refuses a key file it cannot understand, instead of making up a key", () => {
+    const path = join(tempDir(), "office.env");
+    writeFileSync(path, "something else\n", { mode: 0o600 });
+
+    expect(() => ensureToken(path, fixedRandom(1))).toThrow(/OFFICE_TOKEN/);
+  });
+});

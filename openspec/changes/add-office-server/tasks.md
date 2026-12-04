@@ -14,7 +14,7 @@
 - [x] 3.1 Write failing tests for auth (missing/wrong token same 401, bad Host refused, body over 4 KB refused), then implement the hooks; verify with `npm test`
 - [x] 3.2 Write failing tests for `POST /events` (202 accept, 202 duplicate, 400 safe errors, nothing stored on reject), then implement; verify with `npm test`
 - [x] 3.3 Write failing tests for `/live` (token as first message, snapshot then changes within 1 s, closes without token) and `/health`, then implement; verify with `npm test`
-- [ ] 3.4 Write a test that the server binds 127.0.0.1 only and creates the token file with mode 0600 on first start, then implement `config.ts` and `main.ts`; verify with `npm test`
+- [x] 3.4 Write a test that the server binds 127.0.0.1 only and creates the token file with mode 0600 on first start, then implement `config.ts` and `main.ts`; verify with `npm test`
 
 ## 4. Background service
 

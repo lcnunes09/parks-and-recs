@@ -1,0 +1,47 @@
+import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { freePort } from "./test-support/net.ts";
+import { loadConfig } from "./config.ts";
+import { startOffice, type RunningOffice } from "./office.ts";
+import { manualClock, testRoster } from "./test-support/events.ts";
+
+const running: RunningOffice[] = [];
+const tempDirs: string[] = [];
+afterEach(async () => {
+  for (const office of running.splice(0)) await office.stop();
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+async function start() {
+  const home = mkdtempSync(join(tmpdir(), "office-home-"));
+  tempDirs.push(home);
+  const config = loadConfig({ OFFICE_HOME: home, OFFICE_PORT: String(await freePort()) }, "/unused");
+  const office = await startOffice({
+    config,
+    clock: manualClock(),
+    roster: testRoster,
+    writeLog: () => undefined,
+  });
+  running.push(office);
+  return { office, config };
+}
+
+describe("startOffice", () => {
+  it("listens on 127.0.0.1 only, never on every network", async () => {
+    const { office } = await start();
+    expect(office.address).toEqual({ host: "127.0.0.1", port: office.address.port });
+  });
+
+  it("creates the secret key file, readable only by the owner, on first start", async () => {
+    const { config } = await start();
+    expect(statSync(config.tokenPath).mode & 0o777).toBe(0o600);
+  });
+
+  it("answers the health check once running", async () => {
+    const { office } = await start();
+    const response = await fetch(`http://127.0.0.1:${office.address.port}/health`);
+    expect(await response.json()).toEqual({ status: "ok" });
+  });
+});
