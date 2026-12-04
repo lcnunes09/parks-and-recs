@@ -1,0 +1,64 @@
+import { expect, test } from "@playwright/test";
+import { TestOffice } from "./office.ts";
+
+const office = new TestOffice();
+
+test.beforeAll(async () => {
+  await office.start();
+});
+
+test.afterAll(async () => {
+  await office.remove();
+});
+
+test("the private link opens the office, clears the address bar and shows changes live", async ({ page }) => {
+  await page.goto(`${office.address}#key=${office.key}`);
+
+  await expect(page.getByRole("status")).toContainText("free");
+  expect(page.url()).toBe(office.address);
+
+  await office.post("tool_started", "builder", { tool: "Edit", project: "website" });
+  await office.post("approval_requested", "reviewer");
+
+  await expect(page.getByRole("status")).toHaveText(/^1 working · 1 needs you · /);
+  const team = page.getByRole("navigation", { name: "Team" }).getByRole("button");
+  await expect(team.nth(0)).toContainText("Reviewer");
+  await expect(team.nth(1)).toContainText("Editing a file");
+
+  await page.getByRole("button", { name: "Show me" }).click();
+  await expect(page.getByRole("dialog", { name: "Reviewer" })).toContainText("Needs your OK");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Next visit: the plain address works in the same browser.
+  await page.goto(office.address);
+  await expect(page.getByRole("status")).toHaveText(/^1 working · 1 needs you · /);
+});
+
+test("a browser that never had the key sees no activity and is told how to get the link", async ({
+  page,
+}) => {
+  await page.goto(office.address);
+
+  await expect(page.getByText("npm run office:open")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Team" })).toHaveCount(0);
+});
+
+test("a wrong key is forgotten and explained", async ({ page }) => {
+  await page.goto(`${office.address}#key=${"x".repeat(43)}`);
+
+  await expect(page.getByText("npm run office:open")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.length)).toBe(0);
+});
+
+test("the window says when the office is offline and recovers by itself", async ({ page }) => {
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+
+  await office.stop();
+  await expect(page.getByRole("alert")).toHaveText("The office is offline, reconnecting…");
+
+  await office.start();
+  await expect(page.getByRole("alert")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByRole("status")).toBeVisible();
+});

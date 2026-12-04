@@ -11,7 +11,7 @@
 - [x] 2.2 Add `security.yml` running gitleaks and osv-scanner on pull requests and weekly; verify a run is green and that a test PR with a fake secret fails
 - [x] 2.3 Add `.github/dependabot.yml` for npm and GitHub Actions, weekly and grouped; verify GitHub shows Dependabot as enabled
 - [x] 2.4 Add a PR-title check for Conventional Commits; verify a PR titled "update stuff" fails and "ci: add title check" passes
-- [ ] 2.5 Add a path-filtered Playwright job skeleton that activates when `apps/web` exists; verify it is skipped on this PR
+- [x] 2.5 Add a path-filtered Playwright job skeleton that activates when `apps/web` exists; verify it is skipped on this PR (done in add-office-view 6.3: the job runs on every PR now that `apps/web` exists)
 
 ## 3. Releases and local install
 
