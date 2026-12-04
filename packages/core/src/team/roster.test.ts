@@ -23,7 +23,7 @@ describe("parseRoster", () => {
   });
 
   it("reads the real team roster", () => {
-    const text = readFileSync(new URL("../../../team/roster.yaml", import.meta.url), "utf8");
+    const text = readFileSync(new URL("../../../../team/roster.yaml", import.meta.url), "utf8");
     const agents = parseRoster(text);
 
     expect(agents.map((a) => a.id)).toContain("builder");

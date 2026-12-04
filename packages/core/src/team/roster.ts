@@ -1,4 +1,4 @@
-import type { RosterAgent } from "@parks-and-recs/core";
+import type { RosterAgent } from "../state/index.ts";
 
 const AGENT_START = /^\s*-\s+id:\s*(\S+)/;
 const KIND = /^\s+kind:\s*(\S+)/;

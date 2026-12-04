@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
+import { parseRoster } from "@parks-and-recs/core";
 import { loadConfig } from "./config.ts";
 import { startOffice } from "./office.ts";
-import { parseRoster } from "./roster.ts";
 
 // Entry point: `npm run office:start` and the background service run this file.
 // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed path inside this package

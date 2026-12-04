@@ -31,13 +31,19 @@ affect Claude Code through its exit code and stdout. The office server (`add-off
 Task 1.1 confirms these names against the current Claude Code hooks reference before coding, because hook
 names and payloads change between versions; the mapping lives in one table so a rename is a one-line fix.
 
+*Checked 2026-12-04 (code.claude.com/docs/en/hooks):* all ten names exist as spelled. A helper's type
+arrives in `agent_type` (there is no `subagent_type`); inside a helper, every hook carries it. Sample
+payloads with fake values are in `packages/hooks/src/__fixtures__/hook-payloads.json`.
+
 ### 2. Building the event (allow-list, never pass-through)
 
 - `packages/hooks/src/to-event.ts`: a pure function `(hookName, payload, config, now) -> AgentEvent | null`.
-  It reads only `session_id`, `cwd`, `tool_name`, `agent_type`/`subagent_type`; everything else in the
-  payload is never touched. The result is checked with core's `parseAgentEvent` before sending.
+  It reads only `session_id`, `cwd`, `tool_name` and `agent_type`; everything else in the payload is never
+  touched. The result is checked with core's `parseAgentEvent` before sending.
 - `project` = the git root folder name of `cwd` (just the name, never the path), sanitised to the id rule.
-- `agentId` = the helper's type if it is on `team/roster.yaml`, else `config.defaultAgent`.
+- `agentId` = the helper's type if it is on `team/roster.yaml`, else `config.defaultAgent`. Exception:
+  `SubagentStart`/`SubagentStop` describe a hand-off, so they go to the character who handed off (the
+  default character), while the helper's own tool use shows on the helper.
 - `eventId` = a random UUID per call; `occurredAt` = local time with offset.
 
 ### 3. Sending without getting in the way
