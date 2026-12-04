@@ -1,4 +1,4 @@
-import type { TeamMember } from "@parks-and-recs/core";
+import type { SeatedMember } from "@parks-and-recs/core";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
@@ -23,7 +23,7 @@ export interface LiveSocket {
 export interface LiveWindowDeps {
   readonly token: string;
   readonly projection: OfficeProjection;
-  readonly team: readonly TeamMember[];
+  readonly team: readonly SeatedMember[];
   readonly bus: EventBus<OfficeMessage>;
   readonly authTimeoutMs: number;
 }

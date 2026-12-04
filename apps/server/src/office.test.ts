@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { freePort } from "./test-support/net.ts";
 import { loadConfig } from "./config.ts";
 import { startOffice, type RunningOffice } from "./office.ts";
+import { SqliteSeatBook } from "./seats/sqlite-seat-book.ts";
 import { manualClock, testRoster } from "./test-support/events.ts";
 
 const running: RunningOffice[] = [];
@@ -43,5 +44,20 @@ describe("startOffice", () => {
     const { office } = await start();
     const response = await fetch(`http://127.0.0.1:${office.address.port}/health`);
     expect(await response.json()).toEqual({ status: "ok" });
+  });
+
+  it("remembers each agent's desk in the office database, so a restart never moves anyone", async () => {
+    const { office, config } = await start();
+    await office.stop();
+    running.splice(0);
+
+    const book = SqliteSeatBook.open(config.dbPath);
+    expect(book.load()).toEqual(
+      new Map([
+        ["builder", 4],
+        ["reviewer", 5],
+      ]),
+    );
+    book.close();
   });
 });

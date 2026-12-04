@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { teamFrom, type Clock, type Roster } from "@parks-and-recs/core";
+import { seatTeam, teamFrom, type Clock, type Roster } from "@parks-and-recs/core";
 import { InProcessEventBus } from "./bus/in-process-event-bus.ts";
 import type { OfficeMessage } from "./bus/office-messages.ts";
 import { ensureToken, type OfficeConfig } from "./config.ts";
@@ -8,6 +8,7 @@ import { SqliteEventLog } from "./event-log/sqlite-event-log.ts";
 import { buildOfficeApp, type RequestLogLine } from "./http/office-app.ts";
 import { OfficeProjection } from "./projection/office-projection.ts";
 import { recordActivity } from "./record-activity.ts";
+import { SqliteSeatBook } from "./seats/sqlite-seat-book.ts";
 import { startTicker } from "./ticker.ts";
 
 /** Never "0.0.0.0": the office must not be reachable from the network. */
@@ -31,6 +32,11 @@ export async function startOffice({ config, clock, roster, writeLog }: OfficeDep
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
   mkdirSync(dirname(config.dbPath), { recursive: true, mode: 0o700 });
   const log = SqliteEventLog.open(config.dbPath);
+  // Seats are decided once at start-up (the roster is read once) and remembered for the next start.
+  const seatBook = SqliteSeatBook.open(config.dbPath);
+  const { team, seats } = seatTeam(teamFrom(roster.agents()), seatBook.load());
+  seatBook.save(seats);
+  seatBook.close();
   const bus = new InProcessEventBus<OfficeMessage>();
   const projection = new OfficeProjection({ log, bus, clock, roster });
   projection.start();
@@ -46,7 +52,7 @@ export async function startOffice({ config, clock, roster, writeLog }: OfficeDep
     projection,
     bus,
     writeLog,
-    team: teamFrom(roster.agents()),
+    team,
   });
   await app.listen({ host: LOOPBACK, port: config.port });
 

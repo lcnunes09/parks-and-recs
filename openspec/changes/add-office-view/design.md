@@ -33,7 +33,7 @@ endpoint that changes data.
 ```
 apps/web/src/
   office-model/      pure TypeScript, no React or three: types, summary counts, ordering, status words
-                     and colours, doing-now words, projects view, seat plan and wings, default looks,
+                     and colours, doing-now words, projects view, slot-to-place and wings, default looks,
                      "since" formatting
   live/              OfficeConnection: opens /live, sends the key, parses messages, reconnects with
                      back-off; depends on a small Socket interface so tests use a fake
@@ -61,7 +61,7 @@ apps/web/src/
   `parseRoster` grows from a line reader into a real YAML parse with a Zod schema, since nested fields are
   now needed; unknown item or style names are refused with a clear message. Looks default from a hash of the
   agent id, so they are stable without being set.
-- **Team list:** the `/live` snapshot gains `team: [{agentId, title, role, kind, look, desk}]` in
+- **Team list:** the `/live` snapshot gains `team: [{agentId, title, role, kind, look, desk, seat}]` in
   roster order. Older clients ignore the extra field.
 - **Since:** `SessionState` gains `stateSince` (ms), set when a session's state changes; `AgentDisplayState`
   gains `since`. When the quiet period turns a session idle, `since` is the moment the period ran out.
@@ -71,13 +71,16 @@ apps/web/src/
 
 ### 3. Seats and growth
 
-- `seatPlan(team)` is a pure function: the fixed areas hold the starting team by role (Planning, Build, Ship,
-  hot desks); everyone else fills the new-hires pod (4 desks), then wing 1 (8 desks), wing 2, and so on.
-- Seats never move: `seatPlan` assigns seats in roster order, so an agent's seat depends only on the agents
-  above it, and new hires are added at the end. The office never writes to the roster. Removing an agent
-  leaves its desk empty rather than shifting everyone (tested).
-- *Alternative considered:* storing a seat number per agent in the roster. More to edit by hand, and easy to
-  get wrong; roster order already gives a stable answer.
+- Desks are numbered slots: 0–7 are the starting areas (hot desks, Planning, Build, Ship), 8–11 the new-hires
+  pod, then 8 per wing (12–19 wing 1, 20–27 wing 2, …). The web app turns a slot into a place in the room.
+- `assignSeats(teamIds, remembered)` in core is pure: an agent keeps its remembered slot; a new agent takes its
+  preferred starting slot if it has one and it is free (so the Builder sits in Build), otherwise the lowest
+  free slot from 8 up. Slots of agents no longer on the roster are freed for the next hire, so nobody else moves.
+- The server remembers slots in the office database (`seats` table: agent id, slot), so seats survive restarts
+  and roster edits. The office never writes to the roster.
+- The team list in the live snapshot carries each agent's `seat` slot.
+- *Alternatives considered:* seats from roster order alone (simple, but removing an agent would move everyone
+  below it, which the spec forbids); a seat number typed into the roster (more to edit by hand, easy to clash).
 - A wing is a building block with its own floor, walls, rug and desks; the camera's start view widens to fit.
 
 ### 4. Serving the page from the office server
