@@ -5,7 +5,16 @@ import { seededRandom } from "../random.ts";
 import { FULL, type Needs } from "./needs.ts";
 import { DOOR } from "./paths.ts";
 import { spotById, type SpotId } from "./spots.ts";
-import { EMPTY_WORLD, step, toLifeRow, where, type AgentLife, type LifeRow, type World } from "./step.ts";
+import {
+  arriveNow,
+  EMPTY_WORLD,
+  step,
+  toLifeRow,
+  where,
+  type AgentLife,
+  type LifeRow,
+  type World,
+} from "./step.ts";
 
 const lifeRow = (id: string, state: WorkState, seat = 0): LifeRow => toLifeRow({ agentId: id, state }, seat);
 
@@ -239,5 +248,16 @@ describe("step: desks that move", () => {
     expect(where(agent(moved, "a"))).toEqual({ place: "desk", walking: true });
     expect(where(agent(moved, "b"))).toEqual({ place: "desk", walking: true });
     expect(agent(run(moved, rows, 30), "b").at).toEqual(desk(6));
+  });
+});
+
+describe("arriveNow (reduced motion)", () => {
+  it("puts every walker where it was going at once", () => {
+    const rows = [lifeRow("a", "calling_tool", 4)];
+    const walking = run(atSpot("a", "park"), rows, 1);
+    const arrived = arriveNow(walking, seededRandom(1));
+
+    expect(agent(arrived, "a").at).toEqual(desk(4));
+    expect(where(agent(arrived, "a"))).toEqual({ place: "desk", walking: false });
   });
 });

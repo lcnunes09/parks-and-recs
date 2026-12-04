@@ -1,22 +1,30 @@
 import { Html, OrbitControls, OrthographicCamera } from "@react-three/drei";
-import { Canvas, useThree } from "@react-three/fiber";
-import { useEffect, useRef, type ComponentRef } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, type ComponentRef } from "react";
+import type { Mesh } from "three";
+import { useStore } from "zustand";
 import {
+  ceoDrawn,
   doingNow,
+  drawnAgent,
   lookFor,
   placeForSeat,
-  POSES,
   ROOM,
+  seededRandom,
   STATUS,
   WING_WIDTH,
   wingsFor,
+  type AgentLife,
   type FullLook,
 } from "../office-model/index.ts";
+import { createLifeStore, type LifeStore } from "../store/life-store.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Building } from "./Building.tsx";
 import { Character } from "./Character.tsx";
 import { Desk } from "./Desk.tsx";
 import { Lot } from "./Lot.tsx";
+import { Mover } from "./Mover.tsx";
+import { Pet } from "./Pet.tsx";
 
 const START_ANGLE = Math.PI / 4;
 interface CameraActions {
@@ -96,52 +104,112 @@ function Tag({ row, onSelect }: { readonly row: AgentRow; readonly onSelect: (id
   );
 }
 
+/**
+ * One agent: the desk stays at the seat; the person is drawn wherever office life says, with the status pose
+ * at the desk and a life pose (walking, sitting, playing) elsewhere. The name tag follows the person, or stays
+ * at the empty desk while they are off shift.
+ */
 function Agent({
   row,
+  life,
   reducedMotion,
   onSelect,
 }: {
   readonly row: AgentRow;
+  readonly life: LifeStore;
   readonly reducedMotion: boolean;
   readonly onSelect: (id: string) => void;
 }) {
   const place = placeForSeat(row.member.seat);
-  const pose = POSES[row.state];
+  const lived: AgentLife | undefined = useStore(life, (s) => s.world.agents.get(row.agentId));
+  const drawn = drawnAgent(row.state, lived, place.facing);
+  const select = () => {
+    onSelect(row.agentId);
+  };
   return (
-    <group
-      position={[place.x, 0.16, place.z]}
-      rotation-y={place.facing}
-      onClick={(event) => {
-        event.stopPropagation();
-        onSelect(row.agentId);
-      }}
-    >
-      <Desk items={row.member.desk} />
-      <group position={[0, 0, pose.seated ? 0.05 : 0.7]}>
-        <Character
-          look={lookFor(row.member)}
-          pose={pose}
-          reducedMotion={reducedMotion}
-          phase={row.member.seat * 0.7}
-        />
+    <>
+      <group
+        position={[place.x, 0.16, place.z]}
+        rotation-y={place.facing}
+        onClick={(event) => {
+          event.stopPropagation();
+          select();
+        }}
+      >
+        <Desk items={row.member.desk} />
+        {!drawn.pose.present && <Tag row={row} onSelect={onSelect} />}
       </group>
-      <group rotation-y={-place.facing}>
-        <Tag row={row} onSelect={onSelect} />
-      </group>
-    </group>
+      {drawn.pose.present && (
+        <Mover at={lived?.at ?? place} facing={drawn.facing} snap={reducedMotion} onClick={select}>
+          <group position={[0, 0, drawn.atDesk ? (drawn.pose.seated ? 0.05 : 0.7) : 0]}>
+            <Character
+              look={lookFor(row.member)}
+              pose={drawn.pose}
+              reducedMotion={reducedMotion}
+              phase={row.member.seat * 0.7}
+            />
+          </group>
+          <Tag row={row} onSelect={onSelect} />
+        </Mover>
+      )}
+    </>
   );
 }
 
-/** You, the CEO, in the corner office. */
-function Ceo({ look, reducedMotion }: { readonly look: FullLook; readonly reducedMotion: boolean }) {
+/** You, wherever you walked: seated at your desk at home, standing or walking elsewhere. */
+function Ceo({
+  look,
+  life,
+  reducedMotion,
+}: {
+  readonly look: FullLook;
+  readonly life: LifeStore;
+  readonly reducedMotion: boolean;
+}) {
+  const ceo = useStore(life, (s) => s.ceo);
+  const drawn = ceoDrawn(ceo);
   return (
-    <group position={[9.2, 0.16, 7.2]} rotation-y={(-3 * Math.PI) / 4}>
-      <Character look={look} pose={POSES.done} reducedMotion={reducedMotion} />
+    <Mover at={ceo.at} facing={drawn.facing} snap={reducedMotion}>
+      <Character look={look} pose={drawn.pose} reducedMotion={reducedMotion} />
       <Html position={[0, 2.4, 0]} center zIndexRange={[20, 0]}>
         <div className="tag tag-ceo">You · CEO</div>
       </Html>
-    </group>
+    </Mover>
   );
+}
+
+/** The ping-pong ball: only in play when two agents are playing, and never with reduced motion. */
+function PingPongBall({
+  life,
+  reducedMotion,
+}: {
+  readonly life: LifeStore;
+  readonly reducedMotion: boolean;
+}) {
+  const ball = useRef<Mesh>(null);
+  const playing = useStore(
+    life,
+    (s) =>
+      [...s.world.agents.values()].filter(
+        ({ plan }) => plan.kind === "spot" && plan.spot === "games" && plan.playing,
+      ).length >= 2,
+  );
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime * 2.2;
+    ball.current?.position.set(9.5 + Math.sin(t) * 1.4, 1.15 + Math.abs(Math.cos(t)) * 0.35, -6.5);
+  });
+  if (!playing || reducedMotion) return null;
+  return (
+    <mesh ref={ball} position={[9.5, 1.15, -6.5]}>
+      <sphereGeometry args={[0.07, 8, 8]} />
+      <meshLambertMaterial color="#ffffff" />
+    </mesh>
+  );
+}
+
+function Pets({ life, reducedMotion }: { readonly life: LifeStore; readonly reducedMotion: boolean }) {
+  const pets = useStore(life, (s) => s.pets);
+  return pets.map((pet) => <Pet key={pet.id} pet={pet} snap={reducedMotion} />);
 }
 
 /**
@@ -188,11 +256,15 @@ export interface OfficeSceneProps {
   readonly reducedMotion: boolean;
   readonly onSelect: (agentId: string) => void;
   readonly ceoLook: FullLook;
+  /** Office life: where everyone is. Left out, everyone stays at their desks (as before office life). */
+  readonly life?: LifeStore;
 }
 
 /** The 3D office. Reads only what it is given and draws it; all decisions live in the office model. */
-export default function OfficeScene({ rows, reducedMotion, onSelect, ceoLook }: OfficeSceneProps) {
+export default function OfficeScene({ rows, reducedMotion, onSelect, ceoLook, life }: OfficeSceneProps) {
   const controls = useRef<Controls | null>(null);
+  const still = useMemo(() => createLifeStore({ random: seededRandom(1) }), []);
+  const lifeStore = life ?? still;
   const wings = wingsFor(rows.map((r) => r.member.seat));
   const distance = 60;
 
@@ -231,9 +303,17 @@ export default function OfficeScene({ rows, reducedMotion, onSelect, ceoLook }: 
         <Lot />
         <Building wings={wings} />
         {rows.map((row) => (
-          <Agent key={row.agentId} row={row} reducedMotion={reducedMotion} onSelect={onSelect} />
+          <Agent
+            key={row.agentId}
+            row={row}
+            life={lifeStore}
+            reducedMotion={reducedMotion}
+            onSelect={onSelect}
+          />
         ))}
-        <Ceo look={ceoLook} reducedMotion={reducedMotion} />
+        <Ceo look={ceoLook} life={lifeStore} reducedMotion={reducedMotion} />
+        <Pets life={lifeStore} reducedMotion={reducedMotion} />
+        <PingPongBall life={lifeStore} reducedMotion={reducedMotion} />
         <CameraRig wings={wings} controlsRef={controls} />
       </Canvas>
       <div className="camera-buttons" role="group" aria-label="Camera">

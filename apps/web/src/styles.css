@@ -926,3 +926,9 @@ code {
     width: calc(100vw - 80px);
   }
 }
+
+.pet-tag {
+  padding: 1px 6px;
+  font-size: 10px;
+  opacity: 0.9;
+}

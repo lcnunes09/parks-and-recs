@@ -28,9 +28,11 @@ export interface Spot {
   readonly seats: readonly Seat[];
 }
 
-const LEFT = -Math.PI / 2;
-const RIGHT = Math.PI / 2;
-const FRONT = 0;
+// Turns, as for desks in places.ts: a turn of θ points the face along (−sin θ, −cos θ).
+const FACE_RIGHT = -Math.PI / 2; // towards +x
+const FACE_LEFT = Math.PI / 2; // towards −x
+const FACE_FRONT = Math.PI; // towards +z, out into the room
+const FACE_BACK = 0; // towards −z
 
 export const SPOTS: readonly Spot[] = [
   {
@@ -41,10 +43,10 @@ export const SPOTS: readonly Spot[] = [
     pose: "sit",
     // Two café tables at x = ±2.5, each with a chair on either side.
     seats: [
-      { x: -3.45, z: -6.2, facing: RIGHT },
-      { x: -1.55, z: -6.2, facing: LEFT },
-      { x: 1.55, z: -6.2, facing: RIGHT },
-      { x: 3.45, z: -6.2, facing: LEFT },
+      { x: -3.45, z: -6.2, facing: FACE_RIGHT },
+      { x: -1.55, z: -6.2, facing: FACE_LEFT },
+      { x: 1.55, z: -6.2, facing: FACE_RIGHT },
+      { x: 3.45, z: -6.2, facing: FACE_LEFT },
     ],
   },
   {
@@ -54,9 +56,9 @@ export const SPOTS: readonly Spot[] = [
     capacity: 3,
     pose: "sit",
     seats: [
-      { x: -12.4, z: -0.9, facing: FRONT },
-      { x: -11.6, z: -0.9, facing: FRONT },
-      { x: -10.8, z: -0.9, facing: FRONT },
+      { x: -12.4, z: -0.9, facing: FACE_FRONT },
+      { x: -11.6, z: -0.9, facing: FACE_FRONT },
+      { x: -10.8, z: -0.9, facing: FACE_FRONT },
     ],
   },
   {
@@ -67,8 +69,8 @@ export const SPOTS: readonly Spot[] = [
     pose: "play",
     // Either end of the ping-pong table, facing each other.
     seats: [
-      { x: 7.5, z: -6.5, facing: RIGHT },
-      { x: 11.5, z: -6.5, facing: LEFT },
+      { x: 7.5, z: -6.5, facing: FACE_RIGHT },
+      { x: 11.5, z: -6.5, facing: FACE_LEFT },
     ],
   },
   {
@@ -77,10 +79,10 @@ export const SPOTS: readonly Spot[] = [
     fills: "energy",
     capacity: 2,
     pose: "sit",
-    // The bench by the lake, outside the front door and round to the left.
+    // The bench by the lake, outside the front door and round to the left, looking out over the water.
     seats: [
-      { x: -19.5, z: 4, facing: Math.PI },
-      { x: -18.5, z: 4, facing: Math.PI },
+      { x: -19.5, z: 4, facing: FACE_BACK },
+      { x: -18.5, z: 4, facing: FACE_BACK },
     ],
   },
 ];

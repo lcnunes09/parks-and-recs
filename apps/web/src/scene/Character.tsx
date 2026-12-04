@@ -84,15 +84,23 @@ export function Character({ look, pose, reducedMotion, pants = "#38414b", phase 
   const leftArm = useRef<Group>(null);
   const rightArm = useRef<Group>(null);
   const ring = useRef<Mesh>(null);
+  const leftLeg = useRef<Group>(null);
+  const rightLeg = useRef<Group>(null);
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime + phase;
     const move = motionAt(pose.motion, t, reducedMotion);
-    if (leftArm.current) leftArm.current.rotation.x = pose.leftArm + (pose.motion === "typing" ? move : 0);
+    // Typing and walking move the arms in turn; walking swings the legs the other way; playing swings the bat.
+    const swing = pose.motion === "typing" || pose.motion === "walking" ? move : 0;
+    if (leftArm.current) leftArm.current.rotation.x = pose.leftArm + swing;
     if (rightArm.current) {
-      rightArm.current.rotation.x = pose.rightArm + (pose.motion === "typing" ? -move : 0);
+      rightArm.current.rotation.x = pose.rightArm - swing + (pose.motion === "playing" ? move : 0);
       rightArm.current.rotation.z = pose.motion === "waving" ? move : 0;
     }
+    const stride = pose.motion === "walking" ? move : 0;
+    const legTurn = pose.seated ? -Math.PI / 2 : 0;
+    if (leftLeg.current) leftLeg.current.rotation.x = legTurn - stride;
+    if (rightLeg.current) rightLeg.current.rotation.x = legTurn + stride;
     if (body.current)
       body.current.position.y = (pose.seated ? -0.3 : 0) + (pose.motion === "bobbing" ? move : 0);
     if (ring.current) {
@@ -105,8 +113,11 @@ export function Character({ look, pose, reducedMotion, pants = "#38414b", phase 
   const legTurn = pose.seated ? -Math.PI / 2 : 0;
   return (
     <group ref={body}>
-      {[-0.12, 0.12].map((sx) => (
-        <group key={sx} position={[sx, 0.62, 0]} rotation-x={legTurn}>
+      {[
+        { ref: leftLeg, sx: -0.12 },
+        { ref: rightLeg, sx: 0.12 },
+      ].map(({ ref, sx }) => (
+        <group key={sx} ref={ref} position={[sx, 0.62, 0]} rotation-x={legTurn}>
           <Box size={[0.17, 0.58, 0.18]} at={[0, -0.29, 0]} color={pants} />
           <Box size={[0.18, 0.08, 0.24]} at={[0, -0.56, -0.03]} color="#2a2a2a" />
         </group>

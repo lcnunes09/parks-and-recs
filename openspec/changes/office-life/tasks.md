@@ -20,9 +20,9 @@
 
 ## 3. Drawing life
 
-- [ ] 3.1 Test then add the life store and once-a-second clock, with clock and seed injected at the composition root (verify: store tests with fake timers)
-- [ ] 3.2 Draw characters at their life positions with walking, sitting and playing poses, interpolated in the room (verify: screenshot at a fixed seed)
-- [ ] 3.3 Draw Pixel the dog and Mochi the cat with name tags (verify: screenshot)
+- [x] 3.1 Test then add the life store and once-a-second clock, with clock and seed injected at the composition root (verify: store tests with fake timers)
+- [x] 3.2 Draw characters at their life positions with walking, sitting and playing poses, interpolated in the room (verify: screenshot at a fixed seed)
+- [x] 3.3 Draw Pixel the dog and Mochi the cat with name tags (verify: screenshot)
 - [ ] 3.4 Test then add click-to-walk for the CEO, ignoring drags, and the keyboard "Walk to" menu (verify: "Click to walk", "Dragging is not walking", "Walk without a mouse")
 - [ ] 3.5 Test then add need bars and the place line to the agent card (verify: "Reading needs")
 - [ ] 3.6 Test then make reduced motion jump to targets, freeze the ball and keep the pets asleep (verify: "Reduced motion")

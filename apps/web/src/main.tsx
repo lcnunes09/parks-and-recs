@@ -12,6 +12,8 @@ import { KeyStore } from "./key/key-store.ts";
 import { CeoLookStore } from "./look/ceo-look-store.ts";
 import { browserSocket, liveUrl } from "./live/browser-socket.ts";
 import { OfficeConnection } from "./live/office-connection.ts";
+import { seededRandom } from "./office-model/index.ts";
+import { createLifeStore, startLifeClock, tickLife } from "./store/life-store.ts";
 import { createOfficeStore } from "./store/office-store.ts";
 
 // Composition root: the only place that touches the real browser. Everything it wires is tested on its own.
@@ -59,6 +61,22 @@ new OfficeConnection({
   },
 }).start();
 
+// Office life: seeded with the page-load time, so each visit plays out differently. Ticked once a second; it
+// reads status from the store but never writes it, sends nothing and costs no tokens.
+const life = createLifeStore({ random: seededRandom(Date.now()) });
+startLifeClock({
+  every: (run, ms) => {
+    const timer = window.setInterval(run, ms);
+    return () => {
+      window.clearInterval(timer);
+    };
+  },
+  now: Date.now,
+  tick: (seconds) => {
+    tickLife(store.getState(), life, seconds);
+  },
+});
+
 watchReducedMotion(window.matchMedia.bind(window), (reduced) => {
   store.getState().setReducedMotion(reduced);
 });
@@ -70,6 +88,7 @@ createRoot(root).render(
       has3D={canDraw3D(() => document.createElement("canvas"))}
       Room={Room}
       narrow={isNarrow(window.matchMedia.bind(window))}
+      life={life}
     />
   </StrictMode>,
 );

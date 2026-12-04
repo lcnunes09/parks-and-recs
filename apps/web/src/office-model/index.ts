@@ -1,5 +1,6 @@
 // The office model: everything the window shows, in plain TypeScript with no React or 3D, so it is all unit-tested.
 export { doingNow } from "./doing-now.ts";
+export * from "./life/index.ts";
 export {
   CEO_LOOK,
   checkedLook,
@@ -28,7 +29,7 @@ export {
   type Ask,
   type ProjectView,
 } from "./projects.ts";
-export { motionAt, POSES, type Pose } from "./poses.ts";
+export { LIFE_POSES, motionAt, POSES, type Pose } from "./poses.ts";
 export { seededRandom } from "./random.ts";
 export { sinceWords } from "./since.ts";
 export { byUrgency, STATUS, summaryLine, type AgentView, type StatusGroup } from "./status.ts";
