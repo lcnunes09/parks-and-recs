@@ -7,7 +7,7 @@ agents:
   - id: spec-writer
     kind: claude-code-subagent
     definition: team/agents/spec-writer.md
-    scope: shared            # shared across projects, or a project name for a dedicated hire
+    scope: shared # shared across projects, or a project name for a dedicated hire
     sign_off: [approve-proposal]
   - id: ux-designer
     kind: claude-code-subagent
@@ -35,7 +35,7 @@ agents:
     scope: shared
     sign_off: [merge-to-main, publish-release]
   - id: inbox-manager
-    kind: scheduled-task-group   # one character, three cloud scheduled tasks ("shifts")
+    kind: scheduled-task-group # one character, three cloud scheduled tasks ("shifts")
     scope: shared
     shifts:
       - name: Calendly check
@@ -44,4 +44,4 @@ agents:
         task: Promo sender filter
       - name: Daily report
         task: Promo filter daily report
-    sign_off: []                 # its tasks may only label/archive and email the owner
+    sign_off: [] # its tasks may only label/archive and email the owner

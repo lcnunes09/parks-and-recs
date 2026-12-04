@@ -20,22 +20,22 @@ idea ──▶ spec PR (OpenSpec proposal) ──owner approves + merges──�
 3. **Archive last.** After the code merges, the Release keeper archives the change so `openspec/specs/`
    describes the system as it is.
 
-*Why:* the spec is the cheap place to change your mind. Fixing a requirement in a paragraph costs minutes;
+_Why:_ the spec is the cheap place to change your mind. Fixing a requirement in a paragraph costs minutes;
 fixing it in shipped code costs hours.
 
 ## 2. Branches
 
 Name every branch `<type>/<short-kebab-topic>`, using the same types as commit messages:
 
-| Type | Use it for | Example |
-| --- | --- | --- |
-| `spec` | An OpenSpec proposal (no code) | `spec/add-ci-cd-pipeline` |
-| `feat` | New behaviour from an approved change | `feat/agent-state-events` |
-| `fix` | A bug fix (starts with a failing test) | `fix/late-event-rewind` |
-| `docs` | Documentation only | `docs/development-practices` |
-| `ci` | Pipelines and automation | `ci/security-scans` |
-| `chore` | Maintenance, dependency bumps | `chore/bump-zod` |
-| `refactor` | Restructure with no behaviour change | `refactor/state-table` |
+| Type       | Use it for                             | Example                      |
+| ---------- | -------------------------------------- | ---------------------------- |
+| `spec`     | An OpenSpec proposal (no code)         | `spec/add-ci-cd-pipeline`    |
+| `feat`     | New behaviour from an approved change  | `feat/agent-state-events`    |
+| `fix`      | A bug fix (starts with a failing test) | `fix/late-event-rewind`      |
+| `docs`     | Documentation only                     | `docs/development-practices` |
+| `ci`       | Pipelines and automation               | `ci/security-scans`          |
+| `chore`    | Maintenance, dependency bumps          | `chore/bump-zod`             |
+| `refactor` | Restructure with no behaviour change   | `refactor/state-table`       |
 
 - Branch from the latest `main` and rebase on it before pushing. History stays linear; no merge commits on
   feature branches.
@@ -57,7 +57,7 @@ Examples: `feat(core): parse and validate agent events`, `fix(state): ignore lat
   matters.
 - Breaking changes add `!` after the type (`feat(core)!: ...`) and explain the break in the body.
 
-*Why:* readable history, automatic changelogs and safe reverts of one idea at a time.
+_Why:_ readable history, automatic changelogs and safe reverts of one idea at a time.
 
 ## 4. Pull requests
 
@@ -69,7 +69,7 @@ review in about 15 minutes (roughly under 400 changed lines, not counting lockfi
 **Body** uses the template in `.github/pull_request_template.md`:
 
 1. **Summary**: the smallest picture that makes the change clear (a table, file tree, flow or diagram), one or
-   two sentences of *why*, and a link to the OpenSpec change.
+   two sentences of _why_, and a link to the OpenSpec change.
 2. **Evidence**: the exact commands run and their results; for UI, a screenshot or short recording. Every
    claim is one you checked.
 3. **Risk and rollback**: `Door: one-way | two-way` (two-way means a plain revert fully undoes it) and

@@ -26,9 +26,7 @@ const rank = (state: WorkState): number => WORK_STATE_PRIORITY.indexOf(state);
 /** Highest priority first; ties go to the most recent session, then the session id (deterministic). */
 function comparePriority(a: SessionState, b: SessionState): number {
   return (
-    rank(a.state) - rank(b.state) ||
-    b.lastEventAt - a.lastEventAt ||
-    a.sessionId.localeCompare(b.sessionId)
+    rank(a.state) - rank(b.state) || b.lastEventAt - a.lastEventAt || a.sessionId.localeCompare(b.sessionId)
   );
 }
 

@@ -78,19 +78,13 @@ describe("parseAgentEvent: field limits", () => {
   });
 
   it("rejects an occurred-at value without a time zone", () => {
-    expect(rejectionReasons(validRawEvent({ occurredAt: "2026-12-04 10:00" }))).toMatch(
-      /^occurredAt:/,
-    );
-    expect(rejectionReasons(validRawEvent({ occurredAt: "2026-12-04T10:00:00" }))).toMatch(
-      /^occurredAt:/,
-    );
+    expect(rejectionReasons(validRawEvent({ occurredAt: "2026-12-04 10:00" }))).toMatch(/^occurredAt:/);
+    expect(rejectionReasons(validRawEvent({ occurredAt: "2026-12-04T10:00:00" }))).toMatch(/^occurredAt:/);
   });
 
   it("accepts UTC and offset time zones", () => {
     expect(parseAgentEvent(validRawEvent({ occurredAt: "2026-12-04T17:00:00Z" })).ok).toBe(true);
-    expect(parseAgentEvent(validRawEvent({ occurredAt: "2026-12-04T10:00:00.123-07:00" })).ok).toBe(
-      true,
-    );
+    expect(parseAgentEvent(validRawEvent({ occurredAt: "2026-12-04T10:00:00.123-07:00" })).ok).toBe(true);
   });
 });
 
@@ -107,9 +101,7 @@ describe("parseAgentEvent: sensitive content and safe errors", () => {
   });
 
   it("does not flag ordinary status text", () => {
-    expect(parseAgentEvent(validRawEvent({ label: "Running the unit tests for core" })).ok).toBe(
-      true,
-    );
+    expect(parseAgentEvent(validRawEvent({ label: "Running the unit tests for core" })).ok).toBe(true);
   });
 
   it("names the agent id field and the broken rule without echoing the value", () => {
@@ -125,7 +117,7 @@ describe("parseAgentEvent: sensitive content and safe errors", () => {
       eventId: `${marker} 1`,
       type: `${marker}_type`,
       source: `${marker}_src`,
-      occurredAt: `${marker}`,
+      occurredAt: marker,
       label: `${marker}\n`,
     });
     expect(rejectionReasons(raw)).not.toContain(marker);

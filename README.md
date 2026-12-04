@@ -22,12 +22,12 @@ Branch, commit and pull request rules: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Repository map
 
-| Path | What it holds |
-| --- | --- |
-| `openspec/` | Living specs (`specs/`) and proposed changes (`changes/`) |
-| `team/` | The company roster, base agent definitions and per-project add-ons |
-| `.claude/skills/` | OpenSpec workflows for Claude Code (`/openspec-propose`, `/openspec-apply-change`, ...) |
-| `.github/workflows/` | CI: validates every spec and change on each pull request |
+| Path                 | What it holds                                                                           |
+| -------------------- | --------------------------------------------------------------------------------------- |
+| `openspec/`          | Living specs (`specs/`) and proposed changes (`changes/`)                               |
+| `team/`              | The company roster, base agent definitions and per-project add-ons                      |
+| `.claude/skills/`    | OpenSpec workflows for Claude Code (`/openspec-propose`, `/openspec-apply-change`, ...) |
+| `.github/workflows/` | CI: validates every spec and change on each pull request                                |
 
 ## Local checks
 

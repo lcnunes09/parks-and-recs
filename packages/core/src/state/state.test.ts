@@ -104,7 +104,10 @@ describe("event-driven transitions", () => {
   });
 
   it("does not carry the tool name into other states", () => {
-    const events = [event("tool_started", { tool: "Bash" }), event("tool_finished", { tool: "Bash", at: T0 + SECOND })];
+    const events = [
+      event("tool_started", { tool: "Bash" }),
+      event("tool_finished", { tool: "Bash", at: T0 + SECOND }),
+    ];
     expect(stateOf("builder", events, T0 + SECOND)).toEqual({
       agentId: "builder",
       state: "thinking",
@@ -199,12 +202,19 @@ describe("one displayed state per agent", () => {
   });
 
   it("keeps other agents independent", () => {
-    const events = [event("approval_requested"), event("prompt_received", { agentId: "reviewer", sessionId: "r1" })];
+    const events = [
+      event("approval_requested"),
+      event("prompt_received", { agentId: "reviewer", sessionId: "r1" }),
+    ];
     expect(stateOf("reviewer", events).state).toBe("thinking");
   });
 
   it("ignores events for agents that are not on the roster", () => {
-    const states = deriveAgentStates([event("prompt_received", { agentId: "stranger" })], fixedClock(T0), roster);
+    const states = deriveAgentStates(
+      [event("prompt_received", { agentId: "stranger" })],
+      fixedClock(T0),
+      roster,
+    );
     expect(states.map((s) => s.agentId)).not.toContain("stranger");
   });
 });

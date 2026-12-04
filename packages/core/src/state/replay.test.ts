@@ -7,9 +7,9 @@ import { deriveAgentStates, type Clock, type Roster } from "./index.ts";
  * A recorded sample session (fake values only) that mixes a duplicate, a late event,
  * a dropped prompt field, two projects and a scheduled shift.
  */
-const raw: unknown[] = JSON.parse(
+const raw = JSON.parse(
   readFileSync(new URL("./__fixtures__/sample-session.json", import.meta.url), "utf8"),
-);
+) as unknown[];
 
 const events: AgentEvent[] = raw.map((item) => {
   const result = parseAgentEvent(item);
