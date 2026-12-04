@@ -1,17 +1,28 @@
 import { useEffect, useRef } from "react";
-import { doingNow, projectColour, sinceWords, STATUS } from "../office-model/index.ts";
+import {
+  doingNow,
+  placeWords,
+  projectColour,
+  sinceWords,
+  STATUS,
+  where,
+  type AgentLife,
+} from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
+import { NeedBars } from "./NeedBars.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 
 export interface AgentCardProps {
   readonly row: AgentRow;
   readonly now: number;
   readonly onClose: () => void;
+  /** Where office life has the agent and how its needs are; left out when life is not running. */
+  readonly life?: AgentLife | undefined;
 }
 
 /** One agent up close. Escape or the close button closes it; focus moves to the card so keyboards can too. */
-export function AgentCard({ row, now, onClose }: AgentCardProps) {
+export function AgentCard({ row, now, onClose, life }: AgentCardProps) {
   const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeButton.current?.focus();
@@ -25,6 +36,7 @@ export function AgentCard({ row, now, onClose }: AgentCardProps) {
   }, [onClose]);
 
   const { member } = row;
+  const place = life && where(life);
   return (
     <div className="agent-card" role="dialog" aria-modal="false" aria-labelledby="agent-card-title">
       <button ref={closeButton} type="button" className="close" aria-label="Close" onClick={onClose}>
@@ -54,7 +66,14 @@ export function AgentCard({ row, now, onClose }: AgentCardProps) {
         <dd>{sinceWords(row.since, now) || "—"}</dd>
         <dt>On the desk</dt>
         <dd>{member.desk.length > 0 ? member.desk.join(", ") : "Nothing yet"}</dd>
+        {place && (
+          <>
+            <dt>Where</dt>
+            <dd>{placeWords(place.place, place.walking)}</dd>
+          </>
+        )}
       </dl>
+      {life && life.plan.kind !== "away" && <NeedBars needs={life.needs} />}
     </div>
   );
 }

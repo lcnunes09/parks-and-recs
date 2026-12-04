@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { App, type RoomProps } from "./App.tsx";
+import { seededRandom } from "./office-model/index.ts";
+import { createLifeStore } from "./store/life-store.ts";
 import { createOfficeStore } from "./store/office-store.ts";
 
 const team = [{ agentId: "builder", title: "Builder", kind: "claude-code-subagent", desk: [], seat: 4 }];
@@ -184,5 +186,36 @@ describe("App", () => {
     expect(screen.getByText("room: you have bun #b4472d hair")).toBeDefined();
     const you = within(screen.getByRole("navigation", { name: "Team" })).getByRole("button", { name: /You/ });
     expect([...you.querySelectorAll("[fill]")].map((e) => e.getAttribute("fill"))).toContain("#b4472d");
+  });
+
+  it("Walk without a mouse: Walk to: Café from your card starts your walk there", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [] });
+    const life = createLifeStore({ random: seededRandom(1) });
+    render(<App store={store} clock={() => NOW} life={life} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /You/ }));
+    expect(screen.getByText("At your desk")).toBeDefined();
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Walk to" })).getByRole("button", { name: "Café" }),
+    );
+
+    expect(screen.getByText("Walking to the café")).toBeDefined();
+    expect(life.getState().ceo.plan).toMatchObject({ kind: "walk", place: "cafe" });
+  });
+
+  it("shows where an agent is and its needs on its card when office life runs", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "idle" }] });
+    const life = createLifeStore({ random: seededRandom(1) });
+    act(() => {
+      life.getState().tick([{ id: "builder", desk: { x: -11, z: 5 }, group: "free" }], 0, 1, false);
+    });
+    render(<App store={store} clock={() => NOW} life={life} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Builder/ }));
+
+    expect(within(screen.getByRole("dialog", { name: "Builder" })).getByText("At the desk")).toBeDefined();
+    expect(screen.getAllByRole("meter")).toHaveLength(4);
   });
 });

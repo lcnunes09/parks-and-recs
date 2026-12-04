@@ -1,12 +1,31 @@
 import { useEffect, useRef } from "react";
-import { checkedLook, LOOK_CHOICES, type Choice, type FullLook } from "../office-model/index.ts";
+import {
+  checkedLook,
+  LOOK_CHOICES,
+  type CeoPlace,
+  type Choice,
+  type FullLook,
+} from "../office-model/index.ts";
 import { CeoAvatar } from "./Avatar.tsx";
 
 export interface YouCardProps {
   readonly look: FullLook;
   readonly onLook: (look: FullLook) => void;
   readonly onClose: () => void;
+  /** "Walk to" without a mouse: your desk or a named spot. */
+  readonly onWalk: (place: CeoPlace) => void;
+  /** Where you are now, in words ("At your desk", "Walking to the café"). */
+  readonly where: string;
 }
+
+/** The "Walk to" buttons, in the order you meet them in the room. */
+const WALKS: readonly { readonly place: CeoPlace; readonly label: string }[] = [
+  { place: "desk", label: "Desk" },
+  { place: "cafe", label: "Café" },
+  { place: "sofa", label: "Sofa" },
+  { place: "games", label: "Game corner" },
+  { place: "park", label: "Park" },
+];
 
 /** The five parts of a look: the words next to each select, its choices and how to read it. One table, so
  * the card has no five copies of the same select (and a new part is a new row). */
@@ -28,7 +47,7 @@ const PARTS: readonly {
  * a change shows at once in the room and your avatar, and the office remembers it in this browser.
  * Built like the agent card: focus moves to it, and Escape or the close button closes it.
  */
-export function YouCard({ look, onLook, onClose }: YouCardProps) {
+export function YouCard({ look, onLook, onClose, onWalk, where }: YouCardProps) {
   const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeButton.current?.focus();
@@ -51,6 +70,21 @@ export function YouCard({ look, onLook, onClose }: YouCardProps) {
         You
       </h2>
       <p className="role">CEO</p>
+      <p className="where">{where}</p>
+      <div className="walk-to" role="group" aria-label="Walk to">
+        <span>Walk to</span>
+        {WALKS.map(({ place, label }) => (
+          <button
+            key={place}
+            type="button"
+            onClick={() => {
+              onWalk(place);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <fieldset className="your-look">
         <legend>Your look</legend>
         {PARTS.map(({ part, label, choices, current }) => (

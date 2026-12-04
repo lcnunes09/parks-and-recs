@@ -1,6 +1,6 @@
 import { ROOM, WING_WIDTH } from "../places.ts";
 import { pathBetween, pathLength, pointAlong, WALK_SPEED, type Point } from "./paths.ts";
-import type { PlaceId, SpotId } from "./spots.ts";
+import { placeWords, type PlaceId, type SpotId } from "./spots.ts";
 
 /**
  * You, walking around your office. Like the agents' `step`, these are pure functions with no clock: the page
@@ -75,4 +75,12 @@ export function stepCeo(ceo: CeoLife, seconds: number): CeoLife {
 
 export function ceoWhere(ceo: CeoLife): { place: PlaceId | undefined; walking: boolean } {
   return { place: ceo.plan.place, walking: ceo.plan.kind === "walk" };
+}
+
+/** Where you are, for your card: "At your desk", "Walking to the café", "Out and about". */
+export function ceoWords(ceo: CeoLife): string {
+  const { place, walking } = ceoWhere(ceo);
+  if (place === "desk") return walking ? "Walking to your desk" : "At your desk";
+  if (place === undefined) return walking ? "Walking" : "Out and about";
+  return placeWords(place, walking);
 }

@@ -7,6 +7,7 @@ import {
   ceoDrawn,
   doingNow,
   drawnAgent,
+  isClick,
   lookFor,
   placeForSeat,
   ROOM,
@@ -207,6 +208,40 @@ function PingPongBall({
   );
 }
 
+/**
+ * Click to walk: an invisible sheet over the whole floor and lot. Only a real click counts; a press that moved
+ * (turning or panning the camera) is ignored. Your own desk is a separate target that walks you back to it.
+ */
+function WalkableFloor({ life, wings }: { readonly life: LifeStore; readonly wings: number }) {
+  return (
+    <>
+      <mesh
+        rotation-x={-Math.PI / 2}
+        position={[0, 0.2, 0]}
+        onClick={(event) => {
+          if (!isClick(event.delta)) return;
+          event.stopPropagation();
+          life.getState().walkTo({ x: event.point.x, z: event.point.z }, wings);
+        }}
+      >
+        <planeGeometry args={[140, 90]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      <mesh
+        position={[10.6, 0.7, 6.4]}
+        onClick={(event) => {
+          if (!isClick(event.delta)) return;
+          event.stopPropagation();
+          life.getState().walkToPlace("desk", wings);
+        }}
+      >
+        <boxGeometry args={[2.4, 1.2, 1.2]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+    </>
+  );
+}
+
 function Pets({ life, reducedMotion }: { readonly life: LifeStore; readonly reducedMotion: boolean }) {
   const pets = useStore(life, (s) => s.pets);
   return pets.map((pet) => <Pet key={pet.id} pet={pet} snap={reducedMotion} />);
@@ -313,6 +348,7 @@ export default function OfficeScene({ rows, reducedMotion, onSelect, ceoLook, li
         ))}
         <Ceo look={ceoLook} life={lifeStore} reducedMotion={reducedMotion} />
         <Pets life={lifeStore} reducedMotion={reducedMotion} />
+        <WalkableFloor life={lifeStore} wings={wings} />
         <PingPongBall life={lifeStore} reducedMotion={reducedMotion} />
         <CameraRig wings={wings} controlsRef={controls} />
       </Canvas>
