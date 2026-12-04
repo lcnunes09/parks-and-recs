@@ -52,7 +52,13 @@ describe("parseRoster", () => {
   it("leaves the optional fields out when they are not set", () => {
     const [builder] = parseRoster(minimal);
 
-    expect(builder).toEqual({ id: "builder", kind: "claude-code-subagent", scheduled: false, desk: [] });
+    expect(builder).toEqual({
+      id: "builder",
+      kind: "claude-code-subagent",
+      scheduled: false,
+      desk: [],
+      signOff: [],
+    });
   });
 
   it("reads the real team roster, with a title, look and desk for everyone", () => {
@@ -139,5 +145,29 @@ describe("teamFrom", () => {
       },
       { agentId: "builder", title: "Builder", kind: "claude-code-subagent", desk: [] },
     ]);
+  });
+});
+
+describe("parseRoster: harness fields", () => {
+  it("reads the definition and sign-off rules", () => {
+    const text = [
+      "version: 1",
+      "agents:",
+      "  - id: builder",
+      "    definition: team/agents/builder.md",
+      "    sign_off: [merge-to-main, add-dependency]",
+    ].join("\n");
+    const [builder] = parseRoster(text);
+    expect(builder?.definition).toBe("team/agents/builder.md");
+    expect(builder?.signOff).toEqual(["merge-to-main", "add-dependency"]);
+  });
+
+  it("gives an agent without sign-off rules an empty list", () => {
+    expect(parseRoster(minimal)[0]?.signOff).toEqual([]);
+  });
+
+  it("stops on a sign-off rule that is not a plain word", () => {
+    const text = ["version: 1", "agents:", "  - id: builder", "    sign_off: ['<b>merge</b>']"].join("\n");
+    expect(() => parseRoster(text)).toThrow(/sign_off/);
   });
 });

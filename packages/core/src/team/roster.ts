@@ -48,6 +48,12 @@ const agentSchema = z.object({
     .strict()
     .optional(),
   desk: z.array(z.enum(DESK_ITEMS)).max(MAX_DESK_ITEMS).optional(),
+  // Read as text only; harness.ts decides whether the path is one the office may open.
+  definition: oneLine(200).optional(),
+  sign_off: z
+    .array(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/))
+    .max(20)
+    .default([]),
 });
 type AgentEntry = z.infer<typeof agentSchema>;
 
@@ -63,6 +69,8 @@ function toAgent(entry: AgentEntry): RosterAgent & { readonly desk: readonly str
     kind: entry.kind,
     scheduled: entry.kind === SCHEDULED_KIND,
     desk: entry.desk ?? [],
+    signOff: entry.sign_off,
+    ...(entry.definition !== undefined ? { definition: entry.definition } : {}),
     ...(entry.title !== undefined ? { title: entry.title } : {}),
     ...(entry.role !== undefined ? { role: entry.role } : {}),
     ...(entry.look !== undefined ? { look: entry.look as AgentLook } : {}),
@@ -70,8 +78,8 @@ function toAgent(entry: AgentEntry): RosterAgent & { readonly desk: readonly str
 }
 
 /**
- * Reads `team/roster.yaml`. Only the fields the office uses are checked; other fields (sign-off rules,
- * shifts, definitions) are left for the tools that own them. Any problem stops the office with a clear
+ * Reads `team/roster.yaml`. Only the fields the office uses are checked; other fields (shifts, scope) are left
+ * for the tools that own them. Any problem stops the office with a clear
  * message rather than drawing a half-broken team.
  */
 export function parseRoster(text: string): (RosterAgent & { readonly desk: readonly string[] })[] {

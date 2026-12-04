@@ -8,7 +8,7 @@
 
 ## 2. Harness facts in the office
 
-- [ ] 2.1 Test then build the harness from a roster entry and its definition's front matter, refusing paths outside `team/agents/` (verify: unit tests with and without tools and model)
+- [x] 2.1 Test then build the harness from a roster entry and its definition's front matter, refusing paths outside `team/agents/` (verify: unit tests with and without tools and model)
 - [ ] 2.2 Test then add `lastHeardAt`, `permissionMode` and `helperOf` to display states (verify: core tests, including a hand-off that finishes)
 - [ ] 2.3 Test then send `harness` with the team list and the new display fields on `/live` (verify: server live-window test)
 
