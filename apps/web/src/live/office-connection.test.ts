@@ -1,0 +1,187 @@
+import { describe, expect, it } from "vitest";
+import {
+  KEY_REFUSED,
+  OfficeConnection,
+  parseMessage,
+  type ConnectionEvent,
+  type SocketHandlers,
+} from "./office-connection.ts";
+
+const KEY = "k".repeat(40);
+const SNAPSHOT = JSON.stringify({
+  type: "snapshot",
+  agents: [{ agentId: "builder", state: "idle" }],
+  team: [{ agentId: "builder", title: "Builder", kind: "claude-code-subagent", desk: [], seat: 4 }],
+});
+
+function harness(options: { key?: string | undefined; random?: number } = {}) {
+  const events: ConnectionEvent[] = [];
+  const sockets: { url: string; handlers: SocketHandlers; sent: string[]; closed: boolean }[] = [];
+  const timers: { run: () => void; ms: number; cancelled: boolean }[] = [];
+  let key: string | undefined = "key" in options ? options.key : KEY;
+  let forgotten = false;
+  const connection = new OfficeConnection({
+    url: "ws://localhost:4317/live",
+    keys: {
+      key: () => key,
+      forget: () => {
+        key = undefined;
+        forgotten = true;
+      },
+    },
+    open: (url, handlers) => {
+      const socket = { url, handlers, sent: [] as string[], closed: false };
+      sockets.push(socket);
+      return { send: (text) => socket.sent.push(text), close: () => (socket.closed = true) };
+    },
+    schedule: (run, ms) => {
+      const timer = { run, ms, cancelled: false };
+      timers.push(timer);
+      return () => (timer.cancelled = true);
+    },
+    random: () => options.random ?? 0,
+    onEvent: (event) => events.push(event),
+  });
+  const statuses = () => events.flatMap((e) => (e.type === "status" ? [e.status] : []));
+  const last = () => {
+    const socket = sockets.at(-1);
+    if (!socket) throw new Error("no socket opened");
+    return socket;
+  };
+  return { connection, events, sockets, timers, statuses, last, forgotten: () => forgotten };
+}
+
+describe("OfficeConnection", () => {
+  it("sends the key first, then passes on the whole picture and goes live", () => {
+    const h = harness();
+    h.connection.start();
+    h.last().handlers.onOpen();
+    h.last().handlers.onMessage(SNAPSHOT);
+
+    expect(h.last().url).toBe("ws://localhost:4317/live");
+    expect(h.last().sent).toEqual([KEY]);
+    expect(h.statuses()).toEqual(["connecting", "live"]);
+    expect(h.events.find((e) => e.type === "snapshot")).toMatchObject({
+      agents: [{ agentId: "builder", state: "idle" }],
+      team: [{ agentId: "builder", seat: 4 }],
+    });
+  });
+
+  it("passes on each change", () => {
+    const h = harness();
+    h.connection.start();
+    h.last().handlers.onMessage(
+      JSON.stringify({ type: "agent", agent: { agentId: "builder", state: "thinking" } }),
+    );
+
+    expect(h.events.at(-1)).toEqual({ type: "agent", agent: { agentId: "builder", state: "thinking" } });
+  });
+
+  it("does not connect at all without a key, and says so", () => {
+    const h = harness({ key: undefined });
+    h.connection.start();
+
+    expect(h.sockets).toHaveLength(0);
+    expect(h.statuses()).toEqual(["no-key"]);
+  });
+
+  it("forgets a refused key and stops trying", () => {
+    const h = harness();
+    h.connection.start();
+    h.last().handlers.onClose(KEY_REFUSED);
+
+    expect(h.forgotten()).toBe(true);
+    expect(h.statuses()).toEqual(["connecting", "no-key"]);
+    expect(h.timers).toHaveLength(0);
+  });
+
+  it("says it is offline and retries with growing pauses, up to ten seconds", () => {
+    const h = harness();
+    h.connection.start();
+    for (let i = 0; i < 7; i += 1) {
+      h.last().handlers.onClose(1006);
+      h.timers.at(-1)?.run();
+    }
+
+    expect(h.timers.map((t) => t.ms)).toEqual([500, 1000, 2000, 4000, 8000, 10000, 10000]);
+    expect(h.statuses().slice(0, 3)).toEqual(["connecting", "offline", "offline"]);
+  });
+
+  it("shortens each pause by up to half at random, so many windows do not retry together", () => {
+    const h = harness({ random: 0.5 });
+    h.connection.start();
+    h.last().handlers.onClose(1006);
+
+    expect(h.timers[0]?.ms).toBe(375);
+  });
+
+  it("starts the pauses again from the shortest once the office is back", () => {
+    const h = harness();
+    h.connection.start();
+    h.last().handlers.onClose(1006);
+    h.timers.at(-1)?.run();
+    h.last().handlers.onClose(1006);
+    h.timers.at(-1)?.run();
+    h.last().handlers.onMessage(SNAPSHOT);
+    h.last().handlers.onClose(1006);
+
+    expect(h.timers.map((t) => t.ms)).toEqual([500, 1000, 500]);
+  });
+
+  it("stops cleanly: closes the socket, cancels a pending retry, and ignores the close that follows", () => {
+    const h = harness();
+    h.connection.start();
+    h.last().handlers.onClose(1006);
+    h.timers.at(-1)?.run();
+    const socket = h.last();
+
+    h.connection.stop();
+    socket.handlers.onClose(1000);
+
+    expect(socket.closed).toBe(true);
+    expect(h.timers).toHaveLength(1);
+  });
+
+  it("cancels a retry that is still waiting when stopped", () => {
+    const h = harness();
+    h.connection.start();
+    h.last().handlers.onClose(1006);
+
+    h.connection.stop();
+
+    expect(h.timers[0]?.cancelled).toBe(true);
+  });
+
+  it("ignores messages it does not understand", () => {
+    const h = harness();
+    h.connection.start();
+    h.last().handlers.onMessage("not json");
+
+    expect(h.events.filter((e) => e.type !== "status")).toEqual([]);
+  });
+});
+
+describe("parseMessage", () => {
+  it("drops agents and team members that are missing what the window needs", () => {
+    const event = parseMessage(
+      JSON.stringify({
+        type: "snapshot",
+        agents: [{ agentId: "ok", state: "idle" }, { state: "idle" }, 7],
+        team: [{ agentId: "ok", seat: 1 }, { agentId: "no-seat" }, null],
+      }),
+    );
+
+    expect(event).toEqual({
+      type: "snapshot",
+      agents: [{ agentId: "ok", state: "idle" }],
+      team: [{ agentId: "ok", seat: 1 }],
+    });
+  });
+
+  it("ignores unknown types, non-objects and broken changes", () => {
+    expect(parseMessage(JSON.stringify({ type: "hello" }))).toBeUndefined();
+    expect(parseMessage("42")).toBeUndefined();
+    expect(parseMessage(JSON.stringify({ type: "agent", agent: { state: "idle" } }))).toBeUndefined();
+    expect(parseMessage(JSON.stringify({ type: "snapshot", agents: [] }))).toBeUndefined();
+  });
+});
