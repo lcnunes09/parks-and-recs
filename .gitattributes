@@ -1,0 +1,5 @@
+# Every text file in the repository uses Unix line endings (LF) on every computer, whatever git's own
+# settings are. Without this, a Windows-style `core.autocrlf=true` checks files out with CRLF; npm then
+# rewrites package.json with LF, and `git pull` refuses ("Your local changes would be overwritten") even
+# though `git diff` shows nothing.
+* text=auto eol=lf
