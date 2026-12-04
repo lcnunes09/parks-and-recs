@@ -55,10 +55,16 @@ and the secret scan. Merges use **squash merge** so each PR becomes one Conventi
 - Pre-commit: format check, lint and gitleaks on staged files; pre-push: typecheck and unit tests.
 - *Why lefthook over husky:* one small binary, parallel hooks, works across workspaces without extra scripts.
 
-### 5. Releases with release-please (Conventional Commits)
-- Commit messages like `feat:` and `fix:` drive the version number and the changelog automatically.
-- On merge to `main`, release-please opens or updates a "release PR"; merging that PR (an owner sign-off)
-  tags the version and the release job attaches `parks-and-recs-<version>.tgz` and its SHA-256 checksum.
+### 5. Releases: the owner publishes, a workflow packages
+
+- The owner publishes a release in GitHub (pick a tag like `v0.1.0`, click "Generate release notes"). Release
+  notes come from the merged PR titles, which the PR title check keeps in Conventional Commits form.
+- Publishing triggers `release.yml`: it re-runs specs, lint, typecheck, tests and build on the tagged code,
+  then attaches `parks-and-recs-<tag>.tgz` and its SHA-256 checksum to the release.
+- *Changed from the first plan (release-please):* release-please opens its release PRs with the built-in token,
+  and GitHub does not run checks on PRs opened that way, so they could never pass the required checks on
+  `main` without a long-lived access token stored as a secret. For a one-person app, publishing by hand gives
+  the same result with no stored token. We can switch later if releases become frequent.
 
 ### 6. What "deploy" means here
 - `npm run office:update` on the owner's computer:
