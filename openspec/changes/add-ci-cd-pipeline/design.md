@@ -29,9 +29,14 @@ CI runs on GitHub Actions. See proposal.md for why.
 | Build | `npm run build` | Proves the release can actually be produced |
 | Browser tests | Playwright (headless Chromium), added when `apps/web` exists | Checks that an event really moves an agent on screen |
 
+| PR title | Conventional Commits title check (GitHub Action) | Squash merges use the PR title as the commit on `main` |
+
 Jobs run in parallel where independent; the browser job only runs when web code changes (path filter).
 *Alternative considered:* Biome instead of ESLint and Prettier: faster, one tool, but less mature plugin
 coverage for React and Three.js. We can revisit.
+
+Required checks for branch protection on `main`: specs, format and lint, types, unit tests, build, PR title,
+and the secret scan. Merges use **squash merge** so each PR becomes one Conventional Commit on `main`.
 
 ### 2. Security scanning (free for a private personal repo)
 - **gitleaks** in CI and in the pre-commit hook: blocks committed secrets before they spread.

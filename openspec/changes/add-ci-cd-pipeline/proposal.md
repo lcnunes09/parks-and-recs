@@ -12,6 +12,8 @@ reliable command with an easy way back.
 - **Continuous integration (CI)** on every pull request and push to `main`: spec validation, formatting and
   lint, type checking, unit tests with a coverage floor, build, browser tests once a UI exists, and security
   scans (secrets, dependency vulnerabilities, code patterns).
+- **Pull request hygiene**: a check that the PR title follows Conventional Commits, so the squash-merge
+  commit on `main` drives versions and the changelog correctly (rules in `CONTRIBUTING.md`).
 - **Dependency hygiene**: Dependabot opens weekly, grouped update PRs for npm packages and GitHub Actions;
   every update goes through the same CI.
 - **Local guard rails**: a pre-commit hook runs the fast checks and the secret scan before code leaves a
@@ -31,7 +33,7 @@ reliable command with an easy way back.
 
 - The owner approves this proposal.
 - New dev dependencies: ESLint, typescript-eslint, Prettier, Vitest coverage, Playwright, lefthook,
-  release-please (GitHub Action), gitleaks and osv-scanner (GitHub Actions / binaries). Approving the
+  release-please and a PR-title lint action (GitHub Actions), gitleaks and osv-scanner (GitHub Actions / binaries). Approving the
   proposal approves these.
 - Turning on branch protection for `main` in GitHub settings is done by the owner (a click-through guide is
   part of the tasks).

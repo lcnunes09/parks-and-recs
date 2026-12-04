@@ -10,7 +10,8 @@
 - [ ] 2.1 Expand `ci.yml` into parallel jobs (specs, format and lint, types, unit tests with coverage floor, build) with SHA-pinned actions, read-only permissions and npm cache; verify all jobs are green on this PR
 - [ ] 2.2 Add `security.yml` running gitleaks and osv-scanner on pull requests and weekly; verify a run is green and that a test PR with a fake secret fails
 - [ ] 2.3 Add `.github/dependabot.yml` for npm and GitHub Actions, weekly and grouped; verify GitHub shows Dependabot as enabled
-- [ ] 2.4 Add a path-filtered Playwright job skeleton that activates when `apps/web` exists; verify it is skipped on this PR
+- [ ] 2.4 Add a PR-title check for Conventional Commits; verify a PR titled "update stuff" fails and "ci: add title check" passes
+- [ ] 2.5 Add a path-filtered Playwright job skeleton that activates when `apps/web` exists; verify it is skipped on this PR
 
 ## 3. Releases and local install
 
@@ -20,7 +21,7 @@
 
 ## 4. Owner setup
 
-- [ ] 4.1 Write a click-through guide for turning on branch protection for `main` (require PR and green checks, block force pushes); verify the owner has completed it or recorded that the plan does not allow it
+- [ ] 4.1 Write a click-through guide for turning on branch protection for `main` (require PR, require the checks listed in design.md, squash merge only, block force pushes); verify the owner has completed it or recorded that the plan does not allow it
 
 ## Workflow follow-up
 
