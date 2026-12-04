@@ -31,11 +31,11 @@
 
 ## 5. The 3D office
 
-- [ ] 5.1 Build the lot (park, street) and building (areas, rugs, planters, café, game corner, green wall) with area labels (verify: screenshot in the PR)
-- [ ] 5.2 Build Character (face, looks, accessories) and Desk with desk items from the lookup tables (verify: screenshot of every style and item)
-- [ ] 5.3 Build poses per status, bubbles, name tags with project chips, and the CEO in the corner office (verify: screenshot per status)
-- [ ] 5.4 Build wings for growth and widen the start view (verify: screenshot with 20 agents)
-- [ ] 5.5 Add CameraRig (turn, zoom, reset) and click-to-open the agent card (verify: browser test)
+- [x] 5.1 Build the lot (park, street) and building (areas, rugs, planters, café, game corner, green wall) with area labels (verify: screenshot in the PR)
+- [x] 5.2 Build Character (face, looks, accessories) and Desk with desk items from the lookup tables (verify: screenshot of every style and item)
+- [x] 5.3 Build poses per status, bubbles, name tags with project chips, and the CEO in the corner office (verify: screenshot per status)
+- [x] 5.4 Build wings for growth and widen the start view (verify: screenshot with 20 agents)
+- [x] 5.5 Add CameraRig (turn, zoom, reset) and click-to-open the agent card (verify: browser test)
 
 ## 6. Serving, packaging and browser test
 

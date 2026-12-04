@@ -1,4 +1,4 @@
-import { StrictMode } from "react";
+import { lazy, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import "./styles.css";
@@ -29,6 +29,8 @@ const keys = new KeyStore({
   storage: browserStorage(),
 });
 const store = createOfficeStore();
+// Loaded only when the browser can draw 3D, so the panels appear first and three.js loads after.
+const Room = lazy(() => import("./scene/OfficeScene.tsx"));
 new OfficeConnection({
   url: liveUrl(window.location),
   keys,
@@ -51,6 +53,6 @@ watchReducedMotion(window.matchMedia.bind(window), (reduced) => {
 
 createRoot(root).render(
   <StrictMode>
-    <App store={store} has3D={canDraw3D(() => document.createElement("canvas"))} />
+    <App store={store} has3D={canDraw3D(() => document.createElement("canvas"))} Room={Room} />
   </StrictMode>,
 );
