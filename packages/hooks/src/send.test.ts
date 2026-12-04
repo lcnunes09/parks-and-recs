@@ -1,0 +1,56 @@
+import { createServer, type Server } from "node:http";
+import { afterEach, describe, expect, it } from "vitest";
+import { sendNote, SEND_TIMEOUT_MS } from "./send.ts";
+
+const note = { eventId: "e1", type: "tool_started" };
+const servers: Server[] = [];
+afterEach(() => {
+  for (const server of servers.splice(0)) server.close();
+});
+
+/** A tiny stand-in office that answers with `status` after `delayMs`, and records what it received. */
+async function fakeOffice(status: number, delayMs = 0) {
+  const received: { auth: string | undefined; body: string }[] = [];
+  const server = createServer((request, response) => {
+    let body = "";
+    request.on("data", (chunk: Buffer) => (body += chunk.toString()));
+    request.on("end", () => {
+      received.push({ auth: request.headers.authorization, body });
+      setTimeout(() => response.writeHead(status).end(), delayMs);
+    });
+  });
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  const port = address && typeof address === "object" ? address.port : 0;
+  return { port, received };
+}
+
+describe("sendNote", () => {
+  it("sends the note with the key to the local office", async () => {
+    const office = await fakeOffice(202);
+
+    expect(await sendNote(note, { port: office.port, token: "k".repeat(43) })).toBe("sent");
+    expect(office.received).toEqual([{ auth: `Bearer ${"k".repeat(43)}`, body: JSON.stringify(note) }]);
+  });
+
+  it("gives up after half a second when the office is slow", async () => {
+    const office = await fakeOffice(202, 10_000);
+    const started = Date.now();
+
+    expect(await sendNote(note, { port: office.port, token: "k" })).toBe("unreachable");
+    expect(Date.now() - started).toBeLessThan(SEND_TIMEOUT_MS + 400);
+  });
+
+  it("carries on quietly when the office is closed", async () => {
+    const office = await fakeOffice(202);
+    for (const server of servers.splice(0)) server.close();
+
+    expect(await sendNote(note, { port: office.port, token: "k" })).toBe("unreachable");
+  });
+
+  it("carries on quietly when the office refuses the note", async () => {
+    const office = await fakeOffice(401);
+    expect(await sendNote(note, { port: office.port, token: "wrong" })).toBe("refused");
+  });
+});

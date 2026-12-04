@@ -33,6 +33,23 @@ curl http://127.0.0.1:4317/health     # {"status":"ok"}
 
 The office only listens on `127.0.0.1`, so nothing else on your Wi-Fi or the internet can reach it.
 
+## Connect Claude Code
+
+So your Claude Code sessions show up in the office, in every project:
+
+```bash
+npm run office:connect-claude      # shows the hooks it will add, backs up your settings, asks first
+npm run office:disconnect-claude   # takes them out again; your own hooks stay
+```
+
+This adds background hooks to `~/.claude/settings.json`. For each moment (a session starts, a tool
+starts, Claude asks for approval, and so on) they send the office only the moment, the tool's name, the
+project folder's name and the session id. Prompts, commands, file contents, replies and paths never leave
+Claude Code. The hooks give up after half a second, print nothing, and never answer an approval for you.
+
+Your main sessions show as the **generalist**. Work by a helper on the team roster (such as the Reviewer)
+shows on that helper.
+
 ## Run it by hand (for development)
 
 ```bash

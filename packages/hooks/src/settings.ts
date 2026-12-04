@@ -1,0 +1,110 @@
+import { HOOK_NAMES } from "./hook-mapping.ts";
+
+/** Marks every hook entry the office adds, so disconnecting removes ours and nothing else. */
+export const REPORTER_TAG = "parks-and-recs-reporter";
+
+type Json = Record<string, unknown>;
+interface Handler {
+  type?: unknown;
+  command?: unknown;
+  [key: string]: unknown;
+}
+interface MatcherGroup {
+  hooks?: Handler[];
+  [key: string]: unknown;
+}
+
+function quoted(value: string): string {
+  if (/["\\\r\n$`]/.test(value))
+    throw new Error(`A path for the hook contains a quote or special character: ${value}`);
+  return `"${value}"`;
+}
+
+/** The shell command Claude Code runs for one hook. Paths are quoted; the tag marks it as ours. */
+export function reporterCommand(nodePath: string, officeCurrent: string, hook: string): string {
+  return `${quoted(nodePath)} ${quoted(`${officeCurrent}/packages/hooks/src/report.ts`)} ${hook} ${REPORTER_TAG}`;
+}
+
+const isOurs = (handler: Handler): boolean =>
+  typeof handler.command === "string" && handler.command.includes(REPORTER_TAG);
+
+function parseSettings(text: string | undefined): Json {
+  if (text === undefined || text.trim() === "") return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error("Your Claude Code settings file is not valid JSON, so it was left untouched.");
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error("Your Claude Code settings file is not a JSON object, so it was left untouched.");
+  }
+  return parsed as Json;
+}
+
+function hooksOf(settings: Json): Map<string, MatcherGroup[]> {
+  const hooks = settings.hooks;
+  if (typeof hooks !== "object" || hooks === null) return new Map();
+  return new Map(
+    Object.entries(hooks as Record<string, unknown>).map(([hook, groups]) => [
+      hook,
+      Array.isArray(groups) ? (groups as MatcherGroup[]) : [],
+    ]),
+  );
+}
+
+const serialize = (settings: Json): string => `${JSON.stringify(settings, null, 2)}\n`;
+
+export interface ConnectPlan {
+  readonly newText: string;
+  readonly added: readonly { readonly hook: string; readonly command: string }[];
+}
+
+/**
+ * Adds one background ("async") command hook per reported moment, after the owner's own hooks.
+ * Already-connected moments are skipped, so connecting twice changes nothing.
+ */
+export function planConnect(
+  originalText: string | undefined,
+  command: (hook: string) => string,
+): ConnectPlan {
+  const settings = parseSettings(originalText);
+  // A Map (not a plain object) so a key such as "__proto__" in the file cannot change object behaviour.
+  const hooks = hooksOf(settings);
+  const added: { hook: string; command: string }[] = [];
+
+  for (const hook of HOOK_NAMES) {
+    const groups = hooks.get(hook) ?? [];
+    if (groups.some((group) => (group.hooks ?? []).some(isOurs))) continue;
+    const entry = { type: "command", command: command(hook), async: true, timeout: 5 };
+    hooks.set(hook, [...groups, { hooks: [entry] }]);
+    added.push({ hook, command: entry.command });
+  }
+
+  if (added.length === 0 && originalText !== undefined) return { newText: originalText, added };
+  return { newText: serialize({ ...settings, hooks: Object.fromEntries(hooks) }), added };
+}
+
+/**
+ * Takes the office's hooks out again. If nothing else changed since connecting, the backup is
+ * restored byte for byte; otherwise only our tagged entries are removed and the rest is kept.
+ */
+export function planDisconnect(
+  currentText: string,
+  backupText: string | undefined,
+  command: (hook: string) => string,
+): string {
+  if (backupText !== undefined && planConnect(backupText, command).newText === currentText) return backupText;
+
+  const settings = parseSettings(currentText);
+  const kept = new Map<string, MatcherGroup[]>();
+  for (const [hook, groups] of hooksOf(settings)) {
+    const remaining = groups
+      .map((group) => ({ ...group, hooks: (group.hooks ?? []).filter((handler) => !isOurs(handler)) }))
+      .filter((group) => group.hooks.length > 0);
+    if (remaining.length > 0) kept.set(hook, remaining);
+  }
+
+  const { hooks: _removed, ...rest } = settings;
+  return serialize(kept.size > 0 ? { ...rest, hooks: Object.fromEntries(kept) } : rest);
+}
