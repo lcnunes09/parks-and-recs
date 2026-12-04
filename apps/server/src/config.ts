@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { closeSync, fchmodSync, mkdirSync, openSync, readFileSync, statSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { formatOfficeEnv, parseOfficeToken } from "@parks-and-recs/core";
 
 /* eslint-disable security/detect-non-literal-fs-filename --
    Paths here come only from the owner's own OFFICE_HOME setting, never from network input. */
@@ -8,7 +9,6 @@ import { dirname, join } from "node:path";
 /** The same port the updater checks (`packages/updater`). */
 export const DEFAULT_PORT = 4317;
 const TOKEN_BYTES = 32;
-const TOKEN_LINE = /^OFFICE_TOKEN=([A-Za-z0-9_-]{32,})$/m;
 
 export interface OfficeConfig {
   /** Where the office keeps everything: versions, history and the key file. */
@@ -53,7 +53,7 @@ export function ensureToken(path: string, random: (size: number) => Buffer = ran
     try {
       fchmodSync(fd, 0o600); // do not depend on the user's umask
       const token = random(TOKEN_BYTES).toString("base64url");
-      writeSync(fd, `OFFICE_TOKEN=${token}\n`);
+      writeSync(fd, formatOfficeEnv(token));
       return token;
     } finally {
       closeSync(fd);
@@ -68,7 +68,8 @@ function readToken(path: string): string {
   if ((statSync(path).mode & 0o077) !== 0) {
     throw new Error(`The office key file can be read by other users. Run: chmod 600 "${path}"`);
   }
-  const match = TOKEN_LINE.exec(readFileSync(path, "utf8"));
-  if (!match?.[1]) throw new Error(`No valid OFFICE_TOKEN line in "${path}".`);
-  return match[1];
+  // "Is it missing?" is not a secret comparison, so this is not a timing risk.
+  const stored = parseOfficeToken(readFileSync(path, "utf8"));
+  if (stored === undefined) throw new Error(`No valid OFFICE_TOKEN line in "${path}".`);
+  return stored;
 }

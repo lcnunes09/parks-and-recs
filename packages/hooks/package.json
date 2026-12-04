@@ -1,0 +1,15 @@
+{
+  "name": "@parks-and-recs/hooks",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reports Claude Code activity to the local office, sending only allow-listed basics",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@parks-and-recs/core": "0.0.0"
+  }
+}

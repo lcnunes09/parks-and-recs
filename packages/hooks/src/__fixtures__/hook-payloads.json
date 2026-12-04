@@ -1,0 +1,75 @@
+{
+  "_about": "Sample stdin payloads per hook, with fake values, recorded from the Claude Code hooks reference (code.claude.com/docs/en/hooks, checked 2026-12-04). Every sensitive field holds a CANARY so tests can prove it never reaches a note.",
+  "SessionStart": {
+    "session_id": "abc123",
+    "transcript_path": "/home/owner/.claude/projects/p/CANARY-transcript.jsonl",
+    "cwd": "/home/owner/code/parks-and-recs/apps/server",
+    "hook_event_name": "SessionStart",
+    "source": "startup",
+    "permission_mode": "default"
+  },
+  "UserPromptSubmit": {
+    "session_id": "abc123",
+    "transcript_path": "/home/owner/.claude/projects/p/CANARY-transcript.jsonl",
+    "cwd": "/home/owner/code/parks-and-recs",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "my password is CANARY-hunter2, please fix the test"
+  },
+  "PreToolUse": {
+    "session_id": "abc123",
+    "cwd": "/home/owner/code/parks-and-recs",
+    "hook_event_name": "PreToolUse",
+    "tool_name": "Bash",
+    "tool_input": { "command": "npm run deploy -- --note CANARY-command" },
+    "tool_use_id": "toolu_01EXAMPLE"
+  },
+  "PostToolUse": {
+    "session_id": "abc123",
+    "cwd": "/home/owner/code/parks-and-recs",
+    "hook_event_name": "PostToolUse",
+    "tool_name": "Edit",
+    "tool_input": { "file_path": "/home/owner/code/parks-and-recs/CANARY-file.ts" },
+    "tool_response": "CANARY-response",
+    "tool_use_id": "toolu_01EXAMPLE"
+  },
+  "Notification": {
+    "session_id": "abc123",
+    "cwd": "/home/owner/code/parks-and-recs",
+    "hook_event_name": "Notification",
+    "message": "CANARY-message: Claude needs your permission to use Bash"
+  },
+  "PermissionRequest": {
+    "session_id": "abc123",
+    "cwd": "/home/owner/code/parks-and-recs",
+    "hook_event_name": "PermissionRequest",
+    "tool_name": "Bash",
+    "tool_input": { "command": "rm -rf CANARY-build" }
+  },
+  "SubagentStart": {
+    "session_id": "abc123",
+    "cwd": "/home/owner/code/parks-and-recs",
+    "hook_event_name": "SubagentStart",
+    "agent_id": "ag_01EXAMPLE",
+    "agent_type": "reviewer"
+  },
+  "SubagentStop": {
+    "session_id": "abc123",
+    "cwd": "/home/owner/code/parks-and-recs",
+    "hook_event_name": "SubagentStop",
+    "agent_id": "ag_01EXAMPLE",
+    "agent_type": "reviewer",
+    "last_assistant_message": "CANARY-reply"
+  },
+  "Stop": {
+    "session_id": "abc123",
+    "cwd": "/home/owner/code/parks-and-recs",
+    "hook_event_name": "Stop",
+    "last_assistant_message": "CANARY-reply"
+  },
+  "SessionEnd": {
+    "session_id": "abc123",
+    "cwd": "/home/owner/code/parks-and-recs",
+    "hook_event_name": "SessionEnd",
+    "reason": "other"
+  }
+}

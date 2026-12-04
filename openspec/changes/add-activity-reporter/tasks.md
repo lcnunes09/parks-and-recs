@@ -2,11 +2,11 @@
 
 ## 1. Contract
 
-- [ ] 1.1 Check the current Claude Code hooks reference, record sample payloads (fake values) for each hook in the mapping table, and update design.md if names changed; verify the samples are committed as test fixtures
+- [x] 1.1 Check the current Claude Code hooks reference, record sample payloads (fake values) for each hook in the mapping table, and update design.md if names changed; verify the samples are committed as test fixtures
 
 ## 2. Reporter
 
-- [ ] 2.1 Write failing table tests for `toEvent` (each hook maps to its event type; prompt, tool_input and paths never appear in the output; helper on roster vs default character; project is the folder name only), then implement; verify with `npm test`
+- [x] 2.1 Write failing table tests for `toEvent` (each hook maps to its event type; prompt, tool_input and paths never appear in the output; helper on roster vs default character; project is the folder name only), then implement; verify with `npm test`
 - [ ] 2.2 Write failing tests for sending (500 ms timeout, office closed, 401, always exit 0 with no output), then implement `report.ts`; verify with `npm test`
 
 ## 3. Install
