@@ -42,10 +42,161 @@ body {
 
 .office {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+  grid-template-areas:
+    "summary summary"
+    "banner banner"
+    "room side";
   gap: 16px;
-  max-width: 1100px;
+  max-width: 1600px;
   margin: 0 auto;
   padding: 16px;
+}
+
+.summary {
+  grid-area: summary;
+}
+
+.banners {
+  grid-area: banner;
+  display: grid;
+  gap: 8px;
+}
+
+.banners:empty {
+  display: none;
+}
+
+.room,
+.room-loading {
+  grid-area: room;
+}
+
+.side {
+  grid-area: side;
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+/* Without the 3D room the panels take the full width. */
+.office:not(:has(.room, .room-loading)) {
+  grid-template-columns: 1fr;
+  grid-template-areas:
+    "summary"
+    "banner"
+    "side";
+}
+
+@media (max-width: 900px) {
+  .office {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "summary"
+      "banner"
+      "room"
+      "side";
+  }
+}
+
+.room {
+  position: relative;
+  height: min(72vh, 760px);
+  min-height: 360px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: #86bd62;
+}
+
+.room-loading {
+  display: grid;
+  place-items: center;
+  min-height: 360px;
+  margin: 0;
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--muted);
+}
+
+.camera-buttons {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  gap: 6px;
+}
+
+.camera-buttons button {
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  font-size: 0.85rem;
+}
+
+/* Labels drawn over the 3D room. Always light, like signs in the office, whatever the page theme. */
+.area-label {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 85%);
+  color: #1f2a24;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tag {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  color: #1f2a24;
+  font-size: 12px;
+}
+
+.tag button,
+.tag-ceo {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid #d5e2d4;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1f2a24;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tag-ceo {
+  border-color: #b79a6a;
+  background: #fff7e6;
+}
+
+.tag .chip {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #eef4ec;
+  font-weight: 500;
+}
+
+.tag .bubble {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 15%);
+}
+
+.tag-waiting .bubble {
+  background: #fff1e3;
+  border: 2px solid #f08a24;
+  font-weight: 600;
 }
 
 .summary {
@@ -175,8 +326,8 @@ button {
 
 .team-list button {
   display: grid;
-  grid-template-columns: 12px minmax(8rem, 1fr) minmax(7rem, auto) 2fr auto;
-  gap: 12px;
+  grid-template-columns: 12px 1fr auto;
+  gap: 2px 10px;
   align-items: center;
   width: 100%;
   padding: 8px 4px;
@@ -231,7 +382,12 @@ button {
   text-align: left;
 }
 
+.board {
+  font-size: 0.9rem;
+}
+
 .board tbody th button {
+  text-align: left;
   border: 0;
   background: none;
   font-weight: 600;
@@ -285,13 +441,14 @@ code {
   outline-offset: 2px;
 }
 
-@media (max-width: 640px) {
-  .team-list button {
-    grid-template-columns: 12px 1fr auto;
-  }
+/* Second line of a team row: what the agent is doing, and for how long. */
+.team-list .doing {
+  grid-column: 2;
+  color: var(--muted);
+}
 
-  .team-list .doing,
-  .team-list .since {
-    grid-column: 2 / -1;
-  }
+.team-list .since {
+  grid-column: 3;
+  text-align: right;
+  font-size: 0.85rem;
 }

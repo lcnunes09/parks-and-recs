@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { App } from "./App.tsx";
+import { App, type RoomProps } from "./App.tsx";
 import { createOfficeStore } from "./store/office-store.ts";
 
 const team = [{ agentId: "builder", title: "Builder", kind: "claude-code-subagent", desk: [], seat: 4 }];
@@ -92,5 +92,26 @@ describe("App", () => {
     expect(screen.getByText(/3D room is unavailable/)).toBeDefined();
     expect(screen.getByRole("complementary", { name: "Needs you" })).toBeDefined();
     expect(screen.getByRole("tablist")).toBeDefined();
+  });
+
+  it("shows the 3D room it is given, with the team and the reduced-motion setting", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "thinking" }] });
+    store.getState().setReducedMotion(true);
+    const Room = ({ rows, reducedMotion, onSelect }: RoomProps) => (
+      <button
+        type="button"
+        onClick={() => {
+          onSelect("builder");
+        }}
+      >
+        {`room: ${rows.map((r) => r.agentId).join(",")} reduced=${String(reducedMotion)}`}
+      </button>
+    );
+    render(<App store={store} clock={() => NOW} Room={Room} />);
+
+    fireEvent.click(screen.getByText("room: builder reduced=true"));
+
+    expect(store.getState().selected).toBe("builder");
   });
 });

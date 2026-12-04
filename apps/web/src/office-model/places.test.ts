@@ -19,6 +19,16 @@ describe("placeForSeat", () => {
     expect(placeForSeat(20)).toMatchObject({ area: "wing", wing: 2 });
   });
 
+  it("seats people in each pair facing each other", () => {
+    expect(placeForSeat(4).facing).toBe(-placeForSeat(5).facing);
+    expect(placeForSeat(12).facing).toBe(-placeForSeat(13).facing);
+  });
+
+  it("puts each new wing to the right of the last one", () => {
+    expect(placeForSeat(20).x).toBeGreaterThan(placeForSeat(19).x);
+    expect(placeForSeat(12).x).toBeGreaterThan(placeForSeat(11).x);
+  });
+
   it("never puts two desks in the same spot", () => {
     const spots = Array.from({ length: 36 }, (_, seat) => placeForSeat(seat)).map((p) => `${p.x},${p.z}`);
 

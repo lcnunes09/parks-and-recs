@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
 import { useStore } from "zustand";
 import { AgentCard } from "./panels/AgentCard.tsx";
 import { BoardTab } from "./panels/BoardTab.tsx";
@@ -9,7 +9,14 @@ import { ProjectsTab } from "./panels/ProjectsTab.tsx";
 import { SummaryLine } from "./panels/SummaryLine.tsx";
 import { Tabs } from "./panels/Tabs.tsx";
 import { TeamList } from "./panels/TeamList.tsx";
-import { rowsOf, type OfficeStore } from "./store/office-store.ts";
+import { rowsOf, type AgentRow, type OfficeStore } from "./store/office-store.ts";
+
+/** What the 3D room needs. Injected, so tests and browsers without 3D never load three.js. */
+export interface RoomProps {
+  readonly rows: readonly AgentRow[];
+  readonly reducedMotion: boolean;
+  readonly onSelect: (agentId: string) => void;
+}
 
 const TICK_MS = 15_000;
 
@@ -32,15 +39,18 @@ export interface AppProps {
   readonly clock?: () => number;
   /** Whether the browser can draw the 3D room; without it the panels still work. */
   readonly has3D?: boolean;
+  /** The 3D room. Left out (as in tests), only the panels are shown. */
+  readonly Room?: ComponentType<RoomProps>;
 }
 
 /** Composition root for the window: reads the store and lays out the panels. The 3D room joins later. */
-export function App({ store, clock = Date.now, has3D = true }: AppProps) {
+export function App({ store, clock = Date.now, has3D = true, Room }: AppProps) {
   const status = useStore(store, (s) => s.status);
   const team = useStore(store, (s) => s.team);
   const agents = useStore(store, (s) => s.agents);
   const select = useStore(store, (s) => s.select);
   const selected = useStore(store, (s) => s.selected);
+  const reducedMotion = useStore(store, (s) => s.reducedMotion);
   const now = useNow(clock);
   const [tab, setTab] = useState("team");
   const closeCard = useCallback(() => {
@@ -55,19 +65,27 @@ export function App({ store, clock = Date.now, has3D = true }: AppProps) {
     <div className="office">
       <SummaryLine rows={rows} now={now} />
       <OfflineBanner status={status} />
-      {!has3D && (
-        <p className="note">The 3D room is unavailable in this browser. Everything else below still works.</p>
+      {has3D && Room ? (
+        <Suspense fallback={<p className="room-loading">Opening the 3D room…</p>}>
+          <Room rows={rows} reducedMotion={reducedMotion} onSelect={select} />
+        </Suspense>
+      ) : (
+        !has3D && (
+          <p className="note">The 3D room is unavailable in this browser. Everything else still works.</p>
+        )
       )}
-      <NeedsYouTray rows={rows} now={now} onShow={select} />
-      <Tabs
-        selected={tab}
-        onSelect={setTab}
-        tabs={[
-          { id: "team", label: "Team", panel: <TeamList rows={rows} now={now} onSelect={select} /> },
-          { id: "projects", label: "Projects", panel: <ProjectsTab rows={rows} /> },
-          { id: "board", label: "Board", panel: <BoardTab rows={rows} now={now} onSelect={select} /> },
-        ]}
-      />
+      <div className="side">
+        <NeedsYouTray rows={rows} now={now} onShow={select} />
+        <Tabs
+          selected={tab}
+          onSelect={setTab}
+          tabs={[
+            { id: "team", label: "Team", panel: <TeamList rows={rows} now={now} onSelect={select} /> },
+            { id: "projects", label: "Projects", panel: <ProjectsTab rows={rows} /> },
+            { id: "board", label: "Board", panel: <BoardTab rows={rows} now={now} onSelect={select} /> },
+          ]}
+        />
+      </div>
       {card && <AgentCard row={card} now={now} onClose={closeCard} />}
     </div>
   );

@@ -16,6 +16,8 @@ test("the private link opens the office, clears the address bar and shows change
 
   await expect(page.getByRole("status")).toContainText("free");
   expect(page.url()).toBe(office.address);
+  // The 3D room where the browser can draw it, otherwise the note that says it is unavailable.
+  await expect(page.locator(".room, .note").first()).toBeVisible({ timeout: 15_000 });
 
   await office.post("tool_started", "builder", { tool: "Edit", project: "website" });
   await office.post("approval_requested", "reviewer");
