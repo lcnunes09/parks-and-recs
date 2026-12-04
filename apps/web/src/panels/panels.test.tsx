@@ -89,7 +89,7 @@ describe("NeedsYouTray", () => {
     expect(onShow).toHaveBeenCalledWith("reviewer");
   });
 
-  it("shows how many wait in a badge, and folds the list away", () => {
+  it("shows how many wait in a badge, and folds the list away when its header is clicked", () => {
     render(
       <NeedsYouTray
         rows={[row("qa", "QA tester", { state: "blocked" }), row("rv", "Reviewer", { state: "blocked" })]}
@@ -100,10 +100,14 @@ describe("NeedsYouTray", () => {
     const tray = screen.getByRole("complementary", { name: "Needs you" });
     expect(within(tray).getByText("2", { selector: ".count" })).toBeDefined();
 
-    fireEvent.click(within(tray).getByRole("button", { name: "Hide" }));
+    const header = within(tray).getByRole("button", { name: /Needs you/ });
+    expect(header.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.click(header);
+    expect(header.getAttribute("aria-expanded")).toBe("false");
     expect(within(tray).queryByRole("list")).toBeNull();
 
-    fireEvent.click(within(tray).getByRole("button", { name: "Show" }));
+    fireEvent.click(header);
     expect(within(tray).getAllByRole("listitem")).toHaveLength(2);
   });
 

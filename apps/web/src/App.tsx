@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
 import { useStore } from "zustand";
 import { AgentCard } from "./panels/AgentCard.tsx";
+import { FoldHeader } from "./panels/FoldHeader.tsx";
 import { BoardTab } from "./panels/BoardTab.tsx";
 import { KeyHelp } from "./panels/KeyHelp.tsx";
 import { NeedsYouTray } from "./panels/NeedsYouTray.tsx";
@@ -41,14 +42,15 @@ export interface AppProps {
   readonly has3D?: boolean;
   /** The 3D room. Left out (as in tests), only the panels are shown. */
   readonly Room?: ComponentType<RoomProps>;
-  /** Phone-sized screen: the team and Needs you start folded, as in the prototype. */
+  /** Phone-sized screen: the team starts folded, as in the prototype. */
   readonly narrow?: boolean;
 }
 
 /**
  * Composition root for the window. With the 3D room, the room fills the window and the panels float over
- * it, as in the prototype: summary and team top left, views and Needs you top right, camera and agent card
- * bottom right. Without it (no 3D, or in tests), the same panels stack on a plain page.
+ * it, as in prototype v4: one connected column on the left (summary, Needs you, Team; Chat later), each
+ * section folding on its header, so the office stays clear; views top right; camera and agent card bottom
+ * right. Without the room (no 3D, or in tests), the same panels stack on a plain page.
  */
 export function App({ store, clock = Date.now, has3D = true, Room, narrow = false }: AppProps) {
   const status = useStore(store, (s) => s.status);
@@ -80,32 +82,30 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
           <p className="note">The 3D room is unavailable in this browser. Everything else still works.</p>
         )
       )}
-      <section className="card team-card" aria-label="Office summary">
+      <section className="card side" aria-label="Office panels">
         <SummaryLine rows={rows} now={now} />
-        <button
-          type="button"
-          className="fold"
-          aria-expanded={teamOpen}
-          onClick={() => {
-            setTeamOpen(!teamOpen);
-          }}
-        >
-          {teamOpen ? "Hide team" : "Show team"}
-        </button>
-        {teamOpen && <TeamList rows={rows} now={now} onSelect={select} />}
+        <NeedsYouTray rows={rows} now={now} onShow={select} />
+        <section className="team-section">
+          <FoldHeader
+            title="Team"
+            open={teamOpen}
+            onToggle={() => {
+              setTeamOpen(!teamOpen);
+            }}
+            count={rows.length}
+          />
+          {teamOpen && <TeamList rows={rows} now={now} onSelect={select} />}
+        </section>
       </section>
-      <div className="corner">
-        <Tabs
-          selected={view}
-          onSelect={setView}
-          tabs={[
-            { id: "office", label: "Office", panel: null },
-            { id: "projects", label: "Projects", panel: <ProjectsTab rows={rows} /> },
-            { id: "board", label: "Board", panel: <BoardTab rows={rows} now={now} onSelect={select} /> },
-          ]}
-        />
-        <NeedsYouTray rows={rows} now={now} onShow={select} startOpen={!narrow} />
-      </div>
+      <Tabs
+        selected={view}
+        onSelect={setView}
+        tabs={[
+          { id: "office", label: "Office", panel: null },
+          { id: "projects", label: "Projects", panel: <ProjectsTab rows={rows} /> },
+          { id: "board", label: "Board", panel: <BoardTab rows={rows} now={now} onSelect={select} /> },
+        ]}
+      />
       <OfflineBanner status={status} />
       {card && <AgentCard row={card} now={now} onClose={closeCard} />}
     </div>

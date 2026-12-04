@@ -57,26 +57,79 @@ body {
   padding: 12px 16px;
 }
 
-.corner {
-  display: grid;
-  gap: 16px;
-  align-content: start;
-  min-width: 0;
-}
-
-.team-card .summary {
-  padding: 0;
+.side .summary {
+  padding: 0 0 10px;
   border: 0;
   background: none;
 }
 
-.fold {
-  margin-top: 8px;
-  padding: 4px 12px;
-  border: 1px solid var(--line);
+/* Section headers in the left column: chevron, title, count. The whole header folds the section. */
+.fold-header {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.fold-header button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+}
+
+.fold-header button:hover {
+  background: var(--bg);
+}
+
+.chevron {
+  width: 14px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.count {
+  padding: 1px 8px;
   border-radius: 999px;
-  background: var(--panel);
-  font-size: 0.85rem;
+  background: #e8541a;
+  color: #ffffff;
+  font-size: 12px;
+}
+
+.count.calm {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.side > .needs-you,
+.side > .team-section {
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+
+.side > .needs-you.waiting {
+  margin: 0 -16px;
+  padding: 8px 16px 8px 12px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-left: 4px solid var(--orange);
+  background: none;
+}
+
+/* The tray's own buttons are outlined in orange; its fold header stays plain like the others. */
+.needs-you .fold-header button {
+  margin: 0;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  color: var(--ink);
 }
 
 .room {
@@ -433,10 +486,10 @@ code {
 }
 
 /*
- * With the 3D room: the room fills the window and the panels float over it, as in the prototype.
- * Summary and team top left; views and Needs you top right; camera and agent card bottom right;
- * Projects and Board open as full pages over the room. Cards are slightly see-through so the
- * office stays visible behind them.
+ * With the 3D room (prototype v4): the room fills the window. One connected column on the left holds
+ * the summary, Needs you and Team (Chat later); each section folds on its header, so the office stays
+ * clear. Views top right; camera and agent card bottom right; Projects and Board open as full pages.
+ * Cards are slightly see-through so the office stays visible behind them.
  */
 .floating {
   display: block;
@@ -456,7 +509,6 @@ code {
 }
 
 .floating .card,
-.floating .needs-you,
 .floating [role="tablist"],
 .floating .agent-card {
   background: color-mix(in srgb, var(--panel) 92%, transparent);
@@ -466,38 +518,47 @@ code {
   backdrop-filter: blur(6px);
 }
 
-.floating .team-card {
-  position: fixed; /* also anchors the fold button */
+.floating .side {
+  position: fixed;
   top: 14px;
+  bottom: 14px;
   left: 14px;
   z-index: 3;
+  display: flex;
+  flex-direction: column;
   width: min(340px, calc(100vw - 28px));
-  max-height: calc(100vh - 28px);
+  overflow: hidden;
+}
+
+/* Needs you takes what it needs (up to about a third); the team fills the rest and scrolls. */
+.floating .side > .needs-you {
+  flex: 0 1 auto;
+  max-height: 40%;
   overflow-y: auto;
 }
 
-.floating .corner {
-  position: fixed;
-  top: 14px;
-  right: 14px;
-  z-index: 3;
-  width: min(340px, calc(100vw - 28px));
-  justify-items: end;
+.floating .side > .team-section {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
-.floating .corner .tabs {
+.floating .side > .team-section:has([aria-expanded="false"]) {
+  flex: none;
+}
+
+/* The tab section itself stays in the page flow, so the pages it opens sit below the left column. */
+.floating .tabs {
   padding: 0;
   border: 0;
   background: none;
 }
 
-.floating [role="tablist"],
-.floating .needs-you {
-  position: relative;
-  z-index: 3; /* above the Projects and Board pages, which share this corner */
-}
-
 .floating [role="tablist"] {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 3; /* above the Projects and Board pages, which open from these tabs */
   margin: 0;
   padding: 4px;
   border-radius: 999px;
@@ -514,18 +575,7 @@ code {
   box-shadow: 0 1px 4px rgb(0 0 0 / 15%);
 }
 
-.floating .needs-you {
-  width: 100%;
-  max-height: 45vh;
-  overflow-y: auto;
-}
-
-.floating .needs-you.waiting {
-  border: 2px solid var(--orange);
-  background: color-mix(in srgb, var(--orange-soft) 94%, transparent);
-}
-
-/* Projects and Board: a full page over the room, below the floating corner. */
+/* Projects and Board: a full page over the room, right of the left column. */
 .floating [role="tabpanel"] {
   position: fixed;
   inset: 0;
@@ -537,13 +587,24 @@ code {
 
 @media (min-width: 1100px) {
   .floating [role="tabpanel"] {
-    padding-right: 380px;
+    padding-left: 380px;
   }
 }
 
-.floating:not([data-view="office"]) .team-card,
+/* On Projects and Board only Needs you stays in the column. */
+.floating:not([data-view="office"]) .side {
+  bottom: auto;
+}
+
+.floating:not([data-view="office"]) .side > .summary,
+.floating:not([data-view="office"]) .side > .team-section,
 .floating:not([data-view="office"]) .camera-buttons {
   display: none;
+}
+
+.floating:not([data-view="office"]) .side > .needs-you {
+  max-height: none;
+  border-top: 0;
 }
 
 .floating .offline {
@@ -553,17 +614,6 @@ code {
   z-index: 4;
   transform: translateX(-50%);
   box-shadow: 0 2px 14px rgb(0 0 0 / 14%);
-}
-
-.floating .team-card {
-  padding-top: 14px;
-}
-
-.floating .fold {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  margin: 0;
 }
 
 /* Camera: a column of round icon buttons, bottom right; the agent card sits just left of it. */
@@ -661,26 +711,6 @@ code {
 }
 
 /* Needs you: a count badge and a fold button, as in the prototype. */
-.needs-you h2 {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.needs-you .count {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: #e8541a;
-  color: #ffffff;
-  font-size: 12px;
-}
-
-.needs-you h2 .fold {
-  margin: 0 0 0 auto;
-  color: var(--ink);
-  border-color: var(--line);
-  font-weight: 400;
-}
 
 /* Projects and Board pages: a title, a short intro, then cards or a table. */
 .page h2 {
@@ -732,53 +762,30 @@ code {
   align-items: center;
 }
 
-/* Phones keep the prototype's floating panels: team top, views and Needs you bottom left, all folded. */
+/* Phones (prototype v4): the column sits on top with the team folded; views bottom left. */
 @media (max-width: 760px) {
-  .floating {
-    display: block;
-    padding: 0;
-  }
-
-  .floating .room,
-  .floating .room-loading {
-    position: fixed;
-    inset: 0;
-    height: auto;
-    margin: 0;
-  }
-
-  .floating .team-card {
-    position: fixed;
+  .floating .side {
     top: 12px;
+    bottom: auto;
     left: 12px;
     width: calc(100vw - 24px);
-    max-height: 55vh;
+    max-height: calc(100vh - 100px);
   }
 
-  .floating .corner {
-    position: fixed;
+  .floating [role="tablist"] {
     top: auto;
     right: auto;
     bottom: 12px;
     left: 12px;
-    width: calc(100vw - 80px);
-    justify-items: start;
-  }
-
-  .floating .corner .tabs {
-    order: 2;
   }
 
   .floating [role="tabpanel"] {
-    position: fixed;
-    inset: 0;
-    padding: 16px 16px 180px;
-    background: var(--bg);
+    padding: 16px 16px 80px;
   }
 
   .floating .agent-card {
     right: 64px;
-    bottom: 12px;
+    bottom: 70px;
     width: calc(100vw - 80px);
   }
 }

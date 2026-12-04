@@ -2,6 +2,7 @@ import { useState } from "react";
 import { needsYou, projectColour, sinceWords } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
+import { FoldHeader } from "./FoldHeader.tsx";
 
 export interface NeedsYouTrayProps {
   readonly rows: readonly AgentRow[];
@@ -21,50 +22,40 @@ export function NeedsYouTray({ rows, now, onShow, startOpen = true }: NeedsYouTr
   const byId = new Map(rows.map((r) => [r.agentId, r]));
   return (
     <aside className={asks.length > 0 ? "needs-you waiting" : "needs-you calm"} aria-label="Needs you">
-      <h2>
-        Needs you
-        {asks.length > 0 && <span className="count">{asks.length}</span>}
-        {asks.length > 0 && (
-          <button
-            type="button"
-            className="fold"
-            aria-expanded={open}
-            onClick={() => {
-              setOpen(!open);
-            }}
-          >
-            {open ? "Hide" : "Show"}
-          </button>
-        )}
-      </h2>
-      {asks.length === 0 ? (
+      <FoldHeader
+        title="Needs you"
+        open={open}
+        onToggle={() => {
+          setOpen(!open);
+        }}
+        {...(asks.length > 0 ? { count: asks.length, urgent: true } : {})}
+      />
+      {!open ? null : asks.length === 0 ? (
         <p>Nothing needs you right now</p>
       ) : (
-        open && (
-          <>
-            <ul>
-              {asks.map((ask) => (
-                <li key={ask.agentId}>
-                  {byId.has(ask.agentId) && <Avatar row={byId.get(ask.agentId) as AgentRow} />}
-                  <span className="name">{byId.get(ask.agentId)?.title ?? ask.agentId}</span>
-                  {ask.project !== undefined && (
-                    <ProjectChip name={ask.project} colour={projectColour(ask.project)} />
-                  )}
-                  <span className="since">{sinceWords(ask.since, now)}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onShow(ask.agentId);
-                    }}
-                  >
-                    Show me
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <p className="hint">Answer in Claude Code, where the agent asked.</p>
-          </>
-        )
+        <>
+          <ul>
+            {asks.map((ask) => (
+              <li key={ask.agentId}>
+                {byId.has(ask.agentId) && <Avatar row={byId.get(ask.agentId) as AgentRow} />}
+                <span className="name">{byId.get(ask.agentId)?.title ?? ask.agentId}</span>
+                {ask.project !== undefined && (
+                  <ProjectChip name={ask.project} colour={projectColour(ask.project)} />
+                )}
+                <span className="since">{sinceWords(ask.since, now)}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onShow(ask.agentId);
+                  }}
+                >
+                  Show me
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="hint">Answer in Claude Code, where the agent asked.</p>
+        </>
       )}
     </aside>
   );
