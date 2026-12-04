@@ -2,15 +2,16 @@
 
 ## Purpose
 
-What you see and do in the office window: the 3D room, each agent's character and status, the summary
-line, the roster and agent card, and how the window stays live, private and usable without 3D.
+What you see and do in the office window: the isometric room and its areas, each agent's character, desk and
+status, you as CEO, the Needs you tray, the Projects and Board tabs, how the office grows with the team, and
+how the window stays live, private and usable without 3D.
 
 ## ADDED Requirements
 
 ### Requirement: Open the office privately
 The office window SHALL show agent activity only after it has proved it has the office's secret key. A
 command SHALL print a private link that carries the key. After the first visit the browser SHALL remember
-the key, so the plain address works. The key SHALL never appear in the address bar after the page opens.
+the key, so the plain address works. The key SHALL never stay in the address bar after the page opens.
 
 #### Scenario: First visit with the private link
 - **WHEN** you open the private link the command printed
@@ -28,77 +29,141 @@ the key, so the plain address works. The key SHALL never appear in the address b
 - **WHEN** the remembered key no longer matches, for example after the office's key was replaced
 - **THEN** the page forgets it, shows no activity, and explains how to get a new private link
 
-### Requirement: Every agent has a desk
-The office SHALL show one desk and one character for every agent on the roster, each with a name tag that
-shows the agent's name. Desks SHALL keep the same place every time the office opens.
+### Requirement: An office with areas
+The office SHALL be shown from an isometric angle on a green lot, with team areas on coloured rugs, a café,
+a game corner, a sofa corner, plants and a lakeside park outside. Each area SHALL have a name label.
+
+#### Scenario: Areas are named
+- **WHEN** the office opens
+- **THEN** you can read the names of the team areas, the café and the game corner in the room
+
+### Requirement: Every agent has a face, a look and a desk
+The office SHALL show one character and one desk for every agent on the roster. Each character SHALL have a
+face and the look set in the roster (skin, hair, accessory, shirt colour), with sensible defaults when none is
+set. Each desk SHALL show the personal items set in the roster, at most three.
 
 #### Scenario: The whole team is there
 - **WHEN** the roster has eight agents
 - **THEN** the office shows eight desks, each with a character and a name tag
 
-#### Scenario: Same seats each time
-- **WHEN** you reload the office
-- **THEN** every agent is at the same desk as before
+#### Scenario: Looks from the roster
+- **WHEN** the roster gives the Reviewer glasses and a ponytail, and a lamp and books on the desk
+- **THEN** the Reviewer's character wears glasses and a ponytail, and its desk shows a lamp and books
+
+#### Scenario: No look set
+- **WHEN** an agent has no look in the roster
+- **THEN** it still gets a face and a look picked from its name, the same every time
+
+### Requirement: The office grows with the team
+New agents on the roster SHALL get a desk in the new-hires area. When that area is full, a new wing SHALL
+open with more desks. An agent's desk SHALL never move once given, including after a reload.
+
+#### Scenario: A new hire
+- **WHEN** you add a ninth agent to the roster and restart the office
+- **THEN** it appears at a desk in the new-hires area, and nobody else has moved
+
+#### Scenario: A new wing
+- **WHEN** the new-hires area is full and another agent is added
+- **THEN** a new wing opens and the new agent sits there
+
+### Requirement: You are in the office
+The office SHALL show you, the CEO, in your own corner office with a name tag that reads "You · CEO".
+
+#### Scenario: Finding yourself
+- **WHEN** the office opens
+- **THEN** your character stands in the corner office with the "You · CEO" name tag
 
 ### Requirement: Status you can read at a glance
-Each character SHALL show its agent's current status with a coloured status dot and a pose: using a tool,
-thinking, waiting for you, handing off, done, idle, or off shift. While using a tool, the tool's name SHALL
-show above the character. Waiting for you SHALL be the most noticeable status.
+Each character SHALL show its agent's status with a coloured dot and a pose: using a tool, thinking, waiting
+for you, handing off, done, free, or off shift. Waiting for you SHALL be the most noticeable status, with a
+raised hand, an orange ring and a bubble. While working, the name tag SHALL show the project.
 
 #### Scenario: Using a tool
-- **WHEN** the Builder starts using the "Bash" tool
-- **THEN** the Builder is shown typing, with "Bash" above it and the "working" dot colour
+- **WHEN** the Builder starts using the "Bash" tool in project "website"
+- **THEN** the Builder is typing, its bubble reads "Running a command", and its name tag shows "website"
 
 #### Scenario: Waiting for you
 - **WHEN** an agent asks for your approval
-- **THEN** it raises a hand and its dot turns the "needs you" colour
+- **THEN** it raises a hand, an orange ring pulses around it, and its bubble reads "Needs your OK"
 
 #### Scenario: Off shift
 - **WHEN** the Inbox Manager's shift has ended
-- **THEN** its chair is empty with a "back later" sign
+- **THEN** its chair is empty and its name tag says "back later"
 
-### Requirement: Summary line
-The top of the window SHALL show how many agents are working (thinking, using a tool or handing off),
-need you, and are idle, done or off shift, and SHALL update with every change.
+### Requirement: Doing now in plain words
+The office SHALL describe what each agent is doing in plain words: the agent's own status line when its
+latest note has one, otherwise a phrase for the tool it is using (for example "Editing a file"), otherwise its
+status. It SHALL never show prompts, commands, code or file contents.
+
+#### Scenario: From the tool
+- **WHEN** an agent uses the "Edit" tool and its note has no status line
+- **THEN** the office says it is "Editing a file"
+
+#### Scenario: From a status line
+- **WHEN** an agent's note carries the status line "Reviewing the server change"
+- **THEN** the office shows "Reviewing the server change"
+
+### Requirement: Needs you
+A Needs you tray SHALL always be visible and list every agent waiting for your OK, with its project and how
+long it has waited, most urgent first. "Show me" SHALL select that agent in the room. The tray SHALL say where
+to answer (Claude Code) and SHALL NOT approve or deny anything itself. The summary line SHALL show how many
+asks wait.
+
+#### Scenario: An ask appears
+- **WHEN** the Reviewer asks for your approval in project "parks-and-recs"
+- **THEN** the tray lists the Reviewer, "parks-and-recs" and how long it has waited, and the summary counts 1
+
+#### Scenario: Nothing waiting
+- **WHEN** no agent is waiting for you
+- **THEN** the tray says "Nothing needs you right now" and looks calm
+
+### Requirement: Summary line and team list
+The top of the window SHALL show how many agents are working, need you and are free, and the local time. A
+team list SHALL show every agent with its dot, status and doing-now words, most urgent first.
 
 #### Scenario: Counting the team
-- **WHEN** two agents are using tools, one is waiting for you and five are idle
-- **THEN** the summary reads "2 working · 1 needs you · 5 idle"
-
-### Requirement: Roster panel
-A panel SHALL list every agent with its name, status dot, status in words and, when working, its project.
-Agents that need you SHALL be listed first, then working agents, then the rest, in the same order of
-urgency the office uses everywhere.
+- **WHEN** two agents are using tools, one is waiting for you and five are free
+- **THEN** the summary reads "2 working · 1 needs you · 5 free"
 
 #### Scenario: Most urgent first
 - **WHEN** the Reviewer is waiting for you and the Builder is using a tool
 - **THEN** the Reviewer is listed above the Builder
 
+### Requirement: Projects tab
+A Projects tab SHALL list every project the office has heard of, the agents working in each right now with
+what they are doing, and how many asks wait there.
+
+#### Scenario: Who is in a project
+- **WHEN** the Builder works in "website" and the Reviewer waits for you in "parks-and-recs"
+- **THEN** "website" lists the Builder, and "parks-and-recs" lists the Reviewer and "1 waiting for your OK"
+
+### Requirement: Board tab
+A Board tab SHALL list every agent with its status, doing-now words, project and how long it has had this
+status, in the same order as the team list.
+
+#### Scenario: Reading the board
+- **WHEN** you open the Board tab
+- **THEN** every agent on the roster has one row with status, doing now, project and time
+
 ### Requirement: Agent card
-Clicking a character or a roster row SHALL open a card with the agent's name, its status in words, its
-project, the tool it is using if any, and how long it has had this status. Closing the card or pressing
-Escape SHALL close it.
+Clicking a character, a team-list row or a board row SHALL open a card with the agent's name, role, status,
+doing-now words, project, how long, and its desk items. Escape or the close button SHALL close it.
 
 #### Scenario: Looking at one agent
-- **WHEN** you click the Builder while it uses "Bash" in project "parks-and-recs"
-- **THEN** a card shows "Builder", "Using a tool: Bash", "parks-and-recs" and how long it has been doing so
+- **WHEN** you click the Builder while it edits a file in "website"
+- **THEN** a card shows "Builder", "Editing a file", "website" and how long it has been doing so
 
 ### Requirement: Live without reloading
-The window SHALL show each change within one second of the office learning about it, without a reload. If
-the connection drops, the window SHALL say the office is offline, keep trying to reconnect, and show the
-current picture again once it is back.
-
-#### Scenario: A change arrives
-- **WHEN** an agent starts thinking
-- **THEN** its character and the summary update within one second
+The window SHALL show each change within one second, without a reload. If the connection drops, the window
+SHALL say the office is offline, keep trying, and show the current picture again once it is back.
 
 #### Scenario: The office restarts
 - **WHEN** the office is restarted, for example by an update
-- **THEN** the window shows "The office is offline, reconnecting…", and when the office is back the banner
-  disappears and every agent shows its current status
+- **THEN** the window shows "The office is offline, reconnecting…", and when it is back the banner disappears
+  and every agent shows its current status
 
 ### Requirement: Move the camera
-You SHALL be able to turn, tilt and zoom the view with the mouse or touch, within limits that keep the
+You SHALL be able to turn and zoom the view with the mouse, touch or buttons, within limits that keep the
 office in sight, and reset it with one button.
 
 #### Scenario: Reset the view
@@ -106,13 +171,12 @@ office in sight, and reset it with one button.
 - **THEN** the camera goes back to the starting view of the whole office
 
 ### Requirement: Usable without 3D and with less motion
-If the browser cannot draw 3D, the window SHALL still show the summary line, roster and agent cards, with a
-short note. When your system asks for reduced motion, characters SHALL change pose without moving
-animations.
+If the browser cannot draw 3D, the summary, team list, Needs you tray, tabs and cards SHALL still work, with a
+short note. When your system asks for reduced motion, characters SHALL change pose without moving animations.
 
 #### Scenario: No 3D available
 - **WHEN** the browser cannot draw 3D
-- **THEN** the summary line and roster still work, with a note that the 3D room is unavailable
+- **THEN** the panels still work, with a note that the 3D room is unavailable
 
 #### Scenario: Reduced motion
 - **WHEN** your system is set to reduce motion

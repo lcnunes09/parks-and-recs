@@ -6,7 +6,12 @@
   check. `/live` takes the token as its first message, then sends `{type:"snapshot", agents}` and
   `{type:"agent", agent}` per change. `agents` are `AgentDisplayState` (`agentId`, `state`, `project?`,
   `tool?`) for every roster agent, from `agentStatesFrom()` in `packages/core`.
-- `team/roster.yaml` gives ids and kinds only; the roster reader (`parseRoster`) reads those two fields.
+- `team/roster.yaml` gives ids and kinds only; the roster reader (`parseRoster`) is a small line reader for those
+  two fields.
+- Events already allow an optional one-line status line (`label`, at most 80 plain characters, secret-checked);
+  the projection does not keep it yet.
+- The look was set with the owner through a clickable prototype
+  (https://claude.ai/artifact/XzR2Ue1ipkGVCMiBd5E2aq). The prototype is a sketch, not code to copy.
 - Releases are a `git archive` of the tag; the updater runs `npm ci --omit=dev`, so build tools are not
   available on the owner's computer. Whatever the browser needs must be built in CI and shipped.
 - The owner runs the office in WSL and opens it from a Windows browser via `localhost` forwarding.
@@ -27,33 +32,55 @@ endpoint that changes data.
 
 ```
 apps/web/src/
-  office-model/      pure TypeScript, no React or three: types, summary counts, roster ordering,
-                     status words and colours, desk layout, "since" formatting
+  office-model/      pure TypeScript, no React or three: types, summary counts, ordering, status words
+                     and colours, doing-now words, projects view, seat plan and wings, default looks,
+                     "since" formatting
   live/              OfficeConnection: opens /live, sends the key, parses messages, reconnects with
                      back-off; depends on a small Socket interface so tests use a fake
   key/               KeyStore: reads the key from the link fragment, stores it, clears the fragment
   store/             a Zustand store fed only by OfficeConnection (one source of truth for the UI)
-  panels/            React DOM: SummaryLine, RosterPanel, AgentCard, OfflineBanner, KeyHelp
-  scene/             React Three Fiber: Room, Desk, Character (poses per state), CameraRig
+  panels/            React DOM: SummaryLine, TeamList, NeedsYouTray, Tabs, ProjectsTab, BoardTab, AgentCard,
+                     OfflineBanner, KeyHelp
+  scene/             React Three Fiber: Lot (park, street), Building (areas, rugs, planters, café, game
+                     corner, wings), Desk (+ DeskItem), Character (face, look, poses), Ceo, CameraRig
   App.tsx            composition root: picks the 3D scene or the "no 3D" note
 ```
 
-- Everything a spec scenario checks (counts, order, words, colours, seats, reconnect, key handling) lives in
-  `office-model`, `live` and `key` and is unit-tested without a browser. The 3D layer only reads the store.
+- Everything a spec scenario checks (counts, order, words, colours, seats, wings, default looks, projects,
+  reconnect, key handling) lives in `office-model`, `live` and `key` and is unit-tested without a browser.
+  The 3D layer only reads the store and draws (Single Responsibility).
+- Characters, desk items and areas are small components chosen from lookup tables (`HAIR_STYLES`,
+  `ACCESSORIES`, `DESK_ITEMS`), so a new hairstyle or desk item is one new entry (Open/Closed).
 - *Why Zustand:* a tiny store that both the DOM panels and the 3D scene can subscribe to without
   re-rendering the whole tree. *Alternative:* React context, which re-renders every consumer on each change.
 
 ### 2. Data the window needs from the server (small additive changes)
 
-- **Names:** `team/roster.yaml` gains an optional `title` per agent (for example `title: QA tester`), read by
-  `parseRoster` alongside id and kind. Names chosen at hiring (phase 2) will replace titles later.
-- **Team list:** the `/live` snapshot gains `team: [{agentId, title, kind}]` in roster order. Desks are laid
-  out from this order, so seats are stable. Older clients ignore the extra field.
+- **Roster fields:** each agent may add `title` (for example `QA tester`), `role` (one line), and a `look`
+  block (`skin`, `hair`, `style`, `accessory`, `shirt`) and `desk` (up to three item names). All optional.
+  `parseRoster` grows from a line reader into a real YAML parse with a Zod schema, since nested fields are
+  now needed; unknown item or style names are refused with a clear message. Looks default from a hash of the
+  agent id, so they are stable without being set.
+- **Team list:** the `/live` snapshot gains `team: [{agentId, title, role, kind, look, desk, seat}]` in
+  roster order. Older clients ignore the extra field.
 - **Since:** `SessionState` gains `stateSince` (ms), set when a session's state changes; `AgentDisplayState`
-  gains `since` (ms). When the quiet period turns a session idle, `since` is the moment the period ran
-  out. Derived from events, so a restart replays the same value (spec: "Same history, same picture").
+  gains `since`. When the quiet period turns a session idle, `since` is the moment the period ran out.
+  Derived from events, so a restart replays the same value (spec: "Same history, same picture").
+- **Status line:** the engine keeps the latest note's `label` per session while its state lasts;
+  `AgentDisplayState` gains `statusLine?`. Nothing new is collected: the field was already approved.
 
-### 3. Serving the page from the office server
+### 3. Seats and growth
+
+- `seatPlan(team)` is a pure function: the fixed areas hold the starting team by role (Planning, Build, Ship,
+  hot desks); everyone else fills the new-hires pod (4 desks), then wing 1 (8 desks), wing 2, and so on.
+- Seats never move: `seatPlan` assigns seats in roster order, so an agent's seat depends only on the agents
+  above it, and new hires are added at the end. The office never writes to the roster. Removing an agent
+  leaves its desk empty rather than shifting everyone (tested).
+- *Alternative considered:* storing a seat number per agent in the roster. More to edit by hand, and easy to
+  get wrong; roster order already gives a stable answer.
+- A wing is a building block with its own floor, walls, rug and desks; the camera's start view widens to fit.
+
+### 4. Serving the page from the office server
 
 - `apps/web` builds with Vite to `apps/web/dist`. The server serves it with `@fastify/static` from the
   installed version folder at `/` (only `GET`, only files under `dist`, no directory listing).
@@ -65,7 +92,7 @@ apps/web/src/
 - The release workflow runs `npm run build` (already does), then adds `apps/web/dist` to the package
   (`tar` append after `git archive`), so `office:update` needs no build tools.
 
-### 4. The key in the browser
+### 5. The key in the browser
 
 - `npm run office:open` prints `http://localhost:4317/#key=<token>`. A fragment is never sent to the
   server or written to its logs. On load, `KeyStore` moves it into `localStorage` and removes it with
@@ -77,19 +104,25 @@ apps/web/src/
   `KeyHelp`. Other closes trigger reconnect with back-off (0.5 s doubling to 10 s, with jitter from an
   injected random source).
 
-### 5. The 3D room
+### 6. The 3D room
 
-- Built from primitives (boxes, cylinders, capsules) with flat colours: no model files to download or
-  license. Characters are a capsule body, sphere head and simple arms; poses per state are small
-  transforms (arm angle, lean, chair occupied). Animation amplitude comes from the store's
-  `reducedMotion` flag (`prefers-reduced-motion`).
-- Name tags and tool labels use drei's `Html` overlay, so text is crisp and accessible to screen readers.
-- Camera: drei `OrbitControls` with clamped polar angle and distance; "Reset view" restores the start pose.
+- Built from primitives (boxes, cylinders, low-poly spheres) and small canvas-drawn textures (floor tiles,
+  rugs, books, leaves): no model files to download or license. Isometric look from an orthographic camera.
+- Characters: box head with eyes, brows, cheeks and mouth; hair styles and accessories from the lookup
+  tables; arms and legs on pivots. Poses per status are small rotations. Animation amplitude comes from the
+  store's `reducedMotion` flag (`prefers-reduced-motion`).
+- Name tags, project chips, speech bubbles and area labels are HTML overlays (drei `Html`), so text is crisp,
+  escaped and readable by screen readers.
+- Camera: drei `OrbitControls` on an orthographic camera, clamped tilt and zoom, buttons to turn 90°, zoom
+  and reset.
 - WebGL check on start; without it, `App` shows only the panels and a note.
-- Status colours and words come from one table in `office-model`, reused by the dot, roster, card and
-  summary, with the most urgent order from `WORK_STATE_PRIORITY` in core.
+- Status colours and words come from one table in `office-model`, reused by the dot, list, board, card and
+  summary, in the most-urgent-first order of `WORK_STATE_PRIORITY` from core.
+- Doing-now words: `statusLine` if present, else `TOOL_PHRASES[tool]` (Bash → "Running a command", Edit →
+  "Editing a file", Read → "Reading files", Grep/Glob → "Searching the code", WebSearch/WebFetch → "Looking
+  things up", Write → "Writing a new file", other → "Using <tool>"), else the status word.
 
-### 6. Tests
+### 7. Tests
 
 - Vitest + jsdom + Testing Library for `office-model`, `live`, `key`, `store` and `panels` (90% floor
   like the rest of the repo). The 3D `scene` is excluded from coverage and covered by the browser test.
@@ -97,16 +130,18 @@ apps/web/src/
   open the private link, post two events, and check the summary line, roster order and agent card, plus
   "no key" and "offline then back" paths. Uses the Chromium that Playwright installs in CI.
 
-### 7. Security
+### 8. Security
 
 - Read-only: the page cannot change anything; `/live` sends nothing back except the key.
 - No third-party requests at runtime (CSP `connect-src 'self'`); all code is bundled at build time.
-- Agent data (names, projects, tools) is shown as text only, never as HTML.
+- Agent data (names, projects, tools, status lines) is shown as text only, never as HTML.
+- The Needs you tray only shows asks; it cannot approve. Answering from the office is a later change with
+  its own fail-closed design.
 - The static route serves only built files; requests outside `dist` get 404.
 - The existing Host check covers the page too, so a web page elsewhere cannot embed or read it
   (`frame-ancestors 'none'` blocks framing).
 
-### 8. Dependencies (owner sign-off)
+### 9. Dependencies (owner sign-off)
 
 Versions are at least two weeks old and checked for peer compatibility.
 
@@ -118,6 +153,7 @@ Versions are at least two weeks old and checked for peer compatibility.
 | @react-three/fiber | 9.8.2 | web (bundled) | React bindings for three |
 | @react-three/drei | 10.7.9 | web (bundled) | camera controls and text overlays |
 | zustand | 5.1.0 | web (bundled) | shared UI store |
+| yaml | 2.9.1 | core runtime | read the roster's nested look and desk fields |
 | vite | 8.3.8 | dev | build and dev server |
 | @vitejs/plugin-react | 6.3.0 | dev | React support for Vite |
 | @types/react, @types/react-dom, @types/three | 19.3.0, 19.3.0, 0.187.0 | dev | types |
