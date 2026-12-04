@@ -3,8 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "description": "A cozy 3D office where your AI agents work and relax",
+  "packageManager": "npm@12.2.3",
   "engines": {
-    "node": ">=22.20.0"
+    "node": ">=22.22.2",
+    "npm": ">=12.2.3 <13"
   },
   "allowScripts": {
     "better-sqlite3": false,

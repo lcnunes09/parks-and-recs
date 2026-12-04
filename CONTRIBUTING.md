@@ -102,6 +102,10 @@ review in about 15 minutes (roughly under 400 changed lines, not counting lockfi
   logged or stored (see `SECURITY.md`).
 - New dependencies are named in the PR and approved by the owner; versions are pinned and the lockfile is
   committed.
+- One npm version everywhere: npm 12 (exactly the `packageManager` version in `package.json` in CI).
+  Different npm versions write `package-lock.json` differently, which makes `git pull` fail on a
+  "changed" lockfile. `.npmrc` turns on `engine-strict`, so an older npm stops with a clear message.
+  Use `npm ci` to install; only run `npm install` when you are adding or upgrading a dependency.
 - Install scripts are decided on purpose. npm 12 blocks a dependency's install script unless
   `allowScripts` in `package.json` allows it. Today both are `false`: `better-sqlite3` ships ready-made
   binaries, so it needs no compiling, and `lefthook`'s script repeats our own `prepare` step. A new
