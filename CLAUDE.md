@@ -1,0 +1,12 @@
+# Working on Parks & Recs
+
+- Spec first: every behaviour change starts as an OpenSpec change (`/openspec-propose`) and waits for the
+  owner's approval in a pull request before any code is written.
+- Test first: red, green, refactor. Life-simulation code takes an injected, seeded random generator.
+- Security: the server binds to localhost and checks OFFICE_TOKEN; hooks send only allow-listed metadata;
+  approval gates fail closed; secrets come from `.env`, which is never committed.
+- Token budget: office life costs 0 tokens. LLM calls only via the server, within the fun wallet
+  (10k/agent/day), the shared growth pool (5k/day) and the Agent of the Week bonus (2k, once).
+- Times use the computer's local time zone.
+- Never merge to main, delete data or add a dependency without the owner's sign-off.
+- Write for a Product Manager who is learning: explain why, in plain language.

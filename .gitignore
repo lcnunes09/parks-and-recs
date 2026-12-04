@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+*.log
+.DS_Store
+# Local data and secrets never leave the owner's computer
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-journal
+*.sqlite

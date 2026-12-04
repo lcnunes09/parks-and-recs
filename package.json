@@ -1,0 +1,13 @@
+{
+  "name": "parks-and-recs",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A cozy 3D office where your AI agents work and relax",
+  "engines": { "node": ">=22.20.0" },
+  "scripts": {
+    "spec:validate": "openspec validate --all --strict --no-interactive"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "2.3.0"
+  }
+}

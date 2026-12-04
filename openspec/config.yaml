@@ -1,0 +1,37 @@
+schema: spec-driven
+
+context: |
+  Parks & Recs is a local-first app that shows the user's AI agents (Claude Code
+  sessions and cloud scheduled tasks, across many projects) as characters in a cozy
+  3D office. It runs only on the owner's computer: a Node/TypeScript server with
+  SQLite and WebSockets, and a React Three Fiber browser client.
+  The owner is a Product Manager who is learning modern development: specs must be
+  readable by a non-specialist, and designs must explain why, not only what.
+  Hard constraints:
+  - The office never does an agent's work and never runs commands in other repos.
+  - Reporter hooks send only allow-listed metadata (agent, event type, project,
+    time); never prompts, code, file contents or secrets.
+  - Approval gates fail closed: no answer means the normal Claude Code prompt.
+  - Office life (needs, movement, animations) costs 0 LLM tokens. LLM calls are
+    limited to: 10k tokens per agent per day (fun), a shared 5k/day growth pool,
+    and a one-time 2k Agent of the Week bonus, all on a separate API key.
+  - All times use the computer's local time zone.
+
+rules:
+  proposal:
+    - State what is out of scope.
+    - Name the sign-off points the owner must approve, if any.
+  specs:
+    - Every requirement has at least one WHEN/THEN scenario that can become a test.
+  design:
+    - Explain trade-offs in plain language and how the design follows SOLID.
+    - Include a short security section.
+  tasks:
+    - Order tasks test-first (write the failing test, then the code).
+    - Keep tasks small enough to review in one sitting.
+
+operations:
+  apply:
+    guidance:
+      - Follow red-green-refactor and keep test summaries short.
+      - Stop and ask before any irreversible action (merge to main, deleting data).
