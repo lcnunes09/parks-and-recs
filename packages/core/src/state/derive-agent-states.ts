@@ -1,5 +1,5 @@
 import type { AgentEvent } from "../events/index.ts";
-import { applyEvent, emptyEngineState, type SessionState } from "./engine.ts";
+import { applyEvent, emptyEngineState, type EngineState, type SessionState } from "./engine.ts";
 import type { Clock, Roster, RosterAgent } from "./ports.ts";
 import { QUIET_PERIODS_MS, WORK_STATE_PRIORITY, type WorkState } from "./work-states.ts";
 
@@ -52,7 +52,14 @@ export function deriveAgentStates(
 ): AgentDisplayState[] {
   let engine = emptyEngineState();
   for (const event of events) engine = applyEvent(engine, event);
+  return agentStatesFrom(engine, clock, roster);
+}
 
+/**
+ * The same answer as `deriveAgentStates`, from an engine state that was built up one event at a
+ * time. Long-running programs (the server) use this so they never replay the whole history per note.
+ */
+export function agentStatesFrom(engine: EngineState, clock: Clock, roster: Roster): AgentDisplayState[] {
   const nowMs = clock.now().getTime();
   const sessionsByAgent = new Map<string, SessionState[]>();
   for (const session of engine.sessions.values()) {

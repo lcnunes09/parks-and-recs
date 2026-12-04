@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AgentEvent, EventType } from "../events/index.ts";
 import {
+  agentStatesFrom,
   applyEvent,
   deriveAgentStates,
   emptyEngineState,
@@ -251,5 +252,24 @@ describe("purity", () => {
     applyEvent(before, event("prompt_received"));
     expect(before.sessions.size).toBe(0);
     expect(before.seenEventIds.size).toBe(0);
+  });
+});
+
+// ---------- incremental projection (used by the server so it never replays all history per note) ----------
+
+describe("agentStatesFrom", () => {
+  it("gives the same answer as replaying the events", () => {
+    const events = [
+      event("session_started", { at: T0 }),
+      event("tool_started", { at: T0 + SECOND, tool: "Bash" }),
+      event("session_started", { agentId: "reviewer", sessionId: "r1", at: T0 }),
+      event("prompt_received", { agentId: "reviewer", sessionId: "r1", at: T0 + 2 * SECOND }),
+    ];
+    const engine = events.reduce(applyEvent, emptyEngineState());
+    const now = T0 + 6 * MINUTE;
+
+    expect(agentStatesFrom(engine, fixedClock(now), roster)).toEqual(
+      deriveAgentStates(events, fixedClock(now), roster),
+    );
   });
 });

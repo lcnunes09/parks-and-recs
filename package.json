@@ -34,7 +34,8 @@
     "vitest": "5.1.2"
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "type": "module"
 }

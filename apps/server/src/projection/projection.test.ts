@@ -1,0 +1,91 @@
+import type { AgentDisplayState } from "@parks-and-recs/core";
+import { describe, expect, it } from "vitest";
+import { InProcessEventBus } from "../bus/in-process-event-bus.ts";
+import type { OfficeMessage } from "../bus/office-messages.ts";
+import { SqliteEventLog } from "../event-log/sqlite-event-log.ts";
+import { recordActivity } from "../record-activity.ts";
+import { MINUTE, makeEvent, manualClock, SECOND, T0, testRoster } from "../test-support/events.ts";
+import { OfficeProjection } from "./office-projection.ts";
+
+function setup() {
+  const log = SqliteEventLog.open(":memory:");
+  const bus = new InProcessEventBus<OfficeMessage>();
+  const clock = manualClock();
+  const changes: AgentDisplayState[] = [];
+  bus.subscribe((m) => {
+    if (m.kind === "agent_changed") changes.push(m.agent);
+  });
+  const record = recordActivity({ log, bus, clock });
+  const projection = new OfficeProjection({ log, bus, clock, roster: testRoster });
+  return { log, bus, clock, changes, record, projection };
+}
+
+const stateOf = (agents: readonly AgentDisplayState[], id: string) => agents.find((a) => a.agentId === id);
+
+describe("OfficeProjection", () => {
+  it("starts from the recorded history (a restart remembers the office)", () => {
+    const { log, record, clock } = setup();
+    record(makeEvent("approval_requested"));
+    clock.advance(10 * MINUTE);
+
+    // A brand-new projection over the same history, as after a restart. "blocked" = waiting for approval.
+    const restarted = new OfficeProjection({ log, bus: new InProcessEventBus(), clock, roster: testRoster });
+    restarted.start();
+
+    expect(stateOf(restarted.snapshot(), "builder")?.state).toBe("blocked");
+  });
+
+  it("publishes only the agents whose state changed", () => {
+    const { record, projection, changes } = setup();
+    projection.start();
+
+    record(makeEvent("tool_started", { tool: "Bash", at: T0 + SECOND }));
+
+    expect(changes).toEqual([
+      { agentId: "builder", state: "calling_tool", project: "parks-and-recs", tool: "Bash" },
+    ]);
+  });
+
+  it("publishes nothing for a note that changes nothing", () => {
+    const { record, projection, changes } = setup();
+    projection.start();
+    record(makeEvent("prompt_received"));
+    changes.length = 0;
+
+    record(makeEvent("tool_finished", { at: T0 + SECOND }));
+
+    expect(changes).toEqual([]);
+  });
+
+  it("does not publish again for a duplicate note", () => {
+    const { record, projection, changes } = setup();
+    projection.start();
+    const event = makeEvent("prompt_received");
+
+    expect(record(event)).toBe("recorded");
+    expect(record(event)).toBe("duplicate");
+    expect(changes).toHaveLength(1);
+  });
+
+  it("turns a quiet agent idle on refresh, without a new note", () => {
+    const { record, projection, changes, clock } = setup();
+    projection.start();
+    record(makeEvent("prompt_received"));
+    changes.length = 0;
+
+    clock.advance(5 * MINUTE);
+    projection.refresh();
+
+    expect(changes).toEqual([{ agentId: "builder", state: "idle", project: "parks-and-recs" }]);
+  });
+
+  it("stops following new notes after stop", () => {
+    const { record, projection, changes } = setup();
+    projection.start();
+    projection.stop();
+
+    record(makeEvent("prompt_received"));
+
+    expect(changes).toEqual([]);
+  });
+});
