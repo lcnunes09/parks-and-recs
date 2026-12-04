@@ -19,6 +19,7 @@
     "office:update": "node packages/updater/src/cli.ts update",
     "office:rollback": "node packages/updater/src/cli.ts rollback",
     "office:start": "node apps/server/src/main.ts",
+    "office:open": "node apps/server/src/open-cli.ts",
     "office:install-service": "node apps/server/src/service/service-cli.ts install",
     "office:uninstall-service": "node apps/server/src/service/service-cli.ts uninstall",
     "office:connect-claude": "node packages/hooks/src/connect-cli.ts connect",

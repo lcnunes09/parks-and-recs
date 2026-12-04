@@ -19,9 +19,9 @@
 
 ## 3. Key and live connection
 
-- [ ] 3.1 Test then build KeyStore: read the fragment, store it, clear the address bar, forget on refusal (verify: "Open the office privately" scenarios)
-- [ ] 3.2 Test then build OfficeConnection with a fake socket: key first, snapshot, changes, refusal, reconnect with seeded back-off (verify: unit tests)
-- [ ] 3.3 Test then add `npm run office:open`, printing the private link from the key file (verify: CLI test)
+- [x] 3.1 Test then build KeyStore: read the fragment, store it, clear the address bar, forget on refusal (verify: "Open the office privately" scenarios)
+- [x] 3.2 Test then build OfficeConnection with a fake socket: key first, snapshot, changes, refusal, reconnect with seeded back-off (verify: unit tests)
+- [x] 3.3 Test then add `npm run office:open`, printing the private link from the key file (verify: CLI test)
 
 ## 4. Panels
 
