@@ -593,36 +593,192 @@ code {
   z-index: 3;
 }
 
-/* Phones: the room takes the top of the screen and the panels follow it, so nothing hides the office. */
+/* Avatars: a round badge in the agent's shirt colour; the letter comes from data-initial. */
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.avatar::before {
+  content: attr(data-initial);
+}
+
+.avatar.ceo {
+  background: #e0b021;
+  color: #1d2124;
+  font-size: 10px;
+}
+
+.team-list button {
+  grid-template-columns: 28px 10px 1fr auto;
+}
+
+.team-list .avatar {
+  grid-row: span 2;
+}
+
+.team-list .dot {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.team-list .doing {
+  grid-column: 3;
+}
+
+.team-list .since {
+  grid-column: 4;
+}
+
+.ceo-row {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  gap: 2px 10px;
+  align-items: center;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ceo-row .name {
+  grid-column: 2;
+}
+
+.ceo-row .role {
+  grid-column: 3;
+}
+
+.project {
+  color: #1d2124;
+  border: 0;
+  font-weight: 600;
+}
+
+/* Needs you: a count badge and a fold button, as in the prototype. */
+.needs-you h2 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.needs-you .count {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #e8541a;
+  color: #ffffff;
+  font-size: 12px;
+}
+
+.needs-you h2 .fold {
+  margin: 0 0 0 auto;
+  color: var(--ink);
+  border-color: var(--line);
+  font-weight: 400;
+}
+
+/* Projects and Board pages: a title, a short intro, then cards or a table. */
+.page h2 {
+  margin: 0 0 4px;
+  font-size: 1.8rem;
+  letter-spacing: -0.02em;
+}
+
+.page .lede {
+  margin: 0 0 18px;
+  color: var(--muted);
+}
+
+.projects {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 14px;
+}
+
+.projects > li {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-top: 6px solid;
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+.projects li li {
+  align-items: center;
+  padding: 3px 0;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.board .who {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.agent-card h2 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Phones keep the prototype's floating panels: team top, views and Needs you bottom left, all folded. */
 @media (max-width: 760px) {
   .floating {
-    display: grid;
-    gap: 12px;
-    padding: 0 12px 12px;
+    display: block;
+    padding: 0;
   }
 
   .floating .room,
   .floating .room-loading {
-    position: relative;
-    inset: auto;
-    height: 62vh;
-    margin: 0 -12px;
+    position: fixed;
+    inset: 0;
+    height: auto;
+    margin: 0;
   }
 
-  .floating .team-card,
-  .floating .corner {
-    position: static;
-    width: auto;
-    max-height: none;
+  .floating .team-card {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    width: calc(100vw - 24px);
+    max-height: 55vh;
   }
 
   .floating .corner {
-    justify-items: stretch;
+    position: fixed;
+    top: auto;
+    right: auto;
+    bottom: 12px;
+    left: 12px;
+    width: calc(100vw - 80px);
+    justify-items: start;
+  }
+
+  .floating .corner .tabs {
+    order: 2;
   }
 
   .floating [role="tabpanel"] {
-    position: static;
-    padding: 0;
-    background: none;
+    position: fixed;
+    inset: 0;
+    padding: 16px 16px 180px;
+    background: var(--bg);
+  }
+
+  .floating .agent-card {
+    right: 64px;
+    bottom: 12px;
+    width: calc(100vw - 80px);
   }
 }

@@ -108,6 +108,15 @@ describe("App", () => {
     expect(screen.getByRole("navigation", { name: "Team" })).toBeDefined();
   });
 
+  it("starts with the team and Needs you folded on a phone", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "blocked" }] });
+    render(<App store={store} clock={() => NOW} narrow />);
+
+    expect(screen.queryByRole("navigation", { name: "Team" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show me" })).toBeNull();
+  });
+
   it("opens Projects and Board as full pages over the room, and keeps Needs you in view", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [] });

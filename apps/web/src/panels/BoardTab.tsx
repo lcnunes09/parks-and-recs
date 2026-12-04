@@ -1,5 +1,6 @@
-import { byUrgency, doingNow, sinceWords, STATUS } from "../office-model/index.ts";
+import { byUrgency, doingNow, projectColour, sinceWords, STATUS } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
+import { Avatar, ProjectChip } from "./Avatar.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 
 export interface BoardTabProps {
@@ -11,38 +12,53 @@ export interface BoardTabProps {
 /** One row per agent: status, doing now, project and how long, in the same order as the team list. */
 export function BoardTab({ rows, now, onSelect }: BoardTabProps) {
   return (
-    <table className="board">
-      <thead>
-        <tr>
-          <th scope="col">Agent</th>
-          <th scope="col">Status</th>
-          <th scope="col">Doing now</th>
-          <th scope="col">Project</th>
-          <th scope="col">How long</th>
-        </tr>
-      </thead>
-      <tbody>
-        {byUrgency(rows).map((row) => (
-          <tr key={row.agentId}>
-            <th scope="row">
-              <button
-                type="button"
-                onClick={() => {
-                  onSelect(row.agentId);
-                }}
-              >
-                {row.title}
-              </button>
-            </th>
-            <td>
-              <StatusDot agent={row} /> {STATUS[row.state].word}
-            </td>
-            <td>{doingNow(row)}</td>
-            <td>{row.project ?? "—"}</td>
-            <td>{sinceWords(row.since, now)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <section className="page">
+      <h2>Who is working on what</h2>
+      <p className="lede">Every agent, what it is doing now, and for how long. Click a name for its card.</p>
+      <div className="table-wrap">
+        <table className="board">
+          <thead>
+            <tr>
+              <th scope="col">Agent</th>
+              <th scope="col">Status</th>
+              <th scope="col">Doing now</th>
+              <th scope="col">Project</th>
+              <th scope="col">How long</th>
+            </tr>
+          </thead>
+          <tbody>
+            {byUrgency(rows).map((row) => (
+              <tr key={row.agentId}>
+                <th scope="row">
+                  <span className="who">
+                    <Avatar row={row} />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelect(row.agentId);
+                      }}
+                    >
+                      {row.title}
+                    </button>
+                  </span>
+                </th>
+                <td>
+                  <StatusDot agent={row} /> {STATUS[row.state].word}
+                </td>
+                <td>{doingNow(row)}</td>
+                <td>
+                  {row.project === undefined ? (
+                    "—"
+                  ) : (
+                    <ProjectChip name={row.project} colour={projectColour(row.project)} />
+                  )}
+                </td>
+                <td>{sinceWords(row.since, now)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }

@@ -41,6 +41,8 @@ export interface AppProps {
   readonly has3D?: boolean;
   /** The 3D room. Left out (as in tests), only the panels are shown. */
   readonly Room?: ComponentType<RoomProps>;
+  /** Phone-sized screen: the team and Needs you start folded, as in the prototype. */
+  readonly narrow?: boolean;
 }
 
 /**
@@ -48,7 +50,7 @@ export interface AppProps {
  * it, as in the prototype: summary and team top left, views and Needs you top right, camera and agent card
  * bottom right. Without it (no 3D, or in tests), the same panels stack on a plain page.
  */
-export function App({ store, clock = Date.now, has3D = true, Room }: AppProps) {
+export function App({ store, clock = Date.now, has3D = true, Room, narrow = false }: AppProps) {
   const status = useStore(store, (s) => s.status);
   const team = useStore(store, (s) => s.team);
   const agents = useStore(store, (s) => s.agents);
@@ -57,7 +59,7 @@ export function App({ store, clock = Date.now, has3D = true, Room }: AppProps) {
   const reducedMotion = useStore(store, (s) => s.reducedMotion);
   const now = useNow(clock);
   const [view, setView] = useState("office");
-  const [teamOpen, setTeamOpen] = useState(true);
+  const [teamOpen, setTeamOpen] = useState(!narrow);
   const closeCard = useCallback(() => {
     select(undefined);
   }, [select]);
@@ -102,7 +104,7 @@ export function App({ store, clock = Date.now, has3D = true, Room }: AppProps) {
             { id: "board", label: "Board", panel: <BoardTab rows={rows} now={now} onSelect={select} /> },
           ]}
         />
-        <NeedsYouTray rows={rows} now={now} onShow={select} />
+        <NeedsYouTray rows={rows} now={now} onShow={select} startOpen={!narrow} />
       </div>
       <OfflineBanner status={status} />
       {card && <AgentCard row={card} now={now} onClose={closeCard} />}

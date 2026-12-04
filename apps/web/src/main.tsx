@@ -2,7 +2,7 @@ import { lazy, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import "./styles.css";
-import { canDraw3D, watchReducedMotion } from "./device/capabilities.ts";
+import { canDraw3D, isNarrow, watchReducedMotion } from "./device/capabilities.ts";
 import { KeyStore } from "./key/key-store.ts";
 import { browserSocket, liveUrl } from "./live/browser-socket.ts";
 import { OfficeConnection } from "./live/office-connection.ts";
@@ -53,6 +53,11 @@ watchReducedMotion(window.matchMedia.bind(window), (reduced) => {
 
 createRoot(root).render(
   <StrictMode>
-    <App store={store} has3D={canDraw3D(() => document.createElement("canvas"))} Room={Room} />
+    <App
+      store={store}
+      has3D={canDraw3D(() => document.createElement("canvas"))}
+      Room={Room}
+      narrow={isNarrow(window.matchMedia.bind(window))}
+    />
   </StrictMode>,
 );

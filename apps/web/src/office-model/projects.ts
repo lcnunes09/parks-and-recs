@@ -52,3 +52,22 @@ export function needsYou(team: readonly AgentView[]): Ask[] {
       ...(agent.since !== undefined ? { since: agent.since } : {}),
     }));
 }
+
+/** Soft colours for project chips and cards, as in the prototype. A new colour is one new entry. */
+export const PROJECT_COLOURS = [
+  "#9fd6a5",
+  "#a9c8f0",
+  "#f3d98b",
+  "#f2b8a2",
+  "#c9b8ef",
+  "#9fd9d0",
+  "#f0b8d4",
+] as const;
+
+/** The same project always gets the same colour, on every computer (a simple sum of its letters). */
+export function projectColour(name: string): string {
+  let sum = 0;
+  for (const char of name) sum = (sum * 31 + char.charCodeAt(0)) >>> 0;
+  // The list is never empty, so the index is always in range.
+  return PROJECT_COLOURS[sum % PROJECT_COLOURS.length] as string;
+}
