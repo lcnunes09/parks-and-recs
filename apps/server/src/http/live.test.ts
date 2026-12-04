@@ -5,7 +5,7 @@ import type { OfficeMessage } from "../bus/office-messages.ts";
 import { SqliteEventLog } from "../event-log/sqlite-event-log.ts";
 import { OfficeProjection } from "../projection/office-projection.ts";
 import { recordActivity } from "../record-activity.ts";
-import { teamFrom } from "@parks-and-recs/core";
+import { seatTeam, teamFrom } from "@parks-and-recs/core";
 import { makeEvent, manualClock, testRoster } from "../test-support/events.ts";
 import { buildOfficeApp, type OfficeApp } from "./office-app.ts";
 
@@ -27,7 +27,7 @@ async function setup() {
     projection,
     bus,
     writeLog: () => undefined,
-    team: teamFrom(testRoster.agents()),
+    team: seatTeam(teamFrom(testRoster.agents()), new Map()).team,
     liveAuthTimeoutMs: 50,
   });
   apps.push(app);
@@ -79,7 +79,7 @@ const post = (app: OfficeApp, port: number, body: object) =>
   });
 
 describe("GET /live", () => {
-  it("sends the whole picture, with the team in roster order, as soon as a window proves it has the key", async () => {
+  it("sends the whole picture, with the team in roster order and each agent's desk, as soon as a window proves it has the key", async () => {
     const { port } = await setup();
     const { socket, received } = await openWindow(port);
 
@@ -94,8 +94,8 @@ describe("GET /live", () => {
             { agentId: "reviewer", state: "idle" },
           ],
           team: [
-            { agentId: "builder", title: "Builder", kind: "claude-code-subagent", desk: [] },
-            { agentId: "reviewer", title: "Reviewer", kind: "claude-code-subagent", desk: [] },
+            { agentId: "builder", title: "Builder", kind: "claude-code-subagent", desk: [], seat: 4 },
+            { agentId: "reviewer", title: "Reviewer", kind: "claude-code-subagent", desk: [], seat: 5 },
           ],
         },
       ]);

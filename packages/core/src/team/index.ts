@@ -7,4 +7,5 @@ export {
   teamFrom,
   type TeamMember,
 } from "./roster.ts";
+export { assignSeats, FIRST_HIRE_SEAT, seatTeam, type SeatedMember } from "./seats.ts";
 export { formatOfficeEnv, parseOfficeToken } from "./office-env.ts";
