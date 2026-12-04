@@ -85,6 +85,16 @@ npm run office:connect-claude
 
 Your Claude Code sessions in Ubuntu now show up in the office. To undo it: `npm run office:disconnect-claude`.
 
+## Updating later
+
+In Ubuntu, in the Parks & Recs folder:
+
+```bash
+git pull && npm ci && npm run office:update
+```
+
+`git pull` brings new commands into your copy; `office:update` installs the new office itself.
+
 ## Opening the office from Windows
 
 In Ubuntu, run `npm run office:open` in the Parks & Recs folder. Copy the link it prints and open it in your
