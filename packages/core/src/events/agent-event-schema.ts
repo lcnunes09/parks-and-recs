@@ -1,0 +1,59 @@
+import { z } from "zod";
+import { EVENT_SOURCES, EVENT_TYPES } from "./event-types.ts";
+import { looksLikeSecret } from "./secret-detector.ts";
+
+/**
+ * Every rule carries a fixed message. Messages describe the rule, never the input,
+ * so a rejection is always safe to log or show (spec: "Validation errors are safe to display").
+ */
+export const RULES = {
+  id: "must be 1-128 characters of letters, digits, dot, dash, underscore or colon",
+  required: "is required",
+  type: "must be one of the supported event types",
+  source: "must be one of the supported sources",
+  occurredAt: "must be a date and time with a time zone, such as 2026-12-04T10:00:00-07:00",
+  labelLength: "must be at most 80 characters",
+  labelPlainText: "must be a single line of plain text",
+  labelSecret: "looks like a secret and was not accepted",
+  object: "the event must be a JSON object",
+} as const;
+
+const MAX_ID_LENGTH = 128;
+const MAX_LABEL_LENGTH = 80;
+const ID_PATTERN = /^[A-Za-z0-9._:-]+$/;
+// Control characters (including line breaks) are not allowed in a one-line label.
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
+
+const id = z
+  .string({ error: RULES.id })
+  .min(1, { error: RULES.id })
+  .max(MAX_ID_LENGTH, { error: RULES.id })
+  .regex(ID_PATTERN, { error: RULES.id });
+
+const label = z
+  .string({ error: RULES.labelPlainText })
+  .max(MAX_LABEL_LENGTH, { error: RULES.labelLength })
+  .refine((text) => !CONTROL_CHARACTERS.test(text), { error: RULES.labelPlainText })
+  .refine((text) => !looksLikeSecret(text), { error: RULES.labelSecret });
+
+/**
+ * The allow-list of fields. `z.object` strips any key not named here, so new or
+ * sensitive fields (prompt, file contents, ...) can never pass through by accident.
+ */
+export const agentEventSchema = z.object(
+  {
+    eventId: id,
+    agentId: id,
+    sessionId: id,
+    project: id,
+    type: z.enum(EVENT_TYPES, { error: RULES.type }),
+    occurredAt: z.iso.datetime({ offset: true, error: RULES.occurredAt }),
+    source: z.enum(EVENT_SOURCES, { error: RULES.source }),
+    tool: id.optional(),
+    label: label.optional(),
+  },
+  { error: RULES.object },
+);
+
+export type AgentEvent = z.infer<typeof agentEventSchema>;

@@ -1,0 +1,17 @@
+{
+  "name": "@parks-and-recs/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure, I/O-free event and state logic shared by the server and the 3D office",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

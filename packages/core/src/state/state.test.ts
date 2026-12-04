@@ -1,0 +1,245 @@
+import { describe, expect, it } from "vitest";
+import type { AgentEvent, EventType } from "../events/index.ts";
+import {
+  applyEvent,
+  deriveAgentStates,
+  emptyEngineState,
+  type Clock,
+  type Roster,
+  type WorkState,
+} from "./index.ts";
+
+// ---------- test helpers (fakes for the injected Clock and Roster) ----------
+
+const T0 = Date.parse("2026-12-04T10:00:00-07:00");
+const SECOND = 1_000;
+const MINUTE = 60 * SECOND;
+
+const fixedClock = (ms: number): Clock => ({ now: () => new Date(ms) });
+
+const roster: Roster = {
+  agents: () => [
+    { id: "builder", scheduled: false },
+    { id: "reviewer", scheduled: false },
+    { id: "inbox-manager", scheduled: true },
+  ],
+};
+
+let counter = 0;
+function event(type: EventType, overrides: Partial<AgentEvent> & { at?: number } = {}): AgentEvent {
+  const { at = T0, ...rest } = overrides;
+  counter += 1;
+  return {
+    eventId: `evt-${counter}`,
+    agentId: "builder",
+    sessionId: "s1",
+    project: "parks-and-recs",
+    type,
+    occurredAt: new Date(at).toISOString(),
+    source: "claude_code_hook",
+    ...rest,
+  };
+}
+
+function stateOf(agentId: string, events: AgentEvent[], now = T0) {
+  const found = deriveAgentStates(events, fixedClock(now), roster).find((a) => a.agentId === agentId);
+  if (!found) throw new Error(`no state for ${agentId}`);
+  return found;
+}
+
+// ---------- work states and starting state ----------
+
+describe("starting state", () => {
+  it("is idle for a roster agent with no events", () => {
+    expect(stateOf("builder", [])).toEqual({ agentId: "builder", state: "idle" });
+  });
+
+  it("is clocked_out for a scheduled agent with no events", () => {
+    expect(stateOf("inbox-manager", [])).toEqual({ agentId: "inbox-manager", state: "clocked_out" });
+  });
+
+  it("returns one entry per roster agent, in roster order", () => {
+    expect(deriveAgentStates([], fixedClock(T0), roster).map((a) => a.agentId)).toEqual([
+      "builder",
+      "reviewer",
+      "inbox-manager",
+    ]);
+  });
+});
+
+// ---------- event-driven transitions (table-driven) ----------
+
+describe("event-driven transitions", () => {
+  const table: [EventType, WorkState][] = [
+    ["session_started", "idle"],
+    ["prompt_received", "thinking"],
+    ["tool_started", "calling_tool"],
+    ["tool_finished", "thinking"],
+    ["needs_attention", "blocked"],
+    ["approval_requested", "blocked"],
+    ["subagent_started", "handoff"],
+    ["subagent_finished", "thinking"],
+    ["session_finished", "done"],
+    ["scheduled_run_started", "thinking"],
+    ["scheduled_run_finished", "clocked_out"],
+  ];
+
+  it.each(table)("%s moves the session to %s", (type, expected) => {
+    expect(stateOf("builder", [event(type, { tool: "Bash" })]).state).toBe(expected);
+  });
+
+  it("covers every event type exactly once", async () => {
+    const { EVENT_TYPES } = await import("../events/index.ts");
+    expect(table.map(([type]) => type).sort()).toEqual([...EVENT_TYPES].sort());
+  });
+
+  it("shows the tool name while calling a tool", () => {
+    const events = [event("prompt_received"), event("tool_started", { tool: "Bash", at: T0 + SECOND })];
+    expect(stateOf("builder", events, T0 + SECOND)).toEqual({
+      agentId: "builder",
+      state: "calling_tool",
+      project: "parks-and-recs",
+      tool: "Bash",
+    });
+  });
+
+  it("does not carry the tool name into other states", () => {
+    const events = [event("tool_started", { tool: "Bash" }), event("tool_finished", { tool: "Bash", at: T0 + SECOND })];
+    expect(stateOf("builder", events, T0 + SECOND)).toEqual({
+      agentId: "builder",
+      state: "thinking",
+      project: "parks-and-recs",
+    });
+  });
+
+  it("blocks while waiting for permission, then resumes on tool_started", () => {
+    const blocked = [event("prompt_received"), event("approval_requested", { at: T0 + SECOND })];
+    expect(stateOf("builder", blocked, T0 + SECOND).state).toBe("blocked");
+    const resumed = [...blocked, event("tool_started", { tool: "Edit", at: T0 + 2 * SECOND })];
+    expect(stateOf("builder", resumed, T0 + 2 * SECOND).state).toBe("calling_tool");
+  });
+});
+
+// ---------- scheduled shifts ----------
+
+describe("scheduled shifts", () => {
+  const shift = (type: EventType, at: number) =>
+    event(type, { agentId: "inbox-manager", sessionId: "promo-sweep", source: "scheduled_task", at });
+
+  it("a run start moves the scheduled agent to thinking", () => {
+    expect(stateOf("inbox-manager", [shift("scheduled_run_started", T0)]).state).toBe("thinking");
+  });
+
+  it("a run finish clocks the scheduled agent out", () => {
+    const events = [shift("scheduled_run_started", T0), shift("scheduled_run_finished", T0 + MINUTE)];
+    expect(stateOf("inbox-manager", events, T0 + MINUTE).state).toBe("clocked_out");
+  });
+});
+
+// ---------- quiet periods (fake clock, no waiting) ----------
+
+describe("quiet periods", () => {
+  it("thinking goes idle after 5 minutes without events", () => {
+    const events = [event("prompt_received")];
+    expect(stateOf("builder", events, T0 + 5 * MINUTE - 1).state).toBe("thinking");
+    expect(stateOf("builder", events, T0 + 5 * MINUTE).state).toBe("idle");
+  });
+
+  it("handoff goes idle after 5 minutes without events", () => {
+    expect(stateOf("builder", [event("subagent_started")], T0 + 5 * MINUTE).state).toBe("idle");
+  });
+
+  it("calling_tool is still visible at 20 minutes and goes idle at 30", () => {
+    const events = [event("tool_started", { tool: "Bash" })];
+    expect(stateOf("builder", events, T0 + 20 * MINUTE).state).toBe("calling_tool");
+    expect(stateOf("builder", events, T0 + 30 * MINUTE).state).toBe("idle");
+  });
+
+  it("done goes idle after 60 seconds", () => {
+    const events = [event("session_finished")];
+    expect(stateOf("builder", events, T0 + 59 * SECOND).state).toBe("done");
+    expect(stateOf("builder", events, T0 + 60 * SECOND).state).toBe("idle");
+  });
+
+  it("blocked never changes because of time alone", () => {
+    expect(stateOf("builder", [event("approval_requested")], T0 + 2 * 60 * MINUTE).state).toBe("blocked");
+  });
+});
+
+// ---------- one displayed state per agent ----------
+
+describe("one displayed state per agent", () => {
+  it("blocked in one project wins over calling_tool in another, with that project", () => {
+    const events = [
+      event("tool_started", { sessionId: "s-mobile", project: "mobile-app", tool: "Bash" }),
+      event("approval_requested", { sessionId: "s-parks", project: "parks-and-recs" }),
+    ];
+    expect(stateOf("builder", events)).toEqual({
+      agentId: "builder",
+      state: "blocked",
+      project: "parks-and-recs",
+    });
+  });
+
+  it("follows the priority order blocked > calling_tool > thinking > handoff > done > idle > clocked_out", () => {
+    const order: [EventType, WorkState][] = [
+      ["scheduled_run_finished", "clocked_out"],
+      ["session_started", "idle"],
+      ["session_finished", "done"],
+      ["subagent_started", "handoff"],
+      ["prompt_received", "thinking"],
+      ["tool_started", "calling_tool"],
+      ["needs_attention", "blocked"],
+    ];
+    const events: AgentEvent[] = [];
+    for (const [i, [type, expected]] of order.entries()) {
+      events.push(event(type, { sessionId: `s${i}`, tool: "Bash" }));
+      expect(stateOf("builder", events).state).toBe(expected);
+    }
+  });
+
+  it("keeps other agents independent", () => {
+    const events = [event("approval_requested"), event("prompt_received", { agentId: "reviewer", sessionId: "r1" })];
+    expect(stateOf("reviewer", events).state).toBe("thinking");
+  });
+
+  it("ignores events for agents that are not on the roster", () => {
+    const states = deriveAgentStates([event("prompt_received", { agentId: "stranger" })], fixedClock(T0), roster);
+    expect(states.map((s) => s.agentId)).not.toContain("stranger");
+  });
+});
+
+// ---------- duplicates and late events ----------
+
+describe("duplicate and late events", () => {
+  it("ignores a second copy of the same event id", () => {
+    const first = event("prompt_received");
+    const once = applyEvent(emptyEngineState(), first);
+    const twice = applyEvent(once, { ...first, type: "approval_requested" });
+    expect(twice).toBe(once);
+  });
+
+  it("does not rewind a done session when an older tool_started arrives", () => {
+    const events = [
+      event("session_finished", { at: T0 + MINUTE }),
+      event("tool_started", { tool: "Bash", at: T0 }),
+    ];
+    expect(stateOf("builder", events, T0 + MINUTE).state).toBe("done");
+  });
+
+  it("applies events with the same time in arrival order", () => {
+    const events = [event("prompt_received"), event("tool_started", { tool: "Read" })];
+    expect(stateOf("builder", events).state).toBe("calling_tool");
+  });
+});
+
+// ---------- purity ----------
+
+describe("purity", () => {
+  it("applyEvent does not modify the state it was given", () => {
+    const before = emptyEngineState();
+    applyEvent(before, event("prompt_received"));
+    expect(before.sessions.size).toBe(0);
+    expect(before.seenEventIds.size).toBe(0);
+  });
+});

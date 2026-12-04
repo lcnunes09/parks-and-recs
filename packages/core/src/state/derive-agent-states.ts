@@ -1,0 +1,67 @@
+import type { AgentEvent } from "../events/index.ts";
+import { applyEvent, emptyEngineState, type SessionState } from "./engine.ts";
+import type { Clock, Roster, RosterAgent } from "./ports.ts";
+import { QUIET_PERIODS_MS, WORK_STATE_PRIORITY, type WorkState } from "./work-states.ts";
+
+/** What the office shows for one agent. */
+export interface AgentDisplayState {
+  readonly agentId: string;
+  readonly state: WorkState;
+  /** The project of the session that decided the state. Absent when the agent has no sessions. */
+  readonly project?: string;
+  /** Only set while calling_tool. */
+  readonly tool?: string;
+}
+
+/** Falls back to idle when a session has been quiet for longer than its state allows. */
+export function withQuietPeriod(session: SessionState, nowMs: number): SessionState {
+  const limit = QUIET_PERIODS_MS[session.state];
+  if (limit === undefined || nowMs - session.lastEventAt < limit) return session;
+  const { tool: _tool, ...rest } = session;
+  return { ...rest, state: "idle" };
+}
+
+const rank = (state: WorkState): number => WORK_STATE_PRIORITY.indexOf(state);
+
+/** Highest priority first; ties go to the most recent session, then the session id (deterministic). */
+function comparePriority(a: SessionState, b: SessionState): number {
+  return (
+    rank(a.state) - rank(b.state) ||
+    b.lastEventAt - a.lastEventAt ||
+    a.sessionId.localeCompare(b.sessionId)
+  );
+}
+
+function displayFor(agent: RosterAgent, sessions: readonly SessionState[]): AgentDisplayState {
+  const [winner] = [...sessions].sort(comparePriority);
+  if (!winner) return { agentId: agent.id, state: agent.scheduled ? "clocked_out" : "idle" };
+  return {
+    agentId: agent.id,
+    state: winner.state,
+    project: winner.project,
+    ...(winner.tool !== undefined ? { tool: winner.tool } : {}),
+  };
+}
+
+/**
+ * Replays events in arrival order, applies quiet periods at `clock.now()`, and returns one
+ * displayed state per roster agent, in roster order. Same events + same clock = same result.
+ */
+export function deriveAgentStates(
+  events: Iterable<AgentEvent>,
+  clock: Clock,
+  roster: Roster,
+): AgentDisplayState[] {
+  let engine = emptyEngineState();
+  for (const event of events) engine = applyEvent(engine, event);
+
+  const nowMs = clock.now().getTime();
+  const sessionsByAgent = new Map<string, SessionState[]>();
+  for (const session of engine.sessions.values()) {
+    const list = sessionsByAgent.get(session.agentId) ?? [];
+    list.push(withQuietPeriod(session, nowMs));
+    sessionsByAgent.set(session.agentId, list);
+  }
+
+  return roster.agents().map((agent) => displayFor(agent, sessionsByAgent.get(agent.id) ?? []));
+}
