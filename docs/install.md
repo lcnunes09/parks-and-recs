@@ -53,9 +53,23 @@ Claude Code. The hooks give up after half a second, print nothing, and never ans
 Your main sessions show as the **generalist**. Work by a helper on the team roster (such as the Reviewer)
 shows on that helper.
 
+## Open the office
+
+```bash
+npm run office:open
+```
+
+It prints a private link like `http://localhost:4317/#key=…`. Open it in your browser once. The page keeps
+the key in that browser and removes it from the address bar, so next time the plain address
+`http://localhost:4317` is enough. The link holds your office's key: do not share it or paste it in chat.
+If a browser ever shows "This window needs your office's private link", run the command again.
+
+The page loads nothing from the internet and talks only to the office on your computer.
+
 ## Run it by hand (for development)
 
 ```bash
+npm run build          # builds the office page into apps/web/dist (releases already include it)
 npm run office:start
 ```
 

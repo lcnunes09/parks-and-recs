@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { freePort } from "./test-support/net.ts";
 import { loadConfig } from "./config.ts";
-import { startOffice, type RunningOffice } from "./office.ts";
+import { startOffice, WEB_ROOT, type RunningOffice } from "./office.ts";
 import { SqliteSeatBook } from "./seats/sqlite-seat-book.ts";
 import { manualClock, testRoster } from "./test-support/events.ts";
 
@@ -59,5 +59,9 @@ describe("startOffice", () => {
       ]),
     );
     book.close();
+  });
+
+  it("serves the office page from the web app's build folder", () => {
+    expect(WEB_ROOT.replaceAll("\\", "/")).toMatch(/apps\/web\/dist$/);
   });
 });

@@ -1,4 +1,7 @@
 import { parseAgentEvent, type AgentEvent, type SeatedMember } from "@parks-and-recs/core";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import fastifyStatic from "@fastify/static";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { EventBus } from "../bus/event-bus.ts";
@@ -30,7 +33,20 @@ export interface OfficeAppDeps {
   readonly team: readonly SeatedMember[];
   /** How long a new window has to send the key. Tests shorten it. */
   readonly liveAuthTimeoutMs?: number;
+  /** The built office page (`apps/web/dist`). Left out, the office serves no page. */
+  readonly webRoot?: string;
 }
+
+/**
+ * The page may load only its own files and talk only to this office: no internet, no inline scripts,
+ * and no other site may frame it. Sent on every response; harmless on the JSON ones.
+ */
+export const PAGE_HEADERS = {
+  "content-security-policy":
+    "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+} as const;
 
 const LIVE_AUTH_TIMEOUT_MS = 2_000;
 /** The only message a window sends is the key, so 1 KB is plenty. */
@@ -57,6 +73,12 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
     }
     return undefined;
   });
+
+  app.addHook("onSend", async (_request, reply) => {
+    void reply.headers(PAGE_HEADERS);
+  });
+
+  servePage(app, deps.webRoot);
 
   app.get("/health", async (_request, reply) =>
     deps.eventLog.isReadable()
@@ -101,4 +123,20 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
   });
 
   return app;
+}
+
+/** Serves the built page: GET and HEAD only (the plugin adds no others), files under `webRoot` only, no listings. */
+function servePage(app: OfficeApp, webRoot: string | undefined): void {
+  if (webRoot === undefined) return;
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed folder inside the installed version
+  if (!existsSync(join(webRoot, "index.html"))) {
+    app.get("/", async (_request, reply) =>
+      reply
+        .code(503)
+        .type("text/plain")
+        .send("The office page has not been built. In the Parks & Recs folder, run: npm run build"),
+    );
+    return;
+  }
+  void app.register(fastifyStatic, { root: webRoot, prefix: "/", index: "index.html", list: false });
 }

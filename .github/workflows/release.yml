@@ -34,7 +34,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - name: Package the tagged source and write its checksum
+      - name: Package the tagged source plus the built office page, and write its checksum
         env:
           TAG: ${{ github.event.release.tag_name }}
         run: |
@@ -43,7 +43,13 @@ jobs:
             exit 1
           fi
           name="parks-and-recs-${TAG}"
-          git archive --format=tar.gz --prefix="${name}/" -o "${name}.tgz" "$TAG"
+          # The source from git, plus the office page built above (apps/web/dist is not in git), so
+          # `office:update` needs no build tools on the owner's computer.
+          test -f apps/web/dist/index.html
+          git archive --format=tar --prefix="${name}/" -o "${name}.tar" "$TAG"
+          tar --append -f "${name}.tar" --transform "s,^,${name}/," apps/web/dist
+          tar -tf "${name}.tar" | grep -c "^${name}/apps/web/dist/"
+          gzip -n -c "${name}.tar" > "${name}.tgz"
           sha256sum "${name}.tgz" > "${name}.tgz.sha256"
           cat "${name}.tgz.sha256"
       - name: Attach to the release

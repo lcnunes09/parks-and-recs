@@ -13,22 +13,27 @@ export function TeamList({ rows, now, onSelect }: TeamListProps) {
   return (
     <nav aria-label="Team">
       <ul className="team-list">
-        {byUrgency(rows).map((row) => (
-          <li key={row.agentId}>
-            <button
-              type="button"
-              onClick={() => {
-                onSelect(row.agentId);
-              }}
-            >
-              <StatusDot agent={row} />
-              <span className="name">{row.title}</span>
-              <span className="status">{STATUS[row.state].word}</span>
-              <span className="doing">{doingNow(row)}</span>
-              <span className="since">{sinceWords(row.since, now)}</span>
-            </button>
-          </li>
-        ))}
+        {byUrgency(rows).map((row) => {
+          const word = STATUS[row.state].word;
+          const doing = doingNow(row);
+          return (
+            <li key={row.agentId}>
+              <button
+                type="button"
+                onClick={() => {
+                  onSelect(row.agentId);
+                }}
+              >
+                <StatusDot agent={row} />
+                <span className="name">{row.title}</span>
+                <span className="status">{word}</span>
+                {/* "Free · Free" says nothing twice: doing-now only shows when it adds something. */}
+                <span className="doing">{doing !== word ? doing : ""}</span>
+                <span className="since">{sinceWords(row.since, now)}</span>
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </nav>
   );

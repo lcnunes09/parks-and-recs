@@ -87,8 +87,9 @@ Your Claude Code sessions in Ubuntu now show up in the office. To undo it: `npm 
 
 ## Opening the office from Windows
 
-When the 3D office arrives, you will open it in your Windows browser at `http://localhost:4317`.
-Windows passes `localhost` through to WSL. If it ever does not, add this to `C:\Users\<you>\.wslconfig`
+In Ubuntu, run `npm run office:open` in the Parks & Recs folder. Copy the link it prints and open it in your
+Windows browser (Edge, Chrome or Firefox). After the first time, `http://localhost:4317` is enough in that
+browser. The link holds your office's key, so do not share it. Windows passes `localhost` through to WSL. If it ever does not, add this to `C:\Users\<you>\.wslconfig`
 and run `wsl --shutdown`:
 
 ```ini
