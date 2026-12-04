@@ -1,11 +1,4 @@
-import {
-  CEO_LOOK,
-  lookFor,
-  PORTRAIT_SIZE,
-  portraitShapes,
-  type FullLook,
-  type Shape,
-} from "../office-model/index.ts";
+import { lookFor, PORTRAIT_SIZE, portraitShapes, type FullLook, type Shape } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 
 /** One shape from the portrait model as SVG. Colours go in attributes, so the page's CSP needs no inline styles. */
@@ -53,9 +46,9 @@ export function Avatar({ row }: { readonly row: Pick<AgentRow, "member"> }) {
   return <Portrait look={lookFor(row.member)} className="avatar" />;
 }
 
-/** You, the CEO, with a gold ring. */
-export function CeoAvatar() {
-  return <Portrait look={CEO_LOOK} className="avatar ceo" />;
+/** You, the CEO, in the look you chose, with a gold ring. */
+export function CeoAvatar({ look }: { readonly look: FullLook }) {
+  return <Portrait look={look} className="avatar ceo" />;
 }
 
 /** A project's name on its own soft colour, the same everywhere in the window. */

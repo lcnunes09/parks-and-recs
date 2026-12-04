@@ -15,8 +15,8 @@
 
 ## 2. Your look
 
-- [ ] 2.1 Test then build the CEO look store: save and read in browser storage, every field checked, blocked storage falls back to the default (verify: "Remembered", plus tests for bad and blocked storage)
-- [ ] 2.2 Test then add "Your look" to the CEO card and use the chosen look in the room and the avatar (verify: "Change your hair")
+- [x] 2.1 Test then build the CEO look store: save and read in browser storage, every field checked, blocked storage falls back to the default (verify: "Remembered", plus tests for bad and blocked storage)
+- [x] 2.2 Test then add "Your look" to the CEO card and use the chosen look in the room and the avatar (verify: "Change your hair")
 
 ## 3. Drawing life
 

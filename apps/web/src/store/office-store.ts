@@ -1,7 +1,7 @@
 import type { SeatedMember } from "@parks-and-recs/core";
 import { createStore } from "zustand/vanilla";
 import type { ConnectionEvent, ConnectionStatus } from "../live/office-connection.ts";
-import type { AgentView } from "../office-model/index.ts";
+import { CEO_LOOK, type AgentView, type FullLook } from "../office-model/index.ts";
 
 export interface OfficeState {
   readonly status: ConnectionStatus;
@@ -13,6 +13,10 @@ export interface OfficeState {
   readonly selected: string | undefined;
   /** The system asks for less motion: characters change pose without moving animations. */
   readonly reducedMotion: boolean;
+  /** Your own look, as you chose it in "Your look" (long dark hair until you do). */
+  readonly ceoLook: FullLook;
+  /** Whether your own card (with "Your look") is open. Only one card shows at a time. */
+  readonly youOpen: boolean;
 }
 
 export interface OfficeActions {
@@ -21,6 +25,15 @@ export interface OfficeActions {
   /** Arrow-function properties (not methods), so passing `select` around keeps working. */
   readonly select: (agentId: string | undefined) => void;
   readonly setReducedMotion: (reduced: boolean) => void;
+  /** Changes your look and saves it in this browser. */
+  readonly setCeoLook: (look: FullLook) => void;
+  readonly openYou: (open: boolean) => void;
+}
+
+/** What the store gets from the composition root: your saved look, and how to save a new one. */
+export interface OfficeStoreDeps {
+  readonly ceoLook?: FullLook;
+  readonly saveCeoLook?: (look: FullLook) => void;
 }
 
 export type OfficeStore = ReturnType<typeof createOfficeStore>;
@@ -35,13 +48,15 @@ export interface AgentRow extends AgentView {
  * The window's single source of truth. A factory (not a global) so every test gets a fresh store.
  * Zustand lets the DOM panels and the 3D scene each subscribe to just the part they draw.
  */
-export function createOfficeStore() {
+export function createOfficeStore({ ceoLook = CEO_LOOK, saveCeoLook }: OfficeStoreDeps = {}) {
   return createStore<OfficeState & OfficeActions>()((set) => ({
     status: "connecting",
     team: [],
     agents: new Map(),
     selected: undefined,
     reducedMotion: false,
+    ceoLook,
+    youOpen: false,
     apply: (event) => {
       switch (event.type) {
         case "status":
@@ -56,7 +71,14 @@ export function createOfficeStore() {
       }
     },
     select: (agentId) => {
-      set({ selected: agentId });
+      set(agentId === undefined ? { selected: undefined } : { selected: agentId, youOpen: false });
+    },
+    openYou: (open) => {
+      set(open ? { youOpen: true, selected: undefined } : { youOpen: false });
+    },
+    setCeoLook: (look) => {
+      set({ ceoLook: look });
+      saveCeoLook?.(look);
     },
     setReducedMotion: (reduced) => {
       set({ reducedMotion: reduced });

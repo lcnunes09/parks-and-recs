@@ -1,6 +1,6 @@
 import { ACCESSORIES, HAIR_STYLES } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
-import { defaultLook, lookFor } from "./looks.ts";
+import { CEO_LOOK, defaultLook, LOOK_CHOICES, lookFor } from "./looks.ts";
 
 describe("defaultLook", () => {
   it("picks the same look from the same name every time", () => {
@@ -45,5 +45,30 @@ describe("lookFor", () => {
     });
 
     expect(look).toEqual({ ...defaultLook("builder"), hair: "#123456" });
+  });
+});
+
+describe("LOOK_CHOICES", () => {
+  it("offers you the same hair styles and accessories as the agents, each with a label", () => {
+    expect(LOOK_CHOICES.style.map((c) => c.value)).toEqual(["short", "long", "bun", "pony", "afro"]);
+    expect(LOOK_CHOICES.accessory.map((c) => c.value)).toEqual(["none", "glasses", "headphones", "beanie"]);
+    for (const list of Object.values(LOOK_CHOICES)) {
+      for (const choice of list) expect(choice.label).toMatch(/^[A-Z]/);
+    }
+  });
+
+  it("includes every part of your default look, so the default can be shown as chosen", () => {
+    expect(LOOK_CHOICES.skin.map((c) => c.value)).toContain(CEO_LOOK.skin);
+    expect(LOOK_CHOICES.hair.map((c) => c.value)).toContain(CEO_LOOK.hair);
+    expect(LOOK_CHOICES.shirt.map((c) => c.value)).toContain(CEO_LOOK.shirt);
+  });
+
+  it("includes every colour an agent can get by default", () => {
+    for (const id of ["a", "builder", "reviewer", "qa", "spec-writer", "x1", "x2", "x3"]) {
+      const look = defaultLook(id);
+      expect(LOOK_CHOICES.skin.map((c) => c.value)).toContain(look.skin);
+      expect(LOOK_CHOICES.hair.map((c) => c.value)).toContain(look.hair);
+      expect(LOOK_CHOICES.shirt.map((c) => c.value)).toContain(look.shirt);
+    }
   });
 });

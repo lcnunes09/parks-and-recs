@@ -1,4 +1,4 @@
-import { byUrgency, doingNow, sinceWords, STATUS } from "../office-model/index.ts";
+import { byUrgency, doingNow, sinceWords, STATUS, type FullLook } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, CeoAvatar } from "./Avatar.tsx";
 import { StatusDot } from "./StatusDot.tsx";
@@ -7,17 +7,23 @@ export interface TeamListProps {
   readonly rows: readonly AgentRow[];
   readonly now: number;
   readonly onSelect: (agentId: string) => void;
+  /** Your look, for your own avatar at the top. */
+  readonly ceoLook: FullLook;
+  /** Opens your own card ("Your look"). */
+  readonly onOpenYou: () => void;
 }
 
 /** You (the CEO) first, then every agent with avatar, dot, status and doing-now words, most urgent first. Each row opens the agent's card. */
-export function TeamList({ rows, now, onSelect }: TeamListProps) {
+export function TeamList({ rows, now, onSelect, ceoLook, onOpenYou }: TeamListProps) {
   return (
     <nav aria-label="Team">
       <ul className="team-list">
-        <li className="ceo-row">
-          <CeoAvatar />
-          <span className="name">You</span>
-          <span className="role">CEO</span>
+        <li>
+          <button type="button" className="ceo-row" onClick={onOpenYou}>
+            <CeoAvatar look={ceoLook} />
+            <span className="name">You</span>
+            <span className="role">CEO</span>
+          </button>
         </li>
         {byUrgency(rows).map((row) => {
           const word = STATUS[row.state].word;

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { lookFor } from "../office-model/index.ts";
+import { CEO_LOOK, lookFor } from "../office-model/index.ts";
 import { row } from "../test-support/rows.ts";
 import { KeyHelp } from "./KeyHelp.tsx";
 import { NeedsYouTray } from "./NeedsYouTray.tsx";
@@ -34,10 +34,19 @@ describe("TeamList", () => {
   ];
 
   it("lists the agent waiting for you above the one using a tool, with status and doing-now words", () => {
-    render(<TeamList rows={rows} now={NOW} onSelect={() => undefined} />);
+    render(
+      <TeamList
+        rows={rows}
+        now={NOW}
+        onSelect={() => undefined}
+        ceoLook={CEO_LOOK}
+        onOpenYou={() => undefined}
+      />,
+    );
 
     const items = within(screen.getByRole("navigation", { name: "Team" })).getAllByRole("button");
     expect(items.map((item) => item.textContent)).toEqual([
+      "YouCEO",
       "ReviewerWaiting for youNeeds your OK",
       "BuilderWorkingRunning a commandfor 3 min",
     ]);
@@ -45,14 +54,28 @@ describe("TeamList", () => {
 
   it("does not repeat the status word as doing-now words", () => {
     render(
-      <TeamList rows={[row("qa", "QA tester", { state: "idle" })]} now={NOW} onSelect={() => undefined} />,
+      <TeamList
+        rows={[row("qa", "QA tester", { state: "idle" })]}
+        now={NOW}
+        onSelect={() => undefined}
+        ceoLook={CEO_LOOK}
+        onOpenYou={() => undefined}
+      />,
     );
 
-    expect(screen.getByRole("button").textContent).toBe("QA testerFree");
+    expect(screen.getByRole("button", { name: /QA tester/ }).textContent).toBe("QA testerFree");
   });
 
   it("starts with you, the CEO, then shows every agent's face, drawn from their look", () => {
-    render(<TeamList rows={rows} now={NOW} onSelect={() => undefined} />);
+    render(
+      <TeamList
+        rows={rows}
+        now={NOW}
+        onSelect={() => undefined}
+        ceoLook={CEO_LOOK}
+        onOpenYou={() => undefined}
+      />,
+    );
 
     const items = within(screen.getByRole("navigation", { name: "Team" })).getAllByRole("listitem");
     expect(items[0]?.textContent).toBe("YouCEO");
@@ -65,9 +88,26 @@ describe("TeamList", () => {
     expect(fills).toContain(lookFor(row("reviewer", "Reviewer", { state: "blocked" }).member).skin);
   });
 
+  it("opens your own card from your row, which shows the look you chose", () => {
+    const onOpenYou = vi.fn();
+    const redBun = { ...CEO_LOOK, style: "bun", hair: "#b4472d" } as const;
+    render(
+      <TeamList rows={rows} now={NOW} onSelect={() => undefined} ceoLook={redBun} onOpenYou={onOpenYou} />,
+    );
+
+    const you = screen.getByRole("button", { name: /You/ });
+    fireEvent.click(you);
+
+    expect(onOpenYou).toHaveBeenCalled();
+    const fills = [...you.querySelectorAll("[fill]")].map((e) => e.getAttribute("fill"));
+    expect(fills).toContain("#b4472d");
+  });
+
   it("opens the agent's card when a row is clicked", () => {
     const onSelect = vi.fn();
-    render(<TeamList rows={rows} now={NOW} onSelect={onSelect} />);
+    render(
+      <TeamList rows={rows} now={NOW} onSelect={onSelect} ceoLook={CEO_LOOK} onOpenYou={() => undefined} />,
+    );
 
     fireEvent.click(screen.getByRole("button", { name: /Builder/ }));
 

@@ -9,6 +9,7 @@ import "@fontsource/outfit/latin-600.css";
 import "./styles.css";
 import { canDraw3D, isNarrow, watchReducedMotion } from "./device/capabilities.ts";
 import { KeyStore } from "./key/key-store.ts";
+import { CeoLookStore } from "./look/ceo-look-store.ts";
 import { browserSocket, liveUrl } from "./live/browser-socket.ts";
 import { OfficeConnection } from "./live/office-connection.ts";
 import { createOfficeStore } from "./store/office-store.ts";
@@ -33,7 +34,13 @@ const keys = new KeyStore({
   },
   storage: browserStorage(),
 });
-const store = createOfficeStore();
+const looks = new CeoLookStore({ storage: browserStorage() });
+const store = createOfficeStore({
+  ceoLook: looks.read(),
+  saveCeoLook: (look) => {
+    looks.save(look);
+  },
+});
 // Loaded only when the browser can draw 3D, so the panels appear first and three.js loads after.
 const Room = lazy(() => import("./scene/OfficeScene.tsx"));
 new OfficeConnection({

@@ -1,6 +1,14 @@
 // The office model: everything the window shows, in plain TypeScript with no React or 3D, so it is all unit-tested.
 export { doingNow } from "./doing-now.ts";
-export { CEO_LOOK, defaultLook, lookFor, type FullLook } from "./looks.ts";
+export {
+  CEO_LOOK,
+  checkedLook,
+  defaultLook,
+  LOOK_CHOICES,
+  lookFor,
+  type Choice,
+  type FullLook,
+} from "./looks.ts";
 export { PORTRAIT_SIZE, portraitShapes, type Shape } from "./portrait.ts";
 export {
   DESKS_PER_WING,

@@ -10,6 +10,8 @@ import { ProjectsTab } from "./panels/ProjectsTab.tsx";
 import { SummaryLine } from "./panels/SummaryLine.tsx";
 import { Tabs } from "./panels/Tabs.tsx";
 import { TeamList } from "./panels/TeamList.tsx";
+import { YouCard } from "./panels/YouCard.tsx";
+import type { FullLook } from "./office-model/index.ts";
 import { rowsOf, type AgentRow, type OfficeStore } from "./store/office-store.ts";
 
 /** What the 3D room needs. Injected, so tests and browsers without 3D never load three.js. */
@@ -17,6 +19,8 @@ export interface RoomProps {
   readonly rows: readonly AgentRow[];
   readonly reducedMotion: boolean;
   readonly onSelect: (agentId: string) => void;
+  /** Your look, so the room draws you as you chose. */
+  readonly ceoLook: FullLook;
 }
 
 const TICK_MS = 15_000;
@@ -59,12 +63,19 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
   const select = useStore(store, (s) => s.select);
   const selected = useStore(store, (s) => s.selected);
   const reducedMotion = useStore(store, (s) => s.reducedMotion);
+  const ceoLook = useStore(store, (s) => s.ceoLook);
+  const setCeoLook = useStore(store, (s) => s.setCeoLook);
+  const youOpen = useStore(store, (s) => s.youOpen);
+  const openYou = useStore(store, (s) => s.openYou);
   const now = useNow(clock);
   const [view, setView] = useState("office");
   const [teamOpen, setTeamOpen] = useState(!narrow);
   const closeCard = useCallback(() => {
     select(undefined);
   }, [select]);
+  const closeYou = useCallback(() => {
+    openYou(false);
+  }, [openYou]);
 
   if (status === "no-key") return <KeyHelp />;
 
@@ -75,7 +86,7 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
     <div className={floating ? "office floating" : "office"} data-view={view}>
       {floating ? (
         <Suspense fallback={<p className="room-loading">Opening the 3D room…</p>}>
-          <Room rows={rows} reducedMotion={reducedMotion} onSelect={select} />
+          <Room rows={rows} reducedMotion={reducedMotion} onSelect={select} ceoLook={ceoLook} />
         </Suspense>
       ) : (
         !has3D && (
@@ -94,7 +105,17 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
             }}
             count={rows.length}
           />
-          {teamOpen && <TeamList rows={rows} now={now} onSelect={select} />}
+          {teamOpen && (
+            <TeamList
+              rows={rows}
+              now={now}
+              onSelect={select}
+              ceoLook={ceoLook}
+              onOpenYou={() => {
+                openYou(true);
+              }}
+            />
+          )}
         </section>
       </section>
       <Tabs
@@ -108,6 +129,7 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
       />
       <OfflineBanner status={status} />
       {card && <AgentCard row={card} now={now} onClose={closeCard} />}
+      {youOpen && <YouCard look={ceoLook} onLook={setCeoLook} onClose={closeYou} />}
     </div>
   );
 }
