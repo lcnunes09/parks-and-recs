@@ -79,8 +79,14 @@ Uses the same settings and the same history as the background service, so stop t
 ## Update to the latest release
 
 ```bash
+git pull        # brings your copy's commands up to date, so new ones such as office:open exist
+npm ci          # installs the libraries those commands need
 npm run office:update
 ```
+
+Why both? `office:update` installs the new office (the part that runs in the background) into
+`~/.parks-and-recs`. The `npm run` commands themselves come from your copy of the project, so that copy
+needs `git pull` too. If npm says "Missing script", your copy is behind: run the first two lines again.
 
 What happens, step by step:
 
