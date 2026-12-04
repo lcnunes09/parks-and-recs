@@ -1,0 +1,13 @@
+[
+  { "eventId": "e01", "agentId": "builder", "sessionId": "s-parks", "project": "parks-and-recs", "type": "session_started", "occurredAt": "2026-12-04T09:00:00-07:00", "source": "claude_code_hook" },
+  { "eventId": "e02", "agentId": "builder", "sessionId": "s-parks", "project": "parks-and-recs", "type": "prompt_received", "occurredAt": "2026-12-04T09:00:05-07:00", "source": "claude_code_hook", "prompt": "fake prompt that must be dropped" },
+  { "eventId": "e03", "agentId": "builder", "sessionId": "s-parks", "project": "parks-and-recs", "type": "tool_started", "occurredAt": "2026-12-04T09:00:20-07:00", "source": "claude_code_hook", "tool": "Bash", "label": "Running tests" },
+  { "eventId": "e03", "agentId": "builder", "sessionId": "s-parks", "project": "parks-and-recs", "type": "tool_started", "occurredAt": "2026-12-04T09:00:20-07:00", "source": "claude_code_hook", "tool": "Bash" },
+  { "eventId": "e04", "agentId": "builder", "sessionId": "s-parks", "project": "parks-and-recs", "type": "tool_finished", "occurredAt": "2026-12-04T09:02:00-07:00", "source": "claude_code_hook", "tool": "Bash" },
+  { "eventId": "e05", "agentId": "reviewer", "sessionId": "r-mobile", "project": "mobile-app", "type": "prompt_received", "occurredAt": "2026-12-04T09:03:00-07:00", "source": "claude_code_hook" },
+  { "eventId": "e06", "agentId": "builder", "sessionId": "s-parks", "project": "parks-and-recs", "type": "approval_requested", "occurredAt": "2026-12-04T09:04:00-07:00", "source": "claude_code_hook", "label": "Wants to push a branch" },
+  { "eventId": "e07", "agentId": "inbox-manager", "sessionId": "promo-sweep", "project": "inbox", "type": "scheduled_run_started", "occurredAt": "2026-12-04T09:05:00-07:00", "source": "scheduled_task" },
+  { "eventId": "e08", "agentId": "inbox-manager", "sessionId": "promo-sweep", "project": "inbox", "type": "scheduled_run_finished", "occurredAt": "2026-12-04T09:06:30-07:00", "source": "scheduled_task" },
+  { "eventId": "e09", "agentId": "reviewer", "sessionId": "r-mobile", "project": "mobile-app", "type": "tool_started", "occurredAt": "2026-12-04T09:07:00-07:00", "source": "claude_code_hook", "tool": "Read" },
+  { "eventId": "e10", "agentId": "builder", "sessionId": "s-parks", "project": "parks-and-recs", "type": "tool_started", "occurredAt": "2026-12-04T09:01:00-07:00", "source": "claude_code_hook", "tool": "Edit" }
+]

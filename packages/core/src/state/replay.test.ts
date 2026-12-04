@@ -1,0 +1,45 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { parseAgentEvent, type AgentEvent } from "../events/index.ts";
+import { deriveAgentStates, type Clock, type Roster } from "./index.ts";
+
+/**
+ * A recorded sample session (fake values only) that mixes a duplicate, a late event,
+ * a dropped prompt field, two projects and a scheduled shift.
+ */
+const raw: unknown[] = JSON.parse(
+  readFileSync(new URL("./__fixtures__/sample-session.json", import.meta.url), "utf8"),
+);
+
+const events: AgentEvent[] = raw.map((item) => {
+  const result = parseAgentEvent(item);
+  if (!result.ok) throw new Error(result.errors.map((e) => e.reason).join("; "));
+  return result.event;
+});
+
+const roster: Roster = {
+  agents: () => [
+    { id: "builder", scheduled: false },
+    { id: "reviewer", scheduled: false },
+    { id: "inbox-manager", scheduled: true },
+  ],
+};
+const clock: Clock = { now: () => new Date("2026-12-04T09:10:00-07:00") };
+
+describe("replay", () => {
+  it("produces identical states when the same events are replayed twice with the same clock", () => {
+    expect(deriveAgentStates(events, clock, roster)).toEqual(deriveAgentStates(events, clock, roster));
+  });
+
+  it("matches the expected office at 09:10", () => {
+    expect(deriveAgentStates(events, clock, roster)).toEqual([
+      { agentId: "builder", state: "blocked", project: "parks-and-recs" },
+      { agentId: "reviewer", state: "calling_tool", project: "mobile-app", tool: "Read" },
+      { agentId: "inbox-manager", state: "clocked_out", project: "inbox" },
+    ]);
+  });
+
+  it("never carries the dropped prompt text into the parsed events", () => {
+    expect(JSON.stringify(events)).not.toContain("fake prompt");
+  });
+});
