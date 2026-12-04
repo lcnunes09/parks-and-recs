@@ -1,0 +1,243 @@
+import type { WorkState } from "@parks-and-recs/core";
+import { describe, expect, it } from "vitest";
+import { placeForSeat } from "../places.ts";
+import { seededRandom } from "../random.ts";
+import { FULL, type Needs } from "./needs.ts";
+import { DOOR } from "./paths.ts";
+import { spotById, type SpotId } from "./spots.ts";
+import { EMPTY_WORLD, step, toLifeRow, where, type AgentLife, type LifeRow, type World } from "./step.ts";
+
+const lifeRow = (id: string, state: WorkState, seat = 0): LifeRow => toLifeRow({ agentId: id, state }, seat);
+
+/** Runs the office for `seconds`, one-second ticks, like the page's clock does. */
+function run(world: World, rows: readonly LifeRow[], seconds: number, seed = 1): World {
+  const random = seededRandom(seed);
+  let now = world;
+  for (let i = 0; i < seconds; i += 1) now = step(now, rows, 1, random);
+  return now;
+}
+
+function agent(world: World, id: string): AgentLife {
+  const found = world.agents.get(id);
+  if (!found) throw new Error(`${id} is not in the world`);
+  return found;
+}
+
+/** A world with one agent sitting at a spot, as if it had walked there earlier. */
+function atSpot(id: string, spot: SpotId, seat = 0, needs: Needs = FULL, playing = false): World {
+  const chair = spotById(spot).seats.at(seat) ?? DOOR;
+  const life: AgentLife = {
+    id,
+    needs,
+    at: { x: chair.x, z: chair.z },
+    plan: { kind: "spot", spot, seat, left: 120, playing },
+  };
+  return { ...EMPTY_WORLD, agents: new Map([[id, life]]) };
+}
+
+function withAgent(world: World, life: AgentLife): World {
+  return { ...world, agents: new Map([...world.agents, [life.id, life]]) };
+}
+
+const desk = (seat: number) => {
+  const place = placeForSeat(seat);
+  return { x: place.x, z: place.z };
+};
+
+describe("step: first sight", () => {
+  it("puts agents who are on shift at their desks, and leaves off-shift agents out of the room", () => {
+    const world = step(
+      EMPTY_WORLD,
+      [lifeRow("a", "idle", 2), lifeRow("b", "clocked_out", 3)],
+      0,
+      seededRandom(1),
+    );
+
+    expect(agent(world, "a").at).toEqual(desk(2));
+    expect(where(agent(world, "a"))).toEqual({ place: "desk", walking: false });
+    expect(where(agent(world, "b"))).toBeUndefined();
+  });
+
+  it("forgets agents that leave the roster", () => {
+    const world = run(step(EMPTY_WORLD, [lifeRow("a", "idle")], 0, seededRandom(1)), [], 1);
+
+    expect(world.agents.size).toBe(0);
+  });
+});
+
+describe("step: work wins", () => {
+  it("A working agent stays put: it never leaves its desk while working or thinking", () => {
+    const rows = [lifeRow("a", "calling_tool", 1), lifeRow("b", "thinking", 2)];
+    const world = run(step(EMPTY_WORLD, rows, 0, seededRandom(1)), rows, 30 * 60);
+
+    expect(agent(world, "a").at).toEqual(desk(1));
+    expect(agent(world, "b").at).toEqual(desk(2));
+  });
+
+  it("Called back from the park: it walks straight back to its desk and ends there", () => {
+    const rows = [lifeRow("a", "calling_tool", 4)];
+    const first = run(atSpot("a", "park"), rows, 1);
+
+    expect(where(agent(first, "a"))).toEqual({ place: "desk", walking: true });
+    const later = run(first, rows, 120);
+    expect(agent(later, "a").at).toEqual(desk(4));
+    expect(where(agent(later, "a"))).toEqual({ place: "desk", walking: false });
+  });
+
+  it("Needs you while away: an agent at the café walks back and waits at its desk", () => {
+    const rows = [lifeRow("a", "blocked", 0)];
+    const world = run(atSpot("a", "cafe"), rows, 10 * 60);
+
+    expect(agent(world, "a").at).toEqual(desk(0));
+    expect(where(agent(world, "a"))).toEqual({ place: "desk", walking: false });
+  });
+
+  it("Work is tiring: an hour of work leaves every need lower", () => {
+    const rows = [lifeRow("a", "calling_tool")];
+    const world = run(step(EMPTY_WORLD, rows, 0, seededRandom(1)), rows, 3600);
+    const needs = agent(world, "a").needs;
+
+    expect(Math.max(needs.energy, needs.coffee, needs.fun, needs.company)).toBeLessThan(1);
+  });
+});
+
+describe("step: free time", () => {
+  it("A free agent gets up: after a while at its desk it walks to a spot and stays there", () => {
+    const rows = [lifeRow("a", "idle", 1)];
+    let world = step(EMPTY_WORLD, rows, 0, seededRandom(1));
+    const random = seededRandom(5);
+    const seen = new Set<string>();
+    for (let i = 0; i < 10 * 60; i += 1) {
+      world = step(world, rows, 1, random);
+      const place = where(agent(world, "a"));
+      if (place) seen.add(`${place.place}${place.walking ? " (walking)" : ""}`);
+    }
+
+    const spotsVisited = [...seen].filter((p) => !p.startsWith("desk") && !p.includes("walking"));
+    expect(spotsVisited.length).toBeGreaterThan(0);
+  });
+
+  it("Needs fill up: time at the café raises coffee", () => {
+    const thirsty: Needs = { ...FULL, coffee: 0.2 };
+    const world = run(atSpot("a", "cafe", 0, thirsty), [lifeRow("a", "idle")], 60);
+
+    expect(agent(world, "a").needs.coffee).toBeGreaterThan(0.2);
+  });
+
+  it("time at a spot with someone else fills company", () => {
+    const lonely: Needs = { ...FULL, company: 0.2 };
+    const two = withAgent(atSpot("a", "cafe", 0, lonely), {
+      id: "b",
+      needs: FULL,
+      at: spotById("cafe").seats.at(1) ?? DOOR,
+      plan: { kind: "spot", spot: "cafe", seat: 1, left: 120, playing: false },
+    });
+    const world = run(two, [lifeRow("a", "idle"), lifeRow("b", "idle", 1)], 30);
+
+    expect(agent(world, "a").needs.company).toBeGreaterThan(0.2);
+  });
+
+  it("never sends more agents to a spot than it has seats", () => {
+    const rows = Array.from({ length: 12 }, (_, i) => lifeRow(`a${String(i)}`, "idle", i));
+    let world = step(EMPTY_WORLD, rows, 0, seededRandom(1));
+    const random = seededRandom(9);
+    for (let i = 0; i < 20 * 60; i += 1) {
+      world = step(world, rows, 1, random);
+      for (const id of ["cafe", "sofa", "games", "park"] as const) {
+        const heading = [...world.agents.values()].filter((a) => where(a)?.place === id);
+        expect(heading.length).toBeLessThanOrEqual(spotById(id).capacity);
+      }
+    }
+  });
+
+  it("gives the same day for the same seed", () => {
+    const rows = [lifeRow("a", "idle", 0), lifeRow("b", "done", 1)];
+    const start = step(EMPTY_WORLD, rows, 0, seededRandom(1));
+
+    expect(run(start, rows, 600, 7)).toEqual(run(start, rows, 600, 7));
+  });
+});
+
+describe("step: ping-pong takes two", () => {
+  const twoAtTheTable = (): World =>
+    withAgent(atSpot("a", "games", 0), {
+      id: "b",
+      needs: FULL,
+      at: spotById("games").seats.at(1) ?? DOOR,
+      plan: { kind: "spot", spot: "games", seat: 1, left: 120, playing: false },
+    });
+
+  it("Two players: two free agents at the table play", () => {
+    const world = run(twoAtTheTable(), [lifeRow("a", "idle"), lifeRow("b", "idle", 1)], 1);
+
+    expect(agent(world, "a").plan).toMatchObject({ kind: "spot", playing: true });
+    expect(agent(world, "b").plan).toMatchObject({ kind: "spot", playing: true });
+  });
+
+  it("Nobody comes: a lone player waits about 40 seconds, then leaves for something else", () => {
+    const rows = [lifeRow("a", "idle")];
+
+    expect(where(agent(run(atSpot("a", "games"), rows, 30), "a"))).toEqual({
+      place: "games",
+      walking: false,
+    });
+    expect(where(agent(run(atSpot("a", "games"), rows, 45), "a"))?.walking).toBe(true);
+  });
+
+  it("Partner called away: when one player starts working the other stops and picks something else", () => {
+    const playing = run(twoAtTheTable(), [lifeRow("a", "idle"), lifeRow("b", "idle", 1)], 1);
+    const world = run(playing, [lifeRow("a", "calling_tool"), lifeRow("b", "idle", 1)], 2);
+
+    expect(where(agent(world, "a"))).toEqual({ place: "desk", walking: true });
+    expect(where(agent(world, "b"))?.walking).toBe(true);
+    expect(where(agent(world, "b"))?.place).not.toBe("games");
+  });
+});
+
+describe("step: shifts you can see", () => {
+  it("Clocking in: an off-shift agent who starts working walks in through the front door to its desk", () => {
+    const off = step(EMPTY_WORLD, [lifeRow("a", "clocked_out", 3)], 0, seededRandom(1));
+    const rows = [lifeRow("a", "calling_tool", 3)];
+    const arriving = run(off, rows, 1);
+
+    expect(where(agent(arriving, "a"))).toEqual({ place: "desk", walking: true });
+    expect(Math.hypot(agent(arriving, "a").at.x - DOOR.x, agent(arriving, "a").at.z - DOOR.z)).toBeLessThan(
+      2,
+    );
+    expect(agent(run(arriving, rows, 60), "a").at).toEqual(desk(3));
+  });
+
+  it("Clocking out: an agent going off shift walks out through the front door and leaves its chair empty", () => {
+    const working = step(EMPTY_WORLD, [lifeRow("a", "calling_tool", 3)], 0, seededRandom(1));
+    const rows = [lifeRow("a", "clocked_out", 3)];
+    const leaving = run(working, rows, 1);
+
+    expect(where(agent(leaving, "a"))).toEqual({ place: "door", walking: true });
+    expect(where(agent(run(leaving, rows, 60), "a"))).toBeUndefined();
+  });
+
+  it("turns back to its desk when its shift comes back while it is walking out", () => {
+    const working = step(EMPTY_WORLD, [lifeRow("a", "calling_tool", 3)], 0, seededRandom(1));
+    const leaving = run(working, [lifeRow("a", "clocked_out", 3)], 2);
+    const back = run(leaving, [lifeRow("a", "idle", 3)], 1);
+
+    expect(where(agent(back, "a"))).toEqual({ place: "desk", walking: true });
+  });
+});
+
+describe("step: desks that move", () => {
+  it("walks a free or busy agent to its new desk when it is given another seat", () => {
+    const start = step(
+      EMPTY_WORLD,
+      [lifeRow("a", "idle", 0), lifeRow("b", "calling_tool", 1)],
+      0,
+      seededRandom(1),
+    );
+    const rows = [lifeRow("a", "idle", 5), lifeRow("b", "calling_tool", 6)];
+    const moved = run(start, rows, 1);
+
+    expect(where(agent(moved, "a"))).toEqual({ place: "desk", walking: true });
+    expect(where(agent(moved, "b"))).toEqual({ place: "desk", walking: true });
+    expect(agent(run(moved, rows, 30), "b").at).toEqual(desk(6));
+  });
+});

@@ -1,0 +1,282 @@
+import { STATUS, type AgentView, type StatusGroup } from "../status.ts";
+import { placeForSeat } from "../places.ts";
+import { chooseSpot } from "./choose.ts";
+import { decay, fill, FULL, type Needs } from "./needs.ts";
+import { DOOR, pathBetween, pathLength, type Point } from "./paths.ts";
+import { hasRoom, SPOTS, spotById, type PlaceId, type Spot, type SpotId } from "./spots.ts";
+
+/**
+ * Office life's one moving part: `step(world, rows, seconds, random)` returns the world `seconds` later. It is
+ * a pure reducer (same inputs, same output, no clock or timers inside), so every spec scenario is a short test
+ * and the page only has to call it once a second. It reads status rows but never changes them: status, the
+ * Needs you tray and the Board never wait for life.
+ */
+
+/** What life needs to know about one agent: who, where its desk is, and its status group. */
+export interface LifeRow {
+  readonly id: string;
+  readonly desk: Point;
+  readonly group: StatusGroup;
+}
+
+export function toLifeRow(view: Pick<AgentView, "agentId" | "state">, seat: number): LifeRow {
+  const place = placeForSeat(seat);
+  return { id: view.agentId, desk: { x: place.x, z: place.z }, group: STATUS[view.state].group };
+}
+
+export type Target =
+  { readonly place: "desk" } | { readonly place: "door" } | { readonly place: SpotId; readonly seat: number };
+
+export type Plan =
+  /** At the desk. `rest` counts down the free time before getting up; undefined while busy. */
+  | { readonly kind: "desk"; readonly rest: number | undefined }
+  | {
+      readonly kind: "walk";
+      readonly target: Target;
+      readonly route: readonly Point[];
+      readonly walked: number;
+    }
+  /** At a spot. `left` counts down the stay; `playing` is only for ping-pong with a partner. */
+  | {
+      readonly kind: "spot";
+      readonly spot: SpotId;
+      readonly seat: number;
+      readonly left: number;
+      readonly playing: boolean;
+    }
+  /** Off shift: not in the room. */
+  | { readonly kind: "away" };
+
+export interface AgentLife {
+  readonly id: string;
+  readonly needs: Needs;
+  readonly at: Point;
+  readonly plan: Plan;
+}
+
+export interface World {
+  readonly wings: number;
+  readonly agents: ReadonlyMap<string, AgentLife>;
+}
+
+export const EMPTY_WORLD: World = { wings: 0, agents: new Map() };
+
+/** Room units per second: a calm stroll. */
+const WALK_SPEED = 1.4;
+/** Seconds ranges, picked with the injected random source. */
+const DESK_REST = [30, 90] as const;
+const SPOT_STAY = [60, 180] as const;
+const PLAY_TIME = [60, 150] as const;
+/** How long a lone player waits at the ping-pong table for a partner. */
+const LONE_WAIT = 40;
+/** After a stay, the chance of going back to the desk instead of another spot. */
+const BACK_TO_DESK = 0.25;
+
+type Random = () => number;
+const between = (random: Random, [low, high]: readonly [number, number]) => low + random() * (high - low);
+const same = (a: Point, b: Point) => a.x === b.x && a.z === b.z;
+const isBusy = (group: StatusGroup) => group === "working" || group === "needs-you";
+
+/** Where an agent is, for the card's place line ("At the café", "Walking to the desk"). Undefined when away. */
+export function where(agent: AgentLife): { place: PlaceId; walking: boolean } | undefined {
+  switch (agent.plan.kind) {
+    case "desk":
+      return { place: "desk", walking: false };
+    case "spot":
+      return { place: agent.plan.spot, walking: false };
+    case "walk":
+      return { place: agent.plan.target.place, walking: true };
+    case "away":
+      return undefined;
+  }
+}
+
+function walk(agent: AgentLife, to: Point, target: Target, wings: number): AgentLife {
+  return { ...agent, plan: { kind: "walk", target, route: pathBetween(agent.at, to, wings), walked: 0 } };
+}
+
+function seatOf(spot: SpotId, seat: number): Point {
+  const chair = spotById(spot).seats.at(seat);
+  return chair ? { x: chair.x, z: chair.z } : DOOR;
+}
+
+function firstSight(row: LifeRow): AgentLife {
+  if (row.group === "off") return { id: row.id, needs: FULL, at: DOOR, plan: { kind: "away" } };
+  return { id: row.id, needs: FULL, at: row.desk, plan: { kind: "desk", rest: undefined } };
+}
+
+const headingToDesk = (plan: Plan) => plan.kind === "walk" && plan.target.place === "desk";
+
+/** Rule 1, work wins, and rule 2, shifts. Runs before free time so nothing can override it. */
+function workAndShifts(agent: AgentLife, row: LifeRow, wings: number): AgentLife {
+  const { plan } = agent;
+  if (row.group === "off") {
+    if (plan.kind === "away" || (plan.kind === "walk" && plan.target.place === "door")) return agent;
+    return walk(agent, DOOR, { place: "door" }, wings); // clocking out
+  }
+  if (plan.kind === "away") {
+    return walk({ ...agent, at: DOOR }, row.desk, { place: "desk" }, wings); // clocking in
+  }
+  if (!isBusy(row.group)) {
+    // A free agent who was leaving (its shift came back) or whose desk moved heads to its desk.
+    const leaving = plan.kind === "walk" && plan.target.place === "door";
+    const deskMoved = plan.kind === "desk" && !same(agent.at, row.desk);
+    return leaving || deskMoved ? walk(agent, row.desk, { place: "desk" }, wings) : agent;
+  }
+  if (plan.kind === "desk" && same(agent.at, row.desk)) {
+    return plan.rest === undefined ? agent : { ...agent, plan: { kind: "desk", rest: undefined } };
+  }
+  return headingToDesk(plan) ? agent : walk(agent, row.desk, { place: "desk" }, wings);
+}
+
+function occupants(agents: ReadonlyMap<string, AgentLife>, spot: SpotId, except: string): AgentLife[] {
+  return [...agents.values()].filter((other) => {
+    if (other.id === except) return false;
+    const { plan } = other;
+    return (
+      (plan.kind === "spot" && plan.spot === spot) || (plan.kind === "walk" && plan.target.place === spot)
+    );
+  });
+}
+
+function sittingAt(agents: ReadonlyMap<string, AgentLife>, spot: SpotId, except: string): AgentLife[] {
+  return occupants(agents, spot, except).filter((other) => other.plan.kind === "spot");
+}
+
+/** The seat an agent sits in or is walking to, if any. */
+function seatHeld(plan: Plan): number | undefined {
+  if (plan.kind === "spot") return plan.seat;
+  if (plan.kind === "walk" && "seat" in plan.target) return plan.target.seat;
+  return undefined;
+}
+
+/** Pick a spot with room (not `leaving`), take its first empty seat and walk there; or rest at the desk. */
+function goSomewhere(
+  agent: AgentLife,
+  row: LifeRow,
+  agents: ReadonlyMap<string, AgentLife>,
+  wings: number,
+  random: Random,
+  leaving?: SpotId,
+): AgentLife {
+  const open = SPOTS.filter(
+    (spot: Spot) => spot.id !== leaving && hasRoom(spot, occupants(agents, spot.id, agent.id).length),
+  );
+  const spot = chooseSpot(agent.needs, open, random);
+  if (!spot) return walk(agent, row.desk, { place: "desk" }, wings);
+  const taken = new Set(occupants(agents, spot.id, agent.id).map((other) => seatHeld(other.plan)));
+  const seat = spot.seats.findIndex((_, i) => !taken.has(i));
+  return walk(agent, seatOf(spot.id, seat), { place: spot.id, seat }, wings);
+}
+
+/** Rule 3, free time: timers count down, and an ended timer picks the next place. */
+function freeTime(
+  agent: AgentLife,
+  row: LifeRow,
+  agents: ReadonlyMap<string, AgentLife>,
+  seconds: number,
+  wings: number,
+  random: Random,
+): AgentLife {
+  const { plan } = agent;
+  if (plan.kind === "desk") {
+    const rest = (plan.rest ?? between(random, DESK_REST)) - seconds;
+    return rest > 0
+      ? { ...agent, plan: { kind: "desk", rest } }
+      : goSomewhere(agent, row, agents, wings, random);
+  }
+  if (plan.kind !== "spot") return agent;
+
+  if (spotById(plan.spot).pose === "play") {
+    const partner = sittingAt(agents, plan.spot, agent.id).length > 0;
+    if (partner && !plan.playing) {
+      return { ...agent, plan: { ...plan, playing: true, left: between(random, PLAY_TIME) } };
+    }
+    if (!partner && plan.playing) return goSomewhere(agent, row, agents, wings, random, plan.spot);
+    if (!partner) {
+      const left = Math.min(plan.left, LONE_WAIT) - seconds;
+      return left > 0
+        ? { ...agent, plan: { ...plan, left } }
+        : goSomewhere(agent, row, agents, wings, random, plan.spot);
+    }
+  }
+
+  const left = plan.left - seconds;
+  if (left > 0) return { ...agent, plan: { ...plan, left } };
+  return random() < BACK_TO_DESK
+    ? walk(agent, row.desk, { place: "desk" }, wings)
+    : goSomewhere(agent, row, agents, wings, random, plan.spot);
+}
+
+function pointAlong(route: readonly Point[], distance: number): Point {
+  let remaining = distance;
+  for (const [i, b] of route.slice(1).entries()) {
+    const a = route.at(i) ?? b;
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    if (remaining <= length) {
+      const t = length === 0 ? 1 : remaining / length;
+      return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+    }
+    remaining -= length;
+  }
+  return route.at(-1) ?? DOOR;
+}
+
+/** Moves a walker along its route; on arrival it sits, rests or leaves the room. */
+function advance(agent: AgentLife, seconds: number, random: Random): AgentLife {
+  const { plan } = agent;
+  if (plan.kind !== "walk") return agent;
+  const walked = plan.walked + WALK_SPEED * seconds;
+  if (walked < pathLength(plan.route)) {
+    return { ...agent, at: pointAlong(plan.route, walked), plan: { ...plan, walked } };
+  }
+  const at = plan.route.at(-1) ?? agent.at;
+  const { target } = plan;
+  if (target.place === "door") return { ...agent, at, plan: { kind: "away" } };
+  if (target.place === "desk") return { ...agent, at, plan: { kind: "desk", rest: undefined } };
+  return {
+    ...agent,
+    at,
+    plan: {
+      kind: "spot",
+      spot: target.place,
+      seat: target.seat,
+      left: between(random, SPOT_STAY),
+      playing: false,
+    },
+  };
+}
+
+function updateNeeds(
+  agent: AgentLife,
+  row: LifeRow,
+  agents: ReadonlyMap<string, AgentLife>,
+  seconds: number,
+): Needs {
+  if (row.group === "off") return agent.needs;
+  const { plan } = agent;
+  const drained = decay(agent.needs, seconds, isBusy(row.group));
+  if (plan.kind !== "spot") return drained;
+  const filled = fill(drained, spotById(plan.spot).fills, seconds);
+  return sittingAt(agents, plan.spot, agent.id).length > 0 ? fill(filled, "company", seconds) : filled;
+}
+
+export function step(world: World, rows: readonly LifeRow[], seconds: number, random: Random): World {
+  const { wings } = world;
+  const agents = new Map<string, AgentLife>();
+  // Rules 1 and 2 for everyone first, so free time below sees who has just been called away.
+  for (const row of rows) {
+    const before = world.agents.get(row.id);
+    agents.set(row.id, before ? workAndShifts(before, row, wings) : firstSight(row));
+  }
+  // Rule 3, then needs and walking. Agents later in the list see earlier agents' new choices, so two agents
+  // never take the last seat at the same time.
+  for (const row of rows) {
+    const current = agents.get(row.id);
+    if (!current) continue;
+    const planned = row.group === "free" ? freeTime(current, row, agents, seconds, wings, random) : current;
+    const needs = updateNeeds(planned, row, agents, seconds);
+    agents.set(row.id, advance({ ...planned, needs }, seconds, random));
+  }
+  return { wings, agents };
+}

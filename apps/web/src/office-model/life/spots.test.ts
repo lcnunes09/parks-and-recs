@@ -34,5 +34,6 @@ describe("spots", () => {
     expect(placeWords("park", true)).toBe("Walking to the lakeside park");
     expect(placeWords("desk", false)).toBe("At the desk");
     expect(placeWords("desk", true)).toBe("Walking to the desk");
+    expect(placeWords("door", true)).toBe("Walking to the front door");
   });
 });
