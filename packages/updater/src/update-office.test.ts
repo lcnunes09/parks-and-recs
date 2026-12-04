@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import { rollbackOffice, updateOffice, type UpdaterPorts } from "./update-office.ts";
+
+/** In-memory fakes for every port, recording what happened so tests can assert on it. */
+function fakes(options: {
+  installed?: string[];
+  current?: string | null;
+  latest?: string;
+  checksumMatches?: boolean;
+  healthy?: (tag: string) => boolean;
+}) {
+  const log: string[] = [];
+  const state = {
+    installed: [...(options.installed ?? [])],
+    current: options.current ?? null,
+    removedDownloads: 0,
+  };
+  const ports: UpdaterPorts = {
+    releases: {
+      latestTag: () => Promise.resolve(options.latest ?? "v1.1.0"),
+      download: (tag) => {
+        log.push(`download ${tag}`);
+        return Promise.resolve({
+          packagePath: `/tmp/${tag}.tgz`,
+          expectedSha256: "a".repeat(64),
+          cleanup: () => {
+            state.removedDownloads += 1;
+            return Promise.resolve();
+          },
+        });
+      },
+    },
+    hasher: {
+      sha256: () => Promise.resolve(options.checksumMatches === false ? "b".repeat(64) : "a".repeat(64)),
+    },
+    versions: {
+      installed: () => Promise.resolve([...state.installed]),
+      current: () => Promise.resolve(state.current),
+      install: (tag) => {
+        log.push(`install ${tag}`);
+        state.installed.push(tag);
+        return Promise.resolve();
+      },
+      activate: (tag) => {
+        log.push(`activate ${tag}`);
+        state.current = tag;
+        return Promise.resolve();
+      },
+      remove: (tag) => {
+        log.push(`remove ${tag}`);
+        state.installed = state.installed.filter((t) => t !== tag);
+        return Promise.resolve();
+      },
+    },
+    service: {
+      restart: () => {
+        log.push("restart");
+        return Promise.resolve();
+      },
+    },
+    health: {
+      isHealthy: () => Promise.resolve((options.healthy ?? (() => true))(state.current ?? "")),
+    },
+    log: (message) => log.push(`log: ${message}`),
+  };
+  return { ports, log, state };
+}
+
+describe("updateOffice", () => {
+  it("does nothing when the latest release is already running", async () => {
+    const { ports, log } = fakes({ installed: ["v1.0.0"], current: "v1.0.0", latest: "v1.0.0" });
+    expect(await updateOffice(ports)).toEqual({ status: "up_to_date", version: "v1.0.0" });
+    expect(log.filter((l) => !l.startsWith("log:"))).toEqual([]);
+  });
+
+  it("installs, switches, restarts and confirms health", async () => {
+    const { ports, log, state } = fakes({ installed: ["v1.0.0"], current: "v1.0.0" });
+    expect(await updateOffice(ports)).toEqual({ status: "updated", from: "v1.0.0", to: "v1.1.0" });
+    expect(log.filter((l) => !l.startsWith("log:"))).toEqual([
+      "download v1.1.0",
+      "install v1.1.0",
+      "activate v1.1.0",
+      "restart",
+    ]);
+    expect(state.current).toBe("v1.1.0");
+    expect(state.removedDownloads).toBe(1);
+  });
+
+  it("stops before installing when the checksum does not match", async () => {
+    const { ports, log, state } = fakes({ installed: ["v1.0.0"], current: "v1.0.0", checksumMatches: false });
+    expect(await updateOffice(ports)).toEqual({ status: "checksum_mismatch", version: "v1.1.0" });
+    expect(log).not.toContain("install v1.1.0");
+    expect(state.current).toBe("v1.0.0");
+    expect(state.removedDownloads).toBe(1);
+  });
+
+  it("switches back and restarts when the new version fails its health check", async () => {
+    const { ports, log, state } = fakes({
+      installed: ["v1.0.0"],
+      current: "v1.0.0",
+      healthy: (tag) => tag !== "v1.1.0",
+    });
+    expect(await updateOffice(ports)).toEqual({ status: "rolled_back", from: "v1.1.0", to: "v1.0.0" });
+    expect(state.current).toBe("v1.0.0");
+    // Switch back first (the office comes back quickly), then delete the broken version.
+    expect(log.filter((l) => !l.startsWith("log:")).slice(-3)).toEqual([
+      "activate v1.0.0",
+      "restart",
+      "remove v1.1.0",
+    ]);
+  });
+
+  it("reports a failure when a first install is unhealthy and there is nothing to go back to", async () => {
+    const { ports, state } = fakes({ healthy: () => false });
+    expect(await updateOffice(ports)).toEqual({ status: "failed", version: "v1.1.0" });
+    expect(state.current).toBe("v1.1.0");
+  });
+
+  it("keeps only the running version and the one before it", async () => {
+    const { ports, state } = fakes({ installed: ["v0.8.0", "v0.9.0", "v1.0.0"], current: "v1.0.0" });
+    await updateOffice(ports);
+    expect(state.installed).toEqual(["v1.0.0", "v1.1.0"]);
+  });
+
+  it("removes the download even when installing throws", async () => {
+    const { ports, state } = fakes({ installed: ["v1.0.0"], current: "v1.0.0" });
+    ports.versions.install = () => Promise.reject(new Error("disk full"));
+    await expect(updateOffice(ports)).rejects.toThrow("disk full");
+    expect(state.removedDownloads).toBe(1);
+    expect(state.current).toBe("v1.0.0");
+  });
+});
+
+describe("rollbackOffice", () => {
+  it("switches to the previous version and restarts", async () => {
+    const { ports, state, log } = fakes({ installed: ["v1.0.0", "v1.1.0"], current: "v1.1.0" });
+    expect(await rollbackOffice(ports)).toEqual({ status: "rolled_back", from: "v1.1.0", to: "v1.0.0" });
+    expect(state.current).toBe("v1.0.0");
+    expect(log).toContain("restart");
+  });
+
+  it("refuses when there is no previous version", async () => {
+    const { ports, state } = fakes({ installed: ["v1.0.0"], current: "v1.0.0" });
+    expect(await rollbackOffice(ports)).toEqual({ status: "nothing_to_roll_back_to" });
+    expect(state.current).toBe("v1.0.0");
+  });
+
+  it("reports when the previous version is also unhealthy", async () => {
+    const { ports } = fakes({ installed: ["v1.0.0", "v1.1.0"], current: "v1.1.0", healthy: () => false });
+    expect(await rollbackOffice(ports)).toEqual({ status: "failed", version: "v1.0.0" });
+  });
+});

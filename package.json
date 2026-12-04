@@ -15,7 +15,9 @@
     "format:check": "prettier --check .",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
-    "prepare": "lefthook install"
+    "prepare": "lefthook install",
+    "office:update": "node packages/updater/src/cli.ts update",
+    "office:rollback": "node packages/updater/src/cli.ts rollback"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

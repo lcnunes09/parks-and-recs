@@ -1,0 +1,98 @@
+import type { UpdaterPorts } from "./ports.ts";
+
+export type { UpdaterPorts } from "./ports.ts";
+
+export type UpdateResult =
+  | { status: "up_to_date"; version: string }
+  | { status: "updated"; from: string | null; to: string }
+  | { status: "checksum_mismatch"; version: string }
+  | { status: "rolled_back"; from: string; to: string }
+  | { status: "failed"; version: string };
+
+export type RollbackResult =
+  | { status: "rolled_back"; from: string; to: string }
+  | { status: "nothing_to_roll_back_to" }
+  | { status: "failed"; version: string };
+
+/** How many versions stay on disk: the running one and the one before it. */
+export const VERSIONS_TO_KEEP = 2;
+
+async function switchTo(ports: UpdaterPorts, tag: string): Promise<boolean> {
+  await ports.versions.activate(tag);
+  await ports.service.restart();
+  return ports.health.isHealthy();
+}
+
+/** Deletes every installed version except the running one and the one before it. */
+async function pruneOldVersions(
+  ports: UpdaterPorts,
+  running: string,
+  previous: string | null,
+): Promise<void> {
+  const keep = new Set([running, previous].filter((t): t is string => t !== null));
+  for (const tag of await ports.versions.installed()) {
+    if (!keep.has(tag)) {
+      ports.log(`Removing old version ${tag}`);
+      await ports.versions.remove(tag);
+    }
+  }
+}
+
+/**
+ * The "deploy" for a local app: download the latest release, verify it, install it next to the
+ * running version, switch, restart and confirm health; switch back automatically if it is unhealthy.
+ */
+export async function updateOffice(ports: UpdaterPorts): Promise<UpdateResult> {
+  const previous = await ports.versions.current();
+  const latest = await ports.releases.latestTag();
+  if (latest === previous) {
+    ports.log(`Already running the latest version, ${latest}.`);
+    return { status: "up_to_date", version: latest };
+  }
+
+  ports.log(`Downloading ${latest}...`);
+  const download = await ports.releases.download(latest);
+  try {
+    const actual = await ports.hasher.sha256(download.packagePath);
+    if (actual !== download.expectedSha256) {
+      ports.log(`The download of ${latest} does not match its checksum. Nothing was installed.`);
+      return { status: "checksum_mismatch", version: latest };
+    }
+    await ports.versions.install(latest, download.packagePath);
+  } finally {
+    await download.cleanup();
+  }
+
+  ports.log(`Starting ${latest}...`);
+  if (await switchTo(ports, latest)) {
+    await pruneOldVersions(ports, latest, previous);
+    ports.log(`Updated to ${latest}.`);
+    return { status: "updated", from: previous, to: latest };
+  }
+
+  if (previous === null) {
+    ports.log(`${latest} did not start correctly and there is no earlier version to go back to.`);
+    return { status: "failed", version: latest };
+  }
+
+  ports.log(`${latest} did not start correctly. Going back to ${previous}...`);
+  await switchTo(ports, previous);
+  await ports.versions.remove(latest);
+  return { status: "rolled_back", from: latest, to: previous };
+}
+
+/** Switches to the version installed before the running one, on demand. */
+export async function rollbackOffice(ports: UpdaterPorts): Promise<RollbackResult> {
+  const running = await ports.versions.current();
+  const earlier = (await ports.versions.installed()).filter((tag) => tag !== running);
+  const target = earlier.at(-1);
+  if (running === null || target === undefined) {
+    ports.log("There is no earlier version to roll back to.");
+    return { status: "nothing_to_roll_back_to" };
+  }
+
+  ports.log(`Rolling back from ${running} to ${target}...`);
+  if (await switchTo(ports, target)) return { status: "rolled_back", from: running, to: target };
+  ports.log(`${target} did not start correctly either. Check the office logs.`);
+  return { status: "failed", version: target };
+}
