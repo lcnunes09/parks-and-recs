@@ -44,6 +44,7 @@ sudo loginctl enable-linger "$USER"
 ```bash
 curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 sudo apt-get install -y nodejs gh git
+sudo npm install --global npm@12   # the project uses npm 12; Node 22 comes with an older one
 gh auth login
 ```
 
@@ -93,7 +94,8 @@ In Ubuntu, in the Parks & Recs folder:
 git pull && npm ci && npm run office:update
 ```
 
-`git pull` brings new commands into your copy; `office:update` installs the new office itself.
+`git pull` brings new commands into your copy; `office:update` installs the new office itself. If `git pull` complains
+about `package-lock.json`, see "Update to the latest release" in [install.md](install.md).
 
 ## Opening the office from Windows
 

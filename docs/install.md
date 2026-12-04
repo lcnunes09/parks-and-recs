@@ -88,6 +88,19 @@ Why both? `office:update` installs the new office (the part that runs in the bac
 `~/.parks-and-recs`. The `npm run` commands themselves come from your copy of the project, so that copy
 needs `git pull` too. If npm says "Missing script", your copy is behind: run the first two lines again.
 
+If `git pull` says "Your local changes to the following files would be overwritten by merge:
+package-lock.json", an `npm install` changed that file on your computer. You did nothing wrong, and the
+file is only a list of exact library versions. Put it back, then update as usual:
+
+```bash
+git checkout -- package-lock.json
+git pull && npm ci
+```
+
+Use `npm ci` rather than `npm install`: it installs exactly what the project lists and never changes
+the file. The project needs npm 12; an older npm stops with "Unsupported engine" (update it with
+`npm install --global npm@12`).
+
 What happens, step by step:
 
 1. Asks GitHub (with your own `gh` login) for the latest release.
@@ -108,7 +121,7 @@ npm run office:rollback
 
 ## What you need
 
-- Node 22 and the GitHub CLI (`gh auth login` once).
+- Node 22 (22.22.2 or newer) with npm 12, and the GitHub CLI (`gh auth login` once).
 - Settings you can change with environment variables: `OFFICE_HOME` (default `~/.parks-and-recs`) and
   `OFFICE_PORT` (default `4317`).
 
