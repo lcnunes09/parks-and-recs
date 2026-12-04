@@ -18,6 +18,8 @@ We use [OpenSpec](https://github.com/Fission-AI/OpenSpec) for spec-driven develo
 4. **Archive.** After merge, the Release keeper archives the change so `openspec/specs/` describes the
    system as it is now.
 
+Branch, commit and pull request rules: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Repository map
 
 | Path | What it holds |

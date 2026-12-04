@@ -9,4 +9,6 @@
   (10k/agent/day), the shared growth pool (5k/day) and the Agent of the Week bonus (2k, once).
 - Times use the computer's local time zone.
 - Never merge to main, delete data or add a dependency without the owner's sign-off.
+- Branches, commits and pull requests follow `CONTRIBUTING.md`: `<type>/<topic>` branches, Conventional
+  Commits, small PRs that use `.github/pull_request_template.md`, marked ready only when green.
 - Write for a Product Manager who is learning: explain why, in plain language.
