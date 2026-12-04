@@ -26,8 +26,8 @@
 ## 4. Panels
 
 - [x] 4.1 Test then build the store, SummaryLine, TeamList, NeedsYouTray, OfflineBanner and KeyHelp (verify: Testing Library tests)
-- [ ] 4.2 Test then build Tabs, ProjectsTab, BoardTab and AgentCard (Escape closes) (verify: Testing Library tests)
-- [ ] 4.3 Test then build the "no 3D" fallback and reduced-motion flag (verify: tests with WebGL and media query stubbed)
+- [x] 4.2 Test then build Tabs, ProjectsTab, BoardTab and AgentCard (Escape closes) (verify: Testing Library tests)
+- [x] 4.3 Test then build the "no 3D" fallback and reduced-motion flag (verify: tests with WebGL and media query stubbed)
 
 ## 5. The 3D office
 

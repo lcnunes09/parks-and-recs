@@ -1,0 +1,167 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { row } from "../test-support/rows.ts";
+import { AgentCard } from "./AgentCard.tsx";
+import { BoardTab } from "./BoardTab.tsx";
+import { ProjectsTab } from "./ProjectsTab.tsx";
+import { Tabs } from "./Tabs.tsx";
+
+const NOW = Date.UTC(2026, 11, 4, 17, 30);
+const MIN = 60_000;
+
+function TabsHarness() {
+  const [selected, setSelected] = useState("team");
+  return (
+    <Tabs
+      selected={selected}
+      onSelect={setSelected}
+      tabs={[
+        { id: "team", label: "Team", panel: <p>team panel</p> },
+        { id: "projects", label: "Projects", panel: <p>projects panel</p> },
+        { id: "board", label: "Board", panel: <p>board panel</p> },
+      ]}
+    />
+  );
+}
+
+describe("Tabs", () => {
+  it("shows only the chosen panel and switches on click", () => {
+    render(<TabsHarness />);
+    expect(screen.getByRole("tabpanel").textContent).toBe("team panel");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Board" }));
+
+    expect(screen.getByRole("tabpanel").textContent).toBe("board panel");
+    expect(screen.getByRole("tab", { name: "Board" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("moves between tabs with the arrow keys, wrapping round, and ignores other keys", () => {
+    render(<TabsHarness />);
+    const list = screen.getByRole("tablist");
+
+    fireEvent.keyDown(list, { key: "ArrowLeft" });
+    expect(screen.getByRole("tabpanel").textContent).toBe("board panel");
+    expect(document.activeElement?.textContent).toBe("Board");
+
+    fireEvent.keyDown(list, { key: "ArrowRight" });
+    fireEvent.keyDown(list, { key: "Enter" });
+    expect(screen.getByRole("tabpanel").textContent).toBe("team panel");
+  });
+
+  it("falls back to the first tab when asked for one that does not exist", () => {
+    render(
+      <Tabs selected="nope" onSelect={() => undefined} tabs={[{ id: "a", label: "A", panel: <p>a</p> }]} />,
+    );
+
+    expect(screen.getByRole("tabpanel").textContent).toBe("a");
+  });
+});
+
+describe("ProjectsTab", () => {
+  it("lists who is in each project and how many asks wait there", () => {
+    const rows = [
+      row("builder", "Builder", { state: "calling_tool", tool: "Edit", project: "website" }),
+      row("reviewer", "Reviewer", { state: "blocked", project: "parks-and-recs" }),
+      row("qa", "QA tester", { state: "idle", project: "docs" }),
+    ];
+
+    render(<ProjectsTab rows={rows} />);
+
+    const items = screen.getAllByRole("heading", { level: 3 }).map((h) => h.closest("li"));
+    expect(items.map((li) => li?.textContent)).toEqual([
+      "parks-and-recs1 waiting for your OKReviewerNeeds your OK",
+      "websiteBuilderEditing a file",
+      "docsNobody working here right now",
+    ]);
+  });
+
+  it("explains where projects come from before there are any", () => {
+    render(<ProjectsTab rows={[row("builder", "Builder", { state: "idle" })]} />);
+
+    expect(screen.getByText(/No projects yet/)).toBeDefined();
+  });
+});
+
+describe("BoardTab", () => {
+  it("has one row per agent with status, doing now, project and time, most urgent first", () => {
+    const onSelect = vi.fn();
+    const rows = [
+      row("builder", "Builder", {
+        state: "calling_tool",
+        tool: "Bash",
+        project: "website",
+        since: NOW - 2 * MIN,
+      }),
+      row("qa", "QA tester", { state: "idle" }),
+      row("reviewer", "Reviewer", { state: "blocked", project: "parks-and-recs", since: NOW - 5 * MIN }),
+    ];
+
+    render(<BoardTab rows={rows} now={NOW} onSelect={onSelect} />);
+    fireEvent.click(screen.getByRole("button", { name: "QA tester" }));
+
+    const body = screen.getAllByRole("rowgroup")[1];
+    if (!body) throw new Error("no table body");
+    expect(
+      within(body)
+        .getAllByRole("row")
+        .map((r) => r.textContent),
+    ).toEqual([
+      "Reviewer Waiting for youNeeds your OKparks-and-recsfor 5 min",
+      "Builder WorkingRunning a commandwebsitefor 2 min",
+      "QA tester FreeFree—",
+    ]);
+    expect(onSelect).toHaveBeenCalledWith("qa");
+  });
+});
+
+describe("AgentCard", () => {
+  const builder = {
+    ...row("builder", "Builder", {
+      state: "calling_tool",
+      tool: "Edit",
+      project: "website",
+      since: NOW - 7 * MIN,
+    }),
+  };
+  const withRoleAndDesk = {
+    ...builder,
+    member: { ...builder.member, role: "Writes the code", desk: ["mug", "plant"] },
+  };
+
+  it("shows name, role, status, doing now, project, how long and desk items", () => {
+    render(<AgentCard row={withRoleAndDesk} now={NOW} onClose={() => undefined} />);
+
+    const card = screen.getByRole("dialog", { name: "Builder" });
+    for (const text of [
+      "Writes the code",
+      "Working",
+      "Editing a file",
+      "website",
+      "for 7 min",
+      "mug, plant",
+    ]) {
+      expect(within(card).getByText(text, { exact: false })).toBeDefined();
+    }
+  });
+
+  it("closes with Escape or the close button, and takes focus so keyboards can", () => {
+    const onClose = vi.fn();
+    render(<AgentCard row={builder} now={NOW} onClose={onClose} />);
+
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Close");
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(window, { key: "a" });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("fills gaps plainly when the office knows little", () => {
+    render(<AgentCard row={row("qa", "QA tester", { state: "idle" })} now={NOW} onClose={() => undefined} />);
+
+    const card = screen.getByRole("dialog", { name: "QA tester" });
+    expect(within(card).getByText("Nothing yet")).toBeDefined();
+    expect(within(card).getAllByText("—")).toHaveLength(2);
+  });
+});
