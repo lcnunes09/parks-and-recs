@@ -1,29 +1,123 @@
-import type { RosterAgent } from "../state/index.ts";
+import { parse } from "yaml";
+import { z } from "zod";
+import type { AgentLook, RosterAgent } from "../state/index.ts";
 
-const AGENT_START = /^\s*-\s+id:\s*(\S+)/;
-const KIND = /^\s+kind:\s*(\S+)/;
-const PLAIN_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+/** Lookup tables the office can draw. A new hairstyle or desk item is one new entry (Open/Closed). */
+export const HAIR_STYLES = ["short", "long", "bun", "pony", "afro"] as const;
+export const ACCESSORIES = ["none", "glasses", "headphones", "beanie"] as const;
+export const DESK_ITEMS = [
+  "mug",
+  "plant",
+  "cactus",
+  "photo",
+  "frame",
+  "books",
+  "lamp",
+  "figure",
+  "palette",
+  "flag",
+] as const;
+export const MAX_DESK_ITEMS = 3;
+
 const SCHEDULED_KIND = "scheduled-task-group";
+// Plain hex colours only: they end up in the page's drawing code, so nothing else may get through.
+const colour = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const oneLine = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .regex(/^[^\n\r<>]*$/);
+
+const agentSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
+  kind: z
+    .string()
+    .regex(/^[a-z-]{1,40}$/)
+    .default("claude-code-subagent"),
+  title: oneLine(40).optional(),
+  role: oneLine(80).optional(),
+  look: z
+    .object({
+      skin: colour.optional(),
+      hair: colour.optional(),
+      style: z.enum(HAIR_STYLES).optional(),
+      accessory: z.enum(ACCESSORIES).optional(),
+      shirt: colour.optional(),
+    })
+    .strict()
+    .optional(),
+  desk: z.array(z.enum(DESK_ITEMS)).max(MAX_DESK_ITEMS).optional(),
+});
+type AgentEntry = z.infer<typeof agentSchema>;
+
+/** Field names in error messages, so the owner knows which line to fix. */
+function problemWith(error: z.ZodError): string {
+  const field = error.issues[0]?.path.filter((part) => typeof part === "string")[0];
+  return field === undefined ? "an entry" : `"${field}"`;
+}
+
+function toAgent(entry: AgentEntry): RosterAgent & { readonly desk: readonly string[] } {
+  return {
+    id: entry.id,
+    kind: entry.kind,
+    scheduled: entry.kind === SCHEDULED_KIND,
+    desk: entry.desk ?? [],
+    ...(entry.title !== undefined ? { title: entry.title } : {}),
+    ...(entry.role !== undefined ? { role: entry.role } : {}),
+    ...(entry.look !== undefined ? { look: entry.look as AgentLook } : {}),
+  };
+}
 
 /**
- * Reads the agent ids and kinds from `team/roster.yaml`. It reads only these two fields, on purpose:
- * a full YAML parser would be a new dependency for two values. If the roster ever needs more, swap
- * this for a real parser behind the same function.
+ * Reads `team/roster.yaml`. Only the fields the office uses are checked; other fields (sign-off rules,
+ * shifts, definitions) are left for the tools that own them. Any problem stops the office with a clear
+ * message rather than drawing a half-broken team.
  */
-export function parseRoster(text: string): RosterAgent[] {
-  const agents: { id: string; scheduled: boolean }[] = [];
-  for (const rawLine of text.split("\n")) {
-    const line = rawLine.replace(/\s+#.*$/, "");
-    const start = AGENT_START.exec(line);
-    if (start?.[1] !== undefined) {
-      if (!PLAIN_ID.test(start[1])) throw new Error(`The roster has an invalid agent id: "${start[1]}".`);
-      agents.push({ id: start[1], scheduled: false });
-      continue;
-    }
-    const kind = KIND.exec(line);
-    const current = agents.at(-1);
-    if (kind && current) current.scheduled = kind[1] === SCHEDULED_KIND;
+export function parseRoster(text: string): (RosterAgent & { readonly desk: readonly string[] })[] {
+  let document: unknown;
+  try {
+    document = parse(text);
+  } catch {
+    throw new Error("The roster is not valid YAML. Check team/roster.yaml for a typo.");
   }
-  if (agents.length === 0) throw new Error("The roster has no agents.");
-  return agents;
+  const raw: unknown = (document as { agents?: unknown } | null)?.agents;
+  if (!Array.isArray(raw) || raw.length === 0) throw new Error("The roster has no agents.");
+
+  const seen = new Set<string>();
+  return raw.map((item: unknown, index) => {
+    const result = agentSchema.safeParse(item);
+    if (!result.success) {
+      throw new Error(
+        `The roster has a problem with ${problemWith(result.error)} in agent ${String(index + 1)}.`,
+      );
+    }
+    if (seen.has(result.data.id)) throw new Error(`The roster lists "${result.data.id}" twice.`);
+    seen.add(result.data.id);
+    return toAgent(result.data);
+  });
+}
+
+/** What the office window needs to know about each agent, in roster order (which also sets the seats). */
+export interface TeamMember {
+  readonly agentId: string;
+  readonly title: string;
+  readonly kind: string;
+  readonly role?: string;
+  readonly look?: AgentLook;
+  readonly desk: readonly string[];
+}
+
+/** "qa-tester" becomes "Qa tester": a readable name until the roster gives a real title. */
+const titleFromId = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1).replaceAll("-", " ");
+
+export function teamFrom(agents: readonly RosterAgent[]): TeamMember[] {
+  return agents.map((agent) => ({
+    agentId: agent.id,
+    title: agent.title ?? titleFromId(agent.id),
+    kind: agent.kind ?? (agent.scheduled ? SCHEDULED_KIND : "claude-code-subagent"),
+    desk: agent.desk ?? [],
+    ...(agent.role !== undefined ? { role: agent.role } : {}),
+    ...(agent.look !== undefined ? { look: agent.look } : {}),
+  }));
 }

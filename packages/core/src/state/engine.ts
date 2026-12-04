@@ -10,6 +10,10 @@ export interface SessionState {
   readonly tool?: string;
   /** Time of the latest applied event, in milliseconds since the epoch. */
   readonly lastEventAt: number;
+  /** When the current state started, in milliseconds since the epoch. */
+  readonly stateSince: number;
+  /** The agent's own one-line status, kept while the state lasts. */
+  readonly statusLine?: string;
 }
 
 /** Immutable snapshot of everything the engine has applied so far. */
@@ -45,13 +49,18 @@ export function applyEvent(current: EngineState, event: AgentEvent): EngineState
   }
 
   const state = TRANSITIONS[event.type];
+  const sameState = previous?.state === state;
+  // A new note's status line wins; otherwise the line lasts as long as the state does.
+  const statusLine = event.label ?? (sameState ? previous.statusLine : undefined);
   const next: SessionState = {
     agentId: event.agentId,
     sessionId: event.sessionId,
     project: event.project,
     state,
     lastEventAt: occurredAt,
+    stateSince: sameState ? previous.stateSince : occurredAt,
     ...(state === "calling_tool" && event.tool !== undefined ? { tool: event.tool } : {}),
+    ...(statusLine !== undefined ? { statusLine } : {}),
   };
   return { sessions: new Map(current.sessions).set(key, next), seenEventIds };
 }

@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseRoster } from "./roster.ts";
+import { DESK_ITEMS, parseRoster, teamFrom } from "./roster.ts";
+
+const minimal = ["version: 1", "agents:", "  - id: builder", "    kind: claude-code-subagent"].join("\n");
 
 describe("parseRoster", () => {
   it("reads each agent's id and marks scheduled task groups", () => {
@@ -14,27 +16,128 @@ describe("parseRoster", () => {
       "    kind: scheduled-task-group",
       "    shifts:",
       "      - name: Daily report",
+      "        task: Promo filter daily report",
     ].join("\n");
 
-    expect(parseRoster(text)).toEqual([
-      { id: "builder", scheduled: false },
-      { id: "inbox-manager", scheduled: true },
+    const agents = parseRoster(text);
+
+    expect(agents.map((a) => [a.id, a.scheduled])).toEqual([
+      ["builder", false],
+      ["inbox-manager", true],
     ]);
   });
 
-  it("reads the real team roster", () => {
+  it("reads the optional title, role, look and desk items", () => {
+    const text = [
+      "agents:",
+      "  - id: reviewer",
+      "    kind: claude-code-subagent",
+      "    title: Reviewer",
+      "    role: Reviews pull requests",
+      "    look: { skin: '#f6d2b5', hair: '#d8b26a', style: pony, accessory: glasses, shirt: '#2e9a95' }",
+      "    desk: [lamp, books]",
+    ].join("\n");
+
+    const [reviewer] = parseRoster(text);
+
+    expect(reviewer).toMatchObject({
+      id: "reviewer",
+      title: "Reviewer",
+      role: "Reviews pull requests",
+      look: { skin: "#f6d2b5", hair: "#d8b26a", style: "pony", accessory: "glasses", shirt: "#2e9a95" },
+      desk: ["lamp", "books"],
+    });
+  });
+
+  it("leaves the optional fields out when they are not set", () => {
+    const [builder] = parseRoster(minimal);
+
+    expect(builder).toEqual({ id: "builder", kind: "claude-code-subagent", scheduled: false, desk: [] });
+  });
+
+  it("reads the real team roster, with a title, look and desk for everyone", () => {
     const text = readFileSync(new URL("../../../../team/roster.yaml", import.meta.url), "utf8");
     const agents = parseRoster(text);
 
     expect(agents.map((a) => a.id)).toContain("builder");
     expect(agents.find((a) => a.id === "inbox-manager")?.scheduled).toBe(true);
+    for (const agent of agents) {
+      expect(agent.title, agent.id).toBeTruthy();
+      expect(agent.look, agent.id).toBeDefined();
+      expect(agent.desk.length, agent.id).toBeGreaterThan(0);
+    }
   });
 
   it("refuses an id that is not a plain name", () => {
-    expect(() => parseRoster("agents:\n  - id: <script>\n")).toThrow(/roster/);
+    expect(() => parseRoster("agents:\n  - id: <script>\n    kind: main-session\n")).toThrow(/roster/);
+  });
+
+  it("refuses the same id twice", () => {
+    expect(() => parseRoster(`${minimal}\n  - id: builder\n    kind: main-session\n`)).toThrow(/twice/);
   });
 
   it("refuses a roster with no agents", () => {
     expect(() => parseRoster("version: 1\n")).toThrow(/no agents/);
+  });
+
+  it("refuses more than three desk items, and items it does not know", () => {
+    expect(() => parseRoster(`${minimal}\n    desk: [mug, lamp, books, plant]\n`)).toThrow(/desk/);
+    expect(() => parseRoster(`${minimal}\n    desk: [rocket]\n`)).toThrow(/desk/);
+  });
+
+  it("refuses a colour that is not a plain hex colour, so nothing odd reaches the page", () => {
+    expect(() => parseRoster(`${minimal}\n    look: { shirt: "red;background:url(x)" }\n`)).toThrow(/look/);
+  });
+
+  it("refuses an entry that is not an agent at all", () => {
+    expect(() => parseRoster("agents:\n  - 42\n")).toThrow(/an entry in agent 1/);
+  });
+
+  it("refuses text that is not valid YAML with a clear message", () => {
+    expect(() => parseRoster("agents: [")).toThrow(/roster/);
+  });
+
+  it("knows the desk items the office can draw", () => {
+    expect(DESK_ITEMS).toContain("cactus");
+  });
+});
+
+describe("teamFrom", () => {
+  it("gives the office window each agent's name, role, kind, look and desk, in roster order", () => {
+    const text = [
+      "agents:",
+      "  - id: qa-tester",
+      "    kind: claude-code-subagent",
+      "    title: QA tester",
+      "    desk: [cactus]",
+      "  - id: builder",
+      "    kind: claude-code-subagent",
+    ].join("\n");
+
+    expect(teamFrom(parseRoster(text))).toEqual([
+      { agentId: "qa-tester", title: "QA tester", kind: "claude-code-subagent", desk: ["cactus"] },
+      { agentId: "builder", title: "Builder", kind: "claude-code-subagent", desk: [] },
+    ]);
+  });
+
+  it("passes the role and look through, and fills in what older callers leave out", () => {
+    const look = { style: "bun" };
+
+    expect(
+      teamFrom([
+        { id: "inbox-manager", scheduled: true, role: "Email shifts", look },
+        { id: "builder", scheduled: false },
+      ]),
+    ).toEqual([
+      {
+        agentId: "inbox-manager",
+        title: "Inbox manager",
+        kind: "scheduled-task-group",
+        role: "Email shifts",
+        look,
+        desk: [],
+      },
+      { agentId: "builder", title: "Builder", kind: "claude-code-subagent", desk: [] },
+    ]);
   });
 });

@@ -61,7 +61,7 @@ apps/web/src/
   `parseRoster` grows from a line reader into a real YAML parse with a Zod schema, since nested fields are
   now needed; unknown item or style names are refused with a clear message. Looks default from a hash of the
   agent id, so they are stable without being set.
-- **Team list:** the `/live` snapshot gains `team: [{agentId, title, role, kind, look, desk, seat}]` in
+- **Team list:** the `/live` snapshot gains `team: [{agentId, title, role, kind, look, desk}]` in
   roster order. Older clients ignore the extra field.
 - **Since:** `SessionState` gains `stateSince` (ms), set when a session's state changes; `AgentDisplayState`
   gains `since`. When the quiet period turns a session idle, `since` is the moment the period ran out.

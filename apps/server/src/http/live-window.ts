@@ -1,3 +1,4 @@
+import type { TeamMember } from "@parks-and-recs/core";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
@@ -22,6 +23,7 @@ export interface LiveSocket {
 export interface LiveWindowDeps {
   readonly token: string;
   readonly projection: OfficeProjection;
+  readonly team: readonly TeamMember[];
   readonly bus: EventBus<OfficeMessage>;
   readonly authTimeoutMs: number;
 }
@@ -51,7 +53,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
     const send = (message: object): void => {
       if (socket.readyState === OPEN) socket.send(JSON.stringify(message));
     };
-    send({ type: "snapshot", agents: deps.projection.snapshot() });
+    send({ type: "snapshot", agents: deps.projection.snapshot(), team: deps.team });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
     });

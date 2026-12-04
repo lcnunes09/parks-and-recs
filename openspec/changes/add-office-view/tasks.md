@@ -2,10 +2,10 @@
 
 ## 1. Data the window needs
 
-- [ ] 1.1 Test then read the roster with a YAML parser and a schema: optional `title`, `role`, `look`, `desk` (max 3 known items); clear errors; fill looks and desks in `team/roster.yaml` (verify: core tests)
-- [ ] 1.2 Test then add `stateSince` to sessions and `since` to display states, including the quiet-period case and replay (verify: core tests)
-- [ ] 1.3 Test then keep the latest status line per session as `statusLine` on display states (verify: core tests)
-- [ ] 1.4 Test then add the `team` list to the `/live` snapshot in roster order (verify: server live-window test)
+- [x] 1.1 Test then read the roster with a YAML parser and a schema: optional `title`, `role`, `look`, `desk` (max 3 known items); clear errors; fill looks and desks in `team/roster.yaml` (verify: core tests)
+- [x] 1.2 Test then add `stateSince` to sessions and `since` to display states, including the quiet-period case and replay (verify: core tests)
+- [x] 1.3 Test then keep the latest status line per session as `statusLine` on display states (verify: core tests)
+- [x] 1.4 Test then add the `team` list to the `/live` snapshot in roster order (verify: server live-window test)
 
 ## 2. Office model (no browser needed)
 

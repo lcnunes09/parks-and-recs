@@ -10,6 +10,24 @@ export interface RosterAgent {
   readonly id: string;
   /** Scheduled agents (like the Inbox Manager) start clocked out between shifts. */
   readonly scheduled: boolean;
+  /** What kind of worker this is, for example "claude-code-subagent". Optional for older callers. */
+  readonly kind?: string;
+  /** The name shown in the office, for example "QA tester". */
+  readonly title?: string;
+  /** One line about what the agent does. */
+  readonly role?: string;
+  readonly look?: AgentLook;
+  /** Up to three personal items on the agent's desk. */
+  readonly desk?: readonly string[];
+}
+
+/** How an agent's character looks. Colours are plain hex values; every field is optional. */
+export interface AgentLook {
+  readonly skin?: string;
+  readonly hair?: string;
+  readonly style?: string;
+  readonly accessory?: string;
+  readonly shirt?: string;
 }
 
 export interface Roster {

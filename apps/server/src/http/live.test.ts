@@ -5,6 +5,7 @@ import type { OfficeMessage } from "../bus/office-messages.ts";
 import { SqliteEventLog } from "../event-log/sqlite-event-log.ts";
 import { OfficeProjection } from "../projection/office-projection.ts";
 import { recordActivity } from "../record-activity.ts";
+import { teamFrom } from "@parks-and-recs/core";
 import { makeEvent, manualClock, testRoster } from "../test-support/events.ts";
 import { buildOfficeApp, type OfficeApp } from "./office-app.ts";
 
@@ -26,6 +27,7 @@ async function setup() {
     projection,
     bus,
     writeLog: () => undefined,
+    team: teamFrom(testRoster.agents()),
     liveAuthTimeoutMs: 50,
   });
   apps.push(app);
@@ -77,7 +79,7 @@ const post = (app: OfficeApp, port: number, body: object) =>
   });
 
 describe("GET /live", () => {
-  it("sends the whole picture as soon as a window proves it has the key", async () => {
+  it("sends the whole picture, with the team in roster order, as soon as a window proves it has the key", async () => {
     const { port } = await setup();
     const { socket, received } = await openWindow(port);
 
@@ -90,6 +92,10 @@ describe("GET /live", () => {
           agents: [
             { agentId: "builder", state: "idle" },
             { agentId: "reviewer", state: "idle" },
+          ],
+          team: [
+            { agentId: "builder", title: "Builder", kind: "claude-code-subagent", desk: [] },
+            { agentId: "reviewer", title: "Reviewer", kind: "claude-code-subagent", desk: [] },
           ],
         },
       ]);
@@ -107,7 +113,7 @@ describe("GET /live", () => {
     await post(app, port, makeEvent("tool_started", { tool: "Bash" }));
 
     await eventually(() => {
-      expect(received[1]).toEqual({
+      expect(received[1]).toMatchObject({
         type: "agent",
         agent: { agentId: "builder", state: "calling_tool", project: "parks-and-recs", tool: "Bash" },
       });

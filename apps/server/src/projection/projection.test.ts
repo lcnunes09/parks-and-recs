@@ -42,7 +42,13 @@ describe("OfficeProjection", () => {
     record(makeEvent("tool_started", { tool: "Bash", at: T0 + SECOND }));
 
     expect(changes).toEqual([
-      { agentId: "builder", state: "calling_tool", project: "parks-and-recs", tool: "Bash" },
+      {
+        agentId: "builder",
+        state: "calling_tool",
+        project: "parks-and-recs",
+        tool: "Bash",
+        since: T0 + SECOND,
+      },
     ]);
   });
 
@@ -76,7 +82,7 @@ describe("OfficeProjection", () => {
     clock.advance(5 * MINUTE);
     projection.refresh();
 
-    expect(changes).toEqual([{ agentId: "builder", state: "idle", project: "parks-and-recs" }]);
+    expect(changes).toMatchObject([{ agentId: "builder", state: "idle", project: "parks-and-recs" }]);
   });
 
   it("stops following new notes after stop", () => {

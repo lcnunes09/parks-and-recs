@@ -27,6 +27,7 @@ function setup() {
     projection,
     bus,
     writeLog: (line) => logLines.push(line),
+    team: [],
   });
   apps.push(app);
   return { app, log, logLines };
