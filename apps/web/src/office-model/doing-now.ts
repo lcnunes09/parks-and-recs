@@ -1,16 +1,5 @@
 import { STATUS, type AgentView } from "./status.ts";
-
-/** Plain words for the tools agents use most. Any other tool reads "Using <tool>". */
-const TOOL_PHRASES: ReadonlyMap<string, string> = new Map([
-  ["Bash", "Running a command"],
-  ["Edit", "Editing a file"],
-  ["Read", "Reading files"],
-  ["Grep", "Searching the code"],
-  ["Glob", "Searching the code"],
-  ["WebSearch", "Looking things up"],
-  ["WebFetch", "Looking things up"],
-  ["Write", "Writing a new file"],
-]);
+import { toolWords } from "./tool-words.ts";
 
 /** Waiting for you gets a direct ask instead of the status word. */
 const WAITING_WORDS = "Needs your OK";
@@ -22,7 +11,7 @@ const WAITING_WORDS = "Needs your OK";
 export function doingNow(agent: AgentView): string {
   if (agent.statusLine !== undefined) return agent.statusLine;
   if (agent.state === "calling_tool" && agent.tool !== undefined) {
-    return TOOL_PHRASES.get(agent.tool) ?? `Using ${agent.tool}`;
+    return toolWords(agent.tool);
   }
   if (agent.state === "blocked") return WAITING_WORDS;
   return STATUS[agent.state].word;
