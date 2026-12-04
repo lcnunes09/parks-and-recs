@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+import { parseAgentEvent } from "./parse-agent-event.ts";
+import { validRawEvent } from "./fixtures.ts";
+
+/** Helper: parse and expect a rejection, returning the joined reasons. */
+function rejectionReasons(raw: unknown): string {
+  const result = parseAgentEvent(raw);
+  expect(result.ok).toBe(false);
+  if (result.ok) throw new Error("expected a rejection");
+  return result.errors.map((e) => e.reason).join(" | ");
+}
+
+describe("parseAgentEvent: allowed fields", () => {
+  it("accepts a valid event and keeps exactly the allowed fields", () => {
+    const result = parseAgentEvent(validRawEvent());
+    expect(result).toEqual({ ok: true, event: validRawEvent() });
+  });
+
+  it("accepts an event without the optional tool and label", () => {
+    const { tool: _tool, label: _label, ...required } = validRawEvent({ type: "session_started" });
+    const result = parseAgentEvent(required);
+    expect(result.ok).toBe(true);
+  });
+
+  it("drops unknown fields such as prompt and file_contents", () => {
+    const result = parseAgentEvent(
+      validRawEvent({ prompt: "please fix my bug", file_contents: "const x = 1" }),
+    );
+    expect(result).toEqual({ ok: true, event: validRawEvent() });
+  });
+
+  it("never keeps any part of a prompt field", () => {
+    const result = parseAgentEvent(validRawEvent({ prompt: "my private message" }));
+    expect(JSON.stringify(result)).not.toContain("my private message");
+  });
+
+  it("rejects input that is not an object", () => {
+    expect(parseAgentEvent("hello").ok).toBe(false);
+    expect(parseAgentEvent(null).ok).toBe(false);
+  });
+});
+
+describe("parseAgentEvent: types and sources", () => {
+  it("rejects an unsupported event type and names the type field", () => {
+    expect(rejectionReasons(validRawEvent({ type: "launch_rocket" }))).toMatch(/^type:/);
+  });
+
+  it("rejects an unknown source and names the source field", () => {
+    expect(rejectionReasons(validRawEvent({ source: "email_body" }))).toMatch(/^source:/);
+  });
+
+  it("rejects a missing required field", () => {
+    const { agentId: _agentId, ...rest } = validRawEvent();
+    expect(rejectionReasons(rest)).toMatch(/^agentId:/);
+  });
+});
+
+describe("parseAgentEvent: field limits", () => {
+  it("rejects a 500-character project name and names the field", () => {
+    expect(rejectionReasons(validRawEvent({ project: "p".repeat(500) }))).toMatch(/^project:/);
+  });
+
+  it("accepts ids made of letters, digits, dot, dash, underscore and colon", () => {
+    expect(parseAgentEvent(validRawEvent({ sessionId: "a.b-c_d:9" })).ok).toBe(true);
+  });
+
+  it("rejects a status label longer than 80 characters", () => {
+    expect(rejectionReasons(validRawEvent({ label: "x".repeat(81) }))).toMatch(/^label:/);
+  });
+
+  it("rejects a status label with line breaks or control characters", () => {
+    expect(rejectionReasons(validRawEvent({ label: "line one\nline two" }))).toMatch(/^label:/);
+  });
+
+  it("keeps markup in the label as literal text", () => {
+    const result = parseAgentEvent(validRawEvent({ label: "<b>hi</b>" }));
+    expect(result).toEqual({ ok: true, event: validRawEvent({ label: "<b>hi</b>" }) });
+  });
+
+  it("rejects an occurred-at value without a time zone", () => {
+    expect(rejectionReasons(validRawEvent({ occurredAt: "2026-12-04 10:00" }))).toMatch(
+      /^occurredAt:/,
+    );
+    expect(rejectionReasons(validRawEvent({ occurredAt: "2026-12-04T10:00:00" }))).toMatch(
+      /^occurredAt:/,
+    );
+  });
+
+  it("accepts UTC and offset time zones", () => {
+    expect(parseAgentEvent(validRawEvent({ occurredAt: "2026-12-04T17:00:00Z" })).ok).toBe(true);
+    expect(parseAgentEvent(validRawEvent({ occurredAt: "2026-12-04T10:00:00.123-07:00" })).ok).toBe(
+      true,
+    );
+  });
+});
+
+describe("parseAgentEvent: sensitive content and safe errors", () => {
+  it.each([
+    ["an sk- API key", "sk-ant-api03-AbCdEfGhIjKlMnOpQrStUv"],
+    ["a GitHub token", "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"],
+    ["an AWS access key", "AKIAABCDEFGHIJKLMNOP"],
+    ["a long random string", "token Zx8kQ2mP9vL4nR7tY1wB6cD3fG5hJ0sA2qE"],
+  ])("rejects a label that looks like %s without repeating it", (_name, secret) => {
+    const reasons = rejectionReasons(validRawEvent({ label: secret }));
+    expect(reasons).toMatch(/^label:/);
+    expect(reasons).not.toContain(secret);
+  });
+
+  it("does not flag ordinary status text", () => {
+    expect(parseAgentEvent(validRawEvent({ label: "Running the unit tests for core" })).ok).toBe(
+      true,
+    );
+  });
+
+  it("names the agent id field and the broken rule without echoing the value", () => {
+    const reasons = rejectionReasons(validRawEvent({ agentId: "bad agent" }));
+    expect(reasons).toMatch(/^agentId: /);
+    expect(reasons).toMatch(/letters, digits/);
+    expect(reasons).not.toContain("bad agent");
+  });
+
+  it("never echoes any rejected value, for every invalid field", () => {
+    const marker = "LEAKCHECK";
+    const raw = validRawEvent({
+      eventId: `${marker} 1`,
+      type: `${marker}_type`,
+      source: `${marker}_src`,
+      occurredAt: `${marker}`,
+      label: `${marker}\n`,
+    });
+    expect(rejectionReasons(raw)).not.toContain(marker);
+  });
+});

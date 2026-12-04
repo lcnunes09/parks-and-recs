@@ -2,14 +2,14 @@
 
 ## 1. Project setup
 
-- [ ] 1.1 Create the `packages/core` npm workspace and add TypeScript (strict mode), Vitest and Zod as pinned dependencies with a lockfile; verify `npm test` runs an empty suite and passes
-- [ ] 1.2 Add `npm run typecheck` and `npm test` to the CI workflow; verify the pull request shows both checks green
+- [x] 1.1 Create the `packages/core` npm workspace and add TypeScript (strict mode), Vitest and Zod as pinned dependencies with a lockfile; verify `npm test` runs an empty suite and passes
+- [x] 1.2 Add `npm run typecheck` and `npm test` to the CI workflow; verify the pull request shows both checks green
 
 ## 2. Agent events (`agent-events`)
 
-- [ ] 2.1 Write failing tests for every agent-events scenario (valid event, unknown fields dropped, bad type, bad source, oversized field, markup kept as text, missing time zone); verify they fail for the right reason
-- [ ] 2.2 Implement the event schema and `parseAgentEvent` in `packages/core/src/events/` so those tests pass; verify with `npm test`
-- [ ] 2.3 Write failing tests for sensitive content (prompt field not kept, secret-looking label rejected) and safe error messages (reason names the field, never contains the value), then implement the secret detector and error formatter; verify with `npm test`
+- [x] 2.1 Write failing tests for every agent-events scenario (valid event, unknown fields dropped, bad type, bad source, oversized field, markup kept as text, missing time zone); verify they fail for the right reason
+- [x] 2.2 Implement the event schema and `parseAgentEvent` in `packages/core/src/events/` so those tests pass; verify with `npm test`
+- [x] 2.3 Write failing tests for sensitive content (prompt field not kept, secret-looking label rejected) and safe error messages (reason names the field, never contains the value), then implement the secret detector and error formatter; verify with `npm test`
 - [ ] 2.4 Document the event fields and an example event in `packages/core/src/events/README.md`; verify the example parses in a test
 
 ## 3. Agent state (`agent-state`)
