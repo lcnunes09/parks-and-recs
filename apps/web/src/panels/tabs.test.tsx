@@ -165,6 +165,33 @@ describe("AgentCard", () => {
     }
   });
 
+  it('Reading needs: an agent at the café says "At the café" and shows its four need bars', () => {
+    const atCafe = {
+      id: "qa",
+      needs: { energy: 0.6, coffee: 0.3, fun: 0.9, company: 0.5 },
+      at: { x: -3.45, z: -6.2 },
+      plan: { kind: "spot", spot: "cafe", seat: 0, left: 60, playing: false },
+    } as const;
+    render(
+      <AgentCard
+        row={row("qa", "QA tester", { state: "idle" })}
+        now={NOW}
+        onClose={() => undefined}
+        life={atCafe}
+      />,
+    );
+
+    const card = screen.getByRole("dialog", { name: "QA tester" });
+    expect(within(card).getByText("At the café")).toBeDefined();
+    expect(within(card).getAllByRole("meter")).toHaveLength(4);
+  });
+
+  it("leaves out place and needs when office life is not running", () => {
+    render(<AgentCard row={builder} now={NOW} onClose={() => undefined} />);
+
+    expect(screen.queryAllByRole("meter")).toHaveLength(0);
+  });
+
   it("shows the agent's avatar next to the name", () => {
     render(<AgentCard row={builder} now={NOW} onClose={() => undefined} />);
 

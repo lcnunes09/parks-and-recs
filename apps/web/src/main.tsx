@@ -12,7 +12,7 @@ import { KeyStore } from "./key/key-store.ts";
 import { CeoLookStore } from "./look/ceo-look-store.ts";
 import { browserSocket, liveUrl } from "./live/browser-socket.ts";
 import { OfficeConnection } from "./live/office-connection.ts";
-import { seededRandom } from "./office-model/index.ts";
+import { lifeSeed, seededRandom } from "./office-model/index.ts";
 import { createLifeStore, startLifeClock, tickLife } from "./store/life-store.ts";
 import { createOfficeStore } from "./store/office-store.ts";
 
@@ -61,9 +61,10 @@ new OfficeConnection({
   },
 }).start();
 
-// Office life: seeded with the page-load time, so each visit plays out differently. Ticked once a second; it
+// Office life: seeded with the page-load time, so each visit plays out differently (a `?life-seed=7` in the
+// address fixes the day for screenshots and browser tests). Ticked once a second; it
 // reads status from the store but never writes it, sends nothing and costs no tokens.
-const life = createLifeStore({ random: seededRandom(Date.now()) });
+const life = createLifeStore({ random: seededRandom(lifeSeed(window.location.search, Date.now())) });
 startLifeClock({
   every: (run, ms) => {
     const timer = window.setInterval(run, ms);

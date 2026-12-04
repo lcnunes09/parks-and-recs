@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useState, type ComponentType } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { useStore } from "zustand";
 import { AgentCard } from "./panels/AgentCard.tsx";
 import { FoldHeader } from "./panels/FoldHeader.tsx";
@@ -11,8 +11,8 @@ import { SummaryLine } from "./panels/SummaryLine.tsx";
 import { Tabs } from "./panels/Tabs.tsx";
 import { TeamList } from "./panels/TeamList.tsx";
 import { YouCard } from "./panels/YouCard.tsx";
-import type { FullLook } from "./office-model/index.ts";
-import type { LifeStore } from "./store/life-store.ts";
+import { ceoWords, wingsFor, type FullLook } from "./office-model/index.ts";
+import { createLifeStore, type LifeStore } from "./store/life-store.ts";
 import { rowsOf, type AgentRow, type OfficeStore } from "./store/office-store.ts";
 
 /** What the 3D room needs. Injected, so tests and browsers without 3D never load three.js. */
@@ -72,6 +72,13 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
   const setCeoLook = useStore(store, (s) => s.setCeoLook);
   const youOpen = useStore(store, (s) => s.youOpen);
   const openYou = useStore(store, (s) => s.openYou);
+  // Without office life (as in most tests) a still, empty life store stands in, so the hooks below always run.
+  const still = useMemo(() => createLifeStore({ random: () => 0.5 }), []);
+  const lifeStore = life ?? still;
+  const ceo = useStore(lifeStore, (s) => s.ceo);
+  const cardLife = useStore(lifeStore, (s) =>
+    selected === undefined ? undefined : s.world.agents.get(selected),
+  );
   const now = useNow(clock);
   const [view, setView] = useState("office");
   const [teamOpen, setTeamOpen] = useState(!narrow);
@@ -86,6 +93,7 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
 
   const rows = rowsOf({ team, agents });
   const card = rows.find((r) => r.agentId === selected);
+  const wings = wingsFor(rows.map((r) => r.member.seat));
   const floating = has3D && Room !== undefined;
   return (
     <div className={floating ? "office floating" : "office"} data-view={view}>
@@ -139,8 +147,18 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
         ]}
       />
       <OfflineBanner status={status} />
-      {card && <AgentCard row={card} now={now} onClose={closeCard} />}
-      {youOpen && <YouCard look={ceoLook} onLook={setCeoLook} onClose={closeYou} />}
+      {card && <AgentCard row={card} now={now} onClose={closeCard} life={cardLife} />}
+      {youOpen && (
+        <YouCard
+          look={ceoLook}
+          onLook={setCeoLook}
+          onClose={closeYou}
+          where={ceoWords(ceo)}
+          onWalk={(place) => {
+            lifeStore.getState().walkToPlace(place, wings);
+          }}
+        />
+      )}
     </div>
   );
 }
