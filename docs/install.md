@@ -77,6 +77,11 @@ The page loads nothing from the internet and talks only to the office on your co
 - **Lunch.** Agents get hungry as the day goes on, and faster from 12:00 to 1:30 PM on your computer's clock.
   Around noon they gather at the picnic table in the park, with a sandwich, ramen or sushi in a bubble over
   their heads. The café also gives them a small snack.
+- **Feelings.** Each face shows how the agent feels: worried while waiting for you, focused while working,
+  proud after replying, then tired, hungry or bored when that bar is low, and happy otherwise (always happy at
+  ping-pong and lunch). The card says it in words too, for example "Feeling: Tired".
+- **Personal space.** People and pets step around each other instead of walking through. With no room to step
+  aside, someone waits a moment (never more than 3 seconds) and then carries on.
 - **Each agent's card** says where they are ("At the lunch table") and shows their energy, coffee, hunger, fun
   and company.
 - **For you.** When an agent finishes answering you, it shows "Replied" in teal and appears under **For you**

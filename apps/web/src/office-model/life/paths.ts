@@ -171,6 +171,11 @@ function graphFor(wings: number): Graph {
   return graph;
 }
 
+/** True when someone can walk straight from `a` to `b` without crossing a wall or furniture. */
+export function walkable(a: Point, b: Point, wings: number): boolean {
+  return graphFor(wings).clear(a, b);
+}
+
 /**
  * The shortest route from `from` to `to` that crosses no wall or furniture, as a list of points starting at
  * `from` and ending at `to`. Dijkstra over the two ends plus the hallway and furniture-corner points.
