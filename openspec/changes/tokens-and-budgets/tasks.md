@@ -2,9 +2,11 @@
 
 ## 1. Budget rules (core)
 
-- [ ] 1.1 Test then add `limits`, `localDay`, `room` and `split` (verify: "An empty wallet", "A new day", "Counting what was used")
-- [ ] 1.2 Test then add `starOfWeek` (verify: "Picking the star")
-- [ ] 1.3 Test then add `PromptFacts` and the prompt builder (verify: "A reflection after a busy day")
+- [x] 1.1 Test then add `limits`, `localDay`, `room` and `split` (verify: "An empty wallet", "A new day", "Counting what was used")
+- [x] 1.2 Test then add `starOfWeek` (verify: "Picking the star")
+- [x] 1.3 Test then add `PromptFacts` and the prompt builder (verify: "A reflection after a busy day")
+  - Also added `funCharge` (wallet first, then the star's bonus), `usedTokens` and `checkLines` (the line checks
+    from design 4), so the server only wires them up.
 
 ## 2. Spend record and fun desk (server)
 
