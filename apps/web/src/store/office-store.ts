@@ -5,6 +5,8 @@ import { CEO_LOOK, cloudCrewRows, type AgentView, type FullLook } from "../offic
 
 export interface OfficeState {
   readonly status: ConnectionStatus;
+  /** Which release the office is ("v0.7.0", or "dev"); unknown until the office first answers. */
+  readonly version: string | undefined;
   /** Who is on the team, in roster order, with their desks. */
   readonly team: readonly SeatedMember[];
   /** The latest state of each agent, by id. */
@@ -64,6 +66,7 @@ export function createOfficeStore({
 }: OfficeStoreDeps = {}) {
   return createStore<OfficeState & OfficeActions>()((set, get) => ({
     status: "connecting",
+    version: undefined,
     team: [],
     agents: new Map(),
     selected: undefined,
@@ -82,7 +85,11 @@ export function createOfficeStore({
           set({ status: event.status });
           return;
         case "snapshot":
-          set({ team: event.team, agents: new Map(event.agents.map((a) => [a.agentId, a])) });
+          set({
+            version: event.version,
+            team: event.team,
+            agents: new Map(event.agents.map((a) => [a.agentId, a])),
+          });
           return;
         case "agent":
           set((state) => ({ agents: new Map(state.agents).set(event.agent.agentId, event.agent) }));

@@ -26,6 +26,15 @@ describe("office store", () => {
     ]);
   });
 
+  it("remembers which release the office is, and knows none before it connects", () => {
+    const store = createOfficeStore();
+    expect(store.getState().version).toBeUndefined();
+
+    store.getState().apply({ type: "snapshot", version: "v0.7.0", team, agents: [] });
+
+    expect(store.getState().version).toBe("v0.7.0");
+  });
+
   it("shows an agent with no news yet as free", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [] });

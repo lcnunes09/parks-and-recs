@@ -162,6 +162,16 @@ describe("OfficeConnection", () => {
 });
 
 describe("parseMessage", () => {
+  it("keeps the release the office says it is, and drops anything that is not a release", () => {
+    const snapshot = (version: unknown) =>
+      JSON.stringify({ type: "snapshot", version, agents: [], team: [] });
+
+    expect(parseMessage(snapshot("v0.7.0"))).toMatchObject({ version: "v0.7.0" });
+    expect(parseMessage(snapshot("dev"))).toMatchObject({ version: "dev" });
+    expect(parseMessage(snapshot("<b>v1</b>"))).not.toHaveProperty("version");
+    expect(parseMessage(snapshot(7))).not.toHaveProperty("version");
+  });
+
   it("drops agents and team members that are missing what the window needs", () => {
     const event = parseMessage(
       JSON.stringify({

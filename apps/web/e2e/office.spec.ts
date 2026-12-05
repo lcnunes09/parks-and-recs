@@ -15,6 +15,8 @@ test("the private link opens the office, clears the address bar and shows change
   await page.goto(`${office.address}#key=${office.key}`);
 
   await expect(page.getByRole("status")).toContainText("free");
+  // Run from a clone of the code, the office is not a release, so it says "dev" beside its name.
+  await expect(page.locator(".summary strong")).toHaveText("Parks & Recs | dev");
   expect(page.url()).toBe(office.address);
   // The 3D room where the browser can draw it, otherwise the note that says it is unavailable.
   await expect(page.locator(".room, .note").first()).toBeVisible({ timeout: 15_000 });
