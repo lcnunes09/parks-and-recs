@@ -1,0 +1,59 @@
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { describe, expect, it } from "vitest";
+import { Mailbox, MAX_AGE_MS } from "./mailbox.ts";
+import { SqlShelf, type Sql } from "./sql-shelf.ts";
+
+/** The same shape as a Durable Object's `ctx.storage.sql`, backed by Node's own SQLite, for tests. */
+function nodeSql(): Sql {
+  const db = new DatabaseSync(":memory:");
+  return {
+    exec: (query: string, ...bindings: unknown[]) => {
+      const statement = db.prepare(query);
+      const rows = /^\s*select/i.test(query)
+        ? (statement.all(...(bindings as SQLInputValue[])) as Record<string, unknown>[])
+        : (statement.run(...(bindings as SQLInputValue[])), []);
+      return { toArray: () => rows };
+    },
+  };
+}
+
+describe("SqlShelf (the deployed relay's storage)", () => {
+  it("keeps notes in order and answers after a cursor, in pages", () => {
+    const shelf = new SqlShelf(nodeSql());
+    shelf.put({ seq: 1, at: 10, note: { a: 1 } });
+    shelf.put({ seq: 2, at: 11, note: { a: 2 } });
+    shelf.put({ seq: 3, at: 12, note: { a: 3 } });
+
+    expect(shelf.lastSeq()).toBe(3);
+    expect(shelf.size()).toBe(3);
+    expect(shelf.after(1, 1)).toEqual([{ seq: 2, at: 11, note: { a: 2 } }]);
+  });
+
+  it("drops old notes and the oldest beyond the limit, but never reuses a number", () => {
+    const shelf = new SqlShelf(nodeSql());
+    for (let seq = 1; seq <= 4; seq += 1) shelf.put({ seq, at: seq * 10, note: { seq } });
+
+    shelf.trim(20, 2);
+
+    expect(shelf.after(0, 10).map((e) => e.seq)).toEqual([3, 4]);
+    shelf.trim(100, 10);
+    expect(shelf.size()).toBe(0);
+    expect(shelf.lastSeq()).toBe(4);
+  });
+
+  it("starts from where it left off after a restart (same storage, new shelf)", () => {
+    const sql = nodeSql();
+    new SqlShelf(sql).put({ seq: 7, at: 1, note: {} });
+
+    expect(new SqlShelf(sql).lastSeq()).toBe(7);
+  });
+
+  it("works under the mailbox: Old notes go", () => {
+    let now = 0;
+    const mailbox = new Mailbox({ shelf: new SqlShelf(nodeSql()), now: () => now });
+    mailbox.add({ type: "prompt_received" });
+    now = MAX_AGE_MS + 1;
+
+    expect(mailbox.after(0)).toEqual([]);
+  });
+});

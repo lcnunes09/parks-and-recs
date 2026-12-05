@@ -1,0 +1,18 @@
+# The Cloud crew relay on Cloudflare Workers (free plan). See docs/cloud-crew.md for the steps.
+# The two keys are secrets, never written here: `npx wrangler secret put WRITE_KEY` and `READ_KEY`.
+name = "parks-and-recs-relay"
+main = "src/worker.ts"
+compatibility_date = "2026-11-01"
+# Logs only say a request happened; the relay never logs note contents or keys.
+workers_dev = true
+# No usage data from wrangler.
+send_metrics = false
+
+[[durable_objects.bindings]]
+name = "MAILBOX"
+class_name = "RelayMailbox"
+
+# SQLite-backed Durable Objects are the ones the free plan includes.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RelayMailbox"]
