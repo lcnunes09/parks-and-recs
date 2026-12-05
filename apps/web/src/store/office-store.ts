@@ -1,7 +1,13 @@
 import type { SeatedMember } from "@parks-and-recs/core";
 import { createStore } from "zustand/vanilla";
 import type { ConnectionEvent, ConnectionStatus } from "../live/office-connection.ts";
-import { CEO_LOOK, cloudCrewRows, type AgentView, type FullLook } from "../office-model/index.ts";
+import {
+  CEO_LOOK,
+  cloudCrewRows,
+  type AgentView,
+  type FullLook,
+  type Question,
+} from "../office-model/index.ts";
 import { workLine, type ChatLine } from "../office-model/chat/work-line.ts";
 
 /** The chat keeps the newest lines of this window only; it is never saved. */
@@ -27,6 +33,8 @@ export interface OfficeState {
   readonly youOpen: boolean;
   /** The replies you pressed "Got it" on, in this browser (see `seenKey`). */
   readonly seen: ReadonlySet<string>;
+  /** Open approvals you may answer from Needs you (answering from the office is on). Never saved. */
+  readonly questions: readonly Question[];
   /** The office chat (newest last): work lines from real work and social lines from free time. */
   readonly chat: readonly ChatLine[];
 }
@@ -90,6 +98,7 @@ export function createOfficeStore({
     ceoLook,
     youOpen: false,
     seen,
+    questions: [],
     chat: [],
     say: (line) => {
       set((state) => ({ chat: added(state.chat, line) }));
@@ -110,7 +119,11 @@ export function createOfficeStore({
             device: event.device,
             team: event.team,
             agents: new Map(event.agents.map((a) => [a.agentId, a])),
+            questions: event.questions ?? [],
           });
+          return;
+        case "questions":
+          set({ questions: event.questions });
           return;
         case "agent":
           set((state) => {

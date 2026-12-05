@@ -19,10 +19,10 @@
 
 ## 3. The page
 
-- [ ] 3.1 Test then add the preview and Approve / Deny to Needs you (verify: "Approve a command", "Deny a change")
-- [ ] 3.2 Browser test and design check screenshots
+- [x] 3.1 Test then add the preview and Approve / Deny to Needs you (verify: "Approve a command", "Deny a change")
+- [x] 3.2 Browser test and design check screenshots
 
 ## 4. Docs and owner check
 
-- [ ] 4.1 Explain the setting and the accepted risk in the install guide
+- [x] 4.1 Explain the setting and the accepted risk in the install guide
 - [ ] 4.2 Owner check: approve one real command from the office

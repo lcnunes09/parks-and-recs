@@ -26,6 +26,21 @@ describe("office store", () => {
     ]);
   });
 
+  it("keeps the open questions from the picture and replaces them on each change", () => {
+    const store = createOfficeStore();
+    expect(store.getState().questions).toEqual([]);
+    const q = { id: "q1", agentId: "builder", tool: "Bash", preview: "npm test" };
+
+    store.getState().apply({ type: "snapshot", team, agents: [], questions: [q] });
+    expect(store.getState().questions).toEqual([q]);
+
+    store.getState().apply({ type: "questions", questions: [] });
+    expect(store.getState().questions).toEqual([]);
+
+    store.getState().apply({ type: "snapshot", team, agents: [] });
+    expect(store.getState().questions).toEqual([]);
+  });
+
   it("remembers which release the office is, and knows none before it connects", () => {
     const store = createOfficeStore();
     expect(store.getState().version).toBeUndefined();
