@@ -48,6 +48,18 @@ describe("OfficeProjection", () => {
     expect(saved[0]?.model).toBe("claude-opus-5");
   });
 
+  it("Gone quiet: a Cloud crew member that sends nothing for 30 minutes is told to leave its desk", () => {
+    const { record, projection, changes, clock } = setup();
+    projection.start();
+    record(makeEvent("prompt_received", { agentId: "cloud:abc12345", runsIn: "cloud" }));
+    expect(stateOf(projection.snapshot(), "cloud:abc12345")?.state).toBe("thinking");
+
+    clock.advance(30 * MINUTE);
+    projection.refresh();
+
+    expect(changes.at(-1)).toMatchObject({ agentId: "cloud:abc12345", state: "clocked_out" });
+  });
+
   it("publishes only the agents whose state changed", () => {
     const { record, projection, changes } = setup();
     projection.start();
