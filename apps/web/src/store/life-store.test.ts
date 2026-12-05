@@ -188,6 +188,10 @@ describe("social chat from office life", () => {
     expect(chat.every((line) => line.kind === "social" && ["builder", "reviewer"].includes(line.from))).toBe(
       true,
     );
+    // Each line knows its conversation and place, so the Chat section can show them together.
+    expect(chat.every((line) => line.conversation !== undefined && line.place?.startsWith("the "))).toBe(
+      true,
+    );
   });
 
   const atTheCafe = () => {
@@ -228,6 +232,9 @@ describe("social chat from office life", () => {
     for (let i = 0; i < 12; i++) tickLife(office.getState(), life, 1, askForLines);
 
     expect(asks.at(0)).toMatchObject({ spot: "café", moods: ["happy", "happy"] });
+    // A model-written reply: the office gets the opening line, which was already said, to answer it.
+    const opening = office.getState().chat.find((line) => line.kind === "social");
+    expect(asks.at(0)).toMatchObject({ opener: opening?.text });
     const fun = office.getState().chat.filter((line) => line.fun === true);
     expect(fun.map((line) => line.text)).toEqual(["Best coffee in the park.", "You say that every morning."]);
   });

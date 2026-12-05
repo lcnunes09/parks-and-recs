@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ChatLine } from "../office-model/chat/work-line.ts";
 import { named } from "../test-support/rows.ts";
@@ -39,6 +39,36 @@ describe("ChatSection", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "All" }));
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("Two spots at once: shows each conversation's lines together under its place", () => {
+    const talk = (at: number, from: string, text: string, conversation: string, place: string): ChatLine => ({
+      at,
+      from,
+      text,
+      kind: "social",
+      conversation,
+      place,
+    });
+    const lines = [
+      talk(AT, "builder", "Oat milk or regular today?", "cafe-1", "the café"),
+      talk(AT, "qa", "Best of three?", "games-2", "the game corner"),
+      talk(AT, "qa", "Oat. I'm being good this week.", "cafe-1", "the café"),
+    ];
+    render(<ChatSection rows={rows} chat={lines} open onToggle={vi.fn()} />);
+
+    const cafe = screen.getByRole("group", { name: "at the café" });
+    expect(
+      within(cafe)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      expect.stringContaining("Oat milk or regular today?"),
+      expect.stringContaining("Oat. I'm being good this week."),
+    ]);
+    expect(
+      within(screen.getByRole("group", { name: "at the game corner" })).getByText("Best of three?"),
+    ).toBeTruthy();
   });
 
   it("folds on its header, and says so when nothing was said yet", () => {

@@ -25,14 +25,19 @@ export interface Started {
   readonly speakers: readonly string[];
   /** The time of day, for the model's prompt. */
   readonly part: DayPart;
+  /** The line it opened with (already said by the first speaker), for the model to answer. */
+  readonly opener: string;
 }
 
 /** A line just said at a spot, for the chat log. */
 export interface SaidAt extends Said {
   readonly spot: SpotId;
+  /** Which conversation the line belongs to ("cafe-3"), so the chat log can show its lines together. */
+  readonly conversation: string;
 }
 
 export interface Conversation {
+  readonly id: string;
   readonly lines: readonly Said[];
   /** The line being said now, and how many seconds it has left. */
   readonly index: number;
@@ -46,9 +51,11 @@ export interface Chats {
   readonly waits: ReadonlyMap<SpotId, number>;
   /** Which exchanges were said, and when, so none comes back within the hour (see `choose-exchange.ts`). */
   readonly memory: Memory;
+  /** How many conversations have started, for each one's id. */
+  readonly count: number;
 }
 
-export const NO_CHATS: Chats = { running: new Map(), waits: new Map(), memory: NO_MEMORY };
+export const NO_CHATS: Chats = { running: new Map(), waits: new Map(), memory: NO_MEMORY, count: 0 };
 
 /** What the office already shows about everyone, for exchanges about them. All optional: none is needed. */
 export interface TalkFacts {
@@ -133,6 +140,7 @@ export function talk(
   const running = new Map(chats.running);
   const waits = new Map(chats.waits);
   let memory = chats.memory;
+  let count = chats.count;
   const said: SaidAt[] = [];
   const started: Started[] = [];
   const end = (spot: SpotId) => {
@@ -161,7 +169,7 @@ export function talk(
         continue;
       }
       running.set(spot, { ...now, index, left: LINE_SECONDS });
-      said.push({ ...line, spot });
+      said.push({ ...line, spot, conversation: now.id });
       continue;
     }
     // Nobody to talk to.
@@ -182,16 +190,19 @@ export function talk(
       continue;
     }
     memory = next.memory;
+    count += 1;
+    const id = `${spot}-${String(count)}`;
     waits.delete(spot);
-    running.set(spot, { lines: next.lines, index: 0, left: LINE_SECONDS });
-    said.push({ ...opening, spot });
+    running.set(spot, { id, lines: next.lines, index: 0, left: LINE_SECONDS });
+    said.push({ ...opening, spot, conversation: id });
     started.push({
       spot,
       speakers: [...new Set(next.lines.map((line) => line.speaker))],
       part: dayPart(minute),
+      opener: opening.text,
     });
   }
-  return { chats: { running, waits, memory }, said, started };
+  return { chats: { running, waits, memory, count }, said, started };
 }
 
 /**

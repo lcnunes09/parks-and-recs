@@ -56,6 +56,22 @@ describe("banterPrompt", () => {
     expect(prompt.user).toContain("Leo: Coffee first.");
     expect(prompt.system).toMatch(/never mention code/i);
   });
+
+  it("A model-written reply: asks for lines that each answer the one before, after the opening line", () => {
+    const prompt = banterPrompt({
+      speakers: [
+        { name: "Kenji", title: "QA tester", mood: "happy" },
+        { ...priya, mood: "bored" },
+      ],
+      place: "game corner",
+      part: "afternoon",
+      said: [{ speaker: "Kenji", text: "Best of three?" }],
+    });
+
+    expect(prompt.user).toContain("Kenji: Best of three?");
+    expect(prompt.system).toContain("Each line answers the one before it");
+    expect(prompt.user).toMatch(/replies that follow/);
+  });
 });
 
 describe("speechPrompt", () => {

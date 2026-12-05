@@ -69,6 +69,11 @@ const PARTS: readonly DayPart[] = ["morning", "lunch", "afternoon", "evening"];
 const REQUEST_ID = /^[A-Za-z0-9-]{1,64}$/;
 const SPOT = /^[\p{L} ]{1,24}$/u;
 const MOOD = /^[a-z]{1,16}$/;
+/**
+ * An opening line: plain words and everyday punctuation only, so no command, path or markup reaches a prompt.
+ * At most 80 characters, like a model-written line (BANTER_CHARS).
+ */
+const OPENER = /^[\p{L}\p{N} .,!?'’;:()-]{1,80}$/u;
 const isWords = (value: unknown, min: number, max: number): value is string[] =>
   Array.isArray(value) &&
   value.length >= min &&
@@ -84,13 +89,23 @@ export function parseBanter(
 ): { readonly id: string; readonly request: BanterRequest } | undefined {
   const message = parseJson(text);
   if (message === undefined) return undefined;
-  const { type, id, spot, speakers, moods, part } = message;
+  const { type, id, spot, speakers, moods, part, opener } = message;
   if (type !== "banter" || typeof id !== "string" || !REQUEST_ID.test(id)) return undefined;
   if (typeof spot !== "string" || !SPOT.test(spot)) return undefined;
   if (!isWords(speakers, 2, 4) || !isWords(moods, speakers.length, speakers.length)) return undefined;
   if (!moods.every((mood) => MOOD.test(mood))) return undefined;
   if (!PARTS.includes(part as DayPart)) return undefined;
-  return { id, request: { speakers, moods, place: spot, part: part as DayPart } };
+  if (opener !== undefined && (typeof opener !== "string" || !OPENER.test(opener))) return undefined;
+  return {
+    id,
+    request: {
+      speakers,
+      moods,
+      place: spot,
+      part: part as DayPart,
+      ...(opener === undefined ? {} : { opener }),
+    },
+  };
 }
 
 const asText = (data: unknown): string => (Buffer.isBuffer(data) ? data.toString("utf8") : "");

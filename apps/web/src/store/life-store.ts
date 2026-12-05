@@ -45,6 +45,9 @@ export interface SaidLine {
   readonly at: number;
   readonly speaker: string;
   readonly text: string;
+  /** Its conversation ("cafe-3") and where it was said ("the café"), so the log shows the lines together. */
+  readonly conversation: string;
+  readonly place: string;
   /** Written by the model from the fun budget. */
   readonly fun?: true;
 }
@@ -55,6 +58,8 @@ export interface BanterAsk {
   readonly speakers: readonly string[];
   readonly moods: readonly string[];
   readonly part: Started["part"];
+  /** The opening line, already said, for the model to reply to. */
+  readonly opener: string;
 }
 
 /** Asks the office for lines; undefined means "use the written ones". */
@@ -141,10 +146,12 @@ export function createLifeStore({ random, now = Date.now }: LifeStoreDeps) {
         const pets = stepPets(state.pets, you, seconds, random, wings, calm, [...agentsAt, ceo.at]);
         // Free agents sitting together chat, from the same seeded random: 0 tokens.
         const talked = talk(world, state.chats, seconds, random, minute, moods, facts);
-        const said = talked.said.map(({ speaker, text, fun }) => ({
+        const said = talked.said.map(({ speaker, text, fun, spot, conversation }) => ({
           at: time,
           speaker,
           text,
+          conversation,
+          place: spotWords(spot),
           ...(fun ? { fun } : {}),
         }));
         return { world, ceo, pets, setOff: false, chats: talked.chats, said, started: talked.started };
@@ -191,17 +198,18 @@ export function tickLife(
     talkFactsOf(rows, office.chat, Date.now()),
   );
   // The social lines go to the chat log; life still never changes status.
-  for (const { at, speaker, text, fun } of life.getState().said)
-    office.say({ at, from: speaker, text, kind: "social", ...(fun ? { fun } : {}) });
+  for (const { at, speaker, text, fun, conversation, place } of life.getState().said)
+    office.say({ at, from: speaker, text, kind: "social", conversation, place, ...(fun ? { fun } : {}) });
   // With the fun budget on, ask the office for model-written lines; until they come (or if they never do),
   // the written lines carry on.
   if (askForLines === undefined || !office.budget.on) return;
-  for (const { spot, speakers, part } of life.getState().started) {
+  for (const { spot, speakers, part, opener } of life.getState().started) {
     const ask = {
       spot: placeLabel(spot),
       speakers,
       moods: speakers.map((speaker) => moods.get(speaker) ?? "happy"),
       part,
+      opener,
     };
     void askForLines(ask).then((lines) => {
       if (lines !== undefined) life.getState().withLines(spot, lines);
@@ -243,9 +251,14 @@ export function talkFactsOf(
   };
 }
 
+/** "the café": the place's words, as the chat log and the card say them. */
+function spotWords(spot: SpotId): string {
+  return SPOTS.find((s) => s.id === spot)?.words ?? spot;
+}
+
 /** "café" for "the café": the plain place name the model's prompt uses. */
 function placeLabel(spot: SpotId): string {
-  return (SPOTS.find((s) => s.id === spot)?.words ?? spot).replace(/^the /, "");
+  return spotWords(spot).replace(/^the /, "");
 }
 
 /** The real time that passed is used, but never more than this, so a sleeping laptop does not fast-forward. */

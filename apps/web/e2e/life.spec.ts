@@ -64,3 +64,23 @@ test("you walk on a click but not on a drag; an agent called back to work ends a
 
   expect(sent).toEqual([]);
 });
+
+test("Two free agents talk: their lines show together under the place, each answering the other", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${office.address}?life-seed=7&life-time=15:00#key=${office.key}`);
+  await expect(page.locator(".room canvas")).toBeVisible({ timeout: 20_000 });
+
+  // Free agents wander to a spot, sit, and after a pause one opens and another answers.
+  const talk = page
+    .getByRole("region", { name: "Office chat" })
+    .getByRole("group", { name: /^at the / })
+    .first();
+  const lines = talk.getByRole("listitem");
+  await expect(lines.nth(1)).toBeVisible({ timeout: 200_000 });
+
+  const speakers = await lines.locator("b").allInnerTexts();
+  expect(speakers[1]).not.toBe(speakers[0]);
+  await page.screenshot({ path: "design-shots/desktop-conversation.png" });
+});
