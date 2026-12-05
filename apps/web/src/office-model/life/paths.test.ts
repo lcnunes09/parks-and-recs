@@ -33,17 +33,22 @@ describe("paths", () => {
     expect(hitsAWall([placeForSeat(4), park], 0)).toBe(true);
   });
 
-  it.each([0, 1, 2])("never walks through a wall between any two places, with %i wings", (wings) => {
-    const places = everyPlace(wings);
-    for (const from of places) {
-      for (const to of places) {
-        const path = pathBetween(from, to, wings);
-        expect(path[0]).toEqual(from);
-        expect(path.at(-1)).toEqual(to);
-        expect(hitsAWall(path, wings)).toBe(false);
+  // Every pair of places, up to about 2,300 routes: slow under coverage in CI, so it gets more time.
+  it.each([0, 1, 2])(
+    "never walks through a wall between any two places, with %i wings",
+    { timeout: 30_000 },
+    (wings) => {
+      const places = everyPlace(wings);
+      for (const from of places) {
+        for (const to of places) {
+          const path = pathBetween(from, to, wings);
+          expect(path[0]).toEqual(from);
+          expect(path.at(-1)).toEqual(to);
+          expect(hitsAWall(path, wings)).toBe(false);
+        }
       }
-    }
-  });
+    },
+  );
 
   it("walks straight across the room when nothing is in the way", () => {
     // Open floor between the planning rug and the café.

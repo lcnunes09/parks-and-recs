@@ -12,9 +12,9 @@ function everyPlace(wings: number): Point[] {
   return [...desks, ...SPOTS.flatMap((spot) => spot.seats), ...PET_SPOTS, DOOR, CEO_SPOT];
 }
 
-/** True when the straight walk a–b passes through the piece's footprint (sampled every 5 cm). */
+/** True when the straight walk a–b passes through a piece's footprint (sampled every 10 cm; the thinnest piece is 30 cm). */
 function walksThrough(a: Point, b: Point, wings: number): boolean {
-  const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.05);
+  const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1);
   return Array.from({ length: steps + 1 }, (_, i) => i / steps).some((t) =>
     insideAny({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }, furnitureFor(wings), 0),
   );
@@ -40,14 +40,19 @@ describe("furniture in the way", () => {
     expect(path.length).toBeGreaterThan(2);
   });
 
-  it.each([0, 1])("never walks through furniture between any two places, with %i wings", (wings) => {
-    const places = everyPlace(wings);
-    for (const from of places) {
-      for (const to of places) {
-        const path = pathBetween(from, to, wings);
-        const hit = path.slice(1).some((b, i) => walksThrough(path.at(i) ?? b, b, wings));
-        expect(hit, `${JSON.stringify(from)} → ${JSON.stringify(to)}`).toBe(false);
+  // Every pair of places, about 1,600 routes: slow under coverage in CI, so it gets more time than the default.
+  it.each([0, 1])(
+    "never walks through furniture between any two places, with %i wings",
+    { timeout: 30_000 },
+    (wings) => {
+      const places = everyPlace(wings);
+      for (const from of places) {
+        for (const to of places) {
+          const path = pathBetween(from, to, wings);
+          const hit = path.slice(1).some((b, i) => walksThrough(path.at(i) ?? b, b, wings));
+          expect(hit, `${JSON.stringify(from)} → ${JSON.stringify(to)}`).toBe(false);
+        }
       }
-    }
-  });
+    },
+  );
 });
