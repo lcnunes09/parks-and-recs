@@ -24,7 +24,7 @@
 
 ## 4. Design and docs
 
-- [ ] 4.1 Add a Control tower screenshot to the design check and update the prototype and `docs/design/README.md` (verify: design-shots in CI)
+- [x] 4.1 Add a Control tower screenshot to the design check and update the prototype and `docs/design/README.md` (verify: design-shots in CI)
 - [ ] 4.2 Explain the harness facts and where each comes from in `docs/install.md` (verify: docs reviewed in the pull request)
 
 ## Workflow follow-up
