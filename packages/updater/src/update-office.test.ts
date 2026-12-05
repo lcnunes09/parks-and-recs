@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rollbackOffice, updateOffice, type UpdaterPorts } from "./update-office.ts";
+import { restartOffice, rollbackOffice, updateOffice, type UpdaterPorts } from "./update-office.ts";
 
 /** In-memory fakes for every port, recording what happened so tests can assert on it. */
 function fakes(options: {
@@ -76,6 +76,14 @@ describe("updateOffice", () => {
     expect(state.current).toBe("v1.1.0");
     expect(log).not.toContain("restart");
     expect(log.join("\n")).toContain("npm run office:install-service");
+  });
+
+  it("when already up to date, says how to restart after changing office.env", async () => {
+    const { ports, log } = fakes({ installed: ["v1.1.0"], current: "v1.1.0" });
+
+    await updateOffice(ports);
+
+    expect(log).toContain("log: Changed office.env? Run npm run office:restart.");
   });
 
   it("does nothing when the latest release is already running", async () => {
@@ -159,5 +167,30 @@ describe("rollbackOffice", () => {
   it("reports when the previous version is also unhealthy", async () => {
     const { ports } = fakes({ installed: ["v1.0.0", "v1.1.0"], current: "v1.1.0", healthy: () => false });
     expect(await rollbackOffice(ports)).toEqual({ status: "failed", version: "v1.0.0" });
+  });
+});
+
+describe("restartOffice", () => {
+  it("A new setting: restarts the office, checks it is healthy and says it is running again", async () => {
+    const { ports, log } = fakes({ current: "v1.1.0" });
+
+    expect(await restartOffice(ports)).toEqual({ status: "restarted", version: "v1.1.0" });
+    expect(log).toContain("restart");
+    expect(log.at(-1)).toBe("log: The office is running again (v1.1.0).");
+  });
+
+  it("says how to set up the background office when there is none to restart", async () => {
+    const { ports, log } = fakes({ current: "v1.1.0", serviceInstalled: false });
+
+    expect(await restartOffice(ports)).toEqual({ status: "not_installed" });
+    expect(log).not.toContain("restart");
+    expect(log.join("\n")).toContain("npm run office:install-service");
+  });
+
+  it("says so when the office does not come back healthy", async () => {
+    const { ports, log } = fakes({ current: "v1.1.0", healthy: () => false });
+
+    expect(await restartOffice(ports)).toEqual({ status: "failed", version: "v1.1.0" });
+    expect(log.join("\n")).toContain("did not start correctly");
   });
 });

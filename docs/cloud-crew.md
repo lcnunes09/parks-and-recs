@@ -80,11 +80,14 @@ OFFICE_RELAY_URL=https://parks-and-recs-relay.<your-name>.workers.dev
 OFFICE_RELAY_READ_KEY=<the second key>
 ```
 
-Then restart the office:
+Then restart the office, so it reads the new lines (the office reads `office.env` only when it starts):
 
 ```bash
-npm run office:update
+npm run office:restart
 ```
+
+It says "The office is running again" when it's back. `office:update` only restarts when there is a new
+release, so it's not the way to pick up a changed setting.
 
 The office only uses an `https` address, and only a read key at least 43 characters long. If either is
 missing or wrong, the office starts as usual without a Cloud crew.
@@ -139,8 +142,11 @@ stops with `Cannot find package '@parks-and-recs/core'`.
 ## 6. Check it works
 
 Start a cloud thread in a connected repository and ask it something. Within a few seconds a new character
-should appear on the patio in front of the office. It's named after the session, and it shows
-**Thinking**, then the tool it's using, then **Replied**. If nothing shows:
+should appear on the patio in front of the office, and in the **Cloud crew** group under Team. It has a name of
+its own (like Nova or Theo) with the project as its job, and it shows **Thinking**, then the tool it's using,
+then **Replied**. Click the group's heading, or the ☁ camera button, to go to the patio. If nothing shows:
+
+- Did you restart the office after adding the `OFFICE_RELAY_…` lines? Run `npm run office:restart`.
 
 - `curl <relay>/health` should answer `{"status":"ok"}`.
 - The office keeps working whether or not the relay answers, so a missing patio is always a setup step.
@@ -169,11 +175,11 @@ OFFICE_RELAY_READ_KEY=<the read key>
 OFFICE_RELAY_COMPUTER_KEY=<the computer key>
 ```
 
-Every computer uses the same three values. Then restart that computer's office with `npm run office:update`.
+Every computer uses the same three values. Then restart that computer's office with `npm run office:restart`.
 
 **3. Check it.** The office log says `Sharing with your other computers as "Ahsoka"`. The name is the computer's
 own name. To choose another, add `OFFICE_DEVICE=Desk PC` (letters, numbers, spaces and dashes, up to 24) and
-restart. Start a Claude Code session on one computer: within about 5 seconds the other office shows it, and the
+run `npm run office:restart`. Start a Claude Code session on one computer: within about 5 seconds the other office shows it, and the
 agent's card says "Runs on Ahsoka".
 
 **Good to know:**
@@ -193,13 +199,13 @@ Do this if a key may have leaked, or once in a while:
    new value.
 2. For the write key: update the Network secret in the cloud environment.
 3. For the read key or the computer key: update `OFFICE_RELAY_READ_KEY` or `OFFICE_RELAY_COMPUTER_KEY` in
-   `office.env` on each computer, then `npm run office:update`.
+   `office.env` on each computer, then `npm run office:restart`.
 
 The old key stops working the moment the relay has the new one.
 
 ## Turn it off
 
-- **Sharing only:** remove `OFFICE_RELAY_COMPUTER_KEY` on a computer and restart. That office stops sending,
+- **Sharing only:** remove `OFFICE_RELAY_COMPUTER_KEY` on a computer and run `npm run office:restart`. That office stops sending,
   and keeps showing cloud work and your other computers.
-- **Office only:** remove the `OFFICE_RELAY_…` lines and restart. The office forgets the patio after a day.
+- **Office only:** remove the `OFFICE_RELAY_…` lines and run `npm run office:restart`. The office forgets the patio after a day.
 - **Everything:** in `apps/relay`, run `npx wrangler delete`. This removes the relay and its notes.
