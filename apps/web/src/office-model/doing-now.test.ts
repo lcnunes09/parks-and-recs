@@ -11,7 +11,8 @@ describe("doingNow", () => {
     ["WebSearch", "Looking things up"],
     ["WebFetch", "Looking things up"],
     ["Write", "Writing a new file"],
-    ["NotebookEdit", "Using NotebookEdit"],
+    ["NotebookEdit", "Editing a notebook"],
+    ["mcp__github__search_code", "Using GitHub"],
   ])("says what the %s tool means in plain words", (tool, words) => {
     expect(doingNow({ agentId: "builder", state: "calling_tool", tool })).toBe(words);
   });
