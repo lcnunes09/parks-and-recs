@@ -79,6 +79,16 @@ describe("office store", () => {
     expect(saveCeoLook).toHaveBeenCalledWith(bun);
   });
 
+  it("Got it: remembers the replies you have seen, starting from the ones it is given, and saves them", () => {
+    const saveSeen = vi.fn();
+    const store = createOfficeStore({ seen: new Set(["a@1"]), saveSeen });
+
+    store.getState().markSeen("b@2");
+
+    expect([...store.getState().seen]).toEqual(["a@1", "b@2"]);
+    expect(saveSeen).toHaveBeenCalledWith(new Set(["a@1", "b@2"]));
+  });
+
   it("shows one card at a time: your card or an agent's", () => {
     const store = createOfficeStore();
     store.getState().select("builder");

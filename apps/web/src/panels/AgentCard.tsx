@@ -1,8 +1,10 @@
 import { useEffect, useRef } from "react";
 import {
   doingNow,
+  modelWords,
   placeWords,
   projectColour,
+  runsInWords,
   sinceWords,
   STATUS,
   where,
@@ -64,6 +66,32 @@ export function AgentCard({ row, now, onClose, life }: AgentCardProps) {
         </dd>
         <dt>How long</dt>
         <dd>{sinceWords(row.since, now) || "—"}</dd>
+        {row.sessionName !== undefined && (
+          <>
+            <dt>Session</dt>
+            <dd>{row.sessionName}</dd>
+          </>
+        )}
+        {row.runsIn !== undefined && (
+          <>
+            <dt>Runs in</dt>
+            <dd>{runsInWords(row.runsIn)}</dd>
+          </>
+        )}
+        {row.sessionSince !== undefined && (
+          <>
+            <dt>Session going</dt>
+            <dd>{sinceWords(row.sessionSince, now)}</dd>
+          </>
+        )}
+        <dt>Model</dt>
+        <dd>{row.model === undefined ? "Not reported" : `Started on ${modelWords(row.model)}`}</dd>
+        {row.topic !== undefined && (
+          <>
+            <dt>Topic</dt>
+            <dd>{row.topic}</dd>
+          </>
+        )}
         <dt>On the desk</dt>
         <dd>{member.desk.length > 0 ? member.desk.join(", ") : "Nothing yet"}</dd>
         {place && (

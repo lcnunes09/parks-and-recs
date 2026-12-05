@@ -14,12 +14,12 @@
 
 ## 3. On the page
 
-- [ ] 3.1 Test then add `MODEL_WORDS`, `RUNS_IN_WORDS` and the `replied` status row (verify: unit tests)
-- [ ] 3.2 Test then build the For you section and the "Got it" store (verify: "A reply waits for you", "Got it")
-- [ ] 3.3 Test then add Model, Runs in, Session and Topic to the card, team list and Board (verify: "Which model", "Two sessions told apart", "Remote Control")
-- [ ] 3.4 Browser test: a reply shows under For you and leaves on the next prompt (verify: e2e in CI)
+- [x] 3.1 Test then add `MODEL_WORDS`, `RUNS_IN_WORDS` and the `replied` status row (verify: unit tests)
+- [x] 3.2 Test then build the For you section and the "Got it" store (verify: "A reply waits for you", "Got it")
+- [x] 3.3 Test then add Model, Runs in, Session and Topic to the card, team list and Board (verify: "Which model", "Two sessions told apart", "Remote Control")
+- [x] 3.4 Browser test: a reply shows under For you and leaves on the next prompt (verify: e2e in CI)
 
 ## 4. Design and docs
 
 - [ ] 4.1 Add For you to the prototype and the design check (verify: design-shots in CI)
-- [ ] 4.2 Explain For you, the model, where work comes from and the topic setting in `docs/install.md` (verify: docs reviewed in the pull request)
+- [x] 4.2 Explain For you, the model, where work comes from and the topic setting in `docs/install.md` (verify: docs reviewed in the pull request)

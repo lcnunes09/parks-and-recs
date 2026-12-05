@@ -1,8 +1,9 @@
 import { STATUS, type AgentView } from "./status.ts";
 import { toolWords } from "./tool-words.ts";
 
-/** Waiting for you gets a direct ask instead of the status word. */
+/** Waiting for you gets a direct ask instead of the status word, and a reply says what it means for you. */
 const WAITING_WORDS = "Needs your OK";
+const REPLIED_WORDS = "Has an answer for you";
 
 /**
  * What an agent is doing, in plain words: its own status line, else a phrase for its tool, else its status.
@@ -14,5 +15,11 @@ export function doingNow(agent: AgentView): string {
     return toolWords(agent.tool);
   }
   if (agent.state === "blocked") return WAITING_WORDS;
+  if (agent.state === "replied") return REPLIED_WORDS;
+  // While working, say what on: the topic you chose to share, else the session's name (For you).
+  if (STATUS[agent.state].group === "working") {
+    if (agent.topic !== undefined) return agent.topic;
+    if (agent.sessionName !== undefined) return `${STATUS[agent.state].word} · ${agent.sessionName}`;
+  }
   return STATUS[agent.state].word;
 }
