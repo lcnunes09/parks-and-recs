@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { projectNameFor } from "./project-name.ts";
 import { runReporter } from "./reporter.ts";
-import { sendNote } from "./send.ts";
+import { sendNote, sendToRelay } from "./send.ts";
 
 /*
  * Entry point Claude Code runs for each hook: `node report.ts <HookName> parks-and-recs-reporter`.
@@ -37,5 +37,6 @@ await runReporter({
   now: () => new Date(),
   projectFor: projectNameFor,
   send: sendNote,
+  sendToRelay,
 });
 process.exitCode = 0;

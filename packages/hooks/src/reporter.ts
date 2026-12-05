@@ -18,7 +18,29 @@ export interface ReporterDeps {
   readonly newId?: () => string;
   readonly projectFor: (cwd: string) => string;
   readonly send: (note: object, address: OfficeAddress) => Promise<SendOutcome>;
+  /** Cloud sessions post to the Cloud crew relay instead of an office on this machine. */
+  readonly sendToRelay?: (note: object, url: string) => Promise<SendOutcome>;
 }
+
+/**
+ * Where a cloud session's notes go: `OFFICE_RELAY_URL` + "/notes", only in a cloud session and only over
+ * https. Anything else means "no relay", and the note is not sent.
+ */
+export function relayTarget(env: NodeJS.ProcessEnv): string | undefined {
+  if (env.CLAUDE_CODE_REMOTE !== "true" || env.OFFICE_RELAY_URL === undefined) return undefined;
+  try {
+    const url = new URL(env.OFFICE_RELAY_URL);
+    if (url.protocol !== "https:") return undefined;
+    url.pathname = `${url.pathname.replace(/\/$/, "")}/notes`;
+    return url.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+/** A cloud main session is its own Cloud crew member, named from the end of its session id. */
+const cloudAgentFor = (sessionId: unknown): string =>
+  `cloud:${typeof sessionId === "string" ? sessionId.replace(/[^A-Za-z0-9]/g, "").slice(-8) : "session"}`;
 
 /** Sharing your prompt's first words is opt-in: only an exact `OFFICE_SHARE_TOPIC=1` line switches it on. */
 export function sharesTopic(officeEnv: string): boolean {
@@ -36,6 +58,10 @@ function portFrom(env: NodeJS.ProcessEnv): number {
  */
 export async function runReporter(deps: ReporterDeps): Promise<void> {
   try {
+    if (deps.env.CLAUDE_CODE_REMOTE === "true") {
+      await reportFromTheCloud(deps);
+      return;
+    }
     const officeEnv = deps.readOfficeEnv();
     const key = parseOfficeToken(officeEnv);
     if (key === undefined) return;
@@ -55,4 +81,25 @@ export async function runReporter(deps: ReporterDeps): Promise<void> {
   } catch {
     // Deliberately silent (spec: "Never gets in the way").
   }
+}
+
+/** A cloud session has no office next to it: its notes go to the relay, as cloud work, never with a topic. */
+async function reportFromTheCloud(deps: ReporterDeps): Promise<void> {
+  const target = relayTarget(deps.env);
+  if (target === undefined || deps.sendToRelay === undefined) return;
+  const payload = JSON.parse(await deps.readStdin()) as unknown;
+  const sessionId =
+    typeof payload === "object" && payload !== null
+      ? (payload as Record<string, unknown>).session_id
+      : undefined;
+  const event = toEvent(deps.hookName, payload, {
+    defaultAgent: cloudAgentFor(sessionId),
+    rosterIds: new Set(parseRoster(deps.readRoster()).map((agent) => agent.id)),
+    now: deps.now(),
+    newId: deps.newId ?? randomUUID,
+    projectFor: deps.projectFor,
+    runsIn: "cloud",
+    shareTopic: false,
+  });
+  if (event !== null) await deps.sendToRelay(event, target);
 }

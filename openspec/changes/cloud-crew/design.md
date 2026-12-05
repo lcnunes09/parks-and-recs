@@ -22,11 +22,11 @@ computer; the same allow-list end to end; works with the relay absent.
 
 ### 1. Pull, not push
 
-The office server polls `GET /notes?after=<cursor>` on the relay every 3 seconds while it runs (backing off to
-30 s after errors), with `Authorization: Bearer <read key>`. Each accepted note goes through the same
+The office server polls `GET /notes?after=<cursor>` on the relay every 5 seconds while it runs (backing off to
+30 s after errors, and to 15 s after 10 minutes with no new notes), with `Authorization: Bearer <read key>`. Each accepted note goes through the same
 `parseAgentEvent` and `recordActivity` path as a local one, with `runsIn: "cloud"`.
 
-*Why:* the owner's office stays localhost-only; no tunnel or open port. 3 s is live enough for a status board.
+*Why:* the owner's office stays localhost-only; no tunnel or open port. 5 s is live enough for a status board.
 
 *Alternative considered:* WebSockets from the relay. Fewer requests, but a long-lived connection through a
 free-plan worker is more moving parts for little gain.
@@ -65,9 +65,22 @@ minutes quiet. Roster helpers keep their own ids and desks, with `runsIn: "cloud
 - **A leaked read key** shows someone your activity facts (no prompts or code). Rotate in one command.
 - **A leaked write key** lets someone add fake notes. They pass the same rules, show as cloud work only, and
   rotating the key stops them.
-- **Free-plan limits** (requests per day): 3 s polling is about 29k requests a day, under the free plan's daily
-  limit (checked at build time, task 1.2); polling pauses when the office is closed.
+- **Free-plan limits** (task 1.2, checked 2026-12-05 at https://developers.cloudflare.com/workers/platform/pricing/
+  and https://developers.cloudflare.com/durable-objects/platform/limits/): Workers Free allows 100,000 requests a
+  day (reset at 00:00 UTC, then error 1027) and 10 ms of CPU per request; SQLite-backed Durable Objects allow
+  100,000 requests, 13,000 GB-s, 5 million rows read and 100,000 rows written a day, and 5 GB stored. Polling
+  every 5 s is at most 17,280 requests a day even if the office runs all day, about a sixth of the limit, which
+  leaves room for notes (each note is one request and about two rows written). 3 s would have been about 29k,
+  too close to the "under a third" target once notes are added. Polling pauses when the office is closed.
 - **Hooks in each repository** is setup work per repository; the guide makes it one command.
+
+## Task 1.1 so far (2026-12-05)
+
+- Network secrets are added by the cloud environment's proxy to requests for their host only, and cannot be
+  read inside a session (claude.ai/code environment docs), so the write key never appears in a session.
+- Cloud sessions read project settings committed in the repository, not `~/.claude/settings.json`.
+- Still to verify with a real cloud session once the relay is deployed: that a committed hook runs and its
+  note reaches the relay with the secret added.
 
 ## Security
 
