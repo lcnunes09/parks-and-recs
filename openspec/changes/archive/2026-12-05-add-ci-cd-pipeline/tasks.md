@@ -17,7 +17,7 @@
 
 - [x] 3.1 Add `release.yml` that runs when the owner publishes a release, re-checks the tagged code, and attaches the package and its SHA-256 checksum; verify on the first published release
 - [x] 3.2 Write failing tests for the updater (checksum mismatch stops, failed health check rolls back, last two versions kept), then implement `scripts/office-update` and `office:rollback`; verify with `npm test`
-- [ ] 3.3 Document install, update and rollback in plain language in `docs/install.md`; verify by following it on a clean folder
+- [x] 3.3 Document install, update and rollback in plain language in `docs/install.md`; verify by following it on a clean folder
 
 ## 4. Owner setup
 

@@ -10,7 +10,7 @@ when one agent is busy in several projects at once. The technical rules live in 
 
 ### Requirement: What an agent can be doing
 Each agent SHALL show exactly one of these at a time: idle, thinking, using a tool, waiting for you, handing
-off to a helper, done, or off shift. The office SHALL also show which project it is about and, while the agent
+off to a helper, replied, done, or off shift. The office SHALL also show which project it is about and, while the agent
 uses a tool, which tool.
 
 #### Scenario: A new agent starts idle
@@ -21,7 +21,7 @@ uses a tool, which tool.
 The office SHALL update an agent as its work happens: a new session makes it idle, a prompt from you makes it
 thinking, a tool starting makes it use that tool, a tool finishing makes it thinking again, a request for your
 attention or approval makes it wait for you, a helper starting makes it hand off, a helper finishing makes it
-thinking, and the session ending makes it done.
+thinking, finishing a turn with an answer for you makes it replied, and the session ending makes it done.
 
 #### Scenario: Using a tool shows the tool
 - **WHEN** the Builder is thinking and starts using the "Bash" tool
@@ -34,6 +34,10 @@ thinking, and the session ending makes it done.
 #### Scenario: Work resumes after you approve
 - **WHEN** an agent that was waiting for you starts using a tool
 - **THEN** the office shows it using the tool again
+
+#### Scenario: A reply is not the end
+- **WHEN** an agent finishes its turn with an answer for you
+- **THEN** the office shows it replied, not done
 
 ### Requirement: Scheduled shifts
 When a scheduled agent's shift starts, the office SHALL show it thinking. When the shift ends, the office SHALL

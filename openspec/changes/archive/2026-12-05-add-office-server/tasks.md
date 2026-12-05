@@ -23,7 +23,7 @@
 
 ## 5. Review
 
-- [ ] 5.1 Reviewer checks every scenario has a test and runs `npm run lint`, `npm run typecheck`, `npm test`, `npm run spec:validate`
+- [x] 5.1 Reviewer checks every scenario has a test and runs `npm run lint`, `npm run typecheck`, `npm test`, `npm run spec:validate`
 
 ## Workflow follow-up
 
