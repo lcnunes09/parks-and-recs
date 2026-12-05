@@ -1,13 +1,14 @@
-import { parseAgentEvent, type AgentEvent, type SeatedMember } from "@parks-and-recs/core";
+import { parseAgentEvent, parseQuestionAsk, type AgentEvent, type SeatedMember } from "@parks-and-recs/core";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import fastifyStatic from "@fastify/static";
 import websocket from "@fastify/websocket";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { AppendResult, EventLog } from "../event-log/event-log.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
+import type { Behavior, QuestionDesk } from "../questions/question-desk.ts";
 import { handleLiveWindow, type LiveSocket } from "./live-window.ts";
 import { bearerToken, tokenMatches } from "./token-check.ts";
 
@@ -39,7 +40,22 @@ export interface OfficeAppDeps {
   readonly device?: string;
   /** The built office page (`apps/web/dist`). Left out, the office serves no page. */
   readonly webRoot?: string;
+  /** Answering approvals from the office (`OFFICE_ANSWERS=on`). Left out, the office takes no questions. */
+  readonly questions?: QuestionDesk;
+  /** Notes each answer given from the office: who and which answer, never what was asked. */
+  readonly writeAnswer?: (line: AnswerLogLine) => void;
+  /** How long one wait for an answer is held open. Tests shorten it. */
+  readonly answerWaitMs?: number;
 }
+
+/** The only thing the office logs about an answer. */
+export interface AnswerLogLine {
+  readonly answered: Behavior;
+  readonly agentId: string;
+}
+
+/** One wait for an answer: short enough for proxies and timers, long enough to keep the hook's calls few. */
+const ANSWER_WAIT_MS = 25_000;
 
 /**
  * The page may load only its own files and talk only to this office: no internet, no inline scripts,
@@ -90,27 +106,44 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
       : reply.code(503).send({ status: "unavailable" }),
   );
 
-  app.post(
-    "/events",
-    {
-      // Checked before the body is parsed, so strangers cannot make the office read their data.
-      onRequest: async (request, reply) => {
-        if (!tokenMatches(bearerToken(request.headers.authorization), deps.token)) {
-          return reply.code(401).send(NOT_ALLOWED);
-        }
-        return undefined;
-      },
+  // Checked before the body is parsed, so strangers cannot make the office read their data.
+  const withKey = {
+    onRequest: async (request: { headers: { authorization?: string | undefined } }, reply: FastifyReply) => {
+      if (!tokenMatches(bearerToken(request.headers.authorization), deps.token)) {
+        return reply.code(401).send(NOT_ALLOWED);
+      }
+      return undefined;
     },
-    async (request, reply) => {
-      const result = parseAgentEvent(request.body);
-      if (!result.ok) return reply.code(400).send({ errors: result.errors });
+  };
 
-      const outcome = deps.record(result.event);
-      deps.writeLog({ type: result.event.type, agentId: result.event.agentId, outcome });
-      // A duplicate is still "accepted": the sender's job is done, and retrying is always safe.
-      return reply.code(202).send({ status: "accepted" });
-    },
-  );
+  app.post("/events", withKey, async (request, reply) => {
+    const result = parseAgentEvent(request.body);
+    if (!result.ok) return reply.code(400).send({ errors: result.errors });
+
+    const outcome = deps.record(result.event);
+    // A later note from the same session closes its open question: you answered in Claude Code.
+    deps.questions?.noteSeen(result.event);
+    deps.writeLog({ type: result.event.type, agentId: result.event.agentId, outcome });
+    // A duplicate is still "accepted": the sender's job is done, and retrying is always safe.
+    return reply.code(202).send({ status: "accepted" });
+  });
+
+  const questions = deps.questions;
+  if (questions !== undefined) {
+    // The waiting hook asks here. Only office windows can answer (see live-window.ts): there is no route for it.
+    app.post("/questions", withKey, async (request, reply) => {
+      const ask = parseQuestionAsk(request.body);
+      if (ask === undefined) return reply.code(400).send({ error: "not a question" });
+      const { id } = questions.open(ask);
+      return reply.code(201).send({ id });
+    });
+    app.get<{ Params: { id: string } }>("/questions/:id/answer", withKey, async (request, reply) => {
+      const outcome = await questions.wait(request.params.id, deps.answerWaitMs ?? ANSWER_WAIT_MS);
+      if (outcome === "open") return reply.code(204).send();
+      if (outcome === "closed") return reply.code(410).send({ status: "closed" });
+      return reply.code(200).send({ behavior: outcome });
+    });
+  }
 
   void app.register(websocket, { options: { maxPayload: LIVE_MAX_MESSAGE_BYTES } });
   void app.register((instance, _options, done) => {
@@ -122,6 +155,14 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         bus: deps.bus,
         authTimeoutMs: deps.liveAuthTimeoutMs ?? LIVE_AUTH_TIMEOUT_MS,
         version: deps.version ?? "dev",
+        ...(questions !== undefined
+          ? {
+              questions,
+              onAnswer: (line: AnswerLogLine) => {
+                deps.writeAnswer?.(line);
+              },
+            }
+          : {}),
         ...(deps.device !== undefined ? { device: deps.device } : {}),
       });
     });
