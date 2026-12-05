@@ -1165,3 +1165,12 @@ code {
   color: var(--orange);
   font-weight: 600;
 }
+
+/* Agent names (agent-names): the job sits beside the name in small grey print, like "You · CEO". */
+.name .role,
+.who .role {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}

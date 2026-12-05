@@ -50,8 +50,8 @@ starts, Claude asks for approval, and so on) they send the office only the momen
 project folder's name and the session id. Prompts, commands, file contents, replies and paths never leave
 Claude Code. The hooks give up after half a second, print nothing, and never answer an approval for you.
 
-Your main sessions show as the **generalist**. Work by a helper on the team roster (such as the Reviewer)
-shows on that helper.
+Your main sessions show as **Sam, the Generalist**. Work by a helper on the team roster (such as Priya, the
+Reviewer) shows on that helper. Agents' names live in `team/roster.yaml` (see `team/README.md`).
 
 ## Open the office
 

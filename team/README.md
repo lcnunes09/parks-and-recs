@@ -3,6 +3,9 @@
 One agent per role, shared across all of the owner's projects.
 
 - `roster.yaml` lists every agent, what kind it is, its scope and what needs the owner's sign-off.
+  Each agent has a `name` (its personal name, such as Leo) and a `title` (its job, such as Builder). The office
+  calls agents by name and shows the job in small grey print beside it. Change a name there any time: one
+  line, at most 40 characters, no `<` or `>`. An agent without a `name` shows its title instead.
 - `agents/<role>.md` is each agent's base definition, in Claude Code subagent format.
 - `projects/<project>/<role>.md` is an optional add-on with instructions for one project only.
 
