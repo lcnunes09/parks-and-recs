@@ -12,17 +12,19 @@ const label = (id: NeedId): string => {
 };
 
 /**
- * An agent's four needs as small labelled bars. A real `<meter>` per need, so screen readers hear "Coffee:
- * low" and keyboards need nothing extra; the colour is never the only signal.
+ * An agent's needs, one row each: the name, a bar and the level in a word ("Low", "Okay", "Full"). A real
+ * `<meter>` per need, so screen readers hear "Coffee: low"; the word is hidden from them to avoid saying it
+ * twice. The bar's colour follows the level (red, amber, green), but is never the only signal.
  */
 export function NeedBars({ needs }: { readonly needs: Needs }) {
   return (
     <div className="need-bars">
       {NEED_IDS.map((id) => {
         const value = level(needs, id);
+        const word = needWord(value);
         return (
-          <label key={id}>
-            <span>{label(id)}</span>
+          <label key={id} className="need-row" data-level={word}>
+            <span className="need-name">{label(id)}</span>
             <meter
               min={0}
               max={1}
@@ -30,8 +32,11 @@ export function NeedBars({ needs }: { readonly needs: Needs }) {
               high={0.75}
               optimum={1}
               value={value}
-              aria-valuetext={`${label(id)}: ${needWord(value)}`}
+              aria-valuetext={`${label(id)}: ${word}`}
             />
+            <span className="need-word" aria-hidden="true">
+              {word.charAt(0).toUpperCase() + word.slice(1)}
+            </span>
           </label>
         );
       })}
