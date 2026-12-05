@@ -29,8 +29,10 @@
 ## 4. The page
 
 - [ ] 4.1 Test then let `talk` use model lines when they arrive, written lines otherwise, with the "fun tokens" mark
-- [ ] 4.2 Test then add the Tokens tab, the wallet line and "Today's thought" on the card, and the ★ (verify: "Reading today")
-- [ ] 4.3 Design check: screenshots against the prototype's Tokens tab
+- [x] 4.2 Test then add the Tokens tab, the wallet line and "Today's thought" on the card, and the ★ (verify: "Reading today")
+- [x] 4.3 Design check: screenshots against the prototype's Tokens tab
+  - `desktop-tokens.png` matches the prototype's four cards and seven-day table. "Work tokens today" and its column
+    are left out: counting work tokens is outside this change.
 
 ## 5. Docs and owner check
 

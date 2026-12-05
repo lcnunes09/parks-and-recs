@@ -1,6 +1,7 @@
 import { byUrgency, doingNow, nameOf, projectColour, sinceWords, STATUS } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { JobTag } from "./JobTag.tsx";
+import { Star } from "./Star.tsx";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 
@@ -41,6 +42,7 @@ export function BoardTab({ rows, now, onSelect }: BoardTabProps) {
                     >
                       {nameOf(row)}
                     </button>
+                    <Star row={row} />
                     <JobTag row={row} />
                   </span>
                 </th>

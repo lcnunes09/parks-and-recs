@@ -66,6 +66,7 @@ export function ChatSection({ rows, chat, open, onToggle }: ChatSectionProps) {
                         <b>{nameOrId(from, line.from)}</b>
                         {line.to !== undefined && ` → ${nameOrId(rowOf(line.to), line.to)}`} ·{" "}
                         {clock(line.at)}
+                        {line.fun === true && <span className="fun-mark"> · fun tokens</span>}
                         {line.project !== undefined && (
                           <>
                             {" "}

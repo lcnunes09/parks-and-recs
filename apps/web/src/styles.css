@@ -1332,3 +1332,82 @@ code {
     transform: none;
   }
 }
+
+/* Tokens tab (prototype v9): four KPI cards with bars, and the last seven days. */
+.tokens .kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.tokens .kpi {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.tokens .kpi small {
+  display: block;
+  color: var(--muted);
+}
+
+.tokens .kpi strong {
+  display: block;
+  margin: 4px 0 8px;
+  font:
+    600 30px/1.1 Outfit,
+    Inter,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.tokens .kpi .of {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.tokens .kpi .bar {
+  display: block;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #ece9e1;
+}
+
+.tokens .kpi .bar i {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+}
+
+.tokens .kpi p {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tokens td.num,
+.tokens th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.star {
+  margin-left: 4px;
+  color: #c9971a;
+}
+
+.chat .fun-mark {
+  color: #4f9a62;
+}
+
+.agent-card .thought {
+  font-style: italic;
+}
+
+.tokens .table-wrap + .lede {
+  margin-top: 12px;
+  font-size: 12px;
+}

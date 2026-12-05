@@ -41,6 +41,40 @@ describe("office store", () => {
     expect(store.getState().questions).toEqual([]);
   });
 
+  it("keeps the budget, off until the office says, and puts the office's own lines in the chat as fun tokens", () => {
+    const store = createOfficeStore({ now: () => 1_000 });
+    expect(store.getState().budget).toEqual({ on: false });
+
+    store.getState().apply({ type: "snapshot", team, agents: [], budget: { on: true, star: "builder" } });
+    expect(store.getState().budget).toEqual({ on: true, star: "builder" });
+    store.getState().apply({ type: "budget", budget: { on: true } });
+    expect(store.getState().budget).toEqual({ on: true });
+
+    store.getState().apply({ type: "say", line: { from: "builder", text: "A good day.", kind: "growth" } });
+    expect(store.getState().chat.at(-1)).toEqual({
+      at: 1_000,
+      from: "builder",
+      text: "A good day.",
+      kind: "social",
+      fun: true,
+    });
+  });
+
+  it("marks the star, each wallet and the latest thought on the rows while the fun budget is on", () => {
+    const budget = {
+      on: true,
+      agents: [{ agentId: "builder", fun: 1_200, bonus: 0 }],
+      star: "builder",
+      thoughts: [{ agentId: "builder", text: "A good day." }],
+    };
+    const agents = new Map();
+    const [leo, priya] = rowsOf({ team, agents, budget });
+    expect(leo).toMatchObject({ star: true, wallet: "1.2k / 10k", thought: "A good day." });
+    expect(priya).toMatchObject({ wallet: "0 / 10k" });
+    expect(priya).not.toHaveProperty("star");
+    expect(rowsOf({ team, agents }).at(0)).not.toHaveProperty("wallet");
+  });
+
   it("remembers which release the office is, and knows none before it connects", () => {
     const store = createOfficeStore();
     expect(store.getState().version).toBeUndefined();

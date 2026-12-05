@@ -221,6 +221,25 @@ describe("parseMessage", () => {
     expect(parseMessage(SNAPSHOT)).not.toHaveProperty("questions");
   });
 
+  it("keeps the budget from the picture and each change, and the office's own lines", () => {
+    const budget = { on: true, star: "builder" };
+    expect(parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), budget }))).toMatchObject({ budget });
+    expect(parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), budget: { on: "?" } }))).not.toHaveProperty(
+      "budget",
+    );
+    expect(parseMessage(JSON.stringify({ type: "budget", budget }))).toEqual({ type: "budget", budget });
+    expect(parseMessage(JSON.stringify({ type: "budget", budget: 3 }))).toBeUndefined();
+    expect(
+      parseMessage(JSON.stringify({ type: "say", from: "builder", text: "A good day.", kind: "growth" })),
+    ).toEqual({
+      type: "say",
+      line: { from: "builder", text: "A good day.", kind: "growth" },
+    });
+    expect(
+      parseMessage(JSON.stringify({ type: "say", from: "builder", text: "Hi", kind: "work" })),
+    ).toBeUndefined();
+  });
+
   it("ignores unknown types, non-objects and broken changes", () => {
     expect(parseMessage(JSON.stringify({ type: "hello" }))).toBeUndefined();
     expect(parseMessage("42")).toBeUndefined();

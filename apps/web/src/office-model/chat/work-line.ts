@@ -11,6 +11,8 @@ export interface ChatLine {
   readonly text: string;
   readonly kind: "work" | "social";
   readonly project?: string;
+  /** Written by the model from the office's own token budget; the chat marks it "fun tokens". */
+  readonly fun?: boolean;
 }
 
 type NameOf = (agentId: string) => string;
