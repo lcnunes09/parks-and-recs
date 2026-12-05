@@ -20,6 +20,11 @@ export interface ReporterDeps {
   readonly send: (note: object, address: OfficeAddress) => Promise<SendOutcome>;
   /** Cloud sessions post to the Cloud crew relay instead of an office on this machine. */
   readonly sendToRelay?: (note: object, url: string) => Promise<SendOutcome>;
+  /**
+   * Run from the hooks committed in a repository (`.claude/settings.json`). Those also run on your own computer,
+   * where your own reporter already sends each note, so they act only in a cloud session.
+   */
+  readonly cloudOnly?: boolean;
 }
 
 /**
@@ -63,6 +68,7 @@ export async function runReporter(deps: ReporterDeps): Promise<void> {
       await reportFromTheCloud(deps);
       return;
     }
+    if (deps.cloudOnly === true) return;
     const officeEnv = deps.readOfficeEnv();
     const key = parseOfficeToken(officeEnv);
     if (key === undefined) return;

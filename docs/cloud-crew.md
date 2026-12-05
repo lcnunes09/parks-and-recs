@@ -108,10 +108,20 @@ Full reference: <https://code.claude.com/docs/en/cloud-environments#network-acce
 
 ## 5. Connect a repository
 
-A cloud session only reports to the relay when the repository it works in runs the reporter on Claude Code's
-hooks. Cloud sessions don't read the settings on your own computer, so these hooks have to be committed in
-the repository. This step comes in a later update (Cloud crew task 3.3), after one real cloud session has
-checked the exact setup.
+A cloud session only reads the settings committed in its repository, not the ones on your computer. So a
+repository joins the Cloud crew by carrying the reporter's hooks in `.claude/settings.json`.
+
+**This repository (parks-and-recs)** already does: `.claude/settings.json` runs the reporter on every
+moment the office shows. Those hooks also run on your own computer, but there they do nothing (they carry
+the cloud-only tag), so your computer's own reporter stays the only one sending and nothing shows twice.
+
+The reporter needs the repository's packages installed. In the cloud environment's **Setup script**, add:
+
+```bash
+npx -y npm@12.2.3 ci
+```
+
+**Other repositories** come in a later update, once one real cloud session here has shown the setup works.
 
 ## 6. Check it works
 

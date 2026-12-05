@@ -1,8 +1,11 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { HOOK_NAMES } from "./hook-mapping.ts";
 import {
   ANSWER_TIMEOUT_SECONDS,
   answerCommand,
+  CLOUD_TAG,
+  projectSettings,
   planConnect,
   planDisconnect,
   reporterCommand,
@@ -139,5 +142,37 @@ describe("the waiting hook (answer from the office)", () => {
       hooks: Record<string, unknown[]>;
     };
     expect(kept.hooks.PermissionRequest).toBeUndefined();
+  });
+});
+
+describe("projectSettings (the hooks committed for cloud sessions)", () => {
+  const settings = JSON.parse(projectSettings()) as {
+    hooks: Record<string, { hooks: { type: string; command: string; async: boolean; timeout: number }[] }[]>;
+  };
+
+  it("runs the reporter in the background on every reported moment, from this repository's own copy", () => {
+    expect(Object.keys(settings.hooks)).toEqual(HOOK_NAMES);
+    expect(settings.hooks.PreToolUse).toEqual([
+      {
+        hooks: [
+          {
+            type: "command",
+            command: `node "$CLAUDE_PROJECT_DIR/packages/hooks/src/report.ts" PreToolUse ${CLOUD_TAG}`,
+            async: true,
+            timeout: 5,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("carries its own tag, so disconnecting your computer's reporter never touches it", () => {
+    expect(CLOUD_TAG).not.toBe(REPORTER_TAG);
+    expect(projectSettings()).not.toContain(REPORTER_TAG);
+  });
+
+  it("is exactly what is committed in .claude/settings.json", () => {
+    const committed = readFileSync(new URL("../../../.claude/settings.json", import.meta.url), "utf8");
+    expect(committed).toBe(projectSettings());
   });
 });

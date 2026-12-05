@@ -16,6 +16,7 @@
 - [x] 3.1 Test then let the reporter post to the relay in cloud sessions, never blocking (verify: "A cloud thread starts working", "Relay down")
 - [x] 3.2 Test then add the office's relay collector with back-off, feeding the normal activity path (verify: "Live within seconds", "No relay")
 - [ ] 3.3 Committed hooks or plugin for repositories, from task 1.1 (verify: a cloud thread in this repository shows in the office)
+  - Built for this repository (`.claude/settings.json`, cloud-only tag); waiting on the owner's real cloud thread to tick.
 
 ## 4. The room
 
