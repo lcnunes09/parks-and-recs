@@ -114,7 +114,12 @@ test("A thread on your phone: a Cloud crew member shows it thinking, then using 
 }) => {
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
-  const cloud = { runsIn: "cloud", sessionName: "Plan the launch" };
+  const cloud = {
+    runsIn: "cloud",
+    sessionName: "Plan the launch",
+    cloudEnv: "Default",
+    startedFrom: "remote_projects",
+  };
   // Cloud sessions sit in their own Cloud crew group, named from their own list, with the thread name as their role.
   const crew = page.getByRole("group", { name: "Cloud crew" });
 
@@ -136,7 +141,9 @@ test("A thread on your phone: a Cloud crew member shows it thinking, then using 
   const card = page.getByRole("dialog", { name });
   await expect(card).toContainText("Cloud crew · Plan the launch");
   await expect(card).toContainText("In the cloud");
-  await expect(card).toContainText("Claude's cloud");
+  // Where the request came from: the environment you named and the surface it was started from.
+  await expect(card).toContainText("Claude's cloud · Default");
+  await expect(card).toContainText("A Claude project");
   await expect(card.getByRole("meter", { name: /Coffee/ })).toBeVisible();
 });
 

@@ -105,3 +105,30 @@ describe("the Cloud crew", () => {
     expect(all[0]).toMatchObject({ agentId: "builder", runsIn: "cloud" });
   });
 });
+
+describe("where a cloud request came from", () => {
+  it("keeps the environment's name and the start code a cloud session reported", () => {
+    const events = [
+      note("cloud:abc12345", "tool_started", T0, { cloudEnv: "Default", startedFrom: "remote_projects" }),
+    ];
+    const [member] = crew(events, T0);
+    expect([member?.cloudEnv, member?.startedFrom]).toEqual(["Default", "remote_projects"]);
+  });
+
+  it("keeps them from the session's first note when later notes leave them out", () => {
+    const events = [
+      note("cloud:abc12345", "session_started", T0, { cloudEnv: "Locked", startedFrom: "remote_projects" }),
+      note("cloud:abc12345", "tool_started", T0 + MINUTE),
+    ];
+    const [member] = crew(events, T0 + MINUTE);
+    expect([member?.cloudEnv, member?.startedFrom]).toEqual(["Locked", "remote_projects"]);
+  });
+
+  it("ignores them on work that does not run in the cloud", () => {
+    const events = [
+      note("builder", "tool_started", T0, { runsIn: "terminal", cloudEnv: "Default", startedFrom: "cli" }),
+    ];
+    const [builder] = deriveAgentStates(events, clock(T0), roster);
+    expect([builder?.cloudEnv, builder?.startedFrom]).toEqual([undefined, undefined]);
+  });
+});

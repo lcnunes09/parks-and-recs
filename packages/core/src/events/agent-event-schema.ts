@@ -37,6 +37,10 @@ const DEVICE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 -]{0,23}$/;
 const ENDS_PLAIN = /[A-Za-z0-9]$/;
 /** True for a name the office accepts for one of your computers. */
 export const isDeviceName = (name: string): boolean => DEVICE_PATTERN.test(name) && ENDS_PLAIN.test(name);
+/** Claude Code's start code for a cloud session, such as "remote_projects": a code, never free text. */
+const START_CODE_PATTERN = /^[a-z0-9_-]{1,32}$/;
+/** True for a start code the office accepts, such as "remote_projects". */
+export const isStartCode = (code: string): boolean => START_CODE_PATTERN.test(code);
 const MAX_INSTALL_ID_LENGTH = 64;
 const ID_PATTERN = /^[A-Za-z0-9._:-]+$/;
 // Control characters (including line breaks) are not allowed in a one-line label.
@@ -84,6 +88,9 @@ export const agentEventSchema = z.object(
     // Which of your computers a shared note came from, and that office's random install id (one-office).
     device: z.string().refine(isDeviceName).optional().catch(undefined),
     installId: id.max(MAX_INSTALL_ID_LENGTH).optional().catch(undefined),
+    // Where a cloud request came from: the name you gave the environment, and how the session was started.
+    cloudEnv: z.string().refine(isDeviceName).optional().catch(undefined),
+    startedFrom: z.string().regex(START_CODE_PATTERN).optional().catch(undefined),
   },
   { error: RULES.object },
 );
@@ -100,6 +107,8 @@ export const SOFT_FACTS = [
   "topic",
   "device",
   "installId",
+  "cloudEnv",
+  "startedFrom",
 ] as const;
 
 /**
@@ -120,4 +129,8 @@ export type AgentEvent = Omit<ParsedEvent, (typeof SOFT_FACTS)[number]> & {
   readonly device?: string;
   /** The sending office's random install id, so two computers cannot share one name. */
   readonly installId?: string;
+  /** The name you gave a cloud environment in OFFICE_ENVIRONMENT, such as "Default". */
+  readonly cloudEnv?: string;
+  /** Claude Code's start code for a cloud session, such as "remote_projects". */
+  readonly startedFrom?: string;
 };

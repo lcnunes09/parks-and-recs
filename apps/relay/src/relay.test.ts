@@ -152,6 +152,18 @@ describe("relay, shared between your computers (one-office)", () => {
     expect((await outNotes(call))[0]).not.toHaveProperty("runsIn");
   });
 
+  it("a computer's note cannot claim a cloud environment or start code", async () => {
+    const { call } = relay();
+    await call(
+      "/notes",
+      post([fromAhsoka({ cloudEnv: "Default", startedFrom: "remote_projects" })], COMPUTER),
+    );
+
+    const [stored] = await outNotes(call);
+    expect(stored).not.toHaveProperty("cloudEnv");
+    expect(stored).not.toHaveProperty("startedFrom");
+  });
+
   it("The topic stays home: a computer's note never carries it", async () => {
     const { call } = relay();
     await call("/notes", post([fromAhsoka({ topic: "Fix the sofa" })], COMPUTER));
