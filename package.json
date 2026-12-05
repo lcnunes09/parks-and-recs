@@ -49,5 +49,8 @@
     "packages/*",
     "apps/*"
   ],
-  "type": "module"
+  "type": "module",
+  "overrides": {
+    "tar": "8.1.2"
+  }
 }
