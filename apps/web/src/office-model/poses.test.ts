@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LIFE_POSES, motionAt, POSES } from "./poses.ts";
+import { LIFE_POSES, motionAt, POSES, HIP_HEIGHT, SEATED } from "./poses.ts";
 
 describe("POSES", () => {
   it("raises a hand with an orange ring when waiting for you", () => {
@@ -52,5 +52,23 @@ describe("LIFE_POSES", () => {
     expect(Math.abs(motionAt("walking", 0.2, false))).toBeGreaterThan(0);
     expect(Math.abs(motionAt("playing", 0.2, false))).toBeGreaterThan(0);
     expect(motionAt("walking", 0.2, true)).toBe(0);
+  });
+});
+
+describe("sitting", () => {
+  // A leg hangs straight down from the hip; sitting turns it about the x axis by SEATED.legTurn.
+  const legEnd = (turn: number) => ({ y: -Math.cos(turn), z: -Math.sin(turn) });
+
+  it("puts the legs in front of the body, the way the face looks (−z), so a sofa is behind them", () => {
+    expect(legEnd(SEATED.legTurn).z).toBeLessThan(-0.8);
+  });
+
+  it("lets the feet hang a little towards the floor", () => {
+    expect(legEnd(SEATED.legTurn).y).toBeLessThan(0);
+  });
+
+  it("sits on a seat about half a unit high, like the desk chairs and the sofa", () => {
+    expect(HIP_HEIGHT + SEATED.drop).toBeGreaterThan(0.45);
+    expect(HIP_HEIGHT + SEATED.drop).toBeLessThan(0.55);
   });
 });

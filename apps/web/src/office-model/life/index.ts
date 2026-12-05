@@ -27,3 +27,4 @@ export {
   type World,
 } from "./step.ts";
 export { isClick, lifeSeed } from "./input.ts";
+export { PLANTERS, PLANTS, wingPlants } from "./obstacles.ts";

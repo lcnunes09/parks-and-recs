@@ -1,7 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group, Mesh, MeshBasicMaterial } from "three";
-import { motionAt, type FullLook, type Pose } from "../office-model/index.ts";
+import { HIP_HEIGHT, motionAt, SEATED, type FullLook, type Pose } from "../office-model/index.ts";
 import { Ball, Box } from "./parts.tsx";
 
 /** The face, hair and accessory, in the head's own frame (the face looks towards -z). */
@@ -98,11 +98,11 @@ export function Character({ look, pose, reducedMotion, pants = "#38414b", phase 
       rightArm.current.rotation.z = pose.motion === "waving" ? move : 0;
     }
     const stride = pose.motion === "walking" ? move : 0;
-    const legTurn = pose.seated ? -Math.PI / 2 : 0;
+    const legTurn = pose.seated ? SEATED.legTurn : 0;
     if (leftLeg.current) leftLeg.current.rotation.x = legTurn - stride;
     if (rightLeg.current) rightLeg.current.rotation.x = legTurn + stride;
     if (body.current)
-      body.current.position.y = (pose.seated ? -0.3 : 0) + (pose.motion === "bobbing" ? move : 0);
+      body.current.position.y = (pose.seated ? SEATED.drop : 0) + (pose.motion === "bobbing" ? move : 0);
     if (ring.current) {
       const material = ring.current.material as MeshBasicMaterial;
       material.opacity = reducedMotion ? 0.7 : 0.45 + Math.abs(Math.sin(t * 3)) * 0.4;
@@ -110,14 +110,14 @@ export function Character({ look, pose, reducedMotion, pants = "#38414b", phase 
   });
 
   if (!pose.present) return null;
-  const legTurn = pose.seated ? -Math.PI / 2 : 0;
+  const legTurn = pose.seated ? SEATED.legTurn : 0;
   return (
     <group ref={body}>
       {[
         { ref: leftLeg, sx: -0.12 },
         { ref: rightLeg, sx: 0.12 },
       ].map(({ ref, sx }) => (
-        <group key={sx} ref={ref} position={[sx, 0.62, 0]} rotation-x={legTurn}>
+        <group key={sx} ref={ref} position={[sx, HIP_HEIGHT, 0]} rotation-x={legTurn}>
           <Box size={[0.17, 0.58, 0.18]} at={[0, -0.29, 0]} color={pants} />
           <Box size={[0.18, 0.08, 0.24]} at={[0, -0.56, -0.03]} color="#2a2a2a" />
         </group>

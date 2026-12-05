@@ -130,3 +130,13 @@ export function motionAt(motion: Pose["motion"], t: number, reducedMotion: boole
       return 0;
   }
 }
+
+/** Where the legs join the body when standing, in character units. */
+export const HIP_HEIGHT = 0.62;
+
+/**
+ * How a seated character sits. The legs turn forward about the hip (a positive turn about x swings a hanging
+ * leg towards −z, the way the face looks), slightly short of level so the feet hang a little, and the body
+ * drops so the hips rest on a seat about half a unit high: the desk chairs, the café chairs and the sofa.
+ */
+export const SEATED = { legTurn: 1.25, drop: -0.12 } as const;

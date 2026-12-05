@@ -1,6 +1,5 @@
 import { Html } from "@react-three/drei";
-import { useMemo } from "react";
-import { ROOM, WING_WIDTH, seededRandom } from "../office-model/index.ts";
+import { PLANTERS, PLANTS, ROOM, WING_WIDTH, seededRandom, wingPlants } from "../office-model/index.ts";
 import { Ball, Box, Cone, Cylinder, usePaintedTexture } from "./parts.tsx";
 
 const { width: W, depth: D } = ROOM;
@@ -229,7 +228,8 @@ function GameCorner() {
 function Lounge() {
   return (
     <group>
-      <Box size={[3, 0.5, 1.1]} at={[-11.6, 0.4, -1]} color="#2f5f4a" />
+      {/* The seat's top is at 0.5, where a seated character's hips are (SEATED in poses.ts). */}
+      <Box size={[3, 0.4, 1.1]} at={[-11.6, 0.3, -1]} color="#2f5f4a" />
       <Box size={[0.3, 0.75, 3]} at={[-12.95, 0.55, -1]} color="#2f5f4a" />
       <Box size={[3, 0.7, 0.3]} at={[-11.6, 0.75, -1.5]} color="#2f5f4a" />
       <Box size={[1.4, 0.35, 0.8]} at={[-11.6, 0.33, 0.6]} color="#c9a27a" />
@@ -253,19 +253,6 @@ function CeoOffice() {
     </group>
   );
 }
-
-const PLANTS: readonly (readonly [number, number])[] = [
-  [-13.3, -10.3],
-  [-6.8, -10.3],
-  [13.3, -1.5],
-  [-13.3, 10.3],
-  [13.3, 10.3],
-  [-0.2, 10.3],
-  [5.6, 3.5],
-  [-4.8, -3.2],
-  [6.5, -3.2],
-  [-13.3, 4],
-];
 
 /** The main room: floor, walls, green wall, bookshelf, café, game corner, lounge, plants and the areas. */
 export function Building({ wings }: { readonly wings: number }) {
@@ -297,13 +284,18 @@ export function Building({ wings }: { readonly wings: number }) {
       <GameCorner />
       <Lounge />
       <CeoOffice />
-      {PLANTS.map(([x, z]) => (
+      {PLANTS.map(({ x, z }) => (
         <Plant key={`${String(x)},${String(z)}`} x={x} z={z} />
       ))}
-      <Planter x={-8.5} z={0.4} length={6.5} />
-      <Planter x={-4.6} z={-3.8} length={4} turn={Math.PI / 2} />
-      <Planter x={-4.6} z={4.8} length={4} turn={Math.PI / 2} />
-      <Planter x={2.2} z={0.4} length={5} />
+      {PLANTERS.map(({ x, z, length, across }) => (
+        <Planter
+          key={`${String(x)},${String(z)}`}
+          x={x}
+          z={z}
+          length={length}
+          turn={across ? Math.PI / 2 : 0}
+        />
+      ))}
       {AREAS.map((area) => (
         <Rug key={area.name} area={area} />
       ))}
@@ -328,15 +320,7 @@ function Wing({ index, last }: { readonly index: number; readonly last: boolean 
     edge: "#c99bb0",
     middle: "#f3e3ea",
   };
-  const trees = useMemo(
-    () =>
-      [
-        [cx + 5, -10],
-        [cx + 5, 9.5],
-        [cx - 5, 9.5],
-      ] as const,
-    [cx],
-  );
+  const trees = wingPlants(index);
   return (
     <group>
       <Box size={[WING_WIDTH + 0.6, 0.3, D + 0.6]} at={[cx, -0.05, 0]} color="#e9e2d2" />
@@ -357,7 +341,7 @@ function Wing({ index, last }: { readonly index: number; readonly last: boolean 
       <GlassWall length={WING_WIDTH} x={cx} z={D / 2} />
       {last && <GlassWall length={D} x={cx + WING_WIDTH / 2} z={0} turn={Math.PI / 2} />}
       <Rug area={area} />
-      {trees.map(([x, z]) => (
+      {trees.map(({ x, z }) => (
         <Plant key={`${String(x)},${String(z)}`} x={x} z={z} />
       ))}
     </group>
