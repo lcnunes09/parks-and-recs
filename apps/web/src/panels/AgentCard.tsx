@@ -17,6 +17,7 @@ import {
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
 import { HowItRuns } from "./HarnessIcons.tsx";
+import { Star } from "./Star.tsx";
 import { NeedBars } from "./NeedBars.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 
@@ -56,6 +57,7 @@ export function AgentCard({ row, now, onClose, life, titleOf = asIs }: AgentCard
       <h2 id="agent-card-title">
         <Avatar row={row} />
         {nameOf(row)}
+        <Star row={row} />
       </h2>
       {cardRoleOf(row) !== undefined && <p className="role">{cardRoleOf(row)}</p>}
       <dl>
@@ -107,6 +109,18 @@ export function AgentCard({ row, now, onClose, life, titleOf = asIs }: AgentCard
           <>
             <dt>Topic</dt>
             <dd>{row.topic}</dd>
+          </>
+        )}
+        {row.wallet !== undefined && (
+          <>
+            <dt>Fun wallet</dt>
+            <dd>{row.wallet}</dd>
+          </>
+        )}
+        {row.thought !== undefined && (
+          <>
+            <dt>Today's thought</dt>
+            <dd className="thought">{row.thought}</dd>
           </>
         )}
         <dt>On the desk</dt>

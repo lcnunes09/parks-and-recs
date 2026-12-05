@@ -1,5 +1,14 @@
 import { isDeviceName, type SeatedMember } from "@parks-and-recs/core";
-import { isQuestion, type AgentView, type Behavior, type Question } from "../office-model/index.ts";
+import {
+  isBudget,
+  isOfficeLine,
+  isQuestion,
+  type AgentView,
+  type Behavior,
+  type Budget,
+  type OfficeLine,
+  type Question,
+} from "../office-model/index.ts";
 
 /** WebSocket close code the office uses when the key is wrong (see the server's live window). */
 export const KEY_REFUSED = 1008;
@@ -20,9 +29,13 @@ export type ConnectionEvent =
       readonly team: readonly SeatedMember[];
       /** Open approvals you may answer here; only when answering from the office is on. */
       readonly questions?: readonly Question[];
+      /** The office's own token budget (numbers only). Left out by an older office. */
+      readonly budget?: Budget;
     }
   | { readonly type: "agent"; readonly agent: AgentView }
-  | { readonly type: "questions"; readonly questions: readonly Question[] };
+  | { readonly type: "questions"; readonly questions: readonly Question[] }
+  | { readonly type: "budget"; readonly budget: Budget }
+  | { readonly type: "say"; readonly line: OfficeLine };
 
 /** The few things this class needs from a WebSocket, so tests can use a fake (Interface Segregation). */
 export interface SocketHandlers {
@@ -79,7 +92,14 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
         (m): m is SeatedMember => isObject(m) && typeof m.agentId === "string" && typeof m.seat === "number",
       ),
       ...(Array.isArray(message.questions) ? { questions: message.questions.filter(isQuestion) } : {}),
+      ...(isBudget(message.budget) ? { budget: message.budget } : {}),
     };
+  }
+  if (message.type === "budget" && isBudget(message.budget))
+    return { type: "budget", budget: message.budget };
+  if (message.type === "say") {
+    const line = { from: message.from, text: message.text, kind: message.kind };
+    return isOfficeLine(line) ? { type: "say", line } : undefined;
   }
   if (message.type === "questions" && Array.isArray(message.questions)) {
     return { type: "questions", questions: message.questions.filter(isQuestion) };

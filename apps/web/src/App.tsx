@@ -13,8 +13,9 @@ import { ProjectsTab } from "./panels/ProjectsTab.tsx";
 import { SummaryLine } from "./panels/SummaryLine.tsx";
 import { Tabs } from "./panels/Tabs.tsx";
 import { TeamList } from "./panels/TeamList.tsx";
+import { TokensTab } from "./panels/TokensTab.tsx";
 import { YouCard } from "./panels/YouCard.tsx";
-import { ceoWords, nameOrId, wingsFor, type Behavior, type FullLook } from "./office-model/index.ts";
+import { ceoWords, nameOf, nameOrId, wingsFor, type Behavior, type FullLook } from "./office-model/index.ts";
 import { createLifeStore, type LifeStore } from "./store/life-store.ts";
 import { rowsOf, type AgentRow, type OfficeStore } from "./store/office-store.ts";
 
@@ -91,6 +92,7 @@ export function App({
   const markSeen = useStore(store, (s) => s.markSeen);
   const questions = useStore(store, (s) => s.questions);
   const chat = useStore(store, (s) => s.chat);
+  const budget = useStore(store, (s) => s.budget);
   // Without office life (as in most tests) a still, empty life store stands in, so the hooks below always run.
   const still = useMemo(() => createLifeStore({ random: () => 0.5 }), []);
   const lifeStore = life ?? still;
@@ -111,7 +113,8 @@ export function App({
 
   if (status === "no-key") return <KeyHelp />;
 
-  const rows = rowsOf({ team, agents, device });
+  const rows = rowsOf({ team, agents, device, budget });
+  const star = rows.find((r) => r.star === true);
   const card = rows.find((r) => r.agentId === selected);
   const titleOf = (agentId: string) =>
     nameOrId(
@@ -184,6 +187,11 @@ export function App({
           { id: "office", label: "Office", panel: null },
           { id: "projects", label: "Projects", panel: <ProjectsTab rows={rows} /> },
           { id: "board", label: "Board", panel: <BoardTab rows={rows} now={now} onSelect={select} /> },
+          {
+            id: "tokens",
+            label: "Tokens",
+            panel: <TokensTab budget={budget} {...(star ? { starName: nameOf(star) } : {})} />,
+          },
           {
             id: "tower",
             label: "Control tower",

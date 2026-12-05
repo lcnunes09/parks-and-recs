@@ -7,6 +7,11 @@ import {
   type AgentView,
   type FullLook,
   type Question,
+  BUDGET_OFF,
+  starOf,
+  thoughtOf,
+  walletOf,
+  type Budget,
 } from "../office-model/index.ts";
 import { workLine, type ChatLine } from "../office-model/chat/work-line.ts";
 
@@ -37,6 +42,8 @@ export interface OfficeState {
   readonly questions: readonly Question[];
   /** The office chat (newest last): work lines from real work and social lines from free time. */
   readonly chat: readonly ChatLine[];
+  /** The office's own token budget: the Tokens tab, wallets, thoughts and the star. Off until the office says. */
+  readonly budget: Budget;
 }
 
 export interface OfficeActions {
@@ -72,6 +79,12 @@ export interface AgentRow extends AgentView {
   readonly member: SeatedMember;
   /** Only for the Cloud crew: which patio desk the member has (see `office-model/cloud-crew.ts`). */
   readonly cloudDesk?: number;
+  /** Agent of the Week: a ★ by the name. */
+  readonly star?: true;
+  /** Its fun wallet today, "1.2k / 10k", while the fun budget is on. */
+  readonly wallet?: string;
+  /** Its latest evening thought ("Today's thought"). */
+  readonly thought?: string;
 }
 
 /**
@@ -100,6 +113,7 @@ export function createOfficeStore({
     seen,
     questions: [],
     chat: [],
+    budget: BUDGET_OFF,
     say: (line) => {
       set((state) => ({ chat: added(state.chat, line) }));
     },
@@ -120,7 +134,23 @@ export function createOfficeStore({
             team: event.team,
             agents: new Map(event.agents.map((a) => [a.agentId, a])),
             questions: event.questions ?? [],
+            budget: event.budget ?? BUDGET_OFF,
           });
+          return;
+        case "budget":
+          set({ budget: event.budget });
+          return;
+        case "say":
+          // Evening thoughts and the star's thank-you: written from the budget, so marked "fun tokens".
+          set((state) => ({
+            chat: added(state.chat, {
+              at: now(),
+              from: event.line.from,
+              text: event.line.text,
+              kind: "social",
+              fun: true,
+            }),
+          }));
           return;
         case "questions":
           set({ questions: event.questions });
@@ -162,16 +192,27 @@ export function createOfficeStore({
  * has no news of yet shows as free.
  */
 export function rowsOf(
-  state: Pick<OfficeState, "team" | "agents"> & { readonly device?: string | undefined },
+  state: Pick<OfficeState, "team" | "agents"> & {
+    readonly device?: string | undefined;
+    readonly budget?: Budget | undefined;
+  },
 ): AgentRow[] {
-  const team = state.team.map((member) => ({
-    ...placed(
-      state.agents.get(member.agentId) ?? { agentId: member.agentId, state: "idle" as const },
-      state.device,
-    ),
-    title: member.title,
-    member,
-  }));
+  const budget = state.budget ?? BUDGET_OFF;
+  const team = state.team.map((member) => {
+    const wallet = walletOf(budget, member.agentId);
+    const thought = thoughtOf(budget, member.agentId);
+    return {
+      ...placed(
+        state.agents.get(member.agentId) ?? { agentId: member.agentId, state: "idle" as const },
+        state.device,
+      ),
+      title: member.title,
+      member,
+      ...(starOf(budget) === member.agentId ? { star: true as const } : {}),
+      ...(wallet === undefined ? {} : { wallet }),
+      ...(thought === undefined ? {} : { thought }),
+    };
+  });
   return [...team, ...cloudCrewRows(state.agents.values())];
 }
 
