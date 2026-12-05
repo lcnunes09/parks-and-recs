@@ -87,6 +87,16 @@ The page loads nothing from the internet and talks only to the office on your co
   "Through Remote Control"), how long the session has been going and the model it started on ("Started on
   Opus 5"). Any Claude Code session that is not one of the named agents shows as the **Generalist**, so this
   is how you tell an unexpected "Thinking" apart. "Not reported" means Claude Code did not say.
+- **How each agent runs (the harness).** Each name tag has a small badge: a laptop (runs on your computer), a
+  clock (runs on a schedule), linked rings ("Helper of Generalist") or a cloud, plus an icon for the kind of
+  tool in use (magnifier, pencil, command prompt, globe). Each desk has a small traffic light: green while
+  working, amber while waiting for you, dark otherwise. A padlock sits on the screen while an agent waits at a
+  gate, and Needs you says what it wants ("wants to run a command", never the command). A dotted line joins a
+  helper to the agent that started it. The card's **How it runs** section and the **Control tower** tab show
+  where each agent runs, its model, permission mode, the tools it can use (green), what needs your OK
+  (amber), what it can't use (red) and when the office last heard from it ("Quiet" after an hour). These come
+  from `team/roster.yaml`, the definitions in `team/agents/` (only their `tools` and `model` lines) and the
+  activity notes. A fact the office does not have says "Unknown".
 - **What it is thinking about (off by default).** To see the first words of your prompt on the card, add
   the line `OFFICE_SHARE_TOPIC=1` to `~/.parks-and-recs/office.env`. Only the first 60 characters are sent,
   anything that looks like a key or password is dropped, and the topic is never saved in the office's

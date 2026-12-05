@@ -25,6 +25,9 @@ test.beforeAll(async () => {
     sessionName: "Check the sofa",
   });
   await office.post("reply_ready", "qa-tester");
+  // A hand-off: the Generalist has the UX designer working as its helper (dotted line, helper badge).
+  await office.post("subagent_started", "generalist", { helper: "ux-designer" });
+  await office.post("tool_started", "ux-designer", { tool: "Read" });
 });
 
 test.afterAll(async () => {
@@ -57,6 +60,10 @@ test.describe("desktop", () => {
     await page.getByRole("tab", { name: "Board" }).click();
     await expect(page.getByRole("table")).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/desktop-board.png` });
+
+    await page.getByRole("tab", { name: "Control tower" }).click();
+    await expect(page.getByRole("heading", { name: "Control tower" })).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/desktop-control-tower.png` });
 
     await page.getByRole("tab", { name: "Projects" }).click();
     await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();

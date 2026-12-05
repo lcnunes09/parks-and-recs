@@ -191,3 +191,79 @@ export function lightFor(state: WorkState): Light {
   // eslint-disable-next-line security/detect-object-injection -- state is a typed WorkState, a fixed key
   return LIGHTS.get(STATUS[state].group) ?? "dark";
 }
+
+// ---------- the Control tower ----------
+
+/** Not heard from for longer than this, an agent is marked "Quiet". */
+const QUIET_AFTER_MS = 60 * 60_000;
+const HOUR = 60 * 60_000;
+const DAY = 24 * HOUR;
+
+/** "2 h ago", "3 days ago": a rough age is enough for a quiet agent. */
+function roughAge(ms: number): string {
+  if (ms < DAY) return `${String(Math.floor(ms / HOUR))} h ago`;
+  const days = Math.floor(ms / DAY);
+  return days === 1 ? "1 day ago" : `${String(days)} days ago`;
+}
+
+export interface TowerRow {
+  readonly runsOn: string;
+  readonly model: string;
+  readonly mode: string;
+  readonly canUse: string;
+  readonly needsOk: string;
+  readonly lastHeard: string;
+  readonly quiet: boolean;
+}
+
+/** One Control tower row: the six harness facts, each in words. */
+export function towerRow(row: HarnessRow, titleOf: (agentId: string) => string, now: number): TowerRow {
+  const facts = new Map(howItRuns(row, titleOf, now));
+  const { harness } = row.member;
+  const age = row.lastHeardAt === undefined ? undefined : now - row.lastHeardAt;
+  const quietFor = age !== undefined && age > QUIET_AFTER_MS ? age : undefined;
+  return {
+    runsOn: facts.get("Runs on") ?? UNKNOWN,
+    model: facts.get("Model") ?? UNKNOWN,
+    mode: facts.get("Permission mode") ?? UNKNOWN,
+    canUse:
+      harness === undefined
+        ? UNKNOWN
+        : harness.tools === "all"
+          ? "All tools"
+          : harness.tools.map(toolName).join(", "),
+    needsOk:
+      harness === undefined
+        ? UNKNOWN
+        : harness.signOff.length === 0
+          ? "Nothing"
+          : harness.signOff.map(signOffWords).join(", "),
+    lastHeard:
+      quietFor === undefined
+        ? (facts.get("Last heard") ?? UNKNOWN)
+        : `Quiet, last heard ${roughAge(quietFor)}`,
+    quiet: quietFor !== undefined,
+  };
+}
+
+// ---------- gates and hand-offs on the desks ----------
+
+/** A padlock on the desk while the agent waits at a gate for your OK; it goes as soon as the agent moves on. */
+export function atGate(row: { readonly state: WorkState }): boolean {
+  return row.state === "blocked";
+}
+
+export interface HandOff {
+  readonly from: string;
+  readonly to: string;
+}
+
+/** The dotted lines to draw: each helper and the agent that started it, when both have a desk in the office. */
+export function handOffs(
+  rows: readonly { readonly agentId: string; readonly helperOf?: string | undefined }[],
+): HandOff[] {
+  const present = new Set(rows.map((r) => r.agentId));
+  return rows.flatMap((r) =>
+    r.helperOf !== undefined && present.has(r.helperOf) ? [{ from: r.helperOf, to: r.agentId }] : [],
+  );
+}
