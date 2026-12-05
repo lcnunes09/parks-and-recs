@@ -17,12 +17,16 @@ I checked what a cloud session's environment contains (2026-12-05). There is no 
    that rule untouched. It is checked with `isDeviceName`, so the same length and character limits apply.
 2. **You set the name.** The office can't learn it any other way, and a setting next to `OFFICE_RELAY_URL` is
    one line per environment.
-3. **`startedFrom` is a closed list.** The reporter maps known `CLAUDE_CODE_ENTRYPOINT` values to a small enum
-   (today only `remote_projects` → `project`), so only allow-listed words ever leave the session. New values
-   are added when we see them. The page turns the enum into words.
+3. **`startedFrom` is the start code itself.** The reporter copies `CLAUDE_CODE_ENTRYPOINT` only when it matches
+   `^[a-z0-9_-]{1,32}$`, a code and never free text, so nothing personal can travel in it. The page has a
+   small table of words (today `remote_projects` → "A Claude project") and shows any other code as it is. That
+   way a new surface is visible the first time it appears, and adding words is a one-line change.
 4. **Only the cloud path reads them.** Sessions on your computers send neither field.
 
 ## Risks
 
-- `CLAUDE_CODE_ENTRYPOINT` may change. Then the line just disappears, which the spec allows.
+- `CLAUDE_CODE_ENTRYPOINT` may change. Then the line shows the new code or disappears, which the spec allows.
+- The phone app and the website may share one code, so the card can't always tell them apart.
+- I also looked at the session's record on Claude's side (2026-12-05): it names the surface and the computer
+  linked for folder access, not the device you typed on, and hooks can't read it anyway.
 - The value she types could be private. It is only sent to her own relay and office, like the computer name.
