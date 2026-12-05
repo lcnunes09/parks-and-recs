@@ -149,3 +149,33 @@ describe("startLifeClock", () => {
     expect(clock.stopped()).toBe(true);
   });
 });
+
+describe("social chat from office life", () => {
+  it("sends what free agents say at a spot to the chat log, as social lines", () => {
+    const office = officeWith({ builder: "idle", reviewer: "idle" });
+    const life = createLifeStore({ random: seededRandom(1), now: () => Date.UTC(2026, 11, 5, 22) });
+    const cafe = (id: string, seat: number) => ({
+      id,
+      needs: { energy: 1, coffee: 1, hunger: 1, fun: 1, company: 1 },
+      at: { x: 0, z: 0 },
+      plan: { kind: "spot" as const, spot: "cafe" as const, seat, left: 900, playing: false },
+    });
+    life.setState({
+      world: {
+        wings: 0,
+        agents: new Map([
+          ["builder", cafe("builder", 0)],
+          ["reviewer", cafe("reviewer", 1)],
+        ]),
+      },
+    });
+
+    for (let i = 0; i < 90; i++) tickLife(office.getState(), life, 1);
+
+    const chat = office.getState().chat;
+    expect(chat.length).toBeGreaterThan(0);
+    expect(chat.every((line) => line.kind === "social" && ["builder", "reviewer"].includes(line.from))).toBe(
+      true,
+    );
+  });
+});

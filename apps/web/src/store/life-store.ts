@@ -3,10 +3,13 @@ import {
   arriveNow,
   EMPTY_WORLD,
   minuteOfDay,
+  moodOf,
+  NO_CHATS,
   START_CEO,
   startPets,
   step,
   stepCeo,
+  talk,
   stepPets,
   toLifeRow,
   walkCeoTo,
@@ -14,12 +17,21 @@ import {
   wingsFor,
   type CeoLife,
   type CeoPlace,
+  type Chats,
   type LifeRow,
+  type Mood,
   type PetLife,
   type Point,
   type World,
 } from "../office-model/index.ts";
-import { rowsOf, type OfficeState } from "./office-store.ts";
+import { rowsOf, type OfficeActions, type OfficeState } from "./office-store.ts";
+
+/** A social line said during the last tick, with when. */
+export interface SaidLine {
+  readonly at: number;
+  readonly speaker: string;
+  readonly text: string;
+}
 
 /**
  * Office life's state, kept apart from the office store on purpose: status, Needs you and the Board live in
@@ -31,11 +43,20 @@ export interface LifeState {
   readonly ceo: CeoLife;
   /** You set off on a walk since the last tick: the pets may come along. */
   readonly setOff: boolean;
+  /** Who is talking to whom at each spot (office chat), and the lines said during the last tick. */
+  readonly chats: Chats;
+  readonly said: readonly SaidLine[];
 }
 
 export interface LifeActions {
   /** Moves life on by `seconds`. `calm` is reduced motion: everyone arrives at once and the pets sleep. */
-  readonly tick: (rows: readonly LifeRow[], wings: number, seconds: number, calm: boolean) => void;
+  readonly tick: (
+    rows: readonly LifeRow[],
+    wings: number,
+    seconds: number,
+    calm: boolean,
+    moods?: ReadonlyMap<string, Mood>,
+  ) => void;
   readonly walkTo: (point: Point, wings: number) => void;
   readonly walkToPlace: (place: CeoPlace, wings: number) => void;
 }
@@ -56,11 +77,14 @@ export function createLifeStore({ random, now = Date.now }: LifeStoreDeps) {
     pets: startPets(),
     ceo: START_CEO,
     setOff: false,
-    tick: (rows, wings, seconds, calm) => {
+    chats: NO_CHATS,
+    said: [],
+    tick: (rows, wings, seconds, calm, moods = new Map()) => {
       set((state) => {
         // Personal space: everyone steps around everyone else, using where they were at the start of the tick.
         const petsAt = state.pets.map((pet) => pet.at);
-        const minute = minuteOfDay(new Date(now()));
+        const time = now();
+        const minute = minuteOfDay(new Date(time));
         const stepped = step({ ...state.world, wings }, rows, seconds, random, minute, [
           state.ceo.at,
           ...petsAt,
@@ -70,7 +94,10 @@ export function createLifeStore({ random, now = Date.now }: LifeStoreDeps) {
         const ceo = stepCeo(state.ceo, calm ? Infinity : seconds, [...agentsAt, ...petsAt], wings);
         const you = { at: ceo.at, startedWalk: state.setOff };
         const pets = stepPets(state.pets, you, seconds, random, wings, calm, [...agentsAt, ceo.at]);
-        return { world, ceo, pets, setOff: false };
+        // Free agents sitting together chat, from the same seeded random: 0 tokens.
+        const talked = talk(world, state.chats, seconds, random, minute, moods);
+        const said = talked.said.map(({ speaker, text }) => ({ at: time, speaker, text }));
+        return { world, ceo, pets, setOff: false, chats: talked.chats, said };
       });
     },
     walkTo: (point, wings) => {
@@ -83,16 +110,28 @@ export function createLifeStore({ random, now = Date.now }: LifeStoreDeps) {
 }
 
 /** One tick of life from the office's current status: the glue the clock calls once a second. */
-export function tickLife(office: OfficeState, life: LifeStore, seconds: number): void {
+export function tickLife(
+  office: OfficeState & Pick<OfficeActions, "say">,
+  life: LifeStore,
+  seconds: number,
+): void {
   // The Cloud crew work from the patio and do not take breaks in the building.
   const rows = rowsOf(office).filter((row) => row.cloudDesk === undefined);
   const wings = wingsFor(rows.map((row) => row.member.seat));
+  const lived = life.getState().world.agents;
+  const moods = new Map<string, Mood>(
+    rows.map((row) => [row.agentId, moodOf(row.state, lived.get(row.agentId))]),
+  );
   life.getState().tick(
     rows.map((row) => toLifeRow(row, row.member.seat)),
     wings,
     seconds,
     office.reducedMotion,
+    moods,
   );
+  // The social lines go to the chat log; life still never changes status.
+  for (const { at, speaker, text } of life.getState().said)
+    office.say({ at, from: speaker, text, kind: "social" });
 }
 
 /** The real time that passed is used, but never more than this, so a sleeping laptop does not fast-forward. */
