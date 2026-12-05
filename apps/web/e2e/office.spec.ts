@@ -58,6 +58,22 @@ test("A reply waits for you under For you, and leaves when you write to that ses
   await expect(forYou).toHaveCount(0);
 });
 
+test("No command text: a command shows as running a command, and the command itself never reaches the page", async ({
+  page,
+}) => {
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+
+  // A note with an extra field the office does not allow: the office drops it before storing anything.
+  await office.post("tool_started", "release-keeper", { tool: "Bash", command: "echo private-words-xyz" });
+
+  const team = page.getByRole("navigation", { name: "Team" });
+  await expect(team).toContainText("Running a command");
+  await page.getByRole("tab", { name: "Control tower" }).click();
+  await expect(page.getByRole("heading", { name: "Control tower" })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("private-words-xyz");
+});
+
 test("A thread on your phone: a Cloud crew member shows it thinking, then using tools, then Replied", async ({
   page,
 }) => {

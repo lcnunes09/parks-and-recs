@@ -3,6 +3,7 @@ import { useStore } from "zustand";
 import { AgentCard } from "./panels/AgentCard.tsx";
 import { FoldHeader } from "./panels/FoldHeader.tsx";
 import { BoardTab } from "./panels/BoardTab.tsx";
+import { ControlTowerTab } from "./panels/ControlTowerTab.tsx";
 import { KeyHelp } from "./panels/KeyHelp.tsx";
 import { ForYouTray } from "./panels/ForYouTray.tsx";
 import { NeedsYouTray } from "./panels/NeedsYouTray.tsx";
@@ -149,6 +150,11 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
           { id: "office", label: "Office", panel: null },
           { id: "projects", label: "Projects", panel: <ProjectsTab rows={rows} /> },
           { id: "board", label: "Board", panel: <BoardTab rows={rows} now={now} onSelect={select} /> },
+          {
+            id: "tower",
+            label: "Control tower",
+            panel: <ControlTowerTab rows={rows} now={now} onSelect={select} />,
+          },
         ]}
       />
       <OfflineBanner status={status} />

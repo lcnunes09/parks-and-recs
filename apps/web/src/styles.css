@@ -1153,3 +1153,15 @@ code {
   border-color: #f0b2a8;
   color: #9a2f22;
 }
+
+.tower .runs-on {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.tower tr.quiet td:last-child {
+  color: var(--orange);
+  font-weight: 600;
+}

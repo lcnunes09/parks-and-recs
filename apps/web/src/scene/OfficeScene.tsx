@@ -1,13 +1,16 @@
-import { Html, OrbitControls, OrthographicCamera } from "@react-three/drei";
+import { Html, Line, OrbitControls, OrthographicCamera } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type ComponentRef } from "react";
 import type { Mesh } from "three";
 import { useStore } from "zustand";
 import {
+  atGate,
   ceoDrawn,
   doingNow,
   drawnAgent,
   foodBubble,
+  handOffs,
+  lightFor,
   inTheCloud,
   moodOf,
   isClick,
@@ -161,7 +164,7 @@ function Agent({
           select();
         }}
       >
-        <Desk items={row.member.desk} />
+        <Desk items={row.member.desk} light={lightFor(row.state)} locked={atGate(row)} />
         {!drawn.pose.present && <Tag row={row} onSelect={onSelect} titleOf={titleOf} />}
       </group>
       {drawn.pose.present && (
@@ -180,6 +183,34 @@ function Agent({
       )}
     </>
   );
+}
+
+/**
+ * Dotted lines between a helper's desk and the desk of the agent that started it, while the hand-off is open
+ * (harness in the office). Drawn at desk-top height so they read as "working together", not as a path.
+ */
+function HandOffLines({ rows }: { readonly rows: readonly AgentRow[] }) {
+  const seatOf = new Map(rows.map((r) => [r.agentId, placeOf(r)]));
+  return handOffs(rows).map(({ from, to }) => {
+    const a = seatOf.get(from);
+    const b = seatOf.get(to);
+    if (!a || !b) return null;
+    return (
+      <Line
+        key={`${from}->${to}`}
+        points={[
+          [a.x, 1.4, a.z],
+          [(a.x + b.x) / 2, 2.2, (a.z + b.z) / 2],
+          [b.x, 1.4, b.z],
+        ]}
+        color="#3f7cc4"
+        lineWidth={3}
+        dashed
+        dashSize={0.25}
+        gapSize={0.18}
+      />
+    );
+  });
 }
 
 /** You, wherever you walked: seated at your desk at home, standing or walking elsewhere. */
@@ -373,6 +404,7 @@ export default function OfficeScene({ rows, reducedMotion, onSelect, ceoLook, li
             titleOf={titleOf}
           />
         ))}
+        <HandOffLines rows={rows} />
         <Ceo look={ceoLook} life={lifeStore} reducedMotion={reducedMotion} />
         <Pets life={lifeStore} reducedMotion={reducedMotion} />
         <WalkableFloor life={lifeStore} wings={wings} />

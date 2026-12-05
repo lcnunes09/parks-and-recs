@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { row } from "../test-support/rows.ts";
 import { AgentCard } from "./AgentCard.tsx";
 import { BoardTab } from "./BoardTab.tsx";
+import { ControlTowerTab } from "./ControlTowerTab.tsx";
 import { ProjectsTab } from "./ProjectsTab.tsx";
 import { Tabs } from "./Tabs.tsx";
 
@@ -132,6 +133,55 @@ describe("BoardTab", () => {
     expect(onSelect).toHaveBeenCalledWith("qa");
     expect(screen.getByRole("heading", { level: 2, name: "Who is working on what" })).toBeDefined();
     expect(within(body).getAllByRole("row")[0]?.querySelector(".avatar")).not.toBeNull();
+  });
+});
+
+describe("ControlTowerTab", () => {
+  it("Overview and Quiet agent: one row per agent with six facts; clicking a name opens its card", () => {
+    const onSelect = vi.fn();
+    const qa = row("qa", "QA tester", { state: "idle", lastHeardAt: NOW - 2 * 60 * MIN });
+    const rows = [
+      {
+        ...row("builder", "Builder", {
+          state: "idle",
+          lastHeardAt: NOW - MIN,
+          permissionMode: "acceptEdits",
+        }),
+        member: {
+          ...row("builder", "Builder", { state: "idle" }).member,
+          harness: {
+            runsOn: "computer",
+            definition: "builder.md",
+            tools: ["Read", "Bash"],
+            signOff: ["merge-to-main"],
+          },
+        },
+      } as const,
+      qa,
+    ];
+
+    render(<ControlTowerTab rows={rows} now={NOW} onSelect={onSelect} />);
+    fireEvent.click(screen.getByRole("button", { name: "QA tester" }));
+
+    expect(screen.getByRole("heading", { level: 2, name: "Control tower" })).toBeDefined();
+    const body = screen.getAllByRole("rowgroup")[1];
+    if (!body) throw new Error("no table body");
+    expect(
+      within(body)
+        .getAllByRole("row")
+        .map((r) => [...r.querySelectorAll("td")].map((td) => td.textContent)),
+    ).toEqual([
+      [
+        "Your computer",
+        "Default (set in Claude Code)",
+        "Accept edits",
+        "Read, Bash",
+        "Merge to main",
+        "1 min ago",
+      ],
+      ["Your computer", "Unknown", "Unknown", "Unknown", "Unknown", "Quiet, last heard 2 h ago"],
+    ]);
+    expect(onSelect).toHaveBeenCalledWith("qa");
   });
 });
 

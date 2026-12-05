@@ -9,7 +9,9 @@ export {
 } from "./cloud-crew.ts";
 export { doingNow } from "./doing-now.ts";
 export {
+  atGate,
   COMMON_TOOLS,
+  handOffs,
   gateWords,
   howItRuns,
   LIGHTS,
@@ -19,13 +21,16 @@ export {
   runBadge,
   signOffWords,
   toolKind,
+  towerRow,
   type BadgeKind,
   type ChipLevel,
+  type HandOff,
   type HarnessRow,
   type Light,
   type PermissionChip,
   type RunBadge,
   type ToolKind,
+  type TowerRow,
 } from "./harness.ts";
 export { forYou, seenKey } from "./for-you.ts";
 export { modelWords, runsInWords } from "./session-words.ts";
