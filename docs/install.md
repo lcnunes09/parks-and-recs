@@ -17,8 +17,8 @@ npm run office:install-service     # shows the login item it will add, and asks 
 
 On a new computer, the first `office:update` installs the release and then says "The office is not set
 up to run in the background on this computer yet". That is expected: `office:install-service` adds the
-background service and starts it. Every computer runs its own office, so an office on another laptop makes
-no difference here.
+background service and starts it. Every computer runs its own office; see [A second computer](#a-second-computer)
+to make them all show the same work.
 
 After that, the office starts by itself when you log in, and restarts itself within a few seconds if it
 ever crashes. Check it is running:
@@ -33,7 +33,7 @@ curl http://127.0.0.1:4317/health     # {"status":"ok"}
 | ----------------------------------- | ------------------------------------------------------------------------ |
 | `~/.parks-and-recs/current`         | the version that is running (a link to one of `versions/`)               |
 | `~/.parks-and-recs/data/office.db`  | the history of every activity note; updates never touch it               |
-| `~/.parks-and-recs/office.env`      | the office's secret key, readable only by you (never share or commit it) |
+| `~/.parks-and-recs/office.env`      | the office's secret key and relay settings, readable only by you         |
 | `~/.parks-and-recs/logs/office.log` | the office log on macOS (`journalctl --user -u parks-and-recs` on Linux) |
 
 The office only listens on `127.0.0.1`, so nothing else on your Wi-Fi or the internet can reach it.
@@ -192,6 +192,20 @@ Your data (the event history and settings) lives outside the version folders, so
 If the update says **"GitHub's hourly limit for your login is used up"**, nothing was changed. GitHub limits how
 many requests one login can make per hour, and other tools on the same login count too. Run the update again
 after the time it gives.
+
+## A second computer
+
+Each computer runs its own office on `127.0.0.1`. To make every office show the same work (the same Needs you,
+For you, Board and Control tower), they share through your relay:
+
+1. Do the [first-time setup](#first-time-setup) on the new computer.
+2. Follow [Share between your computers](cloud-crew.md#share-between-your-computers) on **each** computer. It
+   adds three lines to `office.env`.
+3. Restart each office with `npm run office:update`. The log says `Sharing with your other computers as "Ahsoka"`,
+   using the computer's own name.
+
+Cards then say "Runs on Ahsoka" or "Runs on Laptop". The relay is optional: without it, each office simply shows
+its own computer's work.
 
 ## Go back to the previous version
 

@@ -1,4 +1,10 @@
-# The Cloud crew: see your cloud sessions in the office
+# Your relay: cloud sessions and your other computers
+
+The relay does two jobs. Set up the first, and add the second when you want it:
+
+- **The Cloud crew** (steps 1–6): see your cloud sessions in the office.
+- **One office on all your computers** ([Share between your computers](#share-between-your-computers)): every
+  computer's office shows the same work.
 
 When you start a Claude session in the cloud, for example a thread from the Claude app on your phone, it
 runs on Anthropic's computers and not on yours. Your office only listens on your own computer
@@ -117,18 +123,59 @@ should appear on the patio in front of the office. It's named after the session,
 - The office keeps working whether or not the relay answers, so a missing patio is always a setup step.
 - Check that the relay host is in **Allowed domains** and that the Network secret is on the same host.
 
+## Share between your computers
+
+Each computer runs its own office. With this, every office sends its own computer's activity notes to the
+relay and reads your other computers' notes back, so they all show the same work within a few seconds. Nothing
+new listens on any computer: each office only calls out to the relay.
+
+**1. Make the computer key, once.** In `apps/relay`, make a third key (as in step 2) and give it to the relay:
+
+```bash
+npx wrangler deploy                  # once, so the relay knows about computer notes
+npx wrangler secret put COMPUTER_KEY # paste the new key
+```
+
+**2. On each computer**, add these lines to `~/.parks-and-recs/office.env` (the first two may already be there
+from step 3):
+
+```text
+OFFICE_RELAY_URL=https://parks-and-recs-relay.<your-name>.workers.dev
+OFFICE_RELAY_READ_KEY=<the read key>
+OFFICE_RELAY_COMPUTER_KEY=<the computer key>
+```
+
+Every computer uses the same three values. Then restart that computer's office with `npm run office:update`.
+
+**3. Check it.** The office log says `Sharing with your other computers as "Ahsoka"`. The name is the computer's
+own name. To choose another, add `OFFICE_DEVICE=Desk PC` (letters, numbers, spaces and dashes, up to 24) and
+restart. Start a Claude Code session on one computer: within about 5 seconds the other office shows it, and the
+agent's card says "Runs on Ahsoka".
+
+**Good to know:**
+
+- The office adds `OFFICE_INSTALL_ID=…` to `office.env` by itself. It's a random id, so two computers can never
+  share under the same name. If two do, the second one doesn't share and its log says to set `OFFICE_DEVICE`.
+- The "thinking about" topic never leaves its computer, and notes carry only the allow-listed facts.
+- If the relay is down, each office keeps showing its own computer's work and catches up when it's back.
+- An office that was off for more than a day misses the other computers' notes from that time. Its live
+  view is right again within seconds.
+
 ## Change the keys (rotate)
 
 Do this if a key may have leaked, or once in a while:
 
-1. Make a new key (step 2), then `npx wrangler secret put WRITE_KEY` or `READ_KEY` with the new value.
+1. Make a new key (step 2), then `npx wrangler secret put WRITE_KEY`, `READ_KEY` or `COMPUTER_KEY` with the
+   new value.
 2. For the write key: update the Network secret in the cloud environment.
-3. For the read key: update `OFFICE_RELAY_READ_KEY` in `office.env`, then `npm run office:update`.
+3. For the read key or the computer key: update `OFFICE_RELAY_READ_KEY` or `OFFICE_RELAY_COMPUTER_KEY` in
+   `office.env` on each computer, then `npm run office:update`.
 
 The old key stops working the moment the relay has the new one.
 
 ## Turn it off
 
-- **Office only:** remove the two `OFFICE_RELAY_…` lines and restart. The office forgets the patio after a
-  day.
+- **Sharing only:** remove `OFFICE_RELAY_COMPUTER_KEY` on a computer and restart. That office stops sending,
+  and keeps showing cloud work and your other computers.
+- **Office only:** remove the `OFFICE_RELAY_…` lines and restart. The office forgets the patio after a day.
 - **Everything:** in `apps/relay`, run `npx wrangler delete`. This removes the relay and its notes.
