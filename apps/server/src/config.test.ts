@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, statSync, writeFileSync, chmodSync } from "node:fs
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { DEFAULT_PORT, ensureToken, loadConfig } from "./config.ts";
+import { DEFAULT_PORT, ensureInstallId, ensureToken, loadConfig } from "./config.ts";
 
 const tempDirs: string[] = [];
 function tempDir(): string {
@@ -67,5 +67,19 @@ describe("ensureToken (the secret key)", () => {
     writeFileSync(path, "something else\n", { mode: 0o600 });
 
     expect(() => ensureToken(path, fixedRandom(1))).toThrow(/OFFICE_TOKEN/);
+  });
+});
+
+describe("ensureInstallId (one-office)", () => {
+  it("adds a random install id to office.env once, keeping the key and the file private", () => {
+    const path = join(tempDir(), "office.env");
+    const token = ensureToken(path, fixedRandom(1));
+
+    const id = ensureInstallId(path, fixedRandom(9));
+
+    expect(id).toBe(`inst_${Buffer.alloc(8, 9).toString("hex")}`);
+    expect(ensureInstallId(path, fixedRandom(3))).toBe(id);
+    expect(ensureToken(path, fixedRandom(2))).toBe(token);
+    expect(statSync(path).mode & 0o777).toBe(0o600);
   });
 });

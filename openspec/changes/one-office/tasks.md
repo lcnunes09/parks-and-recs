@@ -7,9 +7,9 @@
 
 ## 2. Office server
 
-- [ ] 2.1 Test then read `OFFICE_DEVICE`, `OFFICE_RELAY_COMPUTER_KEY` and an install id from `office.env` (verify: "Sharing not set up")
-- [ ] 2.2 Test then forward own notes to the relay in batches, best-effort, without the topic (verify: "The topic stays home", "Relay down")
-- [ ] 2.3 Test then skip own notes when collecting, and refuse a name another computer uses (verify: "Reading its own note back", "Same name on two computers")
+- [x] 2.1 Test then read `OFFICE_DEVICE`, `OFFICE_RELAY_COMPUTER_KEY` and an install id from `office.env` (verify: "Sharing not set up")
+- [x] 2.2 Test then forward own notes to the relay in batches, best-effort, without the topic (verify: "The topic stays home", "Relay down")
+- [x] 2.3 Test then skip own notes when collecting, and refuse a name another computer uses (verify: "Reading its own note back", "Same name on two computers")
 
 ## 3. Core and page
 

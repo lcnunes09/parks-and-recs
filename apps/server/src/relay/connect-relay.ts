@@ -1,0 +1,65 @@
+import type { AgentEvent } from "@parks-and-recs/core";
+import type { AppendResult } from "../event-log/event-log.ts";
+import { RelayCollector, startCollecting, type NotesPage } from "./relay-collector.ts";
+import { RelayForwarder, startForwarding } from "./relay-forwarder.ts";
+import type { Sharing } from "./sharing.ts";
+
+export interface ConnectRelayDeps {
+  /** Present when this office shares with your other computers (one-office); left out, it only collects. */
+  readonly sharing?: Sharing;
+  /** The office's normal way in for a note. */
+  readonly record: (event: AgentEvent) => AppendResult;
+  readonly now: () => number;
+  /** Tells you something in the office's log. */
+  readonly say: (message: string) => void;
+  readonly fetchNotes: (after: number) => Promise<NotesPage>;
+  readonly send: (notes: object[]) => Promise<void>;
+}
+
+export interface RelayConnection {
+  /** The way in for notes from this computer's hooks: records them, then sends new ones on when sharing. */
+  readonly record: (event: AgentEvent) => AppendResult;
+  stop(): void;
+}
+
+/**
+ * Wires the office to your relay: always collects (cloud work, and your other computers' work), and when sharing
+ * is set up also sends this computer's notes, once it has checked that no other computer uses its name.
+ */
+export function connectRelay(deps: ConnectRelayDeps): RelayConnection {
+  const { sharing } = deps;
+  const forwarder = sharing && new RelayForwarder({ sharing, send: deps.send, now: deps.now });
+  const collector = new RelayCollector({
+    fetchNotes: deps.fetchNotes,
+    record: deps.record,
+    now: deps.now,
+    ...(sharing && forwarder
+      ? {
+          own: sharing,
+          onCaughtUp: () => {
+            forwarder.allow();
+          },
+          onSameName: () => {
+            forwarder.refuse();
+            deps.say(
+              `Another computer already shares as "${sharing.device}". Set OFFICE_DEVICE in office.env to a different name, then restart the office.`,
+            );
+          },
+        }
+      : {}),
+  });
+  const collecting = startCollecting(collector);
+  const forwarding = forwarder && startForwarding(forwarder);
+
+  return {
+    record: (event) => {
+      const result = deps.record(event);
+      if (result === "recorded") forwarder?.enqueue(event);
+      return result;
+    },
+    stop() {
+      collecting.stop();
+      forwarding?.stop();
+    },
+  };
+}

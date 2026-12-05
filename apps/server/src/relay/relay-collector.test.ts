@@ -108,6 +108,64 @@ describe("RelayCollector", () => {
   });
 });
 
+describe("RelayCollector, shared between your computers (one-office)", () => {
+  const own = { device: "Ahsoka", installId: "inst_mine" };
+  const fromComputer = (eventId: string, device: string, installId: string) =>
+    note(eventId, { agentId: "builder", device, installId, runsIn: "terminal" });
+
+  function sharingCollector(pages: NotesPage[]) {
+    const recorded: AgentEvent[] = [];
+    const calls: string[] = [];
+    const c = new RelayCollector({
+      fetchNotes: () => Promise.resolve(pages.shift() ?? { notes: [] }),
+      record: (event) => {
+        recorded.push(event);
+      },
+      now: () => T0,
+      own,
+      onCaughtUp: () => calls.push("caught up"),
+      onSameName: () => calls.push("same name"),
+    });
+    return { c, recorded, calls };
+  }
+
+  it("Work on the laptop shows on the desk PC: records another computer's note as that computer's work", async () => {
+    const { c, recorded } = sharingCollector([
+      { notes: [{ seq: 1, note: fromComputer("e1", "Laptop", "inst_other") }] },
+    ]);
+    await c.pollOnce();
+
+    expect(recorded).toEqual([fromComputer("e1", "Laptop", "inst_other")]);
+  });
+
+  it("Reading its own note back: skips it, so the activity shows once", async () => {
+    const { c, recorded } = sharingCollector([
+      { notes: [{ seq: 1, note: fromComputer("e1", "Ahsoka", "inst_mine") }] },
+    ]);
+    await c.pollOnce();
+
+    expect(recorded).toEqual([]);
+  });
+
+  it("says once when it has caught up, so the office can start sharing", async () => {
+    const { c, calls } = sharingCollector([{ notes: [] }]);
+    await c.pollOnce();
+    await c.pollOnce();
+
+    expect(calls).toEqual(["caught up"]);
+  });
+
+  it("Same name on two computers: another office using this name stops sharing before it starts", async () => {
+    const { c, recorded, calls } = sharingCollector([
+      { notes: [{ seq: 1, note: fromComputer("e1", "Ahsoka", "inst_someone_else") }] },
+    ]);
+    await c.pollOnce();
+
+    expect(calls).toEqual(["same name"]);
+    expect(recorded).toEqual([]);
+  });
+});
+
 describe("relaySettings", () => {
   const key = "r".repeat(43);
 

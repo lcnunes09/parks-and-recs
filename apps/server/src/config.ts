@@ -1,5 +1,14 @@
 import { randomBytes } from "node:crypto";
-import { closeSync, fchmodSync, mkdirSync, openSync, readFileSync, statSync, writeSync } from "node:fs";
+import {
+  appendFileSync,
+  closeSync,
+  fchmodSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  statSync,
+  writeSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { formatOfficeEnv, parseOfficeToken } from "@parks-and-recs/core";
 
@@ -72,4 +81,19 @@ function readToken(path: string): string {
   const stored = parseOfficeToken(readFileSync(path, "utf8"));
   if (stored === undefined) throw new Error(`No valid OFFICE_TOKEN line in "${path}".`);
   return stored;
+}
+
+const INSTALL_ID_LINE = /^OFFICE_INSTALL_ID=(\S+)$/m;
+const INSTALL_ID_BYTES = 8;
+
+/**
+ * A random id for this office, kept in office.env next to the key (one-office). Sent with every shared note, so
+ * two computers cannot share under the same name. Made once; later starts read it back.
+ */
+export function ensureInstallId(path: string, random: (size: number) => Buffer = randomBytes): string {
+  const existing = INSTALL_ID_LINE.exec(readFileSync(path, "utf8"))?.[1];
+  if (existing !== undefined) return existing;
+  const id = `inst_${random(INSTALL_ID_BYTES).toString("hex")}`;
+  appendFileSync(path, `OFFICE_INSTALL_ID=${id}\n`, { mode: 0o600 });
+  return id;
 }

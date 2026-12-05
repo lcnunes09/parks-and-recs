@@ -1,4 +1,5 @@
 import { parseAgentEvent, type AgentEvent } from "@parks-and-recs/core";
+import { repeat } from "./repeat.ts";
 
 /** How often the office asks the relay for new cloud notes while sessions are active. */
 export const POLL_DELAY_MS = 5_000;
@@ -20,6 +21,12 @@ export interface RelayCollectorDeps {
   /** The office's normal way in for a note: the same path as POST /events. */
   readonly record: (event: AgentEvent) => unknown;
   readonly now: () => number;
+  /** When this office shares (one-office): its own computer, whose notes it already has. */
+  readonly own?: { readonly device: string; readonly installId: string };
+  /** Called once, when the office has read everything the relay holds and no other computer uses its name. */
+  readonly onCaughtUp?: () => void;
+  /** Called once, when another computer's office shares under this computer's name. */
+  readonly onSameName?: () => void;
 }
 
 function isPage(value: unknown): value is NotesPage {
@@ -48,6 +55,8 @@ export class RelayCollector {
   private readonly deps: RelayCollectorDeps;
   private cursor = 0;
   private lastNewAt: number;
+  private caughtUp = false;
+  private sameName = false;
 
   constructor(deps: RelayCollectorDeps) {
     this.deps = deps;
@@ -67,9 +76,11 @@ export class RelayCollector {
     for (const { seq, note } of page.notes) {
       this.cursor = Math.max(this.cursor, seq);
       const parsed = parseAgentEvent(note);
-      if (!parsed.ok) continue;
-      const { topic: _topic, ...event } = parsed.event;
-      this.deps.record({ ...event, runsIn: "cloud" });
+      if (parsed.ok) this.take(parsed.event);
+    }
+    if (page.notes.length < PAGE_SIZE && !this.caughtUp) {
+      this.caughtUp = true;
+      if (!this.sameName) this.deps.onCaughtUp?.();
     }
 
     if (page.notes.length >= PAGE_SIZE) return 0;
@@ -79,6 +90,28 @@ export class RelayCollector {
     }
     return this.deps.now() - this.lastNewAt >= QUIET_AFTER_MS ? IDLE_DELAY_MS : POLL_DELAY_MS;
   }
+
+  /**
+   * A note without a computer's name is cloud work. A note from one of your computers keeps its name; this
+   * computer's own notes are skipped, because the office recorded them when they happened.
+   */
+  private take(parsed: AgentEvent): void {
+    const { topic: _topic, ...event } = parsed;
+    if (event.device === undefined) {
+      const { installId: _installId, ...cloud } = event;
+      this.deps.record({ ...cloud, runsIn: "cloud" });
+      return;
+    }
+    const { own } = this.deps;
+    if (own?.device !== event.device) {
+      this.deps.record(event);
+      return;
+    }
+    if (event.installId !== own.installId && !this.sameName) {
+      this.sameName = true;
+      this.deps.onSameName?.();
+    }
+  }
 }
 
 export interface RelaySettings {
@@ -87,9 +120,10 @@ export interface RelaySettings {
 }
 
 /** Keys are made the same way as the office key: 32 random bytes, so at least 43 characters. */
-const MIN_KEY_LENGTH = 43;
+export const MIN_KEY_LENGTH = 43;
 
-function valueOf(text: string, name: string): string | undefined {
+/** One `NAME=value` setting from office.env, or undefined when it is not there. */
+export function settingOf(text: string, name: string): string | undefined {
   for (const line of text.split("\n")) {
     const [key, ...rest] = line.trim().split("=");
     if (key === name) return rest.join("=").trim();
@@ -102,8 +136,8 @@ function valueOf(text: string, name: string): string | undefined {
  * relay": the office simply does not ask, and nothing else changes.
  */
 export function relaySettings(officeEnv: string): RelaySettings | undefined {
-  const url = valueOf(officeEnv, "OFFICE_RELAY_URL");
-  const readKey = valueOf(officeEnv, "OFFICE_RELAY_READ_KEY");
+  const url = settingOf(officeEnv, "OFFICE_RELAY_URL");
+  const readKey = settingOf(officeEnv, "OFFICE_RELAY_READ_KEY");
   if (!url?.startsWith("https://") || readKey === undefined || readKey.length < MIN_KEY_LENGTH)
     return undefined;
   return { url: url.replace(/\/+$/, ""), readKey };
@@ -126,17 +160,5 @@ export function fetchFromRelay(
 
 /** Keeps asking until stopped, waiting as long as each ask says. */
 export function startCollecting(collector: RelayCollector): { stop(): void } {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let stopped = false;
-  const loop = async () => {
-    const wait = await collector.pollOnce();
-    if (!stopped) timer = setTimeout(() => void loop(), wait);
-  };
-  void loop();
-  return {
-    stop() {
-      stopped = true;
-      if (timer) clearTimeout(timer);
-    },
-  };
+  return repeat(() => collector.pollOnce());
 }

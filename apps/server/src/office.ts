@@ -1,16 +1,20 @@
 import { mkdirSync, readFileSync } from "node:fs";
+import { hostname as machineHostname } from "node:os";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { seatTeam, teamFrom, type Clock, type Roster } from "@parks-and-recs/core";
 import { InProcessEventBus } from "./bus/in-process-event-bus.ts";
 import type { OfficeMessage } from "./bus/office-messages.ts";
-import { ensureToken, type OfficeConfig } from "./config.ts";
+import { ensureInstallId, ensureToken, type OfficeConfig } from "./config.ts";
 import { SqliteEventLog } from "./event-log/sqlite-event-log.ts";
 import { buildOfficeApp, type RequestLogLine } from "./http/office-app.ts";
 import { officeVersion } from "./office-version.ts";
 import { OfficeProjection } from "./projection/office-projection.ts";
 import { recordActivity } from "./record-activity.ts";
-import { fetchFromRelay, RelayCollector, relaySettings, startCollecting } from "./relay/relay-collector.ts";
+import { connectRelay, type ConnectRelayDeps } from "./relay/connect-relay.ts";
+import { fetchFromRelay, relaySettings, settingOf } from "./relay/relay-collector.ts";
+import { postToRelay } from "./relay/relay-forwarder.ts";
+import { sharingSettings } from "./relay/sharing.ts";
 import { SqliteSeatBook } from "./seats/sqlite-seat-book.ts";
 import { startTicker } from "./ticker.ts";
 
@@ -30,6 +34,10 @@ export interface OfficeDeps {
   readonly writeLog: (line: RequestLogLine) => void;
   /** Reads an agent's definition by file name, for its harness on the card. Left out, cards show defaults. */
   readonly readDefinition?: (file: string) => string | undefined;
+  /** Tells you something in the office's log, such as why sharing is off. Left out, nothing is said. */
+  readonly say?: (message: string) => void;
+  /** This machine's name, the default computer name when sharing. Left out, the real one is used. */
+  readonly hostname?: string;
 }
 
 export interface RunningOffice {
@@ -44,6 +52,8 @@ export async function startOffice({
   roster,
   writeLog,
   readDefinition,
+  say = () => undefined,
+  hostname = machineHostname(),
 }: OfficeDeps): Promise<RunningOffice> {
   const token = ensureToken(config.tokenPath);
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
@@ -62,20 +72,20 @@ export async function startOffice({
   });
 
   const record = recordActivity({ log, bus, clock });
-  // Cloud crew: only when office.env names a relay; otherwise the office never asks anyone for anything.
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
-  const relay = relaySettings(readFileSync(config.tokenPath, "utf8"));
-  const collecting =
-    relay &&
-    startCollecting(
-      new RelayCollector({ fetchNotes: fetchFromRelay(relay), record, now: () => clock.now().getTime() }),
-    );
+  // Cloud crew and one-office: only when office.env names a relay; otherwise the office never asks anyone for
+  // anything, and this computer's notes never leave it.
+  const relay = connectRelayFrom(config.tokenPath, {
+    record,
+    now: () => clock.now().getTime(),
+    say,
+    hostname,
+  });
 
   const app = buildOfficeApp({
     port: config.port,
     token,
     eventLog: log,
-    record,
+    record: relay?.record ?? record,
     projection,
     bus,
     writeLog,
@@ -92,11 +102,33 @@ export async function startOffice({
   return {
     address: { host, port },
     async stop() {
-      collecting?.stop();
+      relay?.stop();
       stopTicker();
       await app.close();
       projection.stop();
       log.close();
     },
   };
+}
+
+/** Reads the relay settings from office.env and connects, or returns undefined when there is no relay. */
+function connectRelayFrom(
+  officeEnvPath: string,
+  deps: Pick<ConnectRelayDeps, "record" | "now" | "say"> & { readonly hostname: string },
+) {
+  /* eslint-disable security/detect-non-literal-fs-filename -- path from the owner's config */
+  if (settingOf(readFileSync(officeEnvPath, "utf8"), "OFFICE_RELAY_COMPUTER_KEY") !== undefined)
+    ensureInstallId(officeEnvPath);
+  const officeEnv = readFileSync(officeEnvPath, "utf8");
+  /* eslint-enable security/detect-non-literal-fs-filename */
+  const settings = relaySettings(officeEnv);
+  if (settings === undefined) return undefined;
+  const { sharing, problem } = sharingSettings(officeEnv, deps.hostname);
+  if (problem !== undefined) deps.say(`Sharing with your other computers is off: ${problem}`);
+  if (sharing) deps.say(`Sharing with your other computers as "${sharing.device}".`);
+  return connectRelay({
+    ...deps,
+    ...(sharing ? { sharing, send: postToRelay(settings, sharing) } : { send: () => Promise.resolve() }),
+    fetchNotes: fetchFromRelay(settings),
+  });
 }
