@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { freePort } from "./test-support/net.ts";
 import { loadConfig } from "./config.ts";
-import { startOffice, WEB_ROOT, type RunningOffice } from "./office.ts";
+import { answersSwitchedOn, startOffice, WEB_ROOT, type RunningOffice } from "./office.ts";
 import { SqliteSeatBook } from "./seats/sqlite-seat-book.ts";
 import { manualClock, testRoster } from "./test-support/events.ts";
 
@@ -91,5 +91,28 @@ describe("startOffice", () => {
 
   it("serves the office page from the web app's build folder", () => {
     expect(WEB_ROOT.replaceAll("\\", "/")).toMatch(/apps\/web\/dist$/);
+  });
+
+  it("takes questions from the waiting hook only when office.env says OFFICE_ANSWERS=on", async () => {
+    const ask = (port: number) =>
+      fetch(`http://127.0.0.1:${String(port)}/questions`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${"t".repeat(43)}` },
+        body: JSON.stringify({ agentId: "builder", sessionId: "s1", tool: "Bash", preview: "npm test" }),
+      });
+    const off = await start(TOKEN);
+    expect((await ask(off.office.address.port)).status).toBe(404);
+
+    const on = await start(`${TOKEN}OFFICE_ANSWERS=on\n`);
+    expect((await ask(on.office.address.port)).status).toBe(201);
+    expect(on.said).toContain("Answering approvals from the office is on.");
+  });
+});
+
+describe("answersSwitchedOn", () => {
+  it("is on only for an exact OFFICE_ANSWERS=on line", () => {
+    expect(answersSwitchedOn("OFFICE_ANSWERS=on")).toBe(true);
+    expect(answersSwitchedOn("OFFICE_ANSWERS=yes\n")).toBe(false);
+    expect(answersSwitchedOn("")).toBe(false);
   });
 });

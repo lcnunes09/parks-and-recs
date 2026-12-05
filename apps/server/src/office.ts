@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { hostname as machineHostname } from "node:os";
 import { dirname } from "node:path";
@@ -7,9 +8,10 @@ import { InProcessEventBus } from "./bus/in-process-event-bus.ts";
 import type { OfficeMessage } from "./bus/office-messages.ts";
 import { ensureInstallId, ensureToken, type OfficeConfig } from "./config.ts";
 import { SqliteEventLog } from "./event-log/sqlite-event-log.ts";
-import { buildOfficeApp, type RequestLogLine } from "./http/office-app.ts";
+import { buildOfficeApp, type AnswerLogLine, type RequestLogLine } from "./http/office-app.ts";
 import { officeVersion } from "./office-version.ts";
 import { OfficeProjection } from "./projection/office-projection.ts";
+import { QuestionDesk } from "./questions/question-desk.ts";
 import { recordActivity } from "./record-activity.ts";
 import { connectRelay, type ConnectRelayDeps } from "./relay/connect-relay.ts";
 import { fetchFromRelay, relaySettings, settingOf } from "./relay/relay-collector.ts";
@@ -32,6 +34,8 @@ export interface OfficeDeps {
   readonly clock: Clock;
   readonly roster: Roster;
   readonly writeLog: (line: RequestLogLine) => void;
+  /** Notes each answer given from the office (who and which answer only). Left out, answers are not noted. */
+  readonly writeAnswer?: (line: AnswerLogLine) => void;
   /** Reads an agent's definition by file name, for its harness on the card. Left out, cards show defaults. */
   readonly readDefinition?: (file: string) => string | undefined;
   /** Tells you something in the office's log, such as why sharing is off. Left out, nothing is said. */
@@ -51,6 +55,7 @@ export async function startOffice({
   clock,
   roster,
   writeLog,
+  writeAnswer,
   readDefinition,
   say = () => undefined,
   hostname = machineHostname(),
@@ -81,6 +86,14 @@ export async function startOffice({
     hostname,
   });
 
+  // Answering approvals from the office: only when office.env says OFFICE_ANSWERS=on (off by default).
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
+  const answersOn = answersSwitchedOn(readFileSync(config.tokenPath, "utf8"));
+  if (answersOn) say("Answering approvals from the office is on.");
+  const questions = answersOn
+    ? new QuestionDesk({ newId: () => randomBytes(16).toString("hex"), now: () => clock.now().getTime() })
+    : undefined;
+
   const app = buildOfficeApp({
     port: config.port,
     token,
@@ -93,6 +106,8 @@ export async function startOffice({
     webRoot: WEB_ROOT,
     version: officeVersion(OFFICE_ROOT),
     ...(relay?.device !== undefined ? { device: relay.device } : {}),
+    ...(questions !== undefined ? { questions } : {}),
+    ...(writeAnswer !== undefined ? { writeAnswer } : {}),
   });
   await app.listen({ host: LOOPBACK, port: config.port });
 
@@ -110,6 +125,11 @@ export async function startOffice({
       log.close();
     },
   };
+}
+
+/** Only an exact `OFFICE_ANSWERS=on` line in office.env switches answering on. */
+export function answersSwitchedOn(officeEnv: string): boolean {
+  return settingOf(officeEnv, "OFFICE_ANSWERS") === "on";
 }
 
 /** Reads the relay settings from office.env and connects, or returns undefined when there is no relay. */

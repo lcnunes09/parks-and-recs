@@ -22,6 +22,10 @@ const office = await startOffice({
   writeLog: (line) => {
     console.log(JSON.stringify({ at: new Date().toISOString(), ...line }));
   },
+  // One line per answer from the office: which agent and allow or deny, never what was asked.
+  writeAnswer: (line) => {
+    console.log(JSON.stringify({ at: new Date().toISOString(), ...line }));
+  },
 });
 console.log(`Parks & Recs office is open at http://${office.address.host}:${office.address.port}`);
 
