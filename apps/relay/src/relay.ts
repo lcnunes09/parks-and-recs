@@ -1,17 +1,21 @@
-import { parseAgentEvent } from "@parks-and-recs/core";
+import { parseAgentEvent, type AgentEvent } from "@parks-and-recs/core";
 import { bearerKey, keyMatches } from "./keys.ts";
 import type { Mailbox } from "./mailbox.ts";
 
 export interface RelayDeps {
   readonly mailbox: Mailbox;
-  /** Held only by cloud environments (as a network secret); lets a note in. */
+  /** Held only by cloud environments (as a network secret); lets a cloud note in. */
   readonly writeKey: string;
-  /** Held only by your office; lets notes out. */
+  /** Held only by your offices; lets notes out. */
   readonly readKey: string;
+  /** Held only by your offices; lets each computer's own notes in, in batches (one-office). */
+  readonly computerKey: string;
 }
 
-/** A note is a few hundred bytes; anything far bigger is not a note. */
-const MAX_BODY_BYTES = 16 * 1_024;
+/** A note is a few hundred bytes; a full batch is far below this. */
+const MAX_BODY_BYTES = 32 * 1_024;
+/** Notes a computer may send in one request. */
+export const MAX_BATCH = 20;
 const CURSOR = /^\d{1,15}$/;
 
 const text = (status: number, body: string) =>
@@ -20,9 +24,13 @@ const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const NOT_ALLOWED = () => text(401, "not allowed");
 
+/** Who is sending decides what a note may say about where it came from. */
+type Sender = "cloud" | "computer";
+
 /**
- * The relay's whole surface: `POST /notes` (write key), `GET /notes?after=N` (read key), `GET /health`.
- * Everything else is 404. Answers never repeat what was sent, so they are always safe to show or log.
+ * The relay's whole surface: `POST /notes` (cloud key: one note; computer key: a list of up to 20),
+ * `GET /notes?after=N` (read key), `GET /health`. Everything else is 404. Answers never repeat what was sent,
+ * so they are always safe to show or log.
  */
 export async function handle(request: Request, deps: RelayDeps): Promise<Response> {
   const url = new URL(request.url);
@@ -32,8 +40,9 @@ export async function handle(request: Request, deps: RelayDeps): Promise<Respons
   if (url.pathname !== "/notes") return text(404, "not found");
 
   if (request.method === "POST") {
-    if (!(await keyMatches(key, deps.writeKey))) return NOT_ALLOWED();
-    return takeNote(request, deps.mailbox);
+    const sender = await senderOf(key, deps);
+    if (sender === undefined) return NOT_ALLOWED();
+    return takeNotes(request, sender, deps.mailbox);
   }
   if (request.method === "GET") {
     if (!(await keyMatches(key, deps.readKey))) return NOT_ALLOWED();
@@ -44,7 +53,32 @@ export async function handle(request: Request, deps: RelayDeps): Promise<Respons
   return text(404, "not found");
 }
 
-async function takeNote(request: Request, mailbox: Mailbox): Promise<Response> {
+async function senderOf(key: string, deps: RelayDeps): Promise<Sender | undefined> {
+  if (await keyMatches(key, deps.writeKey)) return "cloud";
+  if (await keyMatches(key, deps.computerKey)) return "computer";
+  return undefined;
+}
+
+type Stamped =
+  { readonly ok: true; readonly note: object } | { readonly ok: false; readonly errors: string[] };
+
+/**
+ * The same rules as the office, then the origin the key allows: the topic (your words) never travels; a cloud
+ * note is always cloud work and cannot name a computer; a computer's note must name its computer and office,
+ * and cannot claim to be cloud work.
+ */
+function stamp(raw: unknown, sender: Sender): Stamped {
+  const parsed = parseAgentEvent(raw);
+  if (!parsed.ok) return { ok: false, errors: parsed.errors.map((error) => error.reason) };
+  const { topic: _topic, device, installId, runsIn, ...note } = parsed.event;
+  if (sender === "cloud") return { ok: true, note: { ...note, runsIn: "cloud" } };
+  if (device === undefined) return { ok: false, errors: ["device: is required from a computer"] };
+  if (installId === undefined) return { ok: false, errors: ["installId: is required from a computer"] };
+  const place: Partial<AgentEvent> = runsIn === undefined || runsIn === "cloud" ? {} : { runsIn };
+  return { ok: true, note: { ...note, ...place, device, installId } };
+}
+
+async function takeNotes(request: Request, sender: Sender, mailbox: Mailbox): Promise<Response> {
   const body = await request.text();
   if (new TextEncoder().encode(body).length > MAX_BODY_BYTES) return text(413, "too big");
   let raw: unknown;
@@ -53,9 +87,16 @@ async function takeNote(request: Request, mailbox: Mailbox): Promise<Response> {
   } catch {
     return text(400, "the note must be JSON");
   }
-  // The same rules as the office; the topic (your words) never travels, and everything here is cloud work.
-  const parsed = parseAgentEvent(raw);
-  if (!parsed.ok) return json(400, { errors: parsed.errors.map((error) => error.reason) });
-  const { topic: _topic, ...note } = parsed.event;
-  return mailbox.add({ ...note, runsIn: "cloud" }) === "added" ? text(202, "") : text(429, "too fast");
+  if (sender === "computer") {
+    if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_BATCH)
+      return text(400, `a computer sends a list of 1 to ${String(MAX_BATCH)} notes`);
+  } else if (Array.isArray(raw)) {
+    return text(400, "the cloud sends one note at a time");
+  }
+
+  const stamped = (Array.isArray(raw) ? raw : [raw]).map((one) => stamp(one, sender));
+  const errors = stamped.flatMap((one) => (one.ok ? [] : one.errors));
+  if (errors.length > 0) return json(400, { errors });
+  const notes = stamped.flatMap((one) => (one.ok ? [one.note] : []));
+  return mailbox.add(...notes) === "added" ? text(202, "") : text(429, "too fast");
 }

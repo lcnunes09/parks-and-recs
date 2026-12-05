@@ -1,5 +1,5 @@
 # The Cloud crew relay on Cloudflare Workers (free plan). See docs/cloud-crew.md for the steps.
-# The two keys are secrets, never written here: `npx wrangler secret put WRITE_KEY` and `READ_KEY`.
+# The three keys are secrets, never written here: `npx wrangler secret put WRITE_KEY`, `READ_KEY` and `COMPUTER_KEY`.
 name = "parks-and-recs-relay"
 main = "src/worker.ts"
 compatibility_date = "2026-11-01"

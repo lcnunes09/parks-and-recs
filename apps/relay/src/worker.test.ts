@@ -5,6 +5,7 @@ import worker, { RelayMailbox, type Env } from "./worker.ts";
 
 const WRITE = "w".repeat(43);
 const READ = "r".repeat(43);
+const COMPUTER = "c".repeat(43);
 
 function nodeSql(): Sql {
   const db = new DatabaseSync(":memory:");
@@ -20,7 +21,7 @@ function nodeSql(): Sql {
 }
 
 /** A pretend Cloudflare: one mailbox object, reached by name like the real namespace. */
-function cloudflare(keys: { WRITE_KEY?: string; READ_KEY?: string }) {
+function cloudflare(keys: { WRITE_KEY?: string; READ_KEY?: string; COMPUTER_KEY?: string }) {
   const names: string[] = [];
   const env = { ...keys } as Env;
   const box = new RelayMailbox({ storage: { sql: nodeSql() } }, env);
@@ -68,6 +69,21 @@ describe("the deployed relay", () => {
       notes: [{ seq: 1, note: { agentId: "cloud:abcd1234", runsIn: "cloud" } }],
     });
     expect(new Set(names)).toEqual(new Set(["office"]));
+  });
+
+  it("takes a computer's batch with the COMPUTER_KEY secret (one-office)", async () => {
+    const { env } = cloudflare({ WRITE_KEY: WRITE, READ_KEY: READ, COMPUTER_KEY: COMPUTER });
+
+    const posted = await worker.fetch(
+      new Request("https://relay.example/notes", {
+        method: "POST",
+        headers: { authorization: `Bearer ${COMPUTER}` },
+        body: JSON.stringify([{ ...note, agentId: "builder", device: "Ahsoka", installId: "inst_a" }]),
+      }),
+      env,
+    );
+
+    expect(posted.status).toBe(202);
   });
 
   it("fails closed: a relay deployed without its keys refuses everyone, but still answers the health check", async () => {

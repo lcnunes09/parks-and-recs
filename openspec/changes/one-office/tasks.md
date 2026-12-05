@@ -2,8 +2,8 @@
 
 ## 1. Relay
 
-- [ ] 1.1 Test then add the computer key and the `device` field; stamp origin by key; strip origin from cloud notes (verify: "A cloud note pretends to be your laptop")
-- [ ] 1.2 Test then accept batches of up to 20 notes per request with the computer key (verify: relay tests)
+- [x] 1.1 Test then add the computer key and the `device` field; stamp origin by key; strip origin from cloud notes (verify: "A cloud note pretends to be your laptop")
+- [x] 1.2 Test then accept batches of up to 20 notes per request with the computer key (verify: relay tests)
 
 ## 2. Office server
 

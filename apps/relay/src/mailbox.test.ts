@@ -50,6 +50,15 @@ describe("Mailbox", () => {
     expect(box.size()).toBe(MAX_NOTES);
   });
 
+  it("takes a batch whole or not at all, so a computer can simply send it again later", () => {
+    const { box } = mailbox();
+    expect(box.add(...Array.from({ length: 30 }, (_, n) => note(n)))).toBe("added");
+
+    expect(box.add(...Array.from({ length: 11 }, (_, n) => note(100 + n)))).toBe("too-fast");
+    expect(box.size()).toBe(30);
+    expect(box.add(...Array.from({ length: 10 }, (_, n) => note(200 + n)))).toBe("added");
+  });
+
   it("keeps numbering on after old notes are dropped, so a cursor never sees a note twice", () => {
     const { box, advance } = mailbox();
     box.add(note(1));
@@ -59,12 +68,12 @@ describe("Mailbox", () => {
     expect(box.after(1).map((x) => x.seq)).toEqual([2]);
   });
 
-  it("says when a note is sent too fast: more than 20 in one second", () => {
+  it("says when notes are sent too fast: more than 40 in one second", () => {
     const { box, advance } = mailbox();
-    const results = Array.from({ length: 21 }, (_, n) => box.add(note(n)));
+    const results = Array.from({ length: 41 }, (_, n) => box.add(note(n)));
 
-    expect(results.slice(0, 20).every((r) => r === "added")).toBe(true);
-    expect(results[20]).toBe("too-fast");
+    expect(results.slice(0, 40).every((r) => r === "added")).toBe(true);
+    expect(results[40]).toBe("too-fast");
     advance(1_000);
     expect(box.add(note(99))).toBe("added");
   });

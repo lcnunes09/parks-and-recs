@@ -7,8 +7,8 @@ export const MAX_AGE_MS = 24 * 60 * 60 * 1_000;
 export const MAX_NOTES = 5_000;
 /** At most this many notes in one answer, so the office catches up in pages. */
 export const PAGE = 500;
-/** Notes per second the relay takes before it says "too fast". */
-export const PER_SECOND = 20;
+/** Notes per second the relay takes before it says "too fast": room for a full batch from each computer. */
+export const PER_SECOND = 40;
 
 export interface Entry {
   readonly seq: number;
@@ -71,17 +71,18 @@ export class Mailbox {
     this.deps = deps;
   }
 
-  add(note: object): AddResult {
+  /** Takes one note, or a computer's batch, whole or not at all, so a refused batch can simply be sent again. */
+  add(...notes: object[]): AddResult {
     const now = this.deps.now();
     if (now - this.windowStart >= 1_000) {
       this.windowStart = now;
       this.inWindow = 0;
     }
-    if (this.inWindow >= PER_SECOND) return "too-fast";
-    this.inWindow += 1;
+    if (this.inWindow + notes.length > PER_SECOND) return "too-fast";
+    this.inWindow += notes.length;
 
     const { shelf } = this.deps;
-    shelf.put({ seq: shelf.lastSeq() + 1, at: now, note });
+    for (const note of notes) shelf.put({ seq: shelf.lastSeq() + 1, at: now, note });
     shelf.trim(now - MAX_AGE_MS + 1, MAX_NOTES);
     return "added";
   }

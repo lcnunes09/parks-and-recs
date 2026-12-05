@@ -4,8 +4,8 @@ import { SqlShelf, type Sql } from "./sql-shelf.ts";
 
 /**
  * The Cloudflare side of the relay, kept as thin as possible: everything it does is in `relay.ts`, `mailbox.ts`
- * and `sql-shelf.ts`, which are tested without Cloudflare. Bindings come from `wrangler.toml`; the two keys are
- * Worker secrets (`wrangler secret put WRITE_KEY` / `READ_KEY`). Without them every note is refused.
+ * and `sql-shelf.ts`, which are tested without Cloudflare. Bindings come from `wrangler.toml`; the three keys are
+ * Worker secrets (`wrangler secret put WRITE_KEY` / `READ_KEY` / `COMPUTER_KEY`). Without them every note is refused.
  */
 export interface Env {
   readonly MAILBOX: {
@@ -14,6 +14,8 @@ export interface Env {
   };
   readonly WRITE_KEY?: string;
   readonly READ_KEY?: string;
+  /** Lets your offices share their own notes (one-office): `wrangler secret put COMPUTER_KEY`. */
+  readonly COMPUTER_KEY?: string;
 }
 
 /** The single mailbox (a Durable Object), so notes have one order and the office's cursor always works. */
@@ -31,6 +33,7 @@ export class RelayMailbox {
       mailbox: this.mailbox,
       writeKey: this.env.WRITE_KEY ?? "",
       readKey: this.env.READ_KEY ?? "",
+      computerKey: this.env.COMPUTER_KEY ?? "",
     });
   }
 }
