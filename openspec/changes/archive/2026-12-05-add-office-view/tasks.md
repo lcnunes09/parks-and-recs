@@ -46,7 +46,7 @@
 
 ## 7. Real-device check
 
-- [ ] 7.1 After a release, the owner opens the office from the Windows browser via WSL and sees live changes (verify: owner confirms)
+- [x] 7.1 After a release, the owner opens the office from the Windows browser via WSL and sees live changes (verify: owner confirms)
 
 ## Workflow follow-up
 

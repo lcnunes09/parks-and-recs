@@ -16,7 +16,7 @@
 
 ## 4. Review
 
-- [ ] 4.1 Reviewer checks every scenario has a test; run lint, typecheck, tests and spec validation; try it in one real session with the office running
+- [x] 4.1 Reviewer checks every scenario has a test; run lint, typecheck, tests and spec validation; try it in one real session with the office running
 
 ## Workflow follow-up
 
