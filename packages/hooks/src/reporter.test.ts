@@ -32,6 +32,29 @@ describe("runReporter", () => {
     );
   });
 
+  it("says where the session runs, from Claude Code's environment", async () => {
+    const d = deps({ env: { CLAUDE_CODE_REMOTE: "true" } });
+    await runReporter(d);
+    expect(d.send.mock.calls[0]?.[0]).toMatchObject({ runsIn: "cloud" });
+  });
+
+  it("shares the topic only with OFFICE_SHARE_TOPIC=1 in the office's settings file", async () => {
+    const prompt = () =>
+      Promise.resolve(JSON.stringify({ ...payloads.UserPromptSubmit, prompt: "Fix the sofa" }));
+    const token = `OFFICE_TOKEN=${"t".repeat(43)}\n`;
+    const off = deps({ hookName: "UserPromptSubmit", readStdin: prompt });
+    const on = deps({
+      hookName: "UserPromptSubmit",
+      readStdin: prompt,
+      readOfficeEnv: () => `${token}OFFICE_SHARE_TOPIC=1\n`,
+    });
+    await runReporter(off);
+    await runReporter(on);
+
+    expect(off.send.mock.calls[0]?.[0]).not.toHaveProperty("topic");
+    expect(on.send.mock.calls[0]?.[0]).toMatchObject({ topic: "Fix the sofa" });
+  });
+
   it("follows OFFICE_PORT", async () => {
     const d = deps({ env: { OFFICE_PORT: "5000" } });
     await runReporter(d);
