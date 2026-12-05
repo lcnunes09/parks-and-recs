@@ -7,10 +7,11 @@ A cloud session's card says "Runs on: Claude's cloud". For your own computers th
 (for example one with the relay set up and one locked down), you can't tell which one a session used, so you
 can't tell which settings, network rules and secrets it had.
 
-You asked (2026-12-05) whether this would also show where you sent the request from. It can't show the
-device: Claude's cloud doesn't tell the session which phone or computer you typed on. It does give a rough,
-undocumented hint about how the session started (for example "from a Claude project"), which the card can show
-when it is there.
+You also want to know where a request came from (2026-12-05). The phone or computer you typed on can't be
+shown: neither the session's environment nor its record on Claude's side holds it. The closest honest answer is
+the surface it was started from, which Claude Code gives as a short code (this project's threads say
+`remote_projects`). For work that runs on one of your computers, the card already names that computer, even
+when you started it from your phone.
 
 ## What Changes
 
@@ -19,9 +20,10 @@ when it is there.
 - **The cloud card names it.** "Runs on" reads "Claude's cloud · Default". Without the setting it stays
   "Claude's cloud", as today. A name that isn't a short plain label (for example one with a line break or a
   link) is dropped, never shown.
-- **Started from, when the session says.** The card gets a "Started from" line ("A Claude project") only when
-  the session gives a hint we recognise. Anything else is left out, never guessed. The device you typed on is
-  never shown, because the office never gets it.
+- **Started from.** The card gets a "Started from" line from the session's start code. Codes we know get plain
+  words ("A Claude project"). A code we haven't seen yet shows as it is ("remote_mobile"), so you can still
+  tell surfaces apart, and we add words for it later. Only a short plain code is shown; anything else is
+  dropped. The phone or computer you typed on is never shown, because the office never gets it.
 
 ## Capabilities
 
@@ -31,7 +33,7 @@ None.
 
 ### Modified Capabilities
 
-- `cloud-crew`: cloud sessions report their environment's name and how they started, and the card shows them.
+- `cloud-crew`: cloud sessions report their environment's name and which surface they were started from, and the card shows them.
 
 ## Impact
 

@@ -19,15 +19,23 @@ name (short, one line, plain characters); anything else SHALL be dropped. Withou
 - **WHEN** `OFFICE_ENVIRONMENT` holds a line break or more than the allowed length
 - **THEN** the name is dropped and the card shows "Claude's cloud"
 
-### Requirement: How a cloud session started
-A cloud session SHALL report how it started only when Claude Code gives a hint the office recognises, and the
-card SHALL then show a "Started from" line in plain words. An unknown or missing hint SHALL leave the line out.
-The office SHALL NOT claim to know the device the request was typed on.
+### Requirement: Where a cloud request came from
+A cloud session's card SHALL show a "Started from" line from Claude Code's start code: known codes in plain
+words, unknown short plain codes as they are, and nothing otherwise. The office SHALL NOT claim to know the
+phone or computer the request was typed on.
 
 #### Scenario: From a Claude project
 - **WHEN** a cloud session started from a Claude project
 - **THEN** its card shows "Started from: A Claude project"
 
-#### Scenario: An unknown start
-- **WHEN** the hint is missing or one the office doesn't know
+#### Scenario: A start the office doesn't know yet
+- **WHEN** the start code is `remote_mobile` and the office has no words for it
+- **THEN** the card shows "Started from: remote_mobile"
+
+#### Scenario: Not a plain code
+- **WHEN** the start code is longer than 32 characters or holds a space or a slash
+- **THEN** the card has no "Started from" line
+
+#### Scenario: No code
+- **WHEN** the session gives no start code
 - **THEN** the card has no "Started from" line
