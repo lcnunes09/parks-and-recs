@@ -2,10 +2,10 @@
 
 ## 1. Mood
 
-- [ ] 1.1 Test then add `moodOf` with the ordered rules, including ping-pong and lunch as happy (verify: "Worried while waiting", "Tired when energy is low", "Happy at play")
-- [ ] 1.2 Test then add the `FACES` table, one face per mood (verify: unit tests)
-- [ ] 1.3 Draw eyes, brows and mouth from the face in `Character`; the CEO smiles (verify: design-check screenshot of several moods)
-- [ ] 1.4 Test then add "Feeling" to the agent card (verify: "Mood in words")
+- [x] 1.1 Test then add `moodOf` with the ordered rules, including ping-pong and lunch as happy (verify: "Worried while waiting", "Tired when energy is low", "Happy at play")
+- [x] 1.2 Test then add the `FACES` table, one face per mood (verify: unit tests)
+- [x] 1.3 Draw eyes, brows and mouth from the face in `Character`; the CEO smiles (verify: design-check screenshot of several moods)
+- [x] 1.4 Test then add "Feeling" to the agent card (verify: "Mood in words")
 
 ## 2. Personal space
 

@@ -12,6 +12,7 @@ export {
   type Choice,
   type FullLook,
 } from "./looks.ts";
+export { FACES, faceFor, faceParts, type Face, type FacePaint, type FacePart } from "./faces.ts";
 export { PORTRAIT_SIZE, portraitShapes, type Shape } from "./portrait.ts";
 export {
   DESKS_PER_WING,

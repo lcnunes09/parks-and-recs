@@ -8,6 +8,7 @@ import {
   doingNow,
   drawnAgent,
   foodBubble,
+  moodOf,
   isClick,
   lookFor,
   placeForSeat,
@@ -158,6 +159,7 @@ function Agent({
               pose={drawn.pose}
               reducedMotion={reducedMotion}
               phase={row.member.seat * 0.7}
+              mood={moodOf(row.state, lived)}
             />
           </group>
           <Tag row={row} food={foodBubble(lived)} onSelect={onSelect} />
