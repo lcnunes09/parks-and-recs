@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { furnitureFor, insideAny } from "./obstacles.ts";
+import { SPOTS } from "./spots.ts";
 import {
   CEO_HOME,
   CEO_VISITS,
@@ -63,5 +65,26 @@ describe("walking as the CEO", () => {
     expect(ceoWords(walkCeoToPlace(walkFor(walkCeoToPlace(START_CEO, "cafe", 0), 60), "desk", 0))).toBe(
       "Walking to your desk",
     );
+  });
+});
+
+describe("where you stand on a visit", () => {
+  const seats = SPOTS.flatMap((spot) => spot.seats);
+  const visits = Object.entries(CEO_VISITS).filter(([place]) => place !== "desk");
+
+  it.each(visits)(
+    "at the %s, you stand clear of every seat, so you never sit on someone's lap",
+    (_place, at) => {
+      for (const seat of seats) expect(Math.hypot(at.x - seat.x, at.z - seat.z)).toBeGreaterThanOrEqual(1.2);
+    },
+  );
+
+  it("Walk to: Sofa corner ends beside the sofa, not on it", () => {
+    const there = walkFor(walkCeoToPlace(START_CEO, "sofa", 0), 60);
+    expect(there.at).toEqual(CEO_VISITS.sofa);
+  });
+
+  it.each(visits)("at the %s, you stand on open floor, not in the furniture", (_place, at) => {
+    expect(insideAny(at, furnitureFor(0), 0.2)).toBe(false);
   });
 });
