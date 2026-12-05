@@ -1,4 +1,4 @@
-import type { AgentEvent, RunsIn } from "../events/index.ts";
+import type { AgentEvent, PermissionMode, RunsIn } from "../events/index.ts";
 import { TRANSITIONS, type WorkState } from "./work-states.ts";
 
 export interface SessionState {
@@ -22,6 +22,19 @@ export interface SessionState {
   readonly sessionName?: string;
   /** The first words of the latest prompt, only when you switched the topic on. */
   readonly topic?: string;
+  /** The permission mode from the latest note that had one (harness in the office). */
+  readonly permissionMode?: PermissionMode;
+  /** Roster helpers this session has started and not yet seen finish (open hand-offs). */
+  readonly helpers?: readonly string[];
+}
+
+/** Open hand-offs after one note: a named helper joins on `subagent_started` and leaves on `subagent_finished`. */
+function helpersAfter(previous: readonly string[] = [], event: AgentEvent): readonly string[] {
+  const { helper } = event;
+  if (helper === undefined) return previous;
+  if (event.type === "subagent_started") return previous.includes(helper) ? previous : [...previous, helper];
+  if (event.type === "subagent_finished") return previous.filter((h) => h !== helper);
+  return previous;
 }
 
 /** The session facts after one note: a fact the note does not mention keeps its earlier value. */
@@ -31,7 +44,11 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
   const sessionName = event.sessionName ?? previous?.sessionName;
   // The topic belongs to one prompt: a new prompt replaces it, even with nothing.
   const topic = event.type === "prompt_received" ? event.topic : (event.topic ?? previous?.topic);
+  const permissionMode = event.permissionMode ?? previous?.permissionMode;
+  const helpers = helpersAfter(previous?.helpers, event);
   return {
+    ...(permissionMode !== undefined ? { permissionMode } : {}),
+    ...(helpers.length > 0 ? { helpers } : {}),
     ...(model !== undefined ? { model } : {}),
     ...(runsIn !== undefined ? { runsIn } : {}),
     ...(sessionName !== undefined ? { sessionName } : {}),

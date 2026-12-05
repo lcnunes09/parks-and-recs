@@ -41,6 +41,7 @@ describe("replay", () => {
         since: at("09:04:00"),
         statusLine: "Wants to push a branch",
         sessionSince: at("09:00:00"),
+        lastHeardAt: at("09:04:00"),
       },
       {
         agentId: "reviewer",
@@ -49,6 +50,7 @@ describe("replay", () => {
         tool: "Read",
         since: at("09:07:00"),
         sessionSince: at("09:03:00"),
+        lastHeardAt: at("09:07:00"),
       },
       {
         agentId: "inbox-manager",
@@ -56,6 +58,7 @@ describe("replay", () => {
         project: "inbox",
         since: at("09:06:30"),
         sessionSince: at("09:05:00"),
+        lastHeardAt: at("09:06:30"),
       },
     ]);
   });

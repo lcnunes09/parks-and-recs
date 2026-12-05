@@ -104,6 +104,7 @@ describe("event-driven transitions", () => {
       tool: "Bash",
       since: T0 + SECOND,
       sessionSince: T0,
+      lastHeardAt: T0 + SECOND,
     });
   });
 
@@ -118,6 +119,7 @@ describe("event-driven transitions", () => {
       project: "parks-and-recs",
       since: T0 + SECOND,
       sessionSince: T0,
+      lastHeardAt: T0 + SECOND,
     });
   });
 
@@ -200,6 +202,7 @@ describe("one displayed state per agent", () => {
       project: "parks-and-recs",
       since: T0,
       sessionSince: T0,
+      lastHeardAt: T0,
     });
   });
 
@@ -398,5 +401,56 @@ describe("session facts", () => {
   it("says how long the session has been going: from its first note", () => {
     const events = [event("session_started"), event("tool_started", { at: T0 + 5 * MINUTE })];
     expect(stateOf("builder", events, T0 + 5 * MINUTE).sessionSince).toBe(T0);
+  });
+});
+
+describe("harness facts (harness in the office)", () => {
+  it("last heard: the latest note from any of the agent's sessions, and nothing before the first", () => {
+    const events = [
+      event("prompt_received", { at: T0 }),
+      event("prompt_received", { sessionId: "s2", at: T0 + 5 * MINUTE }),
+      event("reply_ready", { at: T0 + 2 * MINUTE }),
+    ];
+
+    expect(stateOf("builder", events, T0 + 10 * MINUTE).lastHeardAt).toBe(T0 + 5 * MINUTE);
+    expect(stateOf("reviewer", events).lastHeardAt).toBeUndefined();
+  });
+
+  it("permission mode: from the latest note that had one; a note without one keeps it", () => {
+    const events = [
+      event("session_started", { permissionMode: "plan", at: T0 }),
+      event("prompt_received", { permissionMode: "acceptEdits", at: T0 + MINUTE }),
+      event("tool_started", { tool: "Edit", at: T0 + 2 * MINUTE }),
+    ];
+
+    expect(stateOf("builder", events, T0 + 3 * MINUTE).permissionMode).toBe("acceptEdits");
+    expect(stateOf("reviewer", events).permissionMode).toBeUndefined();
+  });
+
+  it("permission mode across sessions: the session heard from last wins", () => {
+    const events = [
+      event("prompt_received", { permissionMode: "plan", at: T0 + 2 * MINUTE }),
+      event("prompt_received", { sessionId: "s2", permissionMode: "auto", at: T0 + MINUTE }),
+    ];
+
+    expect(stateOf("builder", events, T0 + 3 * MINUTE).permissionMode).toBe("plan");
+  });
+
+  it("Hand-off: the helper knows who started it until the hand-off finishes", () => {
+    const started = [
+      event("subagent_started", { agentId: "builder", helper: "reviewer", at: T0 }),
+      event("tool_started", { agentId: "reviewer", sessionId: "s1", tool: "Read", at: T0 + SECOND }),
+    ];
+    expect(stateOf("reviewer", started, T0 + 2 * SECOND).helperOf).toBe("builder");
+    expect(stateOf("builder", started, T0 + 2 * SECOND).helperOf).toBeUndefined();
+
+    const finished = [...started, event("subagent_finished", { helper: "reviewer", at: T0 + MINUTE })];
+    expect(stateOf("reviewer", finished, T0 + MINUTE).helperOf).toBeUndefined();
+  });
+
+  it("a hand-off without a named helper (one not on the roster) starts nobody", () => {
+    const events = [event("subagent_started", { at: T0 })];
+
+    expect(stateOf("reviewer", events).helperOf).toBeUndefined();
   });
 });

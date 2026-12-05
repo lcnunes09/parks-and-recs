@@ -27,7 +27,10 @@ async function setup() {
     projection,
     bus,
     writeLog: () => undefined,
-    team: seatTeam(teamFrom(testRoster.agents()), new Map()).team,
+    team: seatTeam(
+      teamFrom(testRoster.agents(), () => undefined),
+      new Map(),
+    ).team,
     liveAuthTimeoutMs: 50,
   });
   apps.push(app);
@@ -78,8 +81,11 @@ const post = (app: OfficeApp, port: number, body: object) =>
     payload: body,
   });
 
+/** testRoster names no definitions, so each agent runs on your computer with Claude Code's defaults. */
+const harness = { runsOn: "computer", tools: "all", signOff: [] };
+
 describe("GET /live", () => {
-  it("sends the whole picture, with the team in roster order and each agent's desk, as soon as a window proves it has the key", async () => {
+  it("sends the whole picture, with the team in roster order and each agent's desk and harness, as soon as a window proves it has the key", async () => {
     const { port } = await setup();
     const { socket, received } = await openWindow(port);
 
@@ -94,8 +100,22 @@ describe("GET /live", () => {
             { agentId: "reviewer", state: "idle" },
           ],
           team: [
-            { agentId: "builder", title: "Builder", kind: "claude-code-subagent", desk: [], seat: 4 },
-            { agentId: "reviewer", title: "Reviewer", kind: "claude-code-subagent", desk: [], seat: 5 },
+            {
+              agentId: "builder",
+              title: "Builder",
+              kind: "claude-code-subagent",
+              desk: [],
+              seat: 4,
+              harness,
+            },
+            {
+              agentId: "reviewer",
+              title: "Reviewer",
+              kind: "claude-code-subagent",
+              desk: [],
+              seat: 5,
+              harness,
+            },
           ],
         },
       ]);
