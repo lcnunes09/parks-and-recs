@@ -1,4 +1,4 @@
-import type { AgentEvent } from "../events/index.ts";
+import type { AgentEvent, RunsIn } from "../events/index.ts";
 import { applyEvent, emptyEngineState, type EngineState, type SessionState } from "./engine.ts";
 import type { Clock, Roster, RosterAgent } from "./ports.ts";
 import { QUIET_PERIODS_MS, WORK_STATE_PRIORITY, type WorkState } from "./work-states.ts";
@@ -15,6 +15,13 @@ export interface AgentDisplayState {
   readonly since?: number;
   /** The agent's own one-line status, when its latest notes in this state carried one. */
   readonly statusLine?: string;
+  /** When the deciding session began. Absent when the agent has no sessions. */
+  readonly sessionSince?: number;
+  /** The deciding session's facts, when Claude Code reported them (For you). */
+  readonly model?: string;
+  readonly runsIn?: RunsIn;
+  readonly sessionName?: string;
+  readonly topic?: string;
 }
 
 /** Falls back to idle when a session has been quiet for longer than its state allows. */
@@ -44,6 +51,11 @@ function displayFor(agent: RosterAgent, sessions: readonly SessionState[]): Agen
     since: winner.stateSince,
     ...(winner.tool !== undefined ? { tool: winner.tool } : {}),
     ...(winner.statusLine !== undefined ? { statusLine: winner.statusLine } : {}),
+    sessionSince: winner.sessionSince,
+    ...(winner.model !== undefined ? { model: winner.model } : {}),
+    ...(winner.runsIn !== undefined ? { runsIn: winner.runsIn } : {}),
+    ...(winner.sessionName !== undefined ? { sessionName: winner.sessionName } : {}),
+    ...(winner.topic !== undefined ? { topic: winner.topic } : {}),
   };
 }
 
