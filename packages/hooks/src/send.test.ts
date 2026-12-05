@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
-import { sendNote, SEND_TIMEOUT_MS } from "./send.ts";
+import { sendNote, sendToRelay, SEND_TIMEOUT_MS } from "./send.ts";
 
 const note = { eventId: "e1", type: "tool_started" };
 const servers: Server[] = [];
@@ -52,5 +52,20 @@ describe("sendNote", () => {
   it("carries on quietly when the office refuses the note", async () => {
     const office = await fakeOffice(401);
     expect(await sendNote(note, { port: office.port, token: "wrong" })).toBe("refused");
+  });
+});
+
+describe("sendToRelay", () => {
+  it("posts the note to the relay address with no key of its own", async () => {
+    const relay = await fakeOffice(202);
+
+    expect(await sendToRelay(note, `http://127.0.0.1:${String(relay.port)}/notes`)).toBe("sent");
+    expect(relay.received).toEqual([{ auth: undefined, body: JSON.stringify(note) }]);
+  });
+
+  it("says refused or unreachable, and never throws", async () => {
+    const refusing = await fakeOffice(401);
+    expect(await sendToRelay(note, `http://127.0.0.1:${String(refusing.port)}/notes`)).toBe("refused");
+    expect(await sendToRelay(note, "http://127.0.0.1:1/notes")).toBe("unreachable");
   });
 });

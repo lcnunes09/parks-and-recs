@@ -22,3 +22,24 @@ export async function sendNote(note: object, { port, token }: OfficeAddress): Pr
     return "unreachable";
   }
 }
+
+/** The relay is on the internet, so it gets a little longer than the office next door, and never more. */
+export const RELAY_TIMEOUT_MS = 2_000;
+
+/**
+ * Posts one note to the Cloud crew relay from a cloud session. It adds no key: the cloud environment's proxy
+ * adds the write key (a network secret) on the way out, so the key is never in the session. Never throws.
+ */
+export async function sendToRelay(note: object, url: string): Promise<SendOutcome> {
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(note),
+      signal: AbortSignal.timeout(RELAY_TIMEOUT_MS),
+    });
+    return response.ok ? "sent" : "refused";
+  } catch {
+    return "unreachable";
+  }
+}

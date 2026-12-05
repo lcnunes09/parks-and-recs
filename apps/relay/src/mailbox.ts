@@ -1,0 +1,97 @@
+/**
+ * The relay's mailbox: notes in, numbered in order; the office asks for "everything after number N". Pure
+ * logic over a small storage port (a `Shelf`), so tests use memory and the deployed relay uses its Durable
+ * Object's storage. Nothing here knows about HTTP or Cloudflare.
+ */
+export const MAX_AGE_MS = 24 * 60 * 60 * 1_000;
+export const MAX_NOTES = 5_000;
+/** At most this many notes in one answer, so the office catches up in pages. */
+export const PAGE = 500;
+/** Notes per second the relay takes before it says "too fast". */
+export const PER_SECOND = 20;
+
+export interface Entry {
+  readonly seq: number;
+  /** When the relay took it, in milliseconds since the epoch. */
+  readonly at: number;
+  readonly note: object;
+}
+
+/** Where entries live. The deployed relay implements it with SQLite in a Durable Object. */
+export interface Shelf {
+  /** The last number handed out, or 0. Kept even after old notes are gone. */
+  lastSeq(): number;
+  put(entry: Entry): void;
+  /** Entries with a number above `seq`, oldest first, at most `limit`. */
+  after(seq: number, limit: number): Entry[];
+  /** Drops entries taken before `at`, and then the oldest until at most `keep` remain. */
+  trim(at: number, keep: number): void;
+  size(): number;
+}
+
+export class MemoryShelf implements Shelf {
+  private entries: Entry[] = [];
+  private last = 0;
+
+  lastSeq(): number {
+    return this.last;
+  }
+
+  put(entry: Entry): void {
+    this.entries.push(entry);
+    this.last = entry.seq;
+  }
+
+  after(seq: number, limit: number): Entry[] {
+    return this.entries.filter((entry) => entry.seq > seq).slice(0, limit);
+  }
+
+  trim(at: number, keep: number): void {
+    this.entries = this.entries.filter((entry) => entry.at >= at).slice(-keep);
+  }
+
+  size(): number {
+    return this.entries.length;
+  }
+}
+
+export interface MailboxDeps {
+  readonly shelf: Shelf;
+  readonly now: () => number;
+}
+
+export type AddResult = "added" | "too-fast";
+
+export class Mailbox {
+  private readonly deps: MailboxDeps;
+  private windowStart = Number.NEGATIVE_INFINITY;
+  private inWindow = 0;
+
+  constructor(deps: MailboxDeps) {
+    this.deps = deps;
+  }
+
+  add(note: object): AddResult {
+    const now = this.deps.now();
+    if (now - this.windowStart >= 1_000) {
+      this.windowStart = now;
+      this.inWindow = 0;
+    }
+    if (this.inWindow >= PER_SECOND) return "too-fast";
+    this.inWindow += 1;
+
+    const { shelf } = this.deps;
+    shelf.put({ seq: shelf.lastSeq() + 1, at: now, note });
+    shelf.trim(now - MAX_AGE_MS + 1, MAX_NOTES);
+    return "added";
+  }
+
+  after(seq: number): Entry[] {
+    this.deps.shelf.trim(this.deps.now() - MAX_AGE_MS + 1, MAX_NOTES);
+    return this.deps.shelf.after(seq, PAGE);
+  }
+
+  size(): number {
+    return this.deps.shelf.size();
+  }
+}
