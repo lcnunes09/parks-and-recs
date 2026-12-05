@@ -19,5 +19,5 @@
 
 ## 4. Docs and owner checks
 
-- [ ] 4.1 Turn `docs/cloud-crew.md` into the relay guide with a "Share between your computers" section, and add "A second computer" to `docs/install.md` (verify: docs reviewed in the pull request)
+- [x] 4.1 Turn `docs/cloud-crew.md` into the relay guide with a "Share between your computers" section, and add "A second computer" to `docs/install.md` (verify: docs reviewed in the pull request)
 - [ ] 4.2 Owner check: both computers show the same Needs you within seconds (verify: owner confirms)
