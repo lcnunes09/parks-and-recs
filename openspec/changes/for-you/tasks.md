@@ -21,5 +21,5 @@
 
 ## 4. Design and docs
 
-- [ ] 4.1 Add For you to the prototype and the design check (verify: design-shots in CI)
+- [x] 4.1 Add For you to the prototype and the design check (verify: design-shots in CI)
 - [x] 4.2 Explain For you, the model, where work comes from and the topic setting in `docs/install.md` (verify: docs reviewed in the pull request)

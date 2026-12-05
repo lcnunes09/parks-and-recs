@@ -9,7 +9,7 @@
 
 - [x] 2.1 Test then add `nameOf` and `roleOf` and use them in the tag, Team list, trays, Board and Projects (verify: "Name first, role in small print", "No name yet")
 - [x] 2.2 Test then put the name and "role · description" on the agent card (verify: "The card says who and what")
-- [ ] 2.3 Design check screenshots of the Team list, a card and the Board, and update the prototype (verify: screenshots in the pull request)
+- [x] 2.3 Design check screenshots of the Team list, a card and the Board, and update the prototype (verify: screenshots in the pull request)
 
 ## 3. Docs
 
