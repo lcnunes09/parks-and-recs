@@ -30,6 +30,17 @@ there's no new release, so the new settings weren't read until you ran `systemct
 - **The office says whether the relay is on.** The page's first picture of the office includes
   `cloudCrew: { on: true | false }`, so the group knows which line to show. No keys or addresses reach the page.
 
+- **A fuller card for cloud sessions.** Their cards say "Unknown" for model, permission mode and what they
+  start with, and the need bars are missing. Changes:
+  - **Model and permission mode** show what the session itself reported. If it reported nothing, the card says
+    "Not reported" instead of "Unknown", so it's clear where the gap is.
+  - **Starts with** says "The project's CLAUDE.md", which is true for every cloud session in a repository.
+  - **Runs on** says "Claude's cloud". A cloud session doesn't tell its hooks which environment it runs in,
+    so the office can't name one. For your own computers the card keeps showing the computer's name
+    ("Ahsoka", "Beskar").
+  - **Need bars** come back. Cloud sessions get energy, coffee and the rest like the team, rising and
+    falling with their work. They stay at their patio desks (they can't walk into the office), so the bars only
+    shape their feeling.
 - **`npm run office:restart`.** It restarts the office in the background, waits for its health check and
   says so. Use it after changing office.env. Running `office:update` when there's no new release now also
   says "Changed office.env? Run npm run office:restart.", and the guides use `office:restart` wherever they

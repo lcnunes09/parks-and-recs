@@ -47,3 +47,16 @@ changing office.env.
 #### Scenario: A new setting
 - **WHEN** you add a line to office.env and run `npm run office:restart`
 - **THEN** the office restarts and the command says it is running again
+
+### Requirement: The cloud session card
+A cloud session's card SHALL show the model and permission mode the session reported, and "Not reported" when
+it reported none. It SHALL say it starts with the project's CLAUDE.md and runs on Claude's cloud, and SHALL show
+need bars that change with its work while it stays at its patio desk.
+
+#### Scenario: Nothing reported
+- **WHEN** a cloud session never reported its model
+- **THEN** its card says "Not reported" for the model, not "Unknown"
+
+#### Scenario: Need bars
+- **WHEN** you open a cloud session's card
+- **THEN** it shows the same need bars as a team member's card
