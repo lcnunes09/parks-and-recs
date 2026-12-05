@@ -1,0 +1,30 @@
+# Tasks
+
+## 1. Budget rules (core)
+
+- [ ] 1.1 Test then add `limits`, `localDay`, `room` and `split` (verify: "An empty wallet", "A new day", "Counting what was used")
+- [ ] 1.2 Test then add `starOfWeek` (verify: "Picking the star")
+- [ ] 1.3 Test then add `PromptFacts` and the prompt builder (verify: "A reflection after a busy day")
+
+## 2. Spend record and fun desk (server)
+
+- [ ] 2.1 Test then add `SpendLedger`, `SqliteSpendLedger` and the star table
+- [ ] 2.2 Add `@anthropic-ai/sdk` (after sign-off) and test then add `FunDesk` with a fake client: reserve, call, check lines, record (verify: "A good answer", "The call fails")
+- [ ] 2.3 Test then read the fun key from `.env` and turn the desk off without it (verify: "No key", "The page never holds the key")
+
+## 3. Live window
+
+- [ ] 3.1 Test then accept `banter` requests (roster ids only, one a minute) and answer `lines` or `none`
+- [ ] 3.2 Test then send evening reflections and the Monday speech as `say` from the ticker (verify: "A quiet agent")
+- [ ] 3.3 Add `budget` and `star` to the snapshot
+
+## 4. The page
+
+- [ ] 4.1 Test then let `talk` use model lines when they arrive, written lines otherwise, with the "fun tokens" mark
+- [ ] 4.2 Test then add the Tokens tab, the wallet line and "Today's thought" on the card, and the ★ (verify: "Reading today")
+- [ ] 4.3 Design check: screenshots against the prototype's Tokens tab
+
+## 5. Docs and owner check
+
+- [ ] 5.1 Docs: how to make the fun key with a monthly limit in the Console and put it in `.env`
+- [ ] 5.2 Owner check: with a key set, watch one model-written conversation and see it on the Tokens tab
