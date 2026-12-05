@@ -454,3 +454,13 @@ describe("harness facts (harness in the office)", () => {
     expect(stateOf("reviewer", events).helperOf).toBeUndefined();
   });
 });
+
+describe("gates", () => {
+  it("Stopped at a gate: keeps the tool the agent wants to use while it waits for you, and drops it after", () => {
+    const waiting = [event("approval_requested", { tool: "Bash" })];
+    expect(stateOf("builder", waiting)).toMatchObject({ state: "blocked", tool: "Bash" });
+
+    const passed = [...waiting, event("tool_finished", { tool: "Bash", at: T0 + SECOND })];
+    expect(stateOf("builder", passed, T0 + SECOND).tool).toBeUndefined();
+  });
+});

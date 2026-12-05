@@ -14,10 +14,10 @@
 
 ## 3. On the page
 
-- [ ] 3.1 Test then build the tables: run badges, tool kinds, sign-off words, lights (verify: unit tests)
-- [ ] 3.2 Test then add the run badge and tool icon to name tags (verify: "Scheduled agent", "Helper badge", "Editing")
-- [ ] 3.3 Test then add "How it runs" and permission chips to the agent card (verify: "Card for a helper", "Missing model", "Nothing heard yet", "Builder's permissions")
-- [ ] 3.4 Test then name the tool in the Needs you entry for a gate (verify: "Stopped at a gate")
+- [x] 3.1 Test then build the tables: run badges, tool kinds, sign-off words, lights (verify: unit tests)
+- [x] 3.2 Test then add the run badge and tool icon to name tags (verify: "Scheduled agent", "Helper badge", "Editing")
+- [x] 3.3 Test then add "How it runs" and permission chips to the agent card (verify: "Card for a helper", "Missing model", "Nothing heard yet", "Builder's permissions")
+- [x] 3.4 Test then name the tool in the Needs you entry for a gate (verify: "Stopped at a gate")
 - [ ] 3.5 Draw the desk traffic light, the padlock and the dotted helper line (verify: "Waiting turns amber", "Gate passed", "Hand-off" in a browser test)
 - [ ] 3.6 Test then add the Control tower tab (verify: "Overview", "Quiet agent")
 - [ ] 3.7 Test that no command text or file name reaches the page (verify: "No command text")

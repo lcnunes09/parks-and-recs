@@ -1,4 +1,4 @@
-import { WORK_STATE_PRIORITY, type RunsIn, type WorkState } from "@parks-and-recs/core";
+import { WORK_STATE_PRIORITY, type PermissionMode, type RunsIn, type WorkState } from "@parks-and-recs/core";
 
 /** What the window knows about one agent right now (the server's display state). */
 export interface AgentView {
@@ -14,6 +14,11 @@ export interface AgentView {
   readonly runsIn?: RunsIn;
   readonly sessionName?: string;
   readonly topic?: string;
+  /** Harness facts (harness in the office): when the office last heard from the agent, its permission mode… */
+  readonly lastHeardAt?: number;
+  readonly permissionMode?: PermissionMode;
+  /** …and, while it works as a helper, the agent that started it. */
+  readonly helperOf?: string;
 }
 
 export type StatusGroup = "working" | "needs-you" | "for-you" | "free" | "off";

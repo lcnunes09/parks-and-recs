@@ -1,0 +1,47 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { BadgeIcon, HowItRuns, ToolIcon } from "./HarnessIcons.tsx";
+
+const NOW = Date.UTC(2026, 11, 5, 17, 0);
+const builder = {
+  runsOn: "computer",
+  definition: "builder.md",
+  tools: ["Read", "Grep", "Glob", "Write", "Edit", "Bash"],
+  signOff: ["merge-to-main"],
+} as const;
+
+describe("name tag icons", () => {
+  it("Scheduled agent and Helper badge: each badge is read aloud in words", () => {
+    render(
+      <>
+        <BadgeIcon badge={{ kind: "schedule", words: "Runs on a schedule" }} />
+        <BadgeIcon badge={{ kind: "helper", words: "Helper of Generalist" }} />
+      </>,
+    );
+
+    expect(screen.getByRole("img", { name: "Runs on a schedule" })).toBeDefined();
+    expect(screen.getByRole("img", { name: "Helper of Generalist" })).toBeDefined();
+  });
+
+  it("Editing: a pencil for an editing tool, labelled with what the agent is doing", () => {
+    render(<ToolIcon tool="Edit" words="Editing a file" />);
+
+    expect(screen.getByRole("img", { name: "Editing a file" }).getAttribute("class")).toContain(
+      "tool-editing",
+    );
+  });
+});
+
+describe("How it runs", () => {
+  it("Builder's permissions: chips grouped under Can use, Needs your OK and Can't use", () => {
+    render(<HowItRuns row={{ member: { harness: builder } }} titleOf={(id) => id} now={NOW} />);
+
+    const section = screen.getByRole("region", { name: "How it runs" });
+    const group = (label: string) => section.querySelector(`.chips-${label}`)?.textContent;
+    expect(group("can")).toBe("Can useReadGrepGlobWriteEditBash");
+    expect(group("ask")).toBe("Needs your OKMerge to main");
+    expect(group("cannot")).toBe("Can't useWeb searchWeb pages");
+    expect(within(section).getByText("Default (set in Claude Code)")).toBeDefined();
+    expect(within(section).getByText("Never")).toBeDefined();
+  });
+});

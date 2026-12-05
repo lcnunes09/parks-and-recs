@@ -6,7 +6,7 @@ export interface SessionState {
   readonly sessionId: string;
   readonly project: string;
   readonly state: WorkState;
-  /** Only set while calling_tool. */
+  /** Only set while calling_tool, or while blocked at a gate for that tool. */
   readonly tool?: string;
   /** Time of the latest applied event, in milliseconds since the epoch. */
   readonly lastEventAt: number;
@@ -56,6 +56,9 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
   };
 }
 
+/** The states that name a tool: using it, or waiting for your OK to use it (a gate). */
+const holdsTool = (state: WorkState): boolean => state === "calling_tool" || state === "blocked";
+
 /** Immutable snapshot of everything the engine has applied so far. */
 export interface EngineState {
   readonly sessions: ReadonlyMap<string, SessionState>;
@@ -101,7 +104,7 @@ export function applyEvent(current: EngineState, event: AgentEvent): EngineState
     stateSince: sameState ? previous.stateSince : occurredAt,
     sessionSince: previous?.sessionSince ?? occurredAt,
     ...factsAfter(previous, event),
-    ...(state === "calling_tool" && event.tool !== undefined ? { tool: event.tool } : {}),
+    ...(holdsTool(state) && event.tool !== undefined ? { tool: event.tool } : {}),
     ...(statusLine !== undefined ? { statusLine } : {}),
   };
   return { sessions: new Map(current.sessions).set(key, next), seenEventIds };
