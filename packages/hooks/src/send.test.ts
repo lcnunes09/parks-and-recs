@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
-import { sendNote, sendToRelay, SEND_TIMEOUT_MS } from "./send.ts";
+import { askOffice, sendNote, sendToRelay, SEND_TIMEOUT_MS } from "./send.ts";
 
 const note = { eventId: "e1", type: "tool_started" };
 const servers: Server[] = [];
@@ -67,5 +67,62 @@ describe("sendToRelay", () => {
     const refusing = await fakeOffice(401);
     expect(await sendToRelay(note, `http://127.0.0.1:${String(refusing.port)}/notes`)).toBe("refused");
     expect(await sendToRelay(note, "http://127.0.0.1:1/notes")).toBe("unreachable");
+  });
+});
+
+/** A stand-in office that replies with a status and an optional JSON body. */
+async function replyingOffice(status: number, body?: object) {
+  const received: {
+    method: string | undefined;
+    url: string | undefined;
+    auth: string | undefined;
+    body: string;
+  }[] = [];
+  const server = createServer((request, response) => {
+    let text = "";
+    request.on("data", (chunk: Buffer) => (text += chunk.toString()));
+    request.on("end", () => {
+      received.push({
+        method: request.method,
+        url: request.url,
+        auth: request.headers.authorization,
+        body: text,
+      });
+      response.writeHead(status).end(body === undefined ? "" : JSON.stringify(body));
+    });
+  });
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  return { port: address && typeof address === "object" ? address.port : 0, received };
+}
+
+describe("askOffice", () => {
+  it("posts a question with the key and reads the reply", async () => {
+    const office = await replyingOffice(201, { id: "q1" });
+    const reply = await askOffice(
+      { method: "POST", path: "/questions", body: { a: 1 }, timeoutMs: 1_000 },
+      { port: office.port, token: "k" },
+    );
+    expect(reply).toEqual({ status: 201, body: { id: "q1" } });
+    expect(office.received[0]).toEqual({
+      method: "POST",
+      url: "/questions",
+      auth: "Bearer k",
+      body: '{"a":1}',
+    });
+  });
+
+  it("reads an empty reply, and never throws when the office is away", async () => {
+    const office = await replyingOffice(204);
+    expect(
+      await askOffice({ method: "GET", path: "/x", timeoutMs: 1_000 }, { port: office.port, token: "k" }),
+    ).toEqual({
+      status: 204,
+      body: undefined,
+    });
+    expect(
+      await askOffice({ method: "GET", path: "/x", timeoutMs: 200 }, { port: 1, token: "k" }),
+    ).toBeUndefined();
   });
 });

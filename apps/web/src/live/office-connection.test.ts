@@ -152,6 +152,20 @@ describe("OfficeConnection", () => {
     expect(h.timers[0]?.cancelled).toBe(true);
   });
 
+  it("sends your answer only once the office has taken the key and is live", () => {
+    const h = harness();
+    h.connection.start();
+    h.last().handlers.onOpen();
+    expect(h.connection.answer("q1", "allow")).toBe(false);
+
+    h.last().handlers.onMessage(SNAPSHOT);
+    expect(h.connection.answer("q1", "allow")).toBe(true);
+    expect(h.last().sent.at(-1)).toBe(JSON.stringify({ type: "answer", id: "q1", behavior: "allow" }));
+
+    h.last().handlers.onClose(1006);
+    expect(h.connection.answer("q1", "deny")).toBe(false);
+  });
+
   it("ignores messages it does not understand", () => {
     const h = harness();
     h.connection.start();
@@ -194,6 +208,17 @@ describe("parseMessage", () => {
       agents: [{ agentId: "ok", state: "idle" }],
       team: [{ agentId: "ok", seat: 1 }],
     });
+  });
+
+  it("keeps open questions from the picture and from each change, dropping broken ones", () => {
+    const good = { id: "q1", agentId: "builder", tool: "Bash", preview: "npm test" };
+    const snapshot = parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), questions: [good, { id: 3 }] }));
+    expect(snapshot).toMatchObject({ type: "snapshot", questions: [good] });
+    expect(parseMessage(JSON.stringify({ type: "questions", questions: [good, "x"] }))).toEqual({
+      type: "questions",
+      questions: [good],
+    });
+    expect(parseMessage(SNAPSHOT)).not.toHaveProperty("questions");
   });
 
   it("ignores unknown types, non-objects and broken changes", () => {

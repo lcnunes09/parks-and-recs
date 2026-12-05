@@ -9,6 +9,7 @@ import {
   doingNow,
   drawnAgent,
   foodBubble,
+  speaking,
   handOffs,
   lightFor,
   inTheCloud,
@@ -91,10 +92,13 @@ type Controls = ComponentRef<typeof OrbitControls>;
 function Tag({
   row,
   food,
+  said,
   onSelect,
   titleOf,
 }: {
   readonly row: AgentRow;
+  /** What the agent is saying in a conversation with other free agents (office chat). */
+  readonly said?: string | undefined;
   /** What the agent is eating at the lunch table; work always comes first in the bubble. */
   readonly food?: string | undefined;
   readonly onSelect: (id: string) => void;
@@ -103,11 +107,13 @@ function Tag({
 }) {
   const status = STATUS[row.state];
   const working = status.group === "working" || status.group === "needs-you";
-  const bubble = working ? doingNow(row) : food;
+  // Work always comes first in the bubble, then chat, then lunch.
+  const bubble = working ? doingNow(row) : (said ?? food);
+  const chatting = !working && said !== undefined;
   return (
     <Html position={[0, 2.5, 0]} center zIndexRange={[20, 0]}>
       <div className={`tag ${row.state === "blocked" ? "tag-waiting" : ""}`}>
-        {bubble !== undefined && <div className="bubble">{bubble}</div>}
+        {bubble !== undefined && <div className={chatting ? "bubble said" : "bubble"}>{bubble}</div>}
         <button
           type="button"
           onClick={() => {
@@ -152,6 +158,7 @@ function Agent({
 }) {
   const place = placeOf(row);
   const lived: AgentLife | undefined = useStore(life, (s) => s.world.agents.get(row.agentId));
+  const said = useStore(life, (s) => speaking(s.chats).get(row.agentId));
   const drawn = drawnAgent(row.state, lived, place.facing);
   const select = () => {
     onSelect(row.agentId);
@@ -180,7 +187,7 @@ function Agent({
               mood={moodOf(row.state, lived)}
             />
           </group>
-          <Tag row={row} food={foodBubble(lived)} onSelect={onSelect} titleOf={titleOf} />
+          <Tag row={row} food={foodBubble(lived)} said={said} onSelect={onSelect} titleOf={titleOf} />
         </Mover>
       )}
     </>

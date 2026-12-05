@@ -2,15 +2,18 @@ import { chmodSync, existsSync, readFileSync, renameSync, statSync, writeFileSyn
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { planConnect, planDisconnect, reporterCommand } from "./settings.ts";
+import { answersOn } from "./answer-hook.ts";
+import { answerCommand, planConnect, planDisconnect, reporterCommand } from "./settings.ts";
 
 /* eslint-disable security/detect-non-literal-fs-filename --
    Paths are the owner's own ~/.claude/settings.json and office folder, never outside input. */
 
 const settingsPath = join(homedir(), ".claude", "settings.json");
 const backupPath = `${settingsPath}.parks-and-recs-backup`;
-const officeCurrent = join(process.env.OFFICE_HOME ?? join(homedir(), ".parks-and-recs"), "current");
+const officeHome = process.env.OFFICE_HOME ?? join(homedir(), ".parks-and-recs");
+const officeCurrent = join(officeHome, "current");
 const command = (hook: string): string => reporterCommand(process.execPath, officeCurrent, hook);
+const answer = answerCommand(process.execPath, officeCurrent);
 
 const read = (path: string): string | undefined =>
   existsSync(path) ? readFileSync(path, "utf8") : undefined;
@@ -39,7 +42,9 @@ async function connect(): Promise<number> {
     return 1;
   }
   const original = read(settingsPath);
-  const plan = planConnect(original, command);
+  // The waiting hook only when you switched on answering from the office in office.env.
+  const answering = answersOn(read(join(officeHome, "office.env")) ?? "");
+  const plan = planConnect(original, command, answering ? answer : undefined);
   if (plan.added.length === 0) {
     console.log("Claude Code is already connected to the office. Nothing to change.");
     return 0;
@@ -47,6 +52,12 @@ async function connect(): Promise<number> {
   console.log(`This adds ${String(plan.added.length)} background hooks to ${settingsPath}:\n`);
   for (const { hook, command: line } of plan.added) console.log(`  ${hook}: ${line}`);
   console.log("\nThey send only: the moment, the tool's name, the project folder's name and the session id.");
+  if (answering) {
+    console.log(
+      "OFFICE_ANSWERS=on: the PermissionRequest waiting hook also sends the command or file an agent asks about, so\n" +
+        "you can Approve or Deny it from Needs you. The office keeps it in memory only, while the question is open.",
+    );
+  }
   console.log(`Your current settings are backed up to ${backupPath} first.\n`);
   if (!(await ask("Connect? [y/N] "))) {
     console.log("Nothing was changed.");
@@ -64,7 +75,7 @@ function disconnect(): number {
     console.log("There is no Claude Code settings file, so nothing to disconnect.");
     return 0;
   }
-  writeAtomically(settingsPath, planDisconnect(current, read(backupPath), command));
+  writeAtomically(settingsPath, planDisconnect(current, read(backupPath), command, answer));
   console.log("Disconnected. Your own hooks and settings are kept.");
   return 0;
 }

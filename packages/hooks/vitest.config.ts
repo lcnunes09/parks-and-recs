@@ -6,8 +6,8 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
-      // report.ts and connect-cli.ts only wire up stdin, files and the network; the logic they call is tested.
-      exclude: ["src/**/*.test.ts", "src/report.ts", "src/connect-cli.ts"],
+      // report.ts, answer.ts and connect-cli.ts only wire up stdin, files and the network; the logic they call is tested.
+      exclude: ["src/**/*.test.ts", "src/report.ts", "src/answer.ts", "src/connect-cli.ts"],
       thresholds: { lines: 90, functions: 90, branches: 90, statements: 90 },
     },
   },

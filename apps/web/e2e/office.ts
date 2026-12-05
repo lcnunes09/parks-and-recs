@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { randomBytes, randomUUID } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -11,6 +11,19 @@ export class TestOffice {
   readonly home = mkdtempSync(join(tmpdir(), "office-e2e-"));
   readonly port = 4300 + Math.floor(Math.random() * 600);
   private process: ChildProcess | undefined;
+
+  /**
+   * `answers: true` switches on answering approvals from the office (OFFICE_ANSWERS=on in office.env), as the owner
+   * would. Off by default, as in a real install.
+   */
+  constructor(options: { readonly answers?: boolean } = {}) {
+    if (options.answers === true) {
+      const key = randomBytes(32).toString("base64url");
+      writeFileSync(join(this.home, "office.env"), `OFFICE_TOKEN=${key}\nOFFICE_ANSWERS=on\n`, {
+        mode: 0o600,
+      });
+    }
+  }
 
   get key(): string {
     const match = /OFFICE_TOKEN=(\S+)/.exec(readFileSync(join(this.home, "office.env"), "utf8"));
@@ -67,6 +80,33 @@ export class TestOffice {
       }),
     });
     if (response.status !== 202) throw new Error(`The office refused the note: ${String(response.status)}`);
+  }
+
+  private url(path: string): string {
+    return `http://127.0.0.1:${String(this.port)}${path}`;
+  }
+
+  /** Asks the office for your OK the way the waiting approval hook does, and returns the question's id. */
+  async ask(agentId: string, tool: string, preview: string): Promise<string> {
+    const response = await fetch(this.url("/questions"), {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${this.key}` },
+      body: JSON.stringify({ agentId, sessionId: `session-${agentId}`, tool, preview }),
+    });
+    if (response.status !== 201)
+      throw new Error(`The office refused the question: ${String(response.status)}`);
+    return ((await response.json()) as { id: string }).id;
+  }
+
+  /** Waits for your answer the way the hook does: "allow", "deny", or "open" when nobody answered in time. */
+  async answerOf(id: string): Promise<string> {
+    const response = await fetch(this.url(`/questions/${id}/answer`), {
+      headers: { authorization: `Bearer ${this.key}` },
+    });
+    if (response.status === 204) return "open";
+    if (response.status !== 200)
+      throw new Error(`The office has no such question: ${String(response.status)}`);
+    return ((await response.json()) as { behavior: string }).behavior;
   }
 
   async remove(): Promise<void> {

@@ -184,6 +184,62 @@ describe("NeedsYouTray", () => {
     expect(within(tray).getAllByRole("listitem")).toHaveLength(2);
   });
 
+  it("Approve a command: shows what the agent asks to run and sends your Approve", () => {
+    const onAnswer = vi.fn();
+    const rows = [row("builder", "Leo", { state: "blocked", tool: "Bash", since: NOW - MIN })];
+    const questions = [{ id: "q1", agentId: "builder", tool: "Bash", preview: "npm test" }];
+
+    render(
+      <NeedsYouTray
+        rows={rows}
+        now={NOW}
+        onShow={() => undefined}
+        questions={questions}
+        onAnswer={onAnswer}
+      />,
+    );
+
+    const tray = screen.getByRole("complementary", { name: "Needs you" });
+    expect(within(tray).getByText("npm test").tagName).toBe("CODE");
+    expect(within(tray).getByText("Approve or Deny here, or answer in Claude Code.")).toBeDefined();
+    fireEvent.click(within(tray).getByRole("button", { name: "Approve" }));
+    expect(onAnswer).toHaveBeenCalledWith("q1", "allow");
+  });
+
+  it("Deny a change: asks once more, and Cancel sends nothing", () => {
+    const onAnswer = vi.fn();
+    const rows = [row("builder", "Leo", { state: "blocked", tool: "Edit" })];
+    const questions = [{ id: "q2", agentId: "builder", tool: "Edit", preview: "src/app.ts" }];
+    render(
+      <NeedsYouTray
+        rows={rows}
+        now={NOW}
+        onShow={() => undefined}
+        questions={questions}
+        onAnswer={onAnswer}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+    expect(screen.getByText("Deny Leo changing this file?")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onAnswer).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, deny" }));
+    expect(onAnswer).toHaveBeenCalledWith("q2", "deny");
+  });
+
+  it("without a way to answer (answering is off), shows no buttons even if a question is known", () => {
+    const rows = [row("builder", "Leo", { state: "blocked", tool: "Bash" })];
+    const questions = [{ id: "q1", agentId: "builder", tool: "Bash", preview: "npm test" }];
+    render(<NeedsYouTray rows={rows} now={NOW} onShow={() => undefined} questions={questions} />);
+
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+    expect(screen.queryByText("npm test")).toBeNull();
+    expect(screen.getByText(/Answer in Claude Code/)).toBeDefined();
+  });
+
   it("can start folded, as on a phone", () => {
     render(
       <NeedsYouTray
