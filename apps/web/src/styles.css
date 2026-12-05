@@ -943,6 +943,73 @@ code {
   font-weight: 600;
 }
 
+/* Need bars on the agent card: one row per need, as a small grid (name · bar · word). */
+.need-bars {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.need-row {
+  display: grid;
+  grid-template-columns: 72px 1fr 44px;
+  gap: 10px;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.need-name {
+  color: var(--muted);
+}
+
+.need-word {
+  text-align: right;
+  font-weight: 600;
+}
+
+.need-row meter {
+  width: 100%;
+  height: 8px;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--bg);
+  --need: #2fa36b;
+}
+
+.need-row[data-level="okay"] meter {
+  --need: #e0a526;
+}
+
+.need-row[data-level="low"] meter {
+  --need: #d9534f;
+}
+
+.need-row[data-level="low"] .need-word {
+  color: #d9534f;
+}
+
+.need-row meter::-webkit-meter-bar {
+  height: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--bg);
+}
+
+.need-row meter::-webkit-meter-optimum-value,
+.need-row meter::-webkit-meter-suboptimum-value,
+.need-row meter::-webkit-meter-even-less-good-value {
+  border-radius: 999px;
+  background: var(--need);
+}
+
+.need-row meter::-moz-meter-bar {
+  border-radius: 999px;
+  background: var(--need);
+}
+
 /* For you: answers waiting to be read. Teal, like the "Replied" dot, and calmer than Needs you's orange. */
 .for-you {
   margin: 0 -16px;
