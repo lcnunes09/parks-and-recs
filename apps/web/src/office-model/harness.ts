@@ -15,6 +15,8 @@ export interface HarnessRow {
   readonly device?: string | undefined;
   readonly lastHeardAt?: number | undefined;
   readonly permissionMode?: PermissionMode | undefined;
+  /** The model the session itself reported, when Claude Code sent it. */
+  readonly model?: string | undefined;
   readonly member: { readonly harness?: Harness | undefined };
 }
 
@@ -31,7 +33,7 @@ export interface RunBadge {
 const RUN_BADGES: ReadonlyMap<Exclude<BadgeKind, "helper">, { words: string; card: string }> = new Map([
   ["computer", { words: "Runs on your computer", card: "Your computer" }],
   ["schedule", { words: "Runs on a schedule", card: "A schedule" }],
-  ["cloud", { words: "Runs in the cloud", card: "The cloud" }],
+  ["cloud", { words: "Runs in the cloud", card: "Claude's cloud" }],
 ]);
 
 function runsOn(row: HarnessRow): Exclude<BadgeKind, "helper"> {
@@ -160,6 +162,8 @@ export function permissionChips(harness: Harness | undefined): PermissionChip[] 
 const UNKNOWN = "Unknown";
 const DEFAULT_MODEL = "Default (set in Claude Code)";
 const PROJECT_INSTRUCTIONS = "the project's CLAUDE.md";
+const THE_PROJECT_INSTRUCTIONS = "The project's CLAUDE.md";
+const NOT_REPORTED = "Not reported";
 
 /** The card's "How it runs" lines, as [label, words] pairs in the order the card shows them. */
 export function howItRuns(
@@ -169,17 +173,24 @@ export function howItRuns(
 ): [string, string][] {
   const { harness } = row.member;
   const kind = runsOn(row);
+  // A cloud session has no definition in the office: what it reported is all there is, so a gap says
+  // "Not reported" (it didn't tell us) rather than "Unknown" (the office doesn't know its own set-up).
+  const reportedOnly = kind === "cloud" && harness === undefined;
+  const gap = reportedOnly ? NOT_REPORTED : UNKNOWN;
   const startsWith =
     harness === undefined
-      ? UNKNOWN
+      ? reportedOnly
+        ? THE_PROJECT_INSTRUCTIONS
+        : UNKNOWN
       : harness.definition === undefined
-        ? `The project's CLAUDE.md`
+        ? THE_PROJECT_INSTRUCTIONS
         : `${harness.definition} and ${PROJECT_INSTRUCTIONS}`;
+  const model = row.model ?? (harness === undefined ? gap : (harness.model ?? DEFAULT_MODEL));
   return [
     ["Runs on", computerName(row, kind) ?? RUN_BADGES.get(kind)?.card ?? UNKNOWN],
     ...(row.helperOf === undefined ? [] : [["Started by", titleOf(row.helperOf)] as [string, string]]),
-    ["Model", harness === undefined ? UNKNOWN : (harness.model ?? DEFAULT_MODEL)],
-    ["Permission mode", modeWords(row.permissionMode)],
+    ["Model", model],
+    ["Permission mode", row.permissionMode === undefined ? gap : modeWords(row.permissionMode)],
     ["Starts with", startsWith],
     ["Last heard", row.lastHeardAt === undefined ? "Never" : agoWords(row.lastHeardAt, now)],
   ];

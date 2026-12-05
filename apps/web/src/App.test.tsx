@@ -214,6 +214,28 @@ describe("App", () => {
     expect(store.getState().selected).toBe("cloud:a1b2c3d4");
   });
 
+  it("Need bars: a cloud session's card shows its needs, and Not reported for what it never said", () => {
+    const store = createOfficeStore();
+    store.getState().apply({
+      type: "snapshot",
+      team,
+      agents: [{ agentId: "cloud:a1b2c3d4", state: "thinking", runsIn: "cloud", project: "website" }],
+      cloudCrew: { on: true },
+    });
+    const life = createLifeStore({ random: seededRandom(1) });
+    life.getState().tickCrew([{ agentId: "cloud:a1b2c3d4", busy: true }], 3600);
+    render(<App store={store} clock={() => NOW} life={life} />);
+
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Cloud crew" })).getByRole("button", { name: /website/ }),
+    );
+
+    const card = screen.getByRole("dialog");
+    expect(within(card).getByRole("meter", { name: /Coffee/ })).toBeDefined();
+    expect(card.textContent).toContain("Not reported");
+    expect(card.textContent).toContain("Claude's cloud");
+  });
+
   it("Relay not set up: Team says so, with where to read how", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [] });

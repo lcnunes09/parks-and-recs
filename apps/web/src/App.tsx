@@ -105,6 +105,7 @@ export function App({
   const cardLife = useStore(lifeStore, (s) =>
     selected === undefined ? undefined : s.world.agents.get(selected),
   );
+  const crewNeeds = useStore(lifeStore, (s) => (selected === undefined ? undefined : s.crew.get(selected)));
   const now = useNow(clock);
   const [view, setView] = useState("office");
   const [teamOpen, setTeamOpen] = useState(!narrow);
@@ -208,7 +209,16 @@ export function App({
         ]}
       />
       <OfflineBanner status={status} />
-      {card && <AgentCard row={card} now={now} onClose={closeCard} life={cardLife} titleOf={titleOf} />}
+      {card && (
+        <AgentCard
+          row={card}
+          now={now}
+          onClose={closeCard}
+          life={cardLife}
+          needs={crewNeeds}
+          titleOf={titleOf}
+        />
+      )}
       {youOpen && (
         <YouCard
           look={ceoLook}
