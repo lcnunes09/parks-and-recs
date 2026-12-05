@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { seatTeam, teamFrom, type Clock, type Roster } from "@parks-and-recs/core";
@@ -9,6 +9,7 @@ import { SqliteEventLog } from "./event-log/sqlite-event-log.ts";
 import { buildOfficeApp, type RequestLogLine } from "./http/office-app.ts";
 import { OfficeProjection } from "./projection/office-projection.ts";
 import { recordActivity } from "./record-activity.ts";
+import { fetchFromRelay, RelayCollector, relaySettings, startCollecting } from "./relay/relay-collector.ts";
 import { SqliteSeatBook } from "./seats/sqlite-seat-book.ts";
 import { startTicker } from "./ticker.ts";
 
@@ -48,11 +49,21 @@ export async function startOffice({ config, clock, roster, writeLog }: OfficeDep
     projection.refresh();
   });
 
+  const record = recordActivity({ log, bus, clock });
+  // Cloud crew: only when office.env names a relay; otherwise the office never asks anyone for anything.
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
+  const relay = relaySettings(readFileSync(config.tokenPath, "utf8"));
+  const collecting =
+    relay &&
+    startCollecting(
+      new RelayCollector({ fetchNotes: fetchFromRelay(relay), record, now: () => clock.now().getTime() }),
+    );
+
   const app = buildOfficeApp({
     port: config.port,
     token,
     eventLog: log,
-    record: recordActivity({ log, bus, clock }),
+    record,
     projection,
     bus,
     writeLog,
@@ -68,6 +79,7 @@ export async function startOffice({ config, clock, roster, writeLog }: OfficeDep
   return {
     address: { host, port },
     async stop() {
+      collecting?.stop();
       stopTicker();
       await app.close();
       projection.stop();
