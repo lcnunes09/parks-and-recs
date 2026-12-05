@@ -1,0 +1,193 @@
+import {
+  BANTER_CHARS,
+  LIMITS,
+  REFLECTION_CHARS,
+  banterPrompt,
+  checkLines,
+  funCharge,
+  localDay,
+  reflectionFacts,
+  reflectionPrompt,
+  room,
+  speechPrompt,
+  split,
+  usedTokens,
+  type Charge,
+  type DayPart,
+  type LineLimits,
+  type Persona,
+  type Prompt,
+  type SaidLine,
+  type Spent,
+  type Usage,
+} from "@parks-and-recs/core";
+import type { SpendLedger, SpendRow } from "./spend-ledger.ts";
+
+/** What the model sent back: the parsed `lines` (unchecked), what it used, and whether it finished normally. */
+export interface WriterAnswer {
+  readonly lines: unknown;
+  readonly usage: Usage;
+  /** False when the answer was cut off or refused; it is charged but never said. */
+  readonly complete: boolean;
+}
+
+/** The one thing that talks to the model (see `anthropic-writer.ts`). Throws when the call fails. */
+export interface Writer {
+  write(prompt: Prompt, maxTokens: number): Promise<WriterAnswer>;
+}
+
+export interface BanterRequest {
+  /** Roster ids, in speaking order. */
+  readonly speakers: readonly string[];
+  readonly moods: readonly string[];
+  readonly place: string;
+  readonly part: DayPart;
+}
+
+export interface DayCounts {
+  readonly turns: number;
+  readonly tools: readonly string[];
+  readonly projects: readonly string[];
+  readonly minutesWorked: number;
+}
+
+export interface FunDeskDeps {
+  readonly writer: Writer;
+  readonly ledger: SpendLedger;
+  /** Roster name, title and role; undefined for anyone not on the roster. */
+  readonly persona: (agentId: string) => Persona | undefined;
+  readonly now: () => number;
+  /** This week's star and the Monday its bonus started, if there is one. */
+  readonly star: () => { readonly agent: string; readonly since: string } | undefined;
+}
+
+const BANTER_TOKENS = 120;
+const LONG_TOKENS = 200;
+const BANTER_EVERY_MS = 60_000;
+const BANTER_LINES: LineLimits = { min: 2, max: 4, chars: BANTER_CHARS };
+const ONE_LINE: LineLimits = { min: 1, max: 1, chars: REFLECTION_CHARS };
+
+/** A cautious guess at a prompt's input tokens: characters ÷ 3, which over-counts English. */
+const estimate = (prompt: Prompt) => Math.ceil((prompt.system.length + prompt.user.length) / 3);
+
+function plus(a: Spent, b: Charge): Spent {
+  const merge = (x: ReadonlyMap<string, number>, y: ReadonlyMap<string, number>) => {
+    const out = new Map(x);
+    for (const [k, v] of y) out.set(k, (out.get(k) ?? 0) + v);
+    return out;
+  };
+  return { fun: merge(a.fun, b.fun), growth: a.growth + b.growth, bonus: merge(a.bonus, b.bonus) };
+}
+
+/**
+ * The only place the office calls a model. Each call follows the same steps: check every purse has room for the
+ * worst case, hold that room while the call runs, call, check the lines, and record what the model reported it
+ * used. A failed call records nothing; every refusal means the page keeps its written lines (fail safe).
+ */
+export class FunDesk {
+  readonly #deps: FunDeskDeps;
+  readonly #held = new Set<Charge>();
+  #lastBanter = Number.NEGATIVE_INFINITY;
+
+  constructor(deps: FunDeskDeps) {
+    this.#deps = deps;
+  }
+
+  /** Two to four lines for free agents chatting, or undefined to use written lines. */
+  async banter(request: BanterRequest): Promise<SaidLine[] | undefined> {
+    const personas = request.speakers.map((id) => this.#deps.persona(id));
+    if (personas.length < 2 || personas.some((p) => p === undefined)) return undefined;
+    if (this.#deps.now() - this.#lastBanter < BANTER_EVERY_MS) return undefined;
+    const known = personas as Persona[];
+    const prompt = banterPrompt({
+      speakers: known.map((p, i) => ({ ...p, mood: request.moods.at(i) ?? "fine" })),
+      place: request.place,
+      part: request.part,
+      said: [],
+    });
+    const charge = funCharge(
+      this.#spent(),
+      split(estimate(prompt) + BANTER_TOKENS, request.speakers),
+      LIMITS,
+      this.#deps.star()?.agent,
+    );
+    if (charge === undefined) return undefined;
+    this.#lastBanter = this.#deps.now();
+    const lines = await this.#call(prompt, BANTER_TOKENS, charge, "banter", (tokens) =>
+      [...split(tokens, request.speakers)].map(([agent, share]) => ({
+        purse: charge.bonus.has(agent) ? ("bonus" as const) : ("fun" as const),
+        agent,
+        tokens: share,
+      })),
+    );
+    const names = known.map((p) => p.name);
+    const checked = lines === undefined ? undefined : checkLines(lines, names, BANTER_LINES);
+    return checked?.map((line) => ({
+      speaker: request.speakers.at(names.indexOf(line.speaker)) ?? "",
+      text: line.text,
+    }));
+  }
+
+  /** Today's thought for an agent, from the growth pool. */
+  async reflection(agentId: string, day: DayCounts): Promise<string | undefined> {
+    const persona = this.#deps.persona(agentId);
+    if (persona === undefined) return undefined;
+    return this.#oneLine(
+      agentId,
+      persona.name,
+      reflectionPrompt(reflectionFacts(persona, day)),
+      "reflection",
+    );
+  }
+
+  /** The Agent of the Week's thank-you, from the growth pool. */
+  async speech(agentId: string, turns: number): Promise<string | undefined> {
+    const persona = this.#deps.persona(agentId);
+    if (persona === undefined) return undefined;
+    return this.#oneLine(agentId, persona.name, speechPrompt({ agent: persona, turns }), "speech");
+  }
+
+  async #oneLine(
+    agentId: string,
+    name: string,
+    prompt: Prompt,
+    activity: SpendRow["activity"],
+  ): Promise<string | undefined> {
+    const charge: Charge = { fun: new Map(), growth: estimate(prompt) + LONG_TOKENS, bonus: new Map() };
+    if (!room(this.#spent(), charge)) return undefined;
+    const lines = await this.#call(prompt, LONG_TOKENS, charge, activity, (tokens) => [
+      { purse: "growth", agent: agentId, tokens },
+    ]);
+    return lines === undefined ? undefined : checkLines(lines, [name], ONE_LINE)?.at(0)?.text;
+  }
+
+  /** Holds the charge, calls the model, records the reported use. Undefined when the call failed or was cut off. */
+  async #call(
+    prompt: Prompt,
+    maxTokens: number,
+    charge: Charge,
+    activity: SpendRow["activity"],
+    rows: (tokens: number) => Pick<SpendRow, "purse" | "agent" | "tokens">[],
+  ): Promise<unknown> {
+    this.#held.add(charge);
+    try {
+      const answer = await this.#deps.writer.write(prompt, maxTokens);
+      const at = new Date(this.#deps.now());
+      const base = { at: at.toISOString(), day: localDay(at), activity };
+      this.#deps.ledger.record(rows(usedTokens(answer.usage)).map((row) => ({ ...base, ...row })));
+      return answer.complete ? answer.lines : undefined;
+    } catch {
+      // A failed call is not charged by the API, so nothing is recorded; the page keeps its written lines.
+      return undefined;
+    } finally {
+      this.#held.delete(charge);
+    }
+  }
+
+  /** What has been spent today, plus everything held for calls still running. */
+  #spent(): Spent {
+    const today = localDay(new Date(this.#deps.now()));
+    const recorded = this.#deps.ledger.spentOn(today, this.#deps.star()?.since ?? today);
+    return [...this.#held].reduce(plus, recorded);
+  }
+}

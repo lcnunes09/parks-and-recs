@@ -10,8 +10,10 @@
 
 ## 2. Spend record and fun desk (server)
 
-- [ ] 2.1 Test then add `SpendLedger`, `SqliteSpendLedger` and the star table
-- [ ] 2.2 Add `@anthropic-ai/sdk` (after sign-off) and test then add `FunDesk` with a fake client: reserve, call, check lines, record (verify: "A good answer", "The call fails")
+- [x] 2.1 Test then add `SpendLedger`, `SqliteSpendLedger` and the star table
+- [x] 2.2 Add `@anthropic-ai/sdk` (after sign-off) and test then add `FunDesk` with a fake client: reserve, call, check lines, record (verify: "A good answer", "The call fails")
+  - `@anthropic-ai/sdk` pinned to 1.12.0 (published 2026-11-20). The client has a 10 s limit and no retries, so
+    "longer than 10 seconds" holds; the key is passed in, never read from the environment.
 - [ ] 2.3 Test then read the fun key from `.env` and turn the desk off without it (verify: "No key", "The page never holds the key")
 
 ## 3. Live window
