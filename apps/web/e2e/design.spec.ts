@@ -70,6 +70,16 @@ test.describe("desktop", () => {
     await page.screenshot({ path: `${SHOTS}/desktop-agent-card.png` });
     await page.keyboard.press("Escape");
 
+    // Finding the patio: a cloud thread at work, and the camera turned to the Cloud crew's patio.
+    await office.post("prompt_received", "cloud:a1b2c3d4", {
+      runsIn: "cloud",
+      sessionName: "Plan the launch",
+      project: "parks-and-recs",
+    });
+    await page.getByRole("button", { name: "Cloud crew: show the patio" }).click();
+    await page.waitForTimeout(1_000);
+    await page.screenshot({ path: `${SHOTS}/desktop-patio.png` });
+
     await page.getByRole("tab", { name: "Board" }).click();
     await expect(page.getByRole("table")).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/desktop-board.png` });

@@ -1,6 +1,6 @@
 import { Html, Line, OrbitControls, OrthographicCamera } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, type ComponentRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, type ComponentRef } from "react";
 import type { Mesh } from "three";
 import { useStore } from "zustand";
 import {
@@ -25,6 +25,10 @@ import {
   STATUS,
   WING_WIDTH,
   wingsFor,
+  GLIDE_MS,
+  glide,
+  PATIO_CENTRE,
+  type FloorPoint,
   type AgentLife,
   type FullLook,
 } from "../office-model/index.ts";
@@ -43,6 +47,8 @@ interface CameraActions {
   readonly turn: (quarters: number) => void;
   readonly zoom: (factor: number) => void;
   readonly reset: () => void;
+  /** Glides the camera so it looks at a spot on the floor (the patio, for now). */
+  readonly lookAt: (point: FloorPoint) => void;
 }
 
 /** The camera buttons, stacked bottom right as in the prototype. A new button is one new row. */
@@ -73,6 +79,13 @@ const CAMERA_BUTTONS: readonly { label: string; icon: string; act: (c: CameraAct
     icon: "−",
     act: (c) => {
       c.zoom(0.8);
+    },
+  },
+  {
+    label: "Patio",
+    icon: "☁",
+    act: (c) => {
+      c.lookAt(PATIO_CENTRE);
     },
   },
   {
@@ -312,6 +325,48 @@ function Pets({ life, reducedMotion }: { readonly life: LifeStore; readonly redu
   return pets.map((pet) => <Pet key={pet.id} pet={pet} snap={reducedMotion} />);
 }
 
+/** A glide in progress: where the camera looked when it started, where it is going, and when it started. */
+interface Glide {
+  readonly from: FloorPoint;
+  readonly to: FloorPoint;
+  readonly start: number;
+}
+
+/**
+ * Moves the camera along a glide, one frame at a time. It slides the camera and the point it looks at together
+ * (a pan), so the view keeps its angle and only the place changes.
+ */
+function CameraGlide({
+  glideRef,
+  controlsRef,
+}: {
+  readonly glideRef: React.RefObject<Glide | null>;
+  readonly controlsRef: React.RefObject<Controls | null>;
+}) {
+  useFrame(() => {
+    const current = glideRef.current;
+    const controls = controlsRef.current;
+    if (!current || !controls) return;
+    const elapsed = performance.now() - current.start;
+    panTo(controls, glide(current.from, current.to, elapsed));
+    if (elapsed >= GLIDE_MS) glideRef.current = null;
+  });
+  return null;
+}
+
+/** Slides the camera and its target by the same step, so the angle stays and the view moves. */
+function panTo(controls: Controls, point: FloorPoint) {
+  const dx = point.x - controls.target.x;
+  const dz = point.z - controls.target.z;
+  controls.target.set(point.x, controls.target.y, point.z);
+  controls.object.position.set(
+    controls.object.position.x + dx,
+    controls.object.position.y,
+    controls.object.position.z + dz,
+  );
+  controls.update();
+}
+
 /**
  * Starts the camera so the whole office fits, then lets the mouse or touch turn and zoom within limits.
  * The buttons outside the canvas use the same controls through `controlsRef`.
@@ -358,11 +413,21 @@ export interface OfficeSceneProps {
   readonly ceoLook: FullLook;
   /** Office life: where everyone is. Left out, everyone stays at their desks (as before office life). */
   readonly life?: LifeStore;
+  /** Goes up each time you ask to see the patio (from Team); the camera glides there each time. */
+  readonly patioAsks?: number;
 }
 
 /** The 3D office. Reads only what it is given and draws it; all decisions live in the office model. */
-export default function OfficeScene({ rows, reducedMotion, onSelect, ceoLook, life }: OfficeSceneProps) {
+export default function OfficeScene({
+  rows,
+  reducedMotion,
+  onSelect,
+  ceoLook,
+  life,
+  patioAsks = 0,
+}: OfficeSceneProps) {
   const controls = useRef<Controls | null>(null);
+  const gliding = useRef<Glide | null>(null);
   const still = useMemo(() => createLifeStore({ random: seededRandom(1) }), []);
   const lifeStore = life ?? still;
   const wings = wingsFor(rows.map((r) => r.member.seat));
@@ -386,6 +451,25 @@ export default function OfficeScene({ rows, reducedMotion, onSelect, ceoLook, li
     c.object.updateProjectionMatrix();
     c.update();
   };
+
+  const lookAt = useCallback(
+    (point: FloorPoint) => {
+      const c = controls.current;
+      if (!c) return;
+      if (reducedMotion) {
+        gliding.current = null;
+        panTo(c, point);
+        return;
+      }
+      gliding.current = { from: { x: c.target.x, z: c.target.z }, to: point, start: performance.now() };
+    },
+    [reducedMotion],
+  );
+
+  // Each ask from Team (the Cloud crew heading or a cloud row) turns the camera to the patio.
+  useEffect(() => {
+    if (patioAsks > 0) lookAt(PATIO_CENTRE);
+  }, [patioAsks, lookAt]);
 
   return (
     <section className="room" aria-label="The office">
@@ -423,6 +507,7 @@ export default function OfficeScene({ rows, reducedMotion, onSelect, ceoLook, li
         <WalkableFloor life={lifeStore} wings={wings} />
         <PingPongBall life={lifeStore} reducedMotion={reducedMotion} />
         <CameraRig wings={wings} controlsRef={controls} />
+        <CameraGlide glideRef={gliding} controlsRef={controls} />
       </Canvas>
       <div className="camera-buttons" role="group" aria-label="Camera">
         {CAMERA_BUTTONS.map(({ label, icon, act }) => (
@@ -432,7 +517,7 @@ export default function OfficeScene({ rows, reducedMotion, onSelect, ceoLook, li
             aria-label={label}
             title={label}
             onClick={() => {
-              act({ turn, zoom, reset: () => controls.current?.reset() });
+              act({ turn, zoom, reset: () => controls.current?.reset(), lookAt });
             }}
           >
             {icon}

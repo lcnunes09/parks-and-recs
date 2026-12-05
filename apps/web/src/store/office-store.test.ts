@@ -41,6 +41,25 @@ describe("office store", () => {
     expect(store.getState().questions).toEqual([]);
   });
 
+  it("counts each ask to go to the patio, so the camera can answer every one", () => {
+    const store = createOfficeStore({ now: () => 1_000 });
+    expect(store.getState().patioAsks).toBe(0);
+
+    store.getState().goToPatio();
+    store.getState().goToPatio();
+    expect(store.getState().patioAsks).toBe(2);
+  });
+
+  it("knows whether the Cloud crew is set up, off until the office says", () => {
+    const store = createOfficeStore({ now: () => 1_000 });
+    expect(store.getState().cloudCrew).toEqual({ on: false });
+
+    store.getState().apply({ type: "snapshot", team, agents: [], cloudCrew: { on: true } });
+    expect(store.getState().cloudCrew).toEqual({ on: true });
+    store.getState().apply({ type: "snapshot", team, agents: [] });
+    expect(store.getState().cloudCrew).toEqual({ on: false });
+  });
+
   it("keeps the budget, off until the office says, and puts the office's own lines in the chat as fun tokens", () => {
     const store = createOfficeStore({ now: () => 1_000 });
     expect(store.getState().budget).toEqual({ on: false });
@@ -139,11 +158,13 @@ describe("office store", () => {
       agent: { agentId: "cloud:a1b2c3d4", state: "thinking", runsIn: "cloud", sessionName: "Fix login" },
     });
 
-    expect(rowsOf(store.getState()).map((r) => [r.agentId, r.title, r.cloudDesk])).toEqual([
-      ["builder", "Builder", undefined],
-      ["reviewer", "Reviewer", undefined],
-      ["cloud:a1b2c3d4", "Fix login", 0],
+    const rows = rowsOf(store.getState());
+    expect(rows.map((r) => [r.agentId, r.cloudDesk])).toEqual([
+      ["builder", undefined],
+      ["reviewer", undefined],
+      ["cloud:a1b2c3d4", 0],
     ]);
+    expect(rows[2]?.member.role).toBe("Cloud crew · Fix login");
   });
 
   it("follows the connection status", () => {

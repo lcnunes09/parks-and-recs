@@ -194,6 +194,35 @@ describe("App", () => {
     expect(store.getState().selected).toBe("builder");
   });
 
+  it("Finding the patio: the Cloud crew heading and a cloud row turn the room's camera there", () => {
+    const store = createOfficeStore();
+    store.getState().apply({
+      type: "snapshot",
+      team,
+      agents: [{ agentId: "cloud:a1b2c3d4", state: "thinking", runsIn: "cloud", project: "website" }],
+      cloudCrew: { on: true },
+    });
+    const Room = ({ patioAsks }: RoomProps) => <p>{`room: patio asked ${String(patioAsks ?? 0)} times`}</p>;
+    render(<App store={store} clock={() => NOW} Room={Room} />);
+    const crew = screen.getByRole("group", { name: "Cloud crew" });
+
+    fireEvent.click(within(crew).getByRole("button", { name: "Cloud crew: show the patio" }));
+    expect(screen.getByText("room: patio asked 1 times")).toBeDefined();
+
+    fireEvent.click(within(crew).getByRole("button", { name: /website/ }));
+    expect(screen.getByText("room: patio asked 2 times")).toBeDefined();
+    expect(store.getState().selected).toBe("cloud:a1b2c3d4");
+  });
+
+  it("Relay not set up: Team says so, with where to read how", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [] });
+    render(<App store={store} clock={() => NOW} />);
+
+    const crew = screen.getByRole("group", { name: "Cloud crew" });
+    expect(within(crew).getByText(/Not set up/)).toBeDefined();
+  });
+
   it("Change your hair: a red bun shows in the room and in your avatar in the team list", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [] });

@@ -46,6 +46,8 @@ export interface OfficeAppDeps {
   readonly fun?: LiveWindowDeps["fun"];
   /** The Tokens tab's numbers, when the fun budget is on. */
   readonly budget?: LiveWindowDeps["budget"];
+  /** Whether a Cloud crew relay is set up (yes/no only). */
+  readonly cloudCrew?: boolean;
   /** Notes each answer given from the office: who and which answer, never what was asked. */
   readonly writeAnswer?: (line: AnswerLogLine) => void;
   /** How long one wait for an answer is held open. Tests shorten it. */
@@ -161,6 +163,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         version: deps.version ?? "dev",
         ...(deps.fun !== undefined ? { fun: deps.fun } : {}),
         ...(deps.budget !== undefined ? { budget: deps.budget } : {}),
+        ...(deps.cloudCrew !== undefined ? { cloudCrew: deps.cloudCrew } : {}),
         ...(questions !== undefined
           ? {
               questions,

@@ -139,6 +139,18 @@ describe("the fun budget", () => {
     expect(said).not.toContain("The fun budget is on.");
   });
 
+  it("tells the page whether a Cloud crew relay is set up, and nothing else about it", async () => {
+    const off = await start(TOKEN);
+    const on = await start(`${TOKEN}${RELAY}`);
+    const offText = await snapshotText(off.office.address.port);
+    const onText = await snapshotText(on.office.address.port);
+
+    expect((JSON.parse(offText) as { cloudCrew: unknown }).cloudCrew).toEqual({ on: false });
+    expect((JSON.parse(onText) as { cloudCrew: unknown }).cloudCrew).toEqual({ on: true });
+    expect(onText).not.toContain("127.0.0.1:9");
+    expect(onText).not.toContain("r".repeat(43));
+  });
+
   it("The page never holds the key: with a key set, nothing the page receives contains it", async () => {
     const { office, said } = await start(`${TOKEN}ANTHROPIC_API_KEY=${FUN_KEY}\n`, neverCalled);
     const text = await snapshotText(office.address.port);

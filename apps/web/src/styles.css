@@ -394,6 +394,34 @@ button {
   background: var(--bg);
 }
 
+/* The Cloud crew: a small group under the team, so cloud sessions are never mixed in with it. */
+.cloud-crew {
+  margin-top: 10px;
+  padding-top: 6px;
+  border-top: 2px solid var(--line);
+}
+
+.cloud-crew-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  width: 100%;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.cloud-crew-heading:hover {
+  background: var(--bg);
+}
+
+.cloud-crew .lede {
+  margin: 4px 4px 8px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 .dot {
   display: inline-block;
   width: 10px;

@@ -46,6 +46,49 @@ describe("SummaryLine release", () => {
   });
 });
 
+describe("TeamList: the Cloud crew", () => {
+  const team = [row("builder", "Builder", { state: "idle" })];
+  const nova = {
+    ...row("cloud:a1b2c3d4", "Nova", { state: "thinking", runsIn: "cloud" as const }),
+    cloudDesk: 0,
+  };
+  const props = { now: NOW, onSelect: () => undefined, ceoLook: CEO_LOOK, onOpenYou: () => undefined };
+
+  it("Relay not set up: says how to set it up", () => {
+    render(<TeamList rows={team} cloudCrew={{ on: false }} {...props} />);
+    expect(screen.getByText("Not set up. See docs/cloud-crew.md")).toBeDefined();
+  });
+
+  it("Waiting for the first cloud thread: says nobody is in the cloud right now", () => {
+    render(<TeamList rows={team} cloudCrew={{ on: true }} {...props} />);
+    expect(screen.getByText("No cloud sessions right now")).toBeDefined();
+  });
+
+  it("A cloud thread at work: lists it under Cloud crew, after the team and never between", () => {
+    render(<TeamList rows={[nova, ...team]} cloudCrew={{ on: true }} {...props} />);
+    const list = screen.getByRole("navigation", { name: "Team" });
+    const crew = screen.getByRole("group", { name: "Cloud crew" });
+    expect(within(crew).getByRole("button", { name: /Nova/ }).textContent).toContain("Thinking");
+    expect(within(list).queryByRole("button", { name: /Nova/ })).toBeNull();
+  });
+
+  it("goes to the patio from the Cloud crew heading", () => {
+    let went = 0;
+    render(
+      <TeamList
+        rows={[nova]}
+        cloudCrew={{ on: true }}
+        onPatio={() => {
+          went += 1;
+        }}
+        {...props}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Cloud crew: show the patio" }));
+    expect(went).toBe(1);
+  });
+});
+
 describe("TeamList", () => {
   const rows = [
     row("builder", "Builder", { state: "calling_tool", tool: "Bash", since: NOW - 3 * MIN }),

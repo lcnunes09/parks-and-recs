@@ -301,6 +301,19 @@ describe("parseMessage", () => {
     expect(parseMessage(SNAPSHOT)).not.toHaveProperty("questions");
   });
 
+  it("keeps whether the Cloud crew is set up, and nothing else about it", () => {
+    expect(parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), cloudCrew: { on: true } }))).toMatchObject({
+      cloudCrew: { on: true },
+    });
+    const odd = parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), cloudCrew: { on: "yes", url: "x" } }));
+    expect(odd).not.toHaveProperty("cloudCrew");
+    const extra = parseMessage(
+      JSON.stringify({ ...JSON.parse(SNAPSHOT), cloudCrew: { on: false, url: "x" } }),
+    );
+    expect(extra).toMatchObject({ cloudCrew: { on: false } });
+    expect(extra && "cloudCrew" in extra ? extra.cloudCrew : undefined).toEqual({ on: false });
+  });
+
   it("keeps the budget from the picture and each change, and the office's own lines", () => {
     const budget = { on: true, star: "builder" };
     expect(parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), budget }))).toMatchObject({ budget });

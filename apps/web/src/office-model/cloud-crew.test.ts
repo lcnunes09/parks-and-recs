@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { CLOUD_DESKS, cloudCrewRows, inTheCloud, isCloudCrew, placeOf } from "./cloud-crew.ts";
+import {
+  CLOUD_DESKS,
+  CLOUD_NAMES,
+  PATIO_CENTRE,
+  cloudCrewRows,
+  inTheCloud,
+  isCloudCrew,
+  placeOf,
+} from "./cloud-crew.ts";
 import { furnitureFor, insideAny } from "./life/obstacles.ts";
 import { placeForSeat } from "./places.ts";
 import type { AgentView } from "./status.ts";
@@ -27,20 +35,43 @@ describe("Cloud crew", () => {
     }
   });
 
-  it("names each member after its session, else its project, and seats them in arrival order", () => {
+  it("gives each member a name of its own, with its project as the job, and seats them in arrival order", () => {
     const rows = cloudCrewRows([
-      cloud("aaaa", { sessionName: "Fix login" }),
+      cloud("aaaa", { sessionName: "Fix login", project: "parks-and-recs" }),
       { agentId: "builder", state: "idle" },
       cloud("bbbb", { project: "website" }),
       cloud("cccc"),
     ]);
 
-    expect(rows.map((r) => [r.agentId, r.title, r.cloudDesk])).toEqual([
-      ["cloud:aaaa", "Fix login", 0],
-      ["cloud:bbbb", "website", 1],
-      ["cloud:cccc", "Cloud session", 2],
-    ]);
-    expect(rows[0]?.member).toMatchObject({ kind: "cloud-session", role: "Cloud crew", desk: [] });
+    expect(rows.map((r) => r.cloudDesk)).toEqual([0, 1, 2]);
+    for (const row of rows) expect(CLOUD_NAMES).toContain(row.member.name);
+    expect(rows.map((r) => r.member.title)).toEqual(["parks-and-recs", "website", "Cloud session"]);
+    expect(rows[0]?.member).toMatchObject({
+      kind: "cloud-session",
+      role: "Cloud crew · Fix login",
+      desk: [],
+    });
+    expect(rows[1]?.member.role).toBe("Cloud crew");
+  });
+
+  it("Four cloud threads on one project: four different names, never a team member's", () => {
+    const rows = cloudCrewRows(
+      ["a1b2c3d4", "e5f6a7b8", "c9d0e1f2", "a3b4c5d6"].map((id) => cloud(id, { project: "parks-and-recs" })),
+    );
+    const names = rows.map((r) => r.member.name);
+
+    expect(new Set(names).size).toBe(4);
+    for (const name of ["Sam", "Iris", "Amara", "Leo", "Priya", "Kenji", "Rosa", "Otto"])
+      expect(names).not.toContain(name);
+  });
+
+  it("keeps a member's name when others come and go", () => {
+    const before = cloudCrewRows([cloud("aaaa"), cloud("bbbb")]);
+    const after = cloudCrewRows([cloud("zzzz"), cloud("bbbb")]);
+
+    expect(after.find((r) => r.agentId === "cloud:bbbb")?.member.name).toBe(
+      before.find((r) => r.agentId === "cloud:bbbb")?.member.name,
+    );
   });
 
   it("Gone quiet: a member the office says has left gets no desk, and the next one moves up", () => {
@@ -70,5 +101,11 @@ describe("Cloud crew", () => {
     expect(inTheCloud({ runsIn: "terminal" })).toBe(false);
     expect(inTheCloud({})).toBe(false);
     expect(member && inTheCloud(member)).toBe(false);
+  });
+
+  it("knows the middle of the patio, for the camera to look at", () => {
+    const xs = CLOUD_DESKS.map((d) => d.x);
+    expect(PATIO_CENTRE.x).toBeCloseTo((Math.min(...xs) + Math.max(...xs)) / 2);
+    expect(PATIO_CENTRE.z).toBeCloseTo(CLOUD_DESKS[0]?.z ?? 0);
   });
 });

@@ -42,6 +42,8 @@ export interface LiveWindowDeps {
   readonly fun?: { banter(request: BanterRequest): Promise<readonly SaidLine[] | undefined> };
   /** The Tokens tab's numbers. Left out, the fun budget is off. */
   readonly budget?: () => BudgetReport;
+  /** Whether office.env names a Cloud crew relay. Only this yes/no reaches the page, never the address or keys. */
+  readonly cloudCrew?: boolean;
 }
 
 /** The one message a window may send after the key: your answer to an open question. Anything else is ignored. */
@@ -124,6 +126,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       team: deps.team,
       ...(deps.questions !== undefined ? { questions: deps.questions.questions() } : {}),
       budget: deps.budget?.() ?? OFF,
+      cloudCrew: { on: deps.cloudCrew === true },
     });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
