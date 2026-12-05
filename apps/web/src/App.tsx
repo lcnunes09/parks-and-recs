@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
 import { useStore } from "zustand";
 import { AgentCard } from "./panels/AgentCard.tsx";
+import { ChatSection } from "./panels/ChatSection.tsx";
 import { FoldHeader } from "./panels/FoldHeader.tsx";
 import { BoardTab } from "./panels/BoardTab.tsx";
 import { ControlTowerTab } from "./panels/ControlTowerTab.tsx";
@@ -59,7 +60,7 @@ export interface AppProps {
 
 /**
  * Composition root for the window. With the 3D room, the room fills the window and the panels float over
- * it, as in prototype v4: one connected column on the left (summary, Needs you, Team; Chat later), each
+ * it, as in prototype v4: one connected column on the left (summary, Needs you, Team, Chat), each
  * section folding on its header, so the office stays clear; views top right; camera and agent card bottom
  * right. Without the room (no 3D, or in tests), the same panels stack on a plain page.
  */
@@ -78,6 +79,7 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
   const openYou = useStore(store, (s) => s.openYou);
   const seen = useStore(store, (s) => s.seen);
   const markSeen = useStore(store, (s) => s.markSeen);
+  const chat = useStore(store, (s) => s.chat);
   // Without office life (as in most tests) a still, empty life store stands in, so the hooks below always run.
   const still = useMemo(() => createLifeStore({ random: () => 0.5 }), []);
   const lifeStore = life ?? still;
@@ -88,6 +90,7 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
   const now = useNow(clock);
   const [view, setView] = useState("office");
   const [teamOpen, setTeamOpen] = useState(!narrow);
+  const [chatOpen, setChatOpen] = useState(!narrow);
   const closeCard = useCallback(() => {
     select(undefined);
   }, [select]);
@@ -148,6 +151,14 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
             />
           )}
         </section>
+        <ChatSection
+          rows={rows}
+          chat={chat}
+          open={chatOpen}
+          onToggle={() => {
+            setChatOpen(!chatOpen);
+          }}
+        />
       </section>
       <Tabs
         selected={view}

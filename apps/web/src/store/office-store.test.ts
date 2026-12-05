@@ -160,3 +160,45 @@ describe("office store", () => {
     expect(store.getState().youOpen).toBe(false);
   });
 });
+
+describe("office chat in the store", () => {
+  const named = [
+    { agentId: "builder", name: "Leo", title: "Builder", kind: "claude-code-subagent", desk: [], seat: 4 },
+    { agentId: "qa", name: "Priya", title: "QA tester", kind: "claude-code-subagent", desk: [], seat: 5 },
+  ];
+
+  it("does not fill the log with old news from the first picture", () => {
+    const store = createOfficeStore({ now: () => 5 });
+    store
+      .getState()
+      .apply({ type: "snapshot", team: named, agents: [{ agentId: "qa", state: "blocked", tool: "Bash" }] });
+
+    expect(store.getState().chat).toEqual([]);
+  });
+
+  it("adds a work line, by name, when a change is worth saying (A hand-off)", () => {
+    const store = createOfficeStore({ now: () => 5 });
+    store.getState().apply({ type: "snapshot", team: named, agents: [] });
+    store
+      .getState()
+      .apply({ type: "agent", agent: { agentId: "qa", state: "thinking", helperOf: "builder" } });
+    store
+      .getState()
+      .apply({ type: "agent", agent: { agentId: "qa", state: "calling_tool", helperOf: "builder" } });
+
+    expect(store.getState().chat).toEqual([
+      { at: 5, from: "builder", to: "qa", text: "Over to you, Priya", kind: "work" },
+    ]);
+  });
+
+  it("keeps the newest 100 lines (A long day)", () => {
+    const store = createOfficeStore();
+    for (let i = 0; i < 105; i++)
+      store.getState().say({ at: i, from: "qa", text: `line ${i}`, kind: "social" });
+
+    const chat = store.getState().chat;
+    expect(chat).toHaveLength(100);
+    expect(chat[0]?.text).toBe("line 5");
+    expect(chat.at(-1)?.text).toBe("line 104");
+  });
+});

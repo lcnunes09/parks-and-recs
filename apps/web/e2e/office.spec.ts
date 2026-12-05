@@ -92,6 +92,23 @@ test("Work on the laptop shows on the desk PC: a note from another computer show
   await expect(page.getByRole("dialog", { name: "Leo" })).toContainText("Laptop");
 });
 
+test("A hand-off shows in the chat: the agent that starts a helper says so, by name", async ({ page }) => {
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+
+  await office.post("subagent_started", "builder", { helper: "qa-tester", project: "website" });
+  await office.post("tool_started", "qa-tester", { tool: "Read" });
+  await office.post("approval_requested", "release-keeper", { tool: "Bash" });
+
+  const chat = page.getByRole("region", { name: "Office chat" });
+  await expect(chat).toContainText("Leo → Kenji");
+  await expect(chat).toContainText("Over to you, Kenji");
+  await expect(chat).toContainText("I need your OK to run a command");
+
+  await chat.getByRole("button", { name: "Social" }).click();
+  await expect(chat).not.toContainText("Over to you, Kenji");
+});
+
 test("A thread on your phone: a Cloud crew member shows it thinking, then using tools, then Replied", async ({
   page,
 }) => {
