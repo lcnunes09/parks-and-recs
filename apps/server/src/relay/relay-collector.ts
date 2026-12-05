@@ -45,10 +45,12 @@ function isPage(value: unknown): value is NotesPage {
  * never carries a topic. A note seen twice is harmless, because the history ignores an event id it has.
  */
 export class RelayCollector {
+  private readonly deps: RelayCollectorDeps;
   private cursor = 0;
   private lastNewAt: number;
 
-  constructor(private readonly deps: RelayCollectorDeps) {
+  constructor(deps: RelayCollectorDeps) {
+    this.deps = deps;
     this.lastNewAt = deps.now();
   }
 
