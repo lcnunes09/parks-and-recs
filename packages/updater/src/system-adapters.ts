@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { homedir, platform, userInfo } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import type { Gh } from "./github-releases.ts";
 import type { HealthCheck, OfficeService } from "./ports.ts";
 import type { Extractor } from "./version-store.ts";
 
@@ -10,6 +11,23 @@ import type { Extractor } from "./version-store.ts";
  * (never a shell string), so a value can never be interpreted as a command.
  */
 const run = promisify(execFile);
+
+/** The real `gh`: execFile with an argument list (never a shell string), so no value can become a command. */
+export const runGh: Gh = (args) =>
+  new Promise((resolve, reject) => {
+    execFile(
+      "gh",
+      [...args],
+      { encoding: "buffer", maxBuffer: 512 * 1024 * 1024 },
+      (error, stdout, stderr) => {
+        if (error) {
+          reject(
+            Object.assign(new Error(error.message, { cause: error }), { stderr: stderr.toString("utf8") }),
+          );
+        } else resolve(stdout);
+      },
+    );
+  });
 
 export const SERVICE_LABEL = "com.parks-and-recs.office";
 export const DEFAULT_PORT = 4317;

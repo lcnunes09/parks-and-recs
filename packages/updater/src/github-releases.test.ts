@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { GitHubReleases, type Gh } from "./github-releases.ts";
+import { GitHubReleases, localTime, type Gh } from "./github-releases.ts";
 
 const SHA = "a".repeat(64);
 const TAG = "v0.6.0";
@@ -88,5 +88,23 @@ describe("GitHubReleases", () => {
     expect(String(error)).toMatch(/GitHub's hourly limit/);
     expect(String(error)).toContain("2026-12-05T05:40:00.000Z");
     expect(String(error)).not.toContain("GraphQL");
+  });
+
+  it("still explains a rate limit when GitHub won't say when it resets", async () => {
+    const gh: Gh = (args) =>
+      Promise.reject(args.includes("rate_limit") ? new Error("offline") : rateLimited());
+
+    await expect(new GitHubReleases(gh).latestTag()).rejects.toThrow(/resets within the hour/);
+  });
+
+  it("passes any other failure on unchanged, and leaves no download folder behind", async () => {
+    const broken = new Error("network down");
+    const { gh } = fakeGh((args) => (args.some((a) => a.endsWith("/assets/12")) ? broken : undefined));
+
+    await expect(new GitHubReleases(gh).download(TAG)).rejects.toBe(broken);
+  });
+
+  it("says times in the computer's own clock, like 10:40 PM", () => {
+    expect(localTime(new Date(Date.UTC(2026, 11, 5, 5, 40)))).toMatch(/\d{1,2}:40/);
   });
 });

@@ -1,9 +1,9 @@
-import { execFile } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseChecksumFile } from "./checksum.ts";
 import type { DownloadedRelease, ReleaseSource } from "./ports.ts";
+import { runGh } from "./system-adapters.ts";
 import { assertTag } from "./version-store.ts";
 
 export const OFFICE_REPO = "lcnunes09/parks-and-recs";
@@ -11,24 +11,9 @@ export const OFFICE_REPO = "lcnunes09/parks-and-recs";
 /** Runs `gh` with an argument list and returns what it printed, as raw bytes (release packages are binary). */
 export type Gh = (args: readonly string[]) => Promise<Buffer>;
 
-/** The real `gh`: execFile with an argument list (never a shell string), so no value can become a command. */
-export const runGh: Gh = (args) =>
-  new Promise((resolve, reject) => {
-    execFile(
-      "gh",
-      [...args],
-      { encoding: "buffer", maxBuffer: 512 * 1024 * 1024 },
-      (error, stdout, stderr) => {
-        if (error) {
-          reject(
-            Object.assign(new Error(error.message, { cause: error }), { stderr: stderr.toString("utf8") }),
-          );
-        } else resolve(stdout);
-      },
-    );
-  });
-
-const localTime = (date: Date) => date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+/** Times use the computer's local time zone. */
+export const localTime = (date: Date): string =>
+  date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
 /**
  * Talks to GitHub through the owner's own `gh` login, so the updater needs no token of its own.
