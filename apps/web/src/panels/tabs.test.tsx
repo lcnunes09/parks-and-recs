@@ -165,10 +165,10 @@ describe("AgentCard", () => {
     }
   });
 
-  it('Reading needs: an agent at the café says "At the café" and shows its four need bars', () => {
+  it('Reading needs: an agent at the café says "At the café" and shows its five need bars', () => {
     const atCafe = {
       id: "qa",
-      needs: { energy: 0.6, coffee: 0.3, fun: 0.9, company: 0.5 },
+      needs: { energy: 0.6, coffee: 0.3, hunger: 0.7, fun: 0.9, company: 0.5 },
       at: { x: -3.45, z: -6.2 },
       plan: { kind: "spot", spot: "cafe", seat: 0, left: 60, playing: false },
     } as const;
@@ -183,7 +183,7 @@ describe("AgentCard", () => {
 
     const card = screen.getByRole("dialog", { name: "QA tester" });
     expect(within(card).getByText("At the café")).toBeDefined();
-    expect(within(card).getAllByRole("meter")).toHaveLength(4);
+    expect(within(card).getAllByRole("meter")).toHaveLength(5);
   });
 
   it("leaves out place and needs when office life is not running", () => {

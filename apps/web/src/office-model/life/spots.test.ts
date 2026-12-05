@@ -1,18 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { hasRoom, placeWords, SPOTS, spotById } from "./spots.ts";
+import { hasRoom, placeWords, SPOTS, spotById, type SpotId } from "./spots.ts";
 
 describe("spots", () => {
-  it("lists the café, the sofa corner, the game corner and the lakeside park", () => {
-    expect(SPOTS.map((spot) => spot.id)).toEqual(["cafe", "sofa", "games", "park"]);
+  it("lists the café, the sofa corner, the game corner, the lakeside park and the lunch table", () => {
+    expect(SPOTS.map((spot) => spot.id)).toEqual(["cafe", "sofa", "games", "park", "lunch"]);
   });
 
-  it("says what each spot fills: coffee, rest, fun and rest by the lake", () => {
+  it("says what each spot fills: coffee and a snack, rest, fun, rest by the lake, and lunch", () => {
     expect(SPOTS.map((spot) => [spot.id, spot.fills])).toEqual([
-      ["cafe", "coffee"],
-      ["sofa", "energy"],
-      ["games", "fun"],
-      ["park", "energy"],
+      [
+        "cafe",
+        [
+          { need: "coffee", rate: 1 },
+          { need: "hunger", rate: 0.3 },
+        ],
+      ],
+      ["sofa", [{ need: "energy", rate: 1 }]],
+      ["games", [{ need: "fun", rate: 1 }]],
+      ["park", [{ need: "energy", rate: 1 }]],
+      ["lunch", [{ need: "hunger", rate: 1 }]],
     ]);
+  });
+
+  it("has room for four at the lunch table, sitting", () => {
+    expect(spotById("lunch").capacity).toBe(4);
+    expect(spotById("lunch").pose).toBe("sit");
+    expect(placeWords("lunch", false)).toBe("At the lunch table");
   });
 
   it("has one seat for each person a spot can hold, and ping-pong is for exactly two", () => {
@@ -40,10 +53,7 @@ describe("spots", () => {
   it("seats people facing what they came for: their table, the room or the lake", () => {
     // A turn of θ points a character's face along (−sin θ, −cos θ), as for desks in places.ts.
     const faces = (facing: number) => ({ x: -Math.sin(facing), z: -Math.cos(facing) });
-    const towards = (
-      id: "cafe" | "sofa" | "games" | "park",
-      target: (x: number) => { x: number; z: number },
-    ) => {
+    const towards = (id: SpotId, target: (x: number) => { x: number; z: number }) => {
       for (const seat of spotById(id).seats) {
         const look = faces(seat.facing);
         const goal = target(seat.x);
@@ -55,5 +65,6 @@ describe("spots", () => {
     towards("games", () => ({ x: 9.5, z: -6.5 })); // the ping-pong table
     towards("sofa", (x) => ({ x, z: 5 })); // out into the room
     towards("park", () => ({ x: -24, z: -4 })); // the lake
+    towards("lunch", () => ({ x: -17.5, z: 6.5 })); // the picnic table
   });
 });

@@ -216,6 +216,6 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("button", { name: /Builder/ }));
 
     expect(within(screen.getByRole("dialog", { name: "Builder" })).getByText("At the desk")).toBeDefined();
-    expect(screen.getAllByRole("meter")).toHaveLength(4);
+    expect(screen.getAllByRole("meter")).toHaveLength(5);
   });
 });
