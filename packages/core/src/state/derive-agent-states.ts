@@ -1,4 +1,5 @@
 import type { AgentEvent, RunsIn } from "../events/index.ts";
+import { CLOUD_QUIET_MS, cloudCrewFrom, type CloudCrewMember } from "./cloud-crew.ts";
 import { applyEvent, emptyEngineState, type EngineState, type SessionState } from "./engine.ts";
 import type { Clock, Roster, RosterAgent } from "./ports.ts";
 import { QUIET_PERIODS_MS, WORK_STATE_PRIORITY, type WorkState } from "./work-states.ts";
@@ -41,6 +42,14 @@ function comparePriority(a: SessionState, b: SessionState): number {
   );
 }
 
+/** A Cloud crew member away from its desk shows as off shift, from the moment it went quiet. */
+function cloudDisplay(member: CloudCrewMember): AgentDisplayState {
+  const shown = displayFor({ id: member.agentId, scheduled: false }, member.sessions);
+  if (member.atDesk) return shown;
+  const { tool: _tool, statusLine: _statusLine, topic: _topic, ...rest } = shown;
+  return { ...rest, state: "clocked_out", since: member.lastEventAt + CLOUD_QUIET_MS };
+}
+
 function displayFor(agent: RosterAgent, sessions: readonly SessionState[]): AgentDisplayState {
   const [winner] = [...sessions].sort(comparePriority);
   if (!winner) return { agentId: agent.id, state: agent.scheduled ? "clocked_out" : "idle" };
@@ -61,7 +70,8 @@ function displayFor(agent: RosterAgent, sessions: readonly SessionState[]): Agen
 
 /**
  * Replays events in arrival order, applies quiet periods at `clock.now()`, and returns one
- * displayed state per roster agent, in roster order. Same events + same clock = same result.
+ * displayed state per roster agent, in roster order, followed by the Cloud crew in the order they arrived.
+ * Same events + same clock = same result.
  */
 export function deriveAgentStates(
   events: Iterable<AgentEvent>,
@@ -86,5 +96,6 @@ export function agentStatesFrom(engine: EngineState, clock: Clock, roster: Roste
     sessionsByAgent.set(session.agentId, list);
   }
 
-  return roster.agents().map((agent) => displayFor(agent, sessionsByAgent.get(agent.id) ?? []));
+  const team = roster.agents().map((agent) => displayFor(agent, sessionsByAgent.get(agent.id) ?? []));
+  return [...team, ...cloudCrewFrom(sessionsByAgent, nowMs).map(cloudDisplay)];
 }
