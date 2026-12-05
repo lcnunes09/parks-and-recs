@@ -27,6 +27,25 @@ describe("SummaryLine", () => {
   });
 });
 
+describe("SummaryLine release", () => {
+  it('reads "Parks & Recs | v0.7.0", with the bar as quiet decoration', () => {
+    const { container } = render(
+      <SummaryLine rows={[]} now={NOW} version="v0.7.0" timeZone="America/Denver" />,
+    );
+
+    const title = container.querySelector("strong");
+    expect(title?.textContent).toBe("Parks & Recs | v0.7.0");
+    expect(screen.getByText("v0.7.0").className).toBe("version");
+    expect(container.querySelector(".sep")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("shows only the office name until the office says which release it is", () => {
+    const { container } = render(<SummaryLine rows={[]} now={NOW} timeZone="America/Denver" />);
+
+    expect(container.querySelector("strong")?.textContent).toBe("Parks & Recs");
+  });
+});
+
 describe("TeamList", () => {
   const rows = [
     row("builder", "Builder", { state: "calling_tool", tool: "Bash", since: NOW - 3 * MIN }),

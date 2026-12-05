@@ -65,6 +65,7 @@ export interface AppProps {
  */
 export function App({ store, clock = Date.now, has3D = true, Room, narrow = false, life }: AppProps) {
   const status = useStore(store, (s) => s.status);
+  const version = useStore(store, (s) => s.version);
   const team = useStore(store, (s) => s.team);
   const agents = useStore(store, (s) => s.agents);
   const select = useStore(store, (s) => s.select);
@@ -122,7 +123,7 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
         )
       )}
       <section className="card side" aria-label="Office panels">
-        <SummaryLine rows={rows} now={now} />
+        <SummaryLine rows={rows} now={now} version={version} />
         <NeedsYouTray rows={rows} now={now} onShow={select} />
         <ForYouTray rows={rows} now={now} seen={seen} onShow={select} onSeen={markSeen} />
         <section className="team-section">

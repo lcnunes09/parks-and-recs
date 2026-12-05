@@ -32,6 +32,7 @@ async function setup() {
       new Map(),
     ).team,
     liveAuthTimeoutMs: 50,
+    version: "v0.7.0",
   });
   apps.push(app);
   await app.listen({ host: "127.0.0.1", port });
@@ -85,7 +86,7 @@ const post = (app: OfficeApp, port: number, body: object) =>
 const harness = { runsOn: "computer", tools: "all", signOff: [] };
 
 describe("GET /live", () => {
-  it("sends the whole picture, with the team in roster order and each agent's desk and harness, as soon as a window proves it has the key", async () => {
+  it("sends the whole picture, with the release, the team in roster order and each agent's desk and harness, as soon as a window proves it has the key", async () => {
     const { port } = await setup();
     const { socket, received } = await openWindow(port);
 
@@ -95,6 +96,7 @@ describe("GET /live", () => {
       expect(received).toEqual([
         {
           type: "snapshot",
+          version: "v0.7.0",
           agents: [
             { agentId: "builder", state: "idle" },
             { agentId: "reviewer", state: "idle" },

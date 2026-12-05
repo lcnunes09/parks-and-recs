@@ -33,6 +33,8 @@ export interface OfficeAppDeps {
   readonly team: readonly SeatedMember[];
   /** How long a new window has to send the key. Tests shorten it. */
   readonly liveAuthTimeoutMs?: number;
+  /** Which release this office is (see `officeVersion`). Left out, it is "dev". */
+  readonly version?: string;
   /** The built office page (`apps/web/dist`). Left out, the office serves no page. */
   readonly webRoot?: string;
 }
@@ -117,6 +119,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         team: deps.team,
         bus: deps.bus,
         authTimeoutMs: deps.liveAuthTimeoutMs ?? LIVE_AUTH_TIMEOUT_MS,
+        version: deps.version ?? "dev",
       });
     });
     done();

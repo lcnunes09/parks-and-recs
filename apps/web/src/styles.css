@@ -1185,3 +1185,18 @@ code {
 .job {
   white-space: nowrap;
 }
+
+/* Which release you are looking at (show-version): "Parks & Recs | v0.7.0", the version in the same small grey
+   print as an agent's job, so the office name still leads. */
+.summary .version,
+.summary .sep {
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.summary .sep {
+  margin-left: 4px;
+}

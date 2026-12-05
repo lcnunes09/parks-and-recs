@@ -7,6 +7,7 @@ import type { OfficeMessage } from "./bus/office-messages.ts";
 import { ensureToken, type OfficeConfig } from "./config.ts";
 import { SqliteEventLog } from "./event-log/sqlite-event-log.ts";
 import { buildOfficeApp, type RequestLogLine } from "./http/office-app.ts";
+import { officeVersion } from "./office-version.ts";
 import { OfficeProjection } from "./projection/office-projection.ts";
 import { recordActivity } from "./record-activity.ts";
 import { fetchFromRelay, RelayCollector, relaySettings, startCollecting } from "./relay/relay-collector.ts";
@@ -15,6 +16,9 @@ import { startTicker } from "./ticker.ts";
 
 /** The built office page, inside the same installed version as this server (`apps/web/dist`). */
 export const WEB_ROOT = fileURLToPath(new URL("../../web/dist", import.meta.url));
+
+/** The folder of the installed version this server belongs to, such as `versions/v0.7.0/`. */
+export const OFFICE_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 /** Never "0.0.0.0": the office must not be reachable from the network. */
 export const LOOPBACK = "127.0.0.1";
@@ -77,6 +81,7 @@ export async function startOffice({
     writeLog,
     team,
     webRoot: WEB_ROOT,
+    version: officeVersion(OFFICE_ROOT),
   });
   await app.listen({ host: LOOPBACK, port: config.port });
 

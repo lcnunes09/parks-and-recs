@@ -12,6 +12,8 @@ export type ConnectionEvent =
   | { readonly type: "status"; readonly status: ConnectionStatus }
   | {
       readonly type: "snapshot";
+      /** Which release the office is, such as "v0.7.0", or "dev". Left out by an older office. */
+      readonly version?: string;
       readonly agents: readonly AgentView[];
       readonly team: readonly SeatedMember[];
     }
@@ -42,6 +44,9 @@ export interface OfficeConnectionDeps {
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
+/** Only a release tag or "dev" is shown, so the title can never carry anything else. */
+const isVersion = (value: unknown): value is string =>
+  typeof value === "string" && /^(v\d{1,4}\.\d{1,4}\.\d{1,4}|dev)$/.test(value);
 const isAgent = (value: unknown): value is AgentView =>
   isObject(value) && typeof value.agentId === "string" && typeof value.state === "string";
 
@@ -60,6 +65,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
   if (message.type === "snapshot" && Array.isArray(message.agents) && Array.isArray(message.team)) {
     return {
       type: "snapshot",
+      ...(isVersion(message.version) ? { version: message.version } : {}),
       agents: message.agents.filter(isAgent),
       team: (message.team as unknown[]).filter(
         (m): m is SeatedMember => isObject(m) && typeof m.agentId === "string" && typeof m.seat === "number",

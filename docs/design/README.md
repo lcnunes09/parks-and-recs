@@ -12,6 +12,8 @@ so a difference is always a decision and never an accident.
   Claude Code), the **Cloud crew** patio in front of the office with the "In the cloud" chip, where each
   agent runs (a small sign on the name tag), desk lights, a padlock at a gate, a dotted hand-off line, **How
   it runs** on the card and the **Control tower** tab ("Tower" on a phone).
+  Later the same day (show-version): the side panel's title reads "Parks & Recs | v0.7.0", the release
+  in the same small grey print as an agent's job.
 - Version 5, 2026-12-04: the compact left column with slim scrollbars, always in the lakeside park.
 - Reference screenshots (sample data), in [`prototype-v6/`](prototype-v6/):
 
