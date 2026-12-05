@@ -11,6 +11,7 @@ export const EVENT_TYPES = [
   "approval_requested",
   "subagent_started",
   "subagent_finished",
+  "reply_ready",
   "session_finished",
   "scheduled_run_started",
   "scheduled_run_finished",
@@ -41,3 +42,11 @@ export type PermissionMode = (typeof PERMISSION_MODES)[number];
 
 /** The notes that are hand-offs, the only ones that may name a helper. */
 export const HANDOFF_TYPES: ReadonlySet<EventType> = new Set(["subagent_started", "subagent_finished"]);
+
+/**
+ * Where a session runs, as the reporter can tell from Claude Code's environment (see the hooks package's
+ * `runs-in.ts`). Unknown places are left out, never guessed.
+ */
+export const RUNS_IN = ["terminal", "desktop", "editor", "cloud", "remote-control"] as const;
+
+export type RunsIn = (typeof RUNS_IN)[number];

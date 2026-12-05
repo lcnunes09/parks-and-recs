@@ -13,7 +13,8 @@ export const HOOK_TO_EVENT = {
   PermissionRequest: "approval_requested",
   SubagentStart: "subagent_started",
   SubagentStop: "subagent_finished",
-  Stop: "session_finished",
+  // The end of a turn: an answer is waiting for you, and the session goes on (For you).
+  Stop: "reply_ready",
   SessionEnd: "session_finished",
 } as const satisfies Record<string, EventType>;
 

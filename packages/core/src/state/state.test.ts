@@ -80,6 +80,7 @@ describe("event-driven transitions", () => {
     ["approval_requested", "blocked"],
     ["subagent_started", "handoff"],
     ["subagent_finished", "thinking"],
+    ["reply_ready", "replied"],
     ["session_finished", "done"],
     ["scheduled_run_started", "thinking"],
     ["scheduled_run_finished", "clocked_out"],
@@ -167,6 +168,17 @@ describe("quiet periods", () => {
     expect(stateOf("builder", events, T0 + 60 * SECOND).state).toBe("idle");
   });
 
+  it("A reply is not the end: replied waits for you for 8 hours, then goes idle", () => {
+    const events = [event("reply_ready")];
+    expect(stateOf("builder", events, T0 + 8 * 60 * MINUTE - 1).state).toBe("replied");
+    expect(stateOf("builder", events, T0 + 8 * 60 * MINUTE).state).toBe("idle");
+  });
+
+  it("You answer it: your next prompt moves a replied agent back to thinking", () => {
+    const events = [event("reply_ready"), event("prompt_received", { at: T0 + MINUTE })];
+    expect(stateOf("builder", events, T0 + MINUTE).state).toBe("thinking");
+  });
+
   it("blocked never changes because of time alone", () => {
     expect(stateOf("builder", [event("approval_requested")], T0 + 2 * 60 * MINUTE).state).toBe("blocked");
   });
@@ -188,11 +200,12 @@ describe("one displayed state per agent", () => {
     });
   });
 
-  it("follows the priority order blocked > calling_tool > thinking > handoff > done > idle > clocked_out", () => {
+  it("follows the priority order blocked > calling_tool > thinking > handoff > replied > done > idle > clocked_out", () => {
     const order: [EventType, WorkState][] = [
       ["scheduled_run_finished", "clocked_out"],
       ["session_started", "idle"],
       ["session_finished", "done"],
+      ["reply_ready", "replied"],
       ["subagent_started", "handoff"],
       ["prompt_received", "thinking"],
       ["tool_started", "calling_tool"],

@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { EVENT_SOURCES, EVENT_TYPES, PERMISSION_MODES, type PermissionMode } from "./event-types.ts";
+import {
+  EVENT_SOURCES,
+  EVENT_TYPES,
+  PERMISSION_MODES,
+  RUNS_IN,
+  type PermissionMode,
+  type RunsIn,
+} from "./event-types.ts";
 import { looksLikeSecret } from "./secret-detector.ts";
 
 /**
@@ -20,6 +27,10 @@ export const RULES = {
 
 const MAX_ID_LENGTH = 128;
 const MAX_LABEL_LENGTH = 80;
+/** The topic is the first words of your prompt, so it is kept shorter than a label. */
+const MAX_TOPIC_LENGTH = 60;
+/** A model id such as "claude-opus-5" or "claude-fable-5-2". */
+const MODEL_PATTERN = /^[a-z0-9][a-z0-9.-]{0,63}$/;
 const ID_PATTERN = /^[A-Za-z0-9._:-]+$/;
 // Control characters (including line breaks) are not allowed in a one-line label.
 // eslint-disable-next-line no-control-regex
@@ -31,11 +42,15 @@ const id = z
   .max(MAX_ID_LENGTH, { error: RULES.id })
   .regex(ID_PATTERN, { error: RULES.id });
 
-const label = z
-  .string({ error: RULES.labelPlainText })
-  .max(MAX_LABEL_LENGTH, { error: RULES.labelLength })
-  .refine((text) => !CONTROL_CHARACTERS.test(text), { error: RULES.labelPlainText })
-  .refine((text) => !looksLikeSecret(text), { error: RULES.labelSecret });
+/** One line of plain text, at most `max` characters, that does not look like a secret. */
+const plainLine = (max: number) =>
+  z
+    .string({ error: RULES.labelPlainText })
+    .max(max, { error: RULES.labelLength })
+    .refine((text) => !CONTROL_CHARACTERS.test(text), { error: RULES.labelPlainText })
+    .refine((text) => !looksLikeSecret(text), { error: RULES.labelSecret });
+
+const label = plainLine(MAX_LABEL_LENGTH);
 
 /**
  * The allow-list of fields. `z.object` strips any key not named here, so new or
@@ -55,17 +70,31 @@ export const agentEventSchema = z.object(
     // Soft facts: a bad value is dropped (caught as undefined) instead of rejecting the whole note.
     permissionMode: z.enum(PERMISSION_MODES).optional().catch(undefined),
     helper: id.optional().catch(undefined),
+    model: z.string().regex(MODEL_PATTERN).optional().catch(undefined),
+    runsIn: z.enum(RUNS_IN).optional().catch(undefined),
+    sessionName: label.optional().catch(undefined),
+    topic: plainLine(MAX_TOPIC_LENGTH).optional().catch(undefined),
   },
   { error: RULES.object },
 );
 
 type ParsedEvent = z.infer<typeof agentEventSchema>;
 
+/** The facts that are dropped, not refused, when they are not in the expected shape. */
+export const SOFT_FACTS = ["permissionMode", "helper", "model", "runsIn", "sessionName", "topic"] as const;
+
 /**
- * A validated note. The two soft facts are left out when they were dropped (never present as `undefined`),
- * which `parseAgentEvent` makes true.
+ * A validated note. Soft facts are left out when they were dropped (never present as `undefined`), which
+ * `parseAgentEvent` makes true.
  */
-export type AgentEvent = Omit<ParsedEvent, "permissionMode" | "helper"> & {
+export type AgentEvent = Omit<ParsedEvent, (typeof SOFT_FACTS)[number]> & {
   readonly permissionMode?: PermissionMode;
   readonly helper?: string;
+  /** The model the session started on, such as "claude-opus-5". */
+  readonly model?: string;
+  readonly runsIn?: RunsIn;
+  /** The name you gave the session, if any. */
+  readonly sessionName?: string;
+  /** The first words of your prompt; only when you switched the topic setting on. */
+  readonly topic?: string;
 };

@@ -9,6 +9,7 @@ export const WORK_STATE_PRIORITY = [
   "calling_tool",
   "thinking",
   "handoff",
+  "replied",
   "done",
   "idle",
   "clocked_out",
@@ -29,6 +30,8 @@ export const TRANSITIONS: Readonly<Record<EventType, WorkState>> = {
   approval_requested: "blocked",
   subagent_started: "handoff",
   subagent_finished: "thinking",
+  // A turn ended with an answer for you; the session goes on (For you). Not "done": that is the session ending.
+  reply_ready: "replied",
   session_finished: "done",
   scheduled_run_started: "thinking",
   scheduled_run_finished: "clocked_out",
@@ -36,6 +39,7 @@ export const TRANSITIONS: Readonly<Record<EventType, WorkState>> = {
 
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
 
 /**
  * How long a state may stay quiet before it falls back to idle. States not listed
@@ -46,4 +50,6 @@ export const QUIET_PERIODS_MS: Readonly<Partial<Record<WorkState, number>>> = {
   handoff: 5 * MINUTE,
   calling_tool: 30 * MINUTE,
   done: 60 * SECOND,
+  // A reply waits for you through a working day; after that it is old news.
+  replied: 8 * HOUR,
 };

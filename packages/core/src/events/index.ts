@@ -2,6 +2,7 @@ export {
   EVENT_SOURCES,
   EVENT_TYPES,
   HANDOFF_TYPES,
+  RUNS_IN,
   PERMISSION_MODES,
   type EventSource,
   type EventType,
