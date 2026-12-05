@@ -84,7 +84,8 @@ startLifeClock({
   },
   now: Date.now,
   tick: (seconds) => {
-    tickLife(store.getState(), life, seconds);
+    // With the fun budget on, a new café chat asks the office for model-written lines (written lines otherwise).
+    tickLife(store.getState(), life, seconds, (ask) => connection.banter(ask));
   },
 });
 

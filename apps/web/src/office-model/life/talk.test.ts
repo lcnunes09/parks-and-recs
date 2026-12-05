@@ -5,7 +5,7 @@ import { MOODS, type Mood } from "./mood.ts";
 import { FULL } from "./needs.ts";
 import { SPOTS, type SpotId } from "./spots.ts";
 import type { AgentLife, Plan, World } from "./step.ts";
-import { LINE_SECONDS, NO_CHATS, speaking, talk, type Chats, type SaidAt } from "./talk.ts";
+import { LINE_SECONDS, NO_CHATS, speaking, talk, withLines, type Chats, type SaidAt } from "./talk.ts";
 
 const AFTERNOON = 15 * 60;
 const noMoods: ReadonlyMap<string, Mood> = new Map();
@@ -47,7 +47,7 @@ function untilTalking(w: World, seed = 1) {
   for (let i = 0; i < 120; i++) {
     const next = talk(w, chats, 1, random, AFTERNOON, noMoods);
     chats = next.chats;
-    if (next.said.length > 0) return { chats, first: next.said[0] };
+    if (next.said.length > 0) return { chats, first: next.said[0], started: next.started, random };
   }
   throw new Error("nobody spoke");
 }
@@ -126,6 +126,44 @@ describe("talk", () => {
       for (const line of run(w, 600, seed, NO_CHATS, 12 * 60 + 15, moods).said) texts.add(line.text);
     expect((MOOD_LINES.get("hungry") ?? []).some((text) => texts.has(text))).toBe(true);
     expect((DAY_LINES.get("lunch") ?? []).some((text) => texts.has(text))).toBe(true);
+  });
+});
+
+describe("model-written lines", () => {
+  const cafe = () => world(sitting("iris", "cafe", 0), sitting("kenji", "cafe", 1));
+
+  it("names each conversation as it starts, with its speakers, so the page can ask the office for lines", () => {
+    const { started } = untilTalking(cafe());
+    expect(started).toHaveLength(1);
+    expect(started.at(0)).toMatchObject({ spot: "cafe", part: "afternoon" });
+    expect([...(started.at(0)?.speakers ?? [])].sort()).toEqual(["iris", "kenji"]);
+  });
+
+  it("A good answer: after the opening line, the speakers say the model's lines in turn, marked fun", () => {
+    const w = cafe();
+    const { chats, random } = untilTalking(w);
+    const fun = [
+      { speaker: "kenji", text: "Best coffee in the park." },
+      { speaker: "iris", text: "You say that every morning." },
+    ];
+
+    let next = withLines(chats, "cafe", fun);
+    const said: SaidAt[] = [];
+    for (let i = 0; i < 12; i++) {
+      const step = talk(w, next, 1, random, AFTERNOON, noMoods);
+      next = step.chats;
+      said.push(...step.said);
+    }
+    expect(said).toEqual([
+      { speaker: "kenji", text: "Best coffee in the park.", fun: true, spot: "cafe" },
+      { speaker: "iris", text: "You say that every morning.", fun: true, spot: "cafe" },
+    ]);
+  });
+
+  it("ignores lines for a spot with no conversation, or from someone not in it", () => {
+    const { chats } = untilTalking(cafe());
+    expect(withLines(chats, "sofa", [{ speaker: "iris", text: "Hi." }])).toBe(chats);
+    expect(withLines(chats, "cafe", [{ speaker: "leo", text: "Hi." }])).toBe(chats);
   });
 });
 

@@ -8,12 +8,16 @@ import {
   type Budget,
   type OfficeLine,
   type Question,
+  type Said,
 } from "../office-model/index.ts";
+import type { BanterAsk } from "../store/life-store.ts";
 
 /** WebSocket close code the office uses when the key is wrong (see the server's live window). */
 export const KEY_REFUSED = 1008;
 const FIRST_RETRY_MS = 500;
 const MAX_RETRY_MS = 10_000;
+/** The office gives the model 10 s; the page waits a little longer, then the written lines carry on. */
+export const BANTER_WAIT_MS = 12_000;
 
 export type ConnectionStatus = "connecting" | "live" | "offline" | "no-key";
 
@@ -35,7 +39,9 @@ export type ConnectionEvent =
   | { readonly type: "agent"; readonly agent: AgentView }
   | { readonly type: "questions"; readonly questions: readonly Question[] }
   | { readonly type: "budget"; readonly budget: Budget }
-  | { readonly type: "say"; readonly line: OfficeLine };
+  | { readonly type: "say"; readonly line: OfficeLine }
+  /** The office's answer to a request for model-written lines; no `lines` means "keep the written ones". */
+  | { readonly type: "banter"; readonly id: string; readonly lines?: readonly Said[] };
 
 /** The few things this class needs from a WebSocket, so tests can use a fake (Interface Segregation). */
 export interface SocketHandlers {
@@ -65,6 +71,8 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 /** Only a release tag or "dev" is shown, so the title can never carry anything else. */
 const isVersion = (value: unknown): value is string =>
   typeof value === "string" && /^(v\d{1,4}\.\d{1,4}\.\d{1,4}|dev)$/.test(value);
+const isSaid = (value: unknown): value is Said =>
+  isObject(value) && typeof value.speaker === "string" && typeof value.text === "string";
 const isAgent = (value: unknown): value is AgentView =>
   isObject(value) && typeof value.agentId === "string" && typeof value.state === "string";
 
@@ -97,6 +105,14 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
   }
   if (message.type === "budget" && isBudget(message.budget))
     return { type: "budget", budget: message.budget };
+  if (message.type === "banter" && typeof message.id === "string") {
+    const lines = Array.isArray(message.lines)
+      ? message.lines.filter(isSaid).map(({ speaker, text }) => ({ speaker, text }))
+      : [];
+    return lines.length === 0
+      ? { type: "banter", id: message.id }
+      : { type: "banter", id: message.id, lines };
+  }
   if (message.type === "say") {
     const line = { from: message.from, text: message.text, kind: message.kind };
     return isOfficeLine(line) ? { type: "say", line } : undefined;
@@ -119,6 +135,9 @@ export class OfficeConnection {
   private failures = 0;
   private stopped = false;
   private live = false;
+  private asked = 0;
+  /** Requests for lines still waiting for the office, by id. */
+  private readonly waiting = new Map<string, (lines: readonly Said[] | undefined) => void>();
 
   constructor(deps: OfficeConnectionDeps) {
     this.deps = deps;
@@ -151,6 +170,11 @@ export class OfficeConnection {
       onMessage: (text) => {
         const event = parseMessage(text);
         if (event === undefined) return;
+        if (event.type === "banter") {
+          // An answer for this window's own request, not news for the store.
+          this.waiting.get(event.id)?.(event.lines);
+          return;
+        }
         if (event.type === "snapshot") {
           this.failures = 0;
           this.live = true;
@@ -161,6 +185,8 @@ export class OfficeConnection {
       onClose: (code) => {
         this.socket = undefined;
         this.live = false;
+        // Nobody will answer the requests still waiting, so their conversations keep the written lines.
+        for (const finish of [...this.waiting.values()]) finish(undefined);
         if (this.stopped) return;
         if (code === KEY_REFUSED) {
           this.deps.keys.forget();
@@ -185,6 +211,29 @@ export class OfficeConnection {
     if (!this.live || this.socket === undefined) return false;
     this.socket.send(JSON.stringify({ type: "answer", id, behavior }));
     return true;
+  }
+
+  /**
+   * Asks the office for model-written lines for a conversation that just started. Resolves with the lines, or with
+   * undefined (keep the written ones) when the window is not live, the office says no, or no answer comes in time.
+   */
+  banter(ask: BanterAsk): Promise<readonly Said[] | undefined> {
+    const socket = this.socket;
+    if (!this.live || socket === undefined) return Promise.resolve(undefined);
+    this.asked += 1;
+    const id = `b${String(this.asked)}`;
+    return new Promise((resolve) => {
+      const finish = (lines: readonly Said[] | undefined) => {
+        if (!this.waiting.delete(id)) return;
+        cancel();
+        resolve(lines);
+      };
+      this.waiting.set(id, finish);
+      const cancel = this.deps.schedule(() => {
+        finish(undefined);
+      }, BANTER_WAIT_MS);
+      socket.send(JSON.stringify({ type: "banter", id, ...ask }));
+    });
   }
 
   /** 0.5 s, 1 s, 2 s … up to 10 s, each shortened by up to half at random so many windows do not retry together. */

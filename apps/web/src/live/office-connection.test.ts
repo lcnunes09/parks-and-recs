@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  BANTER_WAIT_MS,
   KEY_REFUSED,
   OfficeConnection,
   parseMessage,
@@ -175,6 +176,85 @@ describe("OfficeConnection", () => {
   });
 });
 
+describe("asking the office for café lines", () => {
+  const ASK = {
+    spot: "café",
+    speakers: ["builder", "reviewer"],
+    moods: ["happy", "tired"],
+    part: "evening",
+  } as const;
+  function liveHarness() {
+    const h = harness();
+    h.connection.start();
+    h.last().handlers.onOpen();
+    h.last().handlers.onMessage(SNAPSHOT);
+    return h;
+  }
+  const sentAsk = (h: ReturnType<typeof harness>) =>
+    JSON.parse(h.last().sent.at(-1) ?? "{}") as { id: string };
+
+  it("A good answer: sends the conversation's facts and resolves with the office's lines, not passing them to the store", async () => {
+    const h = liveHarness();
+    const answer = h.connection.banter(ASK);
+    const { id } = sentAsk(h);
+    const before = h.events.length;
+    h.last().handlers.onMessage(
+      JSON.stringify({
+        type: "banter",
+        id,
+        lines: [{ speaker: "reviewer", text: "Best coffee in the park." }],
+      }),
+    );
+
+    expect(sentAsk(h)).toEqual({ type: "banter", id, ...ASK });
+    expect(await answer).toEqual([{ speaker: "reviewer", text: "Best coffee in the park." }]);
+    expect(h.events.length).toBe(before);
+    expect(h.timers.at(-1)?.cancelled).toBe(true);
+  });
+
+  it("The office says no: resolves with nothing, so the written lines carry on", async () => {
+    const h = liveHarness();
+    const answer = h.connection.banter(ASK);
+    h.last().handlers.onMessage(JSON.stringify({ type: "banter", id: sentAsk(h).id, none: true }));
+    expect(await answer).toBeUndefined();
+  });
+
+  it("No answer in time: gives up after twelve seconds", async () => {
+    const h = liveHarness();
+    const answer = h.connection.banter(ASK);
+    const timer = h.timers.at(-1);
+    expect(timer?.ms).toBe(BANTER_WAIT_MS);
+    timer?.run();
+    expect(await answer).toBeUndefined();
+  });
+
+  it("The office goes away: every waiting request gives up", async () => {
+    const h = liveHarness();
+    const answers = [h.connection.banter(ASK), h.connection.banter(ASK)];
+    h.last().handlers.onClose(1006);
+    expect(await Promise.all(answers)).toEqual([undefined, undefined]);
+  });
+
+  it("Not live: sends nothing and resolves with nothing at once", async () => {
+    const h = harness();
+    h.connection.start();
+    h.last().handlers.onOpen();
+    expect(await h.connection.banter(ASK)).toBeUndefined();
+    expect(h.last().sent).toEqual([KEY]);
+  });
+
+  it("gives each request its own id and ignores an answer nobody is waiting for", async () => {
+    const h = liveHarness();
+    const first = h.connection.banter(ASK);
+    const firstId = sentAsk(h).id;
+    void h.connection.banter(ASK);
+    expect(sentAsk(h).id).not.toBe(firstId);
+    h.last().handlers.onMessage(JSON.stringify({ type: "banter", id: "nobody", lines: [] }));
+    h.last().handlers.onMessage(JSON.stringify({ type: "banter", id: firstId }));
+    expect(await first).toBeUndefined();
+  });
+});
+
 describe("parseMessage", () => {
   it("keeps this computer's name when the office shares, and drops a name that is not one", () => {
     const snapshot = (device: unknown) => JSON.stringify({ type: "snapshot", device, agents: [], team: [] });
@@ -238,6 +318,23 @@ describe("parseMessage", () => {
     expect(
       parseMessage(JSON.stringify({ type: "say", from: "builder", text: "Hi", kind: "work" })),
     ).toBeUndefined();
+  });
+
+  it("keeps only lines with a speaker and text from a banter answer", () => {
+    expect(
+      parseMessage(
+        JSON.stringify({
+          type: "banter",
+          id: "b1",
+          lines: [{ speaker: "builder", text: "Hi", extra: 1 }, { speaker: 3 }, "nope"],
+        }),
+      ),
+    ).toEqual({ type: "banter", id: "b1", lines: [{ speaker: "builder", text: "Hi" }] });
+    expect(parseMessage(JSON.stringify({ type: "banter", id: "b1", lines: [{}] }))).toEqual({
+      type: "banter",
+      id: "b1",
+    });
+    expect(parseMessage(JSON.stringify({ type: "banter", id: 1 }))).toBeUndefined();
   });
 
   it("ignores unknown types, non-objects and broken changes", () => {

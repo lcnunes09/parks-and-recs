@@ -88,6 +88,47 @@ What to know before switching it on:
 To switch it off, remove the line (or set it to anything else), run `npm run office:connect-claude` again, and
 restart the office.
 
+### The fun budget: model-written chat (off by default)
+
+Office life costs nothing: who goes for coffee, who naps and what they say at the café all come from code and
+a set of written lines. If you want a little more, you can give the office its own small budget for a Claude
+model (Haiku, the smallest and cheapest). With it, café chats get fresh lines, each agent writes one short
+thought in the evening, and Monday's Agent of the Week says thank you. Lines written this way are marked
+**fun tokens** in the chat.
+
+This uses a separate API key, not your Claude subscription, so it gets its own bill and its own limit:
+
+1. In the [Claude Console](https://platform.claude.com), create a workspace called `Parks & Recs fun` (see
+   [Workspaces](https://platform.claude.com/docs/en/manage-claude/workspaces) if the menus have moved).
+2. In that workspace, set a **monthly spend limit** you are happy with (a few dollars is plenty). The limit is
+   the real safety net: even if something went wrong, Anthropic stops the key at that amount.
+3. Still in that workspace, create an **API key**. Copy it straight into the file in the next step; do not
+   paste it in chat, email or a ticket.
+4. Add it to `~/.parks-and-recs/office.env` on the computer that runs the office:
+
+   ```text
+   ANTHROPIC_API_KEY=sk-ant-…
+   ```
+
+5. Restart the office (or run `parks-update`). Its log says "The fun budget is on."
+
+The office keeps its own count as well, so it stops long before the Console limit would matter:
+
+- **Fun wallet:** up to 10k tokens per agent per day, for café chat.
+- **Growth pool:** 5k tokens a day shared by the team, for evening thoughts and the Monday thank-you.
+- **Agent of the Week:** whoever finished the most work last week gets a ★ and a one-time 2k bonus, which it
+  can spend on more café chat once its own wallet runs out.
+
+When a wallet or the pool runs out, the office simply goes back to the written lines until the next day (days
+follow your computer's clock). The new **Tokens** tab shows each wallet, the pool and the star, and each
+agent's card shows its wallet and "Today's thought".
+
+What the model sees: only office facts, such as names, roles, moods, the spot ("café"), the time of day and how
+many tasks someone finished. Never your code, files, commands, prompts or approvals. The key stays in
+`office.env` on your computer; the office page never receives it.
+
+To switch it off, remove the line and restart the office. Without a key the office never calls a model.
+
 ## Open the office
 
 ```bash
