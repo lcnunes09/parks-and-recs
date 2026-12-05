@@ -58,6 +58,32 @@ test("A reply waits for you under For you, and leaves when you write to that ses
   await expect(forYou).toHaveCount(0);
 });
 
+test("A thread on your phone: a Cloud crew member shows it thinking, then using tools, then Replied", async ({
+  page,
+}) => {
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+  const cloud = { runsIn: "cloud", sessionName: "Plan the launch" };
+  const member = page
+    .getByRole("navigation", { name: "Team" })
+    .getByRole("button", { name: /Plan the launch/ });
+
+  await office.post("prompt_received", "cloud:a1b2c3d4", cloud);
+  await expect(member).toContainText("Thinking");
+
+  await office.post("tool_started", "cloud:a1b2c3d4", { ...cloud, tool: "Bash" });
+  await expect(member).toContainText("Running a command");
+
+  await office.post("tool_finished", "cloud:a1b2c3d4", { ...cloud, tool: "Bash" });
+  await office.post("reply_ready", "cloud:a1b2c3d4", cloud);
+  await expect(member).toContainText("Replied");
+
+  await member.click();
+  const card = page.getByRole("dialog", { name: "Plan the launch" });
+  await expect(card).toContainText("Cloud crew");
+  await expect(card).toContainText("In the cloud");
+});
+
 test("a browser that never had the key sees no activity and is told how to get the link", async ({
   page,
 }) => {

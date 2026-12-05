@@ -87,6 +87,10 @@ The page loads nothing from the internet and talks only to the office on your co
   "Through Remote Control"), how long the session has been going and the model it started on ("Started on
   Opus 5"). Any Claude Code session that is not one of the named agents shows as the **Generalist**, so this
   is how you tell an unexpected "Thinking" apart. "Not reported" means Claude Code did not say.
+- **The Cloud crew.** Once the Cloud crew relay is set up (guide coming), each Claude session working in the
+  cloud, such as a thread you started from your phone, sits at a desk on the patio in front of the office,
+  named after its session. It leaves its desk after 30 quiet minutes. One of your named agents working in
+  the cloud stays at its own desk with an "In the cloud" chip on its name tag.
 - **What it is thinking about (off by default).** To see the first words of your prompt on the card, add
   the line `OFFICE_SHARE_TOPIC=1` to `~/.parks-and-recs/office.env`. Only the first 60 characters are sent,
   anything that looks like a key or password is dropped, and the topic is never saved in the office's
