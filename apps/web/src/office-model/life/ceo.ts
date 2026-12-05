@@ -29,7 +29,7 @@ export const CEO_HOME: Point = { x: 9.2, z: 7.2 };
 export const CEO_VISITS = {
   desk: CEO_HOME,
   cafe: { x: 0, z: -8.4 },
-  sofa: { x: -10, z: 0.3 },
+  sofa: { x: -13.4, z: 0.8 }, // beside the arm, by the coffee table: clear of the seats and the planter
   games: { x: 9.5, z: -4.8 },
   park: { x: -19, z: 2.6 },
   lunch: { x: -19.3, z: 6.5 }, // the west end of the picnic table
