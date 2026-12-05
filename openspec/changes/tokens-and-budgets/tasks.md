@@ -14,13 +14,17 @@
 - [x] 2.2 Add `@anthropic-ai/sdk` (after sign-off) and test then add `FunDesk` with a fake client: reserve, call, check lines, record (verify: "A good answer", "The call fails")
   - `@anthropic-ai/sdk` pinned to 1.12.0 (published 2026-11-20). The client has a 10 s limit and no retries, so
     "longer than 10 seconds" holds; the key is passed in, never read from the environment.
-- [ ] 2.3 Test then read the fun key from `.env` and turn the desk off without it (verify: "No key", "The page never holds the key")
+- [x] 2.3 Test then read the fun key from `.env` and turn the desk off without it (verify: "No key", "The page never holds the key")
+  - The key is `ANTHROPIC_API_KEY` in the office's own settings file, `~/.parks-and-recs/office.env` (kept between
+    releases, readable only by you), not a `.env` in the code folder, which each release replaces.
 
 ## 3. Live window
 
-- [ ] 3.1 Test then accept `banter` requests (roster ids only, one a minute) and answer `lines` or `none`
-- [ ] 3.2 Test then send evening reflections and the Monday speech as `say` from the ticker (verify: "A quiet agent")
-- [ ] 3.3 Add `budget` and `star` to the snapshot
+- [x] 3.1 Test then accept `banter` requests (roster ids only, one a minute) and answer `lines` or `none`
+- [x] 3.2 Test then send evening reflections and the Monday speech as `say` from the ticker (verify: "A quiet agent")
+  - A finished turn is a `reply_ready` note (there is no `turn_finished` note). Thoughts are kept in a small
+    `thoughts` table, so a restart neither forgets today's thought nor writes a second one.
+- [x] 3.3 Add `budget` and `star` to the snapshot
 
 ## 4. The page
 

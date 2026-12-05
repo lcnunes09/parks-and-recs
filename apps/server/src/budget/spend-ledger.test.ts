@@ -63,6 +63,20 @@ describe.each([
     ]);
   });
 
+  it("keeps each agent's latest thought, so a restart neither forgets it nor writes another that day", () => {
+    const ledger = make();
+    ledger.saveThought("builder", "2026-12-04", "A calm day.");
+    ledger.saveThought("builder", "2026-12-05", "Two projects, one good day.");
+    ledger.saveThought("reviewer", "2026-12-05", "Lots to read.");
+
+    expect(ledger.thoughts()).toEqual(
+      new Map([
+        ["builder", { day: "2026-12-05", text: "Two projects, one good day." }],
+        ["reviewer", { day: "2026-12-05", text: "Lots to read." }],
+      ]),
+    );
+  });
+
   it("remembers the Agent of the Week once picked, so a restart does not pick again", () => {
     const ledger = make();
     expect(ledger.starOf("2026-11-30")).toBeUndefined();

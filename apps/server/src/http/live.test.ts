@@ -120,6 +120,8 @@ describe("GET /live", () => {
               harness,
             },
           ],
+          // No fun key in this office, so the Tokens tab says the budget is off.
+          budget: { on: false },
         },
       ]);
     });

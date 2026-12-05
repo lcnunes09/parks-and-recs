@@ -7,6 +7,7 @@ import { loadConfig } from "./config.ts";
 import { answersSwitchedOn, startOffice, WEB_ROOT, type RunningOffice } from "./office.ts";
 import { SqliteSeatBook } from "./seats/sqlite-seat-book.ts";
 import { manualClock, testRoster } from "./test-support/events.ts";
+import type { Writer } from "./budget/fun-desk.ts";
 
 const running: RunningOffice[] = [];
 const tempDirs: string[] = [];
@@ -15,7 +16,7 @@ afterEach(async () => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-async function start(officeEnv?: string) {
+async function start(officeEnv?: string, funWriter?: Writer) {
   const home = mkdtempSync(join(tmpdir(), "office-home-"));
   tempDirs.push(home);
   const config = loadConfig({ OFFICE_HOME: home, OFFICE_PORT: String(await freePort()) }, "/unused");
@@ -28,6 +29,7 @@ async function start(officeEnv?: string) {
     writeLog: () => undefined,
     say: (message) => said.push(message),
     hostname: "ahsoka.local",
+    ...(funWriter !== undefined ? { funWriter } : {}),
   });
   running.push(office);
   return { office, config, said };
@@ -106,6 +108,45 @@ describe("startOffice", () => {
     const on = await start(`${TOKEN}OFFICE_ANSWERS=on\n`);
     expect((await ask(on.office.address.port)).status).toBe(201);
     expect(on.said).toContain("Answering approvals from the office is on.");
+  });
+});
+
+describe("the fun budget", () => {
+  const FUN_KEY = "sk-ant-api03-" + "k".repeat(40);
+  const neverCalled: Writer = { write: () => Promise.reject(new Error("no calls in this test")) };
+
+  async function snapshotText(port: number): Promise<string> {
+    const socket = new WebSocket(`ws://127.0.0.1:${String(port)}/live`);
+    const first = new Promise<string>((resolve) => {
+      socket.addEventListener("message", (event) => {
+        resolve(String(event.data));
+      });
+    });
+    await new Promise((resolve) => {
+      socket.addEventListener("open", resolve, { once: true });
+    });
+    socket.send("t".repeat(43));
+    const text = await first;
+    socket.close();
+    return text;
+  }
+
+  it("No key: the office says the budget is off and builds nothing that calls a model", async () => {
+    const { office, said } = await start(TOKEN);
+    const snapshot = JSON.parse(await snapshotText(office.address.port)) as { budget: unknown };
+
+    expect(snapshot.budget).toEqual({ on: false });
+    expect(said).not.toContain("The fun budget is on.");
+  });
+
+  it("The page never holds the key: with a key set, nothing the page receives contains it", async () => {
+    const { office, said } = await start(`${TOKEN}ANTHROPIC_API_KEY=${FUN_KEY}\n`, neverCalled);
+    const text = await snapshotText(office.address.port);
+
+    expect(said).toContain("The fun budget is on.");
+    expect((JSON.parse(text) as { budget: { on: boolean } }).budget.on).toBe(true);
+    expect(text).not.toContain(FUN_KEY);
+    expect(text).not.toContain("sk-ant");
   });
 });
 

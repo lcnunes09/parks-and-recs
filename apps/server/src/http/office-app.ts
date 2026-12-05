@@ -9,7 +9,7 @@ import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { AppendResult, EventLog } from "../event-log/event-log.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
 import type { Behavior, QuestionDesk } from "../questions/question-desk.ts";
-import { handleLiveWindow, type LiveSocket } from "./live-window.ts";
+import { handleLiveWindow, type LiveSocket, type LiveWindowDeps } from "./live-window.ts";
 import { bearerToken, tokenMatches } from "./token-check.ts";
 
 /** A real note is a few hundred bytes; anything over 4 KB is refused before it is read. */
@@ -42,6 +42,10 @@ export interface OfficeAppDeps {
   readonly webRoot?: string;
   /** Answering approvals from the office (`OFFICE_ANSWERS=on`). Left out, the office takes no questions. */
   readonly questions?: QuestionDesk;
+  /** Model-written banter (the fun budget is on). Left out, windows get written lines only. */
+  readonly fun?: LiveWindowDeps["fun"];
+  /** The Tokens tab's numbers, when the fun budget is on. */
+  readonly budget?: LiveWindowDeps["budget"];
   /** Notes each answer given from the office: who and which answer, never what was asked. */
   readonly writeAnswer?: (line: AnswerLogLine) => void;
   /** How long one wait for an answer is held open. Tests shorten it. */
@@ -155,6 +159,8 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         bus: deps.bus,
         authTimeoutMs: deps.liveAuthTimeoutMs ?? LIVE_AUTH_TIMEOUT_MS,
         version: deps.version ?? "dev",
+        ...(deps.fun !== undefined ? { fun: deps.fun } : {}),
+        ...(deps.budget !== undefined ? { budget: deps.budget } : {}),
         ...(questions !== undefined
           ? {
               questions,

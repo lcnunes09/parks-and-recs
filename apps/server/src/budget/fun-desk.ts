@@ -59,6 +59,8 @@ export interface FunDeskDeps {
   readonly now: () => number;
   /** This week's star and the Monday its bonus started, if there is one. */
   readonly star: () => { readonly agent: string; readonly since: string } | undefined;
+  /** Called after spending was recorded, so windows can show the new numbers. */
+  readonly onSpent?: () => void;
 }
 
 const BANTER_TOKENS = 120;
@@ -175,6 +177,7 @@ export class FunDesk {
       const at = new Date(this.#deps.now());
       const base = { at: at.toISOString(), day: localDay(at), activity };
       this.#deps.ledger.record(rows(usedTokens(answer.usage)).map((row) => ({ ...base, ...row })));
+      this.#deps.onSpent?.();
       return answer.complete ? answer.lines : undefined;
     } catch {
       // A failed call is not charged by the API, so nothing is recorded; the page keeps its written lines.

@@ -8,6 +8,9 @@ import { InProcessEventBus } from "./bus/in-process-event-bus.ts";
 import type { OfficeMessage } from "./bus/office-messages.ts";
 import { ensureInstallId, ensureToken, type OfficeConfig } from "./config.ts";
 import { SqliteEventLog } from "./event-log/sqlite-event-log.ts";
+import { funKeyFrom } from "./budget/anthropic-writer.ts";
+import type { Writer } from "./budget/fun-desk.ts";
+import { startFunOffice } from "./budget/fun-office.ts";
 import { buildOfficeApp, type AnswerLogLine, type RequestLogLine } from "./http/office-app.ts";
 import { officeVersion } from "./office-version.ts";
 import { OfficeProjection } from "./projection/office-projection.ts";
@@ -42,6 +45,8 @@ export interface OfficeDeps {
   readonly say?: (message: string) => void;
   /** This machine's name, the default computer name when sharing. Left out, the real one is used. */
   readonly hostname?: string;
+  /** Stands in for the model in tests. Left out, the real one is used once a fun key is set. */
+  readonly funWriter?: Writer;
 }
 
 export interface RunningOffice {
@@ -59,6 +64,7 @@ export async function startOffice({
   readDefinition,
   say = () => undefined,
   hostname = machineHostname(),
+  funWriter,
 }: OfficeDeps): Promise<RunningOffice> {
   const token = ensureToken(config.tokenPath);
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
@@ -72,8 +78,28 @@ export async function startOffice({
   const bus = new InProcessEventBus<OfficeMessage>();
   const projection = new OfficeProjection({ log, bus, clock, roster });
   projection.start();
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
+  const officeEnv = readFileSync(config.tokenPath, "utf8");
+
+  // The fun budget: only with a fun key in office.env. Without it the office never calls a model.
+  const funKey = funKeyFrom(officeEnv);
+  const fun =
+    funKey === undefined
+      ? undefined
+      : startFunOffice({
+          key: funKey,
+          dbPath: config.dbPath,
+          team,
+          log,
+          bus,
+          now: () => clock.now().getTime(),
+          ...(funWriter !== undefined ? { writer: funWriter } : {}),
+        });
+  if (fun !== undefined) say("The fun budget is on.");
+
   const stopTicker = startTicker(() => {
     projection.refresh();
+    void fun?.tick();
   });
 
   const record = recordActivity({ log, bus, clock });
@@ -87,8 +113,7 @@ export async function startOffice({
   });
 
   // Answering approvals from the office: only when office.env says OFFICE_ANSWERS=on (off by default).
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
-  const answersOn = answersSwitchedOn(readFileSync(config.tokenPath, "utf8"));
+  const answersOn = answersSwitchedOn(officeEnv);
   if (answersOn) say("Answering approvals from the office is on.");
   const questions = answersOn
     ? new QuestionDesk({ newId: () => randomBytes(16).toString("hex"), now: () => clock.now().getTime() })
@@ -108,6 +133,7 @@ export async function startOffice({
     ...(relay?.device !== undefined ? { device: relay.device } : {}),
     ...(questions !== undefined ? { questions } : {}),
     ...(writeAnswer !== undefined ? { writeAnswer } : {}),
+    ...(fun !== undefined ? { fun: fun.desk, budget: fun.report } : {}),
   });
   await app.listen({ host: LOOPBACK, port: config.port });
 
@@ -122,6 +148,7 @@ export async function startOffice({
       stopTicker();
       await app.close();
       projection.stop();
+      fun?.stop();
       log.close();
     },
   };

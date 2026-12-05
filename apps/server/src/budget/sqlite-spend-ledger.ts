@@ -1,6 +1,6 @@
 import type { Spent } from "@parks-and-recs/core";
 import Database from "better-sqlite3";
-import { spentFrom, type DayTotal, type SpendLedger, type SpendRow } from "./spend-ledger.ts";
+import { spentFrom, type DayTotal, type SpendLedger, type SpendRow, type Thought } from "./spend-ledger.ts";
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS token_spend (
@@ -15,6 +15,12 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS star_of_week (
     week  TEXT PRIMARY KEY,
     agent TEXT
+  );
+  CREATE TABLE IF NOT EXISTS thoughts (
+    agent TEXT NOT NULL,
+    day   TEXT NOT NULL,
+    text  TEXT NOT NULL,
+    PRIMARY KEY (agent, day)
   )`;
 
 /** The spend record and the star table, in the office's SQLite file (or ":memory:" for tests). */
@@ -70,6 +76,22 @@ export class SqliteSpendLedger implements SpendLedger {
 
   setStar(week: string, agent: string | null): void {
     this.#db.prepare("INSERT OR IGNORE INTO star_of_week (week, agent) VALUES (?, ?)").run(week, agent);
+  }
+
+  saveThought(agent: string, day: string, text: string): void {
+    this.#db
+      .prepare("INSERT OR REPLACE INTO thoughts (agent, day, text) VALUES (?, ?, ?)")
+      .run(agent, day, text);
+  }
+
+  thoughts(): Map<string, Thought> {
+    const rows = this.#db
+      .prepare(
+        `SELECT agent, day, text FROM thoughts t
+          WHERE day = (SELECT MAX(day) FROM thoughts WHERE agent = t.agent) ORDER BY agent`,
+      )
+      .all() as { agent: string; day: string; text: string }[];
+    return new Map(rows.map((row) => [row.agent, { day: row.day, text: row.text }]));
   }
 
   close(): void {

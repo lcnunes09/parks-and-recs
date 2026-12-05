@@ -1,4 +1,6 @@
-import type { SeatedMember } from "@parks-and-recs/core";
+import type { DayPart, SaidLine, SeatedMember } from "@parks-and-recs/core";
+import type { BanterRequest } from "../budget/fun-desk.ts";
+import { OFF, type BudgetReport } from "../budget/report.ts";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
@@ -36,21 +38,57 @@ export interface LiveWindowDeps {
   readonly questions?: QuestionDesk;
   /** Called after an answer was taken, for the office's log. */
   readonly onAnswer?: (line: { readonly answered: Behavior; readonly agentId: string }) => void;
+  /** Model-written banter, when the fun budget is on. Left out, every request is answered "none". */
+  readonly fun?: { banter(request: BanterRequest): Promise<readonly SaidLine[] | undefined> };
+  /** The Tokens tab's numbers. Left out, the fun budget is off. */
+  readonly budget?: () => BudgetReport;
 }
 
 /** The one message a window may send after the key: your answer to an open question. Anything else is ignored. */
 export function parseAnswer(text: string): { readonly id: string; readonly behavior: Behavior } | undefined {
-  let message: unknown;
-  try {
-    message = JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-  if (typeof message !== "object" || message === null) return undefined;
-  const { type, id, behavior } = message as Record<string, unknown>;
+  const message = parseJson(text);
+  if (message === undefined) return undefined;
+  const { type, id, behavior } = message;
   if (type !== "answer" || typeof id !== "string" || id.length > 64) return undefined;
   if (behavior !== "allow" && behavior !== "deny") return undefined;
   return { id, behavior };
+}
+
+function parseJson(text: string): Record<string, unknown> | undefined {
+  try {
+    const message: unknown = JSON.parse(text);
+    return typeof message === "object" && message !== null ? (message as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+const PARTS: readonly DayPart[] = ["morning", "lunch", "afternoon", "evening"];
+const REQUEST_ID = /^[A-Za-z0-9-]{1,64}$/;
+const SPOT = /^[\p{L} ]{1,24}$/u;
+const MOOD = /^[a-z]{1,16}$/;
+const isWords = (value: unknown, min: number, max: number): value is string[] =>
+  Array.isArray(value) &&
+  value.length >= min &&
+  value.length <= max &&
+  value.every((item) => typeof item === "string" && item.length <= 128);
+
+/**
+ * A window asking for model-written lines for a conversation it is starting. Only plain words reach the prompt:
+ * the spot's label, mood words and the time of day; speakers are checked against the roster by the caller.
+ */
+export function parseBanter(
+  text: string,
+): { readonly id: string; readonly request: BanterRequest } | undefined {
+  const message = parseJson(text);
+  if (message === undefined) return undefined;
+  const { type, id, spot, speakers, moods, part } = message;
+  if (type !== "banter" || typeof id !== "string" || !REQUEST_ID.test(id)) return undefined;
+  if (typeof spot !== "string" || !SPOT.test(spot)) return undefined;
+  if (!isWords(speakers, 2, 4) || !isWords(moods, speakers.length, speakers.length)) return undefined;
+  if (!moods.every((mood) => MOOD.test(mood))) return undefined;
+  if (!PARTS.includes(part as DayPart)) return undefined;
+  return { id, request: { speakers, moods, place: spot, part: part as DayPart } };
 }
 
 const asText = (data: unknown): string => (Buffer.isBuffer(data) ? data.toString("utf8") : "");
@@ -85,27 +123,54 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       agents: deps.projection.snapshot(),
       team: deps.team,
       ...(deps.questions !== undefined ? { questions: deps.questions.questions() } : {}),
+      budget: deps.budget?.() ?? OFF,
     });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
+      if (message.kind === "office_said") send({ type: "say", ...message.line });
+      if (message.kind === "budget_changed") send({ type: "budget", budget: deps.budget?.() ?? OFF });
     });
     socket.on("close", unsubscribe);
 
     const questions = deps.questions;
-    if (questions === undefined) return;
-    socket.on(
-      "close",
-      questions.subscribe((open) => {
-        send({ type: "questions", questions: open });
-      }),
-    );
-    socket.on("message", (data) => {
-      const answer = parseAnswer(asText(data));
-      if (answer === undefined) return;
-      const agentId = questions.questions().find((q) => q.id === answer.id)?.agentId;
-      if (agentId !== undefined && questions.answer(answer.id, answer.behavior)) {
-        deps.onAnswer?.({ answered: answer.behavior, agentId });
+    if (questions !== undefined) {
+      socket.on(
+        "close",
+        questions.subscribe((open) => {
+          send({ type: "questions", questions: open });
+        }),
+      );
+    }
+
+    // After the key, a window may send only these; anything else is ignored.
+    const roster = new Set(deps.team.map((member) => member.agentId));
+    let asking = false;
+    const banter = async (id: string, request: BanterRequest): Promise<void> => {
+      const known = request.speakers.every((speaker) => roster.has(speaker));
+      if (asking || !known || deps.fun === undefined) {
+        send({ type: "banter", id, none: true });
+        return;
       }
+      asking = true;
+      try {
+        const lines = await deps.fun.banter(request);
+        send(lines === undefined ? { type: "banter", id, none: true } : { type: "banter", id, lines });
+      } finally {
+        asking = false;
+      }
+    };
+    socket.on("message", (data) => {
+      const text = asText(data);
+      const answer = questions === undefined ? undefined : parseAnswer(text);
+      if (answer !== undefined && questions !== undefined) {
+        const agentId = questions.questions().find((q) => q.id === answer.id)?.agentId;
+        if (agentId !== undefined && questions.answer(answer.id, answer.behavior)) {
+          deps.onAnswer?.({ answered: answer.behavior, agentId });
+        }
+        return;
+      }
+      const asked = parseBanter(text);
+      if (asked !== undefined) void banter(asked.id, asked.request);
     });
   });
 }
