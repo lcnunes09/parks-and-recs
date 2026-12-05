@@ -83,6 +83,12 @@ export function AgentCard({ row, now, onClose, life, titleOf = asIs }: AgentCard
             <dd>{row.sessionName}</dd>
           </>
         )}
+        {row.places !== undefined && (
+          <>
+            <dt>Sessions</dt>
+            <dd>{placesWords(row.places)}</dd>
+          </>
+        )}
         {row.runsIn !== undefined && (
           <>
             <dt>Runs in</dt>
@@ -116,4 +122,9 @@ export function AgentCard({ row, now, onClose, life, titleOf = asIs }: AgentCard
       <HowItRuns row={row} titleOf={titleOf} now={now} />
     </div>
   );
+}
+
+/** "Ahsoka: Waiting for you · Laptop: Working": each busy session with its computer (one-office). */
+function placesWords(places: NonNullable<AgentRow["places"]>): string {
+  return places.map((place) => `${place.device ?? "This computer"}: ${STATUS[place.state].word}`).join(" · ");
 }

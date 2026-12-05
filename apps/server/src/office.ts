@@ -92,6 +92,7 @@ export async function startOffice({
     team,
     webRoot: WEB_ROOT,
     version: officeVersion(OFFICE_ROOT),
+    ...(relay?.device !== undefined ? { device: relay.device } : {}),
   });
   await app.listen({ host: LOOPBACK, port: config.port });
 
@@ -126,9 +127,10 @@ function connectRelayFrom(
   const { sharing, problem } = sharingSettings(officeEnv, deps.hostname);
   if (problem !== undefined) deps.say(`Sharing with your other computers is off: ${problem}`);
   if (sharing) deps.say(`Sharing with your other computers as "${sharing.device}".`);
-  return connectRelay({
+  const connection = connectRelay({
     ...deps,
     ...(sharing ? { sharing, send: postToRelay(settings, sharing) } : { send: () => Promise.resolve() }),
     fetchNotes: fetchFromRelay(settings),
   });
+  return { ...connection, ...(sharing ? { device: sharing.device } : {}) };
 }

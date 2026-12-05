@@ -35,6 +35,42 @@ describe("office store", () => {
     expect(store.getState().version).toBe("v0.7.0");
   });
 
+  it("Runs on Ahsoka: names this computer's own sessions once the office shares, and leaves the cloud alone", () => {
+    const store = createOfficeStore();
+    store.getState().apply({
+      type: "snapshot",
+      device: "Ahsoka",
+      team,
+      agents: [
+        {
+          agentId: "builder",
+          state: "blocked",
+          places: [{ state: "blocked" }, { device: "Laptop", state: "calling_tool" }],
+        },
+        { agentId: "reviewer", state: "thinking", device: "Laptop" },
+      ],
+    });
+    store
+      .getState()
+      .apply({ type: "agent", agent: { agentId: "cloud:abcd1234", state: "thinking", runsIn: "cloud" } });
+
+    const [builder, reviewer, cloud] = rowsOf(store.getState());
+    expect(builder?.device).toBe("Ahsoka");
+    expect(builder?.places).toEqual([
+      { device: "Ahsoka", state: "blocked" },
+      { device: "Laptop", state: "calling_tool" },
+    ]);
+    expect(reviewer?.device).toBe("Laptop");
+    expect(cloud?.device).toBeUndefined();
+  });
+
+  it("names no computer when the office does not share", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "thinking" }] });
+
+    expect(rowsOf(store.getState())[0]?.device).toBeUndefined();
+  });
+
   it("shows an agent with no news yet as free", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [] });

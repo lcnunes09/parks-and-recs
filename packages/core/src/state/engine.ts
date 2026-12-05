@@ -20,6 +20,8 @@ export interface SessionState {
   readonly model?: string;
   readonly runsIn?: RunsIn;
   readonly sessionName?: string;
+  /** Which of your computers the session runs on, when it came from another one (one-office). */
+  readonly device?: string;
   /** The first words of the latest prompt, only when you switched the topic on. */
   readonly topic?: string;
   /** The permission mode from the latest note that had one (harness in the office). */
@@ -42,6 +44,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
   const model = event.model ?? previous?.model;
   const runsIn = event.runsIn ?? previous?.runsIn;
   const sessionName = event.sessionName ?? previous?.sessionName;
+  const device = event.device ?? previous?.device;
   // The topic belongs to one prompt: a new prompt replaces it, even with nothing.
   const topic = event.type === "prompt_received" ? event.topic : (event.topic ?? previous?.topic);
   const permissionMode = event.permissionMode ?? previous?.permissionMode;
@@ -52,6 +55,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
     ...(model !== undefined ? { model } : {}),
     ...(runsIn !== undefined ? { runsIn } : {}),
     ...(sessionName !== undefined ? { sessionName } : {}),
+    ...(device !== undefined ? { device } : {}),
     ...(topic !== undefined ? { topic } : {}),
   };
 }

@@ -404,6 +404,39 @@ describe("session facts", () => {
   });
 });
 
+describe("one office on all your computers", () => {
+  it("Runs on Laptop: keeps which computer a session runs on", () => {
+    const events = [event("tool_started", { tool: "Edit", device: "Laptop" })];
+    expect(stateOf("builder", events).device).toBe("Laptop");
+  });
+
+  it("One agent on two computers: the most urgent session decides, and every computer's session is listed", () => {
+    const events = [
+      event("tool_started", { sessionId: "on-laptop", tool: "Edit", device: "Laptop" }),
+      event("approval_requested", { sessionId: "here", tool: "Bash", at: T0 + SECOND }),
+    ];
+    const shown = stateOf("builder", events, T0 + SECOND);
+
+    expect(shown.state).toBe("blocked");
+    expect(shown.device).toBeUndefined();
+    expect(shown.places).toEqual([{ state: "blocked" }, { device: "Laptop", state: "calling_tool" }]);
+  });
+
+  it("lists nothing extra when all the agent's work is on one computer, or the other session is free", () => {
+    const oneComputer = [
+      event("tool_started", { sessionId: "a", device: "Laptop" }),
+      event("approval_requested", { sessionId: "b", device: "Laptop", at: T0 + 1 }),
+    ];
+    expect(stateOf("builder", oneComputer, T0 + 1).places).toBeUndefined();
+
+    const otherFree = [
+      event("tool_started", { sessionId: "a", device: "Laptop" }),
+      event("session_finished", { sessionId: "b", at: T0 + 1 }),
+    ];
+    expect(stateOf("builder", otherFree, T0 + 1).places).toBeUndefined();
+  });
+});
+
 describe("harness facts (harness in the office)", () => {
   it("last heard: the latest note from any of the agent's sessions, and nothing before the first", () => {
     const events = [

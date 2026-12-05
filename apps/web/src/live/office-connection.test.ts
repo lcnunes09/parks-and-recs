@@ -162,6 +162,14 @@ describe("OfficeConnection", () => {
 });
 
 describe("parseMessage", () => {
+  it("keeps this computer's name when the office shares, and drops a name that is not one", () => {
+    const snapshot = (device: unknown) => JSON.stringify({ type: "snapshot", device, agents: [], team: [] });
+
+    expect(parseMessage(snapshot("Ahsoka"))).toMatchObject({ device: "Ahsoka" });
+    expect(parseMessage(snapshot("<b>Ahsoka</b>"))).not.toHaveProperty("device");
+    expect(parseMessage(snapshot(7))).not.toHaveProperty("device");
+  });
+
   it("keeps the release the office says it is, and drops anything that is not a release", () => {
     const snapshot = (version: unknown) =>
       JSON.stringify({ type: "snapshot", version, agents: [], team: [] });

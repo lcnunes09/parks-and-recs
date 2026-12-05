@@ -28,6 +28,8 @@ export interface LiveWindowDeps {
   readonly authTimeoutMs: number;
   /** Which release this office is, such as "v0.7.0" ("dev" when run from a clone), shown beside the office name. */
   readonly version: string;
+  /** This computer's name, when the office shares with your other computers (one-office). */
+  readonly device?: string;
 }
 
 const asText = (data: unknown): string => (Buffer.isBuffer(data) ? data.toString("utf8") : "");
@@ -55,7 +57,13 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
     const send = (message: object): void => {
       if (socket.readyState === OPEN) socket.send(JSON.stringify(message));
     };
-    send({ type: "snapshot", version: deps.version, agents: deps.projection.snapshot(), team: deps.team });
+    send({
+      type: "snapshot",
+      version: deps.version,
+      ...(deps.device !== undefined ? { device: deps.device } : {}),
+      agents: deps.projection.snapshot(),
+      team: deps.team,
+    });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
     });
