@@ -1,0 +1,15 @@
+{
+  "name": "@parks-and-recs/relay",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Cloud crew relay: a small mailbox that carries activity notes from cloud sessions to your office",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@parks-and-recs/core": "0.0.0"
+  }
+}
