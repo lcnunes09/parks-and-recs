@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -15,19 +15,27 @@ afterEach(async () => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-async function start() {
+async function start(officeEnv?: string) {
   const home = mkdtempSync(join(tmpdir(), "office-home-"));
   tempDirs.push(home);
   const config = loadConfig({ OFFICE_HOME: home, OFFICE_PORT: String(await freePort()) }, "/unused");
+  if (officeEnv !== undefined) writeFileSync(config.tokenPath, officeEnv, { mode: 0o600 });
+  const said: string[] = [];
   const office = await startOffice({
     config,
     clock: manualClock(),
     roster: testRoster,
     writeLog: () => undefined,
+    say: (message) => said.push(message),
+    hostname: "ahsoka.local",
   });
   running.push(office);
-  return { office, config };
+  return { office, config, said };
 }
+
+// A relay address nothing answers on, so these tests never reach the internet.
+const RELAY = "OFFICE_RELAY_URL=https://127.0.0.1:9\nOFFICE_RELAY_READ_KEY=" + "r".repeat(43) + "\n";
+const TOKEN = "OFFICE_TOKEN=" + "t".repeat(43) + "\n";
 
 describe("startOffice", () => {
   it("listens on 127.0.0.1 only, never on every network", async () => {
@@ -59,6 +67,26 @@ describe("startOffice", () => {
       ]),
     );
     book.close();
+  });
+
+  it("shares under this machine's name once a computer key is set, making the install id it needs", async () => {
+    const { config, said } = await start(`${TOKEN}${RELAY}OFFICE_RELAY_COMPUTER_KEY=${"c".repeat(43)}\n`);
+
+    expect(readFileSync(config.tokenPath, "utf8")).toMatch(/^OFFICE_INSTALL_ID=inst_[0-9a-f]{16}$/m);
+    expect(said).toEqual(['Sharing with your other computers as "ahsoka".']);
+  });
+
+  it("says which setting to fix when sharing cannot start", async () => {
+    const { said } = await start(`${TOKEN}${RELAY}OFFICE_RELAY_COMPUTER_KEY=short\n`);
+    expect(said).toEqual([
+      "Sharing with your other computers is off: OFFICE_RELAY_COMPUTER_KEY is too short: paste the whole computer key.",
+    ]);
+  });
+
+  it("Sharing not set up: with only the cloud relay, says nothing and makes no install id", async () => {
+    const { config, said } = await start(`${TOKEN}${RELAY}`);
+    expect(said).toEqual([]);
+    expect(readFileSync(config.tokenPath, "utf8")).not.toContain("OFFICE_INSTALL_ID");
   });
 
   it("serves the office page from the web app's build folder", () => {

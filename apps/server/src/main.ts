@@ -15,6 +15,9 @@ const office = await startOffice({
   clock: { now: () => new Date() },
   roster: { agents: () => roster },
   readDefinition: definitionReader(new URL("../../../team/agents/", import.meta.url)),
+  say: (message) => {
+    console.log(message);
+  },
   // One JSON line per note: type, agent and outcome only, never the note itself.
   writeLog: (line) => {
     console.log(JSON.stringify({ at: new Date().toISOString(), ...line }));
