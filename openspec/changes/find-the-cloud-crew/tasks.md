@@ -15,8 +15,8 @@
 
 ## 3. The card
 
-- [ ] 3.0 Test then fill the cloud card from reported facts, with "Not reported" (verify: "Nothing reported")
-- [ ] 3.0a Test then give cloud sessions needs that change with work while they stay at their desks (verify: "Need bars")
+- [x] 3.0 Test then fill the cloud card from reported facts, with "Not reported" (verify: "Nothing reported")
+- [x] 3.0a Test then give cloud sessions needs that change with work while they stay at their desks (verify: "Need bars")
 
 ## 4. Restart
 

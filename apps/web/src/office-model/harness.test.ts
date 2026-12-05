@@ -166,6 +166,40 @@ describe("How it runs", () => {
     expect(facts.has("Started by")).toBe(false);
   });
 
+  it("Nothing reported: a cloud session's card says Not reported, where it runs and what it starts with", () => {
+    const facts = new Map(howItRuns({ runsIn: "cloud", member: {} }, titleOf, NOW));
+
+    expect(facts.get("Runs on")).toBe("Claude's cloud");
+    expect(facts.get("Model")).toBe("Not reported");
+    expect(facts.get("Permission mode")).toBe("Not reported");
+    expect(facts.get("Starts with")).toBe("The project's CLAUDE.md");
+  });
+
+  it("shows the model and mode a cloud session reported", () => {
+    const facts = new Map(
+      howItRuns(
+        { runsIn: "cloud", model: "claude-opus-5-5", permissionMode: "auto", member: {} },
+        titleOf,
+        NOW,
+      ),
+    );
+
+    expect(facts.get("Model")).toBe("claude-opus-5-5");
+    expect(facts.get("Permission mode")).toBe("Auto");
+  });
+
+  it("shows a reported model on a team member too, before the definition's", () => {
+    const facts = new Map(
+      howItRuns(
+        { model: "claude-sonnet-5-5", member: { harness: { ...builderHarness, model: "opus" } } },
+        titleOf,
+        NOW,
+      ),
+    );
+
+    expect(facts.get("Model")).toBe("claude-sonnet-5-5");
+  });
+
   it("names the model from the definition, and says Unknown when the office has no harness at all", () => {
     const named = new Map(
       howItRuns({ member: { harness: { ...builderHarness, model: "sonnet" } } }, titleOf, NOW),

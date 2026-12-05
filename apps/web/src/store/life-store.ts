@@ -12,6 +12,8 @@ import {
   talk,
   stepPets,
   SPOTS,
+  STATUS,
+  stepCrewNeeds,
   withLines,
   toLifeRow,
   walkCeoTo,
@@ -21,7 +23,9 @@ import {
   type CeoPlace,
   type Chats,
   type LifeRow,
+  type CrewMember,
   type Mood,
+  type Needs,
   type PetLife,
   type Point,
   type Said,
@@ -66,6 +70,8 @@ export interface LifeState {
   readonly said: readonly SaidLine[];
   /** Conversations that started during the last tick. */
   readonly started: readonly Started[];
+  /** The Cloud crew's needs: they stay at their patio desks, so only their work changes these. */
+  readonly crew: ReadonlyMap<string, Needs>;
 }
 
 export interface LifeActions {
@@ -77,6 +83,8 @@ export interface LifeActions {
     calm: boolean,
     moods?: ReadonlyMap<string, Mood>,
   ) => void;
+  /** Moves the Cloud crew's needs on by `seconds` (see `crew-needs.ts`). */
+  readonly tickCrew: (crew: readonly CrewMember[], seconds: number) => void;
   /** Model-written lines for a running conversation (see `withLines`). */
   readonly withLines: (spot: SpotId, lines: readonly Said[]) => void;
   readonly walkTo: (point: Point, wings: number) => void;
@@ -102,6 +110,10 @@ export function createLifeStore({ random, now = Date.now }: LifeStoreDeps) {
     chats: NO_CHATS,
     said: [],
     started: [],
+    crew: new Map(),
+    tickCrew: (crew, seconds) => {
+      set((state) => ({ crew: stepCrewNeeds(state.crew, crew, seconds) }));
+    },
     withLines: (spot, lines) => {
       set((state) => ({ chats: withLines(state.chats, spot, lines) }));
     },
@@ -147,8 +159,17 @@ export function tickLife(
   seconds: number,
   askForLines?: AskForLines,
 ): void {
-  // The Cloud crew work from the patio and do not take breaks in the building.
-  const rows = rowsOf(office).filter((row) => row.cloudDesk === undefined);
+  // The Cloud crew work from the patio and do not take breaks in the building; only their needs move.
+  const all = rowsOf(office);
+  const rows = all.filter((row) => row.cloudDesk === undefined);
+  life.getState().tickCrew(
+    all.flatMap((row) =>
+      row.cloudDesk === undefined
+        ? []
+        : [{ agentId: row.agentId, busy: STATUS[row.state].group === "working" }],
+    ),
+    seconds,
+  );
   const wings = wingsFor(rows.map((row) => row.member.seat));
   const lived = life.getState().world.agents;
   const moods = new Map<string, Mood>(

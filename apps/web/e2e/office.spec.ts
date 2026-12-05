@@ -136,6 +136,8 @@ test("A thread on your phone: a Cloud crew member shows it thinking, then using 
   const card = page.getByRole("dialog", { name });
   await expect(card).toContainText("Cloud crew · Plan the launch");
   await expect(card).toContainText("In the cloud");
+  await expect(card).toContainText("Claude's cloud");
+  await expect(card.getByRole("meter", { name: /Coffee/ })).toBeVisible();
 });
 
 test("Finding the patio: the Patio camera button and the Cloud crew heading are there to press", async ({
