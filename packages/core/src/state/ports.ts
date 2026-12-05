@@ -19,6 +19,10 @@ export interface RosterAgent {
   readonly look?: AgentLook;
   /** Up to three personal items on the agent's desk. */
   readonly desk?: readonly string[];
+  /** The definition file named in the roster, such as "team/agents/builder.md". */
+  readonly definition?: string;
+  /** Steps that wait for the owner's sign-off, such as "merge-to-main". */
+  readonly signOff?: readonly string[];
 }
 
 /** How an agent's character looks. Colours are plain hex values; every field is optional. */
