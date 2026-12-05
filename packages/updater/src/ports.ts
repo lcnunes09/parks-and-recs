@@ -28,6 +28,8 @@ export interface VersionStore {
 }
 
 export interface OfficeService {
+  /** Whether the background service exists on this computer (it doesn't until `office:install-service`). */
+  isInstalled(): Promise<boolean>;
   restart(): Promise<void>;
 }
 

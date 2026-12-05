@@ -8,6 +8,7 @@ function fakes(options: {
   latest?: string;
   checksumMatches?: boolean;
   healthy?: (tag: string) => boolean;
+  serviceInstalled?: boolean;
 }) {
   const log: string[] = [];
   const state = {
@@ -53,6 +54,7 @@ function fakes(options: {
       },
     },
     service: {
+      isInstalled: () => Promise.resolve(options.serviceInstalled ?? true),
       restart: () => {
         log.push("restart");
         return Promise.resolve();
@@ -67,6 +69,15 @@ function fakes(options: {
 }
 
 describe("updateOffice", () => {
+  it("on a new computer, installs the version and says how to start the office, instead of failing to restart", async () => {
+    const { ports, log, state } = fakes({ serviceInstalled: false });
+
+    expect(await updateOffice(ports)).toEqual({ status: "installed_not_running", version: "v1.1.0" });
+    expect(state.current).toBe("v1.1.0");
+    expect(log).not.toContain("restart");
+    expect(log.join("\n")).toContain("npm run office:install-service");
+  });
+
   it("does nothing when the latest release is already running", async () => {
     const { ports, log } = fakes({ installed: ["v1.0.0"], current: "v1.0.0", latest: "v1.0.0" });
     expect(await updateOffice(ports)).toEqual({ status: "up_to_date", version: "v1.0.0" });

@@ -10,7 +10,9 @@
   },
   "allowScripts": {
     "better-sqlite3": false,
-    "lefthook": false
+    "esbuild": false,
+    "lefthook": false,
+    "workerd": false
   },
   "scripts": {
     "spec:validate": "openspec validate --all --strict --no-interactive",

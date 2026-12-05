@@ -53,6 +53,22 @@ export const tarExtractor: Extractor = async (packagePath, targetDir) => {
 
 /** Restarts the background service the office runs as (launchd on macOS, systemd on Linux). */
 export class SystemService implements OfficeService {
+  async isInstalled(): Promise<boolean> {
+    try {
+      if (platform() === "darwin") {
+        await run("launchctl", ["print", `gui/${String(userInfo().uid)}/${SERVICE_LABEL}`]);
+      } else if (platform() === "linux") {
+        await run("systemctl", ["--user", "cat", "parks-and-recs"]);
+      } else {
+        return false;
+      }
+      return true;
+    } catch {
+      // Both commands fail when the service has not been added yet.
+      return false;
+    }
+  }
+
   async restart(): Promise<void> {
     if (platform() === "darwin") {
       await run("launchctl", ["kickstart", "-k", `gui/${String(userInfo().uid)}/${SERVICE_LABEL}`]);

@@ -15,8 +15,10 @@ npm run office:update              # downloads and installs the latest release i
 npm run office:install-service     # shows the login item it will add, and asks before adding it
 ```
 
-The first `office:update` ends with an error at the restart step, because the background service does
-not exist yet. That is expected: the new version is installed, and `office:install-service` starts it.
+On a new computer, the first `office:update` installs the release and then says "The office is not set
+up to run in the background on this computer yet". That is expected: `office:install-service` adds the
+background service and starts it. Every computer runs its own office, so an office on another laptop makes
+no difference here.
 
 After that, the office starts by itself when you log in, and restarts itself within a few seconds if it
 ever crashes. Check it is running:
