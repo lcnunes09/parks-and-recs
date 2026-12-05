@@ -35,6 +35,8 @@ export type ConnectionEvent =
       readonly questions?: readonly Question[];
       /** The office's own token budget (numbers only). Left out by an older office. */
       readonly budget?: Budget;
+      /** Whether this office is set up to hear the Cloud crew; never the relay's address or keys. */
+      readonly cloudCrew?: CloudCrewFlag;
     }
   | { readonly type: "agent"; readonly agent: AgentView }
   | { readonly type: "questions"; readonly questions: readonly Question[] }
@@ -42,6 +44,11 @@ export type ConnectionEvent =
   | { readonly type: "say"; readonly line: OfficeLine }
   /** The office's answer to a request for model-written lines; no `lines` means "keep the written ones". */
   | { readonly type: "banter"; readonly id: string; readonly lines?: readonly Said[] };
+
+/** Whether the office listens for the Cloud crew. Only yes or no reaches the page. */
+export interface CloudCrewFlag {
+  readonly on: boolean;
+}
 
 /** The few things this class needs from a WebSocket, so tests can use a fake (Interface Segregation). */
 export interface SocketHandlers {
@@ -101,6 +108,9 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ),
       ...(Array.isArray(message.questions) ? { questions: message.questions.filter(isQuestion) } : {}),
       ...(isBudget(message.budget) ? { budget: message.budget } : {}),
+      ...(isObject(message.cloudCrew) && typeof message.cloudCrew.on === "boolean"
+        ? { cloudCrew: { on: message.cloudCrew.on } }
+        : {}),
     };
   }
   if (message.type === "budget" && isBudget(message.budget))

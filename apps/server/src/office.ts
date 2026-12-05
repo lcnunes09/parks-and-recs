@@ -134,6 +134,7 @@ export async function startOffice({
     ...(questions !== undefined ? { questions } : {}),
     ...(writeAnswer !== undefined ? { writeAnswer } : {}),
     ...(fun !== undefined ? { fun: fun.desk, budget: fun.report } : {}),
+    cloudCrew: relay !== undefined,
   });
   await app.listen({ host: LOOPBACK, port: config.port });
 

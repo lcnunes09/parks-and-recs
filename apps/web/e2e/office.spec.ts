@@ -115,12 +115,15 @@ test("A thread on your phone: a Cloud crew member shows it thinking, then using 
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
   const cloud = { runsIn: "cloud", sessionName: "Plan the launch" };
-  const member = page
-    .getByRole("navigation", { name: "Team" })
-    .getByRole("button", { name: /Plan the launch/ });
+  // Cloud sessions sit in their own Cloud crew group, named from their own list, with the thread name as their role.
+  const crew = page.getByRole("group", { name: "Cloud crew" });
 
   await office.post("prompt_received", "cloud:a1b2c3d4", cloud);
-  await expect(member).toContainText("Thinking");
+  const thinking = crew.getByRole("button", { name: /Plan the launch/ });
+  await expect(thinking).toContainText("Thinking");
+  // While it thinks, the row shows the thread's name; after that, find it by its own name (Nova, Juno, ...).
+  const name = (await thinking.locator(".name").innerText()).split(/\s/)[0] ?? "";
+  const member = crew.getByRole("button").filter({ has: page.locator(".name", { hasText: name }) });
 
   await office.post("tool_started", "cloud:a1b2c3d4", { ...cloud, tool: "Bash" });
   await expect(member).toContainText("Running a command");
@@ -130,9 +133,24 @@ test("A thread on your phone: a Cloud crew member shows it thinking, then using 
   await expect(member).toContainText("Replied");
 
   await member.click();
-  const card = page.getByRole("dialog", { name: "Plan the launch" });
-  await expect(card).toContainText("Cloud crew");
+  const card = page.getByRole("dialog", { name });
+  await expect(card).toContainText("Cloud crew · Plan the launch");
   await expect(card).toContainText("In the cloud");
+});
+
+test("Finding the patio: the Patio camera button and the Cloud crew heading are there to press", async ({
+  page,
+}) => {
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+
+  // The camera move itself is checked by eye in the design screenshots; here, both ways in work without errors.
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.getByRole("button", { name: "Patio" }).click();
+  await page.getByRole("button", { name: "Cloud crew: show the patio" }).click();
+  await expect(page.getByRole("group", { name: "Cloud crew" })).toBeVisible();
+  expect(errors).toEqual([]);
 });
 
 test("a browser that never had the key sees no activity and is told how to get the link", async ({

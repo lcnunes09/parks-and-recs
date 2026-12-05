@@ -1,6 +1,6 @@
 import type { SeatedMember } from "@parks-and-recs/core";
 import { createStore } from "zustand/vanilla";
-import type { ConnectionEvent, ConnectionStatus } from "../live/office-connection.ts";
+import type { CloudCrewFlag, ConnectionEvent, ConnectionStatus } from "../live/office-connection.ts";
 import {
   CEO_LOOK,
   cloudCrewRows,
@@ -44,6 +44,10 @@ export interface OfficeState {
   readonly chat: readonly ChatLine[];
   /** The office's own token budget: the Tokens tab, wallets, thoughts and the star. Off until the office says. */
   readonly budget: Budget;
+  /** Whether the office is set up to hear the Cloud crew, so Team can say "not set up" or "none right now". */
+  readonly cloudCrew: CloudCrewFlag;
+  /** How many times you asked to see the patio; the camera glides there each time this goes up. */
+  readonly patioAsks: number;
 }
 
 export interface OfficeActions {
@@ -52,6 +56,8 @@ export interface OfficeActions {
   /** Arrow-function properties (not methods), so passing `select` around keeps working. */
   readonly select: (agentId: string | undefined) => void;
   readonly setReducedMotion: (reduced: boolean) => void;
+  /** Turns the camera to the Cloud crew's patio (the heading, a cloud row and the Patio button all use it). */
+  readonly goToPatio: () => void;
   /** Changes your look and saves it in this browser. */
   readonly setCeoLook: (look: FullLook) => void;
   readonly openYou: (open: boolean) => void;
@@ -114,6 +120,8 @@ export function createOfficeStore({
     questions: [],
     chat: [],
     budget: BUDGET_OFF,
+    cloudCrew: { on: false },
+    patioAsks: 0,
     say: (line) => {
       set((state) => ({ chat: added(state.chat, line) }));
     },
@@ -135,6 +143,7 @@ export function createOfficeStore({
             agents: new Map(event.agents.map((a) => [a.agentId, a])),
             questions: event.questions ?? [],
             budget: event.budget ?? BUDGET_OFF,
+            cloudCrew: event.cloudCrew ?? { on: false },
           });
           return;
         case "budget":
@@ -180,6 +189,9 @@ export function createOfficeStore({
     setCeoLook: (look) => {
       set({ ceoLook: look });
       saveCeoLook?.(look);
+    },
+    goToPatio: () => {
+      set({ patioAsks: get().patioAsks + 1 });
     },
     setReducedMotion: (reduced) => {
       set({ reducedMotion: reduced });

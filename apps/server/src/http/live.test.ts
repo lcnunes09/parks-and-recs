@@ -12,7 +12,7 @@ import { buildOfficeApp, type OfficeApp } from "./office-app.ts";
 const TOKEN = "test-token-that-is-long-enough-0123456789";
 
 const apps: OfficeApp[] = [];
-async function setup(device?: string) {
+async function setup(device?: string, cloudCrew?: boolean) {
   const port = await freePort();
   const log = SqliteEventLog.open(":memory:");
   const bus = new InProcessEventBus<OfficeMessage>();
@@ -34,6 +34,7 @@ async function setup(device?: string) {
     liveAuthTimeoutMs: 50,
     version: "v0.7.0",
     ...(device !== undefined ? { device } : {}),
+    ...(cloudCrew !== undefined ? { cloudCrew } : {}),
   });
   apps.push(app);
   await app.listen({ host: "127.0.0.1", port });
@@ -122,6 +123,8 @@ describe("GET /live", () => {
           ],
           // No fun key in this office, so the Tokens tab says the budget is off.
           budget: { on: false },
+          // No relay in this office's settings, so the Cloud crew group says it is not set up.
+          cloudCrew: { on: false },
         },
       ]);
     });
@@ -135,6 +138,17 @@ describe("GET /live", () => {
     await eventually(() => {
       expect(received[0]).toMatchObject({ type: "snapshot", device: "Ahsoka" });
     });
+  });
+
+  it("tells the window the Cloud crew relay is set up, and nothing more about it", async () => {
+    const { port } = await setup(undefined, true);
+    const { socket, received } = await openWindow(port);
+    socket.send(TOKEN);
+
+    await eventually(() => {
+      expect(received[0]).toMatchObject({ type: "snapshot", cloudCrew: { on: true } });
+    });
+    expect(JSON.stringify(received[0])).not.toMatch(/https|workers\.dev|KEY/);
   });
 
   it("tells an open window within a second when an agent starts using a tool", async () => {

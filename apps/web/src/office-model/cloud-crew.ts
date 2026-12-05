@@ -21,6 +21,12 @@ export const CLOUD_DESKS: readonly Place[] = [5.8, 7.6, 9.4, 11.2, 13, 14.8].map
   facing: TOWARDS_THE_STREET,
 }));
 
+/** The middle of the patio, where the camera looks when you ask to see the Cloud crew. */
+export const PATIO_CENTRE: { readonly x: number; readonly z: number } = {
+  x: ((CLOUD_DESKS.at(0)?.x ?? 0) + (CLOUD_DESKS.at(-1)?.x ?? 0)) / 2,
+  z: CLOUD_DESKS.at(0)?.z ?? 0,
+};
+
 export function isCloudCrew(agentId: string): boolean {
   return agentId.startsWith(PREFIX);
 }
@@ -32,27 +38,65 @@ export interface CloudCrewRow extends AgentView {
   readonly cloudDesk: number;
 }
 
+/**
+ * Names for cloud sessions: none of them on the roster, so a cloud session is never mistaken for a team member.
+ * There are more names than patio desks, so everyone at a desk can have their own.
+ */
+export const CLOUD_NAMES = ["Nova", "Juno", "Milo", "Ada", "Remy", "Theo", "Lux", "Kai"] as const;
+
+/** A small, stable number from the session's id, so the same session gets the same name every time. */
+function hashOf(id: string): number {
+  let hash = 0;
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash;
+}
+
+/**
+ * Each member's name: the one its id points to, or the next free one if an earlier arrival already has it, so
+ * two sessions at once never share a name and a session keeps its name while it stays.
+ */
+function namesFor(agentIds: readonly string[]): string[] {
+  const taken = new Set<string>();
+  return agentIds.map((id) => {
+    const start = hashOf(id) % CLOUD_NAMES.length;
+    for (let step = 0; step < CLOUD_NAMES.length; step++) {
+      const name = CLOUD_NAMES[(start + step) % CLOUD_NAMES.length] ?? "Nova";
+      if (!taken.has(name)) {
+        taken.add(name);
+        return name;
+      }
+    }
+    return "Nova";
+  });
+}
+
 /** No seat in the building: Cloud crew sit on the patio (see `placeOf`). */
 const NO_SEAT = -1;
 
 /**
- * The Cloud crew members to draw, in the order they arrived (the order the office sent them), named after
- * their session, else their project. Members the office marks as gone (clocked out) get no desk, so the ones
- * after them move up; there are never more than six.
+ * The Cloud crew members to draw, in the order they arrived (the order the office sent them). Each gets a name of
+ * its own ("Nova") with its project as the job ("Nova | parks-and-recs"), and its session's title on the card.
+ * Members the office marks as gone (clocked out) get no desk, so the ones after them move up; there are never
+ * more than six.
  */
 export function cloudCrewRows(agents: Iterable<AgentView>): CloudCrewRow[] {
-  const present = [...agents].filter((a) => isCloudCrew(a.agentId) && a.state !== "clocked_out");
-  return present.slice(0, CLOUD_DESKS.length).map((agent, cloudDesk) => {
-    const title = agent.sessionName ?? agent.project ?? "Cloud session";
+  const present = [...agents]
+    .filter((a) => isCloudCrew(a.agentId) && a.state !== "clocked_out")
+    .slice(0, CLOUD_DESKS.length);
+  const names = namesFor(present.map((a) => a.agentId));
+  return present.map((agent, cloudDesk) => {
+    const name = names.at(cloudDesk) ?? "Nova";
+    const job = agent.project ?? "Cloud session";
     return {
       ...agent,
-      title,
+      title: name,
       cloudDesk,
       member: {
         agentId: agent.agentId,
-        title,
+        name,
+        title: job,
         kind: "cloud-session",
-        role: "Cloud crew",
+        role: agent.sessionName === undefined ? "Cloud crew" : `Cloud crew · ${agent.sessionName}`,
         desk: [],
         seat: NO_SEAT,
       },
