@@ -102,3 +102,13 @@ gate behaviour changes, and gates still fail closed in Claude Code itself.
   are used; the body of the file is never read or sent.
 - The page shows fixed words for tools and rules, never values from notes as HTML.
 - No new endpoint, no new storage, no new library.
+
+## Notes from building it
+
+- **Every note now refreshes "last heard".** Before, a note that changed nothing visible sent nothing to open
+  windows. Now it sends that one agent again with its new `lastHeardAt`, so "Last heard" and the Control
+  tower's "Quiet" stay true. That is one small message per note, which is fine for a local office.
+- **A hand-off that never closes** (the parent session goes quiet without a `subagent_finished`) ends when
+  that session's quiet period does, so no dotted line is left hanging.
+- **Definitions are read once, at start-up**, by plain file name from `team/agents/` (checked in core and
+  again in the server). Editing a definition shows on the next start, like roster changes.

@@ -1,6 +1,7 @@
 import { parse } from "yaml";
 import { z } from "zod";
 import type { AgentLook, RosterAgent } from "../state/index.ts";
+import { definitionFile, harnessFor, type Harness } from "./harness.ts";
 
 /** Lookup tables the office can draw. A new hairstyle or desk item is one new entry (Open/Closed). */
 export const HAIR_STYLES = ["short", "long", "bun", "pony", "afro"] as const;
@@ -114,13 +115,32 @@ export interface TeamMember {
   readonly role?: string;
   readonly look?: AgentLook;
   readonly desk: readonly string[];
+  /** How the agent runs, as declared (harness in the office); only when the office could read definitions. */
+  readonly harness?: Harness;
 }
 
 /** "qa-tester" becomes "Qa tester": a readable name until the roster gives a real title. */
 const titleFromId = (id: string): string => id.charAt(0).toUpperCase() + id.slice(1).replaceAll("-", " ");
 
-export function teamFrom(agents: readonly RosterAgent[]): TeamMember[] {
+/**
+ * The team list for the office window. With `readDefinition`, each member also gets its harness; that function
+ * is only ever asked for a plain file name inside `team/agents/` (see `definitionFile`), never a path.
+ */
+export function teamFrom(
+  agents: readonly RosterAgent[],
+  readDefinition?: (file: string) => string | undefined,
+): TeamMember[] {
+  const harnessOf = (agent: RosterAgent): Harness => {
+    const file = agent.definition === undefined ? undefined : definitionFile(agent.definition);
+    const entry = {
+      kind: agent.kind ?? (agent.scheduled ? SCHEDULED_KIND : "claude-code-subagent"),
+      signOff: agent.signOff ?? [],
+      ...(agent.definition !== undefined ? { definition: agent.definition } : {}),
+    };
+    return harnessFor(entry, file === undefined ? undefined : readDefinition?.(file));
+  };
   return agents.map((agent) => ({
+    ...(readDefinition !== undefined ? { harness: harnessOf(agent) } : {}),
     agentId: agent.id,
     title: agent.title ?? titleFromId(agent.id),
     kind: agent.kind ?? (agent.scheduled ? SCHEDULED_KIND : "claude-code-subagent"),

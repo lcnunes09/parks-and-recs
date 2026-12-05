@@ -88,3 +88,20 @@ describe("where you stand on a visit", () => {
     expect(insideAny(at, furnitureFor(0), 0.2)).toBe(false);
   });
 });
+
+describe("personal space for you", () => {
+  it("Pets go around people: you step around a pet in your path, and still arrive", () => {
+    const from = { x: -4, z: 3.2 };
+    const to = { x: -4, z: 0.2 };
+    const pet = { x: -4, z: 1.7 };
+    let ceo: CeoLife = { at: from, plan: { kind: "walk", place: undefined, route: [from, to], walked: 0 } };
+    let closest = Infinity;
+    for (let i = 0; i < 10; i += 1) {
+      ceo = stepCeo(ceo, 1, [pet], 0);
+      closest = Math.min(closest, Math.hypot(ceo.at.x - pet.x, ceo.at.z - pet.z));
+    }
+
+    expect(closest).toBeGreaterThanOrEqual(0.3);
+    expect(ceo.at).toEqual(to);
+  });
+});

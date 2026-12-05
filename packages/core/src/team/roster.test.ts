@@ -109,6 +109,34 @@ describe("parseRoster", () => {
 });
 
 describe("teamFrom", () => {
+  it("adds each agent's harness when given a way to read definitions, asking only for plain file names", () => {
+    const asked: string[] = [];
+    const team = teamFrom(
+      [
+        { id: "builder", scheduled: false, definition: "team/agents/builder.md", signOff: ["merge-to-main"] },
+        { id: "sneaky", scheduled: false, definition: "team/agents/../../secret.md" },
+        { id: "inbox-manager", scheduled: true },
+      ],
+      (file) => {
+        asked.push(file);
+        return "---\ntools: Read, Edit\nmodel: sonnet\n---\nInstructions are never read.";
+      },
+    );
+
+    expect(asked).toEqual(["builder.md"]);
+    expect(team.map((m) => m.harness)).toEqual([
+      {
+        runsOn: "computer",
+        definition: "builder.md",
+        model: "sonnet",
+        tools: ["Read", "Edit"],
+        signOff: ["merge-to-main"],
+      },
+      { runsOn: "computer", tools: "all", signOff: [] },
+      { runsOn: "schedule", tools: "all", signOff: [] },
+    ]);
+  });
+
   it("gives the office window each agent's name, role, kind, look and desk, in roster order", () => {
     const text = [
       "agents:",

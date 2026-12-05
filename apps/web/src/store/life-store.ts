@@ -58,11 +58,18 @@ export function createLifeStore({ random, now = Date.now }: LifeStoreDeps) {
     setOff: false,
     tick: (rows, wings, seconds, calm) => {
       set((state) => {
-        const stepped = step({ ...state.world, wings }, rows, seconds, random, minuteOfDay(new Date(now())));
+        // Personal space: everyone steps around everyone else, using where they were at the start of the tick.
+        const petsAt = state.pets.map((pet) => pet.at);
+        const minute = minuteOfDay(new Date(now()));
+        const stepped = step({ ...state.world, wings }, rows, seconds, random, minute, [
+          state.ceo.at,
+          ...petsAt,
+        ]);
         const world = calm ? arriveNow(stepped, random) : stepped;
-        const ceo = stepCeo(state.ceo, calm ? Infinity : seconds);
+        const agentsAt = [...world.agents.values()].filter((a) => a.plan.kind !== "away").map((a) => a.at);
+        const ceo = stepCeo(state.ceo, calm ? Infinity : seconds, [...agentsAt, ...petsAt], wings);
         const you = { at: ceo.at, startedWalk: state.setOff };
-        const pets = stepPets(state.pets, you, seconds, random, wings, calm);
+        const pets = stepPets(state.pets, you, seconds, random, wings, calm, [...agentsAt, ceo.at]);
         return { world, ceo, pets, setOff: false };
       });
     },
@@ -77,7 +84,8 @@ export function createLifeStore({ random, now = Date.now }: LifeStoreDeps) {
 
 /** One tick of life from the office's current status: the glue the clock calls once a second. */
 export function tickLife(office: OfficeState, life: LifeStore, seconds: number): void {
-  const rows = rowsOf(office);
+  // The Cloud crew work from the patio and do not take breaks in the building.
+  const rows = rowsOf(office).filter((row) => row.cloudDesk === undefined);
   const wings = wingsFor(rows.map((row) => row.member.seat));
   life.getState().tick(
     rows.map((row) => toLifeRow(row, row.member.seat)),

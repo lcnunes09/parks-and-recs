@@ -77,6 +77,11 @@ The page loads nothing from the internet and talks only to the office on your co
 - **Lunch.** Agents get hungry as the day goes on, and faster from 12:00 to 1:30 PM on your computer's clock.
   Around noon they gather at the picnic table in the park, with a sandwich, ramen or sushi in a bubble over
   their heads. The café also gives them a small snack.
+- **Feelings.** Each face shows how the agent feels: worried while waiting for you, focused while working,
+  proud after replying, then tired, hungry or bored when that bar is low, and happy otherwise (always happy at
+  ping-pong and lunch). The card says it in words too, for example "Feeling: Tired".
+- **Personal space.** People and pets step around each other instead of walking through. With no room to step
+  aside, someone waits a moment (never more than 3 seconds) and then carries on.
 - **Each agent's card** says where they are ("At the lunch table") and shows their energy, coffee, hunger, fun
   and company.
 - **For you.** When an agent finishes answering you, it shows "Replied" in teal and appears under **For you**
@@ -87,6 +92,10 @@ The page loads nothing from the internet and talks only to the office on your co
   "Through Remote Control"), how long the session has been going and the model it started on ("Started on
   Opus 5"). Any Claude Code session that is not one of the named agents shows as the **Generalist**, so this
   is how you tell an unexpected "Thinking" apart. "Not reported" means Claude Code did not say.
+- **The Cloud crew.** Once the Cloud crew relay is set up (guide coming), each Claude session working in the
+  cloud, such as a thread you started from your phone, sits at a desk on the patio in front of the office,
+  named after its session. It leaves its desk after 30 quiet minutes. One of your named agents working in
+  the cloud stays at its own desk with an "In the cloud" chip on its name tag.
 - **What it is thinking about (off by default).** To see the first words of your prompt on the card, add
   the line `OFFICE_SHARE_TOPIC=1` to `~/.parks-and-recs/office.env`. Only the first 60 characters are sent,
   anything that looks like a key or password is dropped, and the topic is never saved in the office's

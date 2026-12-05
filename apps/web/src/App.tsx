@@ -96,6 +96,7 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
 
   const rows = rowsOf({ team, agents });
   const card = rows.find((r) => r.agentId === selected);
+  const titleOf = (agentId: string) => rows.find((r) => r.agentId === agentId)?.title ?? agentId;
   const wings = wingsFor(rows.map((r) => r.member.seat));
   const floating = has3D && Room !== undefined;
   return (
@@ -151,7 +152,7 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
         ]}
       />
       <OfflineBanner status={status} />
-      {card && <AgentCard row={card} now={now} onClose={closeCard} life={cardLife} />}
+      {card && <AgentCard row={card} now={now} onClose={closeCard} life={cardLife} titleOf={titleOf} />}
       {youOpen && (
         <YouCard
           look={ceoLook}

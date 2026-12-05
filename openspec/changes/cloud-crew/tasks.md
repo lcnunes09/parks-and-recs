@@ -19,7 +19,7 @@
 
 ## 4. The room
 
-- [ ] 4.1 Test then give active cloud sessions Cloud crew desks and the quiet timeout (verify: "Gone quiet")
+- [x] 4.1 Test then give active cloud sessions Cloud crew desks and the quiet timeout (verify: "Gone quiet")
 - [ ] 4.2 Draw the Cloud crew corner and the "In the cloud" chip; add it to the prototype and design check (verify: "A thread on your phone" in a browser test)
 
 ## 5. Docs

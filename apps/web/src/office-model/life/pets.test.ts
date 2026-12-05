@@ -97,3 +97,23 @@ describe("pets", () => {
     expect(calm.map((pet) => pet.at)).toEqual([to, PET_SPOTS.at(2)]);
   });
 });
+
+describe("personal space for pets", () => {
+  it("Pets go around people: a walking pet steps around you, and still gets to its spot", () => {
+    const from = { x: -4, z: 3.2 };
+    const to = { x: -4, z: 0.2 };
+    const you = { x: -4, z: 1.7 };
+    let pets: readonly PetLife[] = startPets().map((pet, i) =>
+      i === 0 ? { ...pet, at: from, plan: { kind: "walk", route: [from, to], walked: 0 } } : pet,
+    );
+    let closest = Infinity;
+    for (let i = 0; i < 10 && pets[0]?.plan.kind === "walk"; i += 1) {
+      pets = stepPets(pets, { at: you, startedWalk: false }, 1, seededRandom(1), 0, false, [you]);
+      const at = pets[0]?.at ?? from;
+      closest = Math.min(closest, away(at, you));
+    }
+
+    expect(closest).toBeGreaterThanOrEqual(0.3);
+    expect(pets[0]?.at).toEqual(to);
+  });
+});

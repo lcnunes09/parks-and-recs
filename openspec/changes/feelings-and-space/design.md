@@ -39,6 +39,18 @@ spots move to free ground next to each spot (see the sofa fix). Pets use the sam
 It is more exact but costs more on every tick and makes routes jump about. Stepping aside is cheap, predictable
 and good enough at office speeds.
 
+### 4. Notes from building it
+
+- The side point is checked with the same straight-line test the routes use (`walkable`: no wall or
+  furniture between the walker and the side point, or between the side point and the next turn), which is
+  stricter than checking the point alone.
+- The page moves time on once a second, about 1.4 m of walking, which is longer than the 0.6 m personal-space
+  bubble. So each move is checked in pieces of at most 25 cm, or a walker could jump past someone in one tick.
+- While stepping aside the walker does not look for people in the way, so it cannot keep stepping aside from
+  the same person.
+- Agents step around other agents, you and the pets; you step around agents and pets; pets step around
+  people and each other. A pet trotting after you already keeps a 1 m gap.
+
 ## Risks / Trade-offs
 
 - **Brief overlaps can still happen** when two walkers squeeze past in a doorway. The 3 s rule prefers moving

@@ -203,6 +203,60 @@ describe("step: ping-pong takes two", () => {
   });
 });
 
+describe("step: personal space", () => {
+  const from = { x: -4, z: 3.2 };
+  const to = { x: -4, z: 0.2 };
+  const standing = { x: -4, z: 1.7 };
+  const walker: AgentLife = {
+    id: "a",
+    needs: FULL,
+    at: from,
+    plan: { kind: "walk", target: { place: "desk" }, route: [from, to], walked: 0 },
+  };
+  const rows: LifeRow[] = [
+    { id: "a", desk: to, group: "working" },
+    { id: "b", desk: desk(3), group: "free" },
+  ];
+  const track = (world: World, extra: readonly { x: number; z: number }[] = [], seconds = 15) => {
+    const random = seededRandom(1);
+    let now = world;
+    let closest = Infinity;
+    for (let i = 0; i < seconds; i += 1) {
+      now = step(now, rows, 1, random, 600, extra);
+      const a = agent(now, "a").at;
+      for (const other of [agent(now, "b").at, ...extra])
+        closest = Math.min(closest, Math.hypot(a.x - other.x, a.z - other.z));
+    }
+    return { now, closest };
+  };
+
+  it("Nobody walks through anyone: an agent steps around another standing in its way, and still gets there", () => {
+    const blocked = withAgent(withAgent(EMPTY_WORLD, walker), {
+      id: "b",
+      needs: FULL,
+      at: standing,
+      plan: { kind: "spot", spot: "sofa", seat: 0, left: 600, playing: false },
+    });
+    const { now, closest } = track(blocked);
+
+    expect(closest).toBeGreaterThanOrEqual(0.3);
+    expect(agent(now, "a").at).toEqual(to);
+  });
+
+  it("Pets go around people: an agent steps around you or a pet in its way", () => {
+    const alone = withAgent(withAgent(EMPTY_WORLD, walker), {
+      id: "b",
+      needs: FULL,
+      at: desk(3),
+      plan: { kind: "desk", rest: 600 },
+    });
+    const { now, closest } = track(alone, [standing]);
+
+    expect(closest).toBeGreaterThanOrEqual(0.3);
+    expect(agent(now, "a").at).toEqual(to);
+  });
+});
+
 describe("step: shifts you can see", () => {
   it("Clocking in: an off-shift agent who starts working walks in through the front door to its desk", () => {
     const off = step(EMPTY_WORLD, [lifeRow("a", "clocked_out", 3)], 0, seededRandom(1));

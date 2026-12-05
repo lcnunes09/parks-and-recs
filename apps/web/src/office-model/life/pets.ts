@@ -1,4 +1,5 @@
 import { DOOR, pathBetween, pathLength, pointAlong, WALK_SPEED, type Point } from "./paths.ts";
+import { stride } from "./space.ts";
 
 /**
  * Pixel the dog and Mochi the cat. They nap, wander between a few cosy spots and sometimes follow you when you
@@ -8,7 +9,14 @@ export type PetKind = "dog" | "cat";
 
 export type PetPlan =
   | { readonly kind: "nap"; readonly left: number }
-  | { readonly kind: "walk"; readonly route: readonly Point[]; readonly walked: number }
+  | {
+      readonly kind: "walk";
+      readonly route: readonly Point[];
+      readonly walked: number;
+      /** Personal space (see `space.ts`). */
+      readonly waited?: number;
+      readonly aside?: number;
+    }
   /** Trotting after you for `left` more seconds. */
   | { readonly kind: "follow"; readonly left: number };
 
@@ -73,7 +81,14 @@ function wander(pet: PetLife, random: Random, wings: number): PetLife {
   return { ...pet, plan: { kind: "walk", route: pathBetween(pet.at, to, wings), walked: 0 } };
 }
 
-function stepPet(pet: PetLife, you: CeoMove, seconds: number, random: Random, wings: number): PetLife {
+function stepPet(
+  pet: PetLife,
+  you: CeoMove,
+  seconds: number,
+  random: Random,
+  wings: number,
+  others: readonly Point[],
+): PetLife {
   const { plan } = pet;
   switch (plan.kind) {
     case "nap": {
@@ -81,9 +96,9 @@ function stepPet(pet: PetLife, you: CeoMove, seconds: number, random: Random, wi
       return left > 0 ? { ...pet, plan: { kind: "nap", left } } : wander(pet, random, wings);
     }
     case "walk": {
-      const walked = plan.walked + WALK_SPEED * seconds;
-      if (walked < pathLength(plan.route))
-        return { ...pet, at: pointAlong(plan.route, walked), plan: { ...plan, walked } };
+      const moved = stride(pet.at, plan, WALK_SPEED * seconds, seconds, others, wings);
+      if (moved.walking.walked < pathLength(moved.walking.route))
+        return { ...pet, at: moved.at, plan: { kind: "walk", ...moved.walking } };
       return { ...pet, at: plan.route.at(-1) ?? pet.at, plan: { kind: "nap", left: between(random, NAP) } };
     }
     case "follow": {
@@ -110,6 +125,7 @@ function fallAsleep(pet: PetLife): PetLife {
 
 /**
  * Pets one tick later. When you set off on a walk, one pet sometimes comes along. `calm` is reduced motion.
+ * `people` are where the agents and you are: walking pets go around them, and around each other.
  */
 export function stepPets(
   pets: readonly PetLife[],
@@ -118,12 +134,16 @@ export function stepPets(
   random: Random,
   wings: number,
   calm: boolean,
+  people: readonly Point[] = [],
 ): readonly PetLife[] {
   if (calm) return pets.map(fallAsleep);
   const follower = you.startedWalk && random() < FOLLOW_CHANCE ? Math.floor(random() * pets.length) : -1;
   return pets.map((pet, i) =>
     i === follower
       ? { ...pet, plan: { kind: "follow", left: between(random, FOLLOW) } }
-      : stepPet(pet, you, seconds, random, wings),
+      : stepPet(pet, you, seconds, random, wings, [
+          ...people,
+          ...pets.filter((other) => other !== pet).map((o) => o.at),
+        ]),
   );
 }

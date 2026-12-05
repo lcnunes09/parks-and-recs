@@ -1,0 +1,193 @@
+import type { Harness, PermissionMode, WorkState } from "@parks-and-recs/core";
+import { agoWords } from "./since.ts";
+import { STATUS, type AgentView, type StatusGroup } from "./status.ts";
+
+/**
+ * Harness in the office: how each agent is set up to work, in plain words. One table per idea (Open/Closed: a new
+ * tool, rule or mode is one new row). Only facts the office was given are shown; a missing one says "Unknown".
+ */
+
+/** What the harness pieces need from a panel row: its live facts and its roster entry's harness. */
+export interface HarnessRow {
+  readonly helperOf?: string | undefined;
+  readonly runsIn?: AgentView["runsIn"];
+  readonly lastHeardAt?: number | undefined;
+  readonly permissionMode?: PermissionMode | undefined;
+  readonly member: { readonly harness?: Harness | undefined };
+}
+
+// ---------- where it runs ----------
+
+export type BadgeKind = "computer" | "schedule" | "helper" | "cloud";
+
+export interface RunBadge {
+  readonly kind: BadgeKind;
+  /** What the badge says to a screen reader, and the card's "Runs on" line. */
+  readonly words: string;
+}
+
+const RUN_BADGES: ReadonlyMap<Exclude<BadgeKind, "helper">, { words: string; card: string }> = new Map([
+  ["computer", { words: "Runs on your computer", card: "Your computer" }],
+  ["schedule", { words: "Runs on a schedule", card: "A schedule" }],
+  ["cloud", { words: "Runs in the cloud", card: "The cloud" }],
+]);
+
+function runsOn(row: HarnessRow): Exclude<BadgeKind, "helper"> {
+  if (row.runsIn === "cloud") return "cloud";
+  return row.member.harness?.runsOn === "schedule" ? "schedule" : "computer";
+}
+
+/** The name tag's badge: a helper says who started it; otherwise where the agent runs. */
+export function runBadge(row: HarnessRow, titleOf: (agentId: string) => string): RunBadge {
+  if (row.helperOf !== undefined) return { kind: "helper", words: `Helper of ${titleOf(row.helperOf)}` };
+  const kind = runsOn(row);
+  return { kind, words: RUN_BADGES.get(kind)?.words ?? "" };
+}
+
+// ---------- tools ----------
+
+export type ToolKind = "reading" | "editing" | "command" | "web" | "other";
+
+const TOOL_KINDS: ReadonlyMap<string, ToolKind> = new Map([
+  ["Read", "reading"],
+  ["Grep", "reading"],
+  ["Glob", "reading"],
+  ["Edit", "editing"],
+  ["Write", "editing"],
+  ["NotebookEdit", "editing"],
+  ["Bash", "command"],
+  ["WebFetch", "web"],
+  ["WebSearch", "web"],
+]);
+
+/** The kind of a tool, from its name only (never its input). Anything not in the table is "other". */
+export function toolKind(tool: string): ToolKind {
+  return TOOL_KINDS.get(tool) ?? "other";
+}
+
+const GATE_WORDS: ReadonlyMap<ToolKind, string> = new Map([
+  ["reading", "wants to read files"],
+  ["editing", "wants to change files"],
+  ["command", "wants to run a command"],
+  ["web", "wants to look things up online"],
+  ["other", "wants to use a tool"],
+]);
+
+/** What an agent stopped at a gate wants to do: "wants to run a command". Never the command itself. */
+export function gateWords(tool: string | undefined): string {
+  return tool === undefined ? "needs your OK" : (GATE_WORDS.get(toolKind(tool)) ?? "wants to use a tool");
+}
+
+// ---------- rules ----------
+
+const SIGN_OFF_WORDS: ReadonlyMap<string, string> = new Map([
+  ["merge-to-main", "Merge to main"],
+  ["add-dependency", "Add a dependency"],
+  ["approve-proposal", "Approve a proposal"],
+  ["delete-data", "Delete data"],
+  ["release", "Publish a release"],
+]);
+
+/** A sign-off step in words; one the table does not know reads as its id with spaces. */
+export function signOffWords(step: string): string {
+  const known = SIGN_OFF_WORDS.get(step);
+  if (known !== undefined) return known;
+  const words = step.replaceAll("-", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+const MODE_WORDS: ReadonlyMap<PermissionMode, string> = new Map([
+  ["default", "Ask first (default)"],
+  ["plan", "Plan only"],
+  ["acceptEdits", "Accept edits"],
+  ["auto", "Auto"],
+  ["dontAsk", "Don't ask"],
+  ["bypassPermissions", "Bypass permissions"],
+]);
+
+export function modeWords(mode: PermissionMode | undefined): string {
+  return (mode === undefined ? undefined : MODE_WORDS.get(mode)) ?? "Unknown";
+}
+
+/** Tools most agents might reach for; the ones missing from an agent's list show as "Can't use". */
+export const COMMON_TOOLS = ["Read", "Edit", "Write", "Bash", "WebSearch", "WebFetch"] as const;
+
+const TOOL_NAMES: ReadonlyMap<string, string> = new Map([
+  ["WebSearch", "Web search"],
+  ["WebFetch", "Web pages"],
+]);
+const toolName = (tool: string): string => TOOL_NAMES.get(tool) ?? tool;
+
+export type ChipLevel = "can" | "ask" | "cannot";
+
+export interface PermissionChip {
+  readonly level: ChipLevel;
+  readonly words: string;
+}
+
+/** The card's chips: green "Can use", amber "Needs your OK", red "Can't use", each with words. */
+export function permissionChips(harness: Harness | undefined): PermissionChip[] {
+  if (harness === undefined) return [];
+  const can: PermissionChip[] =
+    harness.tools === "all"
+      ? [{ level: "can", words: "All tools (no list set)" }]
+      : harness.tools.map((tool) => ({ level: "can", words: toolName(tool) }));
+  const ask = harness.signOff.map((step): PermissionChip => ({ level: "ask", words: signOffWords(step) }));
+  const tools = harness.tools;
+  const cannot =
+    tools === "all"
+      ? []
+      : COMMON_TOOLS.filter((tool) => !tools.includes(tool)).map((tool): PermissionChip => ({
+          level: "cannot",
+          words: toolName(tool),
+        }));
+  return [...can, ...ask, ...cannot];
+}
+
+// ---------- the card ----------
+
+const UNKNOWN = "Unknown";
+const DEFAULT_MODEL = "Default (set in Claude Code)";
+const PROJECT_INSTRUCTIONS = "the project's CLAUDE.md";
+
+/** The card's "How it runs" lines, as [label, words] pairs in the order the card shows them. */
+export function howItRuns(
+  row: HarnessRow,
+  titleOf: (agentId: string) => string,
+  now: number,
+): [string, string][] {
+  const { harness } = row.member;
+  const kind = runsOn(row);
+  const startsWith =
+    harness === undefined
+      ? UNKNOWN
+      : harness.definition === undefined
+        ? `The project's CLAUDE.md`
+        : `${harness.definition} and ${PROJECT_INSTRUCTIONS}`;
+  return [
+    ["Runs on", RUN_BADGES.get(kind)?.card ?? UNKNOWN],
+    ...(row.helperOf === undefined ? [] : [["Started by", titleOf(row.helperOf)] as [string, string]]),
+    ["Model", harness === undefined ? UNKNOWN : (harness.model ?? DEFAULT_MODEL)],
+    ["Permission mode", modeWords(row.permissionMode)],
+    ["Starts with", startsWith],
+    ["Last heard", row.lastHeardAt === undefined ? "Never" : agoWords(row.lastHeardAt, now)],
+  ];
+}
+
+// ---------- the desk light ----------
+
+export type Light = "green" | "amber" | "dark";
+
+/** One light per status group, so the light can never disagree with the status. */
+export const LIGHTS: ReadonlyMap<StatusGroup, Light> = new Map([
+  ["working", "green"],
+  ["needs-you", "amber"],
+  ["for-you", "dark"],
+  ["free", "dark"],
+  ["off", "dark"],
+]);
+
+export function lightFor(state: WorkState): Light {
+  // eslint-disable-next-line security/detect-object-injection -- state is a typed WorkState, a fixed key
+  return LIGHTS.get(STATUS[state].group) ?? "dark";
+}

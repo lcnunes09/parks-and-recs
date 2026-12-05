@@ -74,11 +74,12 @@ describe("OfficeProjection", () => {
         tool: "Bash",
         since: T0 + SECOND,
         sessionSince: T0 + SECOND,
+        lastHeardAt: T0 + SECOND,
       },
     ]);
   });
 
-  it("publishes nothing for a note that changes nothing", () => {
+  it("a note that changes nothing else still updates when the agent was last heard from", () => {
     const { record, projection, changes } = setup();
     projection.start();
     record(makeEvent("prompt_received"));
@@ -86,7 +87,13 @@ describe("OfficeProjection", () => {
 
     record(makeEvent("tool_finished", { at: T0 + SECOND }));
 
-    expect(changes).toEqual([]);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({
+      agentId: "builder",
+      state: "thinking",
+      since: T0,
+      lastHeardAt: T0 + SECOND,
+    });
   });
 
   it("does not publish again for a duplicate note", () => {

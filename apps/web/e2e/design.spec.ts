@@ -17,7 +17,7 @@ test.beforeAll(async () => {
   await office.start();
   // A small, fixed scene: one agent working, one waiting for you.
   await office.post("tool_started", "builder", { tool: "Edit", project: "website" });
-  await office.post("approval_requested", "reviewer", { project: "parks-and-recs" });
+  await office.post("approval_requested", "reviewer", { project: "parks-and-recs", tool: "Bash" });
   // …and one that has replied, from a named session in the desktop app (For you).
   await office.post("session_started", "qa-tester", {
     model: "claude-opus-5",
@@ -25,6 +25,13 @@ test.beforeAll(async () => {
     sessionName: "Check the sofa",
   });
   await office.post("reply_ready", "qa-tester");
+  // The Cloud crew: a thread from your phone on the patio, and a roster agent working in the cloud.
+  await office.post("tool_started", "cloud:a1b2c3d4", {
+    tool: "Bash",
+    runsIn: "cloud",
+    sessionName: "Plan the launch",
+  });
+  await office.post("prompt_received", "spec-writer", { runsIn: "cloud" });
 });
 
 test.afterAll(async () => {

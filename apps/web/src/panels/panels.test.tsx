@@ -116,6 +116,15 @@ describe("TeamList", () => {
 });
 
 describe("NeedsYouTray", () => {
+  it("Stopped at a gate: says what the agent wants to do in plain words, never the command", () => {
+    const rows = [row("reviewer", "Reviewer", { state: "blocked", tool: "Bash", since: NOW - MIN })];
+
+    render(<NeedsYouTray rows={rows} now={NOW} onShow={() => undefined} />);
+
+    const tray = screen.getByRole("complementary", { name: "Needs you" });
+    expect(within(tray).getByText("wants to run a command")).toBeDefined();
+  });
+
   it("lists who waits for your OK with project and how long, and points to Claude Code", () => {
     const onShow = vi.fn();
     const rows = [
