@@ -44,6 +44,8 @@ export interface OfficeAppDeps {
   readonly questions?: QuestionDesk;
   /** Model-written banter (the fun budget is on). Left out, windows get written lines only. */
   readonly fun?: LiveWindowDeps["fun"];
+  /** The Tokens tab's numbers, when the fun budget is on. */
+  readonly budget?: LiveWindowDeps["budget"];
   /** Notes each answer given from the office: who and which answer, never what was asked. */
   readonly writeAnswer?: (line: AnswerLogLine) => void;
   /** How long one wait for an answer is held open. Tests shorten it. */
@@ -158,6 +160,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         authTimeoutMs: deps.liveAuthTimeoutMs ?? LIVE_AUTH_TIMEOUT_MS,
         version: deps.version ?? "dev",
         ...(deps.fun !== undefined ? { fun: deps.fun } : {}),
+        ...(deps.budget !== undefined ? { budget: deps.budget } : {}),
         ...(questions !== undefined
           ? {
               questions,

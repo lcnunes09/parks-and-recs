@@ -1,6 +1,11 @@
 import type { AgentDisplayState, AgentEvent } from "@parks-and-recs/core";
+import type { SaidByOffice } from "../budget/fun-clock.ts";
 
 /** Everything that travels on the office bus. */
 export type OfficeMessage =
   | { readonly kind: "event_recorded"; readonly event: AgentEvent }
-  | { readonly kind: "agent_changed"; readonly agent: AgentDisplayState };
+  | { readonly kind: "agent_changed"; readonly agent: AgentDisplayState }
+  /** An evening thought or the star's thank-you, for every window's chat. */
+  | { readonly kind: "office_said"; readonly line: SaidByOffice }
+  /** Tokens were spent or a thought was kept: windows fetch the new budget report. */
+  | { readonly kind: "budget_changed" };

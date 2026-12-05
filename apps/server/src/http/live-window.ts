@@ -1,5 +1,6 @@
 import type { DayPart, SaidLine, SeatedMember } from "@parks-and-recs/core";
 import type { BanterRequest } from "../budget/fun-desk.ts";
+import { OFF, type BudgetReport } from "../budget/report.ts";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
@@ -39,6 +40,8 @@ export interface LiveWindowDeps {
   readonly onAnswer?: (line: { readonly answered: Behavior; readonly agentId: string }) => void;
   /** Model-written banter, when the fun budget is on. Left out, every request is answered "none". */
   readonly fun?: { banter(request: BanterRequest): Promise<readonly SaidLine[] | undefined> };
+  /** The Tokens tab's numbers. Left out, the fun budget is off. */
+  readonly budget?: () => BudgetReport;
 }
 
 /** The one message a window may send after the key: your answer to an open question. Anything else is ignored. */
@@ -120,9 +123,12 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       agents: deps.projection.snapshot(),
       team: deps.team,
       ...(deps.questions !== undefined ? { questions: deps.questions.questions() } : {}),
+      budget: deps.budget?.() ?? OFF,
     });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
+      if (message.kind === "office_said") send({ type: "say", ...message.line });
+      if (message.kind === "budget_changed") send({ type: "budget", budget: deps.budget?.() ?? OFF });
     });
     socket.on("close", unsubscribe);
 

@@ -175,3 +175,55 @@ describe("parseBanter", () => {
     expect(parseBanter("null")).toBeUndefined();
   });
 });
+
+describe("the budget over the live window", () => {
+  it("sends the report with the picture, then each office line and each change", async () => {
+    const port = await freePort();
+    const log = SqliteEventLog.open(":memory:");
+    const bus = new InProcessEventBus<OfficeMessage>();
+    const clock = manualClock();
+    const projection = new OfficeProjection({ log, bus, clock, roster: testRoster });
+    projection.start();
+    let used = 0;
+    const app = buildOfficeApp({
+      port,
+      token: TOKEN,
+      eventLog: log,
+      record: recordActivity({ log, bus, clock }),
+      projection,
+      bus,
+      writeLog: () => undefined,
+      team: [],
+      budget: () => ({
+        on: true,
+        today: {
+          fun: used,
+          funTotal: 20_000,
+          growth: 0,
+          growthTotal: 5_000,
+          bonus: 0,
+          bonusTotal: 2_000,
+          month: used,
+        },
+      }),
+    });
+    apps.push(app);
+    await app.listen({ host: "127.0.0.1", port });
+    const window = await openWindow(port);
+    await eventually(() => {
+      expect(window.received[0]).toMatchObject({ type: "snapshot", budget: { on: true, today: { fun: 0 } } });
+    });
+
+    used = 150;
+    bus.publish({ kind: "budget_changed" });
+    bus.publish({ kind: "office_said", line: { from: "builder", text: "A good day.", kind: "growth" } });
+
+    await eventually(() => {
+      expect(window.received.slice(1)).toMatchObject([
+        { type: "budget", budget: { today: { fun: 150 } } },
+        { type: "say", from: "builder", text: "A good day.", kind: "growth" },
+      ]);
+    });
+    window.socket.close();
+  });
+});

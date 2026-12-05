@@ -36,6 +36,15 @@ export interface SpendLedger {
   starOf(week: string): string | null | undefined;
   /** Keeps the first pick for a week; later picks for the same week are ignored. */
   setStar(week: string, agent: string | null): void;
+  /** Keeps an agent's thought for a day ("Today's thought" on its card). */
+  saveThought(agent: string, day: string, text: string): void;
+  /** Each agent's latest thought. */
+  thoughts(): Map<string, Thought>;
+}
+
+export interface Thought {
+  readonly day: string;
+  readonly text: string;
 }
 
 const add = (map: Map<string, number>, key: string, tokens: number) =>
@@ -60,6 +69,7 @@ export function spentFrom(rows: Iterable<SpendRow>, day: string, bonusFrom: stri
 export class MemorySpendLedger implements SpendLedger {
   readonly #rows: SpendRow[] = [];
   readonly #stars = new Map<string, string | null>();
+  readonly #thoughts = new Map<string, Thought>();
 
   spentOn(day: string, bonusFrom: string): Spent {
     return spentFrom(this.#rows, day, bonusFrom);
@@ -89,5 +99,14 @@ export class MemorySpendLedger implements SpendLedger {
 
   setStar(week: string, agent: string | null): void {
     if (!this.#stars.has(week)) this.#stars.set(week, agent);
+  }
+
+  saveThought(agent: string, day: string, text: string): void {
+    const latest = this.#thoughts.get(agent);
+    if (latest === undefined || latest.day <= day) this.#thoughts.set(agent, { day, text });
+  }
+
+  thoughts(): Map<string, Thought> {
+    return new Map(this.#thoughts);
   }
 }
