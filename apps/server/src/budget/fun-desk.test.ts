@@ -63,6 +63,15 @@ describe("FunDesk banter", () => {
     );
   });
 
+  it("A model-written reply: the opening line goes in the prompt, said by the first speaker", async () => {
+    const { fun, write } = desk();
+
+    await fun.banter({ ...cafe(), opener: "Oat milk or regular today?" });
+
+    const [prompt] = write.mock.calls[0] as [Prompt, number];
+    expect(prompt.user).toContain("Leo: Oat milk or regular today?");
+  });
+
   it("The call fails: no lines and nothing charged", async () => {
     const { fun, ledger } = desk({ write: () => Promise.reject(new Error("timed out")) });
 

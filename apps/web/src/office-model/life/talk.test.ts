@@ -181,6 +181,24 @@ describe("talk", () => {
     expect(new Set(said.map((line) => line.spot))).toEqual(new Set(["cafe", "lunch"]));
   });
 
+  it("Two spots at once: each line carries its conversation, so the log can keep them together", () => {
+    const w = world(
+      sitting("iris", "cafe", 0),
+      sitting("kenji", "cafe", 1),
+      sitting("leo", "games", 0),
+      sitting("sam", "games", 1),
+    );
+    const { said } = run(w, 200, 4);
+    const ids = (spot: SpotId) => new Set(said.filter((l) => l.spot === spot).map((l) => l.conversation));
+
+    expect(ids("cafe").size).toBeGreaterThanOrEqual(1);
+    expect(ids("games").size).toBeGreaterThanOrEqual(1);
+    for (const id of ids("cafe")) expect(ids("games").has(id)).toBe(false);
+    const first = said.find((l) => l.spot === "cafe");
+    const sameTalk = said.filter((l) => l.conversation === first?.conversation);
+    expect(sameTalk.length).toBeGreaterThanOrEqual(2);
+  });
+
   it("is calm: the same seed gives the same conversations", () => {
     const w = world(sitting("iris", "park", 0), sitting("kenji", "park", 1));
     expect(run(w, 300, 7).said).toEqual(run(w, 300, 7).said);
@@ -228,8 +246,14 @@ describe("model-written lines", () => {
       said.push(...step.said);
     }
     expect(said).toEqual([
-      { speaker: "kenji", text: "Best coffee in the park.", fun: true, spot: "cafe" },
-      { speaker: "iris", text: "You say that every morning.", fun: true, spot: "cafe" },
+      { speaker: "kenji", text: "Best coffee in the park.", fun: true, spot: "cafe", conversation: "cafe-1" },
+      {
+        speaker: "iris",
+        text: "You say that every morning.",
+        fun: true,
+        spot: "cafe",
+        conversation: "cafe-1",
+      },
     ]);
   });
 

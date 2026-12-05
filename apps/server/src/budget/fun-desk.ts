@@ -42,6 +42,8 @@ export interface BanterRequest {
   readonly moods: readonly string[];
   readonly place: string;
   readonly part: DayPart;
+  /** The written line the conversation opened with, said by the first speaker; the model writes the replies. */
+  readonly opener?: string | undefined;
 }
 
 export interface DayCounts {
@@ -105,7 +107,7 @@ export class FunDesk {
       speakers: known.map((p, i) => ({ ...p, mood: request.moods.at(i) ?? "fine" })),
       place: request.place,
       part: request.part,
-      said: [],
+      said: request.opener === undefined ? [] : [{ speaker: known[0]?.name ?? "", text: request.opener }],
     });
     const charge = funCharge(
       this.#spent(),

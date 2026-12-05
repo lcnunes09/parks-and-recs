@@ -88,11 +88,15 @@ export function banterPrompt(facts: BanterFacts): Prompt {
   const speakers = facts.speakers.map((s) => `${who(s)}, feeling ${s.mood}`).join("; ");
   const said = facts.said.map((line) => `${line.speaker}: ${line.text}`).join("\n");
   return {
-    system: `${VOICE} Write 2 to 4 lines of chat, at most ${String(BANTER_CHARS)} characters each, taking turns.`,
+    system:
+      `${VOICE} Write 2 to 4 lines of chat, at most ${String(BANTER_CHARS)} characters each, taking turns. ` +
+      "Each line answers the one before it, like a real conversation.",
     user:
       `Speakers: ${speakers}. They are at the ${facts.place} in the ${facts.part}.` +
-      (said === "" ? "" : `\nAlready said:\n${said}`) +
-      "\nContinue their small talk. Use only the speakers' names as speaker.",
+      (said === ""
+        ? "\nWrite their small talk."
+        : `\nAlready said:\n${said}\nWrite the replies that follow, starting with an answer to the last line.`) +
+      " Use only the speakers' names as speaker.",
   };
 }
 

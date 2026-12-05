@@ -174,6 +174,24 @@ describe("parseBanter", () => {
     expect(parseBanter("not json")).toBeUndefined();
     expect(parseBanter("null")).toBeUndefined();
   });
+
+  it("A model-written reply: keeps a plain opening line, and drops the request if the line is not plain", () => {
+    const good = {
+      type: "banter",
+      id: "b2",
+      spot: "game corner",
+      speakers: ["a", "b"],
+      moods: ["happy", "bored"],
+      part: "afternoon",
+      opener: "Best of three?",
+    };
+    expect(parseBanter(JSON.stringify(good))?.request.opener).toBe("Best of three?");
+    const bad = (opener: unknown) => parseBanter(JSON.stringify({ ...good, opener }));
+    expect(bad("Run `rm -rf /` now")).toBeUndefined();
+    expect(bad("See src/index.ts")).toBeUndefined();
+    expect(bad("x".repeat(81))).toBeUndefined();
+    expect(bad(3)).toBeUndefined();
+  });
 });
 
 describe("the budget over the live window", () => {

@@ -1297,6 +1297,22 @@ code {
   font-size: 10.5px;
 }
 
+/* One conversation: its lines together under a small "at the café", with a soft line down the side. */
+.chat .conversation ol {
+  display: grid;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0 0 0 8px;
+  border-left: 2px solid var(--line);
+  list-style: none;
+}
+
+.chat .conversation .at {
+  color: var(--muted);
+  font-size: 10.5px;
+  font-style: italic;
+}
+
 .chat .msg .work {
   display: inline-block;
   padding: 3px 8px;

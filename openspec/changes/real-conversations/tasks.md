@@ -12,8 +12,8 @@
 
 ## 3. The log and the fun budget
 
-- [ ] 3.1 Test then group a conversation's lines under its place in the Chat section (verify: "Two spots at once")
-- [ ] 3.2 Test then send the opener in the banter request and ask the model for replies (verify: "A model-written reply")
+- [x] 3.1 Test then group a conversation's lines under its place in the Chat section (verify: "Two spots at once")
+- [x] 3.2 Test then send the opener in the banter request and ask the model for replies (verify: "A model-written reply")
 
 ## 4. Check
 
