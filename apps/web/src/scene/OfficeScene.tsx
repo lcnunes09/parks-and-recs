@@ -7,6 +7,7 @@ import {
   ceoDrawn,
   doingNow,
   drawnAgent,
+  foodBubble,
   isClick,
   lookFor,
   placeForSeat,
@@ -78,10 +79,19 @@ const START_TILT = Math.PI / 3.4;
 type Controls = ComponentRef<typeof OrbitControls>;
 
 /** Name tag, project chip and speech bubble: HTML on top of the 3D room, so text stays crisp and escaped. */
-function Tag({ row, onSelect }: { readonly row: AgentRow; readonly onSelect: (id: string) => void }) {
+function Tag({
+  row,
+  food,
+  onSelect,
+}: {
+  readonly row: AgentRow;
+  /** What the agent is eating at the lunch table; work always comes first in the bubble. */
+  readonly food?: string | undefined;
+  readonly onSelect: (id: string) => void;
+}) {
   const status = STATUS[row.state];
   const working = status.group === "working" || status.group === "needs-you";
-  const bubble = working ? doingNow(row) : undefined;
+  const bubble = working ? doingNow(row) : food;
   return (
     <Html position={[0, 2.5, 0]} center zIndexRange={[20, 0]}>
       <div className={`tag ${row.state === "blocked" ? "tag-waiting" : ""}`}>
@@ -150,7 +160,7 @@ function Agent({
               phase={row.member.seat * 0.7}
             />
           </group>
-          <Tag row={row} onSelect={onSelect} />
+          <Tag row={row} food={foodBubble(lived)} onSelect={onSelect} />
         </Mover>
       )}
     </>
