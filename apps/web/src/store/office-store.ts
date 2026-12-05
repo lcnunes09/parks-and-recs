@@ -1,7 +1,13 @@
 import type { SeatedMember } from "@parks-and-recs/core";
 import { createStore } from "zustand/vanilla";
 import type { ConnectionEvent, ConnectionStatus } from "../live/office-connection.ts";
-import { CEO_LOOK, cloudCrewRows, type AgentView, type FullLook } from "../office-model/index.ts";
+import {
+  CEO_LOOK,
+  cloudCrewRows,
+  type AgentView,
+  type FullLook,
+  type Question,
+} from "../office-model/index.ts";
 
 export interface OfficeState {
   readonly status: ConnectionStatus;
@@ -23,6 +29,8 @@ export interface OfficeState {
   readonly youOpen: boolean;
   /** The replies you pressed "Got it" on, in this browser (see `seenKey`). */
   readonly seen: ReadonlySet<string>;
+  /** Open approvals you may answer from Needs you (answering from the office is on). Never saved. */
+  readonly questions: readonly Question[];
 }
 
 export interface OfficeActions {
@@ -77,6 +85,7 @@ export function createOfficeStore({
     ceoLook,
     youOpen: false,
     seen,
+    questions: [],
     markSeen: (key) => {
       const next = new Set(get().seen).add(key);
       set({ seen: next });
@@ -93,7 +102,11 @@ export function createOfficeStore({
             device: event.device,
             team: event.team,
             agents: new Map(event.agents.map((a) => [a.agentId, a])),
+            questions: event.questions ?? [],
           });
+          return;
+        case "questions":
+          set({ questions: event.questions });
           return;
         case "agent":
           set((state) => ({ agents: new Map(state.agents).set(event.agent.agentId, event.agent) }));

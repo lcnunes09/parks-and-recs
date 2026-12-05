@@ -13,7 +13,7 @@ import { SummaryLine } from "./panels/SummaryLine.tsx";
 import { Tabs } from "./panels/Tabs.tsx";
 import { TeamList } from "./panels/TeamList.tsx";
 import { YouCard } from "./panels/YouCard.tsx";
-import { ceoWords, nameOrId, wingsFor, type FullLook } from "./office-model/index.ts";
+import { ceoWords, nameOrId, wingsFor, type Behavior, type FullLook } from "./office-model/index.ts";
 import { createLifeStore, type LifeStore } from "./store/life-store.ts";
 import { rowsOf, type AgentRow, type OfficeStore } from "./store/office-store.ts";
 
@@ -55,6 +55,8 @@ export interface AppProps {
   readonly narrow?: boolean;
   /** Office life, passed through to the room. */
   readonly life?: LifeStore;
+  /** Sends your Approve or Deny to the office. Left out (as in tests), Needs you only points to Claude Code. */
+  readonly onAnswer?: (id: string, behavior: Behavior) => void;
 }
 
 /**
@@ -63,7 +65,15 @@ export interface AppProps {
  * section folding on its header, so the office stays clear; views top right; camera and agent card bottom
  * right. Without the room (no 3D, or in tests), the same panels stack on a plain page.
  */
-export function App({ store, clock = Date.now, has3D = true, Room, narrow = false, life }: AppProps) {
+export function App({
+  store,
+  clock = Date.now,
+  has3D = true,
+  Room,
+  narrow = false,
+  life,
+  onAnswer,
+}: AppProps) {
   const status = useStore(store, (s) => s.status);
   const version = useStore(store, (s) => s.version);
   const device = useStore(store, (s) => s.device);
@@ -78,6 +88,7 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
   const openYou = useStore(store, (s) => s.openYou);
   const seen = useStore(store, (s) => s.seen);
   const markSeen = useStore(store, (s) => s.markSeen);
+  const questions = useStore(store, (s) => s.questions);
   // Without office life (as in most tests) a still, empty life store stands in, so the hooks below always run.
   const still = useMemo(() => createLifeStore({ random: () => 0.5 }), []);
   const lifeStore = life ?? still;
@@ -125,7 +136,13 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
       )}
       <section className="card side" aria-label="Office panels">
         <SummaryLine rows={rows} now={now} version={version} />
-        <NeedsYouTray rows={rows} now={now} onShow={select} />
+        <NeedsYouTray
+          rows={rows}
+          now={now}
+          onShow={select}
+          questions={questions}
+          {...(onAnswer ? { onAnswer } : {})}
+        />
         <ForYouTray rows={rows} now={now} seen={seen} onShow={select} onSeen={markSeen} />
         <section className="team-section">
           <FoldHeader

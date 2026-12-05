@@ -1200,3 +1200,52 @@ code {
 .summary .sep {
   margin-left: 4px;
 }
+
+/* Answering approvals from the office: what the agent asks to do, Approve, and Deny with one check. */
+.needs-you .answer {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.needs-you .preview {
+  display: block;
+  max-height: 6.5em;
+  overflow: auto;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #1d2124;
+  color: #f4f1ea;
+  font:
+    12px/1.35 ui-monospace,
+    "SFMono-Regular",
+    Menlo,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.needs-you .answer-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.needs-you .answer-buttons span {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+
+.needs-you button.approve {
+  border-color: #2fa36b;
+  background: #2fa36b;
+  color: #ffffff;
+}
+
+.needs-you button.deny {
+  border-color: #c2410c;
+  color: #c2410c;
+}

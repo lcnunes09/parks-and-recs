@@ -50,10 +50,43 @@ npm run office:disconnect-claude   # takes them out again; your own hooks stay
 This adds background hooks to `~/.claude/settings.json`. For each moment (a session starts, a tool
 starts, Claude asks for approval, and so on) they send the office only the moment, the tool's name, the
 project folder's name and the session id. Prompts, commands, file contents, replies and paths never leave
-Claude Code. The hooks give up after half a second, print nothing, and never answer an approval for you.
+Claude Code. The hooks give up after half a second, print nothing, and never answer an approval for you
+(unless you switch on answering from the office, below).
 
 Your main sessions show as **Sam, the Generalist**. Work by a helper on the team roster (such as Priya, the
 Reviewer) shows on that helper. Agents' names live in `team/roster.yaml` (see `team/README.md`).
+
+### Answer approvals from the office (off by default)
+
+Normally an agent that needs your OK waits in Claude Code, and the office only points there. To press
+**Approve** or **Deny** in the office instead, add this line to `~/.parks-and-recs/office.env` on that computer:
+
+```text
+OFFICE_ANSWERS=on
+```
+
+Then run `npm run office:connect-claude` again: it adds one more hook, which waits (up to about 10 minutes) for
+your answer each time Claude Code asks for approval. Restart the office (or run `parks-update`) so it reads the
+setting. While a question is open, **Needs you** shows what the agent wants to do, for example the command
+`npm test` or the file it wants to change, with **Approve** and **Deny**. Deny asks once more ("Deny Leo running
+this command?") so a slip of the mouse does not stop work. You can still answer in Claude Code; whichever comes
+first counts.
+
+What to know before switching it on:
+
+- **It fails closed.** If the office is not running, the key is wrong, nobody answers in time, or anything looks
+  odd, the hook gives no answer and Claude Code asks you in the terminal as usual. The office never approves
+  anything on its own.
+- **The command text is shown, only here.** It is cut to 300 characters, anything that looks like a key or
+  password is replaced with "hidden: looks like a secret", and it is kept in memory only while the question is
+  open. It is never saved in the office's history, never sent to the Cloud crew relay and never sent anywhere
+  else. The office's log notes only which agent it was and whether you approved or denied.
+- **The accepted risk.** Anything that runs as you on this computer and can read `office.env` could open the
+  office page and answer for you. That is the same reach as typing in your own terminal, which is why it is
+  off by default and set per computer.
+
+To switch it off, remove the line (or set it to anything else), run `npm run office:connect-claude` again, and
+restart the office.
 
 ## Open the office
 
