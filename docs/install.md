@@ -177,6 +177,10 @@ What happens, step by step:
 
 Your data (the event history and settings) lives outside the version folders, so updates never touch it.
 
+If the update says **"GitHub's hourly limit for your login is used up"**, nothing was changed. GitHub limits how
+many requests one login can make per hour, and other tools on the same login count too. Run the update again
+after the time it gives.
+
 ## Go back to the previous version
 
 ```bash
