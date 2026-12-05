@@ -8,10 +8,11 @@ import {
   doingNow,
   drawnAgent,
   foodBubble,
+  inTheCloud,
   moodOf,
   isClick,
   lookFor,
-  placeForSeat,
+  placeOf,
   ROOM,
   seededRandom,
   STATUS,
@@ -110,6 +111,7 @@ function Tag({
           ) : (
             working && row.project !== undefined && <span className="chip">{row.project}</span>
           )}
+          {inTheCloud(row) && <span className="chip chip-cloud">In the cloud</span>}
         </button>
       </div>
     </Html>
@@ -132,7 +134,7 @@ function Agent({
   readonly reducedMotion: boolean;
   readonly onSelect: (id: string) => void;
 }) {
-  const place = placeForSeat(row.member.seat);
+  const place = placeOf(row);
   const lived: AgentLife | undefined = useStore(life, (s) => s.world.agents.get(row.agentId));
   const drawn = drawnAgent(row.state, lived, place.facing);
   const select = () => {

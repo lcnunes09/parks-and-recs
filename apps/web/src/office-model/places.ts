@@ -6,7 +6,7 @@
  * Room units: x runs left to right, z runs back to front; one unit is about one desk wide.
  * `facing` is the turn (in radians) of the person sitting there.
  */
-export type AreaId = "hot-desks" | "planning" | "build" | "ship" | "new-hires" | "wing";
+export type AreaId = "hot-desks" | "planning" | "build" | "ship" | "new-hires" | "wing" | "cloud-crew";
 
 export interface Place {
   readonly area: AreaId;

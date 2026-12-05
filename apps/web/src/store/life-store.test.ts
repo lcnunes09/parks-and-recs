@@ -41,6 +41,16 @@ describe("life store", () => {
     expect(office.getState()).toBe(before);
   });
 
+  it("leaves the Cloud crew out of office life: they stay at their patio desks", () => {
+    const office = officeWith({ builder: "idle" });
+    office.getState().apply({ type: "agent", agent: { agentId: "cloud:a1b2c3d4", state: "thinking" } });
+    const life = createLifeStore({ random: seededRandom(1) });
+
+    tickLife(office.getState(), life, 1);
+
+    expect([...life.getState().world.agents.keys()]).toEqual(["builder", "reviewer"]);
+  });
+
   it("walks you to a named spot, and lets the pets know you set off", () => {
     const life = createLifeStore({ random: seededRandom(1) });
     life.getState().walkToPlace("cafe", 0);

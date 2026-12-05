@@ -88,3 +88,14 @@ minutes quiet. Roster helpers keep their own ids and desks, with `runsIn: "cloud
 - Separate write and read keys; the write key lives only as a network secret.
 - No prompts, replies, code or file names ever leave Claude Code (the opt-in topic from "For you" stays
   local-only and is never sent to the relay).
+
+## Notes from building it
+
+- **Where the Cloud crew sits.** A patio in front of the office, right of the front door, between the path
+  round the building and the hedge. Inside there was no free corner big enough for six desks, and the front
+  left lawn hides behind the side panel on a laptop screen. The desks face the street, under a small cloud.
+- **They stay at their desks.** Cloud crew members are not part of office life (no breaks, lunch or walks):
+  they are working somewhere else, and the patio is how the office shows them. Their desks are furniture, so
+  everyone else walks round them.
+- **Desks in arrival order.** The page seats present members in the order they arrived. When one goes quiet,
+  the ones after it move up a desk. Simple, and rare enough not to matter.

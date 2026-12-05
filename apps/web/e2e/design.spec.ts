@@ -25,6 +25,13 @@ test.beforeAll(async () => {
     sessionName: "Check the sofa",
   });
   await office.post("reply_ready", "qa-tester");
+  // The Cloud crew: a thread from your phone on the patio, and a roster agent working in the cloud.
+  await office.post("tool_started", "cloud:a1b2c3d4", {
+    tool: "Bash",
+    runsIn: "cloud",
+    sessionName: "Plan the launch",
+  });
+  await office.post("prompt_received", "spec-writer", { runsIn: "cloud" });
 });
 
 test.afterAll(async () => {

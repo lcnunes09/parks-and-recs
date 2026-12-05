@@ -37,6 +37,21 @@ describe("office store", () => {
     });
   });
 
+  it("A thread on your phone: adds the Cloud crew after the team, with their patio desks", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [] });
+    store.getState().apply({
+      type: "agent",
+      agent: { agentId: "cloud:a1b2c3d4", state: "thinking", runsIn: "cloud", sessionName: "Fix login" },
+    });
+
+    expect(rowsOf(store.getState()).map((r) => [r.agentId, r.title, r.cloudDesk])).toEqual([
+      ["builder", "Builder", undefined],
+      ["reviewer", "Reviewer", undefined],
+      ["cloud:a1b2c3d4", "Fix login", 0],
+    ]);
+  });
+
   it("follows the connection status", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "status", status: "offline" });

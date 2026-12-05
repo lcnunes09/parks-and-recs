@@ -1,3 +1,4 @@
+import { CLOUD_DESKS } from "../cloud-crew.ts";
 import { DESKS_PER_WING, placeForSeat, ROOM, WING_WIDTH, type Place } from "../places.ts";
 import type { Point } from "./paths.ts";
 
@@ -74,7 +75,8 @@ const DESK_TOP = { z: -0.75, w: 1.5, d: 0.85 } as const;
 
 /** The floor under a desk's top, for the desk at `place`. */
 export function deskTop(place: Place): Piece {
-  // Desks only face left or right, so the top is turned a quarter: its width runs front to back.
+  // Desks in the building face left or right, so their top is turned a quarter: its width runs front to
+  // back. Cloud crew desks on the patio face the street, so theirs is not.
   const sideways = Math.abs(Math.sin(place.facing)) > 0.5;
   return {
     // A point (0, z) in the desk's frame, turned by the desk's facing like the 3D group is.
@@ -94,7 +96,10 @@ export function furnitureFor(wings: number): readonly Piece[] {
   const planters = PLANTERS.map(({ x, z, length, across }) =>
     across ? { x, z, w: PLANTER_WIDTH, d: length } : { x, z, w: length, d: PLANTER_WIDTH },
   );
-  const desks = Array.from({ length: deskCount(wings) }, (_, seat) => deskTop(placeForSeat(seat)));
+  const desks = [
+    ...Array.from({ length: deskCount(wings) }, (_, seat) => placeForSeat(seat)),
+    ...CLOUD_DESKS,
+  ].map(deskTop);
   return [...FIXED, ...plants, ...planters, ...desks];
 }
 

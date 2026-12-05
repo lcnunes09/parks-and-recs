@@ -84,7 +84,8 @@ export function createLifeStore({ random, now = Date.now }: LifeStoreDeps) {
 
 /** One tick of life from the office's current status: the glue the clock calls once a second. */
 export function tickLife(office: OfficeState, life: LifeStore, seconds: number): void {
-  const rows = rowsOf(office);
+  // The Cloud crew work from the patio and do not take breaks in the building.
+  const rows = rowsOf(office).filter((row) => row.cloudDesk === undefined);
   const wings = wingsFor(rows.map((row) => row.member.seat));
   life.getState().tick(
     rows.map((row) => toLifeRow(row, row.member.seat)),
