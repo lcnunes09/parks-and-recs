@@ -42,7 +42,7 @@ if (result === null) {
   process.exitCode = 2;
 } else {
   const ok =
-    ["up_to_date", "updated"].includes(result.status) ||
+    ["up_to_date", "updated", "installed_not_running"].includes(result.status) ||
     (command === "rollback" && result.status === "rolled_back");
   process.exitCode = ok ? 0 : 1;
 }

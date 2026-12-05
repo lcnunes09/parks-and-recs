@@ -107,8 +107,10 @@ review in about 15 minutes (roughly under 400 changed lines, not counting lockfi
   "changed" lockfile. `.npmrc` turns on `engine-strict`, so an older npm stops with a clear message.
   Use `npm ci` to install; only run `npm install` when you are adding or upgrading a dependency.
 - Install scripts are decided on purpose. npm 12 blocks a dependency's install script unless
-  `allowScripts` in `package.json` allows it. Today both are `false`: `better-sqlite3` ships ready-made
-  binaries, so it needs no compiling, and `lefthook`'s script repeats our own `prepare` step. A new
+  `allowScripts` in `package.json` allows it. Today all four are `false`: `better-sqlite3` ships ready-made
+  binaries, so it needs no compiling, and `lefthook`'s script repeats our own `prepare` step. `esbuild`
+  (used by Vite and wrangler) and `workerd` (used by wrangler) get their ready-made binaries from separate
+  platform packages, so their scripts only double-check what is already there. A new
   dependency with an install script gets an entry here, with the reason in its PR.
 - Code is easy to read: small functions with one job (SOLID), no duplication, names that explain intent.
 - Docs updated where behaviour or setup changed.

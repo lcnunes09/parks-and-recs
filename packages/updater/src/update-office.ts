@@ -5,6 +5,8 @@ export type { UpdaterPorts } from "./ports.ts";
 export type UpdateResult =
   | { status: "up_to_date"; version: string }
   | { status: "updated"; from: string | null; to: string }
+  /** First install on this computer: the files are in place, but there is no background service to start yet. */
+  | { status: "installed_not_running"; version: string }
   | { status: "checksum_mismatch"; version: string }
   | { status: "rolled_back"; from: string; to: string }
   | { status: "failed"; version: string };
@@ -61,6 +63,15 @@ export async function updateOffice(ports: UpdaterPorts): Promise<UpdateResult> {
     await ports.versions.install(latest, download.packagePath);
   } finally {
     await download.cleanup();
+  }
+
+  if (!(await ports.service.isInstalled())) {
+    await ports.versions.activate(latest);
+    ports.log(
+      `Installed ${latest}. The office is not set up to run in the background on this computer yet, ` +
+        "so nothing was restarted. Run this once to start it: npm run office:install-service",
+    );
+    return { status: "installed_not_running", version: latest };
   }
 
   ports.log(`Starting ${latest}...`);
