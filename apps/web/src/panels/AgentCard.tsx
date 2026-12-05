@@ -1,16 +1,18 @@
 import { useEffect, useRef } from "react";
 import {
+  type AgentLife,
+  cardRoleOf,
   doingNow,
   modelWords,
   moodOf,
   moodWord,
+  nameOf,
   placeWords,
   projectColour,
   runsInWords,
   sinceWords,
   STATUS,
   where,
-  type AgentLife,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
@@ -53,9 +55,9 @@ export function AgentCard({ row, now, onClose, life, titleOf = asIs }: AgentCard
       </button>
       <h2 id="agent-card-title">
         <Avatar row={row} />
-        {row.title}
+        {nameOf(row)}
       </h2>
-      {member.role !== undefined && <p className="role">{member.role}</p>}
+      {cardRoleOf(row) !== undefined && <p className="role">{cardRoleOf(row)}</p>}
       <dl>
         <dt>Status</dt>
         <dd>

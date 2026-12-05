@@ -1,4 +1,12 @@
-import { byUrgency, doingNow, projectColour, sinceWords, STATUS } from "../office-model/index.ts";
+import {
+  byUrgency,
+  doingNow,
+  nameOf,
+  projectColour,
+  roleOf,
+  sinceWords,
+  STATUS,
+} from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
 import { StatusDot } from "./StatusDot.tsx";
@@ -38,8 +46,9 @@ export function BoardTab({ rows, now, onSelect }: BoardTabProps) {
                         onSelect(row.agentId);
                       }}
                     >
-                      {row.title}
+                      {nameOf(row)}
                     </button>
+                    {roleOf(row) !== undefined && <span className="role">{roleOf(row)}</span>}
                   </span>
                 </th>
                 <td>

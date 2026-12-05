@@ -60,7 +60,7 @@ test.describe("desktop", () => {
       .getByRole("complementary", { name: "Needs you" })
       .getByRole("button", { name: "Show me" })
       .click();
-    await expect(page.getByRole("dialog", { name: "Reviewer" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Priya" })).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/desktop-agent-card.png` });
     await page.keyboard.press("Escape");
 

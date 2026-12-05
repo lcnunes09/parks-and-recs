@@ -1,11 +1,13 @@
 # The company roster: one entry per agent.
 # Base definitions live in team/agents/, per-project add-ons in team/projects/<project>/.
-# title, role, look and desk are shown in the office. In phase 2 each agent picks its own name,
+# name (the agent's personal name), title (its job), role, look and desk are shown in the office. Change a name
+# here any time: one line, at most 40 characters. In phase 2 each agent picks its own name,
 # look and desk items at hiring; until then these are starting choices from the owner's prototype.
 # Desk items and styles must be ones the office can draw (see packages/core/src/team/roster.ts).
 version: 1
 agents:
   - id: generalist
+    name: Sam
     title: Generalist
     role: Your main Claude Code sessions
     look: { skin: "#c68b5e", hair: "#2a2320", style: short, accessory: headphones, shirt: "#5d6f80" }
@@ -14,6 +16,7 @@ agents:
     scope: shared
     sign_off: []
   - id: spec-writer
+    name: Iris
     title: Spec writer
     role: Writes proposals
     look: { skin: "#f1c9a5", hair: "#7a4b2a", style: long, accessory: glasses, shirt: "#c4573f" }
@@ -23,6 +26,7 @@ agents:
     scope: shared # shared across projects, or a project name for a dedicated hire
     sign_off: [approve-proposal]
   - id: ux-designer
+    name: Amara
     title: UX designer
     role: Designs flows and screens
     look: { skin: "#8d5a3b", hair: "#1e1a18", style: bun, accessory: none, shirt: "#8a62b8" }
@@ -32,6 +36,7 @@ agents:
     scope: shared
     sign_off: [approve-proposal]
   - id: builder
+    name: Leo
     title: Builder
     role: Writes the code
     look: { skin: "#e8b48a", hair: "#3a2a20", style: short, accessory: beanie, shirt: "#3f7cc4" }
@@ -41,6 +46,7 @@ agents:
     scope: shared
     sign_off: [merge-to-main, delete-data, add-dependency]
   - id: reviewer
+    name: Priya
     title: Reviewer
     role: Reviews pull requests
     look: { skin: "#f6d2b5", hair: "#d8b26a", style: pony, accessory: glasses, shirt: "#2e9a95" }
@@ -50,6 +56,7 @@ agents:
     scope: shared
     sign_off: [merge-to-main]
   - id: qa-tester
+    name: Kenji
     title: QA tester
     role: Tests what ships
     look: { skin: "#a8714a", hair: "#222222", style: afro, accessory: none, shirt: "#d08a2c" }
@@ -59,6 +66,7 @@ agents:
     scope: shared
     sign_off: []
   - id: release-keeper
+    name: Rosa
     title: Release keeper
     role: Publishes releases
     look: { skin: "#f0c49c", hair: "#8a5a3a", style: short, accessory: none, shirt: "#6a9e48" }
@@ -68,6 +76,7 @@ agents:
     scope: shared
     sign_off: [merge-to-main, publish-release]
   - id: inbox-manager
+    name: Otto
     title: Inbox Manager
     role: Three email shifts a day
     look: { skin: "#d9a27a", hair: "#3a2a20", style: long, accessory: headphones, shirt: "#b84a78" }

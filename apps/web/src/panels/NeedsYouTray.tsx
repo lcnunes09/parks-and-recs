@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { gateWords, needsYou, projectColour, sinceWords } from "../office-model/index.ts";
+import { gateWords, nameOrId, needsYou, projectColour, sinceWords } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
@@ -38,7 +38,7 @@ export function NeedsYouTray({ rows, now, onShow, startOpen = true }: NeedsYouTr
             {asks.map((ask) => (
               <li key={ask.agentId}>
                 {byId.has(ask.agentId) && <Avatar row={byId.get(ask.agentId) as AgentRow} />}
-                <span className="name">{byId.get(ask.agentId)?.title ?? ask.agentId}</span>
+                <span className="name">{nameOrId(byId.get(ask.agentId), ask.agentId)}</span>
                 {byId.get(ask.agentId)?.tool !== undefined && (
                   <span className="gate">{gateWords(byId.get(ask.agentId)?.tool)}</span>
                 )}

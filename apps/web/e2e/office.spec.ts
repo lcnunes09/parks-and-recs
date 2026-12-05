@@ -26,11 +26,12 @@ test("the private link opens the office, clears the address bar and shows change
   const team = page.getByRole("navigation", { name: "Team" }).getByRole("button");
   // You come first (your own card), then the agents, most urgent first.
   await expect(team.nth(0)).toContainText("You");
+  await expect(team.nth(1)).toContainText("Priya");
   await expect(team.nth(1)).toContainText("Reviewer");
   await expect(team.nth(2)).toContainText("Editing a file");
 
   await page.getByRole("button", { name: "Show me" }).click();
-  await expect(page.getByRole("dialog", { name: "Reviewer" })).toContainText("Needs your OK");
+  await expect(page.getByRole("dialog", { name: "Priya" })).toContainText("Needs your OK");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
@@ -49,7 +50,7 @@ test("A reply waits for you under For you, and leaves when you write to that ses
   await office.post("reply_ready", "generalist");
 
   const forYou = page.getByRole("complementary", { name: "For you" });
-  await expect(forYou).toContainText("Generalist");
+  await expect(forYou).toContainText("Sam");
   await expect(forYou).toContainText("Fix login");
   await expect(forYou).toContainText("In your terminal");
   await expect(page.getByRole("status")).toContainText("1 for you");

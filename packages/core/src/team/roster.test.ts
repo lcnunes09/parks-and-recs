@@ -74,6 +74,28 @@ describe("parseRoster", () => {
     }
   });
 
+  it("reads an agent's personal name", () => {
+    const [builder] = parseRoster("agents:\n  - id: builder\n    name: Leo\n    title: Builder\n");
+
+    expect(builder).toMatchObject({ id: "builder", name: "Leo", title: "Builder" });
+  });
+
+  it.each([
+    ["a name with a tag in it", "    name: <b>Leo</b>"],
+    ["a name longer than 40 characters", `    name: ${"L".repeat(41)}`],
+    ["an empty name", "    name: ''"],
+  ])("refuses %s, and says which field to fix", (_, line) => {
+    expect(() => parseRoster(`agents:\n  - id: builder\n${line}\n`)).toThrow(/"name"/);
+  });
+
+  it("gives everyone on the real roster a different personal name", () => {
+    const text = readFileSync(new URL("../../../../team/roster.yaml", import.meta.url), "utf8");
+    const names = parseRoster(text).map((a) => a.name);
+
+    expect(names.every((n) => n !== undefined)).toBe(true);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
   it("refuses an id that is not a plain name", () => {
     expect(() => parseRoster("agents:\n  - id: <script>\n    kind: main-session\n")).toThrow(/roster/);
   });
@@ -142,6 +164,7 @@ describe("teamFrom", () => {
       "agents:",
       "  - id: qa-tester",
       "    kind: claude-code-subagent",
+      "    name: Kenji",
       "    title: QA tester",
       "    desk: [cactus]",
       "  - id: builder",
@@ -149,7 +172,13 @@ describe("teamFrom", () => {
     ].join("\n");
 
     expect(teamFrom(parseRoster(text))).toEqual([
-      { agentId: "qa-tester", title: "QA tester", kind: "claude-code-subagent", desk: ["cactus"] },
+      {
+        agentId: "qa-tester",
+        name: "Kenji",
+        title: "QA tester",
+        kind: "claude-code-subagent",
+        desk: ["cactus"],
+      },
       { agentId: "builder", title: "Builder", kind: "claude-code-subagent", desk: [] },
     ]);
   });
