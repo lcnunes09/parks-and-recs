@@ -31,6 +31,13 @@ const MAX_LABEL_LENGTH = 80;
 const MAX_TOPIC_LENGTH = 60;
 /** A model id such as "claude-opus-5" or "claude-fable-5-2". */
 const MODEL_PATTERN = /^[a-z0-9][a-z0-9.-]{0,63}$/;
+/** A computer's name, such as "Ahsoka" or "DESKTOP-7Q2": letters, numbers, spaces and dashes, 1-24 long. */
+const DEVICE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 -]{0,23}$/;
+/** …and it ends on a letter or number, so "Laptop " and "Laptop" are not two computers. */
+const ENDS_PLAIN = /[A-Za-z0-9]$/;
+/** True for a name the office accepts for one of your computers. */
+export const isDeviceName = (name: string): boolean => DEVICE_PATTERN.test(name) && ENDS_PLAIN.test(name);
+const MAX_INSTALL_ID_LENGTH = 64;
 const ID_PATTERN = /^[A-Za-z0-9._:-]+$/;
 // Control characters (including line breaks) are not allowed in a one-line label.
 // eslint-disable-next-line no-control-regex
@@ -74,6 +81,9 @@ export const agentEventSchema = z.object(
     runsIn: z.enum(RUNS_IN).optional().catch(undefined),
     sessionName: label.optional().catch(undefined),
     topic: plainLine(MAX_TOPIC_LENGTH).optional().catch(undefined),
+    // Which of your computers a shared note came from, and that office's random install id (one-office).
+    device: z.string().refine(isDeviceName).optional().catch(undefined),
+    installId: id.max(MAX_INSTALL_ID_LENGTH).optional().catch(undefined),
   },
   { error: RULES.object },
 );
@@ -81,7 +91,16 @@ export const agentEventSchema = z.object(
 type ParsedEvent = z.infer<typeof agentEventSchema>;
 
 /** The facts that are dropped, not refused, when they are not in the expected shape. */
-export const SOFT_FACTS = ["permissionMode", "helper", "model", "runsIn", "sessionName", "topic"] as const;
+export const SOFT_FACTS = [
+  "permissionMode",
+  "helper",
+  "model",
+  "runsIn",
+  "sessionName",
+  "topic",
+  "device",
+  "installId",
+] as const;
 
 /**
  * A validated note. Soft facts are left out when they were dropped (never present as `undefined`), which
@@ -97,4 +116,8 @@ export type AgentEvent = Omit<ParsedEvent, (typeof SOFT_FACTS)[number]> & {
   readonly sessionName?: string;
   /** The first words of your prompt; only when you switched the topic setting on. */
   readonly topic?: string;
+  /** Which of your computers the note came from, such as "Ahsoka"; only on notes shared through the relay. */
+  readonly device?: string;
+  /** The sending office's random install id, so two computers cannot share one name. */
+  readonly installId?: string;
 };

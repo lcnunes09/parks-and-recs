@@ -4,12 +4,18 @@ import { handle } from "./relay.ts";
 
 const WRITE = "w".repeat(43);
 const READ = "r".repeat(43);
+const COMPUTER = "c".repeat(43);
 const BASE = "https://relay.example";
 
 function relay() {
   const mailbox = new Mailbox({ shelf: new MemoryShelf(), now: () => Date.parse("2026-12-05T10:00:00Z") });
   const call = (path: string, init: RequestInit = {}) =>
-    handle(new Request(`${BASE}${path}`, init), { mailbox, writeKey: WRITE, readKey: READ });
+    handle(new Request(`${BASE}${path}`, init), {
+      mailbox,
+      writeKey: WRITE,
+      readKey: READ,
+      computerKey: COMPUTER,
+    });
   return { mailbox, call };
 }
 
@@ -90,7 +96,7 @@ describe("relay", () => {
   it("says when notes come too fast", async () => {
     const { call } = relay();
     const statuses = [];
-    for (let n = 0; n < 21; n += 1)
+    for (let n = 0; n < 41; n += 1)
       statuses.push((await call("/notes", post(note({ eventId: `e${String(n)}` })))).status);
 
     expect(statuses.at(-1)).toBe(429);
@@ -110,5 +116,88 @@ describe("relay", () => {
     expect(await (await call("/health")).json()).toEqual({ status: "ok" });
     expect((await call("/")).status).toBe(404);
     expect((await call("/notes", { method: "DELETE", ...read() })).status).toBe(404);
+  });
+});
+
+describe("relay, shared between your computers (one-office)", () => {
+  const fromAhsoka = (extra: Record<string, unknown> = {}) =>
+    note({ device: "Ahsoka", installId: "inst_a", runsIn: "terminal", ...extra });
+  const outNotes = async (call: ReturnType<typeof relay>["call"]) =>
+    (
+      (await (await call("/notes?after=0", read())).json()) as { notes: { note: Record<string, unknown> }[] }
+    ).notes.map((n) => n.note);
+
+  it("Work on the laptop shows on the desk PC: a computer's notes come out with its name, as computer work", async () => {
+    const { call } = relay();
+
+    expect((await call("/notes", post([fromAhsoka()], COMPUTER))).status).toBe(202);
+
+    expect(await outNotes(call)).toEqual([fromAhsoka()]);
+  });
+
+  it("A cloud note pretends to be your laptop: it is kept as cloud work, without the computer's name", async () => {
+    const { call } = relay();
+    await call("/notes", post(fromAhsoka()));
+
+    const [stored] = await outNotes(call);
+    expect(stored).toMatchObject({ runsIn: "cloud" });
+    expect(stored).not.toHaveProperty("device");
+    expect(stored).not.toHaveProperty("installId");
+  });
+
+  it("a computer's note cannot claim to be cloud work", async () => {
+    const { call } = relay();
+    await call("/notes", post([fromAhsoka({ runsIn: "cloud" })], COMPUTER));
+
+    expect((await outNotes(call))[0]).not.toHaveProperty("runsIn");
+  });
+
+  it("The topic stays home: a computer's note never carries it", async () => {
+    const { call } = relay();
+    await call("/notes", post([fromAhsoka({ topic: "Fix the sofa" })], COMPUTER));
+
+    expect(JSON.stringify(await outNotes(call))).not.toContain("sofa");
+  });
+
+  it("takes up to 20 notes in one request, in order", async () => {
+    const { call } = relay();
+    const batch = Array.from({ length: 20 }, (_, n) => fromAhsoka({ eventId: `e${String(n)}` }));
+
+    expect((await call("/notes", post(batch, COMPUTER))).status).toBe(202);
+    expect((await outNotes(call)).map((n) => n.eventId)).toEqual(batch.map((n) => n.eventId));
+  });
+
+  it.each([
+    ["more than 20 notes", Array.from({ length: 21 }, (_, n) => ({ eventId: `e${String(n)}` }))],
+    ["no notes", []],
+    ["a single note instead of a list", { eventId: "e1" }],
+    ["a note without the computer's name", [{ device: undefined }]],
+    ["a note without the install id", [{ installId: undefined }]],
+    ["one bad note among good ones", [{}, { agentId: "not ok!" }]],
+  ])("refuses a computer's request with %s, and keeps none of it", async (_why, extras) => {
+    const { call, mailbox } = relay();
+    const body = Array.isArray(extras) ? extras.map((extra) => fromAhsoka(extra)) : fromAhsoka(extras);
+
+    expect((await call("/notes", post(body, COMPUTER))).status).toBe(400);
+    expect(mailbox.size()).toBe(0);
+  });
+
+  it("the cloud key still sends one note at a time", async () => {
+    const { call } = relay();
+    expect((await call("/notes", post([note()]))).status).toBe(400);
+  });
+
+  it("the computer key cannot read, and a relay without one refuses computer notes", async () => {
+    const { call } = relay();
+    expect((await call("/notes?after=0", read(COMPUTER))).status).toBe(401);
+
+    const mailbox = new Mailbox({ shelf: new MemoryShelf(), now: () => 0 });
+    const noComputerKey = await handle(new Request(`${BASE}/notes`, post([fromAhsoka()], "")), {
+      mailbox,
+      writeKey: WRITE,
+      readKey: READ,
+      computerKey: "",
+    });
+    expect(noComputerKey.status).toBe(401);
   });
 });

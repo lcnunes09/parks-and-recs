@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseAgentEvent } from "./parse-agent-event.ts";
+import { isDeviceName } from "./agent-event-schema.ts";
 import { PERMISSION_MODES } from "./event-types.ts";
 import { validRawEvent } from "./fixtures.ts";
 
@@ -166,7 +167,22 @@ describe("parseAgentEvent: harness facts", () => {
     ]);
   });
 
+  it("keeps which of your computers a note came from, and that office's install id (one-office)", () => {
+    const result = parseAgentEvent(validRawEvent({ device: "Ahsoka", installId: "inst_0123456789abcdef" }));
+    expect(result.ok && [result.event.device, result.event.installId]).toEqual([
+      "Ahsoka",
+      "inst_0123456789abcdef",
+    ]);
+  });
+
   it.each([
+    ["device", ""],
+    ["device", "d".repeat(25)],
+    ["device", "Laptop; rm"],
+    ["device", " Laptop"],
+    ["device", "Laptop "],
+    ["installId", "x".repeat(65)],
+    ["installId", "not an id!"],
     ["model", "Claude Opus!"],
     ["model", "x".repeat(65)],
     ["runsIn", "toaster"],
@@ -198,5 +214,19 @@ describe("parseAgentEvent: harness facts", () => {
   it("drops a helper on a note that is not a hand-off", () => {
     const result = parseAgentEvent(validRawEvent({ type: "tool_started", helper: "reviewer" }));
     expect(result.ok && "helper" in result.event).toBe(false);
+  });
+});
+
+describe("isDeviceName", () => {
+  it.each([
+    ["Ahsoka", true],
+    ["DESKTOP-7Q2", true],
+    ["Work laptop", true],
+    ["", false],
+    ["Laptop ", false],
+    ["ahsoka.local", false],
+    ["x".repeat(25), false],
+  ])("%s → %s", (name, ok) => {
+    expect(isDeviceName(name)).toBe(ok);
   });
 });

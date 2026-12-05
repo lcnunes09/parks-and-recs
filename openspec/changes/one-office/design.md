@@ -37,7 +37,17 @@ put in a cloud note.
 
 *Why:* a cloud session can never pass for one of your computers, and either key can be rotated alone.
 
+*Built as (PR for tasks 1.1–1.2):* a computer's note keeps the place its hook reported (terminal, desktop,
+editor) instead of a plain "computer", because the card already words those; it may never say "cloud", which
+the relay drops. Each computer note must also carry the office's `installId` (decision 3). A computer sends a
+list of 1–20 notes, taken whole or not at all; the cloud key still sends one note. The relay's rate limit rises
+from 20 to 40 notes a second so one full batch from each computer fits.
+
 ### 3. An office skips its own notes
+
+The computer's name defaults to the machine's own name (its host name up to the first dot, cut to 24
+characters, any other character dropped), so the owner's PC shows as "Ahsoka" with nothing to set (owner's
+note on approval, 2026-12-05). `OFFICE_DEVICE` in `office.env` overrides it.
 
 Each note from a computer carries its `device`. When an office collects, it skips notes whose `device` is its
 own `OFFICE_DEVICE`, because it already recorded them locally. Device names must differ between computers; the
