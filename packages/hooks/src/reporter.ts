@@ -47,7 +47,8 @@ export function sharesTopic(officeEnv: string): boolean {
   return officeEnv.split(/\r?\n/).some((line) => line.trim() === "OFFICE_SHARE_TOPIC=1");
 }
 
-function portFrom(env: NodeJS.ProcessEnv): number {
+/** The office's port from `OFFICE_PORT`, else 4317; anything odd falls back to the default. */
+export function portFrom(env: NodeJS.ProcessEnv): number {
   const port = Number(env.OFFICE_PORT ?? DEFAULT_PORT);
   return Number.isInteger(port) && port >= 1024 && port <= 65_535 ? port : DEFAULT_PORT;
 }
