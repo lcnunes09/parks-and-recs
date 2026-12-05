@@ -1,4 +1,5 @@
-import { DAY_LINES, dayPart, MOOD_LINES, SPOT_LINES } from "./lines.ts";
+import { chooseExchange, fill, NO_MEMORY, remember, type Memory } from "./choose-exchange.ts";
+import { dayPart, EXCHANGES, type DayPart } from "./exchanges.ts";
 import type { Mood } from "./mood.ts";
 import { SPOTS, type SpotId } from "./spots.ts";
 import type { World } from "./step.ts";
@@ -23,7 +24,7 @@ export interface Started {
   /** Who takes part, in speaking order. */
   readonly speakers: readonly string[];
   /** The time of day, for the model's prompt. */
-  readonly part: "morning" | "lunch" | "afternoon" | "evening";
+  readonly part: DayPart;
 }
 
 /** A line just said at a spot, for the chat log. */
@@ -43,23 +44,30 @@ export interface Chats {
   readonly running: ReadonlyMap<SpotId, Conversation>;
   /** Seconds before a new conversation may start at a spot that has company. */
   readonly waits: ReadonlyMap<SpotId, number>;
-  /** The last line said at each spot, so no line is said twice in a row. */
-  readonly last: ReadonlyMap<SpotId, string>;
+  /** Which exchanges were said, and when, so none comes back within the hour (see `choose-exchange.ts`). */
+  readonly memory: Memory;
 }
 
-export const NO_CHATS: Chats = { running: new Map(), waits: new Map(), last: new Map() };
+export const NO_CHATS: Chats = { running: new Map(), waits: new Map(), memory: NO_MEMORY };
+
+/** What the office already shows about everyone, for exchanges about them. All optional: none is needed. */
+export interface TalkFacts {
+  /** Personal names ("Priya"), for `{a}` and `{b}`. */
+  readonly names?: ReadonlyMap<string, string>;
+  /** Job titles ("Reviewer"). */
+  readonly jobs?: ReadonlyMap<string, string>;
+  /** Hand-offs today, as "from>to" agent ids. */
+  readonly handoffs?: ReadonlySet<string>;
+  readonly day?: "busy" | "quiet" | undefined;
+}
 
 /** How long each line shows as a bubble. */
 export const LINE_SECONDS = 4;
 /** The pause between conversations at a spot. */
 const PAUSE = [20, 60] as const;
-/** How many lines a conversation has. */
-const LENGTH = [2, 4] as const;
 
 type Random = () => number;
 const pause = (random: Random) => PAUSE[0] + random() * (PAUSE[1] - PAUSE[0]);
-const pick = <T>(items: readonly T[], random: Random): T | undefined =>
-  items.at(Math.floor(random() * items.length));
 
 /** Everyone sitting at a spot (not walking to it), in a fixed order so the seed alone decides who speaks. */
 function sittersAt(world: World, spot: SpotId): string[] {
@@ -69,32 +77,47 @@ function sittersAt(world: World, spot: SpotId): string[] {
     .sort();
 }
 
+/**
+ * The next conversation at a spot: an exchange chosen for two of the people sitting there (A opens, B answers,
+ * then A, then B), with their names filled in. Nothing when every fitting exchange was said in the last hour.
+ */
 function compose(
   spot: SpotId,
   sitters: readonly string[],
   random: Random,
   minute: number,
   moods: ReadonlyMap<string, Mood>,
-  previous: string | undefined,
-): Said[] {
-  const count = LENGTH[0] + Math.floor(random() * (LENGTH[1] - LENGTH[0] + 1));
+  memory: Memory,
+  facts: TalkFacts,
+): { readonly lines: Said[]; readonly memory: Memory } | undefined {
   const first = Math.floor(random() * sitters.length);
-  const part = dayPart(minute);
-  const lines: Said[] = [];
-  let before = previous;
-  for (let i = 0; i < count; i++) {
-    const speaker = sitters.at((first + i) % sitters.length) ?? "";
-    const mood = moods.get(speaker);
-    const pool = [
-      ...(SPOT_LINES.get(spot) ?? []),
-      ...(mood ? (MOOD_LINES.get(mood) ?? []) : []),
-      ...(part ? (DAY_LINES.get(part) ?? []) : []),
-    ].filter((text) => text !== before && !lines.some((line) => line.text === text));
-    const text = pick(pool, random) ?? "";
-    lines.push({ speaker, text });
-    before = text;
-  }
-  return lines;
+  const a = sitters.at(first) ?? "";
+  const b = sitters.at((first + 1) % sitters.length) ?? "";
+  const chosen = chooseExchange(
+    EXCHANGES,
+    [
+      [a, b],
+      [b, a],
+    ],
+    {
+      spot,
+      part: dayPart(minute),
+      moods,
+      jobs: facts.jobs ?? new Map(),
+      handoffs: facts.handoffs ?? new Set(),
+      day: facts.day,
+    },
+    memory,
+    minute,
+    random,
+  );
+  if (chosen === undefined) return undefined;
+  const names = facts.names ?? new Map();
+  const lines = chosen.exchange.lines.map((text, i) => ({
+    speaker: i % 2 === 0 ? chosen.a : chosen.b,
+    text: fill(text, chosen.a, chosen.b, names),
+  }));
+  return { lines, memory: remember(memory, chosen.exchange.id, minute, chosen.newRound) };
 }
 
 /** Moves every spot's conversation on by `seconds`; `minute` is the minute of the local day. */
@@ -105,10 +128,11 @@ export function talk(
   random: Random,
   minute: number,
   moods: ReadonlyMap<string, Mood>,
+  facts: TalkFacts = {},
 ): { readonly chats: Chats; readonly said: readonly SaidAt[]; readonly started: readonly Started[] } {
   const running = new Map(chats.running);
   const waits = new Map(chats.waits);
-  const last = new Map(chats.last);
+  let memory = chats.memory;
   const said: SaidAt[] = [];
   const started: Started[] = [];
   const end = (spot: SpotId) => {
@@ -150,20 +174,24 @@ export function talk(
       waits.set(spot, wait);
       continue;
     }
-    const lines = compose(spot, sitters, random, minute, moods, last.get(spot));
-    const opening = lines[0];
-    if (opening === undefined) continue;
+    const next = compose(spot, sitters, random, minute, moods, memory, facts);
+    const opening = next?.lines[0];
+    // Everything that fits was said in the last hour: a quiet spell, then try again.
+    if (next === undefined || opening === undefined) {
+      waits.set(spot, pause(random));
+      continue;
+    }
+    memory = next.memory;
     waits.delete(spot);
-    running.set(spot, { lines, index: 0, left: LINE_SECONDS });
-    last.set(spot, lines.at(-1)?.text ?? opening.text);
+    running.set(spot, { lines: next.lines, index: 0, left: LINE_SECONDS });
     said.push({ ...opening, spot });
     started.push({
       spot,
-      speakers: [...new Set(lines.map((line) => line.speaker))],
-      part: dayPart(minute) ?? "afternoon",
+      speakers: [...new Set(next.lines.map((line) => line.speaker))],
+      part: dayPart(minute),
     });
   }
-  return { chats: { running, waits, last }, said, started };
+  return { chats: { running, waits, memory }, said, started };
 }
 
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { seededRandom } from "../office-model/index.ts";
 import { createOfficeStore } from "./office-store.ts";
-import { createLifeStore, startLifeClock, tickLife } from "./life-store.ts";
+import { createLifeStore, startLifeClock, talkFactsOf, tickLife } from "./life-store.ts";
 
 const team = [
   { agentId: "builder", title: "Builder", kind: "claude-code-subagent", desk: [], seat: 4 },
@@ -242,5 +242,46 @@ describe("social chat from office life", () => {
     await Promise.resolve();
     expect(office.getState().chat.some((line) => line.fun === true)).toBe(false);
     expect(office.getState().chat.length).toBeGreaterThan(1);
+  });
+});
+
+describe("talk facts", () => {
+  const NOON = new Date(2026, 11, 5, 12, 0).getTime();
+  const rows = [
+    { agentId: "leo", title: "Builder", member: { name: "Leo", title: "Builder" } },
+    { agentId: "priya", title: "Reviewer", member: { name: "Priya", title: "Reviewer" } },
+  ];
+  const work = (at: number, from: string, text: string, to?: string) => ({
+    at,
+    from,
+    text,
+    kind: "work" as const,
+    ...(to ? { to } : {}),
+  });
+
+  it("gives names and jobs as the Team list shows them", () => {
+    const facts = talkFactsOf(rows, [], NOON);
+    expect(facts.names?.get("priya")).toBe("Priya");
+    expect(facts.jobs?.get("leo")).toBe("Builder");
+  });
+
+  it("knows today's hand-offs, but not yesterday's, from the chat's work lines", () => {
+    const yesterday = NOON - 24 * 3600_000;
+    const facts = talkFactsOf(
+      rows,
+      [
+        work(NOON - 60_000, "leo", "Over to you, Priya", "priya"),
+        work(yesterday, "priya", "Over to you, Leo", "leo"),
+      ],
+      NOON,
+    );
+    expect([...(facts.handoffs ?? [])]).toEqual(["leo>priya"]);
+  });
+
+  it("calls a day with lots of work busy, and one with almost none quiet", () => {
+    const many = Array.from({ length: 30 }, (_, i) => work(NOON - i * 1000, "leo", "I have a reply for you"));
+    expect(talkFactsOf(rows, many, NOON).day).toBe("busy");
+    expect(talkFactsOf(rows, [], NOON).day).toBe("quiet");
+    expect(talkFactsOf(rows, many.slice(0, 10), NOON).day).toBeUndefined();
   });
 });
