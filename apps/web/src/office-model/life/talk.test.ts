@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { seededRandom } from "../random.ts";
-import { DAY_LINES, dayPart, MOOD_LINES, SPOT_LINES } from "./lines.ts";
-import { MOODS, type Mood } from "./mood.ts";
+import { EXCHANGES } from "./exchanges.ts";
+import type { Mood } from "./mood.ts";
 import { FULL } from "./needs.ts";
-import { SPOTS, type SpotId } from "./spots.ts";
+import type { SpotId } from "./spots.ts";
 import type { AgentLife, Plan, World } from "./step.ts";
-import { LINE_SECONDS, NO_CHATS, speaking, talk, withLines, type Chats, type SaidAt } from "./talk.ts";
+import {
+  LINE_SECONDS,
+  NO_CHATS,
+  speaking,
+  talk,
+  withLines,
+  type Chats,
+  type SaidAt,
+  type TalkFacts,
+} from "./talk.ts";
 
 const AFTERNOON = 15 * 60;
 const noMoods: ReadonlyMap<string, Mood> = new Map();
@@ -28,12 +37,13 @@ function run(
   start: Chats = NO_CHATS,
   minute = AFTERNOON,
   moods = noMoods,
+  facts: TalkFacts = {},
 ) {
   const random = seededRandom(seed);
   let chats = start;
   const said: SaidAt[] = [];
   for (let i = 0; i < seconds; i++) {
-    const next = talk(w, chats, 1, random, minute, moods);
+    const next = talk(w, chats, 1, random, minute, moods, facts);
     chats = next.chats;
     said.push(...next.said);
   }
@@ -53,15 +63,76 @@ function untilTalking(w: World, seed = 1) {
 }
 
 describe("talk", () => {
-  it("Coffee talk: two free agents at the café take turns saying café lines", () => {
+  it("Coffee talk: two free agents at the café take turns, each line answering the one before", () => {
     const { said } = run(world(sitting("iris", "cafe", 0), sitting("kenji", "cafe", 1)), 120);
 
     expect(said.length).toBeGreaterThanOrEqual(2);
-    expect(
-      said.every((line) => line.spot === "cafe" && (SPOT_LINES.get("cafe") ?? []).includes(line.text)),
-    ).toBe(true);
-    expect(new Set(said.map((line) => line.speaker))).toEqual(new Set(["iris", "kenji"]));
-    for (let i = 1; i < said.length; i++) expect(said.at(i)?.text).not.toBe(said.at(i - 1)?.text);
+    expect(said.every((line) => line.spot === "cafe")).toBe(true);
+    expect(said.at(1)?.speaker).not.toBe(said.at(0)?.speaker);
+  });
+
+  it("An answer, not a new remark: the second line is the other agent's, from the same exchange", () => {
+    const w = world(sitting("iris", "lunch", 0), sitting("sam", "lunch", 1));
+    for (let seed = 1; seed <= 10; seed++) {
+      const [first, second] = run(w, 80, seed).said;
+      if (!first || !second) throw new Error("no conversation");
+      expect(second.speaker).not.toBe(first.speaker);
+      const exchange = EXCHANGES.find((e) => e.lines[0] === first.text);
+      expect(exchange?.lines[1]).toBe(second.text);
+    }
+  });
+
+  it("A thank-you for a hand-off: Leo can thank Priya by name for picking it up", () => {
+    const w = world(sitting("leo", "cafe", 0), sitting("priya", "cafe", 1));
+    const facts: TalkFacts = {
+      names: new Map([
+        ["leo", "Leo"],
+        ["priya", "Priya"],
+      ]),
+      handoffs: new Set(["leo>priya"]),
+    };
+    const thanks = [];
+    for (let seed = 1; seed <= 20; seed++)
+      thanks.push(
+        ...run(w, 80, seed, NO_CHATS, AFTERNOON, noMoods, facts).said.filter((l) => l.speaker === "leo"),
+      );
+    expect(thanks.some((line) => line.text.includes("Priya") && /thank/i.test(line.text))).toBe(true);
+  });
+
+  it("An afternoon at the café: ten conversations in an hour, no two the same", () => {
+    const w = world(sitting("iris", "cafe", 0), sitting("kenji", "cafe", 1));
+    const { said } = run(w, 3600, 5);
+    const openers = said.filter((line, i) => {
+      const before = said.at(i - 1);
+      return (
+        i === 0 ||
+        before === undefined ||
+        !EXCHANGES.some((e) => e.lines.includes(before.text) && e.lines.includes(line.text))
+      );
+    });
+    const used = EXCHANGES.filter((e) => openers.some((line) => line.text === e.lines[0]));
+
+    expect(used.length).toBeGreaterThanOrEqual(10);
+    expect(openers.length).toBe(new Set(openers.map((line) => line.text)).size);
+  });
+
+  it("Only office facts: every line comes from the written exchanges, with names filled in", () => {
+    const w = world(sitting("iris", "park", 0), sitting("kenji", "park", 1));
+    const facts: TalkFacts = {
+      names: new Map([
+        ["iris", "Iris"],
+        ["kenji", "Kenji"],
+      ]),
+    };
+    const all = new Set(
+      EXCHANGES.flatMap((e) => e.lines).flatMap((line) =>
+        ["Iris", "Kenji"].flatMap((a) =>
+          ["Iris", "Kenji"].map((b) => line.replaceAll("{a}", a).replaceAll("{b}", b)),
+        ),
+      ),
+    );
+    for (const line of run(w, 900, 2, NO_CHATS, AFTERNOON, noMoods, facts).said)
+      expect(all.has(line.text)).toBe(true);
   });
 
   it("shows the line being said over the speaker, for a few seconds", () => {
@@ -115,7 +186,7 @@ describe("talk", () => {
     expect(run(w, 300, 7).said).toEqual(run(w, 300, 7).said);
   });
 
-  it("mixes in mood and time-of-day lines", () => {
+  it("mixes in mood and time-of-day exchanges", () => {
     const w = world(sitting("iris", "lunch", 0), sitting("kenji", "lunch", 1));
     const moods = new Map<string, Mood>([
       ["iris", "hungry"],
@@ -124,8 +195,10 @@ describe("talk", () => {
     const texts = new Set<string>();
     for (let seed = 1; seed <= 20; seed++)
       for (const line of run(w, 600, seed, NO_CHATS, 12 * 60 + 15, moods).said) texts.add(line.text);
-    expect((MOOD_LINES.get("hungry") ?? []).some((text) => texts.has(text))).toBe(true);
-    expect((DAY_LINES.get("lunch") ?? []).some((text) => texts.has(text))).toBe(true);
+    const opened = (when: (e: (typeof EXCHANGES)[number]) => boolean) =>
+      EXCHANGES.filter(when).some((e) => texts.has(e.lines[0] ?? ""));
+    expect(opened((e) => e.when.mood === "hungry")).toBe(true);
+    expect(opened((e) => e.when.part === "lunch")).toBe(true);
   });
 });
 
@@ -164,25 +237,5 @@ describe("model-written lines", () => {
     const { chats } = untilTalking(cafe());
     expect(withLines(chats, "sofa", [{ speaker: "iris", text: "Hi." }])).toBe(chats);
     expect(withLines(chats, "cafe", [{ speaker: "leo", text: "Hi." }])).toBe(chats);
-  });
-});
-
-describe("lines", () => {
-  it("are short and plain, for every spot, mood and time of day", () => {
-    const all = [
-      ...SPOTS.flatMap((spot) => SPOT_LINES.get(spot.id) ?? []),
-      ...MOODS.flatMap((mood) => MOOD_LINES.get(mood) ?? []),
-      ...[...DAY_LINES.values()].flat(),
-    ];
-    for (const text of all) expect(text.length).toBeLessThanOrEqual(60);
-    for (const spot of SPOTS) expect(SPOT_LINES.get(spot.id)?.length).toBeGreaterThanOrEqual(10);
-    for (const mood of MOODS) expect(MOOD_LINES.get(mood)?.length).toBeGreaterThanOrEqual(2);
-  });
-
-  it("names the part of the day", () => {
-    expect(dayPart(9 * 60)).toBe("morning");
-    expect(dayPart(12 * 60 + 15)).toBe("lunch");
-    expect(dayPart(AFTERNOON)).toBeUndefined();
-    expect(dayPart(18 * 60)).toBe("evening");
   });
 });

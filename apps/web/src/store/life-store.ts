@@ -31,8 +31,13 @@ import {
   type Said,
   type SpotId,
   type Started,
+  type TalkFacts,
   type World,
+  nameOf,
+  roleOf,
+  type Named,
 } from "../office-model/index.ts";
+import type { ChatLine } from "../office-model/chat/work-line.ts";
 import { rowsOf, type OfficeActions, type OfficeState } from "./office-store.ts";
 
 /** A social line said during the last tick, with when. */
@@ -82,6 +87,8 @@ export interface LifeActions {
     seconds: number,
     calm: boolean,
     moods?: ReadonlyMap<string, Mood>,
+    /** What the office shows about everyone (names, jobs, today's hand-offs), for the conversations. */
+    facts?: TalkFacts,
   ) => void;
   /** Moves the Cloud crew's needs on by `seconds` (see `crew-needs.ts`). */
   readonly tickCrew: (crew: readonly CrewMember[], seconds: number) => void;
@@ -117,7 +124,7 @@ export function createLifeStore({ random, now = Date.now }: LifeStoreDeps) {
     withLines: (spot, lines) => {
       set((state) => ({ chats: withLines(state.chats, spot, lines) }));
     },
-    tick: (rows, wings, seconds, calm, moods = new Map()) => {
+    tick: (rows, wings, seconds, calm, moods = new Map(), facts = {}) => {
       set((state) => {
         // Personal space: everyone steps around everyone else, using where they were at the start of the tick.
         const petsAt = state.pets.map((pet) => pet.at);
@@ -133,7 +140,7 @@ export function createLifeStore({ random, now = Date.now }: LifeStoreDeps) {
         const you = { at: ceo.at, startedWalk: state.setOff };
         const pets = stepPets(state.pets, you, seconds, random, wings, calm, [...agentsAt, ceo.at]);
         // Free agents sitting together chat, from the same seeded random: 0 tokens.
-        const talked = talk(world, state.chats, seconds, random, minute, moods);
+        const talked = talk(world, state.chats, seconds, random, minute, moods, facts);
         const said = talked.said.map(({ speaker, text, fun }) => ({
           at: time,
           speaker,
@@ -181,6 +188,7 @@ export function tickLife(
     seconds,
     office.reducedMotion,
     moods,
+    talkFactsOf(rows, office.chat, Date.now()),
   );
   // The social lines go to the chat log; life still never changes status.
   for (const { at, speaker, text, fun } of life.getState().said)
@@ -199,6 +207,40 @@ export function tickLife(
       if (lines !== undefined) life.getState().withLines(spot, lines);
     });
   }
+}
+
+/** A day with this many work lines or more is busy; with this many or fewer, quiet. */
+const BUSY_DAY = 30;
+const QUIET_DAY = 3;
+
+const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
+
+/**
+ * What the conversations may draw on, all already on the page: names and jobs from the Team list, and today's
+ * hand-offs and how busy the day is from the chat's work lines. Never what anyone worked on.
+ */
+export function talkFactsOf(
+  rows: readonly (Named & { readonly agentId: string })[],
+  chat: readonly ChatLine[],
+  now: number,
+): TalkFacts {
+  const today = chat.filter((line) => line.kind === "work" && sameDay(line.at, now));
+  const handoffs = new Set(
+    today.flatMap((line) =>
+      line.to !== undefined && line.text.startsWith("Over to you") ? [`${line.from}>${line.to}`] : [],
+    ),
+  );
+  return {
+    names: new Map(rows.map((row) => [row.agentId, nameOf(row)])),
+    jobs: new Map(
+      rows.flatMap((row) => {
+        const job = roleOf(row);
+        return job === undefined ? [] : [[row.agentId, job] as const];
+      }),
+    ),
+    handoffs,
+    day: today.length >= BUSY_DAY ? "busy" : today.length <= QUIET_DAY ? "quiet" : undefined,
+  };
 }
 
 /** "café" for "the café": the plain place name the model's prompt uses. */

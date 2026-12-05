@@ -2,13 +2,13 @@
 
 ## 1. Exchanges
 
-- [ ] 1.1 Test then add the `Exchange` type, the topic facts and checks on every entry (2–4 lines, under 60 characters, known placeholders)
-- [ ] 1.2 Write about 120 exchanges over the spots, moods, parts of day, jobs, hand-offs and busy/quiet days
+- [x] 1.1 Test then add the `Exchange` type, the topic facts and checks on every entry (2–4 lines, under 60 characters, known placeholders)
+- [x] 1.2 Write about 120 exchanges over the spots, moods, parts of day, jobs, hand-offs and busy/quiet days
 
 ## 2. Choosing and speaking
 
-- [ ] 2.1 Test then pick exchanges with a weighted, seeded deck and the one-hour memory (verify: "An afternoon at the café")
-- [ ] 2.2 Test then give lines to alternating speakers with names filled in (verify: "An answer, not a new remark", "A thank-you for a hand-off", "Only office facts")
+- [x] 2.1 Test then pick exchanges with a weighted, seeded deck and the one-hour memory (verify: "An afternoon at the café")
+- [x] 2.2 Test then give lines to alternating speakers with names filled in (verify: "An answer, not a new remark", "A thank-you for a hand-off", "Only office facts")
 
 ## 3. The log and the fun budget
 
