@@ -24,6 +24,8 @@ export interface OfficeDeps {
   readonly clock: Clock;
   readonly roster: Roster;
   readonly writeLog: (line: RequestLogLine) => void;
+  /** Reads an agent's definition by file name, for its harness on the card. Left out, cards show defaults. */
+  readonly readDefinition?: (file: string) => string | undefined;
 }
 
 export interface RunningOffice {
@@ -32,14 +34,20 @@ export interface RunningOffice {
 }
 
 /** Composition root: wires the real parts together and starts listening. */
-export async function startOffice({ config, clock, roster, writeLog }: OfficeDeps): Promise<RunningOffice> {
+export async function startOffice({
+  config,
+  clock,
+  roster,
+  writeLog,
+  readDefinition,
+}: OfficeDeps): Promise<RunningOffice> {
   const token = ensureToken(config.tokenPath);
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
   mkdirSync(dirname(config.dbPath), { recursive: true, mode: 0o700 });
   const log = SqliteEventLog.open(config.dbPath);
   // Seats are decided once at start-up (the roster is read once) and remembered for the next start.
   const seatBook = SqliteSeatBook.open(config.dbPath);
-  const { team, seats } = seatTeam(teamFrom(roster.agents()), seatBook.load());
+  const { team, seats } = seatTeam(teamFrom(roster.agents(), readDefinition), seatBook.load());
   seatBook.save(seats);
   seatBook.close();
   const bus = new InProcessEventBus<OfficeMessage>();

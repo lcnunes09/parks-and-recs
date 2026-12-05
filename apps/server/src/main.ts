@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { parseRoster } from "@parks-and-recs/core";
 import { loadConfig } from "./config.ts";
 import { startOffice } from "./office.ts";
+import { definitionReader } from "./team/definitions.ts";
 
 // Entry point: `npm run office:start` and the background service run this file.
 // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed path inside this package
@@ -13,6 +14,7 @@ const office = await startOffice({
   config,
   clock: { now: () => new Date() },
   roster: { agents: () => roster },
+  readDefinition: definitionReader(new URL("../../../team/agents/", import.meta.url)),
   // One JSON line per note: type, agent and outcome only, never the note itself.
   writeLog: (line) => {
     console.log(JSON.stringify({ at: new Date().toISOString(), ...line }));

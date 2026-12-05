@@ -1,4 +1,4 @@
-import type { AgentEvent, RunsIn } from "../events/index.ts";
+import type { AgentEvent, PermissionMode, RunsIn } from "../events/index.ts";
 import { CLOUD_QUIET_MS, cloudCrewFrom, type CloudCrewMember } from "./cloud-crew.ts";
 import { applyEvent, emptyEngineState, type EngineState, type SessionState } from "./engine.ts";
 import type { Clock, Roster, RosterAgent } from "./ports.ts";
@@ -23,13 +23,20 @@ export interface AgentDisplayState {
   readonly runsIn?: RunsIn;
   readonly sessionName?: string;
   readonly topic?: string;
+  /** Harness facts: when the office last heard from any of the agent's sessions… */
+  readonly lastHeardAt?: number;
+  /** …the permission mode from its latest session that reported one… */
+  readonly permissionMode?: PermissionMode;
+  /** …and, while a hand-off is open, the agent that started it as a helper. */
+  readonly helperOf?: string;
 }
 
 /** Falls back to idle when a session has been quiet for longer than its state allows. */
 export function withQuietPeriod(session: SessionState, nowMs: number): SessionState {
   const limit = QUIET_PERIODS_MS[session.state];
   if (limit === undefined || nowMs - session.lastEventAt < limit) return session;
-  const { tool: _tool, statusLine: _statusLine, ...rest } = session;
+  // A session that went quiet has no tool in hand, and a hand-off it never closed is over.
+  const { tool: _tool, statusLine: _statusLine, helpers: _helpers, ...rest } = session;
   return { ...rest, state: "idle", stateSince: session.lastEventAt + limit };
 }
 
@@ -44,16 +51,48 @@ function comparePriority(a: SessionState, b: SessionState): number {
 
 /** A Cloud crew member away from its desk shows as off shift, from the moment it went quiet. */
 function cloudDisplay(member: CloudCrewMember): AgentDisplayState {
-  const shown = displayFor({ id: member.agentId, scheduled: false }, member.sessions);
+  const shown = displayFor({ id: member.agentId, scheduled: false }, member.sessions, new Map());
   if (member.atDesk) return shown;
   const { tool: _tool, statusLine: _statusLine, topic: _topic, ...rest } = shown;
   return { ...rest, state: "clocked_out", since: member.lastEventAt + CLOUD_QUIET_MS };
 }
 
-function displayFor(agent: RosterAgent, sessions: readonly SessionState[]): AgentDisplayState {
-  const [winner] = [...sessions].sort(comparePriority);
-  if (!winner) return { agentId: agent.id, state: agent.scheduled ? "clocked_out" : "idle" };
+/** The harness facts read across all of an agent's sessions, not only the one that decided the status. */
+function harnessFacts(
+  agentId: string,
+  sessions: readonly SessionState[],
+  startedBy: ReadonlyMap<string, string>,
+) {
+  const latestFirst = [...sessions].sort((a, b) => b.lastEventAt - a.lastEventAt);
+  const lastHeardAt = latestFirst[0]?.lastEventAt;
+  const permissionMode = latestFirst.find((s) => s.permissionMode !== undefined)?.permissionMode;
+  const helperOf = startedBy.get(agentId);
   return {
+    ...(lastHeardAt !== undefined ? { lastHeardAt } : {}),
+    ...(permissionMode !== undefined ? { permissionMode } : {}),
+    ...(helperOf !== undefined ? { helperOf } : {}),
+  };
+}
+
+/** Helper → the agent that started it, from every open hand-off; the most recently heard-from one wins. */
+function openHandOffs(sessions: Iterable<SessionState>): Map<string, string> {
+  const startedBy = new Map<string, string>();
+  const byAge = [...sessions].sort((a, b) => a.lastEventAt - b.lastEventAt);
+  for (const session of byAge)
+    for (const helper of session.helpers ?? []) startedBy.set(helper, session.agentId);
+  return startedBy;
+}
+
+function displayFor(
+  agent: RosterAgent,
+  sessions: readonly SessionState[],
+  startedBy: ReadonlyMap<string, string>,
+): AgentDisplayState {
+  const facts = harnessFacts(agent.id, sessions, startedBy);
+  const [winner] = [...sessions].sort(comparePriority);
+  if (!winner) return { agentId: agent.id, state: agent.scheduled ? "clocked_out" : "idle", ...facts };
+  return {
+    ...facts,
     agentId: agent.id,
     state: winner.state,
     project: winner.project,
@@ -96,6 +135,9 @@ export function agentStatesFrom(engine: EngineState, clock: Clock, roster: Roste
     sessionsByAgent.set(session.agentId, list);
   }
 
-  const team = roster.agents().map((agent) => displayFor(agent, sessionsByAgent.get(agent.id) ?? []));
+  const startedBy = openHandOffs([...sessionsByAgent.values()].flat());
+  const team = roster
+    .agents()
+    .map((agent) => displayFor(agent, sessionsByAgent.get(agent.id) ?? [], startedBy));
   return [...team, ...cloudCrewFrom(sessionsByAgent, nowMs).map(cloudDisplay)];
 }
