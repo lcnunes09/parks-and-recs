@@ -1,5 +1,14 @@
 // Office life: needs, spots, walks, pets and you. Plain TypeScript with no React or 3D, all unit-tested.
-export { CEO_HOME, CEO_VISITS, ceoWhere, START_CEO, stepCeo, walkCeoTo, walkCeoToPlace } from "./ceo.ts";
+export {
+  CEO_HOME,
+  CEO_VISITS,
+  ceoWhere,
+  ceoWords,
+  START_CEO,
+  stepCeo,
+  walkCeoTo,
+  walkCeoToPlace,
+} from "./ceo.ts";
 export type { CeoLife, CeoPlace } from "./ceo.ts";
 export { chooseSpot } from "./choose.ts";
 export { ceoDrawn, drawnAgent, facingAlong, type Drawn, type DrawnAgent } from "./draw.ts";
@@ -17,4 +26,5 @@ export {
   type LifeRow,
   type World,
 } from "./step.ts";
+export { isClick, lifeSeed } from "./input.ts";
 export { PLANTERS, PLANTS, wingPlants } from "./obstacles.ts";

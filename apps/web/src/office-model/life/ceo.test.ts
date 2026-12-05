@@ -3,6 +3,7 @@ import {
   CEO_HOME,
   CEO_VISITS,
   ceoWhere,
+  ceoWords,
   START_CEO,
   stepCeo,
   walkCeoTo,
@@ -51,5 +52,16 @@ describe("walking as the CEO", () => {
     const turned = walkCeoToPlace(halfway, "desk", 0);
 
     expect(turned.plan.kind === "walk" && turned.plan.route[0]).toEqual(halfway.at);
+  });
+
+  it("says where you are in your card's words", () => {
+    expect(ceoWords(START_CEO)).toBe("At your desk");
+    expect(ceoWords(walkCeoToPlace(START_CEO, "cafe", 0))).toBe("Walking to the café");
+    expect(ceoWords(walkFor(walkCeoToPlace(START_CEO, "park", 0), 120))).toBe("At the lakeside park");
+    expect(ceoWords(walkCeoTo(START_CEO, { x: -5, z: 0 }, 0))).toBe("Walking");
+    expect(ceoWords(walkFor(walkCeoTo(START_CEO, { x: -5, z: 0 }, 0), 60))).toBe("Out and about");
+    expect(ceoWords(walkCeoToPlace(walkFor(walkCeoToPlace(START_CEO, "cafe", 0), 60), "desk", 0))).toBe(
+      "Walking to your desk",
+    );
   });
 });
