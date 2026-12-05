@@ -3,12 +3,12 @@
 ## 1. Checks before code
 
 - [ ] 1.1 Confirm which settings carry into cloud sessions (committed project hooks, plugins) and whether network secrets reach a Worker host; record the answer and links in the design (verify: one real cloud session reports to a test relay)
-- [ ] 1.2 Check Cloudflare Workers free-plan limits for requests and Durable Objects; set the poll interval to stay under a third of them (verify: numbers and date in the design)
+- [x] 1.2 Check Cloudflare Workers free-plan limits for requests and Durable Objects; set the poll interval to stay under a third of them (verify: numbers and date in the design)
 
 ## 2. The relay
 
-- [ ] 2.1 Test then build the mailbox: add, list after a cursor, 24 h and 5,000-note limits (verify: "Old notes go")
-- [ ] 2.2 Test then add the write and read keys with constant-time checks and the activity rules (verify: "Wrong key", rule tests)
+- [x] 2.1 Test then build the mailbox: add, list after a cursor, 24 h and 5,000-note limits (verify: "Old notes go")
+- [x] 2.2 Test then add the write and read keys with constant-time checks and the activity rules (verify: "Wrong key", rule tests)
 - [ ] 2.3 Deploy guide and `wrangler` config (owner signs off on the dependency; verify: owner deploys and the health check answers)
 
 ## 3. Reporting and collecting
