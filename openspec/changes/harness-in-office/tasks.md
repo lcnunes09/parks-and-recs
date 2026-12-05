@@ -2,9 +2,9 @@
 
 ## 1. Facts from the hooks
 
-- [ ] 1.1 Check the current Claude Code hooks reference for `permission_mode` and its values; update `PERMISSION_MODES` and the design if they differ (verify: link and date noted in the code comment)
-- [ ] 1.2 Test then add optional `permissionMode` and `helper` to the event rules, dropping unknown values (verify: "Permission mode is kept", "Unknown permission mode is dropped")
-- [ ] 1.3 Test then make the reporter send `permission_mode` and, on hand-offs, the roster helper (verify: "Helper named on a hand-off"; existing allow-list tests still pass)
+- [x] 1.1 Check the current Claude Code hooks reference for `permission_mode` and its values; update `PERMISSION_MODES` and the design if they differ (verify: link and date noted in the code comment)
+- [x] 1.2 Test then add optional `permissionMode` and `helper` to the event rules, dropping unknown values (verify: "Permission mode is kept", "Unknown permission mode is dropped")
+- [x] 1.3 Test then make the reporter send `permission_mode` and, on hand-offs, the roster helper (verify: "Helper named on a hand-off"; existing allow-list tests still pass)
 
 ## 2. Harness facts in the office
 

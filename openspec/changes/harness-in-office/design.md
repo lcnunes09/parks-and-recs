@@ -27,8 +27,9 @@ anything new that could carry private work.
 
 `agentEventSchema` gains:
 
-- `permissionMode?: z.enum(PERMISSION_MODES)` with `PERMISSION_MODES = ["default", "acceptEdits", "plan",
-  "auto", "bypassPermissions"]` (the list is checked in task 1.1). An unknown value is dropped by the reporter,
+- `permissionMode?: z.enum(PERMISSION_MODES)` with `PERMISSION_MODES = ["default", "plan", "acceptEdits",
+  "auto", "dontAsk", "bypassPermissions"]` (checked in task 1.1 against the hooks reference on 2026-12-04,
+  which added `dontAsk`; the mode labelled Manual arrives as `default`). An unknown value is dropped by the reporter,
   not sent.
 - `helper?: id`, set only on `subagent_started` and `subagent_finished`, and only when `agent_type` is a roster
   id. The reporter already has `rosterIds`.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseAgentEvent } from "./parse-agent-event.ts";
+import { PERMISSION_MODES } from "./event-types.ts";
 import { validRawEvent } from "./fixtures.ts";
 
 /** Helper: parse and expect a rejection, returning the joined reasons. */
@@ -121,5 +122,44 @@ describe("parseAgentEvent: sensitive content and safe errors", () => {
       label: `${marker}\n`,
     });
     expect(rejectionReasons(raw)).not.toContain(marker);
+  });
+});
+
+describe("parseAgentEvent: harness facts", () => {
+  it("keeps a permission mode from the list (Permission mode is kept)", () => {
+    const result = parseAgentEvent(validRawEvent({ permissionMode: "acceptEdits" }));
+    expect(result.ok && result.event.permissionMode).toBe("acceptEdits");
+  });
+
+  it("knows every mode Claude Code sends, including dontAsk", () => {
+    expect(PERMISSION_MODES).toEqual([
+      "default",
+      "plan",
+      "acceptEdits",
+      "auto",
+      "dontAsk",
+      "bypassPermissions",
+    ]);
+  });
+
+  it("drops an unknown permission mode and still accepts the note (Unknown permission mode is dropped)", () => {
+    const result = parseAgentEvent(validRawEvent({ permissionMode: "yolo" }));
+    expect(result).toEqual({ ok: true, event: validRawEvent() });
+    expect(result.ok && "permissionMode" in result.event).toBe(false);
+  });
+
+  it("keeps a helper id on a hand-off", () => {
+    const result = parseAgentEvent(validRawEvent({ type: "subagent_started", helper: "reviewer" }));
+    expect(result.ok && result.event.helper).toBe("reviewer");
+  });
+
+  it("drops a helper that is not a plain id, and still accepts the note", () => {
+    const result = parseAgentEvent(validRawEvent({ type: "subagent_started", helper: "rm -rf /" }));
+    expect(result.ok && "helper" in result.event).toBe(false);
+  });
+
+  it("drops a helper on a note that is not a hand-off", () => {
+    const result = parseAgentEvent(validRawEvent({ type: "tool_started", helper: "reviewer" }));
+    expect(result.ok && "helper" in result.event).toBe(false);
   });
 });

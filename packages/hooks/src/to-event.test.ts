@@ -53,6 +53,7 @@ describe("toEvent", () => {
       occurredAt: localIsoWithOffset(context.now),
       source: "claude_code_hook",
       tool: "Bash",
+      permissionMode: "default",
     });
   });
 
@@ -90,6 +91,33 @@ describe("toEvent", () => {
     ["a payload without a folder", "PreToolUse", { session_id: "abc" }],
   ])("sends nothing for %s", (_label, hook, payload) => {
     expect(toEvent(hook, payload, context)).toBeNull();
+  });
+
+  it("sends the session's permission mode (Permission mode is kept)", () => {
+    const payload = { ...samples.PreToolUse, permission_mode: "acceptEdits" };
+    expect(toEvent("PreToolUse", payload, context)?.permissionMode).toBe("acceptEdits");
+  });
+
+  it("leaves out a permission mode that is not on the list", () => {
+    const payload = { ...samples.PreToolUse, permission_mode: "manual" };
+    const event = toEvent("PreToolUse", payload, context);
+    expect(event?.type).toBe("tool_started");
+    expect(event).not.toHaveProperty("permissionMode");
+  });
+
+  it("names the roster helper on a hand-off (Helper named on a hand-off)", () => {
+    expect(toEvent("SubagentStart", samples.SubagentStart, context)?.helper).toBe("reviewer");
+    expect(toEvent("SubagentStop", samples.SubagentStop, context)?.helper).toBe("reviewer");
+  });
+
+  it("leaves out a helper that is not on the roster", () => {
+    const payload = { ...samples.SubagentStart, agent_type: "Explore" };
+    expect(toEvent("SubagentStart", payload, context)).not.toHaveProperty("helper");
+  });
+
+  it("names no helper on a note that is not a hand-off", () => {
+    const payload = { ...samples.PreToolUse, agent_type: "reviewer" };
+    expect(toEvent("PreToolUse", payload, context)).not.toHaveProperty("helper");
   });
 
   it("leaves out a tool name that is not a plain name", () => {
