@@ -1,3 +1,4 @@
+import { SeenStore } from "./seen/seen-store.ts";
 import { lazy, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
@@ -37,8 +38,13 @@ const keys = new KeyStore({
   storage: browserStorage(),
 });
 const looks = new CeoLookStore({ storage: browserStorage() });
+const replies = new SeenStore({ storage: browserStorage() });
 const store = createOfficeStore({
   ceoLook: looks.read(),
+  seen: replies.read(),
+  saveSeen: (seen) => {
+    replies.save(seen);
+  },
   saveCeoLook: (look) => {
     looks.save(look);
   },

@@ -17,6 +17,8 @@ export interface OfficeState {
   readonly ceoLook: FullLook;
   /** Whether your own card (with "Your look") is open. Only one card shows at a time. */
   readonly youOpen: boolean;
+  /** The replies you pressed "Got it" on, in this browser (see `seenKey`). */
+  readonly seen: ReadonlySet<string>;
 }
 
 export interface OfficeActions {
@@ -28,12 +30,16 @@ export interface OfficeActions {
   /** Changes your look and saves it in this browser. */
   readonly setCeoLook: (look: FullLook) => void;
   readonly openYou: (open: boolean) => void;
+  /** "Got it" on a For you entry: hides that reply and saves the choice in this browser. */
+  readonly markSeen: (key: string) => void;
 }
 
 /** What the store gets from the composition root: your saved look, and how to save a new one. */
 export interface OfficeStoreDeps {
   readonly ceoLook?: FullLook;
   readonly saveCeoLook?: (look: FullLook) => void;
+  readonly seen?: ReadonlySet<string>;
+  readonly saveSeen?: (seen: ReadonlySet<string>) => void;
 }
 
 export type OfficeStore = ReturnType<typeof createOfficeStore>;
@@ -48,8 +54,13 @@ export interface AgentRow extends AgentView {
  * The window's single source of truth. A factory (not a global) so every test gets a fresh store.
  * Zustand lets the DOM panels and the 3D scene each subscribe to just the part they draw.
  */
-export function createOfficeStore({ ceoLook = CEO_LOOK, saveCeoLook }: OfficeStoreDeps = {}) {
-  return createStore<OfficeState & OfficeActions>()((set) => ({
+export function createOfficeStore({
+  ceoLook = CEO_LOOK,
+  saveCeoLook,
+  seen = new Set(),
+  saveSeen,
+}: OfficeStoreDeps = {}) {
+  return createStore<OfficeState & OfficeActions>()((set, get) => ({
     status: "connecting",
     team: [],
     agents: new Map(),
@@ -57,6 +68,12 @@ export function createOfficeStore({ ceoLook = CEO_LOOK, saveCeoLook }: OfficeSto
     reducedMotion: false,
     ceoLook,
     youOpen: false,
+    seen,
+    markSeen: (key) => {
+      const next = new Set(get().seen).add(key);
+      set({ seen: next });
+      saveSeen?.(next);
+    },
     apply: (event) => {
       switch (event.type) {
         case "status":

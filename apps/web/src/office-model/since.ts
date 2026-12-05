@@ -26,3 +26,12 @@ export function sinceWords(since: number | undefined, now: number, options: Sinc
   }
   return `since ${new Intl.DateTimeFormat("en-US", { timeZone, month: "short", day: "numeric" }).format(since)}`;
 }
+
+/** When something happened, looking back: "just now", "4 min ago", "at 9:04 AM" (today) or "on Dec 3". */
+export function agoWords(at: number | undefined, now: number, options: SinceOptions = {}): string {
+  const words = sinceWords(at, now, options);
+  if (words.startsWith("for ")) return `${words.slice(4)} ago`;
+  if (words.startsWith("since "))
+    return /\d:\d/.test(words) ? `at ${words.slice(6)}` : `on ${words.slice(6)}`;
+  return words;
+}

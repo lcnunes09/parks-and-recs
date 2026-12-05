@@ -18,6 +18,13 @@ test.beforeAll(async () => {
   // A small, fixed scene: one agent working, one waiting for you.
   await office.post("tool_started", "builder", { tool: "Edit", project: "website" });
   await office.post("approval_requested", "reviewer", { project: "parks-and-recs" });
+  // …and one that has replied, from a named session in the desktop app (For you).
+  await office.post("session_started", "qa-tester", {
+    model: "claude-opus-5",
+    runsIn: "desktop",
+    sessionName: "Check the sofa",
+  });
+  await office.post("reply_ready", "qa-tester");
 });
 
 test.afterAll(async () => {
@@ -39,7 +46,10 @@ test.describe("desktop", () => {
     await open(page);
     await page.screenshot({ path: `${SHOTS}/desktop-office.png` });
 
-    await page.getByRole("button", { name: "Show me" }).click();
+    await page
+      .getByRole("complementary", { name: "Needs you" })
+      .getByRole("button", { name: "Show me" })
+      .click();
     await expect(page.getByRole("dialog", { name: "Reviewer" })).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/desktop-agent-card.png` });
     await page.keyboard.press("Escape");

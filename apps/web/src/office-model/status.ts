@@ -1,4 +1,4 @@
-import { WORK_STATE_PRIORITY, type WorkState } from "@parks-and-recs/core";
+import { WORK_STATE_PRIORITY, type RunsIn, type WorkState } from "@parks-and-recs/core";
 
 /** What the window knows about one agent right now (the server's display state). */
 export interface AgentView {
@@ -8,6 +8,12 @@ export interface AgentView {
   readonly tool?: string;
   readonly since?: number;
   readonly statusLine?: string;
+  /** Facts about the session that decided the status (For you), when Claude Code reported them. */
+  readonly sessionSince?: number;
+  readonly model?: string;
+  readonly runsIn?: RunsIn;
+  readonly sessionName?: string;
+  readonly topic?: string;
 }
 
 export type StatusGroup = "working" | "needs-you" | "for-you" | "free" | "off";

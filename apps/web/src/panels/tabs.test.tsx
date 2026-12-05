@@ -210,6 +210,45 @@ describe("AgentCard", () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it("Two sessions told apart: names the session, where it runs, its topic and how long it has been going", () => {
+    const named = row("generalist", "Generalist", {
+      state: "thinking",
+      project: "parks-and-recs",
+      since: NOW - MIN,
+      sessionSince: NOW - 20 * MIN,
+      sessionName: "Fix login",
+      runsIn: "terminal",
+      topic: "Fix the login page on Safari",
+    });
+    render(<AgentCard row={named} now={NOW} onClose={() => undefined} />);
+
+    const card = screen.getByRole("dialog", { name: "Generalist" });
+    for (const text of ["Fix login", "In your terminal", "for 20 min"]) {
+      expect(within(card).getByText(text)).toBeDefined();
+    }
+    // The topic is both what it is doing now and its own row.
+    expect(within(card).getAllByText("Fix the login page on Safari")).toHaveLength(2);
+  });
+
+  it('Which model: says "Started on Opus 5", or "Not reported" when the hooks did not say', () => {
+    const { unmount } = render(
+      <AgentCard
+        row={row("g", "Generalist", { state: "thinking", model: "claude-opus-5" })}
+        now={NOW}
+        onClose={() => undefined}
+      />,
+    );
+    expect(screen.getByText("Started on Opus 5")).toBeDefined();
+    unmount();
+
+    render(
+      <AgentCard row={row("g", "Generalist", { state: "thinking" })} now={NOW} onClose={() => undefined} />,
+    );
+    expect(screen.getByText("Not reported")).toBeDefined();
+    expect(screen.queryByText("Runs in")).toBeNull();
+    expect(screen.queryByText("Topic")).toBeNull();
+  });
+
   it("fills gaps plainly when the office knows little", () => {
     render(<AgentCard row={row("qa", "QA tester", { state: "idle" })} now={NOW} onClose={() => undefined} />);
 
