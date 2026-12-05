@@ -19,10 +19,24 @@ describe("NeedBars", () => {
   });
 
   it("gives each need its own row: the name, the bar, and its level in a word you can read", () => {
-    const { container } = render(<NeedBars needs={{ energy: 0.9, coffee: 0.2, fun: 0.5, company: 0.8 }} />);
+    const { container } = render(
+      <NeedBars needs={{ energy: 0.9, coffee: 0.2, hunger: 0.6, fun: 0.5, company: 0.8 }} />,
+    );
 
     const rows = [...container.querySelectorAll(".need-row")];
-    expect(rows.map((row) => row.textContent)).toEqual(["EnergyFull", "CoffeeLow", "FunOkay", "CompanyFull"]);
-    expect(rows.map((row) => row.getAttribute("data-level"))).toEqual(["full", "low", "okay", "full"]);
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "EnergyFull",
+      "CoffeeLow",
+      "HungerOkay",
+      "FunOkay",
+      "CompanyFull",
+    ]);
+    expect(rows.map((row) => row.getAttribute("data-level"))).toEqual([
+      "full",
+      "low",
+      "okay",
+      "okay",
+      "full",
+    ]);
   });
 });
