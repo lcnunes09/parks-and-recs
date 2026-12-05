@@ -13,9 +13,9 @@
 
 ## 3. Core and page
 
-- [ ] 3.1 Test then keep `device` per session and show the most urgent session across computers (verify: "One agent on two computers")
-- [ ] 3.2 Test then show "Runs on <device>" on the card and in the Control tower, and list both sessions (verify: "Runs on Laptop")
-- [ ] 3.3 Browser test: a note from another computer shows in the office (verify: "Work on the laptop shows on the desk PC")
+- [x] 3.1 Test then keep `device` per session and show the most urgent session across computers (verify: "One agent on two computers")
+- [x] 3.2 Test then show "Runs on <device>" on the card and in the Control tower, and list both sessions (verify: "Runs on Laptop")
+- [x] 3.3 Browser test: a note from another computer shows in the office (verify: "Work on the laptop shows on the desk PC")
 
 ## 4. Docs and owner checks
 

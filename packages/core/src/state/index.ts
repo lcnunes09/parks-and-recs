@@ -6,6 +6,7 @@ export {
   deriveAgentStates,
   withQuietPeriod,
   type AgentDisplayState,
+  type AgentPlace,
 } from "./derive-agent-states.ts";
 export {
   CLOUD_CREW_PREFIX,

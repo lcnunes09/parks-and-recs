@@ -54,6 +54,22 @@ describe("run badges", () => {
   });
 });
 
+describe("where it runs, across your computers (one-office)", () => {
+  it("Runs on Laptop: names the computer on the badge, the card and the Control tower", () => {
+    const leo = { device: "Laptop", member: { harness: builderHarness } };
+
+    expect(runBadge(leo, titleOf)).toEqual({ kind: "computer", words: "Runs on Laptop" });
+    expect(new Map(howItRuns(leo, titleOf, 0)).get("Runs on")).toBe("Laptop");
+    expect(towerRow(leo, titleOf, 0).runsOn).toBe("Laptop");
+  });
+
+  it("cloud work stays cloud work, whatever computer it is named after", () => {
+    expect(runBadge({ device: "Laptop", runsIn: "cloud", member: {} }, titleOf).words).toBe(
+      "Runs in the cloud",
+    );
+  });
+});
+
 describe("tool kinds", () => {
   it("sorts tools into reading, editing, command, web and other", () => {
     expect(

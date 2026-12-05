@@ -35,6 +35,8 @@ export interface OfficeAppDeps {
   readonly liveAuthTimeoutMs?: number;
   /** Which release this office is (see `officeVersion`). Left out, it is "dev". */
   readonly version?: string;
+  /** This computer's name, when the office shares with your other computers (one-office). */
+  readonly device?: string;
   /** The built office page (`apps/web/dist`). Left out, the office serves no page. */
   readonly webRoot?: string;
 }
@@ -120,6 +122,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         bus: deps.bus,
         authTimeoutMs: deps.liveAuthTimeoutMs ?? LIVE_AUTH_TIMEOUT_MS,
         version: deps.version ?? "dev",
+        ...(deps.device !== undefined ? { device: deps.device } : {}),
       });
     });
     done();

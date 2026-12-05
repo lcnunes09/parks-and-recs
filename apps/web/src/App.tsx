@@ -66,6 +66,7 @@ export interface AppProps {
 export function App({ store, clock = Date.now, has3D = true, Room, narrow = false, life }: AppProps) {
   const status = useStore(store, (s) => s.status);
   const version = useStore(store, (s) => s.version);
+  const device = useStore(store, (s) => s.device);
   const team = useStore(store, (s) => s.team);
   const agents = useStore(store, (s) => s.agents);
   const select = useStore(store, (s) => s.select);
@@ -96,7 +97,7 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
 
   if (status === "no-key") return <KeyHelp />;
 
-  const rows = rowsOf({ team, agents });
+  const rows = rowsOf({ team, agents, device });
   const card = rows.find((r) => r.agentId === selected);
   const titleOf = (agentId: string) =>
     nameOrId(

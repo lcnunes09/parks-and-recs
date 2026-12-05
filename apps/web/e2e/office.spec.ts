@@ -77,6 +77,21 @@ test("No command text: a command shows as running a command, and the command its
   await expect(page.locator("body")).not.toContainText("private-words-xyz");
 });
 
+test("Work on the laptop shows on the desk PC: a note from another computer shows where it runs", async ({
+  page,
+}) => {
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+
+  // The same note the relay hands over from your laptop (the relay itself is covered by its own tests).
+  await office.post("tool_started", "builder", { tool: "Edit", device: "Laptop", runsIn: "terminal" });
+
+  const leo = page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Leo/ });
+  await expect(leo).toContainText("Editing a file");
+  await leo.click();
+  await expect(page.getByRole("dialog", { name: "Leo" })).toContainText("Laptop");
+});
+
 test("A thread on your phone: a Cloud crew member shows it thinking, then using tools, then Replied", async ({
   page,
 }) => {

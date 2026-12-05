@@ -215,6 +215,24 @@ describe("AgentCard", () => {
     }
   });
 
+  it("One agent on two computers: Sam's card lists both sessions with their computers", () => {
+    const sam = {
+      ...row("generalist", "Generalist", {
+        state: "blocked",
+        device: "Ahsoka",
+        places: [
+          { device: "Ahsoka", state: "blocked" },
+          { device: "Laptop", state: "calling_tool" },
+        ],
+      }),
+    };
+    render(<AgentCard row={sam} now={NOW} onClose={() => undefined} />);
+
+    const card = screen.getByRole("dialog", { name: "Generalist" });
+    expect(within(card).getByText("Ahsoka: Waiting for you · Laptop: Working")).toBeDefined();
+    expect(within(card).getAllByText("Ahsoka").length).toBeGreaterThan(0);
+  });
+
   it('Reading needs: an agent at the café says "At the café" and shows its five need bars', () => {
     const atCafe = {
       id: "qa",

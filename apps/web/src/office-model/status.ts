@@ -1,4 +1,10 @@
-import { WORK_STATE_PRIORITY, type PermissionMode, type RunsIn, type WorkState } from "@parks-and-recs/core";
+import {
+  WORK_STATE_PRIORITY,
+  type AgentPlace,
+  type PermissionMode,
+  type RunsIn,
+  type WorkState,
+} from "@parks-and-recs/core";
 
 /** What the window knows about one agent right now (the server's display state). */
 export interface AgentView {
@@ -14,6 +20,10 @@ export interface AgentView {
   readonly runsIn?: RunsIn;
   readonly sessionName?: string;
   readonly topic?: string;
+  /** Which of your computers the deciding session runs on, such as "Laptop" (one-office). */
+  readonly device?: string;
+  /** Each busy session with its computer, when the agent works on more than one (one-office). */
+  readonly places?: readonly AgentPlace[];
   /** Harness facts (harness in the office): when the office last heard from the agent, its permission mode… */
   readonly lastHeardAt?: number;
   readonly permissionMode?: PermissionMode;

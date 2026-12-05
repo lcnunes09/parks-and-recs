@@ -7,6 +7,8 @@ export interface OfficeState {
   readonly status: ConnectionStatus;
   /** Which release the office is ("v0.7.0", or "dev"); unknown until the office first answers. */
   readonly version: string | undefined;
+  /** This computer's name when the office shares with your other computers ("Ahsoka"); otherwise unknown. */
+  readonly device: string | undefined;
   /** Who is on the team, in roster order, with their desks. */
   readonly team: readonly SeatedMember[];
   /** The latest state of each agent, by id. */
@@ -67,6 +69,7 @@ export function createOfficeStore({
   return createStore<OfficeState & OfficeActions>()((set, get) => ({
     status: "connecting",
     version: undefined,
+    device: undefined,
     team: [],
     agents: new Map(),
     selected: undefined,
@@ -87,6 +90,7 @@ export function createOfficeStore({
         case "snapshot":
           set({
             version: event.version,
+            device: event.device,
             team: event.team,
             agents: new Map(event.agents.map((a) => [a.agentId, a])),
           });
@@ -116,11 +120,32 @@ export function createOfficeStore({
  * Every agent on the roster, in roster order, then the Cloud crew members at a patio desk. An agent the office
  * has no news of yet shows as free.
  */
-export function rowsOf(state: Pick<OfficeState, "team" | "agents">): AgentRow[] {
+export function rowsOf(
+  state: Pick<OfficeState, "team" | "agents"> & { readonly device?: string | undefined },
+): AgentRow[] {
   const team = state.team.map((member) => ({
-    ...(state.agents.get(member.agentId) ?? { agentId: member.agentId, state: "idle" as const }),
+    ...placed(
+      state.agents.get(member.agentId) ?? { agentId: member.agentId, state: "idle" as const },
+      state.device,
+    ),
     title: member.title,
     member,
   }));
   return [...team, ...cloudCrewRows(state.agents.values())];
+}
+
+/**
+ * One office on all your computers: a session from another computer already carries its name; when this office
+ * shares, its own sessions get this computer's name too, so a card can say "Runs on Ahsoka". Cloud work is left
+ * alone, and an office that does not share names no computer.
+ */
+function placed(agent: AgentView, here: string | undefined): AgentView {
+  if (here === undefined || agent.runsIn === "cloud") return agent;
+  return {
+    ...agent,
+    ...(agent.state === "idle" && agent.device === undefined ? {} : { device: agent.device ?? here }),
+    ...(agent.places
+      ? { places: agent.places.map((place) => ({ ...place, device: place.device ?? here })) }
+      : {}),
+  };
 }

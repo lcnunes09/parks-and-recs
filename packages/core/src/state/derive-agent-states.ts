@@ -23,12 +23,38 @@ export interface AgentDisplayState {
   readonly runsIn?: RunsIn;
   readonly sessionName?: string;
   readonly topic?: string;
+  /** The computer the deciding session runs on; absent for this computer and the cloud (one-office). */
+  readonly device?: string;
+  /**
+   * When the agent is busy on more than one of your computers: each busy session, most urgent first, with its
+   * computer (absent for this one). Absent when all its work is in one place.
+   */
+  readonly places?: readonly AgentPlace[];
   /** Harness facts: when the office last heard from any of the agent's sessions… */
   readonly lastHeardAt?: number;
   /** …the permission mode from its latest session that reported one… */
   readonly permissionMode?: PermissionMode;
   /** …and, while a hand-off is open, the agent that started it as a helper. */
   readonly helperOf?: string;
+}
+
+/** One busy session of an agent, and the computer it runs on (absent for this computer). */
+export interface AgentPlace {
+  readonly device?: string;
+  readonly state: WorkState;
+}
+
+/** States in which a session is not doing or waiting on anything, so it is not listed as a place. */
+const AT_REST: ReadonlySet<WorkState> = new Set(["idle", "done", "clocked_out"]);
+
+/** Every busy session, when they run on more than one computer (spec: "One agent on two computers"). */
+function placesOf(byPriority: readonly SessionState[]): AgentPlace[] | undefined {
+  const busy = byPriority.filter((session) => !AT_REST.has(session.state));
+  if (new Set(busy.map((session) => session.device)).size < 2) return undefined;
+  return busy.map((session) => ({
+    ...(session.device !== undefined ? { device: session.device } : {}),
+    state: session.state,
+  }));
 }
 
 /** Falls back to idle when a session has been quiet for longer than its state allows. */
@@ -89,8 +115,10 @@ function displayFor(
   startedBy: ReadonlyMap<string, string>,
 ): AgentDisplayState {
   const facts = harnessFacts(agent.id, sessions, startedBy);
-  const [winner] = [...sessions].sort(comparePriority);
+  const byPriority = [...sessions].sort(comparePriority);
+  const [winner] = byPriority;
   if (!winner) return { agentId: agent.id, state: agent.scheduled ? "clocked_out" : "idle", ...facts };
+  const places = placesOf(byPriority);
   return {
     ...facts,
     agentId: agent.id,
@@ -104,6 +132,8 @@ function displayFor(
     ...(winner.runsIn !== undefined ? { runsIn: winner.runsIn } : {}),
     ...(winner.sessionName !== undefined ? { sessionName: winner.sessionName } : {}),
     ...(winner.topic !== undefined ? { topic: winner.topic } : {}),
+    ...(winner.device !== undefined ? { device: winner.device } : {}),
+    ...(places !== undefined ? { places } : {}),
   };
 }
 

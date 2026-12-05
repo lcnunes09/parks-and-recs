@@ -12,7 +12,7 @@ import { buildOfficeApp, type OfficeApp } from "./office-app.ts";
 const TOKEN = "test-token-that-is-long-enough-0123456789";
 
 const apps: OfficeApp[] = [];
-async function setup() {
+async function setup(device?: string) {
   const port = await freePort();
   const log = SqliteEventLog.open(":memory:");
   const bus = new InProcessEventBus<OfficeMessage>();
@@ -33,6 +33,7 @@ async function setup() {
     ).team,
     liveAuthTimeoutMs: 50,
     version: "v0.7.0",
+    ...(device !== undefined ? { device } : {}),
   });
   apps.push(app);
   await app.listen({ host: "127.0.0.1", port });
@@ -121,6 +122,16 @@ describe("GET /live", () => {
           ],
         },
       ]);
+    });
+  });
+
+  it("tells the window this computer's name when it shares with your other computers (one-office)", async () => {
+    const { port } = await setup("Ahsoka");
+    const { socket, received } = await openWindow(port);
+    socket.send(TOKEN);
+
+    await eventually(() => {
+      expect(received[0]).toMatchObject({ type: "snapshot", device: "Ahsoka" });
     });
   });
 

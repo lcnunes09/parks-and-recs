@@ -1,4 +1,4 @@
-import type { SeatedMember } from "@parks-and-recs/core";
+import { isDeviceName, type SeatedMember } from "@parks-and-recs/core";
 import type { AgentView } from "../office-model/index.ts";
 
 /** WebSocket close code the office uses when the key is wrong (see the server's live window). */
@@ -14,6 +14,8 @@ export type ConnectionEvent =
       readonly type: "snapshot";
       /** Which release the office is, such as "v0.7.0", or "dev". Left out by an older office. */
       readonly version?: string;
+      /** This computer's name, when the office shares with your other computers (one-office). */
+      readonly device?: string;
       readonly agents: readonly AgentView[];
       readonly team: readonly SeatedMember[];
     }
@@ -66,6 +68,9 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     return {
       type: "snapshot",
       ...(isVersion(message.version) ? { version: message.version } : {}),
+      ...(typeof message.device === "string" && isDeviceName(message.device)
+        ? { device: message.device }
+        : {}),
       agents: message.agents.filter(isAgent),
       team: (message.team as unknown[]).filter(
         (m): m is SeatedMember => isObject(m) && typeof m.agentId === "string" && typeof m.seat === "number",

@@ -11,6 +11,8 @@ import { STATUS, type AgentView, type StatusGroup } from "./status.ts";
 export interface HarnessRow {
   readonly helperOf?: string | undefined;
   readonly runsIn?: AgentView["runsIn"];
+  /** Which of your computers it runs on, when the office shares (one-office). */
+  readonly device?: string | undefined;
   readonly lastHeardAt?: number | undefined;
   readonly permissionMode?: PermissionMode | undefined;
   readonly member: { readonly harness?: Harness | undefined };
@@ -37,11 +39,20 @@ function runsOn(row: HarnessRow): Exclude<BadgeKind, "helper"> {
   return row.member.harness?.runsOn === "schedule" ? "schedule" : "computer";
 }
 
+/** The named computer, when the office knows it and the work is not in the cloud or on a schedule. */
+function computerName(row: HarnessRow, kind: Exclude<BadgeKind, "helper">): string | undefined {
+  return kind === "computer" ? row.device : undefined;
+}
+
 /** The name tag's badge: a helper says who started it; otherwise where the agent runs. */
 export function runBadge(row: HarnessRow, titleOf: (agentId: string) => string): RunBadge {
   if (row.helperOf !== undefined) return { kind: "helper", words: `Helper of ${titleOf(row.helperOf)}` };
   const kind = runsOn(row);
-  return { kind, words: RUN_BADGES.get(kind)?.words ?? "" };
+  const computer = computerName(row, kind);
+  return {
+    kind,
+    words: computer === undefined ? (RUN_BADGES.get(kind)?.words ?? "") : `Runs on ${computer}`,
+  };
 }
 
 // ---------- tools ----------
@@ -165,7 +176,7 @@ export function howItRuns(
         ? `The project's CLAUDE.md`
         : `${harness.definition} and ${PROJECT_INSTRUCTIONS}`;
   return [
-    ["Runs on", RUN_BADGES.get(kind)?.card ?? UNKNOWN],
+    ["Runs on", computerName(row, kind) ?? RUN_BADGES.get(kind)?.card ?? UNKNOWN],
     ...(row.helperOf === undefined ? [] : [["Started by", titleOf(row.helperOf)] as [string, string]]),
     ["Model", harness === undefined ? UNKNOWN : (harness.model ?? DEFAULT_MODEL)],
     ["Permission mode", modeWords(row.permissionMode)],
