@@ -1,11 +1,10 @@
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { homedir, platform, tmpdir, userInfo } from "node:os";
+import { homedir, platform, userInfo } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { parseChecksumFile } from "./checksum.ts";
-import type { DownloadedRelease, HealthCheck, OfficeService, ReleaseSource } from "./ports.ts";
-import { assertTag, type Extractor } from "./version-store.ts";
+import type { Gh } from "./github-releases.ts";
+import type { HealthCheck, OfficeService } from "./ports.ts";
+import type { Extractor } from "./version-store.ts";
 
 /**
  * Thin wrappers around outside programs. Every call uses execFile with an argument list
@@ -13,56 +12,28 @@ import { assertTag, type Extractor } from "./version-store.ts";
  */
 const run = promisify(execFile);
 
-export const OFFICE_REPO = "lcnunes09/parks-and-recs";
+/** The real `gh`: execFile with an argument list (never a shell string), so no value can become a command. */
+export const runGh: Gh = (args) =>
+  new Promise((resolve, reject) => {
+    execFile(
+      "gh",
+      [...args],
+      { encoding: "buffer", maxBuffer: 512 * 1024 * 1024 },
+      (error, stdout, stderr) => {
+        if (error) {
+          reject(
+            Object.assign(new Error(error.message, { cause: error }), { stderr: stderr.toString("utf8") }),
+          );
+        } else resolve(stdout);
+      },
+    );
+  });
+
 export const SERVICE_LABEL = "com.parks-and-recs.office";
 export const DEFAULT_PORT = 4317;
 
 export function officeHome(): string {
   return process.env.OFFICE_HOME ?? join(homedir(), ".parks-and-recs");
-}
-
-/** Talks to GitHub through the owner's own `gh` login, so the updater needs no token of its own. */
-export class GitHubReleases implements ReleaseSource {
-  async latestTag(): Promise<string> {
-    const { stdout } = await run("gh", [
-      "release",
-      "view",
-      "--repo",
-      OFFICE_REPO,
-      "--json",
-      "tagName",
-      "-q",
-      ".tagName",
-    ]);
-    const tag = stdout.trim();
-    assertTag(tag); // never trust outside text before using it in a path or command
-    return tag;
-  }
-
-  async download(tag: string): Promise<DownloadedRelease> {
-    assertTag(tag);
-    const dir = await mkdtemp(join(tmpdir(), "office-release-"));
-    const name = `parks-and-recs-${tag}.tgz`;
-    await run("gh", [
-      "release",
-      "download",
-      tag,
-      "--repo",
-      OFFICE_REPO,
-      "--dir",
-      dir,
-      "--pattern",
-      `${name}*`,
-    ]);
-    // The path is a temporary folder we just created plus a name built from a checked tag.
-    // eslint-disable-next-line security/detect-non-literal-fs-filename
-    const checksumText = await readFile(join(dir, `${name}.sha256`), "utf8");
-    return {
-      packagePath: join(dir, name),
-      expectedSha256: parseChecksumFile(checksumText),
-      cleanup: () => rm(dir, { recursive: true, force: true }),
-    };
-  }
 }
 
 /**
