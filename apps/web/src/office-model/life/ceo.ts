@@ -1,5 +1,6 @@
 import { ROOM, WING_WIDTH } from "../places.ts";
-import { pathBetween, pathLength, pointAlong, WALK_SPEED, type Point } from "./paths.ts";
+import { pathBetween, pathLength, WALK_SPEED, type Point } from "./paths.ts";
+import { stride } from "./space.ts";
 import { placeWords, type PlaceId, type SpotId } from "./spots.ts";
 
 /**
@@ -15,6 +16,9 @@ export type CeoPlan =
       readonly place: CeoPlace | undefined;
       readonly route: readonly Point[];
       readonly walked: number;
+      /** Personal space (see `space.ts`). */
+      readonly waited?: number;
+      readonly aside?: number;
     };
 
 export interface CeoLife {
@@ -65,12 +69,13 @@ export function walkCeoToPlace(ceo: CeoLife, place: CeoPlace, wings: number): Ce
   return walkTo(ceo, visit, place, wings);
 }
 
-export function stepCeo(ceo: CeoLife, seconds: number): CeoLife {
+/** You, `seconds` later. You step around `others` (agents and pets) like everyone else. */
+export function stepCeo(ceo: CeoLife, seconds: number, others: readonly Point[] = [], wings = 0): CeoLife {
   const { plan } = ceo;
   if (plan.kind !== "walk") return ceo;
-  const walked = plan.walked + WALK_SPEED * seconds;
-  if (walked < pathLength(plan.route))
-    return { at: pointAlong(plan.route, walked), plan: { ...plan, walked } };
+  const moved = stride(ceo.at, plan, WALK_SPEED * seconds, seconds, others, wings);
+  if (moved.walking.walked < pathLength(moved.walking.route))
+    return { at: moved.at, plan: { kind: "walk", place: plan.place, ...moved.walking } };
   return { at: plan.route.at(-1) ?? ceo.at, plan: { kind: "stand", place: plan.place } };
 }
 

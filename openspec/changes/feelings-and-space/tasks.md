@@ -9,9 +9,9 @@
 
 ## 2. Personal space
 
-- [ ] 2.1 Test then add the step-aside check for agents, with the 3 s fallback (verify: "Nobody walks through anyone", "Never stuck")
-- [ ] 2.2 Test then use it for pets and for you (verify: "Pets go around people")
+- [x] 2.1 Test then add the step-aside check for agents, with the 3 s fallback (verify: "Nobody walks through anyone", "Never stuck")
+- [x] 2.2 Test then use it for pets and for you (verify: "Pets go around people")
 
 ## 3. Docs
 
-- [ ] 3.1 Mention feelings and personal space in the install guide's "What you will see" (verify: docs reviewed in the pull request)
+- [x] 3.1 Mention feelings and personal space in the install guide's "What you will see" (verify: docs reviewed in the pull request)
