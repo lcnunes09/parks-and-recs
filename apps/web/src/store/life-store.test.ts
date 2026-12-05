@@ -178,4 +178,69 @@ describe("social chat from office life", () => {
       true,
     );
   });
+
+  const atTheCafe = () => {
+    const life = createLifeStore({ random: seededRandom(1), now: () => Date.UTC(2026, 11, 5, 22) });
+    const cafe = (id: string, seat: number) => ({
+      id,
+      needs: { energy: 1, coffee: 1, hunger: 1, fun: 1, company: 1 },
+      at: { x: 0, z: 0 },
+      plan: { kind: "spot" as const, spot: "cafe" as const, seat, left: 900, playing: false },
+    });
+    life.setState({
+      world: {
+        wings: 0,
+        agents: new Map([
+          ["builder", cafe("builder", 0)],
+          ["reviewer", cafe("reviewer", 1)],
+        ]),
+      },
+    });
+    return life;
+  };
+
+  it("A good answer: with the fun budget on, asks the office for lines and says them, marked fun tokens", async () => {
+    const office = officeWith({ builder: "idle", reviewer: "idle" });
+    office.getState().apply({ type: "budget", budget: { on: true } });
+    const life = atTheCafe();
+    const asks: unknown[] = [];
+    const askForLines = (ask: unknown) => {
+      asks.push(ask);
+      return Promise.resolve([
+        { speaker: "reviewer", text: "Best coffee in the park." },
+        { speaker: "builder", text: "You say that every morning." },
+      ]);
+    };
+
+    for (let i = 0; i < 90 && asks.length === 0; i++) tickLife(office.getState(), life, 1, askForLines);
+    await Promise.resolve();
+    for (let i = 0; i < 12; i++) tickLife(office.getState(), life, 1, askForLines);
+
+    expect(asks.at(0)).toMatchObject({ spot: "café", moods: ["happy", "happy"] });
+    const fun = office.getState().chat.filter((line) => line.fun === true);
+    expect(fun.map((line) => line.text)).toEqual(["Best coffee in the park.", "You say that every morning."]);
+  });
+
+  it("No key: with the fun budget off, never asks and keeps the written lines", () => {
+    const office = officeWith({ builder: "idle", reviewer: "idle" });
+    const life = atTheCafe();
+    let asked = 0;
+    for (let i = 0; i < 90; i++)
+      tickLife(office.getState(), life, 1, () => {
+        asked += 1;
+        return Promise.resolve(undefined);
+      });
+    expect(asked).toBe(0);
+    expect(office.getState().chat.length).toBeGreaterThan(0);
+  });
+
+  it("The call fails: the written lines carry on", async () => {
+    const office = officeWith({ builder: "idle", reviewer: "idle" });
+    office.getState().apply({ type: "budget", budget: { on: true } });
+    const life = atTheCafe();
+    for (let i = 0; i < 90; i++) tickLife(office.getState(), life, 1, () => Promise.resolve(undefined));
+    await Promise.resolve();
+    expect(office.getState().chat.some((line) => line.fun === true)).toBe(false);
+    expect(office.getState().chat.length).toBeGreaterThan(1);
+  });
 });

@@ -13,6 +13,17 @@ import type { World } from "./step.ts";
 export interface Said {
   readonly speaker: string;
   readonly text: string;
+  /** Written by the model from the office's token budget, not from the written set. */
+  readonly fun?: true;
+}
+
+/** A conversation that just started: the page may ask the office for model-written lines for it. */
+export interface Started {
+  readonly spot: SpotId;
+  /** Who takes part, in speaking order. */
+  readonly speakers: readonly string[];
+  /** The time of day, for the model's prompt. */
+  readonly part: "morning" | "lunch" | "afternoon" | "evening";
 }
 
 /** A line just said at a spot, for the chat log. */
@@ -94,11 +105,12 @@ export function talk(
   random: Random,
   minute: number,
   moods: ReadonlyMap<string, Mood>,
-): { readonly chats: Chats; readonly said: readonly SaidAt[] } {
+): { readonly chats: Chats; readonly said: readonly SaidAt[]; readonly started: readonly Started[] } {
   const running = new Map(chats.running);
   const waits = new Map(chats.waits);
   const last = new Map(chats.last);
   const said: SaidAt[] = [];
+  const started: Started[] = [];
   const end = (spot: SpotId) => {
     running.delete(spot);
     waits.set(spot, pause(random));
@@ -145,8 +157,31 @@ export function talk(
     running.set(spot, { lines, index: 0, left: LINE_SECONDS });
     last.set(spot, lines.at(-1)?.text ?? opening.text);
     said.push({ ...opening, spot });
+    started.push({
+      spot,
+      speakers: [...new Set(lines.map((line) => line.speaker))],
+      part: dayPart(minute) ?? "afternoon",
+    });
   }
-  return { chats: { running, waits, last }, said };
+  return { chats: { running, waits, last }, said, started };
+}
+
+/**
+ * Lines from the model for a conversation already running: they replace the written lines still to come, so the
+ * opening line stays and the speakers carry on in turn. Lines for another spot, or from someone not in the
+ * conversation, are ignored (the written lines go on).
+ */
+export function withLines(chats: Chats, spot: SpotId, lines: readonly Said[]): Chats {
+  const now = chats.running.get(spot);
+  if (now === undefined || lines.length === 0) return chats;
+  const speakers = new Set(now.lines.map((line) => line.speaker));
+  if (!lines.every((line) => speakers.has(line.speaker))) return chats;
+  const fun = lines.map(({ speaker, text }) => ({ speaker, text, fun: true as const }));
+  const running = new Map(chats.running).set(spot, {
+    ...now,
+    lines: [...now.lines.slice(0, now.index + 1), ...fun],
+  });
+  return { ...chats, running };
 }
 
 /** What each agent is saying right now, for the bubbles over their heads. */
