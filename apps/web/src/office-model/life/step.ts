@@ -3,7 +3,8 @@ import { placeForSeat } from "../places.ts";
 import { chooseSpot } from "./choose.ts";
 import { lunchRush } from "./day.ts";
 import { decay, fill, FULL, type Needs } from "./needs.ts";
-import { DOOR, pathBetween, pathLength, pointAlong, WALK_SPEED, type Point } from "./paths.ts";
+import { DOOR, pathBetween, pathLength, WALK_SPEED, type Point } from "./paths.ts";
+import { stride } from "./space.ts";
 import { hasRoom, SPOTS, spotById, type PlaceId, type Spot, type SpotId } from "./spots.ts";
 
 /**
@@ -36,6 +37,9 @@ export type Plan =
       readonly target: Target;
       readonly route: readonly Point[];
       readonly walked: number;
+      /** Personal space (see `space.ts`): seconds spent waiting, and the length of a step aside. */
+      readonly waited?: number;
+      readonly aside?: number;
     }
   /** At a spot. `left` counts down the stay; `playing` is only for ping-pong with a partner. */
   | {
@@ -226,16 +230,25 @@ function withFood(before: AgentLife, after: AgentLife, random: Random): AgentLif
   return { ...after, food: FOODS.at(Math.floor(random() * FOODS.length)) ?? "sandwich" };
 }
 
-/** Moves a walker along its route; on arrival it sits, rests or leaves the room. */
-function advance(agent: AgentLife, seconds: number, random: Random): AgentLife {
+/**
+ * Moves a walker along its route, keeping personal space from `others`; on arrival it sits, rests or leaves the
+ * room. With no `others` (reduced motion), it simply arrives.
+ */
+function advance(
+  agent: AgentLife,
+  seconds: number,
+  random: Random,
+  others: readonly Point[] = [],
+  wings = 0,
+): AgentLife {
   const { plan } = agent;
   if (plan.kind !== "walk") return agent;
-  const walked = plan.walked + WALK_SPEED * seconds;
-  if (walked < pathLength(plan.route)) {
-    return { ...agent, at: pointAlong(plan.route, walked), plan: { ...plan, walked } };
+  const { target } = plan;
+  const moved = stride(agent.at, plan, WALK_SPEED * seconds, seconds, others, wings);
+  if (moved.walking.walked < pathLength(moved.walking.route)) {
+    return { ...agent, at: moved.at, plan: { kind: "walk", target, ...moved.walking } };
   }
   const at = plan.route.at(-1) ?? agent.at;
-  const { target } = plan;
   if (target.place === "door") return { ...agent, at, plan: { kind: "away" } };
   if (target.place === "desk") return { ...agent, at, plan: { kind: "desk", rest: undefined } };
   return {
@@ -269,9 +282,20 @@ function updateNeeds(
   return sittingAt(agents, plan.spot, agent.id).length > 0 ? fill(filled, "company", seconds) : filled;
 }
 
+/** Where everyone else in the room is, for personal space: the other agents, then `bystanders` (you, the pets). */
+function othersThan(
+  id: string,
+  agents: ReadonlyMap<string, AgentLife>,
+  bystanders: readonly Point[],
+): Point[] {
+  const inRoom = [...agents.values()].filter((other) => other.id !== id && other.plan.kind !== "away");
+  return [...inRoom.map((other) => other.at), ...bystanders];
+}
+
 /**
  * `minute` is the minute of the day on the computer's clock (see `day.ts`); it only changes how fast agents get
  * hungry. It defaults to 10:00, a quiet mid-morning, so callers that do not care about the time get a calm day.
+ * `bystanders` are where you and the pets are, so agents step around you too.
  */
 export function step(
   world: World,
@@ -279,6 +303,7 @@ export function step(
   seconds: number,
   random: Random,
   minute = 10 * 60,
+  bystanders: readonly Point[] = [],
 ): World {
   const { wings } = world;
   const agents = new Map<string, AgentLife>();
@@ -294,7 +319,11 @@ export function step(
     if (!current) continue;
     const planned = row.group === "free" ? freeTime(current, row, agents, seconds, wings, random) : current;
     const needs = updateNeeds(planned, row, agents, seconds, minute);
-    agents.set(row.id, withFood(current, advance({ ...planned, needs }, seconds, random), random));
+    const others = othersThan(row.id, agents, bystanders);
+    agents.set(
+      row.id,
+      withFood(current, advance({ ...planned, needs }, seconds, random, others, wings), random),
+    );
   }
   return { wings, agents };
 }
