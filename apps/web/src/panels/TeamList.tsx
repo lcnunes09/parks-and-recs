@@ -1,13 +1,6 @@
-import {
-  byUrgency,
-  doingNow,
-  type FullLook,
-  nameOf,
-  roleOf,
-  sinceWords,
-  STATUS,
-} from "../office-model/index.ts";
+import { byUrgency, doingNow, type FullLook, nameOf, sinceWords, STATUS } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
+import { JobTag } from "./JobTag.tsx";
 import { Avatar, CeoAvatar } from "./Avatar.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 
@@ -48,7 +41,7 @@ export function TeamList({ rows, now, onSelect, ceoLook, onOpenYou }: TeamListPr
                 <StatusDot agent={row} />
                 <span className="name">
                   {nameOf(row)}
-                  {roleOf(row) !== undefined && <span className="role">{roleOf(row)}</span>}
+                  <JobTag row={row} />
                 </span>
                 <span className="status">{word}</span>
                 {/* "Free · Free" says nothing twice: doing-now only shows when it adds something. */}

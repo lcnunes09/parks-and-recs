@@ -1,5 +1,6 @@
-import { nameOf, roleOf, towerRow } from "../office-model/index.ts";
+import { nameOf, towerRow } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
+import { JobTag } from "./JobTag.tsx";
 import { Avatar } from "./Avatar.tsx";
 import { BadgeIcon } from "./HarnessIcons.tsx";
 import { runBadge } from "../office-model/index.ts";
@@ -51,7 +52,7 @@ export function ControlTowerTab({ rows, now, onSelect }: ControlTowerTabProps) {
                       >
                         {nameOf(row)}
                       </button>
-                      {roleOf(row) !== undefined && <span className="role">{roleOf(row)}</span>}
+                      <JobTag row={row} />
                     </span>
                   </th>
                   <td>
