@@ -1166,11 +1166,22 @@ code {
   font-weight: 600;
 }
 
-/* Agent names (agent-names): the job sits beside the name in small grey print, like "You · CEO". */
+/* Agent names (agent-names): the job sits beside the name in small grey print, "Leo | Builder". */
 .name .role,
-.who .role {
-  margin-left: 6px;
+.who .role,
+.name .sep,
+.who .sep {
   font-size: 11px;
   font-weight: 400;
   color: var(--muted);
+}
+
+.name .sep,
+.who .sep {
+  white-space: pre;
+}
+
+/* "| UX designer" never breaks across lines. */
+.job {
+  white-space: nowrap;
 }

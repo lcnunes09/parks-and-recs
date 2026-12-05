@@ -29,6 +29,22 @@ describe("Agent names", () => {
     expect(within(button as HTMLElement).getByText("Builder").className).toBe("role");
   });
 
+  it('keeps name and job apart with a space and a bar, "Leo | Builder", wherever they sit side by side', () => {
+    const { unmount } = render(
+      <TeamList rows={[leo]} now={NOW} onSelect={noop} ceoLook={CEO_LOOK} onOpenYou={noop} />,
+    );
+    const team = within(screen.getByRole("navigation", { name: "Team" })).getAllByRole("button")[1];
+    expect(team?.textContent).toContain("Leo | Builder");
+    unmount();
+
+    const board = render(<BoardTab rows={[leo]} now={NOW} onSelect={noop} />);
+    expect(board.container.querySelector(".who")?.textContent).toContain("Leo | Builder");
+    board.unmount();
+
+    const tower = render(<ControlTowerTab rows={[leo]} now={NOW} onSelect={noop} />);
+    expect(tower.container.querySelector(".who")?.textContent).toContain("Leo | Builder");
+  });
+
   it("No name yet: the Team list shows the job alone, said once", () => {
     render(
       <TeamList
