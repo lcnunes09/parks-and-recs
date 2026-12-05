@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import type { Light } from "../office-model/index.ts";
 import { Ball, Box, Cone, Cylinder } from "./parts.tsx";
 
 const TOP = 0.86;
@@ -112,10 +113,55 @@ const SPOTS: readonly (readonly [number, number])[] = [
   [-0.4, -0.45],
 ];
 
+const DIM = "#4a4f55";
+const LAMPS: ReadonlyMap<Light, { amber: string; green: string }> = new Map([
+  ["green", { amber: DIM, green: "#35d07f" }],
+  ["amber", { amber: "#ffb02e", green: DIM }],
+  ["dark", { amber: DIM, green: DIM }],
+]);
+
+/**
+ * The desk's traffic light, on the back right corner: green while the agent works, amber while it waits for
+ * you, both dark otherwise. The colour comes from `lightFor`, so it changes with the status, never on its own.
+ */
+function TrafficLight({ light }: { readonly light: Light }) {
+  const lamps = LAMPS.get(light) ?? { amber: DIM, green: DIM };
+  return (
+    <group position={[0.62, 0, -1.08]}>
+      <Box size={[0.1, 0.24, 0.07]} at={[0, 0.96, 0]} color="#22262a" />
+      <Ball radius={0.034} at={[0, 1.01, 0.035]} color={lamps.amber} detail={0} />
+      <Ball radius={0.034} at={[0, 0.92, 0.035]} color={lamps.green} detail={0} />
+    </group>
+  );
+}
+
+/** A padlock on top of the screen while the agent is stopped at a gate, waiting for your OK. */
+function Padlock() {
+  return (
+    <group position={[0, 1.5, -1.02]}>
+      <Box size={[0.18, 0.14, 0.07]} at={[0, 0, 0]} color="#e2b33c" />
+      <mesh position={[0, 0.07, 0]}>
+        <torusGeometry args={[0.055, 0.017, 6, 12, Math.PI]} />
+        <meshLambertMaterial color="#8a8f96" />
+      </mesh>
+    </group>
+  );
+}
+
+export interface DeskProps {
+  readonly items: readonly string[];
+  /** The traffic light (harness in the office); left out, the desk has none. */
+  readonly light?: Light;
+  /** True while the agent waits at a gate: a padlock sits on the screen. */
+  readonly locked?: boolean;
+}
+
 /** One desk with a screen, keyboard, chair and the agent's own items. Drawn in the desk's own frame. */
-export function Desk({ items }: { readonly items: readonly string[] }) {
+export function Desk({ items, light, locked = false }: DeskProps) {
   return (
     <group>
+      {light !== undefined && <TrafficLight light={light} />}
+      {locked && <Padlock />}
       <Box size={[1.5, 0.08, 0.85]} at={[0, 0.78, -0.75]} color="#efe4d0" />
       <Box size={[0.07, 0.76, 0.75]} at={[-0.67, 0.38, -0.75]} color="#b99a77" />
       <Box size={[0.07, 0.76, 0.75]} at={[0.67, 0.38, -0.75]} color="#b99a77" />

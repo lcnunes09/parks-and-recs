@@ -1,4 +1,4 @@
-import { agoWords, forYou, projectColour, runsInWords, seenKey } from "../office-model/index.ts";
+import { agoWords, forYou, nameOf, projectColour, runsInWords, seenKey } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
 
@@ -28,7 +28,7 @@ export function ForYouTray({ rows, now, seen, onShow, onSeen }: ForYouTrayProps)
         {replies.map((reply) => (
           <li key={reply.agentId}>
             <Avatar row={reply} />
-            <span className="name">{reply.title}</span>
+            <span className="name">{nameOf(reply)}</span>
             {reply.sessionName !== undefined && <span className="session">{reply.sessionName}</span>}
             {reply.project !== undefined && (
               <ProjectChip name={reply.project} colour={projectColour(reply.project)} />

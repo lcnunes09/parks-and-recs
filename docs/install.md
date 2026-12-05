@@ -50,8 +50,8 @@ starts, Claude asks for approval, and so on) they send the office only the momen
 project folder's name and the session id. Prompts, commands, file contents, replies and paths never leave
 Claude Code. The hooks give up after half a second, print nothing, and never answer an approval for you.
 
-Your main sessions show as the **generalist**. Work by a helper on the team roster (such as the Reviewer)
-shows on that helper.
+Your main sessions show as **Sam, the Generalist**. Work by a helper on the team roster (such as Priya, the
+Reviewer) shows on that helper. Agents' names live in `team/roster.yaml` (see `team/README.md`).
 
 ## Open the office
 
@@ -92,6 +92,16 @@ The page loads nothing from the internet and talks only to the office on your co
   "Through Remote Control"), how long the session has been going and the model it started on ("Started on
   Opus 5"). Any Claude Code session that is not one of the named agents shows as the **Generalist**, so this
   is how you tell an unexpected "Thinking" apart. "Not reported" means Claude Code did not say.
+- **How each agent runs (the harness).** Each name tag has a small badge: a laptop (runs on your computer), a
+  clock (runs on a schedule), linked rings ("Helper of Generalist") or a cloud, plus an icon for the kind of
+  tool in use (magnifier, pencil, command prompt, globe). Each desk has a small traffic light: green while
+  working, amber while waiting for you, dark otherwise. A padlock sits on the screen while an agent waits at a
+  gate, and Needs you says what it wants ("wants to run a command", never the command). A dotted line joins a
+  helper to the agent that started it. The card's **How it runs** section and the **Control tower** tab show
+  where each agent runs, its model, permission mode, the tools it can use (green), what needs your OK
+  (amber), what it can't use (red) and when the office last heard from it ("Quiet" after an hour). These come
+  from `team/roster.yaml`, the definitions in `team/agents/` (only their `tools` and `model` lines) and the
+  activity notes. A fact the office does not have says "Unknown".
 - **The Cloud crew.** Once the Cloud crew relay is set up (guide coming), each Claude session working in the
   cloud, such as a thread you started from your phone, sits at a desk on the patio in front of the office,
   named after its session. It leaves its desk after 30 quiet minutes. One of your named agents working in
@@ -176,6 +186,10 @@ What happens, step by step:
    - Not healthy: switches back to the previous version automatically.
 
 Your data (the event history and settings) lives outside the version folders, so updates never touch it.
+
+If the update says **"GitHub's hourly limit for your login is used up"**, nothing was changed. GitHub limits how
+many requests one login can make per hour, and other tools on the same login count too. Run the update again
+after the time it gives.
 
 ## Go back to the previous version
 

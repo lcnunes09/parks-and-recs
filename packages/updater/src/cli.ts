@@ -1,12 +1,7 @@
 import { sha256File } from "./checksum.ts";
 import type { UpdaterPorts } from "./ports.ts";
-import {
-  GitHubReleases,
-  LocalHealthCheck,
-  officeHome,
-  SystemService,
-  tarExtractor,
-} from "./system-adapters.ts";
+import { GitHubReleases } from "./github-releases.ts";
+import { LocalHealthCheck, officeHome, SystemService, tarExtractor } from "./system-adapters.ts";
 import { rollbackOffice, updateOffice } from "./update-office.ts";
 import { FileVersionStore } from "./version-store.ts";
 
@@ -26,12 +21,21 @@ function realPorts(): UpdaterPorts {
 
 const command = process.argv[2];
 const ports = realPorts();
-const result =
-  command === "update"
-    ? await updateOffice(ports)
-    : command === "rollback"
-      ? await rollbackOffice(ports)
-      : null;
+/** A failed step prints one plain line (for example GitHub's rate limit), not a stack trace. */
+async function runCommand() {
+  try {
+    return command === "update"
+      ? await updateOffice(ports)
+      : command === "rollback"
+        ? await rollbackOffice(ports)
+        : null;
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    return { status: "failed" as const };
+  }
+}
+
+const result = await runCommand();
 
 if (result === null) {
   console.error("Usage: office-update <update|rollback>");

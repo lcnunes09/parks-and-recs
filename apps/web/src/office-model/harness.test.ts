@@ -10,6 +10,9 @@ import {
   runBadge,
   signOffWords,
   toolKind,
+  towerRow,
+  atGate,
+  handOffs,
 } from "./harness.ts";
 import { STATUS } from "./status.ts";
 
@@ -167,5 +170,76 @@ describe("desk lights", () => {
     expect(lightFor("idle")).toBe("dark");
     expect(lightFor("clocked_out")).toBe("dark");
     for (const { group } of Object.values(STATUS)) expect(LIGHTS.has(group)).toBe(true);
+  });
+});
+
+describe("Control tower", () => {
+  it("Overview: one row of six facts per agent", () => {
+    const row = towerRow(
+      {
+        lastHeardAt: NOW - 5 * MIN,
+        permissionMode: "plan",
+        member: { harness: { ...builderHarness, model: "sonnet" } },
+      },
+      titleOf,
+      NOW,
+    );
+
+    expect(row).toEqual({
+      runsOn: "Your computer",
+      model: "sonnet",
+      mode: "Plan only",
+      canUse: "Read, Grep, Glob, Write, Edit, Bash",
+      needsOk: "Merge to main, Add a dependency",
+      lastHeard: "5 min ago",
+      quiet: false,
+    });
+  });
+
+  it("Quiet agent: not heard from for over an hour says Quiet, with hours", () => {
+    const row = towerRow({ lastHeardAt: NOW - 2 * 60 * MIN, member: {} }, titleOf, NOW);
+
+    expect(row).toMatchObject({
+      lastHeard: "Quiet, last heard 2 h ago",
+      quiet: true,
+      canUse: "Unknown",
+      needsOk: "Unknown",
+    });
+    expect(towerRow({ lastHeardAt: NOW - 3 * 24 * 60 * MIN, member: {} }, titleOf, NOW).lastHeard).toBe(
+      "Quiet, last heard 3 days ago",
+    );
+  });
+
+  it("says Never, All tools and Nothing when that is what the office knows", () => {
+    const row = towerRow(
+      { member: { harness: { runsOn: "schedule", tools: "all", signOff: [] } } },
+      titleOf,
+      NOW,
+    );
+
+    expect(row).toMatchObject({
+      runsOn: "A schedule",
+      canUse: "All tools",
+      needsOk: "Nothing",
+      lastHeard: "Never",
+      quiet: false,
+    });
+  });
+});
+
+describe("gates and hand-offs on the desks", () => {
+  it("Stopped at a gate and Gate passed: the padlock shows only while the agent waits for your OK", () => {
+    expect(atGate({ state: "blocked" })).toBe(true);
+    expect(atGate({ state: "calling_tool" })).toBe(false);
+  });
+
+  it("Hand-off: pairs each helper with the agent that started it, while both are in the office", () => {
+    const rows = [
+      { agentId: "generalist" },
+      { agentId: "reviewer", helperOf: "generalist" },
+      { agentId: "qa", helperOf: "someone-gone" },
+    ];
+
+    expect(handOffs(rows)).toEqual([{ from: "generalist", to: "reviewer" }]);
   });
 });

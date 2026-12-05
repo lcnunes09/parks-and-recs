@@ -1153,3 +1153,24 @@ code {
   border-color: #f0b2a8;
   color: #9a2f22;
 }
+
+.tower .runs-on {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.tower tr.quiet td:last-child {
+  color: var(--orange);
+  font-weight: 600;
+}
+
+/* Agent names (agent-names): the job sits beside the name in small grey print, like "You · CEO". */
+.name .role,
+.who .role {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}

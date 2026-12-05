@@ -18,14 +18,14 @@
 - [x] 3.2 Test then add the run badge and tool icon to name tags (verify: "Scheduled agent", "Helper badge", "Editing")
 - [x] 3.3 Test then add "How it runs" and permission chips to the agent card (verify: "Card for a helper", "Missing model", "Nothing heard yet", "Builder's permissions")
 - [x] 3.4 Test then name the tool in the Needs you entry for a gate (verify: "Stopped at a gate")
-- [ ] 3.5 Draw the desk traffic light, the padlock and the dotted helper line (verify: "Waiting turns amber", "Gate passed", "Hand-off" in a browser test)
-- [ ] 3.6 Test then add the Control tower tab (verify: "Overview", "Quiet agent")
-- [ ] 3.7 Test that no command text or file name reaches the page (verify: "No command text")
+- [x] 3.5 Draw the desk traffic light, the padlock and the dotted helper line (verify: "Waiting turns amber", "Gate passed", "Hand-off" in a browser test)
+- [x] 3.6 Test then add the Control tower tab (verify: "Overview", "Quiet agent")
+- [x] 3.7 Test that no command text or file name reaches the page (verify: "No command text")
 
 ## 4. Design and docs
 
 - [x] 4.1 Add a Control tower screenshot to the design check and update the prototype and `docs/design/README.md` (verify: design-shots in CI)
-- [ ] 4.2 Explain the harness facts and where each comes from in `docs/install.md` (verify: docs reviewed in the pull request)
+- [x] 4.2 Explain the harness facts and where each comes from in `docs/install.md` (verify: docs reviewed in the pull request)
 
 ## Workflow follow-up
 

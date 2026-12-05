@@ -12,7 +12,9 @@ export interface RosterAgent {
   readonly scheduled: boolean;
   /** What kind of worker this is, for example "claude-code-subagent". Optional for older callers. */
   readonly kind?: string;
-  /** The name shown in the office, for example "QA tester". */
+  /** The agent's personal name, for example "Kenji". */
+  readonly name?: string;
+  /** The agent's job, for example "QA tester". */
   readonly title?: string;
   /** One line about what the agent does. */
   readonly role?: string;

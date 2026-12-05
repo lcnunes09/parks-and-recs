@@ -1,4 +1,4 @@
-import { projectColour, projectsView } from "../office-model/index.ts";
+import { nameOf, projectColour, projectsView } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar } from "./Avatar.tsx";
 
@@ -29,7 +29,7 @@ export function ProjectsTab({ rows }: { readonly rows: readonly AgentRow[] }) {
                     return (
                       <li key={agent.agentId}>
                         {row && <Avatar row={row} />}
-                        <span className="name">{row?.title ?? agent.agentId}</span>
+                        <span className="name">{row === undefined ? agent.agentId : nameOf(row)}</span>
                         <span className="doing">{agent.doing}</span>
                       </li>
                     );

@@ -52,7 +52,7 @@ test("you walk on a click but not on a drag; an agent called back to work ends a
     .getByRole("navigation", { name: "Team" })
     .getByRole("button", { name: /Builder/ })
     .click();
-  const card = page.getByRole("dialog", { name: "Builder" });
+  const card = page.getByRole("dialog", { name: "Leo" });
   await expect(card).toContainText("At the desk");
   await expect(card.getByRole("meter")).toHaveCount(5);
   await expect(card).not.toContainText("At the desk", { timeout: 150_000 });
