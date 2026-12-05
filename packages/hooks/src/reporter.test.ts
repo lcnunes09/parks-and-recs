@@ -33,9 +33,9 @@ describe("runReporter", () => {
   });
 
   it("says where the session runs, from Claude Code's environment", async () => {
-    const d = deps({ env: { CLAUDE_CODE_REMOTE: "true" } });
+    const d = deps({ env: { CLAUDE_CODE_BRIDGE_SESSION_ID: "session_abc" } });
     await runReporter(d);
-    expect(d.send.mock.calls[0]?.[0]).toMatchObject({ runsIn: "cloud" });
+    expect(d.send.mock.calls[0]?.[0]).toMatchObject({ runsIn: "remote-control" });
   });
 
   it("shares the topic only with OFFICE_SHARE_TOPIC=1 in the office's settings file", async () => {
@@ -53,6 +53,76 @@ describe("runReporter", () => {
 
     expect(off.send.mock.calls[0]?.[0]).not.toHaveProperty("topic");
     expect(on.send.mock.calls[0]?.[0]).toMatchObject({ topic: "Fix the sofa" });
+  });
+
+  describe("in a cloud session", () => {
+    const cloudEnv = { CLAUDE_CODE_REMOTE: "true", OFFICE_RELAY_URL: "https://relay.example.workers.dev" };
+    const cloud = (overrides: Partial<ReporterDeps> = {}) => {
+      const sendToRelay = vi.fn((_note: object, _url: string) => Promise.resolve("sent" as const));
+      const d = deps({
+        env: cloudEnv,
+        readOfficeEnv: () => {
+          throw new Error("ENOENT: there is no office in the cloud");
+        },
+        sendToRelay,
+        ...overrides,
+      });
+      return { d, sendToRelay };
+    };
+
+    it("A cloud thread starts working: posts to the relay, with no key (the cloud adds it on the way out)", async () => {
+      const { d, sendToRelay } = cloud();
+      await runReporter(d);
+
+      expect(d.send).not.toHaveBeenCalled();
+      expect(sendToRelay).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "tool_started", runsIn: "cloud" }),
+        "https://relay.example.workers.dev/notes",
+      );
+    });
+
+    it("shows a cloud main session as its own Cloud crew member, named from the session", async () => {
+      const { d, sendToRelay } = cloud();
+      await runReporter(d);
+      expect(sendToRelay.mock.calls[0]?.[0]).toMatchObject({ agentId: "cloud:abc123" });
+    });
+
+    it("keeps a roster helper as itself", async () => {
+      const payload = { ...payloads.PreToolUse, agent_type: "reviewer" };
+      const { d, sendToRelay } = cloud({ readStdin: () => Promise.resolve(JSON.stringify(payload)) });
+      await runReporter(d);
+      expect(sendToRelay.mock.calls[0]?.[0]).toMatchObject({ agentId: "reviewer" });
+    });
+
+    it("never sends a topic from the cloud", async () => {
+      const prompt = JSON.stringify({ ...payloads.UserPromptSubmit, prompt: "Fix the sofa" });
+      const { d, sendToRelay } = cloud({
+        hookName: "UserPromptSubmit",
+        readStdin: () => Promise.resolve(prompt),
+        env: { ...cloudEnv, OFFICE_SHARE_TOPIC: "1" },
+      });
+      await runReporter(d);
+      expect(JSON.stringify(sendToRelay.mock.calls[0]?.[0])).not.toContain("sofa");
+    });
+
+    it.each([
+      ["no relay is set up", { CLAUDE_CODE_REMOTE: "true" }],
+      [
+        "the relay address is not https",
+        { CLAUDE_CODE_REMOTE: "true", OFFICE_RELAY_URL: "http://relay.example" },
+      ],
+      ["the relay address is not an address", { CLAUDE_CODE_REMOTE: "true", OFFICE_RELAY_URL: "relay" }],
+    ])("sends nothing when %s", async (_why, env) => {
+      const { d, sendToRelay } = cloud({ env });
+      await runReporter(d);
+      expect(sendToRelay).not.toHaveBeenCalled();
+      expect(d.send).not.toHaveBeenCalled();
+    });
+
+    it("Relay down: stays silent and never throws", async () => {
+      const { d } = cloud({ sendToRelay: () => Promise.reject(new Error("offline")) });
+      await expect(runReporter(d)).resolves.toBeUndefined();
+    });
   });
 
   it("follows OFFICE_PORT", async () => {
