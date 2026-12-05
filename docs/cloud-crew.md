@@ -96,8 +96,17 @@ environment or edit the one you use.
 
 1. **Network access:** under **Allowed domains**, add your relay's host, for example
    `parks-and-recs-relay.<your-name>.workers.dev`. Keep **Allow package managers** ticked.
-2. **Environment variables:** add
-   `OFFICE_RELAY_URL=https://parks-and-recs-relay.<your-name>.workers.dev`.
+2. **Environment variables:** add both lines:
+
+   ```text
+   OFFICE_RELAY_URL=https://parks-and-recs-relay.<your-name>.workers.dev
+   NODE_USE_ENV_PROXY=1
+   ```
+
+   The second line matters. Node's built-in `fetch` skips the cloud's network gateway unless it's told to use
+   it, and the gateway is what adds the write key (step 3). Without it, every note reaches the relay with no
+   key and the relay answers `401 not allowed`.
+
 3. Save the environment. Then open the gear beside it and add a **Network secret** for the relay's host,
    with the **first key** (the write key) as the value. The environment adds the key to requests to that
    host on the way out, so the key is never visible inside the session.
@@ -118,8 +127,12 @@ the cloud-only tag), so your computer's own reporter stays the only one sending 
 The reporter needs the repository's packages installed. In the cloud environment's **Setup script**, add:
 
 ```bash
-npx -y npm@12.2.3 ci
+if [ -f package-lock.json ]; then npx -y npm@12.2.3 ci; fi
 ```
+
+The check keeps the script from failing in your other repositories when the environment is shared by all of
+them (like **Default**): it installs only where there is a `package-lock.json`. Without this step every hook
+stops with `Cannot find package '@parks-and-recs/core'`.
 
 **Other repositories** come in a later update, once one real cloud session here has shown the setup works.
 
@@ -132,6 +145,7 @@ should appear on the patio in front of the office. It's named after the session,
 - `curl <relay>/health` should answer `{"status":"ok"}`.
 - The office keeps working whether or not the relay answers, so a missing patio is always a setup step.
 - Check that the relay host is in **Allowed domains** and that the Network secret is on the same host.
+- Check that the environment has both `OFFICE_RELAY_URL` and `NODE_USE_ENV_PROXY=1`, and a setup script.
 
 ## Share between your computers
 
