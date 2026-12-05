@@ -4,7 +4,7 @@ import { chooseSpot } from "./choose.ts";
 import type { Needs } from "./needs.ts";
 import { SPOTS, type SpotId } from "./spots.ts";
 
-const TIRED: Needs = { energy: 0.1, coffee: 0.9, fun: 0.9, company: 0.9 };
+const TIRED: Needs = { energy: 0.1, coffee: 0.9, hunger: 0.9, fun: 0.9, company: 0.9 };
 
 function pickMany(needs: Needs, times: number, seed: number): Map<SpotId, number> {
   const random = seededRandom(seed);
@@ -27,7 +27,7 @@ describe("chooseSpot", () => {
   it("Not always the same choice: with the same needs it still visits every spot sometimes", () => {
     const counts = pickMany(TIRED, 1000, 2);
 
-    expect([...counts.keys()].sort()).toEqual(["cafe", "games", "park", "sofa"]);
+    expect([...counts.keys()].sort()).toEqual(["cafe", "games", "lunch", "park", "sofa"]);
   });
 
   it("gives the same choices for the same seed, so a test or screenshot can repeat a day", () => {

@@ -2,6 +2,7 @@ import { createStore } from "zustand/vanilla";
 import {
   arriveNow,
   EMPTY_WORLD,
+  minuteOfDay,
   START_CEO,
   startPets,
   step,
@@ -44,10 +45,12 @@ export type LifeStore = ReturnType<typeof createLifeStore>;
 export interface LifeStoreDeps {
   /** A seeded random source, injected so tests (and the design screenshots) can replay the same day. */
   readonly random: () => number;
+  /** The computer's clock in milliseconds, injected so tests can pick the time of day. Defaults to `Date.now`. */
+  readonly now?: () => number;
 }
 
 /** A factory (not a global), like the office store, so every test gets a fresh one. */
-export function createLifeStore({ random }: LifeStoreDeps) {
+export function createLifeStore({ random, now = Date.now }: LifeStoreDeps) {
   return createStore<LifeState & LifeActions>()((set) => ({
     world: EMPTY_WORLD,
     pets: startPets(),
@@ -55,7 +58,7 @@ export function createLifeStore({ random }: LifeStoreDeps) {
     setOff: false,
     tick: (rows, wings, seconds, calm) => {
       set((state) => {
-        const stepped = step({ ...state.world, wings }, rows, seconds, random);
+        const stepped = step({ ...state.world, wings }, rows, seconds, random, minuteOfDay(new Date(now())));
         const world = calm ? arriveNow(stepped, random) : stepped;
         const ceo = stepCeo(state.ceo, calm ? Infinity : seconds);
         const you = { at: ceo.at, startedWalk: state.setOff };

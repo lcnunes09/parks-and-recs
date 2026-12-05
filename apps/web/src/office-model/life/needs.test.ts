@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import { decay, fill, FULL, level, NEED_IDS, needWord, type Needs } from "./needs.ts";
 
 const HOUR = 3600;
-const HALF: Needs = { energy: 0.5, coffee: 0.5, fun: 0.5, company: 0.5 };
+const HALF: Needs = { energy: 0.5, coffee: 0.5, hunger: 0.5, fun: 0.5, company: 0.5 };
 
 describe("needs", () => {
-  it("has four needs: energy, coffee, fun and company", () => {
-    expect(NEED_IDS).toEqual(["energy", "coffee", "fun", "company"]);
+  it("has five needs: energy, coffee, hunger, fun and company", () => {
+    expect(NEED_IDS).toEqual(["energy", "coffee", "hunger", "fun", "company"]);
   });
 
-  it("Work is tiring: after an hour of work every need is lower", () => {
+  it("Work is tiring: after an hour of work all five needs are lower", () => {
     const after = decay(FULL, HOUR, true);
 
     for (const id of NEED_IDS) expect(level(after, id)).toBeLessThan(level(FULL, id));
@@ -29,8 +29,26 @@ describe("needs", () => {
     expect({ ...after, coffee: HALF.coffee }).toEqual(HALF);
   });
 
+  it("Mid-morning: an hour of work drops hunger about as much as energy", () => {
+    const after = decay(FULL, HOUR, true);
+    expect(Math.abs(after.hunger - after.energy)).toBeLessThan(0.05);
+  });
+
+  it("the lunch rush makes hunger, and only hunger, drop faster", () => {
+    const normal = decay(FULL, HOUR, true);
+    const rush = decay(FULL, HOUR, true, 3);
+    expect(1 - rush.hunger).toBeCloseTo(3 * (1 - normal.hunger));
+    expect({ ...rush, hunger: 0 }).toEqual({ ...normal, hunger: 0 });
+  });
+
+  it("fills at a share of the usual speed: a snack fills hunger slower than lunch", () => {
+    expect(fill(HALF, "hunger", 60, 0.3).hunger - 0.5).toBeCloseTo(
+      0.3 * (fill(HALF, "hunger", 60).hunger - 0.5),
+    );
+  });
+
   it("never goes below empty or above full", () => {
-    expect(decay(FULL, 100 * HOUR, true)).toEqual({ energy: 0, coffee: 0, fun: 0, company: 0 });
+    expect(decay(FULL, 100 * HOUR, true)).toEqual({ energy: 0, coffee: 0, hunger: 0, fun: 0, company: 0 });
     expect(fill(HALF, "fun", 100 * HOUR).fun).toBe(1);
   });
 

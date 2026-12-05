@@ -54,7 +54,7 @@ test("you walk on a click but not on a drag; an agent called back to work ends a
     .click();
   const card = page.getByRole("dialog", { name: "Builder" });
   await expect(card).toContainText("At the desk");
-  await expect(card.getByRole("meter")).toHaveCount(4);
+  await expect(card.getByRole("meter")).toHaveCount(5);
   await expect(card).not.toContainText("At the desk", { timeout: 150_000 });
 
   // …and the moment it starts working, its status shows at once and it walks back to its desk.

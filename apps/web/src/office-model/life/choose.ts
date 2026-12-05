@@ -7,11 +7,13 @@ import type { Spot } from "./spots.ts";
 const ALWAYS_POSSIBLE = 0.15;
 
 /**
- * How much a free agent wants a spot: (1 − need level)² + 0.15. Squaring makes an empty need pull much harder
- * than a half-empty one, so a tired agent usually rests, but not always.
+ * How much a free agent wants a spot: (1 − need level)² + 0.15, for the emptiest need the spot fills, scaled
+ * by how fast it fills it (a café snack counts for less than lunch). Squaring makes an empty need pull much
+ * harder than a half-empty one, so a tired agent usually rests, but not always.
  */
 export function wish(needs: Needs, spot: Spot): number {
-  return (1 - level(needs, spot.fills)) ** 2 + ALWAYS_POSSIBLE;
+  const pull = Math.max(...spot.fills.map(({ need, rate }) => rate * (1 - level(needs, need)) ** 2));
+  return pull + ALWAYS_POSSIBLE;
 }
 
 /**

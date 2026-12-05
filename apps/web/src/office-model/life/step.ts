@@ -1,6 +1,7 @@
 import { STATUS, type AgentView, type StatusGroup } from "../status.ts";
 import { placeForSeat } from "../places.ts";
 import { chooseSpot } from "./choose.ts";
+import { lunchRush } from "./day.ts";
 import { decay, fill, FULL, type Needs } from "./needs.ts";
 import { DOOR, pathBetween, pathLength, pointAlong, WALK_SPEED, type Point } from "./paths.ts";
 import { hasRoom, SPOTS, spotById, type PlaceId, type Spot, type SpotId } from "./spots.ts";
@@ -47,11 +48,16 @@ export type Plan =
   /** Off shift: not in the room. */
   | { readonly kind: "away" };
 
+export const FOODS = ["sandwich", "ramen", "sushi"] as const;
+export type Food = (typeof FOODS)[number];
+
 export interface AgentLife {
   readonly id: string;
   readonly needs: Needs;
   readonly at: Point;
   readonly plan: Plan;
+  /** What it is eating, only while sitting at the lunch table. */
+  readonly food?: Food;
 }
 
 export interface World {
@@ -64,6 +70,8 @@ export const EMPTY_WORLD: World = { wings: 0, agents: new Map() };
 /** Seconds ranges, picked with the injected random source. */
 const DESK_REST = [30, 90] as const;
 const SPOT_STAY = [60, 180] as const;
+/** Lunch is a proper break, longer than a coffee: about ten to twenty minutes. */
+const LUNCH_STAY = [600, 1200] as const;
 const PLAY_TIME = [60, 150] as const;
 /** How long a lone player waits at the ping-pong table for a partner. */
 const LONE_WAIT = 40;
@@ -206,6 +214,18 @@ function freeTime(
     : goSomewhere(agent, row, agents, wings, random, plan.spot);
 }
 
+const eating = (plan: Plan) => plan.kind === "spot" && plan.spot === "lunch";
+
+/** Picks a food on sitting down at the lunch table, and drops it once the agent is anywhere else. */
+function withFood(before: AgentLife, after: AgentLife, random: Random): AgentLife {
+  if (!eating(after.plan)) {
+    const { food: _food, ...rest } = after;
+    return rest;
+  }
+  if (eating(before.plan) && after.food !== undefined) return after;
+  return { ...after, food: FOODS.at(Math.floor(random() * FOODS.length)) ?? "sandwich" };
+}
+
 /** Moves a walker along its route; on arrival it sits, rests or leaves the room. */
 function advance(agent: AgentLife, seconds: number, random: Random): AgentLife {
   const { plan } = agent;
@@ -225,7 +245,7 @@ function advance(agent: AgentLife, seconds: number, random: Random): AgentLife {
       kind: "spot",
       spot: target.place,
       seat: target.seat,
-      left: between(random, SPOT_STAY),
+      left: between(random, target.place === "lunch" ? LUNCH_STAY : SPOT_STAY),
       playing: false,
     },
   };
@@ -236,16 +256,30 @@ function updateNeeds(
   row: LifeRow,
   agents: ReadonlyMap<string, AgentLife>,
   seconds: number,
+  minute: number,
 ): Needs {
   if (row.group === "off") return agent.needs;
   const { plan } = agent;
-  const drained = decay(agent.needs, seconds, isBusy(row.group));
+  const drained = decay(agent.needs, seconds, isBusy(row.group), lunchRush(minute));
   if (plan.kind !== "spot") return drained;
-  const filled = fill(drained, spotById(plan.spot).fills, seconds);
+  const filled = spotById(plan.spot).fills.reduce(
+    (needs, { need, rate }) => fill(needs, need, seconds, rate),
+    drained,
+  );
   return sittingAt(agents, plan.spot, agent.id).length > 0 ? fill(filled, "company", seconds) : filled;
 }
 
-export function step(world: World, rows: readonly LifeRow[], seconds: number, random: Random): World {
+/**
+ * `minute` is the minute of the day on the computer's clock (see `day.ts`); it only changes how fast agents get
+ * hungry. It defaults to 10:00, a quiet mid-morning, so callers that do not care about the time get a calm day.
+ */
+export function step(
+  world: World,
+  rows: readonly LifeRow[],
+  seconds: number,
+  random: Random,
+  minute = 10 * 60,
+): World {
   const { wings } = world;
   const agents = new Map<string, AgentLife>();
   // Rules 1 and 2 for everyone first, so free time below sees who has just been called away.
@@ -259,8 +293,8 @@ export function step(world: World, rows: readonly LifeRow[], seconds: number, ra
     const current = agents.get(row.id);
     if (!current) continue;
     const planned = row.group === "free" ? freeTime(current, row, agents, seconds, wings, random) : current;
-    const needs = updateNeeds(planned, row, agents, seconds);
-    agents.set(row.id, advance({ ...planned, needs }, seconds, random));
+    const needs = updateNeeds(planned, row, agents, seconds, minute);
+    agents.set(row.id, withFood(current, advance({ ...planned, needs }, seconds, random), random));
   }
   return { wings, agents };
 }
@@ -268,7 +302,9 @@ export function step(world: World, rows: readonly LifeRow[], seconds: number, ra
 /** Reduced motion: every walker is where it was going, at once. Same rules, just no walking in between. */
 export function arriveNow(world: World, random: Random): World {
   const agents = new Map(
-    [...world.agents].map(([id, agent]) => [id, advance(agent, Infinity, random)] as const),
+    [...world.agents].map(
+      ([id, agent]) => [id, withFood(agent, advance(agent, Infinity, random), random)] as const,
+    ),
   );
   return { ...world, agents };
 }
