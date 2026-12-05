@@ -2,7 +2,7 @@ import { sha256File } from "./checksum.ts";
 import type { UpdaterPorts } from "./ports.ts";
 import { GitHubReleases } from "./github-releases.ts";
 import { LocalHealthCheck, officeHome, SystemService, tarExtractor } from "./system-adapters.ts";
-import { rollbackOffice, updateOffice } from "./update-office.ts";
+import { restartOffice, rollbackOffice, updateOffice } from "./update-office.ts";
 import { FileVersionStore } from "./version-store.ts";
 
 /** Wires the real adapters together (the "composition root") and runs one command. */
@@ -28,7 +28,9 @@ async function runCommand() {
       ? await updateOffice(ports)
       : command === "rollback"
         ? await rollbackOffice(ports)
-        : null;
+        : command === "restart"
+          ? await restartOffice(ports)
+          : null;
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     return { status: "failed" as const };
@@ -38,11 +40,11 @@ async function runCommand() {
 const result = await runCommand();
 
 if (result === null) {
-  console.error("Usage: office-update <update|rollback>");
+  console.error("Usage: office-update <update|rollback|restart>");
   process.exitCode = 2;
 } else {
   const ok =
-    ["up_to_date", "updated", "installed_not_running"].includes(result.status) ||
+    ["up_to_date", "updated", "installed_not_running", "restarted"].includes(result.status) ||
     (command === "rollback" && result.status === "rolled_back");
   process.exitCode = ok ? 0 : 1;
 }

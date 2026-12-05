@@ -20,5 +20,5 @@
 
 ## 4. Restart
 
-- [ ] 4.1 Test then add `office:restart` and the "Changed office.env?" line (verify: "A new setting")
-- [ ] 4.2 Use `office:restart` in docs/install.md and docs/cloud-crew.md wherever a restart is needed
+- [x] 4.1 Test then add `office:restart` and the "Changed office.env?" line (verify: "A new setting")
+- [x] 4.2 Use `office:restart` in docs/install.md and docs/cloud-crew.md wherever a restart is needed

@@ -11,6 +11,11 @@ export type UpdateResult =
   | { status: "rolled_back"; from: string; to: string }
   | { status: "failed"; version: string };
 
+export type RestartResult =
+  | { status: "restarted"; version: string | null }
+  | { status: "not_installed" }
+  | { status: "failed"; version: string | null };
+
 export type RollbackResult =
   | { status: "rolled_back"; from: string; to: string }
   | { status: "nothing_to_roll_back_to" }
@@ -49,6 +54,8 @@ export async function updateOffice(ports: UpdaterPorts): Promise<UpdateResult> {
   const latest = await ports.releases.latestTag();
   if (latest === previous) {
     ports.log(`Already running the latest version, ${latest}.`);
+    // Updating restarts only when there is something new, so a changed setting needs its own restart.
+    ports.log("Changed office.env? Run npm run office:restart.");
     return { status: "up_to_date", version: latest };
   }
 
@@ -106,4 +113,29 @@ export async function rollbackOffice(ports: UpdaterPorts): Promise<RollbackResul
   if (await switchTo(ports, target)) return { status: "rolled_back", from: running, to: target };
   ports.log(`${target} did not start correctly either. Check the office logs.`);
   return { status: "failed", version: target };
+}
+
+/**
+ * Restarts the background office as it is, for example after you change office.env (the office reads its
+ * settings only when it starts), then checks that it came back healthy.
+ */
+export async function restartOffice(ports: UpdaterPorts): Promise<RestartResult> {
+  const version = await ports.versions.current();
+  if (!(await ports.service.isInstalled())) {
+    ports.log(
+      "The office is not set up to run in the background on this computer yet, so there is nothing to restart. " +
+        "Run this once to start it: npm run office:install-service",
+    );
+    return { status: "not_installed" };
+  }
+
+  ports.log("Restarting the office...");
+  await ports.service.restart();
+  const named = version === null ? "" : ` (${version})`;
+  if (await ports.health.isHealthy()) {
+    ports.log(`The office is running again${named}.`);
+    return { status: "restarted", version };
+  }
+  ports.log(`The office did not start correctly${named}. Check the office logs.`);
+  return { status: "failed", version };
 }

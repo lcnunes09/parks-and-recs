@@ -26,6 +26,7 @@
     "prepare": "lefthook install",
     "office:update": "node packages/updater/src/cli.ts update",
     "office:rollback": "node packages/updater/src/cli.ts rollback",
+    "office:restart": "node packages/updater/src/cli.ts restart",
     "office:start": "node apps/server/src/main.ts",
     "office:open": "node apps/server/src/open-cli.ts",
     "office:install-service": "node apps/server/src/service/service-cli.ts install",

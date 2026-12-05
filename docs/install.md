@@ -66,7 +66,7 @@ OFFICE_ANSWERS=on
 ```
 
 Then run `npm run office:connect-claude` again: it adds one more hook, which waits (up to about 10 minutes) for
-your answer each time Claude Code asks for approval. Restart the office (or run `parks-update`) so it reads the
+your answer each time Claude Code asks for approval. Restart the office with `npm run office:restart` so it reads the
 setting. While a question is open, **Needs you** shows what the agent wants to do, for example the command
 `npm test` or the file it wants to change, with **Approve** and **Deny**. Deny asks once more ("Deny Leo running
 this command?") so a slip of the mouse does not stop work. You can still answer in Claude Code; whichever comes
@@ -86,7 +86,7 @@ What to know before switching it on:
   off by default and set per computer.
 
 To switch it off, remove the line (or set it to anything else), run `npm run office:connect-claude` again, and
-restart the office.
+run `npm run office:restart`.
 
 ### The fun budget: model-written chat (off by default)
 
@@ -110,7 +110,7 @@ This uses a separate API key, not your Claude subscription, so it gets its own b
    ANTHROPIC_API_KEY=sk-ant-…
    ```
 
-5. Restart the office (or run `parks-update`). Its log says "The fun budget is on."
+5. Restart the office with `npm run office:restart`. Its log says "The fun budget is on."
 
 The office keeps its own count as well, so it stops long before the Console limit would matter:
 
@@ -127,7 +127,7 @@ What the model sees: only office facts, such as names, roles, moods, the spot ("
 many tasks someone finished. Never your code, files, commands, prompts or approvals. The key stays in
 `office.env` on your computer; the office page never receives it.
 
-To switch it off, remove the line and restart the office. Without a key the office never calls a model.
+To switch it off, remove the line and run `npm run office:restart`. Without a key the office never calls a model.
 
 ## Open the office
 
@@ -205,6 +205,19 @@ npm run office:start
 Uses the same settings and the same history as the background service, so stop the service first, or set
 `OFFICE_HOME` to a test folder.
 
+## Restart after changing a setting
+
+The office reads `~/.parks-and-recs/office.env` only when it starts. After you add or change a line there,
+restart it:
+
+```bash
+npm run office:restart
+```
+
+It restarts the background office, checks it is healthy and says "The office is running again". `office:update`
+restarts only when there is a new release, so it doesn't pick up a changed setting. When it finds nothing new it
+reminds you: "Changed office.env? Run npm run office:restart."
+
 ## Update to the latest release
 
 ```bash
@@ -275,7 +288,7 @@ For you, Board and Control tower), they share through your relay:
 1. Do the [first-time setup](#first-time-setup) on the new computer.
 2. Follow [Share between your computers](cloud-crew.md#share-between-your-computers) on **each** computer. It
    adds three lines to `office.env`.
-3. Restart each office with `npm run office:update`. The log says `Sharing with your other computers as "Ahsoka"`,
+3. Restart each office with `npm run office:restart`. The log says `Sharing with your other computers as "Ahsoka"`,
    using the computer's own name.
 
 Cards then say "Runs on Ahsoka" or "Runs on Laptop". The relay is optional: without it, each office simply shows
