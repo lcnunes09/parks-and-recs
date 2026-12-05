@@ -1,0 +1,63 @@
+import type { Entry, Shelf } from "./mailbox.ts";
+
+/**
+ * The part of a Durable Object's SQLite storage (`ctx.storage.sql`) the relay uses. Written as a small
+ * interface so tests can back it with Node's own SQLite, and so the relay needs no Cloudflare type package.
+ */
+export interface Sql {
+  exec(query: string, ...bindings: unknown[]): { toArray(): Record<string, unknown>[] };
+}
+
+const num = (value: unknown): number => (typeof value === "number" ? value : Number(value ?? 0));
+
+/**
+ * The mailbox's shelf on SQLite: one table of notes and one counter, so a number is never handed out twice,
+ * even after old notes are trimmed or the relay restarts. Every value goes in as a bound parameter.
+ */
+export class SqlShelf implements Shelf {
+  private readonly sql: Sql;
+
+  constructor(sql: Sql) {
+    this.sql = sql;
+    sql.exec(
+      "CREATE TABLE IF NOT EXISTS notes (seq INTEGER PRIMARY KEY, at INTEGER NOT NULL, note TEXT NOT NULL)",
+    );
+    sql.exec(
+      "CREATE TABLE IF NOT EXISTS counter (id INTEGER PRIMARY KEY CHECK (id = 1), last INTEGER NOT NULL)",
+    );
+    sql.exec("INSERT OR IGNORE INTO counter (id, last) VALUES (1, 0)");
+  }
+
+  lastSeq(): number {
+    return num(this.sql.exec("SELECT last FROM counter WHERE id = 1").toArray()[0]?.last);
+  }
+
+  put(entry: Entry): void {
+    this.sql.exec(
+      "INSERT INTO notes (seq, at, note) VALUES (?, ?, ?)",
+      entry.seq,
+      entry.at,
+      JSON.stringify(entry.note),
+    );
+    this.sql.exec("UPDATE counter SET last = ? WHERE id = 1", entry.seq);
+  }
+
+  after(seq: number, limit: number): Entry[] {
+    return this.sql
+      .exec("SELECT seq, at, note FROM notes WHERE seq > ? ORDER BY seq LIMIT ?", seq, limit)
+      .toArray()
+      .map((row) => ({ seq: num(row.seq), at: num(row.at), note: JSON.parse(String(row.note)) as object }));
+  }
+
+  trim(at: number, keep: number): void {
+    this.sql.exec("DELETE FROM notes WHERE at < ?", at);
+    this.sql.exec(
+      "DELETE FROM notes WHERE seq NOT IN (SELECT seq FROM notes ORDER BY seq DESC LIMIT ?)",
+      keep,
+    );
+  }
+
+  size(): number {
+    return num(this.sql.exec("SELECT COUNT(*) AS n FROM notes").toArray()[0]?.n);
+  }
+}
