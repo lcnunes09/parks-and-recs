@@ -1062,3 +1062,88 @@ code {
 .for-you button:first-of-type {
   margin-left: auto;
 }
+
+/* Harness in the office: line icons on name tags, gate words, and the card's "How it runs". */
+.line-icon {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  color: #5b6b62;
+}
+
+.tag .line-icon[class*="tool-"] {
+  color: #2f7a56;
+}
+
+.needs-you .gate {
+  color: var(--ink);
+}
+
+.how-it-runs {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.how-it-runs h3 {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+}
+
+.how-it-runs dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+}
+
+.how-it-runs dl div {
+  display: contents;
+}
+
+.how-it-runs dt {
+  color: var(--muted);
+}
+
+.how-it-runs dd {
+  margin: 0;
+}
+
+.how-it-runs .chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 0.75rem;
+}
+
+.how-it-runs .chips-label {
+  min-width: 92px;
+  color: var(--muted);
+}
+
+.perm {
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.perm-can {
+  background: #e3f4e8;
+  border-color: #9fd6a5;
+  color: #1f6b3f;
+}
+
+.perm-ask {
+  background: #fdf0dc;
+  border-color: #f3c27a;
+  color: #8a5200;
+}
+
+.perm-cannot {
+  background: #fbe5e2;
+  border-color: #f0b2a8;
+  color: #9a2f22;
+}

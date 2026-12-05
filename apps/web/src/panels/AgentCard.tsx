@@ -14,6 +14,7 @@ import {
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
+import { HowItRuns } from "./HarnessIcons.tsx";
 import { NeedBars } from "./NeedBars.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 
@@ -23,10 +24,14 @@ export interface AgentCardProps {
   readonly onClose: () => void;
   /** Where office life has the agent and how its needs are; left out when life is not running. */
   readonly life?: AgentLife | undefined;
+  /** Names another agent (for "Started by"); left out, the id is shown. */
+  readonly titleOf?: (agentId: string) => string;
 }
 
+const asIs = (agentId: string) => agentId;
+
 /** One agent up close. Escape or the close button closes it; focus moves to the card so keyboards can too. */
-export function AgentCard({ row, now, onClose, life }: AgentCardProps) {
+export function AgentCard({ row, now, onClose, life, titleOf = asIs }: AgentCardProps) {
   const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeButton.current?.focus();
@@ -106,6 +111,7 @@ export function AgentCard({ row, now, onClose, life }: AgentCardProps) {
         )}
       </dl>
       {life && life.plan.kind !== "away" && <NeedBars needs={life.needs} />}
+      <HowItRuns row={row} titleOf={titleOf} now={now} />
     </div>
   );
 }

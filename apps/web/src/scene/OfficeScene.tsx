@@ -13,6 +13,7 @@ import {
   lookFor,
   placeForSeat,
   ROOM,
+  runBadge,
   seededRandom,
   STATUS,
   WING_WIDTH,
@@ -22,6 +23,7 @@ import {
 } from "../office-model/index.ts";
 import { createLifeStore, type LifeStore } from "../store/life-store.ts";
 import type { AgentRow } from "../store/office-store.ts";
+import { BadgeIcon, ToolIcon } from "../panels/HarnessIcons.tsx";
 import { Building } from "./Building.tsx";
 import { Character } from "./Character.tsx";
 import { Desk } from "./Desk.tsx";
@@ -84,11 +86,14 @@ function Tag({
   row,
   food,
   onSelect,
+  titleOf,
 }: {
   readonly row: AgentRow;
   /** What the agent is eating at the lunch table; work always comes first in the bubble. */
   readonly food?: string | undefined;
   readonly onSelect: (id: string) => void;
+  /** Names another agent, for a helper's badge. */
+  readonly titleOf: (agentId: string) => string;
 }) {
   const status = STATUS[row.state];
   const working = status.group === "working" || status.group === "needs-you";
@@ -104,7 +109,11 @@ function Tag({
           }}
         >
           <span className="dot" style={{ backgroundColor: status.colour }} />
+          <BadgeIcon badge={runBadge(row, titleOf)} />
           {row.title}
+          {row.state === "calling_tool" && row.tool !== undefined && (
+            <ToolIcon tool={row.tool} words={doingNow(row)} />
+          )}
           {status.tag !== undefined ? (
             <span className="chip">{status.tag}</span>
           ) : (
@@ -126,8 +135,10 @@ function Agent({
   life,
   reducedMotion,
   onSelect,
+  titleOf,
 }: {
   readonly row: AgentRow;
+  readonly titleOf: (agentId: string) => string;
   readonly life: LifeStore;
   readonly reducedMotion: boolean;
   readonly onSelect: (id: string) => void;
@@ -149,7 +160,7 @@ function Agent({
         }}
       >
         <Desk items={row.member.desk} />
-        {!drawn.pose.present && <Tag row={row} onSelect={onSelect} />}
+        {!drawn.pose.present && <Tag row={row} onSelect={onSelect} titleOf={titleOf} />}
       </group>
       {drawn.pose.present && (
         <Mover at={lived?.at ?? place} facing={drawn.facing} snap={reducedMotion} onClick={select}>
@@ -162,7 +173,7 @@ function Agent({
               mood={moodOf(row.state, lived)}
             />
           </group>
-          <Tag row={row} food={foodBubble(lived)} onSelect={onSelect} />
+          <Tag row={row} food={foodBubble(lived)} onSelect={onSelect} titleOf={titleOf} />
         </Mover>
       )}
     </>
@@ -313,6 +324,7 @@ export default function OfficeScene({ rows, reducedMotion, onSelect, ceoLook, li
   const still = useMemo(() => createLifeStore({ random: seededRandom(1) }), []);
   const lifeStore = life ?? still;
   const wings = wingsFor(rows.map((r) => r.member.seat));
+  const titleOf = (agentId: string) => rows.find((r) => r.agentId === agentId)?.title ?? agentId;
   const distance = 60;
 
   const turn = (quarters: number) => {
@@ -356,6 +368,7 @@ export default function OfficeScene({ rows, reducedMotion, onSelect, ceoLook, li
             life={lifeStore}
             reducedMotion={reducedMotion}
             onSelect={onSelect}
+            titleOf={titleOf}
           />
         ))}
         <Ceo look={ceoLook} life={lifeStore} reducedMotion={reducedMotion} />

@@ -212,6 +212,40 @@ describe("AgentCard", () => {
     expect(within(card).getByText("Worried")).toBeDefined();
   });
 
+  it("Card for a helper: How it runs says where, who started it, the definition and when it was last heard", () => {
+    const reviewer = row("reviewer", "Reviewer", {
+      state: "calling_tool",
+      tool: "Read",
+      helperOf: "generalist",
+      lastHeardAt: NOW - 2 * MIN,
+    });
+    const withHarness = {
+      ...reviewer,
+      member: {
+        ...reviewer.member,
+        harness: { runsOn: "computer", definition: "reviewer.md", tools: ["Read"], signOff: [] },
+      },
+    } as const;
+    render(
+      <AgentCard
+        row={withHarness}
+        now={NOW}
+        onClose={() => undefined}
+        titleOf={(id) => (id === "generalist" ? "Generalist" : id)}
+      />,
+    );
+
+    const section = within(screen.getByRole("dialog")).getByRole("region", { name: "How it runs" });
+    for (const text of [
+      "Your computer",
+      "Generalist",
+      "reviewer.md and the project's CLAUDE.md",
+      "2 min ago",
+    ]) {
+      expect(within(section).getByText(text)).toBeDefined();
+    }
+  });
+
   it("leaves out place and needs when office life is not running", () => {
     render(<AgentCard row={builder} now={NOW} onClose={() => undefined} />);
 

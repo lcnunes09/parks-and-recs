@@ -10,7 +10,7 @@ export interface AgentDisplayState {
   readonly state: WorkState;
   /** The project of the session that decided the state. Absent when the agent has no sessions. */
   readonly project?: string;
-  /** Only set while calling_tool. */
+  /** Only set while calling_tool, or while blocked at a gate for that tool. */
   readonly tool?: string;
   /** When the shown state started, in milliseconds since the epoch. Absent when the agent has no sessions. */
   readonly since?: number;

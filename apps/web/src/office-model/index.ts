@@ -1,5 +1,24 @@
 // The office model: everything the window shows, in plain TypeScript with no React or 3D, so it is all unit-tested.
 export { doingNow } from "./doing-now.ts";
+export {
+  COMMON_TOOLS,
+  gateWords,
+  howItRuns,
+  LIGHTS,
+  lightFor,
+  modeWords,
+  permissionChips,
+  runBadge,
+  signOffWords,
+  toolKind,
+  type BadgeKind,
+  type ChipLevel,
+  type HarnessRow,
+  type Light,
+  type PermissionChip,
+  type RunBadge,
+  type ToolKind,
+} from "./harness.ts";
 export { forYou, seenKey } from "./for-you.ts";
 export { modelWords, runsInWords } from "./session-words.ts";
 export * from "./life/index.ts";
