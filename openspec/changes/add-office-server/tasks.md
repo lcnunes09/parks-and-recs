@@ -19,7 +19,7 @@
 ## 4. Background service
 
 - [x] 4.1 Write tests that render the launchd plist and systemd unit from templates, then implement `office:install-service` (shows the file, asks y/N) and `office:uninstall-service`; verify with `npm test`
-- [ ] 4.2 Update `docs/install.md` and run the updater end to end against a locally published test package; verify update, health and rollback
+- [x] 4.2 Update `docs/install.md` and run the updater end to end against a locally published test package; verify update, health and rollback
 
 ## 5. Review
 

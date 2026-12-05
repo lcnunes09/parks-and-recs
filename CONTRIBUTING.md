@@ -119,6 +119,31 @@ review in about 15 minutes (roughly under 400 changed lines, not counting lockfi
 
 ## 6. Protecting `main`
 
-`main` should require a pull request, require the CI checks to pass and block force pushes. The owner turns
-this on in GitHub settings (Settings → Branches → Add rule). The CI/CD change adds the full list of required
-checks.
+`main` should only change through a pull request whose checks all passed. That way a mistake (yours or an
+agent's) can't reach the version you install, and nobody can rewrite its history. You turn this on once, in
+GitHub. Agents can't do it for you: their access can't change repository settings, on purpose.
+
+1. Open the repository on GitHub, then **Settings → Rules → Rulesets → New ruleset → New branch ruleset**.
+2. **Ruleset name:** `main`. **Enforcement status:** Active.
+3. **Target branches:** Add target → **Include default branch**.
+4. Tick these rules:
+   - **Restrict deletions**
+   - **Block force pushes**
+   - **Require a pull request before merging**. Under it, set **Allowed merge methods** to **Squash** only.
+     Leave required approvals at 0: you are the only reviewer, and GitHub doesn't let you approve your own PR.
+   - **Require status checks to pass**. Tick **Require branches to be up to date before merging**, then
+     **Add checks** and add each of these, exactly as written:
+     - `Validate OpenSpec specs and changes`
+     - `Lint and format`
+     - `Typecheck and test`
+     - `Browser smoke test`
+     - `PR title follows Conventional Commits`
+     - `Secret scan`
+     - `Dependency vulnerability scan`
+5. Leave **Bypass list** empty, then **Create**.
+
+**To check it works:** open any PR. The merge button stays grey until every check above is green.
+
+**If GitHub says rulesets need a paid plan:** on the free plan, rules are enforced only on public
+repositories. The checks still run on every PR and you can still see them. Only the hard block is missing,
+so keep the habit of merging only green PRs.
