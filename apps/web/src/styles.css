@@ -8,6 +8,8 @@
   --green: #2f8a5b;
   --orange: #f08a24;
   --orange-soft: #fff1e3;
+  --teal: #14a3a3;
+  --teal-soft: #e3f6f5;
   --radius: 12px;
   color-scheme: light;
 }
@@ -20,6 +22,7 @@
     --muted: #9fb0a6;
     --line: #2c3a32;
     --orange-soft: #3a2a1a;
+    --teal-soft: #15302f;
     color-scheme: dark;
   }
 }
@@ -1005,4 +1008,57 @@ code {
 .need-row meter::-moz-meter-bar {
   border-radius: 999px;
   background: var(--need);
+}
+
+/* For you: answers waiting to be read. Teal, like the "Replied" dot, and calmer than Needs you's orange. */
+.for-you {
+  margin: 0 -16px;
+  padding: 8px 16px 8px 12px;
+  border-top: 1px solid var(--line);
+  border-left: 4px solid var(--teal);
+  background: var(--teal-soft);
+}
+
+.for-you h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+}
+
+.for-you .count {
+  background: var(--teal);
+}
+
+.for-you ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.for-you li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 6px 0;
+}
+
+.for-you .session,
+.for-you .runs-in,
+.for-you .since {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.for-you button {
+  padding: 3px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--teal);
+  background: var(--panel);
+}
+
+.for-you button:first-of-type {
+  margin-left: auto;
 }

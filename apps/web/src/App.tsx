@@ -4,6 +4,7 @@ import { AgentCard } from "./panels/AgentCard.tsx";
 import { FoldHeader } from "./panels/FoldHeader.tsx";
 import { BoardTab } from "./panels/BoardTab.tsx";
 import { KeyHelp } from "./panels/KeyHelp.tsx";
+import { ForYouTray } from "./panels/ForYouTray.tsx";
 import { NeedsYouTray } from "./panels/NeedsYouTray.tsx";
 import { OfflineBanner } from "./panels/OfflineBanner.tsx";
 import { ProjectsTab } from "./panels/ProjectsTab.tsx";
@@ -72,6 +73,8 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
   const setCeoLook = useStore(store, (s) => s.setCeoLook);
   const youOpen = useStore(store, (s) => s.youOpen);
   const openYou = useStore(store, (s) => s.openYou);
+  const seen = useStore(store, (s) => s.seen);
+  const markSeen = useStore(store, (s) => s.markSeen);
   // Without office life (as in most tests) a still, empty life store stands in, so the hooks below always run.
   const still = useMemo(() => createLifeStore({ random: () => 0.5 }), []);
   const lifeStore = life ?? still;
@@ -115,6 +118,7 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
       <section className="card side" aria-label="Office panels">
         <SummaryLine rows={rows} now={now} />
         <NeedsYouTray rows={rows} now={now} onShow={select} />
+        <ForYouTray rows={rows} now={now} seen={seen} onShow={select} onSeen={markSeen} />
         <section className="team-section">
           <FoldHeader
             title="Team"

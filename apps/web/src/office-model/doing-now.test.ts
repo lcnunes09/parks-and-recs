@@ -32,6 +32,18 @@ describe("doingNow", () => {
     expect(doingNow({ agentId: "reviewer", state: "blocked" })).toBe("Needs your OK");
   });
 
+  it("says what a thinking agent is on: the topic you shared, else the session's name", () => {
+    expect(doingNow({ agentId: "g", state: "thinking", topic: "Fix the sofa", sessionName: "Polish" })).toBe(
+      "Fix the sofa",
+    );
+    expect(doingNow({ agentId: "g", state: "thinking", sessionName: "Polish" })).toBe("Thinking · Polish");
+    expect(doingNow({ agentId: "g", state: "idle", sessionName: "Polish" })).toBe("Free");
+  });
+
+  it('says "Has an answer for you" for a reply', () => {
+    expect(doingNow({ agentId: "g", state: "replied" })).toBe("Has an answer for you");
+  });
+
   it("falls back to the status word", () => {
     expect(doingNow({ agentId: "builder", state: "thinking" })).toBe("Thinking");
     expect(doingNow({ agentId: "builder", state: "idle" })).toBe("Free");

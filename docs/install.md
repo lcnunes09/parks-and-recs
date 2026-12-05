@@ -79,6 +79,18 @@ The page loads nothing from the internet and talks only to the office on your co
   their heads. The café also gives them a small snack.
 - **Each agent's card** says where they are ("At the lunch table") and shows their energy, coffee, hunger, fun
   and company.
+- **For you.** When an agent finishes answering you, it shows "Replied" in teal and appears under **For you**
+  (separate from Needs you, which is only for agents that are stuck until you act). Press **Got it** to put it
+  away in this browser, or simply write to that session again.
+- **Where the work comes from.** An agent's card says which session it is (the name you gave it, for
+  example with `/rename`), where it runs ("In your terminal", "In the desktop app", "In the cloud",
+  "Through Remote Control"), how long the session has been going and the model it started on ("Started on
+  Opus 5"). Any Claude Code session that is not one of the named agents shows as the **Generalist**, so this
+  is how you tell an unexpected "Thinking" apart. "Not reported" means Claude Code did not say.
+- **What it is thinking about (off by default).** To see the first words of your prompt on the card, add
+  the line `OFFICE_SHARE_TOPIC=1` to `~/.parks-and-recs/office.env`. Only the first 60 characters are sent,
+  anything that looks like a key or password is dropped, and the topic is never saved in the office's
+  history. Remove the line to switch it off again.
 - **You.** Click **You** at the top of the team list to choose your look (hair, skin, shirt, accessory) and to
   walk somewhere with **Walk to**. You can also click the floor to walk there; dragging only turns the camera.
   Your look is remembered in this browser.
@@ -127,6 +139,18 @@ changes to the project's own files, which you never make (your office's history 
 ```bash
 git rm -r --cached -q . && git reset --hard -q
 ```
+
+### One command for every update
+
+Paste this once (in Ubuntu on Windows, or in your terminal on a Mac). It adds a short command, `parks-update`:
+
+```bash
+echo 'parks-update() { cd ~/dev/parks-and-recs && git pull && npm ci && npm run office:update; }' >> ~/.bashrc && source ~/.bashrc
+```
+
+Change `~/dev/parks-and-recs` if your copy lives somewhere else, and use `~/.zshrc` instead of `~/.bashrc` on
+a Mac. After each release, type `parks-update`, then reload the office tab (Ctrl+Shift+R, or Cmd+Shift+R on a
+Mac). The `&&` stops at the first step that fails, so a stuck `git pull` never leads to a half-done update.
 
 Use `npm ci` rather than `npm install`: it installs exactly what the project lists and never changes
 the file. The project needs npm 12; an older npm stops with "Unsupported engine" (update it with

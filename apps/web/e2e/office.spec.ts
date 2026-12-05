@@ -39,6 +39,25 @@ test("the private link opens the office, clears the address bar and shows change
   await expect(page.getByRole("status")).toHaveText(/^1 working · 1 needs you · /);
 });
 
+test("A reply waits for you under For you, and leaves when you write to that session again", async ({
+  page,
+}) => {
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+
+  await office.post("session_started", "generalist", { runsIn: "terminal", sessionName: "Fix login" });
+  await office.post("reply_ready", "generalist");
+
+  const forYou = page.getByRole("complementary", { name: "For you" });
+  await expect(forYou).toContainText("Generalist");
+  await expect(forYou).toContainText("Fix login");
+  await expect(forYou).toContainText("In your terminal");
+  await expect(page.getByRole("status")).toContainText("1 for you");
+
+  await office.post("prompt_received", "generalist");
+  await expect(forYou).toHaveCount(0);
+});
+
 test("a browser that never had the key sees no activity and is told how to get the link", async ({
   page,
 }) => {
