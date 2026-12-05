@@ -128,6 +128,18 @@ changes to the project's own files, which you never make (your office's history 
 git rm -r --cached -q . && git reset --hard -q
 ```
 
+### One command for every update
+
+Paste this once (in Ubuntu on Windows, or in your terminal on a Mac). It adds a short command, `parks-update`:
+
+```bash
+echo 'parks-update() { cd ~/dev/parks-and-recs && git pull && npm ci && npm run office:update; }' >> ~/.bashrc && source ~/.bashrc
+```
+
+Change `~/dev/parks-and-recs` if your copy lives somewhere else, and use `~/.zshrc` instead of `~/.bashrc` on
+a Mac. After each release, type `parks-update`, then reload the office tab (Ctrl+Shift+R, or Cmd+Shift+R on a
+Mac). The `&&` stops at the first step that fails, so a stuck `git pull` never leads to a half-done update.
+
 Use `npm ci` rather than `npm install`: it installs exactly what the project lists and never changes
 the file. The project needs npm 12; an older npm stops with "Unsupported engine" (update it with
 `npm install --global npm@12`).
