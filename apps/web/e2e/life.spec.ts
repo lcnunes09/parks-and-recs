@@ -22,7 +22,7 @@ test("you walk on a click but not on a drag; an agent called back to work ends a
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`${office.address}?life-seed=7#key=${office.key}`);
+  await page.goto(`${office.address}?life-seed=7&life-time=10:00#key=${office.key}`);
   const canvas = page.locator(".room canvas");
   await expect(canvas).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(3_000);

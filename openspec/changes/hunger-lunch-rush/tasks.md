@@ -11,10 +11,10 @@
 
 ## 2. Drawing and the card
 
-- [ ] 2.1 Draw the picnic table in the park and the food bubble (verify: screenshot)
+- [x] 2.1 Draw the picnic table in the park and the food bubble (verify: screenshot)
 - [x] 2.2 Test then show five bars and the "At the lunch table" place on the agent card (verify: "Reading needs")
-- [ ] 2.3 Pass a fixed time (10:00) in the design check so its screenshots stay comparable (verify: design-shots in CI)
+- [x] 2.3 Pass a fixed time (10:00) in the design check so its screenshots stay comparable (verify: design-shots in CI)
 
 ## 3. Docs
 
-- [ ] 3.1 Mention hunger and the lunch rush in the install docs' "what you will see" (verify: docs reviewed in the pull request)
+- [x] 3.1 Mention hunger and the lunch rush in the install docs' "what you will see" (verify: docs reviewed in the pull request)

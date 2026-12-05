@@ -74,7 +74,11 @@ The page loads nothing from the internet and talks only to the office on your co
   ping-pong takes two) or out of the front door to the lakeside park. The moment one starts working, it walks
   straight back to its desk. Scheduled agents walk in and out through the front door. Pixel the dog and
   Mochi the cat nap and wander, and sometimes follow you.
-- **Each agent's card** says where they are ("At the café") and shows their energy, coffee, fun and company.
+- **Lunch.** Agents get hungry as the day goes on, and faster from 12:00 to 1:30 PM on your computer's clock.
+  Around noon they gather at the picnic table in the park, with a sandwich, ramen or sushi in a bubble over
+  their heads. The café also gives them a small snack.
+- **Each agent's card** says where they are ("At the lunch table") and shows their energy, coffee, hunger, fun
+  and company.
 - **You.** Click **You** at the top of the team list to choose your look (hair, skin, shirt, accessory) and to
   walk somewhere with **Walk to**. You can also click the floor to walk there; dragging only turns the camera.
   Your look is remembered in this browser.
