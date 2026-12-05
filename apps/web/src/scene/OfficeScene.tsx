@@ -13,6 +13,8 @@ import {
   lightFor,
   inTheCloud,
   moodOf,
+  nameOf,
+  nameOrId,
   isClick,
   lookFor,
   placeOf,
@@ -114,7 +116,7 @@ function Tag({
         >
           <span className="dot" style={{ backgroundColor: status.colour }} />
           <BadgeIcon badge={runBadge(row, titleOf)} />
-          {row.title}
+          {nameOf(row)}
           {row.state === "calling_tool" && row.tool !== undefined && (
             <ToolIcon tool={row.tool} words={doingNow(row)} />
           )}
@@ -357,7 +359,11 @@ export default function OfficeScene({ rows, reducedMotion, onSelect, ceoLook, li
   const still = useMemo(() => createLifeStore({ random: seededRandom(1) }), []);
   const lifeStore = life ?? still;
   const wings = wingsFor(rows.map((r) => r.member.seat));
-  const titleOf = (agentId: string) => rows.find((r) => r.agentId === agentId)?.title ?? agentId;
+  const titleOf = (agentId: string) =>
+    nameOrId(
+      rows.find((r) => r.agentId === agentId),
+      agentId,
+    );
   const distance = 60;
 
   const turn = (quarters: number) => {

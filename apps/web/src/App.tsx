@@ -13,7 +13,7 @@ import { SummaryLine } from "./panels/SummaryLine.tsx";
 import { Tabs } from "./panels/Tabs.tsx";
 import { TeamList } from "./panels/TeamList.tsx";
 import { YouCard } from "./panels/YouCard.tsx";
-import { ceoWords, wingsFor, type FullLook } from "./office-model/index.ts";
+import { ceoWords, nameOrId, wingsFor, type FullLook } from "./office-model/index.ts";
 import { createLifeStore, type LifeStore } from "./store/life-store.ts";
 import { rowsOf, type AgentRow, type OfficeStore } from "./store/office-store.ts";
 
@@ -97,7 +97,11 @@ export function App({ store, clock = Date.now, has3D = true, Room, narrow = fals
 
   const rows = rowsOf({ team, agents });
   const card = rows.find((r) => r.agentId === selected);
-  const titleOf = (agentId: string) => rows.find((r) => r.agentId === agentId)?.title ?? agentId;
+  const titleOf = (agentId: string) =>
+    nameOrId(
+      rows.find((r) => r.agentId === agentId),
+      agentId,
+    );
   const wings = wingsFor(rows.map((r) => r.member.seat));
   const floating = has3D && Room !== undefined;
   return (

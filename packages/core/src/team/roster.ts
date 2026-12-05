@@ -36,6 +36,8 @@ const agentSchema = z.object({
     .string()
     .regex(/^[a-z-]{1,40}$/)
     .default("claude-code-subagent"),
+  /** The agent's personal name, such as "Leo". */
+  name: oneLine(40).optional(),
   title: oneLine(40).optional(),
   role: oneLine(80).optional(),
   look: z
@@ -72,6 +74,7 @@ function toAgent(entry: AgentEntry): RosterAgent & { readonly desk: readonly str
     desk: entry.desk ?? [],
     signOff: entry.sign_off,
     ...(entry.definition !== undefined ? { definition: entry.definition } : {}),
+    ...(entry.name !== undefined ? { name: entry.name } : {}),
     ...(entry.title !== undefined ? { title: entry.title } : {}),
     ...(entry.role !== undefined ? { role: entry.role } : {}),
     ...(entry.look !== undefined ? { look: entry.look as AgentLook } : {}),
@@ -110,6 +113,9 @@ export function parseRoster(text: string): (RosterAgent & { readonly desk: reado
 /** What the office window needs to know about each agent, in roster order (which also sets the seats). */
 export interface TeamMember {
   readonly agentId: string;
+  /** The agent's personal name, such as "Leo"; the page falls back to the title without one. */
+  readonly name?: string;
+  /** The agent's job, such as "Builder". */
   readonly title: string;
   readonly kind: string;
   readonly role?: string;
@@ -142,6 +148,7 @@ export function teamFrom(
   return agents.map((agent) => ({
     ...(readDefinition !== undefined ? { harness: harnessOf(agent) } : {}),
     agentId: agent.id,
+    ...(agent.name !== undefined ? { name: agent.name } : {}),
     title: agent.title ?? titleFromId(agent.id),
     kind: agent.kind ?? (agent.scheduled ? SCHEDULED_KIND : "claude-code-subagent"),
     desk: agent.desk ?? [],
