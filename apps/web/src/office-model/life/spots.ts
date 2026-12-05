@@ -5,7 +5,7 @@ import type { NeedId } from "./needs.ts";
  * positions match the furniture drawn by `scene/Building.tsx` and `scene/Lot.tsx`, in the same room units as
  * `places.ts` (x left to right, z back to front).
  */
-export type SpotId = "cafe" | "sofa" | "games" | "park";
+export type SpotId = "cafe" | "sofa" | "games" | "park" | "lunch";
 export type PlaceId = SpotId | "desk" | "door";
 export type SpotPose = "sit" | "stand" | "play";
 
@@ -16,12 +16,19 @@ export interface Seat {
   readonly facing: number;
 }
 
+export interface Fill {
+  readonly need: NeedId;
+  readonly rate: number;
+}
+
+const only = (need: NeedId): readonly Fill[] => [{ need, rate: 1 }];
+
 export interface Spot {
   readonly id: SpotId;
   /** How the spot is named in sentences: "At the café". */
   readonly words: string;
-  /** The need that time here fills. */
-  readonly fills: NeedId;
+  /** The needs that time here fills, each at a share (`rate`) of the usual speed. */
+  readonly fills: readonly Fill[];
   /** How many people fit; equal to `seats.length`. */
   readonly capacity: number;
   readonly pose: SpotPose;
@@ -38,7 +45,11 @@ export const SPOTS: readonly Spot[] = [
   {
     id: "cafe",
     words: "the café",
-    fills: "coffee",
+    // Coffee, and a snack: hunger fills at a third of the lunch table's speed.
+    fills: [
+      { need: "coffee", rate: 1 },
+      { need: "hunger", rate: 0.3 },
+    ],
     capacity: 4,
     pose: "sit",
     // Two café tables at x = ±2.5, each with a chair on either side.
@@ -52,7 +63,7 @@ export const SPOTS: readonly Spot[] = [
   {
     id: "sofa",
     words: "the sofa corner",
-    fills: "energy",
+    fills: only("energy"),
     capacity: 3,
     pose: "sit",
     seats: [
@@ -64,7 +75,7 @@ export const SPOTS: readonly Spot[] = [
   {
     id: "games",
     words: "the game corner",
-    fills: "fun",
+    fills: only("fun"),
     capacity: 2,
     pose: "play",
     // Either end of the ping-pong table, facing each other.
@@ -76,7 +87,7 @@ export const SPOTS: readonly Spot[] = [
   {
     id: "park",
     words: "the lakeside park",
-    fills: "energy",
+    fills: only("energy"),
     capacity: 2,
     pose: "sit",
     // The bench by the lake, outside the front door and round to the left, looking out over the water.
@@ -85,7 +96,24 @@ export const SPOTS: readonly Spot[] = [
       { x: -18.5, z: 4, facing: FACE_BACK },
     ],
   },
+  {
+    id: "lunch",
+    words: "the lunch table",
+    fills: only("hunger"),
+    capacity: 4,
+    pose: "sit",
+    // A picnic table in the park, east of the bench, with two seats on each long side facing across it.
+    seats: [
+      { x: -18.1, z: 5.85, facing: FACE_FRONT },
+      { x: -16.9, z: 5.85, facing: FACE_FRONT },
+      { x: -18.1, z: 7.15, facing: FACE_BACK },
+      { x: -16.9, z: 7.15, facing: FACE_BACK },
+    ],
+  },
 ];
+
+/** The picnic table's middle, where the room draws it (see `scene/Lot.tsx`). */
+export const LUNCH_TABLE = { x: -17.5, z: 6.5 } as const;
 
 export function spotById(id: SpotId): Spot {
   const spot = SPOTS.find((s) => s.id === id);

@@ -44,6 +44,11 @@ zone, as CLAUDE.md asks. Being a plain number in, tests pass 735 (12:15) or 600 
 *Alternative considered:* forcing every free agent to the lunch table at noon. It is simpler but looks scripted
 and breaks capacity; letting hunger drop faster keeps the needs model in charge and gives a natural rush.
 
+*Found while building:* a faster hunger alone was not enough. With the usual one-to-three-minute stays, agents
+ate for a moment and left, and the sofa or café won the hour on some seeds. Lunch is now a proper break of ten
+to twenty minutes (`LUNCH_STAY` in `step.ts`). With that, the lunch table is the most common noon spot on every
+seed tried (1, 2, 3, 5, 7, 11).
+
 ### 4. Food bubbles
 
 `AgentLife` gains `food?: "sandwich" | "ramen" | "sushi"`, picked with `random` when the agent sits down at the

@@ -22,7 +22,7 @@ test("you walk on a click but not on a drag; an agent called back to work ends a
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`${office.address}?life-seed=7#key=${office.key}`);
+  await page.goto(`${office.address}?life-seed=7&life-time=10:00#key=${office.key}`);
   const canvas = page.locator(".room canvas");
   await expect(canvas).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(3_000);
@@ -54,7 +54,7 @@ test("you walk on a click but not on a drag; an agent called back to work ends a
     .click();
   const card = page.getByRole("dialog", { name: "Builder" });
   await expect(card).toContainText("At the desk");
-  await expect(card.getByRole("meter")).toHaveCount(4);
+  await expect(card.getByRole("meter")).toHaveCount(5);
   await expect(card).not.toContainText("At the desk", { timeout: 150_000 });
 
   // …and the moment it starts working, its status shows at once and it walks back to its desk.

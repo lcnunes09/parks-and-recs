@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { LIFE_POSES, POSES } from "../poses.ts";
 import { FULL } from "./needs.ts";
 import { START_CEO, walkCeoToPlace } from "./ceo.ts";
-import { ceoDrawn, drawnAgent, facingAlong } from "./draw.ts";
+import { ceoDrawn, drawnAgent, facingAlong, foodBubble } from "./draw.ts";
 import type { AgentLife, Plan } from "./step.ts";
 
 const life = (plan: Plan): AgentLife => ({ id: "a", needs: FULL, at: { x: 0, z: 0 }, plan });
@@ -85,5 +85,20 @@ describe("facingAlong", () => {
 
   it("keeps the old turn for a tiny step", () => {
     expect(facingAlong({ x: 0, z: 0 }, { x: 0.0001, z: 0 })).toBeUndefined();
+  });
+});
+
+describe("foodBubble", () => {
+  const lunch: Plan = { kind: "spot", spot: "lunch", seat: 0, left: 600, playing: false };
+
+  it("Eating lunch: says what an agent at the lunch table is eating, with a picture", () => {
+    expect(foodBubble({ ...life(lunch), food: "sandwich" })).toBe("🥪 Sandwich");
+    expect(foodBubble({ ...life(lunch), food: "ramen" })).toBe("🍜 Ramen");
+    expect(foodBubble({ ...life(lunch), food: "sushi" })).toBe("🍣 Sushi");
+  });
+
+  it("shows nothing for an agent that is not eating", () => {
+    expect(foodBubble(life({ kind: "desk", rest: undefined }))).toBeUndefined();
+    expect(foodBubble(undefined)).toBeUndefined();
   });
 });

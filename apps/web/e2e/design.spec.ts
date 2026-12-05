@@ -32,7 +32,7 @@ test.afterAll(async () => {
 });
 
 async function open(page: Page) {
-  await page.goto(`${office.address}?life-seed=1#key=${office.key}`);
+  await page.goto(`${office.address}?life-seed=1&life-time=10:00#key=${office.key}`);
   await expect(page.getByRole("status")).toHaveText(/1 needs you/);
   // Give the 3D room time to draw where the browser can; otherwise the note is shown.
   await expect(page.locator(".room canvas, .note").first()).toBeVisible({ timeout: 20_000 });

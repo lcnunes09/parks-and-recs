@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { seededRandom } from "../office-model/index.ts";
+import { LUNCH_TABLE, seededRandom } from "../office-model/index.ts";
 import { Ball, Box, Cone, Cylinder, usePaintedTexture } from "./parts.tsx";
 
 /** A round, low-poly tree. */
@@ -95,6 +95,23 @@ const PARK_TREES: readonly (readonly [number, number])[] = [
 ];
 
 /**
+ * The lunch table in the park, east of the bench: a wooden top with a bench on each long side, where the
+ * lunch seats in `spots.ts` sit. Its middle is `LUNCH_TABLE`, so the drawing and the seats cannot drift apart.
+ */
+function PicnicTable() {
+  return (
+    <group position={[LUNCH_TABLE.x, 0, LUNCH_TABLE.z]}>
+      <Box size={[2.4, 0.1, 0.8]} at={[0, 0.75, 0]} color="#b97a45" />
+      <Box size={[0.12, 0.7, 0.6]} at={[-1, 0.35, 0]} color="#8a5a32" />
+      <Box size={[0.12, 0.7, 0.6]} at={[1, 0.35, 0]} color="#8a5a32" />
+      {[-0.75, 0.75].map((z) => (
+        <Box key={z} size={[2.4, 0.08, 0.32]} at={[0, 0.45, z]} color="#a2643a" />
+      ))}
+    </group>
+  );
+}
+
+/**
  * The green lot around the building: grass, a street with parked cars, a hedge, and a lakeside park with
  * a pond, trees, benches and flowers. The owner asked for lots of green.
  */
@@ -154,6 +171,7 @@ export function Lot() {
           <Box size={[0.12, 0.5, 0.5]} at={[0.9, 0.25, 0]} color="#4a4f55" />
         </group>
       ))}
+      <PicnicTable />
       {PARK_TREES.map(([x, z], i) => (
         <Tree key={`${String(x)},${String(z)}`} x={x} z={z} size={sizes.at(i) ?? 1} />
       ))}

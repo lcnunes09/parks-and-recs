@@ -32,6 +32,7 @@ export const CEO_VISITS = {
   sofa: { x: -10, z: 0.3 },
   games: { x: 9.5, z: -4.8 },
   park: { x: -19, z: 2.6 },
+  lunch: { x: -19.3, z: 6.5 }, // the west end of the picnic table
 } as const satisfies Readonly<Record<CeoPlace, Point>>;
 
 const VISITS: readonly (readonly [CeoPlace, Point])[] = Object.entries(CEO_VISITS) as [CeoPlace, Point][];

@@ -3,7 +3,7 @@ import { LIFE_POSES, POSES, type Pose } from "../poses.ts";
 import type { CeoLife } from "./ceo.ts";
 import type { Point } from "./paths.ts";
 import { spotById } from "./spots.ts";
-import type { AgentLife } from "./step.ts";
+import type { AgentLife, Food } from "./step.ts";
 
 /**
  * How to draw someone right now: which pose, and which way to face. `facing` undefined means "the way you are
@@ -49,4 +49,16 @@ export function facingAlong(from: Point, to: Point): number | undefined {
   const dz = to.z - from.z;
   if (Math.hypot(dx, dz) < 0.001) return undefined;
   return Math.atan2(-dx, -dz);
+}
+
+/** Each food as a picture and a word, so the bubble never relies on the emoji alone. */
+const FOOD_WORDS: ReadonlyMap<Food, string> = new Map([
+  ["sandwich", "🥪 Sandwich"],
+  ["ramen", "🍜 Ramen"],
+  ["sushi", "🍣 Sushi"],
+]);
+
+/** The bubble over an agent eating at the lunch table, or nothing when it is not eating. */
+export function foodBubble(life: AgentLife | undefined): string | undefined {
+  return life?.food === undefined ? undefined : FOOD_WORDS.get(life.food);
 }
