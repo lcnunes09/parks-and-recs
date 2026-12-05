@@ -11,10 +11,11 @@ import {
   foodBubble,
   handOffs,
   lightFor,
+  inTheCloud,
   moodOf,
   isClick,
   lookFor,
-  placeForSeat,
+  placeOf,
   ROOM,
   runBadge,
   seededRandom,
@@ -122,6 +123,7 @@ function Tag({
           ) : (
             working && row.project !== undefined && <span className="chip">{row.project}</span>
           )}
+          {inTheCloud(row) && <span className="chip chip-cloud">In the cloud</span>}
         </button>
       </div>
     </Html>
@@ -146,7 +148,7 @@ function Agent({
   readonly reducedMotion: boolean;
   readonly onSelect: (id: string) => void;
 }) {
-  const place = placeForSeat(row.member.seat);
+  const place = placeOf(row);
   const lived: AgentLife | undefined = useStore(life, (s) => s.world.agents.get(row.agentId));
   const drawn = drawnAgent(row.state, lived, place.facing);
   const select = () => {
@@ -188,7 +190,7 @@ function Agent({
  * (harness in the office). Drawn at desk-top height so they read as "working together", not as a path.
  */
 function HandOffLines({ rows }: { readonly rows: readonly AgentRow[] }) {
-  const seatOf = new Map(rows.map((r) => [r.agentId, placeForSeat(r.member.seat)]));
+  const seatOf = new Map(rows.map((r) => [r.agentId, placeOf(r)]));
   return handOffs(rows).map(({ from, to }) => {
     const a = seatOf.get(from);
     const b = seatOf.get(to);

@@ -1,7 +1,7 @@
 import type { SeatedMember } from "@parks-and-recs/core";
 import { createStore } from "zustand/vanilla";
 import type { ConnectionEvent, ConnectionStatus } from "../live/office-connection.ts";
-import { CEO_LOOK, type AgentView, type FullLook } from "../office-model/index.ts";
+import { CEO_LOOK, cloudCrewRows, type AgentView, type FullLook } from "../office-model/index.ts";
 
 export interface OfficeState {
   readonly status: ConnectionStatus;
@@ -48,6 +48,8 @@ export type OfficeStore = ReturnType<typeof createOfficeStore>;
 export interface AgentRow extends AgentView {
   readonly title: string;
   readonly member: SeatedMember;
+  /** Only for the Cloud crew: which patio desk the member has (see `office-model/cloud-crew.ts`). */
+  readonly cloudDesk?: number;
 }
 
 /**
@@ -103,11 +105,15 @@ export function createOfficeStore({
   }));
 }
 
-/** Every agent on the roster, in roster order. An agent the office has no news of yet shows as free. */
+/**
+ * Every agent on the roster, in roster order, then the Cloud crew members at a patio desk. An agent the office
+ * has no news of yet shows as free.
+ */
 export function rowsOf(state: Pick<OfficeState, "team" | "agents">): AgentRow[] {
-  return state.team.map((member) => ({
-    ...(state.agents.get(member.agentId) ?? { agentId: member.agentId, state: "idle" }),
+  const team = state.team.map((member) => ({
+    ...(state.agents.get(member.agentId) ?? { agentId: member.agentId, state: "idle" as const }),
     title: member.title,
     member,
   }));
+  return [...team, ...cloudCrewRows(state.agents.values())];
 }

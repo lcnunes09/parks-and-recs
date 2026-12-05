@@ -28,6 +28,13 @@ test.beforeAll(async () => {
   // A hand-off: the Generalist has the UX designer working as its helper (dotted line, helper badge).
   await office.post("subagent_started", "generalist", { helper: "ux-designer" });
   await office.post("tool_started", "ux-designer", { tool: "Read" });
+  // The Cloud crew: a thread from your phone on the patio, and a roster agent working in the cloud.
+  await office.post("tool_started", "cloud:a1b2c3d4", {
+    tool: "Bash",
+    runsIn: "cloud",
+    sessionName: "Plan the launch",
+  });
+  await office.post("prompt_received", "spec-writer", { runsIn: "cloud" });
 });
 
 test.afterAll(async () => {
