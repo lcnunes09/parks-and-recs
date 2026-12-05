@@ -28,3 +28,22 @@ without animating.
 #### Scenario: Finding the patio
 - **WHEN** you press the Patio camera button
 - **THEN** the camera shows the patio desks
+
+### Requirement: Cloud sessions have names
+Each active cloud session SHALL show a personal name from a list of its own, different from every roster name,
+followed by its project in the place of a job title ("Nova | parks-and-recs"). The same session SHALL keep the
+same name while it is active, and two sessions active at the same time SHALL NOT share a name while the list
+has free names.
+
+#### Scenario: Four cloud threads on one project
+- **WHEN** four cloud sessions work on parks-and-recs at the same time
+- **THEN** they show four different names, each followed by "parks-and-recs"
+
+### Requirement: Restart after changing settings
+The office SHALL offer `npm run office:restart`, which restarts the background office, waits for its health
+check and reports the result. When `office:update` finds no new release it SHALL say how to restart after
+changing office.env.
+
+#### Scenario: A new setting
+- **WHEN** you add a line to office.env and run `npm run office:restart`
+- **THEN** the office restarts and the command says it is running again

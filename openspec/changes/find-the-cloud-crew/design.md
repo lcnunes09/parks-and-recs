@@ -17,6 +17,17 @@ from the flag.
 the button and the desks can't disagree. The orbit target eases there over 0.6 s, or jumps at once with
 reduced motion. The camera store exposes one `goToPatio()` used by the button, the heading and the rows.
 
+### 4. Names
+`CLOUD_NAMES` (eight names, none on the roster) lives next to `cloudCrewRows`. A session's name comes from a
+hash of its agent id. If that name is taken by an earlier active session, it takes the next free one in the
+list, so names stay stable and different. Past eight, names repeat with a number ("Nova 2"). The row title
+becomes `name`, and the job-title slot shows the project (`JobTag` already draws "Name | role").
+
+### 5. Restart
+`office:restart` reuses the updater's `SystemService.restart()` and `LocalHealthCheck` (no new code paths to
+the OS). It prints "The office is running again." or the health problem. On Windows via WSL it uses the same
+systemd user service the installer set up.
+
 ## Risks / Trade-offs
 
 - **A longer left column.** The group is folded with Team, and an empty group is one line.
