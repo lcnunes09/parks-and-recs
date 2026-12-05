@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { projectNameFor } from "./project-name.ts";
 import { runReporter } from "./reporter.ts";
 import { sendNote, sendToRelay } from "./send.ts";
+import { CLOUD_TAG } from "./settings.ts";
 
 /*
  * Entry point Claude Code runs for each hook: `node report.ts <HookName> parks-and-recs-reporter`.
@@ -38,5 +39,7 @@ await runReporter({
   projectFor: projectNameFor,
   send: sendNote,
   sendToRelay,
+  // The repository's committed hooks carry the cloud tag: they act only in a cloud session.
+  cloudOnly: process.argv[3] === CLOUD_TAG,
 });
 process.exitCode = 0;

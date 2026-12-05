@@ -33,6 +33,36 @@ export function answerCommand(nodePath: string, officeCurrent: string): string {
   return `${quoted(nodePath)} ${quoted(`${officeCurrent}/packages/hooks/src/answer.ts`)} PermissionRequest ${REPORTER_TAG}`;
 }
 
+/** Marks the hooks committed in a repository for cloud sessions (see `projectSettings`). */
+export const CLOUD_TAG = "parks-and-recs-cloud";
+
+/**
+ * The `.claude/settings.json` committed in a repository so its cloud sessions report to the Cloud crew relay.
+ * Cloud sessions read only the repository's settings, not your computer's. The command uses Claude Code's
+ * `$CLAUDE_PROJECT_DIR` (the repository's folder in that session) and the cloud-only tag, so on your own
+ * computer it does nothing and your own reporter stays the only one sending.
+ */
+export function projectSettings(): string {
+  const hooks = new Map(
+    HOOK_NAMES.map((hook) => [
+      hook,
+      [
+        {
+          hooks: [
+            {
+              type: "command",
+              command: `node "$CLAUDE_PROJECT_DIR/packages/hooks/src/report.ts" ${hook} ${CLOUD_TAG}`,
+              async: true,
+              timeout: 5,
+            },
+          ],
+        },
+      ],
+    ]),
+  );
+  return serialize({ hooks: Object.fromEntries(hooks) });
+}
+
 /** Seconds Claude Code gives the waiting hook: its ten minutes, plus a little for the last reply. */
 export const ANSWER_TIMEOUT_SECONDS = 610;
 

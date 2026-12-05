@@ -55,6 +55,25 @@ describe("runReporter", () => {
     expect(on.send.mock.calls[0]?.[0]).toMatchObject({ topic: "Fix the sofa" });
   });
 
+  describe("the committed hooks (cloud only)", () => {
+    it("on your own computer: does nothing, because your own reporter already sends the note", async () => {
+      const d = deps({ cloudOnly: true });
+      await runReporter(d);
+      expect(d.send).not.toHaveBeenCalled();
+    });
+
+    it("in a cloud session: posts to the relay as usual", async () => {
+      const sendToRelay = vi.fn((_note: object, _url: string) => Promise.resolve("sent" as const));
+      const d = deps({
+        cloudOnly: true,
+        env: { CLAUDE_CODE_REMOTE: "true", OFFICE_RELAY_URL: "https://relay.example.workers.dev" },
+        sendToRelay,
+      });
+      await runReporter(d);
+      expect(sendToRelay).toHaveBeenCalledOnce();
+    });
+  });
+
   describe("in a cloud session", () => {
     const cloudEnv = { CLAUDE_CODE_REMOTE: "true", OFFICE_RELAY_URL: "https://relay.example.workers.dev" };
     const cloud = (overrides: Partial<ReporterDeps> = {}) => {
