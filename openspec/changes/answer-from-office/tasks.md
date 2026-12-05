@@ -14,8 +14,8 @@
 
 ## 2. The hook
 
-- [ ] 2.1 Test then add `answer-hook` with the preview, the secret check and fail-closed exits (verify: "Office closed", "No answer in time")
-- [ ] 2.2 Register it for `PermissionRequest` only when `OFFICE_ANSWERS=on` (verify: "Switched off")
+- [x] 2.1 Test then add `answer-hook` with the preview, the secret check and fail-closed exits (verify: "Office closed", "No answer in time")
+- [x] 2.2 Register it for `PermissionRequest` only when `OFFICE_ANSWERS=on` (verify: "Switched off")
 
 ## 3. The page
 

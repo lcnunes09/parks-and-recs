@@ -25,8 +25,23 @@ export function reporterCommand(nodePath: string, officeCurrent: string, hook: s
   return `${quoted(nodePath)} ${quoted(`${officeCurrent}/packages/hooks/src/report.ts`)} ${hook} ${REPORTER_TAG}`;
 }
 
+/**
+ * The waiting hook that answers approvals from the office (only with `OFFICE_ANSWERS=on`). Claude Code waits for
+ * it, so it is not "async", and it may wait up to ten minutes for your press of Approve or Deny.
+ */
+export function answerCommand(nodePath: string, officeCurrent: string): string {
+  return `${quoted(nodePath)} ${quoted(`${officeCurrent}/packages/hooks/src/answer.ts`)} PermissionRequest ${REPORTER_TAG}`;
+}
+
+/** Seconds Claude Code gives the waiting hook: its ten minutes, plus a little for the last reply. */
+export const ANSWER_TIMEOUT_SECONDS = 610;
+
 const isOurs = (handler: Handler): boolean =>
   typeof handler.command === "string" && handler.command.includes(REPORTER_TAG);
+
+/** Which of our scripts a handler runs, so the reporter and the waiting hook are told apart. */
+const runs = (handler: Handler, script: string): boolean =>
+  isOurs(handler) && typeof handler.command === "string" && handler.command.includes(`/${script}" `);
 
 function parseSettings(text: string | undefined): Json {
   if (text === undefined || text.trim() === "") return {};
@@ -61,22 +76,37 @@ export interface ConnectPlan {
 }
 
 /**
- * Adds one background ("async") command hook per reported moment, after the owner's own hooks.
- * Already-connected moments are skipped, so connecting twice changes nothing.
+ * Adds one background ("async") command hook per reported moment, after the owner's own hooks, and, when given,
+ * the waiting hook that answers approvals from the office. Already-connected hooks are skipped, so connecting
+ * twice changes nothing.
  */
 export function planConnect(
   originalText: string | undefined,
   command: (hook: string) => string,
+  answer?: string,
 ): ConnectPlan {
   const settings = parseSettings(originalText);
   // A Map (not a plain object) so a key such as "__proto__" in the file cannot change object behaviour.
   const hooks = hooksOf(settings);
   const added: { hook: string; command: string }[] = [];
 
-  for (const hook of HOOK_NAMES) {
+  const wanted: { hook: string; script: string; entry: Handler & { command: string } }[] = HOOK_NAMES.map(
+    (hook) => ({
+      hook,
+      script: "report.ts",
+      entry: { type: "command", command: command(hook), async: true, timeout: 5 },
+    }),
+  );
+  if (answer !== undefined) {
+    wanted.push({
+      hook: "PermissionRequest",
+      script: "answer.ts",
+      entry: { type: "command", command: answer, timeout: ANSWER_TIMEOUT_SECONDS },
+    });
+  }
+  for (const { hook, script, entry } of wanted) {
     const groups = hooks.get(hook) ?? [];
-    if (groups.some((group) => (group.hooks ?? []).some(isOurs))) continue;
-    const entry = { type: "command", command: command(hook), async: true, timeout: 5 };
+    if (groups.some((group) => (group.hooks ?? []).some((handler) => runs(handler, script)))) continue;
     hooks.set(hook, [...groups, { hooks: [entry] }]);
     added.push({ hook, command: entry.command });
   }
@@ -93,8 +123,10 @@ export function planDisconnect(
   currentText: string,
   backupText: string | undefined,
   command: (hook: string) => string,
+  answer?: string,
 ): string {
-  if (backupText !== undefined && planConnect(backupText, command).newText === currentText) return backupText;
+  if (backupText !== undefined && planConnect(backupText, command, answer).newText === currentText)
+    return backupText;
 
   const settings = parseSettings(currentText);
   const kept = new Map<string, MatcherGroup[]>();
