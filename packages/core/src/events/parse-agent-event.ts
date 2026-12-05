@@ -1,4 +1,4 @@
-import { agentEventSchema, RULES, type AgentEvent } from "./agent-event-schema.ts";
+import { agentEventSchema, RULES, SOFT_FACTS, type AgentEvent } from "./agent-event-schema.ts";
 import { HANDOFF_TYPES } from "./event-types.ts";
 
 export interface ValidationError {
@@ -35,10 +35,12 @@ export function parseAgentEvent(raw: unknown): ParseResult {
  * only what is true (spec: "Unknown permission mode is dropped", "Helper named on a hand-off").
  */
 function withoutDroppedFacts(parsed: ReturnType<typeof agentEventSchema.parse>): AgentEvent {
-  const { permissionMode, helper, ...rest } = parsed;
-  return {
-    ...rest,
-    ...(permissionMode === undefined ? {} : { permissionMode }),
-    ...(helper === undefined || !HANDOFF_TYPES.has(rest.type) ? {} : { helper }),
-  };
+  const kept: Record<string, unknown> = { ...parsed };
+  for (const fact of SOFT_FACTS) {
+    // eslint-disable-next-line security/detect-object-injection -- fact is one of the fixed SOFT_FACTS
+    const dropped = kept[fact] === undefined || (fact === "helper" && !HANDOFF_TYPES.has(parsed.type));
+    // eslint-disable-next-line security/detect-object-injection, @typescript-eslint/no-dynamic-delete -- as above
+    if (dropped) delete kept[fact];
+  }
+  return kept as AgentEvent;
 }

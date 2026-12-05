@@ -9,6 +9,12 @@
   Claude Code's environment: `CLAUDE_CODE_REMOTE=true` in cloud sessions, `CLAUDE_CODE_BRIDGE_SESSION_ID` while
   Remote Control is connected, and `CLAUDE_CODE_ENTRYPOINT` (for example `cli`, `claude-desktop`,
   `claude-vscode`). Task 1.1 re-checks these names; any that are missing simply leave "where" unknown.
+- **Re-checked 2026-12-05 (task 1.1)** against https://code.claude.com/docs/en/hooks and
+  https://code.claude.com/docs/en/env-vars: `model` and `session_title` on `SessionStart` are as above (and
+  `UserPromptSubmit` also gets `session_title`). `CLAUDE_CODE_REMOTE` and `CLAUDE_CODE_BRIDGE_SESSION_ID` are
+  documented. `CLAUDE_CODE_ENTRYPOINT` is **not** documented, so the reporter reads it best-effort only:
+  terminal, desktop and editor may be missing or change without notice, and are then left out. Cloud and
+  Remote Control rest on documented variables. No variable gives a hook the model or the session name.
 - `UserPromptSubmit` has `prompt`. The event schema already has an optional one-line `label` (80 characters,
   secret-checked), used as the status line.
 - The harness change adds `permissionMode` and `helper` to the same schema.

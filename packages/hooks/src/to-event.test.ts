@@ -22,6 +22,11 @@ describe("toEvent", () => {
     expect(toEvent(hook, payload, context)?.type).toBe(type);
   });
 
+  it("Turn ends, session goes on: Stop says the agent replied, SessionEnd that the session finished", () => {
+    expect(toEvent("Stop", samples.Stop, context)?.type).toBe("reply_ready");
+    expect(toEvent("SessionEnd", samples.SessionEnd, context)?.type).toBe("session_finished");
+  });
+
   it("maps every hook the proposal lists", () => {
     expect(HOOK_TO_EVENT).toEqual({
       SessionStart: "session_started",
@@ -32,7 +37,7 @@ describe("toEvent", () => {
       PermissionRequest: "approval_requested",
       SubagentStart: "subagent_started",
       SubagentStop: "subagent_finished",
-      Stop: "session_finished",
+      Stop: "reply_ready",
       SessionEnd: "session_finished",
     });
   });

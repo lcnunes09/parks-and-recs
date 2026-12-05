@@ -148,6 +148,43 @@ describe("parseAgentEvent: harness facts", () => {
     expect(result.ok && "permissionMode" in result.event).toBe(false);
   });
 
+  it("knows a reply as its own kind of note (Turn ends, session goes on)", () => {
+    const result = parseAgentEvent(validRawEvent({ type: "reply_ready" }));
+    expect(result.ok && result.event.type).toBe("reply_ready");
+  });
+
+  it("keeps the model and where the session runs (Model and place are kept)", () => {
+    const result = parseAgentEvent(validRawEvent({ model: "claude-opus-5", runsIn: "desktop" }));
+    expect(result.ok && [result.event.model, result.event.runsIn]).toEqual(["claude-opus-5", "desktop"]);
+  });
+
+  it("keeps a session name and a topic that are one plain line", () => {
+    const result = parseAgentEvent(validRawEvent({ sessionName: "Hunger PR", topic: "Fix the sofa legs" }));
+    expect(result.ok && [result.event.sessionName, result.event.topic]).toEqual([
+      "Hunger PR",
+      "Fix the sofa legs",
+    ]);
+  });
+
+  it.each([
+    ["model", "Claude Opus!"],
+    ["model", "x".repeat(65)],
+    ["runsIn", "toaster"],
+    ["sessionName", "two\nlines"],
+    ["sessionName", "n".repeat(81)],
+    ["topic", "t".repeat(61)],
+  ])("drops a %s that is not in the expected shape, and keeps the rest of the note", (field, value) => {
+    const result = parseAgentEvent(validRawEvent({ [field]: value }));
+    expect(result).toEqual({ ok: true, event: validRawEvent() });
+  });
+
+  it("drops a topic that looks like a secret (A topic that looks like a secret is dropped)", () => {
+    const result = parseAgentEvent(
+      validRawEvent({ topic: "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789" }),
+    );
+    expect(result).toEqual({ ok: true, event: validRawEvent() });
+  });
+
   it("keeps a helper id on a hand-off", () => {
     const result = parseAgentEvent(validRawEvent({ type: "subagent_started", helper: "reviewer" }));
     expect(result.ok && result.event.helper).toBe("reviewer");
