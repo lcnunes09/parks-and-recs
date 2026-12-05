@@ -21,7 +21,7 @@
 
 ## 4. Owner setup
 
-- [ ] 4.1 Write a click-through guide for turning on branch protection for `main` (require PR, require the checks listed in design.md, squash merge only, block force pushes); verify the owner has completed it or recorded that the plan does not allow it
+- [x] 4.1 Write a click-through guide for turning on branch protection for `main` (require PR, require the checks listed in design.md, squash merge only, block force pushes); verify the owner has completed it or recorded that the plan does not allow it
 
 ## Workflow follow-up
 
