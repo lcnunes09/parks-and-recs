@@ -1,4 +1,4 @@
-import type { AgentEvent } from "../events/index.ts";
+import type { AgentEvent, RunsIn } from "../events/index.ts";
 import { TRANSITIONS, type WorkState } from "./work-states.ts";
 
 export interface SessionState {
@@ -14,6 +14,29 @@ export interface SessionState {
   readonly stateSince: number;
   /** The agent's own one-line status, kept while the state lasts. */
   readonly statusLine?: string;
+  /** When the session's first note arrived, in milliseconds since the epoch. */
+  readonly sessionSince: number;
+  /** Session facts (For you): the latest value each was given, kept for the whole session. */
+  readonly model?: string;
+  readonly runsIn?: RunsIn;
+  readonly sessionName?: string;
+  /** The first words of the latest prompt, only when you switched the topic on. */
+  readonly topic?: string;
+}
+
+/** The session facts after one note: a fact the note does not mention keeps its earlier value. */
+function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
+  const model = event.model ?? previous?.model;
+  const runsIn = event.runsIn ?? previous?.runsIn;
+  const sessionName = event.sessionName ?? previous?.sessionName;
+  // The topic belongs to one prompt: a new prompt replaces it, even with nothing.
+  const topic = event.type === "prompt_received" ? event.topic : (event.topic ?? previous?.topic);
+  return {
+    ...(model !== undefined ? { model } : {}),
+    ...(runsIn !== undefined ? { runsIn } : {}),
+    ...(sessionName !== undefined ? { sessionName } : {}),
+    ...(topic !== undefined ? { topic } : {}),
+  };
 }
 
 /** Immutable snapshot of everything the engine has applied so far. */
@@ -59,6 +82,8 @@ export function applyEvent(current: EngineState, event: AgentEvent): EngineState
     state,
     lastEventAt: occurredAt,
     stateSince: sameState ? previous.stateSince : occurredAt,
+    sessionSince: previous?.sessionSince ?? occurredAt,
+    ...factsAfter(previous, event),
     ...(state === "calling_tool" && event.tool !== undefined ? { tool: event.tool } : {}),
     ...(statusLine !== undefined ? { statusLine } : {}),
   };

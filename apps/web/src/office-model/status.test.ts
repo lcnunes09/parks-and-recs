@@ -36,6 +36,24 @@ describe("summaryLine", () => {
   });
 });
 
+describe("replied", () => {
+  it('A reply waits for you: "Replied" in teal, in its own For you group, not Needs you', () => {
+    expect(STATUS.replied).toEqual({ word: "Replied", colour: "#14a3a3", group: "for-you" });
+  });
+
+  it("adds who has replied to the summary only when someone has", () => {
+    const team = [agent("a", "replied"), agent("b", "idle")];
+
+    expect(summaryLine(team)).toBe("0 working · 0 need you · 1 for you · 1 free");
+  });
+
+  it("lists a reply above a finished or free agent, below anyone still working", () => {
+    const sorted = byUrgency([agent("a", "idle"), agent("b", "replied"), agent("c", "thinking")]);
+
+    expect(sorted.map((x) => x.agentId)).toEqual(["c", "b", "a"]);
+  });
+});
+
 describe("byUrgency", () => {
   it("lists the agent waiting for you above the one using a tool", () => {
     const sorted = byUrgency([agent("builder", "calling_tool"), agent("reviewer", "blocked")]);

@@ -59,6 +59,18 @@ describe("life store", () => {
     expect(life.getState().ceo.at).toEqual({ x: -5, z: 0 });
   });
 
+  it("Lunch rush: reads the time of day from its injected clock, so agents get hungry faster at noon", () => {
+    const office = officeWith({ builder: "calling_tool" });
+    const at = (hour: number) => () => new Date(2026, 11, 5, hour, 15).getTime();
+    const morning = createLifeStore({ random: seededRandom(1), now: at(10) });
+    const noon = createLifeStore({ random: seededRandom(1), now: at(12) });
+
+    for (const life of [morning, noon]) tickLife(office.getState(), life, 600);
+    const hunger = (life: typeof noon) => life.getState().world.agents.get("builder")?.needs.hunger ?? 1;
+
+    expect(hunger(noon)).toBeLessThan(hunger(morning));
+  });
+
   it("Reduced motion: everyone appears where they are going, without walking across the room", () => {
     const office = officeWith({ builder: "idle", reviewer: "idle" });
     const life = createLifeStore({ random: seededRandom(1) });

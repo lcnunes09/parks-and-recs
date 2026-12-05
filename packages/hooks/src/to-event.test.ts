@@ -22,6 +22,11 @@ describe("toEvent", () => {
     expect(toEvent(hook, payload, context)?.type).toBe(type);
   });
 
+  it("Turn ends, session goes on: Stop says the agent replied, SessionEnd that the session finished", () => {
+    expect(toEvent("Stop", samples.Stop, context)?.type).toBe("reply_ready");
+    expect(toEvent("SessionEnd", samples.SessionEnd, context)?.type).toBe("session_finished");
+  });
+
   it("maps every hook the proposal lists", () => {
     expect(HOOK_TO_EVENT).toEqual({
       SessionStart: "session_started",
@@ -32,7 +37,7 @@ describe("toEvent", () => {
       PermissionRequest: "approval_requested",
       SubagentStart: "subagent_started",
       SubagentStop: "subagent_finished",
-      Stop: "session_finished",
+      Stop: "reply_ready",
       SessionEnd: "session_finished",
     });
   });
@@ -41,6 +46,48 @@ describe("toEvent", () => {
     const sent = JSON.stringify(toEvent(hook, payload, context));
     expect(sent).not.toContain("CANARY");
     expect(sent).not.toContain("/home/owner");
+  });
+
+  it("Model and place are kept: the model and session name from SessionStart, and where it runs", () => {
+    const payload = { ...samples.SessionStart, model: "claude-opus-5", session_title: "Fix login" };
+    const note = toEvent("SessionStart", payload, { ...context, runsIn: "terminal" });
+
+    expect([note?.model, note?.sessionName, note?.runsIn]).toEqual([
+      "claude-opus-5",
+      "Fix login",
+      "terminal",
+    ]);
+  });
+
+  it("Off by default: no part of the prompt leaves Claude Code", () => {
+    const sent = JSON.stringify(toEvent("UserPromptSubmit", samples.UserPromptSubmit, context));
+    expect(sent).not.toContain("password");
+    expect(sent).not.toContain("topic");
+  });
+
+  it("Switched on: the topic is the first 60 characters of the prompt, on one line", () => {
+    const prompt = "Fix the login page on Safari please,\n  the button does nothing when tapped on an iPhone";
+    const payload = { ...samples.UserPromptSubmit, prompt };
+    const note = toEvent("UserPromptSubmit", payload, { ...context, shareTopic: true });
+
+    expect(note?.topic).toBe("Fix the login page on Safari please, the button does nothing");
+    expect(note?.topic?.length).toBeLessThanOrEqual(60);
+  });
+
+  it("Switched on: a prompt that starts with a key gives no topic, and the note still goes", () => {
+    const payload = {
+      ...samples.UserPromptSubmit,
+      prompt: "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123 is my key",
+    };
+    const note = toEvent("UserPromptSubmit", payload, { ...context, shareTopic: true });
+
+    expect(note?.type).toBe("prompt_received");
+    expect(note?.topic).toBeUndefined();
+  });
+
+  it("sends a topic only with a prompt, never on other notes", () => {
+    const payload = { ...samples.PreToolUse, prompt: "hello" };
+    expect(toEvent("PreToolUse", payload, { ...context, shareTopic: true })?.topic).toBeUndefined();
   });
 
   it("names the tool and nothing about what it runs", () => {

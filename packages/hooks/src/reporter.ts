@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { parseOfficeToken, parseRoster } from "@parks-and-recs/core";
 import { DEFAULT_AGENT } from "./default-agent.ts";
 import type { OfficeAddress, SendOutcome } from "./send.ts";
+import { runsInFrom } from "./runs-in.ts";
 import { toEvent } from "./to-event.ts";
 
 const DEFAULT_PORT = 4317;
@@ -19,6 +20,11 @@ export interface ReporterDeps {
   readonly send: (note: object, address: OfficeAddress) => Promise<SendOutcome>;
 }
 
+/** Sharing your prompt's first words is opt-in: only an exact `OFFICE_SHARE_TOPIC=1` line switches it on. */
+export function sharesTopic(officeEnv: string): boolean {
+  return officeEnv.split(/\r?\n/).some((line) => line.trim() === "OFFICE_SHARE_TOPIC=1");
+}
+
 function portFrom(env: NodeJS.ProcessEnv): number {
   const port = Number(env.OFFICE_PORT ?? DEFAULT_PORT);
   return Number.isInteger(port) && port >= 1024 && port <= 65_535 ? port : DEFAULT_PORT;
@@ -30,7 +36,8 @@ function portFrom(env: NodeJS.ProcessEnv): number {
  */
 export async function runReporter(deps: ReporterDeps): Promise<void> {
   try {
-    const key = parseOfficeToken(deps.readOfficeEnv());
+    const officeEnv = deps.readOfficeEnv();
+    const key = parseOfficeToken(officeEnv);
     if (key === undefined) return;
 
     const event = toEvent(deps.hookName, JSON.parse(await deps.readStdin()) as unknown, {
@@ -39,6 +46,8 @@ export async function runReporter(deps: ReporterDeps): Promise<void> {
       now: deps.now(),
       newId: deps.newId ?? randomUUID,
       projectFor: deps.projectFor,
+      runsIn: runsInFrom(deps.env),
+      shareTopic: sharesTopic(officeEnv),
     });
     if (event === null) return;
 

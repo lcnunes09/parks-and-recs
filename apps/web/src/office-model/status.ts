@@ -10,7 +10,7 @@ export interface AgentView {
   readonly statusLine?: string;
 }
 
-export type StatusGroup = "working" | "needs-you" | "free" | "off";
+export type StatusGroup = "working" | "needs-you" | "for-you" | "free" | "off";
 
 interface StatusEntry {
   /** The status in plain words, for the list, board and card. */
@@ -32,20 +32,20 @@ export const STATUS: Readonly<Record<WorkState, StatusEntry>> = {
   calling_tool: { word: "Working", colour: "#2fa36b", group: "working" },
   thinking: { word: "Thinking", colour: "#3b82c4", group: "working" },
   handoff: { word: "Handing off", colour: "#8a63d2", group: "working" },
+  replied: { word: "Replied", colour: "#14a3a3", group: "for-you" },
   done: { word: "Done", colour: "#7cc47f", group: "free" },
   idle: { word: "Free", colour: "#9aa5a0", group: "free" },
   clocked_out: { word: "Off shift", colour: "#5d6763", group: "off", tag: "back later" },
 };
 
-/** "2 working · 1 needs you · 5 free", plus "· 1 off shift" only when someone is. */
+/** "2 working · 1 needs you · 5 free", plus "· 1 for you" and "· 1 off shift" only when someone is. */
 export function summaryLine(team: readonly AgentView[]): string {
   const count = (group: StatusGroup) => team.filter((a) => STATUS[a.state].group === group).length;
   const needs = count("needs-you");
-  const parts = [
-    `${count("working")} working`,
-    `${needs} ${needs === 1 ? "needs" : "need"} you`,
-    `${count("free")} free`,
-  ];
+  const parts = [`${count("working")} working`, `${needs} ${needs === 1 ? "needs" : "need"} you`];
+  const forYou = count("for-you");
+  if (forYou > 0) parts.push(`${forYou} for you`);
+  parts.push(`${count("free")} free`);
   const off = count("off");
   if (off > 0) parts.push(`${off} off shift`);
   return parts.join(" · ");

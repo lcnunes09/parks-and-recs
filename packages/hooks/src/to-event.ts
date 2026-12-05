@@ -3,6 +3,7 @@ import {
   PERMISSION_MODES,
   type AgentEvent,
   type PermissionMode,
+  type RunsIn,
 } from "@parks-and-recs/core";
 import { HANDOFF_HOOKS, HOOK_TO_EVENT, isHookName } from "./hook-mapping.ts";
 
@@ -14,6 +15,20 @@ export interface ReporterContext {
   readonly newId: () => string;
   /** Returns the project folder's name for a working folder (never the path itself). */
   readonly projectFor: (cwd: string) => string;
+  /** Where the session runs, when the environment says (see `runs-in.ts`). */
+  readonly runsIn?: RunsIn | undefined;
+  /** You switched on sharing the first words of your prompt (`OFFICE_SHARE_TOPIC=1`). Off by default. */
+  readonly shareTopic?: boolean;
+}
+
+/** The topic is the first words of a prompt: one line, at most 60 characters. */
+const TOPIC_LENGTH = 60;
+
+/** The first words of a prompt as one line, or nothing. Secret-looking text is dropped later by the rules. */
+export function topicOf(prompt: string | undefined): string | undefined {
+  if (prompt === undefined) return undefined;
+  const line = prompt.replace(/\s+/g, " ").trim().slice(0, TOPIC_LENGTH).trim();
+  return line.length > 0 ? line : undefined;
 }
 
 const MAX_ID_LENGTH = 128;
@@ -45,9 +60,9 @@ const textField = (payload: Record<string, unknown>, key: string): string | unde
 };
 
 /**
- * Builds the activity note for one hook call. It reads ONLY session_id, cwd, tool_name, agent_type and
- * permission_mode;
- * prompts, commands, file contents, replies and paths are never touched (allow-list, not pass-through).
+ * Builds the activity note for one hook call. It reads ONLY session_id, cwd, tool_name, agent_type,
+ * permission_mode, model and session_title, plus the prompt's first words when you switched the topic on.
+ * Commands, file contents, replies and paths are never touched (allow-list, not pass-through).
  * Returns null when there is nothing safe and valid to send.
  */
 export function toEvent(hookName: string, payload: unknown, context: ReporterContext): AgentEvent | null {
@@ -66,6 +81,16 @@ export function toEvent(hookName: string, payload: unknown, context: ReporterCon
   const tool = toId(textField(fields, "tool_name") ?? "");
   const permissionMode = toPermissionMode(textField(fields, "permission_mode"));
   const toolIsPlainName = tool !== undefined && tool === textField(fields, "tool_name");
+  // Soft facts: the rules in core drop any that are not in the expected shape.
+  const facts = {
+    model: textField(fields, "model"),
+    sessionName: textField(fields, "session_title"),
+    runsIn: context.runsIn,
+    topic:
+      context.shareTopic === true && hookName === "UserPromptSubmit"
+        ? topicOf(textField(fields, "prompt"))
+        : undefined,
+  };
 
   const result = parseAgentEvent({
     eventId: context.newId(),
@@ -79,6 +104,7 @@ export function toEvent(hookName: string, payload: unknown, context: ReporterCon
     ...(toolIsPlainName ? { tool } : {}),
     ...(permissionMode === undefined ? {} : { permissionMode }),
     ...(isHandoff && helperOnRoster !== undefined ? { helper: helperOnRoster } : {}),
+    ...Object.fromEntries(Object.entries(facts).filter(([, value]) => value !== undefined)),
   });
   return result.ok ? result.event : null;
 }

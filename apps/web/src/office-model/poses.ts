@@ -60,6 +60,17 @@ export const POSES: Readonly<Record<WorkState, Pose>> = {
     thoughtBubble: false,
     parcel: true,
   },
+  // At the desk, turned towards you with the answer: like done, but it stays until you have seen it.
+  replied: {
+    present: true,
+    seated: true,
+    leftArm: 0.2,
+    rightArm: FORWARD,
+    motion: "none",
+    ring: false,
+    thoughtBubble: false,
+    parcel: false,
+  },
   done: {
     present: true,
     seated: true,

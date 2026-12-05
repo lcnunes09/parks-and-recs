@@ -2,15 +2,15 @@
 
 ## 1. Facts from the hooks
 
-- [ ] 1.1 Re-check the hooks reference and Claude Code's environment variables for `model`, `session_title`, `CLAUDE_CODE_REMOTE`, `CLAUDE_CODE_BRIDGE_SESSION_ID` and `CLAUDE_CODE_ENTRYPOINT`; update the design if they differ (verify: link and date in code comments)
-- [ ] 1.2 Test then add `reply_ready`, mapped from `Stop` (verify: "Turn ends, session goes on")
-- [ ] 1.3 Test then add the soft facts `model`, `runsIn`, `sessionName` and `topic` to the event rules (verify: "Model and place are kept", "A topic that looks like a secret is dropped")
-- [ ] 1.4 Test then send them from the reporter; topic only with `OFFICE_SHARE_TOPIC=1` (verify: "Off by default", "Switched on")
+- [x] 1.1 Re-check the hooks reference and Claude Code's environment variables for `model`, `session_title`, `CLAUDE_CODE_REMOTE`, `CLAUDE_CODE_BRIDGE_SESSION_ID` and `CLAUDE_CODE_ENTRYPOINT`; update the design if they differ (verify: link and date in code comments)
+- [x] 1.2 Test then add `reply_ready`, mapped from `Stop` (verify: "Turn ends, session goes on")
+- [x] 1.3 Test then add the soft facts `model`, `runsIn`, `sessionName` and `topic` to the event rules (verify: "Model and place are kept", "A topic that looks like a secret is dropped")
+- [x] 1.4 Test then send them from the reporter; topic only with `OFFICE_SHARE_TOPIC=1` (verify: "Off by default", "Switched on")
 
 ## 2. State
 
-- [ ] 2.1 Test then add the `replied` state and its moves (verify: "A reply is not the end", "You answer it")
-- [ ] 2.2 Test then keep the latest model, place, name and topic per session in the display state and the live feed (verify: core and server tests)
+- [x] 2.1 Test then add the `replied` state and its moves (verify: "A reply is not the end", "You answer it")
+- [x] 2.2 Test then keep the latest model, place, name and topic per session in the display state and the live feed (verify: core and server tests)
 
 ## 3. On the page
 

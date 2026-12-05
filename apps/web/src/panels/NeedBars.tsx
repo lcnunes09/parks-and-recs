@@ -3,16 +3,17 @@ import { level, NEED_IDS, needWord, type NeedId, type Needs } from "../office-mo
 const LABELS: Readonly<Record<NeedId, string>> = {
   energy: "Energy",
   coffee: "Coffee",
+  hunger: "Hunger",
   fun: "Fun",
   company: "Company",
 };
 const label = (id: NeedId): string => {
-  // eslint-disable-next-line security/detect-object-injection -- id is one of the four fixed NeedIds
+  // eslint-disable-next-line security/detect-object-injection -- id is one of the five fixed NeedIds
   return LABELS[id];
 };
 
 /**
- * An agent's needs, one row each: the name, a bar and the level in a word ("Low", "Okay", "Full"). A real
+ * An agent's five needs, one row each: the name, a bar and the level in a word ("Low", "Okay", "Full"). A real
  * `<meter>` per need, so screen readers hear "Coffee: low"; the word is hidden from them to avoid saying it
  * twice. The bar's colour follows the level (red, amber, green), but is never the only signal.
  */

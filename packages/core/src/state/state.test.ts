@@ -80,6 +80,7 @@ describe("event-driven transitions", () => {
     ["approval_requested", "blocked"],
     ["subagent_started", "handoff"],
     ["subagent_finished", "thinking"],
+    ["reply_ready", "replied"],
     ["session_finished", "done"],
     ["scheduled_run_started", "thinking"],
     ["scheduled_run_finished", "clocked_out"],
@@ -102,6 +103,7 @@ describe("event-driven transitions", () => {
       project: "parks-and-recs",
       tool: "Bash",
       since: T0 + SECOND,
+      sessionSince: T0,
     });
   });
 
@@ -115,6 +117,7 @@ describe("event-driven transitions", () => {
       state: "thinking",
       project: "parks-and-recs",
       since: T0 + SECOND,
+      sessionSince: T0,
     });
   });
 
@@ -167,6 +170,17 @@ describe("quiet periods", () => {
     expect(stateOf("builder", events, T0 + 60 * SECOND).state).toBe("idle");
   });
 
+  it("A reply is not the end: replied waits for you for 8 hours, then goes idle", () => {
+    const events = [event("reply_ready")];
+    expect(stateOf("builder", events, T0 + 8 * 60 * MINUTE - 1).state).toBe("replied");
+    expect(stateOf("builder", events, T0 + 8 * 60 * MINUTE).state).toBe("idle");
+  });
+
+  it("You answer it: your next prompt moves a replied agent back to thinking", () => {
+    const events = [event("reply_ready"), event("prompt_received", { at: T0 + MINUTE })];
+    expect(stateOf("builder", events, T0 + MINUTE).state).toBe("thinking");
+  });
+
   it("blocked never changes because of time alone", () => {
     expect(stateOf("builder", [event("approval_requested")], T0 + 2 * 60 * MINUTE).state).toBe("blocked");
   });
@@ -185,14 +199,16 @@ describe("one displayed state per agent", () => {
       state: "blocked",
       project: "parks-and-recs",
       since: T0,
+      sessionSince: T0,
     });
   });
 
-  it("follows the priority order blocked > calling_tool > thinking > handoff > done > idle > clocked_out", () => {
+  it("follows the priority order blocked > calling_tool > thinking > handoff > replied > done > idle > clocked_out", () => {
     const order: [EventType, WorkState][] = [
       ["scheduled_run_finished", "clocked_out"],
       ["session_started", "idle"],
       ["session_finished", "done"],
+      ["reply_ready", "replied"],
       ["subagent_started", "handoff"],
       ["prompt_received", "thinking"],
       ["tool_started", "calling_tool"],
@@ -334,5 +350,53 @@ describe("status line", () => {
   it("drops the line when the agent goes quiet", () => {
     const events = [event("prompt_received", { label: "Planning the release" })];
     expect(stateOf("builder", events, T0 + 20 * MINUTE).statusLine).toBeUndefined();
+  });
+});
+
+describe("session facts", () => {
+  it("Which model: keeps the model, place and name from the start of the session through later notes", () => {
+    const events = [
+      event("session_started", { model: "claude-opus-5", runsIn: "terminal", sessionName: "Fix login" }),
+      event("prompt_received", { at: T0 + MINUTE }),
+    ];
+    const shown = stateOf("builder", events, T0 + MINUTE);
+
+    expect([shown.model, shown.runsIn, shown.sessionName]).toEqual([
+      "claude-opus-5",
+      "terminal",
+      "Fix login",
+    ]);
+  });
+
+  it("follows a newer fact, such as Remote Control connecting part-way through", () => {
+    const events = [
+      event("session_started", { runsIn: "terminal" }),
+      event("prompt_received", { at: T0 + MINUTE, runsIn: "remote-control" }),
+    ];
+    expect(stateOf("builder", events, T0 + MINUTE).runsIn).toBe("remote-control");
+  });
+
+  it("keeps the topic of the latest prompt only, and a prompt without one clears it", () => {
+    const first = [
+      event("prompt_received", { topic: "Fix the sofa" }),
+      event("tool_started", { at: T0 + 1 }),
+    ];
+    expect(stateOf("builder", first, T0 + 1).topic).toBe("Fix the sofa");
+
+    const cleared = [...first, event("prompt_received", { at: T0 + 2 })];
+    expect(stateOf("builder", cleared, T0 + 2).topic).toBeUndefined();
+  });
+
+  it("Two sessions told apart: shows the facts of the session that decided the state", () => {
+    const events = [
+      event("session_started", { sessionId: "a", sessionName: "Fix login" }),
+      event("approval_requested", { sessionId: "b", sessionName: "Hunger PR", at: T0 + 1 }),
+    ];
+    expect(stateOf("builder", events, T0 + 1).sessionName).toBe("Hunger PR");
+  });
+
+  it("says how long the session has been going: from its first note", () => {
+    const events = [event("session_started"), event("tool_started", { at: T0 + 5 * MINUTE })];
+    expect(stateOf("builder", events, T0 + 5 * MINUTE).sessionSince).toBe(T0);
   });
 });

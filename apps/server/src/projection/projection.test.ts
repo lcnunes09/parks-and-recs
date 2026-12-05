@@ -35,6 +35,19 @@ describe("OfficeProjection", () => {
     expect(stateOf(restarted.snapshot(), "builder")?.state).toBe("blocked");
   });
 
+  it("shows the topic of your prompt, but never writes it into the saved history", () => {
+    const { log, record, projection } = setup();
+    projection.start();
+
+    record(makeEvent("prompt_received", { topic: "Fix the sofa", model: "claude-opus-5" }));
+
+    expect(stateOf(projection.snapshot(), "builder")?.topic).toBe("Fix the sofa");
+    const saved = [...log.replay()];
+    expect(saved).toHaveLength(1);
+    expect(saved[0]).not.toHaveProperty("topic");
+    expect(saved[0]?.model).toBe("claude-opus-5");
+  });
+
   it("publishes only the agents whose state changed", () => {
     const { record, projection, changes } = setup();
     projection.start();
@@ -48,6 +61,7 @@ describe("OfficeProjection", () => {
         project: "parks-and-recs",
         tool: "Bash",
         since: T0 + SECOND,
+        sessionSince: T0 + SECOND,
       },
     ]);
   });

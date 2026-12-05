@@ -106,7 +106,7 @@ describe("step: work wins", () => {
     const world = run(step(EMPTY_WORLD, rows, 0, seededRandom(1)), rows, 3600);
     const needs = agent(world, "a").needs;
 
-    expect(Math.max(needs.energy, needs.coffee, needs.fun, needs.company)).toBeLessThan(1);
+    expect(Math.max(needs.energy, needs.coffee, needs.hunger, needs.fun, needs.company)).toBeLessThan(1);
   });
 });
 
@@ -259,5 +259,91 @@ describe("arriveNow (reduced motion)", () => {
 
     expect(agent(arrived, "a").at).toEqual(desk(4));
     expect(where(agent(arrived, "a"))).toEqual({ place: "desk", walking: false });
+  });
+});
+
+describe("step: lunch", () => {
+  /** Runs from `startMinute` (minutes after midnight) for `seconds`, and counts who is at which spot each second. */
+  function lunchDay(startMinute: number, seconds: number, from: number, to: number): Map<string, number> {
+    const rows = Array.from({ length: 6 }, (_, i) => lifeRow(`a${String(i)}`, "idle", i));
+    const random = seededRandom(5);
+    let world = step(EMPTY_WORLD, rows, 0, random, startMinute);
+    const counts = new Map<string, number>();
+    for (let i = 0; i < seconds; i += 1) {
+      const minute = startMinute + i / 60;
+      world = step(world, rows, 1, random, minute);
+      if (minute < from || minute >= to) continue;
+      for (const life of world.agents.values()) {
+        const place = where(life);
+        if (place && !place.walking && place.place !== "desk")
+          counts.set(place.place, (counts.get(place.place) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }
+
+  it("Lunchtime: from 12:00 to 1:30 PM the lunch table is the most common spot", () => {
+    const counts = lunchDay(11 * 60, 150 * 60, 12 * 60, 13 * 60 + 30);
+    const lunch = counts.get("lunch") ?? 0;
+    for (const [place, n] of counts) if (place !== "lunch") expect(lunch).toBeGreaterThan(n);
+  });
+
+  it("Lunch is a proper break: sitting down at the lunch table means a stay of ten to twenty minutes", () => {
+    const walker: AgentLife = {
+      id: "a",
+      needs: FULL,
+      at: { x: -18.1, z: 5.9 },
+      plan: { kind: "walk", target: { place: "lunch", seat: 0 }, route: [{ x: -18.1, z: 5.85 }], walked: 0 },
+    };
+    const world = run({ wings: 0, agents: new Map([["a", walker]]) }, [lifeRow("a", "idle")], 1);
+    const { plan } = agent(world, "a");
+
+    expect(plan.kind === "spot" && plan.left >= 590 && plan.left <= 1200).toBe(true);
+  });
+
+  it("Lunch fills hunger", () => {
+    const hungry: Needs = { ...FULL, hunger: 0.2 };
+    const world = run(atSpot("a", "lunch", 0, hungry), [lifeRow("a", "idle")], 60);
+    expect(agent(world, "a").needs.hunger).toBeGreaterThan(0.2);
+  });
+
+  it("A snack at the café: hunger goes up there too, but more slowly than at lunch", () => {
+    const hungry: Needs = { ...FULL, hunger: 0.2, coffee: 0.2 };
+    const cafe = agent(run(atSpot("a", "cafe", 0, hungry), [lifeRow("a", "idle")], 60), "a").needs.hunger;
+    const lunch = agent(run(atSpot("a", "lunch", 0, hungry), [lifeRow("a", "idle")], 60), "a").needs.hunger;
+    expect(cafe).toBeGreaterThan(0.2);
+    expect(cafe).toBeLessThan(lunch);
+  });
+
+  it("Work still wins at lunch: an agent at the lunch table walks straight back to its desk", () => {
+    const world = run(atSpot("a", "lunch"), [lifeRow("a", "calling_tool")], 1);
+    expect(where(agent(world, "a"))).toEqual({ place: "desk", walking: true });
+  });
+
+  it("Eating lunch: sitting down at the lunch table brings a food bubble, and leaving takes it away", () => {
+    const walker: AgentLife = {
+      id: "a",
+      needs: FULL,
+      at: { x: -15.5, z: 12.5 },
+      plan: {
+        kind: "walk",
+        target: { place: "lunch", seat: 0 },
+        route: [
+          { x: -15.5, z: 12.5 },
+          { x: -18.1, z: 5.85 },
+        ],
+        walked: 0,
+      },
+    };
+    const seated = run(withAgent(EMPTY_WORLD, walker), [lifeRow("a", "idle")], 10);
+    expect(["sandwich", "ramen", "sushi"]).toContain(agent(seated, "a").food);
+
+    const called = run(seated, [lifeRow("a", "calling_tool")], 1);
+    expect(agent(called, "a").food).toBeUndefined();
+  });
+
+  it("no food anywhere else", () => {
+    const world = run(atSpot("a", "cafe"), [lifeRow("a", "idle")], 30);
+    expect(agent(world, "a").food).toBeUndefined();
   });
 });
