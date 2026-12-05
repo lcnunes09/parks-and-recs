@@ -10,6 +10,8 @@ export {
   walkCeoToPlace,
 } from "./ceo.ts";
 export type { CeoLife, CeoPlace } from "./ceo.ts";
+export { DAY_LINES, dayPart, MOOD_LINES, SPOT_LINES } from "./lines.ts";
+export { LINE_SECONDS, NO_CHATS, speaking, talk, type Chats, type Said, type SaidAt } from "./talk.ts";
 export { chooseSpot } from "./choose.ts";
 export { ceoDrawn, drawnAgent, facingAlong, foodBubble, type Drawn, type DrawnAgent } from "./draw.ts";
 export { lunchRush, minuteOfDay } from "./day.ts";

@@ -51,7 +51,7 @@ const store = createOfficeStore({
 });
 // Loaded only when the browser can draw 3D, so the panels appear first and three.js loads after.
 const Room = lazy(() => import("./scene/OfficeScene.tsx"));
-new OfficeConnection({
+const connection = new OfficeConnection({
   url: liveUrl(window.location),
   keys,
   open: browserSocket(WebSocket),
@@ -65,7 +65,8 @@ new OfficeConnection({
   onEvent: (event) => {
     store.getState().apply(event);
   },
-}).start();
+});
+connection.start();
 
 // Office life: seeded with the page-load time, so each visit plays out differently (a `?life-seed=7` in the
 // address fixes the day for screenshots and browser tests, and `?life-time=10:00` the time of day). Ticked once a
@@ -99,6 +100,9 @@ createRoot(root).render(
       Room={Room}
       narrow={isNarrow(window.matchMedia.bind(window))}
       life={life}
+      onAnswer={(id, behavior) => {
+        connection.answer(id, behavior);
+      }}
     />
   </StrictMode>,
 );

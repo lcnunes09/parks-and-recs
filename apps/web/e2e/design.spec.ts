@@ -56,6 +56,12 @@ test.describe("desktop", () => {
     await open(page);
     await page.screenshot({ path: `${SHOTS}/desktop-office.png` });
 
+    // Office chat: a hand-off and a gate after the page opened, so they show as work lines in the Chat section.
+    await office.post("subagent_started", "builder", { helper: "release-keeper", project: "website" });
+    await office.post("tool_started", "release-keeper", { tool: "Read", project: "website" });
+    await expect(page.getByRole("region", { name: "Office chat" })).toContainText("Over to you, Rosa");
+    await page.screenshot({ path: `${SHOTS}/desktop-chat.png` });
+
     await page
       .getByRole("complementary", { name: "Needs you" })
       .getByRole("button", { name: "Show me" })

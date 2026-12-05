@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { HOOK_NAMES } from "./hook-mapping.ts";
-import { planConnect, planDisconnect, reporterCommand, REPORTER_TAG } from "./settings.ts";
+import {
+  ANSWER_TIMEOUT_SECONDS,
+  answerCommand,
+  planConnect,
+  planDisconnect,
+  reporterCommand,
+  REPORTER_TAG,
+} from "./settings.ts";
 
 const command = (hook: string) =>
   reporterCommand("/usr/local/bin/node", "/Users/owner/.parks-and-recs/current", hook);
@@ -94,5 +101,43 @@ describe("planDisconnect", () => {
   it("removes the hooks section entirely if only our hooks were in it", () => {
     const connected = planConnect('{ "model": "opus" }\n', command).newText;
     expect(JSON.parse(planDisconnect(connected, undefined, command))).toEqual({ model: "opus" });
+  });
+});
+
+describe("the waiting hook (answer from the office)", () => {
+  const answer = answerCommand("/usr/local/bin/node", "/Users/owner/.parks-and-recs/current");
+
+  it("is added to PermissionRequest only when asked, waits (not async) and has ten minutes and a bit", () => {
+    expect(answer).toBe(
+      `"/usr/local/bin/node" "/Users/owner/.parks-and-recs/current/packages/hooks/src/answer.ts" PermissionRequest ${REPORTER_TAG}`,
+    );
+    const without = JSON.parse(planConnect(OWNERS_SETTINGS, command).newText) as {
+      hooks: Record<string, unknown[]>;
+    };
+    expect(without.hooks.PermissionRequest).toHaveLength(1);
+
+    const plan = planConnect(OWNERS_SETTINGS, command, answer);
+    const after = JSON.parse(plan.newText) as { hooks: Record<string, unknown[]> };
+    expect(after.hooks.PermissionRequest).toEqual([
+      { hooks: [{ type: "command", command: command("PermissionRequest"), async: true, timeout: 5 }] },
+      { hooks: [{ type: "command", command: answer, timeout: ANSWER_TIMEOUT_SECONDS }] },
+    ]);
+    expect(plan.added.at(-1)).toEqual({ hook: "PermissionRequest", command: answer });
+  });
+
+  it("can be added later to an office that is already connected, once", () => {
+    const connected = planConnect(OWNERS_SETTINGS, command).newText;
+    const later = planConnect(connected, command, answer);
+    expect(later.added).toEqual([{ hook: "PermissionRequest", command: answer }]);
+    expect(planConnect(later.newText, command, answer).added).toEqual([]);
+  });
+
+  it("goes away with the rest on disconnect, restoring the backup byte for byte", () => {
+    const connected = planConnect(OWNERS_SETTINGS, command, answer).newText;
+    expect(planDisconnect(connected, OWNERS_SETTINGS, command, answer)).toBe(OWNERS_SETTINGS);
+    const kept = JSON.parse(planDisconnect(connected, undefined, command)) as {
+      hooks: Record<string, unknown[]>;
+    };
+    expect(kept.hooks.PermissionRequest).toBeUndefined();
   });
 });

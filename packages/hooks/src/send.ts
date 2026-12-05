@@ -43,3 +43,30 @@ export async function sendToRelay(note: object, url: string): Promise<SendOutcom
     return "unreachable";
   }
 }
+
+/** One call to the local office for the waiting hook. Never throws: an unreachable office is `undefined`. */
+export async function askOffice(
+  request: {
+    readonly method: "GET" | "POST";
+    readonly path: string;
+    readonly body?: object;
+    readonly timeoutMs: number;
+  },
+  { port, token }: OfficeAddress,
+): Promise<{ readonly status: number; readonly body: unknown } | undefined> {
+  try {
+    const response = await fetch(`http://127.0.0.1:${String(port)}${request.path}`, {
+      method: request.method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(request.body !== undefined ? { "content-type": "application/json" } : {}),
+      },
+      ...(request.body !== undefined ? { body: JSON.stringify(request.body) } : {}),
+      signal: AbortSignal.timeout(request.timeoutMs),
+    });
+    const text = await response.text();
+    return { status: response.status, body: text === "" ? undefined : (JSON.parse(text) as unknown) };
+  } catch {
+    return undefined;
+  }
+}

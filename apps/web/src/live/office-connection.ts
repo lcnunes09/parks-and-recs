@@ -1,5 +1,5 @@
 import { isDeviceName, type SeatedMember } from "@parks-and-recs/core";
-import type { AgentView } from "../office-model/index.ts";
+import { isQuestion, type AgentView, type Behavior, type Question } from "../office-model/index.ts";
 
 /** WebSocket close code the office uses when the key is wrong (see the server's live window). */
 export const KEY_REFUSED = 1008;
@@ -18,8 +18,11 @@ export type ConnectionEvent =
       readonly device?: string;
       readonly agents: readonly AgentView[];
       readonly team: readonly SeatedMember[];
+      /** Open approvals you may answer here; only when answering from the office is on. */
+      readonly questions?: readonly Question[];
     }
-  | { readonly type: "agent"; readonly agent: AgentView };
+  | { readonly type: "agent"; readonly agent: AgentView }
+  | { readonly type: "questions"; readonly questions: readonly Question[] };
 
 /** The few things this class needs from a WebSocket, so tests can use a fake (Interface Segregation). */
 export interface SocketHandlers {
@@ -75,7 +78,11 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       team: (message.team as unknown[]).filter(
         (m): m is SeatedMember => isObject(m) && typeof m.agentId === "string" && typeof m.seat === "number",
       ),
+      ...(Array.isArray(message.questions) ? { questions: message.questions.filter(isQuestion) } : {}),
     };
+  }
+  if (message.type === "questions" && Array.isArray(message.questions)) {
+    return { type: "questions", questions: message.questions.filter(isQuestion) };
   }
   if (message.type === "agent" && isAgent(message.agent)) return { type: "agent", agent: message.agent };
   return undefined;
@@ -91,6 +98,7 @@ export class OfficeConnection {
   private cancelRetry: (() => void) | undefined;
   private failures = 0;
   private stopped = false;
+  private live = false;
 
   constructor(deps: OfficeConnectionDeps) {
     this.deps = deps;
@@ -125,12 +133,14 @@ export class OfficeConnection {
         if (event === undefined) return;
         if (event.type === "snapshot") {
           this.failures = 0;
+          this.live = true;
           this.emitStatus("live");
         }
         this.deps.onEvent(event);
       },
       onClose: (code) => {
         this.socket = undefined;
+        this.live = false;
         if (this.stopped) return;
         if (code === KEY_REFUSED) {
           this.deps.keys.forget();
@@ -145,6 +155,16 @@ export class OfficeConnection {
         }, this.retryDelay());
       },
     });
+  }
+
+  /**
+   * Sends your Approve or Deny for an open question. Only on a live connection, which has already proved it has the
+   * key; otherwise nothing is sent and Claude Code still asks you. Returns whether it was sent.
+   */
+  answer(id: string, behavior: Behavior): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "answer", id, behavior }));
+    return true;
   }
 
   /** 0.5 s, 1 s, 2 s … up to 10 s, each shortened by up to half at random so many windows do not retry together. */
