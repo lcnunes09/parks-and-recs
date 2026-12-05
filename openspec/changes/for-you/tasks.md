@@ -10,7 +10,7 @@
 ## 2. State
 
 - [x] 2.1 Test then add the `replied` state and its moves (verify: "A reply is not the end", "You answer it")
-- [ ] 2.2 Test then keep the latest model, place, name and topic per session in the display state and the live feed (verify: core and server tests)
+- [x] 2.2 Test then keep the latest model, place, name and topic per session in the display state and the live feed (verify: core and server tests)
 
 ## 3. On the page
 

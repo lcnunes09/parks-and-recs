@@ -103,6 +103,7 @@ describe("event-driven transitions", () => {
       project: "parks-and-recs",
       tool: "Bash",
       since: T0 + SECOND,
+      sessionSince: T0,
     });
   });
 
@@ -116,6 +117,7 @@ describe("event-driven transitions", () => {
       state: "thinking",
       project: "parks-and-recs",
       since: T0 + SECOND,
+      sessionSince: T0,
     });
   });
 
@@ -197,6 +199,7 @@ describe("one displayed state per agent", () => {
       state: "blocked",
       project: "parks-and-recs",
       since: T0,
+      sessionSince: T0,
     });
   });
 
@@ -347,5 +350,53 @@ describe("status line", () => {
   it("drops the line when the agent goes quiet", () => {
     const events = [event("prompt_received", { label: "Planning the release" })];
     expect(stateOf("builder", events, T0 + 20 * MINUTE).statusLine).toBeUndefined();
+  });
+});
+
+describe("session facts", () => {
+  it("Which model: keeps the model, place and name from the start of the session through later notes", () => {
+    const events = [
+      event("session_started", { model: "claude-opus-5", runsIn: "terminal", sessionName: "Fix login" }),
+      event("prompt_received", { at: T0 + MINUTE }),
+    ];
+    const shown = stateOf("builder", events, T0 + MINUTE);
+
+    expect([shown.model, shown.runsIn, shown.sessionName]).toEqual([
+      "claude-opus-5",
+      "terminal",
+      "Fix login",
+    ]);
+  });
+
+  it("follows a newer fact, such as Remote Control connecting part-way through", () => {
+    const events = [
+      event("session_started", { runsIn: "terminal" }),
+      event("prompt_received", { at: T0 + MINUTE, runsIn: "remote-control" }),
+    ];
+    expect(stateOf("builder", events, T0 + MINUTE).runsIn).toBe("remote-control");
+  });
+
+  it("keeps the topic of the latest prompt only, and a prompt without one clears it", () => {
+    const first = [
+      event("prompt_received", { topic: "Fix the sofa" }),
+      event("tool_started", { at: T0 + 1 }),
+    ];
+    expect(stateOf("builder", first, T0 + 1).topic).toBe("Fix the sofa");
+
+    const cleared = [...first, event("prompt_received", { at: T0 + 2 })];
+    expect(stateOf("builder", cleared, T0 + 2).topic).toBeUndefined();
+  });
+
+  it("Two sessions told apart: shows the facts of the session that decided the state", () => {
+    const events = [
+      event("session_started", { sessionId: "a", sessionName: "Fix login" }),
+      event("approval_requested", { sessionId: "b", sessionName: "Hunger PR", at: T0 + 1 }),
+    ];
+    expect(stateOf("builder", events, T0 + 1).sessionName).toBe("Hunger PR");
+  });
+
+  it("says how long the session has been going: from its first note", () => {
+    const events = [event("session_started"), event("tool_started", { at: T0 + 5 * MINUTE })];
+    expect(stateOf("builder", events, T0 + 5 * MINUTE).sessionSince).toBe(T0);
   });
 });
