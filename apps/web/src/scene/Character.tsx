@@ -1,24 +1,43 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import type { Group, Mesh, MeshBasicMaterial } from "three";
-import { HIP_HEIGHT, motionAt, SEATED, type FullLook, type Pose } from "../office-model/index.ts";
+import {
+  faceFor,
+  faceParts,
+  HIP_HEIGHT,
+  motionAt,
+  SEATED,
+  type FacePaint,
+  type FullLook,
+  type Mood,
+  type Pose,
+} from "../office-model/index.ts";
 import { Ball, Box } from "./parts.tsx";
 
 /** The face, hair and accessory, in the head's own frame (the face looks towards -z). */
-function Head({ look }: { readonly look: FullLook }) {
+function Head({ look, mood }: { readonly look: FullLook; readonly mood: Mood }) {
   const { skin, hair, style, accessory } = look;
+  const paint: Readonly<Record<FacePaint, string>> = {
+    white: "#ffffff",
+    pupil: "#1d2124",
+    brow: hair,
+    lid: skin,
+    mouth: "#8a3a3a",
+  };
   return (
     <group>
       <Box size={[0.46, 0.46, 0.42]} at={[0, 0, 0]} color={skin} />
-      {[-0.1, 0.1].map((sx) => (
-        <group key={sx}>
-          <Box size={[0.08, 0.09, 0.02]} at={[sx, 0.02, -0.215]} color="#ffffff" />
-          <Box size={[0.045, 0.06, 0.02]} at={[sx, 0.01, -0.224]} color="#1d2124" />
-          <Box size={[0.1, 0.025, 0.02]} at={[sx, 0.1, -0.215]} color={hair} />
-          <Box size={[0.07, 0.04, 0.02]} at={[sx * 1.6, -0.07, -0.214]} color="#f08f8f" />
-        </group>
+      {faceParts(faceFor(mood)).map((part, i) => (
+        <Box
+          key={i}
+          size={[part.size[0], part.size[1], 0.02]}
+          at={[part.x, part.y, -part.depth]}
+          color={paint[part.paint]}
+        />
       ))}
-      <Box size={[0.12, 0.03, 0.02]} at={[0, -0.12, -0.215]} color="#8a3a3a" />
+      {[-0.16, 0.16].map((sx) => (
+        <Box key={sx} size={[0.07, 0.04, 0.02]} at={[sx, -0.07, -0.214]} color="#f08f8f" />
+      ))}
       {style === "afro" ? (
         <Ball radius={0.33} at={[0, 0.2, 0.04]} color={hair} />
       ) : (
@@ -73,13 +92,22 @@ export interface CharacterProps {
   readonly pants?: string;
   /** Different start times keep everyone from moving in step. */
   readonly phase?: number;
+  /** How the person feels, shown on the face; a gentle smile when left out. */
+  readonly mood?: Mood;
 }
 
 /**
  * A low-poly person: box head with a face, torso, arms and legs on pivots. The pose comes from the status
  * table; only the small movement on top of it is animated, and reduced motion switches that off.
  */
-export function Character({ look, pose, reducedMotion, pants = "#38414b", phase = 0 }: CharacterProps) {
+export function Character({
+  look,
+  pose,
+  reducedMotion,
+  pants = "#38414b",
+  phase = 0,
+  mood = "happy",
+}: CharacterProps) {
   const body = useRef<Group>(null);
   const leftArm = useRef<Group>(null);
   const rightArm = useRef<Group>(null);
@@ -124,7 +152,7 @@ export function Character({ look, pose, reducedMotion, pants = "#38414b", phase 
       ))}
       <Box size={[0.5, 0.58, 0.3]} at={[0, 0.92, 0]} color={look.shirt} />
       <group position={[0, 1.44, 0]}>
-        <Head look={look} />
+        <Head look={look} mood={mood} />
       </group>
       {[
         { ref: leftArm, sx: -0.33 },

@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import {
   doingNow,
   modelWords,
+  moodOf,
+  moodWord,
   placeWords,
   projectColour,
   runsInWords,
@@ -54,6 +56,8 @@ export function AgentCard({ row, now, onClose, life }: AgentCardProps) {
         <dd>
           <StatusDot agent={row} /> {STATUS[row.state].word}
         </dd>
+        <dt>Feeling</dt>
+        <dd>{moodWord(moodOf(row.state, life))}</dd>
         <dt>Doing now</dt>
         <dd>{doingNow(row)}</dd>
         <dt>Project</dt>

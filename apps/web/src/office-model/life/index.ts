@@ -31,3 +31,4 @@ export {
 } from "./step.ts";
 export { isClick, lifeClock, lifeSeed } from "./input.ts";
 export { PLANTERS, PLANTS, wingPlants } from "./obstacles.ts";
+export { MOODS, moodOf, moodWord, type Mood } from "./mood.ts";

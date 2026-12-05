@@ -186,6 +186,32 @@ describe("AgentCard", () => {
     expect(within(card).getAllByRole("meter")).toHaveLength(5);
   });
 
+  it("Mood in words: says how the agent feels in one word", () => {
+    const tired = {
+      id: "qa",
+      needs: { energy: 0.1, coffee: 1, hunger: 1, fun: 1, company: 1 },
+      at: { x: 0, z: 0 },
+      plan: { kind: "desk", rest: 30 },
+    } as const;
+    const { unmount } = render(
+      <AgentCard
+        row={row("qa", "QA tester", { state: "idle" })}
+        now={NOW}
+        onClose={() => undefined}
+        life={tired}
+      />,
+    );
+    expect(within(screen.getByRole("dialog")).getByText("Tired")).toBeDefined();
+    unmount();
+
+    render(
+      <AgentCard row={row("qa", "QA tester", { state: "blocked" })} now={NOW} onClose={() => undefined} />,
+    );
+    const card = screen.getByRole("dialog");
+    expect(within(card).getByText("Feeling")).toBeDefined();
+    expect(within(card).getByText("Worried")).toBeDefined();
+  });
+
   it("leaves out place and needs when office life is not running", () => {
     render(<AgentCard row={builder} now={NOW} onClose={() => undefined} />);
 
