@@ -56,4 +56,22 @@ describe("SqlShelf (the deployed relay's storage)", () => {
 
     expect(mailbox.after(0)).toEqual([]);
   });
+
+  it("reads numbers that SQLite hands back as big integers or text, and an empty answer as 0", () => {
+    const answers = new Map<string, Record<string, unknown>[]>([
+      ["SELECT last", [{ last: 7n }]],
+      ["SELECT COUNT", []],
+      ["SELECT seq", [{ seq: "8", at: 5n, note: "{}" }]],
+    ]);
+    const fake: Sql = {
+      exec: (query) => ({
+        toArray: () => [...answers].find(([start]) => query.startsWith(start))?.[1] ?? [],
+      }),
+    };
+    const shelf = new SqlShelf(fake);
+
+    expect(shelf.lastSeq()).toBe(7);
+    expect(shelf.size()).toBe(0);
+    expect(shelf.after(0, 10)).toEqual([{ seq: 8, at: 5, note: {} }]);
+  });
 });
