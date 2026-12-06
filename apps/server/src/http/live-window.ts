@@ -1,8 +1,9 @@
-import type { SaidLine, SeatedMember } from "@parks-and-recs/core";
+import { MODEL_NAME, type SaidLine, type SeatedMember } from "@parks-and-recs/core";
 import type { BanterRequest } from "../budget/fun-desk.ts";
 import { OFF, type BudgetReport } from "../budget/report.ts";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
+import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
 import type { Behavior, QuestionDesk } from "../questions/question-desk.ts";
 import { tokenMatches } from "./token-check.ts";
@@ -46,6 +47,8 @@ export interface LiveWindowDeps {
   readonly cloudCrew?: boolean;
   /** Whether the relay refuses the office's read key right now. Only this yes/no reaches the page. */
   readonly relayRefused?: () => boolean;
+  /** The model rule: approvals and alerts, and the owner's Approve and Remove. */
+  readonly modelRules?: Pick<ModelRules, "view" | "approveAlert" | "remove">;
 }
 
 /** What the Cloud crew panel needs: on or off, and `refused: true` only while the relay refuses the read key. */
@@ -56,7 +59,7 @@ function cloudCrewFlag(deps: Pick<LiveWindowDeps, "cloudCrew" | "relayRefused">)
   return { on: deps.cloudCrew === true, ...(deps.relayRefused?.() === true ? { refused: true } : {}) };
 }
 
-/** The one message a window may send after the key: your answer to an open question. Anything else is ignored. */
+/** Your answer to an open question, one of the few messages a window may send after the key. */
 export function parseAnswer(text: string): { readonly id: string; readonly behavior: Behavior } | undefined {
   const message = parseJson(text);
   if (message === undefined) return undefined;
@@ -73,6 +76,22 @@ function parseJson(text: string): Record<string, unknown> | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** An agent id as the roster and the notes write it. */
+export const AGENT_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+/** The owner pressed Approve on a model alert, or Remove on a standing approval. Anything else is ignored. */
+export function parseModelAction(
+  text: string,
+): { readonly action: "approve" | "remove"; readonly agentId: string; readonly model: string } | undefined {
+  const message = parseJson(text);
+  if (message === undefined) return undefined;
+  const { type, agentId, model } = message;
+  const action = type === "model_approve" ? "approve" : type === "model_remove" ? "remove" : undefined;
+  if (action === undefined || typeof agentId !== "string" || !AGENT_ID.test(agentId)) return undefined;
+  if (typeof model !== "string" || !MODEL_NAME.test(model)) return undefined;
+  return { action, agentId, model };
 }
 
 const REQUEST_ID = /^[A-Za-z0-9-]{1,64}$/;
@@ -137,12 +156,16 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       ...(deps.questions !== undefined ? { questions: deps.questions.questions() } : {}),
       budget: deps.budget?.() ?? OFF,
       cloudCrew: cloudCrewFlag(deps),
+      ...(deps.modelRules !== undefined ? { modelRules: deps.modelRules.view() } : {}),
     });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
       if (message.kind === "office_said") send({ type: "say", ...message.line });
       if (message.kind === "budget_changed") send({ type: "budget", budget: deps.budget?.() ?? OFF });
       if (message.kind === "cloud_crew_changed") send({ type: "cloud_crew", cloudCrew: cloudCrewFlag(deps) });
+      if (message.kind === "model_rules_changed" && deps.modelRules !== undefined) {
+        send({ type: "model_rules", ...deps.modelRules.view() });
+      }
     });
     socket.on("close", unsubscribe);
 
@@ -181,6 +204,14 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
         if (agentId !== undefined && questions.answer(answer.id, answer.behavior)) {
           deps.onAnswer?.({ answered: answer.behavior, agentId });
         }
+        return;
+      }
+      const modelAction = deps.modelRules === undefined ? undefined : parseModelAction(text);
+      if (modelAction !== undefined && deps.modelRules !== undefined) {
+        // Both refuse quietly when there is nothing to approve or remove; the window gets the new view on change.
+        if (modelAction.action === "approve")
+          deps.modelRules.approveAlert(modelAction.agentId, modelAction.model);
+        else deps.modelRules.remove(modelAction.agentId, modelAction.model);
         return;
       }
       const asked = parseBanter(text);

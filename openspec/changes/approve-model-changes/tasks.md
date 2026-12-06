@@ -15,9 +15,9 @@
 
 ## 3. Standing approvals and alerts (server)
 
-- [ ] 3.1 Write failing tests for the approvals store (add, list, remove, per version); implement on the office database
-- [ ] 3.2 Write failing HTTP tests: token required, localhost only, add only from a question answer, remove; implement the endpoints
-- [ ] 3.3 Write failing projection tests for alerts from session notes, agent models and shift models, and for an alert clearing when the next note is Sonnet; implement
+- [x] 3.1 Write failing tests for the approvals store (add, list, remove, per version); implement on the office database
+- [x] 3.2 Write failing HTTP tests: token required, localhost only, add only from a question answer, remove; implement the endpoints
+- [x] 3.3 Write failing projection tests for alerts from session notes, agent models and shift models, and for an alert clearing when the next note is Sonnet; implement
 
 ## 4. Ask before a bigger model (hooks)
 
