@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import payloads from "./__fixtures__/hook-payloads.json" with { type: "json" };
 import { DEFAULT_AGENT } from "./default-agent.ts";
 import { runReporter, type ReporterDeps } from "./reporter.ts";
+import { projectSettings } from "./settings.ts";
 
 function deps(overrides: Partial<ReporterDeps> = {}): ReporterDeps & { send: ReturnType<typeof vi.fn> } {
   const send = vi.fn(() => Promise.resolve("sent" as const));
@@ -71,6 +72,47 @@ describe("runReporter", () => {
       });
       await runReporter(d);
       expect(sendToRelay).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe("the outside hooks (a session that opens above the repository)", () => {
+    const cloudEnv = { CLAUDE_CODE_REMOTE: "true", OFFICE_RELAY_URL: "https://relay.example.workers.dev" };
+    const outside = (readProjectSettings?: () => string) => {
+      const sendToRelay = vi.fn((_note: object, _url: string) => Promise.resolve("sent" as const));
+      const d = deps({
+        cloudOnly: true,
+        outside: true,
+        ...(readProjectSettings === undefined ? {} : { readProjectSettings }),
+        env: cloudEnv,
+        sendToRelay,
+      });
+      return { d, sendToRelay };
+    };
+
+    it("posts to the relay when the session's own folder has no settings", async () => {
+      const { d, sendToRelay } = outside(() => {
+        throw new Error("no file");
+      });
+      await runReporter(d);
+      expect(sendToRelay).toHaveBeenCalledOnce();
+    });
+
+    it("posts to the relay when it can't read the session's settings at all", async () => {
+      const { d, sendToRelay } = outside();
+      await runReporter(d);
+      expect(sendToRelay).toHaveBeenCalledOnce();
+    });
+
+    it("stays quiet when the session opened inside the repository, whose own hooks already send", async () => {
+      const { d, sendToRelay } = outside(() => projectSettings());
+      await runReporter(d);
+      expect(sendToRelay).not.toHaveBeenCalled();
+    });
+
+    it("on your own computer: does nothing", async () => {
+      const d = deps({ cloudOnly: true, outside: true, readProjectSettings: () => "{}" });
+      await runReporter(d);
+      expect(d.send).not.toHaveBeenCalled();
     });
   });
 

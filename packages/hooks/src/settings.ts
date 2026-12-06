@@ -63,6 +63,60 @@ export function projectSettings(): string {
   return serialize({ hooks: Object.fromEntries(hooks) });
 }
 
+/**
+ * Marks the hooks set up in the folder ABOVE the repository, where Claude project threads open (see
+ * `outsideSettings`). It must not contain `CLOUD_TAG` or `REPORTER_TAG`, so neither check mistakes it for theirs.
+ */
+export const OUTSIDE_TAG = "parks-and-recs-outside";
+
+/**
+ * The settings for the folder above the repository. Claude Code loads hooks only from the folder a session opens
+ * in, and project threads open one folder up, so the repository's committed hooks never load there. These run
+ * the same reporter by its full path (`$CLAUDE_PROJECT_DIR` would be the folder above). Other settings and hooks
+ * are kept; our own entries are replaced, so running it again gives the same file.
+ */
+export function outsideSettings(existingText: string | undefined, repoDir: string): string {
+  const reporter = quoted(`${repoDir}/packages/hooks/src/report.ts`);
+  const settings = parseSettings(existingText);
+  const hooks = hooksOf(settings);
+  for (const hook of HOOK_NAMES) {
+    const others = (hooks.get(hook) ?? [])
+      .map((group) => ({
+        ...group,
+        hooks: (group.hooks ?? []).filter((handler) => !hasTag(handler, OUTSIDE_TAG)),
+      }))
+      .filter((group) => group.hooks.length > 0);
+    const entry = {
+      type: "command",
+      command: `node ${reporter} ${hook} ${OUTSIDE_TAG}`,
+      async: true,
+      timeout: 5,
+    };
+    hooks.set(hook, [...others, { hooks: [entry] }]);
+  }
+  return serialize({ ...settings, hooks: Object.fromEntries(hooks) });
+}
+
+/**
+ * Whether a folder's own settings already run the committed cloud hooks. The outside hooks then stay quiet, so a
+ * session that opens inside the repository never reports a moment twice. Anything unreadable means "no".
+ */
+export function reportsItself(settingsText: string | undefined): boolean {
+  try {
+    for (const groups of hooksOf(parseSettings(settingsText)).values()) {
+      if (groups.some((group) => (group.hooks ?? []).some((handler) => hasTag(handler, CLOUD_TAG))))
+        return true;
+    }
+  } catch {
+    // Not valid settings: nothing there reports.
+  }
+  return false;
+}
+
+/** A handler whose command ends with this tag as its last word (tags are never matched inside other words). */
+const hasTag = (handler: Handler, tag: string): boolean =>
+  typeof handler.command === "string" && handler.command.trimEnd().split(/\s+/).at(-1) === tag;
+
 /** Seconds Claude Code gives the waiting hook: its ten minutes, plus a little for the last reply. */
 export const ANSWER_TIMEOUT_SECONDS = 610;
 

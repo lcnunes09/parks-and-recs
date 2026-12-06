@@ -5,6 +5,9 @@ import {
   ANSWER_TIMEOUT_SECONDS,
   answerCommand,
   CLOUD_TAG,
+  OUTSIDE_TAG,
+  outsideSettings,
+  reportsItself,
   projectSettings,
   planConnect,
   planDisconnect,
@@ -174,5 +177,71 @@ describe("projectSettings (the hooks committed for cloud sessions)", () => {
   it("is exactly what is committed in .claude/settings.json", () => {
     const committed = readFileSync(new URL("../../../.claude/settings.json", import.meta.url), "utf8");
     expect(committed).toBe(projectSettings());
+  });
+});
+
+describe("outsideSettings (the hooks for sessions that open above the repository)", () => {
+  const repo = "/home/user/parks-and-recs";
+  type Settings = {
+    hooks: Record<string, { hooks: { command: string; async: boolean }[] }[]>;
+    model?: string;
+  };
+
+  it("runs this repository's reporter by its full path, with the outside tag, on every reported moment", () => {
+    const settings = JSON.parse(outsideSettings(undefined, repo)) as Settings;
+    expect(Object.keys(settings.hooks)).toEqual(HOOK_NAMES);
+    expect(settings.hooks.Stop).toEqual([
+      {
+        hooks: [
+          {
+            type: "command",
+            command: `node "/home/user/parks-and-recs/packages/hooks/src/report.ts" Stop ${OUTSIDE_TAG}`,
+            async: true,
+            timeout: 5,
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("keeps settings and hooks that were already there", () => {
+    const existing = JSON.stringify({
+      model: "opus",
+      hooks: { Stop: [{ hooks: [{ type: "command", command: "echo hi" }] }] },
+    });
+    const settings = JSON.parse(outsideSettings(existing, repo)) as Settings;
+    expect(settings.model).toBe("opus");
+    expect(settings.hooks.Stop?.map((group) => group.hooks[0]?.command)).toEqual([
+      "echo hi",
+      `node "/home/user/parks-and-recs/packages/hooks/src/report.ts" Stop ${OUTSIDE_TAG}`,
+    ]);
+  });
+
+  it("gives the same file when it runs again", () => {
+    const once = outsideSettings(undefined, repo);
+    expect(outsideSettings(once, repo)).toBe(once);
+  });
+
+  it("refuses a repository path with a quote or special character", () => {
+    expect(() => outsideSettings(undefined, '/home/user/a"b')).toThrow();
+    expect(() => outsideSettings(undefined, "/home/$USER/x")).toThrow();
+  });
+
+  it("uses a tag that neither the committed hooks' check nor your computer's disconnect can mistake for theirs", () => {
+    expect(OUTSIDE_TAG).not.toContain(CLOUD_TAG);
+    expect(OUTSIDE_TAG).not.toContain(REPORTER_TAG);
+  });
+});
+
+describe("reportsItself (does a project's own settings already report to the relay?)", () => {
+  it("is true for this repository's committed settings", () => {
+    expect(reportsItself(projectSettings())).toBe(true);
+  });
+
+  it("is false for the outside settings, other hooks, broken or missing files", () => {
+    expect(reportsItself(outsideSettings(undefined, "/home/user/parks-and-recs"))).toBe(false);
+    expect(reportsItself('{"hooks":{"Stop":[{"hooks":[{"command":"echo parks"}]}]}}')).toBe(false);
+    expect(reportsItself("not json")).toBe(false);
+    expect(reportsItself(undefined)).toBe(false);
   });
 });

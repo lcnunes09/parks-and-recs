@@ -4,7 +4,16 @@ import { DEFAULT_AGENT } from "./default-agent.ts";
 import type { OfficeAddress, SendOutcome } from "./send.ts";
 import { cloudOriginFrom } from "./cloud-origin.ts";
 import { runsInFrom } from "./runs-in.ts";
+import { reportsItself } from "./settings.ts";
 import { toEvent } from "./to-event.ts";
+
+const readOrUndefined = (read: (() => string) | undefined): string | undefined => {
+  try {
+    return read?.();
+  } catch {
+    return undefined;
+  }
+};
 
 const DEFAULT_PORT = 4317;
 
@@ -26,6 +35,12 @@ export interface ReporterDeps {
    * where your own reporter already sends each note, so they act only in a cloud session.
    */
   readonly cloudOnly?: boolean;
+  /**
+   * Run from the hooks set up in the folder above the repository (`OUTSIDE_TAG`). They stay quiet when the
+   * session's own folder already reports, read through `readProjectSettings`.
+   */
+  readonly outside?: boolean;
+  readonly readProjectSettings?: () => string;
 }
 
 /**
@@ -66,6 +81,7 @@ export function portFrom(env: NodeJS.ProcessEnv): number {
 export async function runReporter(deps: ReporterDeps): Promise<void> {
   try {
     if (deps.env.CLAUDE_CODE_REMOTE === "true") {
+      if (deps.outside === true && reportsItself(readOrUndefined(deps.readProjectSettings))) return;
       await reportFromTheCloud(deps);
       return;
     }

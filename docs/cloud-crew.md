@@ -147,6 +147,18 @@ The check keeps the script from failing in your other repositories when the envi
 them (like **Default**): it installs only where there is a `package-lock.json`. Without this step every hook
 stops with `Cannot find package '@parks-and-recs/core'`.
 
+**Threads in a Claude project** open one folder above the repository, and Claude Code only reads a
+repository's hooks when a session opens inside it. So add a second line to the same **Setup script**, after the
+first one:
+
+```bash
+if [ -f packages/hooks/src/cloud-hooks.ts ]; then node packages/hooks/src/cloud-hooks.ts; fi
+```
+
+It sets the reporter up in the folder above the repository too, keeping anything else that is there. A session
+that opens inside the repository still reports only once: the extra hooks notice the repository's own hooks and
+stay quiet. Like the first line, it does nothing in your other repositories.
+
 **Other repositories** come in a later update, once one real cloud session here has shown the setup works.
 
 ## 6. Check it works
@@ -162,6 +174,7 @@ then **Replied**. Click the group's heading, or the ☁ camera button, to go to 
 - The office keeps working whether or not the relay answers, so a missing patio is always a setup step.
 - Check that the relay host is in **Allowed domains** and that the Network secret is on the same host.
 - Check that the environment has both `OFFICE_RELAY_URL` and `NODE_USE_ENV_PROXY=1`, and a setup script.
+- Only threads from a Claude project are missing? Check the setup script has the `cloud-hooks.ts` line.
 
 ## Share between your computers
 

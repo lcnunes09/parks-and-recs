@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { projectNameFor } from "./project-name.ts";
 import { runReporter } from "./reporter.ts";
 import { sendNote, sendToRelay } from "./send.ts";
-import { CLOUD_TAG } from "./settings.ts";
+import { CLOUD_TAG, OUTSIDE_TAG } from "./settings.ts";
 
 /*
  * Entry point Claude Code runs for each hook: `node report.ts <HookName> parks-and-recs-reporter`.
@@ -40,6 +40,11 @@ await runReporter({
   send: sendNote,
   sendToRelay,
   // The repository's committed hooks carry the cloud tag: they act only in a cloud session.
-  cloudOnly: process.argv[3] === CLOUD_TAG,
+  cloudOnly: process.argv[3] === CLOUD_TAG || process.argv[3] === OUTSIDE_TAG,
+  // The hooks set up above the repository stay quiet when the session's own folder already reports.
+  outside: process.argv[3] === OUTSIDE_TAG,
+  readProjectSettings: () =>
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- the session's own project settings
+    readFileSync(join(process.env.CLAUDE_PROJECT_DIR ?? process.cwd(), ".claude", "settings.json"), "utf8"),
 });
 process.exitCode = 0;
