@@ -2,7 +2,7 @@
 
 The relay does two jobs. Set up the first, and add the second when you want it:
 
-- **The Cloud crew** (steps 1–6): see your cloud sessions in the office.
+- **Cloud work** (steps 1–6): see your cloud sessions in the office, at your team's own desks.
 - **One office on all your computers** ([Share between your computers](#share-between-your-computers)): every
   computer's office shows the same work.
 
@@ -14,7 +14,8 @@ The **relay** fixes that. It's a small mailbox on Cloudflare's free plan:
 
 1. A cloud session drops a short activity note in the relay. It needs the **write key** to do that.
 2. Your office checks the relay every few seconds for new notes. It needs the **read key** for that.
-3. The office shows each note at a desk on the Cloud crew patio.
+3. The office shows each note on the teammate who did the work, at their own desk. A cloud thread's main
+   session is Sam (the Generalist); a helper from your roster is itself. Nobody new appears.
 
 Nothing new listens on your computer. The notes follow the same rules as local ones: no prompts, no code, no
 file names and no command text, and the relay keeps them for at most 24 hours.
@@ -163,19 +164,24 @@ stay quiet. Like the first line, it does nothing in your other repositories.
 
 ## 6. Check it works
 
-Start a cloud thread in a connected repository and ask it something. Within a few seconds a new character
-should appear on the patio in front of the office, and in the **Cloud crew** group under Team. It has a name of
-its own (like Nova or Theo) with the project as its job, and it shows **Thinking**, then the tool it's using,
-then **Replied**. Click the group's heading, or the ☁ camera button, to go to the patio. If nothing shows:
+Start a cloud thread in a connected repository and ask it something. Within a few seconds **Sam** goes to
+work at his own desk. His row in Team and his name tag show a small **In the cloud** chip, and he shows
+**Thinking**, then the tool he's using, then **Replied**. His card says where the work runs, for example
+"Claude's cloud · Default". When several threads are busy at once (or one in the cloud and one on your
+laptop), Sam's status comes from the most urgent one, and his card lists each, one line each. A cloud thread
+that sends nothing for 30 minutes stops counting.
+
+The last line of Team says whether cloud work can reach this office: **Cloud work: on**, or **Cloud work: not
+set up · see docs/cloud-crew.md**. If Sam doesn't go to work:
 
 - Did you restart the office after adding the `OFFICE_RELAY_…` lines? Run `npm run office:restart`.
-- **Team says "Read key refused"?** The relay turned this office's read key away, so it can't collect anything.
+- **Team says "Cloud work: Read key refused"?** The relay turned this office's read key away, so it can't collect anything.
   The office's log says so once too. `OFFICE_RELAY_READ_KEY` in this computer's `office.env` must be the same
-  value as the relay's `READ_KEY` (copy it from a computer where the Cloud crew works, or rotate it: see
+  value as the relay's `READ_KEY` (copy it from a computer where cloud work shows, or rotate it: see
   "Change the keys"). Then run `npm run office:restart`. The message goes away at the next good read.
 
 - `curl <relay>/health` should answer `{"status":"ok"}`.
-- The office keeps working whether or not the relay answers, so a missing patio is always a setup step.
+- The office keeps working whether or not the relay answers, so cloud work that never shows is always a setup step.
 - Check that the relay host is in **Allowed domains** and that the Network secret is on the same host.
 - Check that the environment has both `OFFICE_RELAY_URL` and `NODE_USE_ENV_PROXY=1`, and a setup script.
 - Only threads from a Claude project are missing? Check the setup script has the `cloud-hooks.ts` line.
@@ -234,5 +240,5 @@ The old key stops working the moment the relay has the new one.
 
 - **Sharing only:** remove `OFFICE_RELAY_COMPUTER_KEY` on a computer and run `npm run office:restart`. That office stops sending,
   and keeps showing cloud work and your other computers.
-- **Office only:** remove the `OFFICE_RELAY_…` lines and run `npm run office:restart`. The office forgets the patio after a day.
+- **Office only:** remove the `OFFICE_RELAY_…` lines and run `npm run office:restart`. Cloud work stops counting after 30 quiet minutes.
 - **Everything:** in `apps/relay`, run `npx wrangler delete`. This removes the relay and its notes.

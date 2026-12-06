@@ -10,6 +10,9 @@
   --orange-soft: #fff1e3;
   --teal: #14a3a3;
   --teal-soft: #e3f6f5;
+  /* Cloud work: the small cloud chip and the chat's work bubbles. */
+  --cloud-soft: #e3f0fb;
+  --cloud-ink: #2f5f8a;
   --radius: 12px;
   color-scheme: light;
 }
@@ -23,6 +26,8 @@
     --line: #2c3a32;
     --orange-soft: #3a2a1a;
     --teal-soft: #15302f;
+    --cloud-soft: #1b2b3b;
+    --cloud-ink: #a9cdf0;
     color-scheme: dark;
   }
 }
@@ -394,32 +399,23 @@ button {
   background: var(--bg);
 }
 
-/* The Cloud crew: a small group under the team, so cloud sessions are never mixed in with it. */
-.cloud-crew {
-  margin-top: 10px;
+/* "Cloud work: on": one quiet line at the end of Team, saying whether cloud work can reach the office. */
+.team-list .chip-cloud {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--cloud-soft);
+  color: var(--cloud-ink);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+.cloud-work {
+  margin: 8px 4px 4px;
   padding-top: 6px;
-  border-top: 2px solid var(--line);
-}
-
-.cloud-crew-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  width: 100%;
-  padding: 6px 4px;
-  border: 0;
-  background: none;
-  text-align: left;
-}
-
-.cloud-crew-heading:hover {
-  background: var(--bg);
-}
-
-.cloud-crew .lede {
-  margin: 4px 4px 8px;
+  border-top: 1px solid var(--line);
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
 }
 
 .dot {
@@ -1341,11 +1337,27 @@ code {
   font-style: italic;
 }
 
+/* Work lines in a soft cloud-blue bubble; the tokens have a dark value, so dark mode stays readable. */
 .chat .msg .work {
   display: inline-block;
   padding: 3px 8px;
   border-radius: 8px;
-  background: #eef4fb;
+  background: var(--cloud-soft);
+  color: var(--ink);
+}
+
+/* The project in a line's small print: quiet text with a colour dot, lighter than the speaker's name. */
+.chat .chat-project {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 400;
+}
+
+.chat .chat-project-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
 }
 
 .floating .side > .chat {

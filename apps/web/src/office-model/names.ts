@@ -8,7 +8,7 @@ export interface Named {
   readonly member: { readonly name?: string; readonly title?: string; readonly role?: string };
 }
 
-/** The personal name, else the job title (older rosters and Cloud crew sessions have no name). */
+/** The personal name, else the job title (older rosters have no name). */
 export function nameOf(row: Named): string {
   return row.member.name ?? row.title;
 }

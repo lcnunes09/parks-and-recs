@@ -41,25 +41,16 @@ describe("life store", () => {
     expect(office.getState()).toBe(before);
   });
 
-  it("leaves the Cloud crew out of office life: they stay at their patio desks", () => {
+  it("A thread on your phone: a teammate working in the cloud lives in the building like everyone else", () => {
     const office = officeWith({ builder: "idle" });
-    office.getState().apply({ type: "agent", agent: { agentId: "cloud:a1b2c3d4", state: "thinking" } });
+    office
+      .getState()
+      .apply({ type: "agent", agent: { agentId: "builder", state: "thinking", runsIn: "cloud" } });
     const life = createLifeStore({ random: seededRandom(1) });
 
     tickLife(office.getState(), life, 1);
 
     expect([...life.getState().world.agents.keys()]).toEqual(["builder", "reviewer"]);
-  });
-
-  it("Need bars: the Cloud crew's needs go down while they work, at their patio desks", () => {
-    const office = officeWith({ builder: "idle" });
-    office.getState().apply({ type: "agent", agent: { agentId: "cloud:a1b2c3d4", state: "thinking" } });
-    const life = createLifeStore({ random: seededRandom(1) });
-
-    tickLife(office.getState(), life, 3600);
-
-    expect(life.getState().crew.get("cloud:a1b2c3d4")?.coffee).toBeCloseTo(0.6);
-    expect(life.getState().crew.has("builder")).toBe(false);
   });
 
   it("walks you to a named spot, and lets the pets know you set off", () => {

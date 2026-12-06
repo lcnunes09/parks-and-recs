@@ -28,8 +28,6 @@ export interface RoomProps {
   readonly ceoLook: FullLook;
   /** Office life, ticked by the clock in main.tsx. Left out (as in tests), everyone stays at their desks. */
   readonly life?: LifeStore;
-  /** Goes up each time you ask to see the Cloud crew's patio; the room turns its camera there. */
-  readonly patioAsks?: number;
 }
 
 const TICK_MS = 15_000;
@@ -96,8 +94,6 @@ export function App({
   const chat = useStore(store, (s) => s.chat);
   const budget = useStore(store, (s) => s.budget);
   const cloudCrew = useStore(store, (s) => s.cloudCrew);
-  const patioAsks = useStore(store, (s) => s.patioAsks);
-  const goToPatio = useStore(store, (s) => s.goToPatio);
   // Without office life (as in most tests) a still, empty life store stands in, so the hooks below always run.
   const still = useMemo(() => createLifeStore({ random: () => 0.5 }), []);
   const lifeStore = life ?? still;
@@ -105,7 +101,6 @@ export function App({
   const cardLife = useStore(lifeStore, (s) =>
     selected === undefined ? undefined : s.world.agents.get(selected),
   );
-  const crewNeeds = useStore(lifeStore, (s) => (selected === undefined ? undefined : s.crew.get(selected)));
   const now = useNow(clock);
   const [view, setView] = useState("office");
   const [teamOpen, setTeamOpen] = useState(!narrow);
@@ -138,7 +133,6 @@ export function App({
             reducedMotion={reducedMotion}
             onSelect={select}
             ceoLook={ceoLook}
-            patioAsks={patioAsks}
             {...(life ? { life } : {})}
           />
         </Suspense>
@@ -176,7 +170,6 @@ export function App({
                 openYou(true);
               }}
               cloudCrew={cloudCrew}
-              onPatio={goToPatio}
             />
           )}
         </section>
@@ -209,16 +202,7 @@ export function App({
         ]}
       />
       <OfflineBanner status={status} />
-      {card && (
-        <AgentCard
-          row={card}
-          now={now}
-          onClose={closeCard}
-          life={cardLife}
-          needs={crewNeeds}
-          titleOf={titleOf}
-        />
-      )}
+      {card && <AgentCard row={card} now={now} onClose={closeCard} life={cardLife} titleOf={titleOf} />}
       {youOpen && (
         <YouCard
           look={ceoLook}

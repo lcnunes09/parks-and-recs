@@ -109,57 +109,73 @@ test("A hand-off shows in the chat: the agent that starts a helper says so, by n
   await expect(chat).not.toContainText("Over to you, Kenji");
 });
 
-test("A thread on your phone: a Cloud crew member shows it thinking, then using tools, then Replied", async ({
+test("A thread on your phone: Sam works it at his own desk, thinking, then using tools, then Replied", async ({
   page,
 }) => {
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
-  const cloud = {
-    runsIn: "cloud",
-    sessionName: "Plan the launch",
-    cloudEnv: "Default",
-    startedFrom: "remote_projects",
-  };
-  // Cloud sessions sit in their own Cloud crew group, named from their own list, with the thread name as their role.
-  const crew = page.getByRole("group", { name: "Cloud crew" });
+  const cloud = { runsIn: "cloud", cloudEnv: "Default", startedFrom: "remote_projects" };
+  const sam = page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Sam/ });
 
-  await office.post("prompt_received", "cloud:a1b2c3d4", cloud);
-  const thinking = crew.getByRole("button", { name: /Plan the launch/ });
-  await expect(thinking).toContainText("Thinking");
-  // While it thinks, the row shows the thread's name; after that, find it by its own name (Nova, Juno, ...).
-  const name = (await thinking.locator(".name").innerText()).split(/\s/)[0] ?? "";
-  const member = crew.getByRole("button").filter({ has: page.locator(".name", { hasText: name }) });
+  await office.post("prompt_received", "generalist", cloud);
+  await expect(sam).toContainText("Thinking");
+  await expect(sam.locator(".chip-cloud")).toHaveText("In the cloud");
 
-  await office.post("tool_started", "cloud:a1b2c3d4", { ...cloud, tool: "Bash" });
-  await expect(member).toContainText("Running a command");
+  await office.post("tool_started", "generalist", { ...cloud, tool: "Bash" });
+  await expect(sam).toContainText("Running a command");
 
-  await office.post("tool_finished", "cloud:a1b2c3d4", { ...cloud, tool: "Bash" });
-  await office.post("reply_ready", "cloud:a1b2c3d4", cloud);
-  await expect(member).toContainText("Replied");
+  await office.post("tool_finished", "generalist", { ...cloud, tool: "Bash" });
+  await office.post("reply_ready", "generalist", cloud);
+  await expect(sam).toContainText("Replied");
+  // Nobody new appears, and there is no patio or Cloud crew group any more.
+  await expect(page.getByRole("group", { name: "Cloud crew" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Patio" })).toHaveCount(0);
+  await expect(page.locator(".cloud-work")).toHaveText("Cloud work: not set up · see docs/cloud-crew.md");
 
-  await member.click();
-  const card = page.getByRole("dialog", { name });
-  await expect(card).toContainText("Cloud crew · Plan the launch");
-  await expect(card).toContainText("In the cloud");
+  await sam.click();
+  const card = page.getByRole("dialog", { name: "Sam" });
   // Where the request came from: the environment you named and the surface it was started from.
   await expect(card).toContainText("Claude's cloud · Default");
   await expect(card).toContainText("A Claude project");
   await expect(card.getByRole("meter", { name: /Coffee/ })).toBeVisible();
 });
 
-test("Finding the patio: the Patio camera button and the Cloud crew heading are there to press", async ({
-  page,
-}) => {
+test("Two cloud threads: Sam's card lists both, each in Claude's cloud", async ({ page }) => {
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+  const cloud = { runsIn: "cloud", cloudEnv: "Default" };
+
+  await office.post("prompt_received", "generalist", { ...cloud, sessionId: "thread-one" });
+  await office.post("approval_requested", "generalist", { ...cloud, sessionId: "thread-two", tool: "Bash" });
+
+  const sam = page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Sam/ });
+  await expect(sam).toContainText("Waiting for you");
+  await sam.click();
+  const card = page.getByRole("dialog", { name: "Sam" });
+  await expect(card).toContainText("Claude's cloud · Default: Waiting for you");
+  await expect(card).toContainText("Claude's cloud · Default: Thinking");
+});
+
+test("Dark mode: work lines in the chat are light text on a dark bubble", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
 
-  // The camera move itself is checked by eye in the design screenshots; here, both ways in work without errors.
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.getByRole("button", { name: "Patio" }).click();
-  await page.getByRole("button", { name: "Cloud crew: show the patio" }).click();
-  await expect(page.getByRole("group", { name: "Cloud crew" })).toBeVisible();
-  expect(errors).toEqual([]);
+  await office.post("tool_started", "spec-writer", { tool: "Read", sessionId: "dark-mode", runsIn: "cloud" });
+  const line = page
+    .getByRole("region", { name: "Office chat" })
+    .locator(".work", { hasText: "Reading files" })
+    .first();
+  await expect(line).toBeVisible();
+  const { ink, bubble } = await line.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { ink: style.color, bubble: style.backgroundColor };
+  });
+  const light = (rgb: string) =>
+    (rgb.match(/\d+/g) ?? []).slice(0, 3).reduce((sum, n) => sum + Number(n), 0) / 3;
+  // Light text on a dark bubble: far apart, never white on white.
+  expect(light(ink) - light(bubble)).toBeGreaterThan(120);
+  await expect(line.locator("xpath=../..").locator("small")).toContainText("in the cloud");
 });
 
 test("a browser that never had the key sees no activity and is told how to get the link", async ({

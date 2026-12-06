@@ -26,7 +26,6 @@ export {
 export { chooseSpot } from "./choose.ts";
 export { ceoDrawn, drawnAgent, facingAlong, foodBubble, type Drawn, type DrawnAgent } from "./draw.ts";
 export { lunchRush, minuteOfDay } from "./day.ts";
-export { stepCrewNeeds, type CrewMember } from "./crew-needs.ts";
 export { level, NEED_IDS, needWord, type NeedId, type Needs } from "./needs.ts";
 export { DOOR, pathBetween, pointAlong, WALK_SPEED, type Point } from "./paths.ts";
 export { PET_SPOTS, startPets, stepPets, type PetLife } from "./pets.ts";

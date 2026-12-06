@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentView } from "../status.ts";
-import { workLine } from "./work-line.ts";
+import { ECHO_MS, echoes, workLine, type ChatLine } from "./work-line.ts";
 
 const NAMES = new Map([
   ["builder", "Leo"],
@@ -69,15 +69,28 @@ describe("workLine", () => {
     expect(line?.text).toBe("I have a reply for you");
   });
 
-  it("says when a free agent starts, with or without a project", () => {
-    const started = view("builder", { state: "thinking", project: "parks" });
-    expect(workLine(view("builder"), started, names, at)).toMatchObject({
-      text: "Starting on parks",
-      project: "parks",
+  it("Starting in the cloud: says what the agent starts doing in status words, and marks cloud work", () => {
+    const started = view("generalist", {
+      state: "calling_tool",
+      tool: "Read",
+      project: "parks-and-recs",
+      runsIn: "cloud",
     });
-    expect(workLine(undefined, view("builder", { state: "thinking" }), names, at)?.text).toBe(
-      "Starting work",
-    );
+    expect(workLine(view("generalist"), started, names, at)).toEqual({
+      at,
+      from: "generalist",
+      text: "Reading files",
+      kind: "work",
+      project: "parks-and-recs",
+      cloud: true,
+    });
+  });
+
+  it("says the status word when the agent starts thinking, and never the session's name or topic", () => {
+    const started = view("builder", { state: "thinking", sessionName: "Fix login", topic: "the sofa" });
+    const line = workLine(undefined, started, names, at);
+    expect(line?.text).toBe("Thinking");
+    expect(line?.cloud).toBeUndefined();
   });
 
   it("stays quiet when nothing worth saying changed", () => {
@@ -89,5 +102,31 @@ describe("workLine", () => {
       workLine(view("builder", { state: "blocked" }), view("builder", { state: "blocked" }), names, at),
     ).toBeUndefined();
     expect(workLine(view("builder", { state: "replied" }), view("builder"), names, at)).toBeUndefined();
+  });
+});
+
+describe("echoes", () => {
+  const line = (from: string, text: string, when: number): ChatLine => ({
+    at: when,
+    from,
+    text,
+    kind: "work",
+  });
+  const log = [line("generalist", "Reading files", 0)];
+
+  it("No echo: the same agent saying the same work line within 10 minutes is an echo", () => {
+    expect(ECHO_MS).toBe(10 * 60_000);
+    expect(echoes(log, line("generalist", "Reading files", 5 * 60_000))).toBe(true);
+  });
+
+  it("is not an echo after 10 minutes, from someone else, or with other words", () => {
+    expect(echoes(log, line("generalist", "Reading files", ECHO_MS))).toBe(false);
+    expect(echoes(log, line("builder", "Reading files", 60_000))).toBe(false);
+    expect(echoes(log, line("generalist", "Thinking", 60_000))).toBe(false);
+  });
+
+  it("never counts a social line as an echo", () => {
+    const social: ChatLine = { ...line("generalist", "Reading files", 60_000), kind: "social" };
+    expect(echoes(log, social)).toBe(false);
   });
 });

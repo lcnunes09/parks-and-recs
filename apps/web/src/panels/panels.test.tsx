@@ -46,58 +46,45 @@ describe("SummaryLine release", () => {
   });
 });
 
-describe("TeamList: the Cloud crew", () => {
+describe("TeamList: cloud work", () => {
   const team = [row("builder", "Builder", { state: "idle" })];
-  const nova = {
-    ...row("cloud:a1b2c3d4", "Nova", { state: "thinking", runsIn: "cloud" as const }),
-    cloudDesk: 0,
-  };
   const props = { now: NOW, onSelect: () => undefined, ceoLook: CEO_LOOK, onOpenYou: () => undefined };
+  const line = () => document.querySelector(".cloud-work")?.textContent;
 
-  it("Relay not set up: says how to set it up", () => {
+  it("Relay not set up: one line says how to set it up", () => {
     render(<TeamList rows={team} cloudCrew={{ on: false }} {...props} />);
-    expect(screen.getByText("Not set up. See docs/cloud-crew.md")).toBeDefined();
+    expect(line()).toBe("Cloud work: not set up · see docs/cloud-crew.md");
   });
 
-  it("Waiting for the first cloud thread: says nobody is in the cloud right now", () => {
+  it("Waiting for the first cloud thread: the line says it is on", () => {
     render(<TeamList rows={team} cloudCrew={{ on: true }} {...props} />);
-    expect(screen.getByText("No cloud sessions right now")).toBeDefined();
+    expect(line()).toBe("Cloud work: on");
   });
 
-  it("Wrong read key: says the relay refused the key instead of 'no cloud sessions'", () => {
+  it("Wrong read key: the line says the relay refused the key", () => {
     render(<TeamList rows={team} cloudCrew={{ on: true, refused: true }} {...props} />);
-    expect(screen.getByText("Read key refused. See docs/cloud-crew.md")).toBeDefined();
-    expect(screen.queryByText("No cloud sessions right now")).toBeNull();
+    expect(line()).toBe("Cloud work: Read key refused. See docs/cloud-crew.md");
   });
 
-  it("Wrong read key with cloud threads still on the patio: says it above them", () => {
-    render(<TeamList rows={[nova, ...team]} cloudCrew={{ on: true, refused: true }} {...props} />);
-    const crew = screen.getByRole("group", { name: "Cloud crew" });
-    expect(within(crew).getByText("Read key refused. See docs/cloud-crew.md")).toBeDefined();
+  it("shows no cloud line until the office says whether cloud work is set up", () => {
+    render(<TeamList rows={team} {...props} />);
+    expect(line()).toBeUndefined();
   });
 
-  it("A cloud thread at work: lists it under Cloud crew, after the team and never between", () => {
-    render(<TeamList rows={[nova, ...team]} cloudCrew={{ on: true }} {...props} />);
+  it("A cloud thread at work: the teammate's own row says Thinking with the small cloud chip, and no group appears", () => {
+    const sam = row("builder", "Builder", { state: "thinking", runsIn: "cloud" });
+    render(<TeamList rows={[sam]} cloudCrew={{ on: true }} {...props} />);
+
     const list = screen.getByRole("navigation", { name: "Team" });
-    const crew = screen.getByRole("group", { name: "Cloud crew" });
-    expect(within(crew).getByRole("button", { name: /Nova/ }).textContent).toContain("Thinking");
-    expect(within(list).queryByRole("button", { name: /Nova/ })).toBeNull();
+    const button = within(list).getByRole("button", { name: /Builder/ });
+    expect(button.textContent).toContain("Thinking");
+    expect(within(button).getByText("In the cloud").className).toContain("chip-cloud");
+    expect(screen.queryByRole("group", { name: "Cloud crew" })).toBeNull();
   });
 
-  it("goes to the patio from the Cloud crew heading", () => {
-    let went = 0;
-    render(
-      <TeamList
-        rows={[nova]}
-        cloudCrew={{ on: true }}
-        onPatio={() => {
-          went += 1;
-        }}
-        {...props}
-      />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Cloud crew: show the patio" }));
-    expect(went).toBe(1);
+  it("shows no cloud chip for work on a computer", () => {
+    render(<TeamList rows={[row("builder", "Builder", { state: "thinking" })]} {...props} />);
+    expect(screen.queryByText("In the cloud")).toBeNull();
   });
 });
 

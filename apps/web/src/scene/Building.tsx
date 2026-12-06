@@ -1,13 +1,5 @@
 import { Html } from "@react-three/drei";
-import {
-  CLOUD_DESKS,
-  PLANTERS,
-  PLANTS,
-  ROOM,
-  WING_WIDTH,
-  seededRandom,
-  wingPlants,
-} from "../office-model/index.ts";
+import { PLANTERS, PLANTS, ROOM, WING_WIDTH, seededRandom, wingPlants } from "../office-model/index.ts";
 import { Ball, Box, Cone, Cylinder, usePaintedTexture } from "./parts.tsx";
 
 const { width: W, depth: D } = ROOM;
@@ -262,44 +254,6 @@ function CeoOffice() {
   );
 }
 
-const PATIO_LEFT = Math.min(...CLOUD_DESKS.map((d) => d.x)) - 1;
-const PATIO_RIGHT = Math.max(...CLOUD_DESKS.map((d) => d.x)) + 1;
-const PATIO: Area = {
-  name: "Cloud crew",
-  x: (PATIO_LEFT + PATIO_RIGHT) / 2,
-  z: 13.8,
-  w: PATIO_RIGHT - PATIO_LEFT,
-  d: 1.9,
-  edge: "#8fb8de",
-  middle: "#e3f0fb",
-};
-
-/** A puffy cloud: white balls, so the Cloud crew patio reads as "in the cloud" from across the room. */
-const PUFFS: readonly (readonly [number, number, number, number])[] = [
-  [-1.4, 0, 0, 0.7],
-  [-0.5, 0.25, 0.1, 0.95],
-  [0.6, 0.15, -0.1, 0.85],
-  [1.5, -0.05, 0, 0.6],
-];
-
-/**
- * The Cloud crew patio in front of the office: a low wooden deck with its rug and six desks (drawn with the
- * agents), under a little cloud. It sits between the path round the building and the hedge.
- */
-function CloudPatio() {
-  return (
-    <group>
-      <Box size={[PATIO.w + 0.4, 0.4, PATIO.d + 0.2]} at={[PATIO.x, -0.04, PATIO.z]} color="#c9a77c" />
-      <Rug area={PATIO} />
-      <group position={[PATIO.x, 4.4, PATIO.z]}>
-        {PUFFS.map(([x, y, z, r]) => (
-          <Ball key={x} radius={r} at={[x, y, z]} color="#ffffff" />
-        ))}
-      </group>
-    </group>
-  );
-}
-
 /** The main room: floor, walls, green wall, bookshelf, café, game corner, lounge, plants and the areas. */
 export function Building({ wings }: { readonly wings: number }) {
   const floor = useFloorTexture(7);
@@ -345,7 +299,6 @@ export function Building({ wings }: { readonly wings: number }) {
       {AREAS.map((area) => (
         <Rug key={area.name} area={area} />
       ))}
-      <CloudPatio />
       {Array.from({ length: wings }, (_, i) => (
         <Wing key={i} index={i + 1} last={i === wings - 1} />
       ))}

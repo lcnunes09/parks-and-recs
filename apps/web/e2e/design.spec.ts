@@ -28,11 +28,13 @@ test.beforeAll(async () => {
   // A hand-off: the Generalist has the UX designer working as its helper (dotted line, helper badge).
   await office.post("subagent_started", "generalist", { helper: "ux-designer" });
   await office.post("tool_started", "ux-designer", { tool: "Read" });
-  // The Cloud crew: a thread from your phone on the patio, and a roster agent working in the cloud.
-  await office.post("tool_started", "cloud:a1b2c3d4", {
+  // Cloud work at the team's desks: a thread from your phone is Sam's too (a second place on his card), and a
+  // roster agent works in the cloud at her own desk.
+  await office.post("tool_started", "generalist", {
+    sessionId: "cloud-thread",
     tool: "Bash",
     runsIn: "cloud",
-    sessionName: "Plan the launch",
+    cloudEnv: "Default",
   });
   await office.post("prompt_received", "spec-writer", { runsIn: "cloud" });
 });
@@ -70,15 +72,17 @@ test.describe("desktop", () => {
     await page.screenshot({ path: `${SHOTS}/desktop-agent-card.png` });
     await page.keyboard.press("Escape");
 
-    // Finding the patio: a cloud thread at work, and the camera turned to the Cloud crew's patio.
-    await office.post("prompt_received", "cloud:a1b2c3d4", {
-      runsIn: "cloud",
-      sessionName: "Plan the launch",
-      project: "parks-and-recs",
-    });
-    await page.getByRole("button", { name: "Cloud crew: show the patio" }).click();
-    await page.waitForTimeout(1_000);
-    await page.screenshot({ path: `${SHOTS}/desktop-patio.png` });
+    // Cloud work at Sam's desk: his card lists the computer session and the cloud thread.
+    await page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Sam/ }).click();
+    await expect(page.getByRole("dialog", { name: "Sam" })).toContainText("Claude's cloud · Default");
+    await page.screenshot({ path: `${SHOTS}/desktop-cloud-at-desk.png` });
+    await page.keyboard.press("Escape");
+
+    // Dark mode: the chat's work lines stay readable.
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${SHOTS}/desktop-dark-chat.png` });
+    await page.emulateMedia({ colorScheme: "light" });
 
     await page.getByRole("tab", { name: "Board" }).click();
     await expect(page.getByRole("table")).toBeVisible();

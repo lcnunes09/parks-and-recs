@@ -1,4 +1,12 @@
-import { byUrgency, doingNow, type FullLook, nameOf, sinceWords, STATUS } from "../office-model/index.ts";
+import {
+  byUrgency,
+  doingNow,
+  type FullLook,
+  inTheCloud,
+  nameOf,
+  sinceWords,
+  STATUS,
+} from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { JobTag } from "./JobTag.tsx";
 import { Star } from "./Star.tsx";
@@ -13,10 +21,17 @@ export interface TeamListProps {
   readonly ceoLook: FullLook;
   /** Opens your own card ("Your look"). */
   readonly onOpenYou: () => void;
-  /** Whether the office has a Cloud crew relay set up; left out, the Cloud crew group is not shown. */
-  readonly cloudCrew?: { readonly on: boolean; readonly refused?: boolean };
-  /** Moves the camera to the patio, where the Cloud crew sit. */
-  readonly onPatio?: () => void;
+  /** Whether the office hears cloud work (a relay is set up) and whether the relay refused its key. Left out, no line. */
+  readonly cloudCrew?: CloudWork;
+}
+
+type CloudWork = { readonly on: boolean; readonly refused?: boolean };
+
+/** The words of the "Cloud work" line at the end of Team. Only yes or no about the relay ever reaches the page. */
+function cloudWorkWords(cloudCrew: CloudWork): string {
+  if (!cloudCrew.on) return "Cloud work: not set up · see docs/cloud-crew.md";
+  if (cloudCrew.refused === true) return "Cloud work: Read key refused. See docs/cloud-crew.md";
+  return "Cloud work: on";
 }
 
 /** One agent's row: avatar, dot, name and job, status, doing-now words and how long. */
@@ -44,6 +59,7 @@ function AgentRowButton({
         {nameOf(row)}
         <Star row={row} />
         <JobTag row={row} />
+        {inTheCloud(row) && <span className="chip chip-cloud">In the cloud</span>}
       </span>
       <span className="status">{word}</span>
       {/* "Free · Free" says nothing twice: doing-now only shows when it adds something. */}
@@ -54,14 +70,11 @@ function AgentRowButton({
 }
 
 /**
- * You (the CEO) first, then every team member, most urgent first. Below them, the Cloud crew: cloud sessions at
- * their patio desks, kept apart so they are never mixed in with the team. Each row opens the agent's card.
+ * You (the CEO) first, then every team member, most urgent first. Work from the cloud shows on the teammate's
+ * own row with a small cloud chip, so nobody new appears. One line at the end says whether cloud work can reach
+ * the office. Each row opens the agent's card.
  */
-export function TeamList({ rows, now, onSelect, ceoLook, onOpenYou, cloudCrew, onPatio }: TeamListProps) {
-  const team = rows.filter((row) => row.cloudDesk === undefined);
-  const crew = rows.filter((row) => row.cloudDesk !== undefined);
-  const showCrew = cloudCrew !== undefined || crew.length > 0;
-  const refused = cloudCrew?.on === true && cloudCrew.refused === true;
+export function TeamList({ rows, now, onSelect, ceoLook, onOpenYou, cloudCrew }: TeamListProps) {
   return (
     <>
       <nav aria-label="Team">
@@ -73,51 +86,14 @@ export function TeamList({ rows, now, onSelect, ceoLook, onOpenYou, cloudCrew, o
               <span className="role">CEO</span>
             </button>
           </li>
-          {byUrgency(team).map((row) => (
+          {byUrgency(rows).map((row) => (
             <li key={row.agentId}>
               <AgentRowButton row={row} now={now} onSelect={onSelect} />
             </li>
           ))}
         </ul>
       </nav>
-      {showCrew && (
-        <div className="cloud-crew" role="group" aria-label="Cloud crew">
-          <button
-            type="button"
-            className="cloud-crew-heading"
-            aria-label="Cloud crew: show the patio"
-            onClick={onPatio}
-          >
-            <span className="name">Cloud crew</span>
-            <span className="role">Show the patio ↘</span>
-          </button>
-          {refused && <p className="lede">Read key refused. See docs/cloud-crew.md</p>}
-          {crew.length === 0 ? (
-            !refused && (
-              <p className="lede">
-                {cloudCrew?.on === true
-                  ? "No cloud sessions right now"
-                  : "Not set up. See docs/cloud-crew.md"}
-              </p>
-            )
-          ) : (
-            <ul className="team-list">
-              {byUrgency(crew).map((row) => (
-                <li key={row.agentId}>
-                  <AgentRowButton
-                    row={row}
-                    now={now}
-                    onSelect={(agentId) => {
-                      onPatio?.();
-                      onSelect(agentId);
-                    }}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+      {cloudCrew !== undefined && <p className="cloud-work">{cloudWorkWords(cloudCrew)}</p>}
     </>
   );
 }

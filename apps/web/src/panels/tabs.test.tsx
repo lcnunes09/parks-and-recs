@@ -229,7 +229,8 @@ describe("AgentCard", () => {
     render(<AgentCard row={sam} now={NOW} onClose={() => undefined} />);
 
     const card = screen.getByRole("dialog", { name: "Generalist" });
-    expect(within(card).getByText("Ahsoka: Waiting for you · Laptop: Working")).toBeDefined();
+    expect(within(card).getByText("Ahsoka: Waiting for you")).toBeDefined();
+    expect(within(card).getByText("Laptop: Working")).toBeDefined();
     expect(within(card).getAllByText("Ahsoka").length).toBeGreaterThan(0);
   });
 

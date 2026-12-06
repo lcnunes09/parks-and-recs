@@ -3,7 +3,7 @@ import { nameOrId, projectColour } from "../office-model/index.ts";
 import { groupChat } from "../office-model/chat/conversations.ts";
 import type { ChatLine } from "../office-model/chat/work-line.ts";
 import type { AgentRow } from "../store/office-store.ts";
-import { Avatar, ProjectChip } from "./Avatar.tsx";
+import { Avatar } from "./Avatar.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
 
 const FILTERS = [
@@ -25,6 +25,20 @@ function clock(at: number): string {
   return new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
+/** The project in the small print: a colour dot and the name in quiet text, so it never outweighs who spoke. */
+function ChatProject({ name }: { readonly name: string }) {
+  return (
+    <span className="chat-project">
+      <span
+        className="chat-project-dot"
+        style={{ backgroundColor: projectColour(name) }}
+        aria-hidden="true"
+      />
+      {name}
+    </span>
+  );
+}
+
 /** One line of the log: avatar, who to whom, when, fun mark and project, then the words. */
 function Message({
   line,
@@ -42,10 +56,11 @@ function Message({
           <b>{nameOrId(from, line.from)}</b>
           {line.to !== undefined && ` → ${nameOrId(rowOf(line.to), line.to)}`} · {clock(line.at)}
           {line.fun === true && <span className="fun-mark"> · fun tokens</span>}
+          {line.cloud === true && " · in the cloud"}
           {line.project !== undefined && (
             <>
-              {" "}
-              <ProjectChip name={line.project} colour={projectColour(line.project)} />
+              {" · "}
+              <ChatProject name={line.project} />
             </>
           )}
         </small>
