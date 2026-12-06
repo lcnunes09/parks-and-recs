@@ -10,7 +10,29 @@ export interface Persona {
   readonly role?: string | undefined;
 }
 
-export type DayPart = "morning" | "lunch" | "afternoon" | "evening";
+export type DayPart = "morning" | "lunch" | "afternoon" | "evening" | "night";
+
+/**
+ * The time of day on this computer's clock (the office runs on your computer, so `Date` is local time):
+ * night from 22:00 to 06:00, lunch from 12:00 to 13:30. The office, not the page, decides it.
+ */
+export function dayPartAt(date: Date): DayPart {
+  const minute = date.getHours() * 60 + date.getMinutes();
+  if (minute < 6 * 60 || minute >= 22 * 60) return "night";
+  if (minute < 12 * 60) return "morning";
+  if (minute < 13 * 60 + 30) return "lunch";
+  if (minute < 17 * 60) return "afternoon";
+  return "evening";
+}
+
+/** "in the morning", "at night": the time of day as a prompt says it. */
+const PART_WORDS: Readonly<Record<DayPart, string>> = {
+  morning: "in the morning",
+  lunch: "at lunchtime",
+  afternoon: "in the afternoon",
+  evening: "in the evening",
+  night: "at night",
+};
 
 export interface SaidLine {
   readonly speaker: string;
@@ -23,6 +45,14 @@ export interface BanterFacts {
   readonly place: string;
   readonly part: DayPart;
   readonly said: readonly SaidLine[];
+}
+
+export interface InviteFacts {
+  readonly inviter: Persona & { readonly mood: string };
+  readonly invited: Persona;
+  /** The spot's label, such as "game corner". */
+  readonly place: string;
+  readonly part: DayPart;
 }
 
 export interface ReflectionFacts {
@@ -92,11 +122,22 @@ export function banterPrompt(facts: BanterFacts): Prompt {
       `${VOICE} Write 2 to 4 lines of chat, at most ${String(BANTER_CHARS)} characters each, taking turns. ` +
       "Each line answers the one before it, like a real conversation.",
     user:
-      `Speakers: ${speakers}. They are at the ${facts.place} in the ${facts.part}.` +
+      `Speakers: ${speakers}. They are at the ${facts.place} ${PART_WORDS[facts.part]}.` +
       (said === ""
         ? "\nWrite their small talk."
         : `\nAlready said:\n${said}\nWrite the replies that follow, starting with an answer to the last line.`) +
       " Use only the speakers' names as speaker.",
+  };
+}
+
+/** One line in which a free agent invites a teammate to join them at a spot (the inviter pays for it). */
+export function invitePrompt(facts: InviteFacts): Prompt {
+  return {
+    system: `${VOICE} Write one line of at most ${String(BANTER_CHARS)} characters, said by the inviter.`,
+    user:
+      `${who(facts.inviter)}, feeling ${facts.inviter.mood}, invites ${who(facts.invited)} to join them at the ` +
+      `${facts.place} ${PART_WORDS[facts.part]}. Write ${facts.inviter.name}'s invite. ` +
+      `Use ${facts.inviter.name} as speaker.`,
   };
 }
 

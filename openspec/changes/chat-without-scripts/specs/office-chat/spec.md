@@ -51,6 +51,14 @@ whether or not the line comes back, and SHALL NOT go if work starts first.
 - **WHEN** Leo is invited and starts working before he leaves his desk
 - **THEN** Leo stays at his desk
 
+### Requirement: Conversations read together in the log
+The Chat section SHALL show the lines of one conversation together, under a small heading with the place, in
+the order they were said, even while another spot is talking.
+
+#### Scenario: Two spots at once
+- **WHEN** a conversation runs at the café while another runs at the games corner
+- **THEN** each conversation's lines show together under "at the café" and "at the games corner"
+
 ## REMOVED Requirements
 
 ### Requirement: Free agents chat

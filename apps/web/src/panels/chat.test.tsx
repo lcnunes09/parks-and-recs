@@ -58,6 +58,18 @@ describe("ChatSection", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 
+  it("A log of office life: a life line shows under Social as a quiet log line, never as speech", () => {
+    const went: ChatLine = { at: AT, from: "qa", text: "Priya went to the café", kind: "life" };
+    render(<ChatSection rows={rows} chat={[...chat, went]} open onToggle={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Social" }));
+    const line = screen.getByText("Priya went to the café");
+    expect(line.className).toBe("life");
+    expect(line.closest("li")?.textContent).not.toContain("fun tokens");
+    fireEvent.click(screen.getByRole("button", { name: "Work" }));
+    expect(screen.queryByText("Priya went to the café")).toBeNull();
+  });
+
   it("Two spots at once: shows each conversation's lines together under its place", () => {
     const talk = (at: number, from: string, text: string, conversation: string, place: string): ChatLine => ({
       at,

@@ -90,11 +90,13 @@ run `npm run office:restart`.
 
 ### The fun budget: model-written chat (off by default)
 
-Office life costs nothing: who goes for coffee, who naps and what they say at the café all come from code and
-a set of written lines. If you want a little more, you can give the office its own small budget for a Claude
-model (Haiku, the smallest and cheapest). With it, café chats get fresh lines, each agent writes one short
-thought in the evening, and Monday's Agent of the Week says thank you. Lines written this way are marked
-**fun tokens** in the chat.
+Office life costs nothing: who goes for coffee, who plays ping-pong and who clocks out all come from code, and
+the chat logs them as quiet lines such as "Iris went to the café". The office holds no written lines, so
+without a budget the agents say nothing. If you want them to talk, give the office its own small budget for a
+Claude model (Haiku, the smallest and cheapest). With it, agents who meet at a spot chat, an agent can invite
+a teammate over ("Leo, ping-pong?", paid by the one inviting), each agent writes one short thought in the
+evening, and Monday's Agent of the Week says thank you. Every line an agent says is written this way, knows the
+time of day on your computer, and is marked **fun tokens** in the chat.
 
 This uses a separate API key, not your Claude subscription, so it gets its own bill and its own limit:
 
@@ -119,7 +121,7 @@ The office keeps its own count as well, so it stops long before the Console limi
 - **Agent of the Week:** whoever finished the most work last week gets a ★ and a one-time 2k bonus, which it
   can spend on more café chat once its own wallet runs out.
 
-When a wallet or the pool runs out, the office simply goes back to the written lines until the next day (days
+When a wallet or the pool runs out, those agents simply stay quiet until the next day (days
 follow your computer's clock). The new **Tokens** tab shows each wallet, the pool and the star, and each
 agent's card shows its wallet and "Today's thought".
 

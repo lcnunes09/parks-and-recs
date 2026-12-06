@@ -2,7 +2,10 @@ import { gateWords } from "../harness.ts";
 import { STATUS, type AgentView } from "../status.ts";
 import { toolWords } from "../tool-words.ts";
 
-/** One line in the office chat. Work lines come from real work; social lines from free time. */
+/**
+ * One line in the office chat. Work lines come from real work; life lines are what really happened in free time
+ * (who went where), at 0 tokens; social lines are words the model wrote from the fun budget.
+ */
 export interface ChatLine {
   /** When it was said, in milliseconds. */
   readonly at: number;
@@ -10,7 +13,7 @@ export interface ChatLine {
   readonly from: string;
   readonly to?: string;
   readonly text: string;
-  readonly kind: "work" | "social";
+  readonly kind: "work" | "life" | "social";
   readonly project?: string;
   /** Work done in Claude's cloud: the line's small print says "in the cloud". */
   readonly cloud?: true;
@@ -105,12 +108,15 @@ export function workLine(
 /** How long the same agent keeps quiet about the same thing: an echo within this is left out of the log. */
 export const ECHO_MS = 10 * 60_000;
 
-/** True when `line` is a work line the same agent already said, word for word, within the last 10 minutes. */
+/**
+ * True when `line` is a work or life line the same agent already had, word for word, within the last 10 minutes.
+ * Model-written lines are never left out: each one was paid for.
+ */
 export function echoes(log: readonly ChatLine[], line: ChatLine): boolean {
-  if (line.kind !== "work") return false;
+  if (line.kind === "social") return false;
   return log.some(
     (said) =>
-      said.kind === "work" &&
+      said.kind === line.kind &&
       said.from === line.from &&
       said.text === line.text &&
       line.at - said.at < ECHO_MS,

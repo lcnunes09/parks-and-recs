@@ -1,4 +1,4 @@
-import type { DayPart, SaidLine, SeatedMember } from "@parks-and-recs/core";
+import type { SaidLine, SeatedMember } from "@parks-and-recs/core";
 import type { BanterRequest } from "../budget/fun-desk.ts";
 import { OFF, type BudgetReport } from "../budget/report.ts";
 import type { EventBus } from "../bus/event-bus.ts";
@@ -75,15 +75,9 @@ function parseJson(text: string): Record<string, unknown> | undefined {
   }
 }
 
-const PARTS: readonly DayPart[] = ["morning", "lunch", "afternoon", "evening"];
 const REQUEST_ID = /^[A-Za-z0-9-]{1,64}$/;
 const SPOT = /^[\p{L} ]{1,24}$/u;
 const MOOD = /^[a-z]{1,16}$/;
-/**
- * An opening line: plain words and everyday punctuation only, so no command, path or markup reaches a prompt.
- * At most 80 characters, like a model-written line (BANTER_CHARS).
- */
-const OPENER = /^[\p{L}\p{N} .,!?'’;:()-]{1,80}$/u;
 const isWords = (value: unknown, min: number, max: number): value is string[] =>
   Array.isArray(value) &&
   value.length >= min &&
@@ -91,31 +85,22 @@ const isWords = (value: unknown, min: number, max: number): value is string[] =>
   value.every((item) => typeof item === "string" && item.length <= 128);
 
 /**
- * A window asking for model-written lines for a conversation it is starting. Only plain words reach the prompt:
- * the spot's label, mood words and the time of day; speakers are checked against the roster by the caller.
+ * A window asking for model-written lines for a conversation or an invite it is starting. Only plain words reach
+ * the prompt: the spot's label and mood words; speakers are checked against the roster by the caller. The page
+ * sends no line and no time of day: the model writes every line, and the office reads its own clock.
  */
 export function parseBanter(
   text: string,
 ): { readonly id: string; readonly request: BanterRequest } | undefined {
   const message = parseJson(text);
   if (message === undefined) return undefined;
-  const { type, id, spot, speakers, moods, part, opener } = message;
+  const { type, id, spot, speakers, moods, invite } = message;
   if (type !== "banter" || typeof id !== "string" || !REQUEST_ID.test(id)) return undefined;
   if (typeof spot !== "string" || !SPOT.test(spot)) return undefined;
   if (!isWords(speakers, 2, 4) || !isWords(moods, speakers.length, speakers.length)) return undefined;
   if (!moods.every((mood) => MOOD.test(mood))) return undefined;
-  if (!PARTS.includes(part as DayPart)) return undefined;
-  if (opener !== undefined && (typeof opener !== "string" || !OPENER.test(opener))) return undefined;
-  return {
-    id,
-    request: {
-      speakers,
-      moods,
-      place: spot,
-      part: part as DayPart,
-      ...(opener === undefined ? {} : { opener }),
-    },
-  };
+  if (invite !== undefined && (invite !== true || speakers.length !== 2)) return undefined;
+  return { id, request: { speakers, moods, place: spot, ...(invite === true ? { invite } : {}) } };
 }
 
 const asText = (data: unknown): string => (Buffer.isBuffer(data) ? data.toString("utf8") : "");

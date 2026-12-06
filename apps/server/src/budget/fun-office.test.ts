@@ -49,7 +49,6 @@ describe("startFunOffice", () => {
       speakers: ["builder", "reviewer"],
       moods: ["happy", "happy"],
       place: "café",
-      part: "evening",
     });
 
     expect(said?.map((l) => l.speaker)).toEqual(["builder", "reviewer"]);

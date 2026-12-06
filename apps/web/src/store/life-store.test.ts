@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { seededRandom } from "../office-model/index.ts";
 import { createOfficeStore } from "./office-store.ts";
-import { createLifeStore, startLifeClock, talkFactsOf, tickLife } from "./life-store.ts";
+import { createLifeStore, startLifeClock, tickLife, type BanterAsk } from "./life-store.ts";
+import { speaking } from "../office-model/index.ts";
 
 const team = [
   { agentId: "builder", title: "Builder", kind: "claude-code-subagent", desk: [], seat: 4 },
@@ -152,41 +153,12 @@ describe("startLifeClock", () => {
   });
 });
 
-describe("social chat from office life", () => {
-  it("sends what free agents say at a spot to the chat log, as social lines", () => {
-    const office = officeWith({ builder: "idle", reviewer: "idle" });
-    const life = createLifeStore({ random: seededRandom(1), now: () => Date.UTC(2026, 11, 5, 22) });
-    const cafe = (id: string, seat: number) => ({
-      id,
-      needs: { energy: 1, coffee: 1, hunger: 1, fun: 1, company: 1 },
-      at: { x: 0, z: 0 },
-      plan: { kind: "spot" as const, spot: "cafe" as const, seat, left: 900, playing: false },
-    });
-    life.setState({
-      world: {
-        wings: 0,
-        agents: new Map([
-          ["builder", cafe("builder", 0)],
-          ["reviewer", cafe("reviewer", 1)],
-        ]),
-      },
-    });
-
-    for (let i = 0; i < 90; i++) tickLife(office.getState(), life, 1);
-
-    const chat = office.getState().chat;
-    expect(chat.length).toBeGreaterThan(0);
-    expect(chat.every((line) => line.kind === "social" && ["builder", "reviewer"].includes(line.from))).toBe(
-      true,
-    );
-    // Each line knows its conversation and place, so the Chat section can show them together.
-    expect(chat.every((line) => line.conversation !== undefined && line.place?.startsWith("the "))).toBe(
-      true,
-    );
-  });
-
+describe("the chat from office life (chat-without-scripts)", () => {
   const atTheCafe = () => {
-    const life = createLifeStore({ random: seededRandom(1), now: () => Date.UTC(2026, 11, 5, 22) });
+    const life = createLifeStore({
+      random: seededRandom(1),
+      now: () => new Date(2026, 11, 5, 22, 34).getTime(),
+    });
     const cafe = (id: string, seat: number) => ({
       id,
       needs: { energy: 1, coffee: 1, hunger: 1, fun: 1, company: 1 },
@@ -205,16 +177,45 @@ describe("social chat from office life", () => {
     return life;
   };
 
-  it("A good answer: with the fun budget on, asks the office for lines and says them, marked fun tokens", async () => {
+  it("A log of office life: clocking out goes to the chat as a life line, at 0 tokens", () => {
+    const office = officeWith({ builder: "idle", reviewer: "idle" });
+    office.getState().setReducedMotion(true);
+    const life = createLifeStore({ random: seededRandom(1) });
+    tickLife(office.getState(), life, 1);
+    office.getState().apply({ type: "agent", agent: { agentId: "builder", state: "clocked_out" } });
+
+    tickLife(office.getState(), life, 1);
+
+    expect(office.getState().chat).toEqual([
+      expect.objectContaining({ from: "builder", text: "Builder clocked out", kind: "life" }),
+    ]);
+  });
+
+  it("No fun budget: two free agents at the café never meet to talk, nobody is asked, and nothing is said", () => {
+    const office = officeWith({ builder: "idle", reviewer: "idle" });
+    const life = atTheCafe();
+    let asked = 0;
+    for (let i = 0; i < 120; i++)
+      tickLife(office.getState(), life, 1, () => {
+        asked += 1;
+        return Promise.resolve(undefined);
+      });
+
+    expect(asked).toBe(0);
+    expect(office.getState().chat.filter((line) => line.kind === "social")).toEqual([]);
+    expect(life.getState().chats.running.size).toBe(0);
+  });
+
+  it("A good answer: asks the office for every line (no opener, no time of day) and says them, marked fun tokens", async () => {
     const office = officeWith({ builder: "idle", reviewer: "idle" });
     office.getState().apply({ type: "budget", budget: { on: true } });
     const life = atTheCafe();
-    const asks: unknown[] = [];
-    const askForLines = (ask: unknown) => {
+    const asks: BanterAsk[] = [];
+    const askForLines = (ask: BanterAsk) => {
       asks.push(ask);
       return Promise.resolve([
-        { speaker: "reviewer", text: "Best coffee in the park." },
-        { speaker: "builder", text: "You say that every morning." },
+        { speaker: "reviewer", text: "Late one tonight." },
+        { speaker: "builder", text: "The stars are out, at least." },
       ]);
     };
 
@@ -222,75 +223,97 @@ describe("social chat from office life", () => {
     await Promise.resolve();
     for (let i = 0; i < 12; i++) tickLife(office.getState(), life, 1, askForLines);
 
-    expect(asks.at(0)).toMatchObject({ spot: "café", moods: ["happy", "happy"] });
-    // A model-written reply: the office gets the opening line, which was already said, to answer it.
-    const opening = office.getState().chat.find((line) => line.kind === "social");
-    expect(asks.at(0)).toMatchObject({ opener: opening?.text });
-    const fun = office.getState().chat.filter((line) => line.fun === true);
-    expect(fun.map((line) => line.text)).toEqual(["Best coffee in the park.", "You say that every morning."]);
+    expect(asks).toHaveLength(1);
+    // Only the place, who and their moods: no opening line and no time of day (the office reads its own clock).
+    expect(Object.keys(asks[0] ?? {}).sort()).toEqual(["moods", "speakers", "spot"]);
+    expect(asks[0]).toMatchObject({ spot: "café", moods: ["happy", "happy"] });
+    const social = office.getState().chat.filter((line) => line.kind === "social");
+    expect(social.map((line) => line.text)).toEqual(["Late one tonight.", "The stars are out, at least."]);
+    expect(social.every((line) => line.fun === true && line.place === "the café")).toBe(true);
   });
 
-  it("No key: with the fun budget off, never asks and keeps the written lines", () => {
-    const office = officeWith({ builder: "idle", reviewer: "idle" });
-    const life = atTheCafe();
-    let asked = 0;
-    for (let i = 0; i < 90; i++)
-      tickLife(office.getState(), life, 1, () => {
-        asked += 1;
-        return Promise.resolve(undefined);
-      });
-    expect(asked).toBe(0);
-    expect(office.getState().chat.length).toBeGreaterThan(0);
-  });
-
-  it("The call fails: the written lines carry on", async () => {
+  it("The call fails: the meeting ends quietly, with no line and no bubble", async () => {
     const office = officeWith({ builder: "idle", reviewer: "idle" });
     office.getState().apply({ type: "budget", budget: { on: true } });
     const life = atTheCafe();
-    for (let i = 0; i < 90; i++) tickLife(office.getState(), life, 1, () => Promise.resolve(undefined));
+    let asked = 0;
+    const none = () => {
+      asked += 1;
+      return Promise.resolve(undefined);
+    };
+    for (let i = 0; i < 90 && asked === 0; i++) tickLife(office.getState(), life, 1, none);
     await Promise.resolve();
-    expect(office.getState().chat.some((line) => line.fun === true)).toBe(false);
-    expect(office.getState().chat.length).toBeGreaterThan(1);
-  });
-});
+    for (let i = 0; i < 15; i++) {
+      tickLife(office.getState(), life, 1, none);
+      expect(speaking(life.getState().chats).size).toBe(0);
+    }
 
-describe("talk facts", () => {
-  const NOON = new Date(2026, 11, 5, 12, 0).getTime();
-  const rows = [
-    { agentId: "leo", title: "Builder", member: { name: "Leo", title: "Builder" } },
-    { agentId: "priya", title: "Reviewer", member: { name: "Priya", title: "Reviewer" } },
-  ];
-  const work = (at: number, from: string, text: string, to?: string) => ({
-    at,
-    from,
-    text,
-    kind: "work" as const,
-    ...(to ? { to } : {}),
+    expect(asked).toBe(1);
+    expect(office.getState().chat.filter((line) => line.kind === "social")).toEqual([]);
+    expect(life.getState().chats.running.size).toBe(0);
   });
 
-  it("gives names and jobs as the Team list shows them", () => {
-    const facts = talkFactsOf(rows, [], NOON);
-    expect(facts.names?.get("priya")).toBe("Priya");
-    expect(facts.jobs?.get("leo")).toBe("Builder");
-  });
+  it("Ping-pong?: a teammate setting off to join one at a spot is an invite, its words from the model, paid by the inviter", async () => {
+    const office = officeWith({ builder: "idle", reviewer: "idle" });
+    office.getState().apply({ type: "budget", budget: { on: true } });
+    const life = createLifeStore({ random: seededRandom(1) });
+    tickLife(office.getState(), life, 1);
+    const reviewer = life.getState().world.agents.get("reviewer");
+    if (reviewer === undefined) throw new Error("no reviewer");
+    const host = {
+      ...reviewer,
+      plan: { kind: "spot" as const, spot: "cafe" as const, seat: 0, left: 9999, playing: false },
+    };
+    const builder = life.getState().world.agents.get("builder");
+    if (builder === undefined) throw new Error("no builder");
+    life.setState({
+      world: {
+        ...life.getState().world,
+        agents: new Map([
+          ["builder", builder],
+          ["reviewer", host],
+        ]),
+      },
+    });
+    // Leo sets off to the café on the next tick: life chose it, the model only says the words.
+    const before = life.getState().world;
+    life.setState({
+      world: {
+        ...before,
+        agents: new Map(before.agents).set("builder", {
+          ...builder,
+          plan: { kind: "desk", rest: 0 },
+          needs: { ...builder.needs, coffee: 0 },
+        }),
+      },
+    });
+    const asks: BanterAsk[] = [];
+    const askForLines = (ask: BanterAsk) => {
+      asks.push(ask);
+      return Promise.resolve(
+        ask.invite === true ? [{ speaker: "reviewer", text: "Coffee? I saved you a seat." }] : undefined,
+      );
+    };
 
-  it("knows today's hand-offs, but not yesterday's, from the chat's work lines", () => {
-    const yesterday = NOON - 24 * 3600_000;
-    const facts = talkFactsOf(
-      rows,
-      [
-        work(NOON - 60_000, "leo", "Over to you, Priya", "priya"),
-        work(yesterday, "priya", "Over to you, Leo", "leo"),
-      ],
-      NOON,
+    for (let i = 0; i < 60 && !asks.some((ask) => ask.invite === true); i++)
+      tickLife(office.getState(), life, 1, askForLines);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(asks.find((ask) => ask.invite === true)).toMatchObject({
+      spot: "café",
+      speakers: ["reviewer", "builder"],
+      invite: true,
+    });
+    expect(office.getState().chat).toContainEqual(
+      expect.objectContaining({
+        from: "reviewer",
+        to: "builder",
+        text: "Coffee? I saved you a seat.",
+        kind: "social",
+        fun: true,
+      }),
     );
-    expect([...(facts.handoffs ?? [])]).toEqual(["leo>priya"]);
-  });
-
-  it("calls a day with lots of work busy, and one with almost none quiet", () => {
-    const many = Array.from({ length: 30 }, (_, i) => work(NOON - i * 1000, "leo", "I have a reply for you"));
-    expect(talkFactsOf(rows, many, NOON).day).toBe("busy");
-    expect(talkFactsOf(rows, [], NOON).day).toBe("quiet");
-    expect(talkFactsOf(rows, many.slice(0, 10), NOON).day).toBeUndefined();
+    expect(speaking(life.getState().chats).get("reviewer")).toBe("Coffee? I saved you a seat.");
   });
 });
