@@ -2,6 +2,7 @@ import { createStore } from "zustand/vanilla";
 import {
   arriveNow,
   EMPTY_WORLD,
+  meet,
   minuteOfDay,
   moodOf,
   movesBetween,
@@ -96,6 +97,8 @@ export interface LifeActions {
     calm: boolean,
     canTalk?: boolean,
   ) => void;
+  /** Places everyone the office names who life has not seen yet (see `meet`). No time passes. */
+  readonly meet: (rows: readonly LifeRow[]) => void;
   /** Model-written lines for a meeting waiting for them (see `withLines`). */
   readonly withLines: (spot: SpotId, lines: readonly Said[]) => void;
   /** A model-written invite, shown over the inviter for a few seconds. */
@@ -125,6 +128,13 @@ export function createLifeStore({ random, now = Date.now }: LifeStoreDeps) {
     started: [],
     moves: [],
     at: now(),
+    meet: (rows) => {
+      set((state) => {
+        const world = meet(state.world, rows);
+        // Nobody new: keep the same state, so nothing that reads life draws again.
+        return world === state.world ? state : { world };
+      });
+    },
     withLines: (spot, lines) => {
       set((state) => ({ chats: withLines(state.chats, spot, lines) }));
     },
@@ -177,6 +187,16 @@ export function createLifeStore({ random, now = Date.now }: LifeStoreDeps) {
       set((state) => ({ ceo: walkCeoToPlace(state.ceo, place, wings), setOff: true }));
     },
   }));
+}
+
+/**
+ * Meets the office's team the moment the office sends it, so everyone is in the room (and on their card) straight
+ * away rather than after the first tick. The first tick can come late: drawing the 3D room the first time can keep
+ * a slow computer busy for seconds.
+ */
+export function meetTeam(office: OfficeState, life: LifeStore): void {
+  const rows = rowsOf(office);
+  life.getState().meet(rows.map((row) => toLifeRow(row, row.member.seat)));
 }
 
 /** One tick of life from the office's current status: the glue the clock calls once a second. */
