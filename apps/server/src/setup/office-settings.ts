@@ -1,0 +1,167 @@
+import { join } from "node:path";
+import { formatOfficeEnv, isDeviceName, parseOfficeToken } from "@parks-and-recs/core";
+import { MIN_KEY_LENGTH } from "../relay/relay-collector.ts";
+import { machineName } from "../relay/sharing.ts";
+import { isSkipped, settingOf, withSetting, withSkip } from "./office-env-file.ts";
+import type { SetupContext, SetupStep, StepResult } from "./setup-system.ts";
+
+const PRIVATE = 0o600;
+const PRIVATE_FOLDER = 0o700;
+const SKIP_HINT = "or press Enter to skip.";
+
+/** One optional setting the setup can ask for. Keys are asked at a hidden prompt. */
+interface Question {
+  readonly setting: string;
+  readonly label: string;
+  readonly prompt: string;
+  readonly hidden: boolean;
+  readonly valid: (value: string) => boolean;
+  readonly retry: string;
+  /** Turns what you typed into what is saved, such as dropping a trailing slash. */
+  readonly clean?: (value: string) => string;
+  /** Asked only when this is true for the file so far. */
+  readonly when?: (env: string) => boolean;
+}
+
+const looksLikeKey = (value: string): boolean => value.length >= MIN_KEY_LENGTH && /^\S+$/.test(value);
+const hasRelay = (env: string): boolean => settingOf(env, "OFFICE_RELAY_URL") !== undefined;
+const INCOMPLETE = `That key looks incomplete. Paste the whole key, ${SKIP_HINT}`;
+
+const QUESTIONS: readonly Question[] = [
+  {
+    setting: "OFFICE_RELAY_URL",
+    label: "Relay address",
+    prompt: "Relay address (https://…), or Enter to skip: ",
+    hidden: false,
+    valid: (value) => /^https:\/\/[^\s/]+[^\s]*$/.test(value),
+    retry: `The relay address starts with https://. Try again, ${SKIP_HINT}`,
+    clean: (value) => value.replace(/\/+$/, ""),
+  },
+  {
+    setting: "OFFICE_RELAY_READ_KEY",
+    label: "Read key",
+    prompt: "Read key (paste it; nothing will show), or Enter to skip: ",
+    hidden: true,
+    valid: looksLikeKey,
+    retry: INCOMPLETE,
+    when: hasRelay,
+  },
+  {
+    setting: "OFFICE_RELAY_COMPUTER_KEY",
+    label: "Computer key",
+    prompt: "Computer key, to share this computer's work (nothing will show), or Enter to skip: ",
+    hidden: true,
+    valid: looksLikeKey,
+    retry: INCOMPLETE,
+    when: hasRelay,
+  },
+  {
+    setting: "ANTHROPIC_API_KEY",
+    label: "Fun-budget key",
+    prompt: "Fun-budget key, only on ONE computer (nothing will show), or Enter to skip: ",
+    hidden: true,
+    valid: (value) => /^sk-ant-\S{20,}$/.test(value),
+    retry: `That doesn't look like a Claude API key (it starts with sk-ant-). Paste it again, ${SKIP_HINT}`,
+  },
+];
+
+/** The office's settings file, office.env: the office key, the relay and its keys, the fun key and the name. */
+export const officeSettingsStep: SetupStep = {
+  name: "Office settings",
+  async run(context) {
+    const { system } = context;
+    const path = join(system.officeHome, "office.env");
+    const results: StepResult[] = [];
+    let env = system.readFile(path) ?? "";
+
+    const save = (next: string): void => {
+      if (next === env) return;
+      env = next;
+      system.writeFile(path, env, PRIVATE);
+      context.settingsChanged = true;
+    };
+
+    if (parseOfficeToken(env) === undefined) {
+      if (env !== "")
+        throw new Error(`office.env has no valid OFFICE_TOKEN line. Fix or move "${path}" first.`);
+      save(formatOfficeEnv(system.randomKey()));
+      results.push({ name: "Office key", status: "done", note: "made on this computer" });
+    } else {
+      results.push({ name: "Office key", status: "already" });
+    }
+
+    for (const question of QUESTIONS) {
+      if (question.when !== undefined && !question.when(env)) continue;
+      const result = await ask(question, env, context);
+      if (result.value !== undefined) save(withSetting(env, question.setting, result.value));
+      if (result.skippedNow) save(withSkip(env, question.setting));
+      results.push(result.result);
+    }
+
+    results.push(await computerName(env, context, save));
+    results.push(...makePrivate(path, context));
+    return results;
+  },
+};
+
+async function ask(
+  question: Question,
+  env: string,
+  { system, askSkipped }: SetupContext,
+): Promise<{ result: StepResult; value?: string; skippedNow?: boolean }> {
+  const name = question.label;
+  if (settingOf(env, question.setting) !== undefined) return { result: { name, status: "already" } };
+  if (isSkipped(env, question.setting) && !askSkipped)
+    return {
+      result: { name, status: "skipped", note: "skipped earlier (run with --ask-skipped to add it)" },
+    };
+
+  for (;;) {
+    const typed = (
+      question.hidden ? await system.askHidden(question.prompt) : await system.ask(question.prompt)
+    ).trim();
+    if (typed === "") return { result: { name, status: "skipped" }, skippedNow: true };
+    if (question.valid(typed)) {
+      system.show(`${name}: saved`);
+      return { result: { name, status: "done" }, value: question.clean?.(typed) ?? typed };
+    }
+    system.show(question.retry);
+  }
+}
+
+async function computerName(
+  env: string,
+  { system }: SetupContext,
+  save: (next: string) => void,
+): Promise<StepResult> {
+  const name = "Computer name";
+  if (settingOf(env, "OFFICE_DEVICE") !== undefined) return { name, status: "already" };
+  const suggested = machineName(system.hostname);
+  for (;;) {
+    const typed = (await system.ask(`Computer name [${suggested}]: `)).trim();
+    const chosen = typed === "" ? suggested : typed;
+    if (isDeviceName(chosen)) {
+      save(withSetting(env, "OFFICE_DEVICE", chosen));
+      return { name, status: "done", note: chosen };
+    }
+    system.show(
+      "Names may have letters, numbers, spaces and dashes, up to 24 characters, such as Ahsoka or Desk PC.",
+    );
+  }
+}
+
+/** Only you may read the settings file (it holds keys) and its folder. */
+function makePrivate(path: string, { system }: SetupContext): StepResult[] {
+  let loosened = false;
+  for (const [target, mode] of [
+    [system.officeHome, PRIVATE_FOLDER],
+    [path, PRIVATE],
+  ] as const) {
+    const current = system.modeOf(target);
+    if (current !== undefined && (current & 0o077) !== 0) {
+      system.chmod(target, mode);
+      if (target === path) loosened = true;
+    }
+  }
+  return loosened ? [{ name: "Settings file", status: "done", note: "now readable only by you" }] : [];
+}
