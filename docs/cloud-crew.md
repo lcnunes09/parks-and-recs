@@ -6,6 +6,14 @@ The relay does two jobs. Set up the first, and add the second when you want it:
 - **One office on all your computers** ([Share between your computers](#share-between-your-computers)): every
   computer's office shows the same work.
 
+**Which part do you need?**
+
+| You are…                                                 | Follow                                                            |
+| -------------------------------------------------------- | ----------------------------------------------------------------- |
+| Setting up the relay for the first time (no keys yet)    | [First-time setup](#first-time-setup), steps 1–6                  |
+| Adding a computer, and you already have the relay's keys | [Add another computer](#add-another-computer), ~2 minutes         |
+| Adding a cloud environment, and the relay already exists | [Step 4](#4-let-cloud-sessions-post-to-the-relay) and step 5 only |
+
 When you start a Claude session in the cloud, for example a thread from the Claude app on your phone, it
 runs on Anthropic's computers and not on yours. Your office only listens on your own computer
 (`127.0.0.1`). So cloud sessions can't reach it directly.
@@ -26,6 +34,10 @@ You need:
 - about 15 minutes.
 
 > Never paste a key into a chat, an issue or a pull request. Keys go only where this guide says.
+
+## First-time setup
+
+Do this once. Later computers and environments reuse the same relay and keys.
 
 ## 1. Put the relay on Cloudflare
 
@@ -137,25 +149,22 @@ repository joins the Cloud crew by carrying the reporter's hooks in `.claude/set
 moment the office shows. Those hooks also run on your own computer, but there they do nothing (they carry
 the cloud-only tag), so your computer's own reporter stays the only one sending and nothing shows twice.
 
-The reporter needs the repository's packages installed. In the cloud environment's **Setup script**, add:
+In the cloud environment's **Setup script**, add these two lines:
 
 ```bash
 if [ -f package-lock.json ]; then npx -y npm@12.2.3 ci; fi
-```
-
-The check keeps the script from failing in your other repositories when the environment is shared by all of
-them (like **Default**): it installs only where there is a `package-lock.json`. Without this step every hook
-stops with `Cannot find package '@parks-and-recs/core'`.
-
-**Threads in a Claude project** open one folder above the repository, and Claude Code only reads a
-repository's hooks when a session opens inside it. So add a second line to the same **Setup script**, after the
-first one:
-
-```bash
 if [ -f packages/hooks/src/cloud-hooks.ts ]; then node packages/hooks/src/cloud-hooks.ts; fi
 ```
 
-It sets the reporter up in the folder above the repository too, keeping anything else that is there. A session
+- **The first line** installs the repository's packages, which the reporter needs. Without it every hook stops
+  with `Cannot find package '@parks-and-recs/core'`.
+- **The second line** is for **threads in a Claude project**. They open one folder above the repository, and
+  Claude Code only reads a repository's hooks when a session opens inside it.
+
+Each line checks for its file first, so the script doesn't fail in your other repositories when the
+environment is shared by all of them (like **Default**).
+
+The second line sets the reporter up in the folder above the repository too, keeping anything else that is there. A session
 that opens inside the repository still reports only once: the extra hooks notice the repository's own hooks and
 stay quiet. Like the first line, it does nothing in your other repositories.
 
@@ -179,6 +188,47 @@ then **Replied**. Click the group's heading, or the ☁ camera button, to go to 
 - Check that the relay host is in **Allowed domains** and that the Network secret is on the same host.
 - Check that the environment has both `OFFICE_RELAY_URL` and `NODE_USE_ENV_PROXY=1`, and a setup script.
 - Only threads from a Claude project are missing? Check the setup script has the `cloud-hooks.ts` line.
+
+## Add another computer
+
+For a computer that should show the Cloud crew when the relay already exists. You need two things from your
+first setup: the relay's address and the **read key** (from your password manager, or from `office.env` on a
+computer that already has it). Nothing changes on Cloudflare or in the cloud environment.
+
+Run these in a terminal on the new computer. The key is typed at a hidden prompt, so it never shows on screen
+and never lands in your shell history:
+
+```bash
+cd ~/dev/parks-and-recs && git pull && npx -y npm@12.2.3 ci   # the office must be installed and up to date
+F=~/.parks-and-recs/office.env
+
+# 1. The relay's address (change <your-name> to yours)
+echo 'OFFICE_RELAY_URL=https://parks-and-recs-relay.<your-name>.workers.dev' >> "$F"
+
+# 2. The read key, at a hidden prompt: paste it, then press Enter
+printf 'Read key: '; read -rs KEY; echo; echo "OFFICE_RELAY_READ_KEY=$KEY" >> "$F"; unset KEY
+
+# 3. Only you can read the file, then restart the office so it reads the new lines
+chmod 600 "$F" && npm run office:restart
+```
+
+**Check it**, without showing any key: this lists the setting names only. You should see both lines once.
+
+```bash
+grep -o '^OFFICE_RELAY_[A-Z_]*' ~/.parks-and-recs/office.env
+```
+
+If a name shows twice, open `office.env` in an editor and delete the older line. Then start a cloud thread:
+it should appear on this computer's patio too.
+
+**Also want this computer's own work on your other offices?** Add the computer key the same way, then restart
+(see [Share between your computers](#share-between-your-computers) for what it does):
+
+```bash
+F=~/.parks-and-recs/office.env
+printf 'Computer key: '; read -rs KEY; echo; echo "OFFICE_RELAY_COMPUTER_KEY=$KEY" >> "$F"; unset KEY
+npm run office:restart
+```
 
 ## Share between your computers
 
