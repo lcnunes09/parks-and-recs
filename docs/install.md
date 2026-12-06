@@ -5,9 +5,47 @@ The office runs only on your computer. "Deploying" a new version means installin
 > **On Windows?** Follow [Running the office on Windows (with WSL)](windows-wsl.md) instead of the
 > first-time setup below. Everything after that works the same.
 
-## First-time setup
+## Set up a computer with one command
 
-Run these from your copy of this repository, once:
+This is the quickest way, on a new computer or one that is half set up. It works in Ubuntu on Windows (bash or
+zsh) and on a Mac. On Windows, do steps 1 and 2 of [the WSL guide](windows-wsl.md) first.
+
+```bash
+gh auth login   # once per computer; on a Mac without gh: brew install gh
+bash <(gh api -H 'Accept: application/vnd.github.raw' repos/lcnunes09/parks-and-recs/contents/scripts/setup.sh)
+```
+
+Already have the project on this computer? `bash scripts/setup.sh` inside it does the same.
+
+It gets the project into `~/dev/parks-and-recs` (or brings your copy up to date), installs Node 22 if needed (it
+asks first when that needs your password), installs the project's libraries with npm 12, installs the office,
+adds the background service, adds `parks-update` and `parks-open` to your shell (`~/.zshrc` or `~/.bashrc`),
+and connects Claude Code.
+
+**Safe to run again.** Every step checks first and does only what is missing. On a finished computer it changes
+nothing and asks nothing.
+
+**You only paste keys.** It asks only for settings this computer doesn't have yet, at a hidden prompt: nothing
+shows while you paste, and nothing lands in your shell history or a log. Press Enter to skip an optional one:
+
+| It asks for                          | When                                  | Optional |
+| ------------------------------------ | ------------------------------------- | -------- |
+| Relay address                        | for cloud work and your other offices | yes      |
+| Read key, then computer key          | only after a relay address            | yes      |
+| Fun-budget key (`ANTHROPIC_API_KEY`) | on ONE computer only                  | yes      |
+| Computer name, such as Ahsoka        | it suggests this computer's own name  | Enter    |
+
+A key you skipped isn't asked again on that computer. To be asked again, run it with `--ask-skipped` (inside the
+project: `bash scripts/setup.sh --ask-skipped`). The office key is made on the computer, never pasted, and
+`office.env` ends up readable only by you.
+
+It ends with your office's address and a short report: what it did, what was already set, what you skipped, and
+anything only you can do (for example, the Windows login task in step 5 of the WSL guide).
+
+## First-time setup (by hand)
+
+The one command above does all of this. To do it step by step instead, run these from your copy of this
+repository, once:
 
 ```bash
 gh auth login                      # once, so the updater can read releases
@@ -250,7 +288,8 @@ git rm -r --cached -q . && git reset --hard -q
 
 ### One command for every update
 
-Paste this once (in Ubuntu on Windows, or in your terminal on a Mac). It adds a short command, `parks-update`:
+[The setup command](#set-up-a-computer-with-one-command) adds `parks-update` and `parks-open` for you. To add
+them by hand instead, paste this once (in Ubuntu on Windows, or in your terminal on a Mac). It adds a short command, `parks-update`:
 
 ```bash
 echo 'parks-update() { cd ~/dev/parks-and-recs && git pull && npm ci && npm run office:update; }' >> ~/.bashrc && source ~/.bashrc
@@ -283,9 +322,12 @@ after the time it gives.
 ## A second computer
 
 Each computer runs its own office on `127.0.0.1`. To make every office show the same work (the same Needs you,
-For you, Board and Control tower), they share through your relay:
+For you, Board and Control tower), they share through your relay.
 
-1. Do the [first-time setup](#first-time-setup) on the new computer.
+**Quickest:** run [the one command](#set-up-a-computer-with-one-command) on the new computer and paste the relay
+address, read key and computer key when it asks. That's all. By hand instead:
+
+1. Do the [first-time setup](#first-time-setup-by-hand) on the new computer.
 2. Follow [Share between your computers](cloud-crew.md#share-between-your-computers) on **each** computer. It
    adds three lines to `office.env`.
 3. Restart each office with `npm run office:restart`. The log says `Sharing with your other computers as "Ahsoka"`,
