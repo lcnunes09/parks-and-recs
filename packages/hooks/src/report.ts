@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { projectNameFor } from "./project-name.ts";
 import { runReporter } from "./reporter.ts";
 import { sendNote, sendToRelay } from "./send.ts";
@@ -43,8 +44,14 @@ await runReporter({
   cloudOnly: process.argv[3] === CLOUD_TAG || process.argv[3] === OUTSIDE_TAG,
   // The hooks set up above the repository stay quiet when the session's own folder already reports.
   outside: process.argv[3] === OUTSIDE_TAG,
-  readProjectSettings: () =>
+  repoFolder: fileURLToPath(new URL("../../../", import.meta.url)).replace(/\/$/, ""),
+  // Only the folder the session opened in, never the current one: a thread that moves into the repository later
+  // has not loaded the repository's hooks.
+  readProjectSettings: () => {
+    const opened = process.env.CLAUDE_PROJECT_DIR;
+    if (opened === undefined) throw new Error("opening folder unknown");
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- the session's own project settings
-    readFileSync(join(process.env.CLAUDE_PROJECT_DIR ?? process.cwd(), ".claude", "settings.json"), "utf8"),
+    return readFileSync(join(opened, ".claude", "settings.json"), "utf8");
+  },
 });
 process.exitCode = 0;
