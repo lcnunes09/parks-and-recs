@@ -11,7 +11,7 @@ else sees it. `parseAgentEvent(raw)` is the only door for untrusted input.
 | `project`    | yes      | same rule                                                                  |
 | `type`       | yes      | one of `EVENT_TYPES` in `event-types.ts`                                   |
 | `occurredAt` | yes      | ISO date and time **with** a time zone (`Z` or `-07:00`)                   |
-| `source`     | yes      | `claude_code_hook` or `scheduled_task`                                     |
+| `source`     | yes      | `claude_code_hook`, `codex_hook` or `scheduled_task`                       |
 | `tool`       | no       | same rule as ids, e.g. `Bash`                                              |
 | `label`      | no       | one line of plain text, at most 80 chars, never secret-looking             |
 
