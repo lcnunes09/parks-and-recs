@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { placeForSeat } from "../places.ts";
-import { seededRandom } from "../random.ts";
+import { placeForSeat } from "../view/places.ts";
+import { seededRandom } from "../view/random.ts";
 import { DOOR, type Point } from "./paths.ts";
 import { PET_SPOTS, startPets, stepPets, type PetLife } from "./pets.ts";
 

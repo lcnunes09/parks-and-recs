@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { ChatLine } from "../office-model/chat/work-line.ts";
+import type { ChatLine } from "@parks-and-recs/core";
 import { named } from "../test-support/rows.ts";
 import { ChatSection } from "./ChatSection.tsx";
 

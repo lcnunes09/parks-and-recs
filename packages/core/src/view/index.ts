@@ -1,0 +1,39 @@
+// Words and places the office shows, shared by the office server and the page.
+export {
+  atGate,
+  COMMON_TOOLS,
+  handOffs,
+  gateWords,
+  howItRuns,
+  LIGHTS,
+  lightFor,
+  modeWords,
+  permissionChips,
+  runBadge,
+  signOffWords,
+  toolKind,
+  towerRow,
+  type BadgeKind,
+  type ChipLevel,
+  type HandOff,
+  type HarnessRow,
+  type Light,
+  type PermissionChip,
+  type RunBadge,
+  type ToolKind,
+  type TowerRow,
+} from "./harness-words.ts";
+export {
+  DESKS_PER_WING,
+  FIRST_WING_SEAT,
+  placeForSeat,
+  ROOM,
+  WING_WIDTH,
+  wingsFor,
+  type AreaId,
+  type Place,
+} from "./places.ts";
+export { seededRandom } from "./random.ts";
+export { agoWords, sinceWords } from "./since.ts";
+export { byUrgency, STATUS, summaryLine, type AgentView, type StatusGroup } from "./status.ts";
+export { toolWords } from "./tool-words.ts";

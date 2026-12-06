@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeForSeat } from "../places.ts";
+import { placeForSeat } from "../view/places.ts";
 import { DOOR, pathBetween, pathLength, pointAlong, wallsFor, type Point } from "./paths.ts";
 import { SPOTS } from "./spots.ts";
 

@@ -12,7 +12,7 @@ import {
   walletOf,
   type Budget,
 } from "../office-model/index.ts";
-import { echoes, workLine, type ChatLine } from "../office-model/chat/work-line.ts";
+import { echoes, workLine, type ChatLine } from "@parks-and-recs/core";
 
 /** The chat keeps the newest lines of this window only; it is never saved. */
 export const CHAT_LIMIT = 100;

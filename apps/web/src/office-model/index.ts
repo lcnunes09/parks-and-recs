@@ -2,6 +2,10 @@
 export { inTheCloud, placeOf, placesWords } from "./cloud-crew.ts";
 export { doingNow } from "./doing-now.ts";
 export { cardRoleOf, nameOf, nameOrId, roleOf, type Named } from "./names.ts";
+export { forYou, seenKey } from "./for-you.ts";
+export { modelWords, runsInWords } from "./session-words.ts";
+export * from "./life/index.ts";
+// Life rules, places and words live in core now; the page still finds them here.
 export {
   atGate,
   COMMON_TOOLS,
@@ -25,10 +29,94 @@ export {
   type RunBadge,
   type ToolKind,
   type TowerRow,
-} from "./harness.ts";
-export { forYou, seenKey } from "./for-you.ts";
-export { modelWords, runsInWords } from "./session-words.ts";
-export * from "./life/index.ts";
+  DESKS_PER_WING,
+  FIRST_WING_SEAT,
+  placeForSeat,
+  ROOM,
+  WING_WIDTH,
+  wingsFor,
+  type AreaId,
+  type Place,
+  seededRandom,
+  agoWords,
+  sinceWords,
+  byUrgency,
+  STATUS,
+  summaryLine,
+  type AgentView,
+  type StatusGroup,
+  CEO_HOME,
+  CEO_VISITS,
+  ceoWhere,
+  ceoWords,
+  START_CEO,
+  stepCeo,
+  walkCeoTo,
+  walkCeoToPlace,
+  LINE_SECONDS,
+  LINES_WAIT_SECONDS,
+  NO_CHATS,
+  speaking,
+  talk,
+  withInvite,
+  withLines,
+  type Chats,
+  type Said,
+  type SaidAt,
+  type Started,
+  movesBetween,
+  moveWords,
+  spotWords,
+  type Move,
+  chooseSpot,
+  lunchRush,
+  minuteOfDay,
+  FULL,
+  level,
+  NEED_IDS,
+  needWord,
+  type NeedId,
+  type Needs,
+  DOOR,
+  pathBetween,
+  pointAlong,
+  WALK_SPEED,
+  type Point,
+  PET_SPOTS,
+  startPets,
+  stepPets,
+  type PetLife,
+  LUNCH_TABLE,
+  placeWords,
+  SPOTS,
+  spotById,
+  type PlaceId,
+  type SpotId,
+  arriveNow,
+  EMPTY_WORLD,
+  FOODS,
+  meet,
+  step,
+  toLifeRow,
+  where,
+  type AgentLife,
+  type Food,
+  type LifeRow,
+  type Plan,
+  type World,
+  isClick,
+  lifeClock,
+  lifeSeed,
+  PLANTERS,
+  PLANTS,
+  wingPlants,
+  MOODS,
+  moodOf,
+  moodWord,
+  type Mood,
+  type CeoLife,
+  type CeoPlace,
+} from "@parks-and-recs/core";
 export {
   CEO_LOOK,
   checkedLook,
@@ -41,16 +129,6 @@ export {
 export { FACES, faceFor, faceParts, type Face, type FacePaint, type FacePart } from "./faces.ts";
 export { PORTRAIT_SIZE, portraitShapes, type Shape } from "./portrait.ts";
 export {
-  DESKS_PER_WING,
-  FIRST_WING_SEAT,
-  placeForSeat,
-  ROOM,
-  WING_WIDTH,
-  wingsFor,
-  type AreaId,
-  type Place,
-} from "./places.ts";
-export {
   needsYou,
   PROJECT_COLOURS,
   projectColour,
@@ -59,8 +137,5 @@ export {
   type ProjectView,
 } from "./projects.ts";
 export { HIP_HEIGHT, LIFE_POSES, motionAt, POSES, SEATED, type Pose } from "./poses.ts";
-export { seededRandom } from "./random.ts";
-export { agoWords, sinceWords } from "./since.ts";
-export { byUrgency, STATUS, summaryLine, type AgentView, type StatusGroup } from "./status.ts";
 export { denyQuestion, isQuestion, type Behavior, type Question } from "./questions.ts";
 export * from "./budget.ts";

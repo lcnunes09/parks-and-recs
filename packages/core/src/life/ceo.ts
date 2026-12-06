@@ -1,4 +1,4 @@
-import { ROOM, WING_WIDTH } from "../places.ts";
+import { ROOM, WING_WIDTH } from "../view/places.ts";
 import { pathBetween, pathLength, WALK_SPEED, type Point } from "./paths.ts";
 import { stride } from "./space.ts";
 import { placeWords, type PlaceId, type SpotId } from "./spots.ts";

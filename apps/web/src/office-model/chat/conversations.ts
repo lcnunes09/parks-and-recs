@@ -1,4 +1,4 @@
-import type { ChatLine } from "./work-line.ts";
+import type { ChatLine } from "@parks-and-recs/core";
 
 /** One row of the chat log: a single line, or a whole conversation under its place. */
 export type ChatItem =

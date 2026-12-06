@@ -1,5 +1,5 @@
-import { STATUS, type AgentView, type StatusGroup } from "../status.ts";
-import { placeForSeat } from "../places.ts";
+import { STATUS, type AgentView, type StatusGroup } from "../view/status.ts";
+import { placeForSeat } from "../view/places.ts";
 import { chooseSpot } from "./choose.ts";
 import { lunchRush } from "./day.ts";
 import { decay, fill, FULL, type Needs } from "./needs.ts";

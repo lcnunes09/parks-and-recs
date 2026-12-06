@@ -1,6 +1,6 @@
-import { gateWords } from "../harness.ts";
-import { STATUS, type AgentView } from "../status.ts";
-import { toolWords } from "../tool-words.ts";
+import { gateWords } from "../view/harness-words.ts";
+import { STATUS, type AgentView } from "../view/status.ts";
+import { toolWords } from "../view/tool-words.ts";
 
 /**
  * One line in the office chat. Work lines come from real work; life lines are what really happened in free time

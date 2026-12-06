@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AgentView } from "../status.ts";
+import type { AgentView } from "../view/status.ts";
 import { ECHO_MS, echoes, workLine, type ChatLine } from "./work-line.ts";
 
 const NAMES = new Map([

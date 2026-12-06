@@ -4,3 +4,6 @@ export * from "./state/index.ts";
 export * from "./team/index.ts";
 export * from "./questions/question.ts";
 export * from "./models/index.ts";
+export * from "./life/index.ts";
+export * from "./chat/index.ts";
+export * from "./view/index.ts";

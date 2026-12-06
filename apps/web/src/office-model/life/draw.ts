@@ -1,9 +1,9 @@
 import type { WorkState } from "@parks-and-recs/core";
 import { LIFE_POSES, POSES, type Pose } from "../poses.ts";
-import type { CeoLife } from "./ceo.ts";
-import type { Point } from "./paths.ts";
-import { spotById } from "./spots.ts";
-import type { AgentLife, Food } from "./step.ts";
+import type { CeoLife } from "@parks-and-recs/core";
+import type { Point } from "@parks-and-recs/core";
+import { spotById } from "@parks-and-recs/core";
+import type { AgentLife, Food } from "@parks-and-recs/core";
 
 /**
  * How to draw someone right now: which pose, and which way to face. `facing` undefined means "the way you are

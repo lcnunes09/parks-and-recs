@@ -1,5 +1,5 @@
-import { placeForSeat, type Place } from "./places.ts";
-import { STATUS, type AgentView } from "./status.ts";
+import { placeForSeat, type Place } from "@parks-and-recs/core";
+import { STATUS, type AgentView } from "@parks-and-recs/core";
 
 /**
  * Cloud work at the team's desks (cloud-work-at-desks): a cloud thread drives the roster team, so everyone sits at

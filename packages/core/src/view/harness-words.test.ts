@@ -13,7 +13,7 @@ import {
   towerRow,
   atGate,
   handOffs,
-} from "./harness.ts";
+} from "./harness-words.ts";
 import { STATUS } from "./status.ts";
 
 const NOW = Date.UTC(2026, 11, 5, 17, 0);

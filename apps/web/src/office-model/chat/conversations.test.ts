@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { groupChat } from "./conversations.ts";
-import type { ChatLine } from "./work-line.ts";
+import type { ChatLine } from "@parks-and-recs/core";
 
 const social = (at: number, from: string, text: string, conversation: string, place: string): ChatLine => ({
   at,

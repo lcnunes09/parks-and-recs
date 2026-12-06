@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { needsYou, PROJECT_COLOURS, projectColour, projectsView } from "./projects.ts";
-import type { AgentView } from "./status.ts";
+import type { AgentView } from "@parks-and-recs/core";
 
 describe("projectsView", () => {
   it("lists who is working in each project, and how many asks wait there", () => {
