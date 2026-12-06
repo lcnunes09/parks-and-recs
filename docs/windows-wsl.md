@@ -51,7 +51,6 @@ lists it under "Needs you". The steps below are the same thing by hand.
 ```bash
 curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 sudo apt-get install -y nodejs gh git
-sudo npm install --global npm@12   # the project uses npm 12; Node 22 comes with an older one
 gh auth login
 ```
 
@@ -60,7 +59,7 @@ gh auth login
 ```bash
 git clone https://github.com/lcnunes09/parks-and-recs.git ~/parks-and-recs
 cd ~/parks-and-recs
-npm ci
+npx -y npm@12.2.3 ci             # the project uses npm 12; this borrows it, no sudo needed
 npm run office:update            # installs the latest release into ~/.parks-and-recs
 npm run office:install-service   # shows the service it will add and asks first
 curl http://127.0.0.1:4317/health   # {"status":"ok"}

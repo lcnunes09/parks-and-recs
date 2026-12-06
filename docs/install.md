@@ -294,7 +294,7 @@ git rm -r --cached -q . && git reset --hard -q
 them by hand instead, paste this once (in Ubuntu on Windows, or in your terminal on a Mac). It adds a short command, `parks-update`:
 
 ```bash
-echo 'parks-update() { cd ~/dev/parks-and-recs && git pull && npm ci && npm run office:update; }' >> ~/.bashrc && source ~/.bashrc
+echo 'parks-update() { cd ~/dev/parks-and-recs && git pull && npx -y npm@12.2.3 ci && npm run office:update; }' >> ~/.bashrc && source ~/.bashrc
 ```
 
 Change `~/dev/parks-and-recs` if your copy lives somewhere else, and use `~/.zshrc` instead of `~/.bashrc` on
@@ -319,8 +319,13 @@ in a chat, an issue or a pull request. That is also why update, restart and roll
 address.
 
 Use `npm ci` rather than `npm install`: it installs exactly what the project lists and never changes
-the file. The project needs npm 12; an older npm stops with "Unsupported engine" (update it with
-`npm install --global npm@12`).
+the file. The project needs npm 12; an older npm stops with "Unsupported engine". You don't need to update
+your npm (which can need `sudo`): `npx -y npm@12.2.3 ci` borrows the right npm for that one run, and
+`parks-update` and the setup command already do that.
+
+If your git settings send the hooks of all your projects to one personal folder (`core.hooksPath`), the
+install says "this project keeps its own" hooks in its own `.git/hooks`. That is expected: your git settings
+and your other projects are not changed, and inside this project its own checks run instead.
 
 What happens, step by step:
 
