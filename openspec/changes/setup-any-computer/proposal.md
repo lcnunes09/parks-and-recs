@@ -21,7 +21,7 @@ to a computer later, you can't tell what is already done (2026-12-06).
 - **Optional keys can be skipped.** The read key, the computer key and the fun-budget key are optional: press
   Enter to skip one. It won't ask again on that computer unless you ask it to, so the fun-budget key stays on
   the one computer you chose.
-- **It names the computer.** It suggests the computer's own name for the office (such as "Ahsoka"), and you can
+- **It names the computer.** It suggests the computer's own name for the office (such as "Home-PC"), and you can
   type another.
 - **It ends with a short report.** Your office's address, then what it did, what was already set and what it
   skipped, plus anything only you can do (for example, a Windows setting it can't change from Ubuntu).

@@ -23,7 +23,7 @@ function placeName(place: NonNullable<AgentView["places"]>[number]): string {
   return place.device ?? "This computer";
 }
 
-/** ["Ahsoka: Working", "Claude's cloud: Thinking"]: each busy session on the card, one line each. */
+/** ["Home-PC: Working", "Claude's cloud: Thinking"]: each busy session on the card, one line each. */
 export function placesWords(places: NonNullable<AgentView["places"]>): readonly string[] {
   return places.map((place) => `${placeName(place)}: ${STATUS[place.state].word}`);
 }

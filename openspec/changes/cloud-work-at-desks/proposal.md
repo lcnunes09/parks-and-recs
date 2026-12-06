@@ -15,7 +15,7 @@ own teammate. Cloud work should look the same.
   Reviewer…) shows as that teammate at their own desk, as today. Nobody new appears.
 - **Several at once.** When Sam has more than one busy session (two cloud threads, or a cloud thread and your
   laptop), the most urgent one decides his status, and his card lists each one with where it runs:
-  "Claude's cloud · Default: Thinking · Ahsoka: Running a command".
+  "Claude's cloud · Default: Thinking · Home-PC: Running a command".
 - **Where it runs is secondary.** It stays on the card ("Runs on: Claude's cloud · Default", "Started from:
   A Claude project") and as the small cloud chip on the name tag. It no longer decides where someone sits.
 - **The patio goes.** The patio desks, the Patio camera button, the Cloud crew group and the cloud names

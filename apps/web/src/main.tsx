@@ -14,7 +14,7 @@ import { CeoLookStore } from "./look/ceo-look-store.ts";
 import { browserSocket, liveUrl } from "./live/browser-socket.ts";
 import { OfficeConnection } from "./live/office-connection.ts";
 import { lifeClock, lifeSeed, seededRandom } from "./office-model/index.ts";
-import { createLifeStore, startLifeClock, tickLife } from "./store/life-store.ts";
+import { createLifeStore, meetTeam, startLifeClock, tickLife } from "./store/life-store.ts";
 import { createOfficeStore } from "./store/office-store.ts";
 
 // Composition root: the only place that touches the real browser. Everything it wires is tested on its own.
@@ -74,6 +74,11 @@ connection.start();
 const life = createLifeStore({
   random: seededRandom(lifeSeed(window.location.search, Date.now())),
   now: lifeClock(window.location.search, Date.now),
+});
+// Everyone joins life as soon as the office sends the team, not at the first tick (see `meetTeam`).
+meetTeam(store.getState(), life);
+store.subscribe((state) => {
+  meetTeam(state, life);
 });
 startLifeClock({
   every: (run, ms) => {
