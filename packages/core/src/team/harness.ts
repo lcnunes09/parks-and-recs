@@ -27,7 +27,7 @@ const DEFINITION_PATH = /^team\/agents\/([a-z0-9][a-z0-9-]{0,63}\.md)$/;
 /** Tool names are plain words, such as "Read" or "mcp__github__search". */
 const TOOL_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 /** Model names such as "sonnet", "haiku" or "claude-opus-5-5". */
-const MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+export const MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 /** The file name of a definition inside `team/agents/`, or undefined for any other path. */
 export function definitionFile(path: string): string | undefined {

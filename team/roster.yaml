@@ -4,7 +4,12 @@
 # here any time: one line, at most 40 characters. In phase 2 each agent picks its own name,
 # look and desk items at hiring; until then these are starting choices from the owner's prototype.
 # Desk items and styles must be ones the office can draw (see packages/core/src/team/roster.ts).
+# Models: everyone works on Sonnet 5.5 (the team default below). Opus or Fable needs the owner's OK first.
+# Give an agent or a shift its own `model:` only for a model the owner approved. A shift's model must match the
+# model set on its cloud scheduled task, which lives outside this file.
 version: 1
+defaults:
+  model: claude-sonnet-5-5
 agents:
   - id: generalist
     name: Sam
@@ -86,8 +91,11 @@ agents:
     shifts:
       - name: Calendly check
         task: Calendly email watch
+        model: claude-sonnet-5-5
       - name: Promo sweep
         task: Promo sender filter
+        model: claude-haiku-5-5 # trial on the smaller model since Dec 4, checked Dec 11
       - name: Daily report
         task: Promo filter daily report
+        model: claude-sonnet-5-5
     sign_off: [] # its tasks may only label/archive and email the owner
