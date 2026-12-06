@@ -115,6 +115,19 @@ function firstSight(row: LifeRow): AgentLife {
   return { id: row.id, needs: FULL, at: row.desk, plan: { kind: "desk", rest: undefined } };
 }
 
+/**
+ * Everyone the office names who life has not seen yet, placed where they first appear (at their desk, or away when
+ * off shift). No time passes and nothing is chosen, so it can run whenever the team changes, before the first tick.
+ * Returns the same world when there is nobody new.
+ */
+export function meet(world: World, rows: readonly LifeRow[]): World {
+  const newcomers = rows.filter((row) => !world.agents.has(row.id));
+  if (newcomers.length === 0) return world;
+  const agents = new Map(world.agents);
+  for (const row of newcomers) agents.set(row.id, firstSight(row));
+  return { ...world, agents };
+}
+
 const headingToDesk = (plan: Plan) => plan.kind === "walk" && plan.target.place === "desk";
 
 /** Rule 1, work wins, and rule 2, shifts. Runs before free time so nothing can override it. */

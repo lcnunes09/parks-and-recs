@@ -33,8 +33,8 @@ describe("Prompter", () => {
   it("leaves echo on for a visible question", async () => {
     const t = terminal();
     const answer = t.prompter.ask("Name: ");
-    t.type("Ahsoka\n");
-    expect(await answer).toBe("Ahsoka");
+    t.type("Home-PC\n");
+    expect(await answer).toBe("Home-PC");
     expect(t.rawModes).toEqual([]);
   });
 
