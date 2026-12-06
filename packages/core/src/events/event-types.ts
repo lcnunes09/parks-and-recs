@@ -19,8 +19,11 @@ export const EVENT_TYPES = [
 
 export type EventType = (typeof EVENT_TYPES)[number];
 
-/** New sources are added only by a new OpenSpec change. */
-export const EVENT_SOURCES = ["claude_code_hook", "scheduled_task"] as const;
+/**
+ * Where a note may come from. New sources are added only by a new OpenSpec change: `codex_hook` (OpenAI Codex on
+ * your computer) came with add-codex-agent.
+ */
+export const EVENT_SOURCES = ["claude_code_hook", "codex_hook", "scheduled_task"] as const;
 
 export type EventSource = (typeof EVENT_SOURCES)[number];
 
