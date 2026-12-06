@@ -35,6 +35,7 @@ export {
   arriveNow,
   EMPTY_WORLD,
   FOODS,
+  meet,
   step,
   toLifeRow,
   where,

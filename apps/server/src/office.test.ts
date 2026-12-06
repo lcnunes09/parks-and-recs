@@ -1,4 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { once } from "node:events";
+import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -89,6 +91,26 @@ describe("startOffice", () => {
     const { config, said } = await start(`${TOKEN}${RELAY}`);
     expect(said).toEqual([]);
     expect(readFileSync(config.tokenPath, "utf8")).not.toContain("OFFICE_INSTALL_ID");
+  });
+
+  it("stops at once, even while a window is still in the middle of a request", async () => {
+    const { office } = await start();
+    // A window still loading the page when you stop the office: its request has started but not finished.
+    const window = connect(office.address.port, "127.0.0.1");
+    await once(window, "connect");
+    window.write(`GET /health HTTP/1.1\r\nHost: 127.0.0.1:${String(office.address.port)}\r\n`);
+    // The office cuts the connection: the window sees it closed (or reset) and reconnects later.
+    window.on("error", () => undefined);
+    const cut = new Promise((resolve) => window.once("close", resolve));
+
+    const stopped = await Promise.race([
+      office.stop().then(() => "stopped"),
+      new Promise((resolve) => setTimeout(resolve, 2_000, "still waiting")),
+    ]);
+    running.splice(0);
+
+    expect(stopped).toBe("stopped");
+    await cut;
   });
 
   it("serves the office page from the web app's build folder", () => {
