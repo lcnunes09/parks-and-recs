@@ -35,13 +35,21 @@ the fun desk are injected interfaces (dependency inversion), so tests drive it w
 ### 3. Catching up: checkpoints and replay
 
 Inputs can arrive late (relay polling is 5–15 s, a computer may have slept). The host keeps a checkpoint of the
-whole state every 10 ticks for the last 10 minutes. When an input arrives with `at` before the current tick,
-it restores the newest checkpoint at or before `at`, applies the inputs in order and replays the ticks to now.
-The reducers are pure and cheap (8 agents, 600 ticks well under 50 ms).
+whole state every 10 ticks for the last 10 minutes, and one a minute for the rest of the day (about 1,500 at
+most), and all of today's inputs. When an input arrives with `at` before the current tick, it restores the
+newest checkpoint before `at`, applies the inputs in order and replays the ticks to now. The reducers are pure
+and cheap (8 agents, 600 ticks well under 50 ms).
 
-On start (and after sleep, when the clock jumps more than 10 minutes), the host replays today from local
-midnight using the events already in the history table, which with sharing on holds every computer's notes.
-That is what makes "after an update" and "back from sleep" match.
+Each local day starts fresh at midnight on every computer: everyone at their desk and new numbers for the day,
+with only work states carried over. So an office started after midnight matches one that ran through it.
+
+Built routes are remembered by exact start and end (most trips repeat, such as desk to café). That changes no
+route but cut a whole day's replay for 8 agents from about 6 s to about 2.4 s (measured in the build).
+
+On start, the host replays today from local midnight using status changes worked out again from the events
+already in the history table (`statusInputs`, which looks for quiet spells every 15 s like the office does);
+with sharing on, that table holds every computer's notes. After sleep, the host lives the missed seconds and
+tells the page only the latest one. That is what makes "after an update" and "back from sleep" match.
 
 Determinism holds because every office runs the same code on Node's V8 (its `Math` functions are its own, not
 the OS's), with the same seed and the same ordered inputs. Two computers on different releases may drift; the
