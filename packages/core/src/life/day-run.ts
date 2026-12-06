@@ -1,0 +1,165 @@
+/**
+ * One second of the office day, as a pure function. The office server runs it once a second; because it only
+ * reads its inputs (never the clock or Math.random), any computer with the same seed and the same inputs ends up
+ * with exactly the same office. That is what lets a refresh, a second tab or a second computer show one office.
+ */
+import type { WorkState } from "../state/index.ts";
+import { hashText, randomFrom } from "../view/random.ts";
+import { wingsFor } from "../view/places.ts";
+import { START_CEO, stepCeo, walkCeoTo, walkCeoToPlace, type CeoLife, type CeoPlace } from "./ceo.ts";
+import { minuteOfDay } from "./day.ts";
+import { movesBetween, type Move } from "./moves.ts";
+import type { Point } from "./paths.ts";
+import { startPets, stepPets, type PetLife } from "./pets.ts";
+import { EMPTY_WORLD, meet, step, toLifeRow, type LifeRow, type World } from "./step.ts";
+import { NO_CHATS, talk, type Chats, type SaidAt, type Started } from "./talk.ts";
+
+/** Something that happened at a moment (`at`, milliseconds since 1970), which changes office life. */
+export type LifeInput =
+  /** An agent's work state changed (from the office's own record of events). */
+  | (InputBase & { readonly kind: "status"; readonly agentId: string; readonly state: WorkState })
+  /** You clicked somewhere on the floor, or on a place to go. */
+  | (InputBase & { readonly kind: "walk"; readonly to: Point })
+  | (InputBase & { readonly kind: "walk"; readonly place: CeoPlace });
+
+interface InputBase {
+  readonly at: number;
+  /** Unique and the same on every computer, so inputs at the same millisecond are always taken in one order. */
+  readonly id: string;
+}
+
+/** The whole office at the end of one second. Plain data, so it can be saved and picked up again. */
+export interface LifeFrame {
+  /** Which second this is: `tickOf` the moment it ended. */
+  readonly tick: number;
+  /** The text every computer in this office shares; today's numbers come from it and the local date. */
+  readonly officeSeed: string;
+  /** Today's seed (`daySeed`). */
+  readonly seed: number;
+  /** Where today's random numbers have got to (see `randomFrom`). */
+  readonly random: number;
+  readonly states: ReadonlyMap<string, WorkState>;
+  readonly world: World;
+  readonly pets: readonly PetLife[];
+  readonly ceo: CeoLife;
+  readonly chats: Chats;
+  /** You set off on a walk this second: the pets may come along. */
+  readonly setOff: boolean;
+}
+
+/** What stays the same all day: who is on the team, at which seat, and whether people can meet to talk. */
+export interface DaySettings {
+  readonly seats: ReadonlyMap<string, number>;
+  /** Talk needs the fun budget; without it nobody meets to talk. */
+  readonly canTalk: boolean;
+}
+
+/** One second lived: the new frame, and what happened in it for the chat. */
+export interface Lived {
+  readonly frame: LifeFrame;
+  readonly moves: readonly Move[];
+  readonly said: readonly SaidAt[];
+  readonly started: readonly Started[];
+}
+
+/** The number of the second that contains `ms`. Every computer counts seconds the same way. */
+export function tickOf(ms: number): number {
+  return Math.floor(ms / 1000);
+}
+
+/** The computer's local date (CLAUDE.md: its own time zone), as text such as "2026-12-07". */
+function localDate(date: Date): string {
+  return `${String(date.getFullYear())}-${String(date.getMonth() + 1)}-${String(date.getDate())}`;
+}
+
+/** Today's seed: the same all day, different tomorrow, and the same on every computer sharing `officeSeed`. */
+export function daySeed(date: Date, officeSeed: string): number {
+  return hashText(`${localDate(date)}|${officeSeed}`);
+}
+
+function rowsOf(states: ReadonlyMap<string, WorkState>, settings: DaySettings): LifeRow[] {
+  return [...settings.seats].map(([agentId, seat]) =>
+    toLifeRow({ agentId, state: states.get(agentId) ?? "idle" }, seat),
+  );
+}
+
+const wingsOf = (settings: DaySettings) => wingsFor([...settings.seats.values()]);
+
+/** The office at second `tick`: everyone idle at their desk, you at yours, the pets asleep. */
+export function startFrame(tick: number, officeSeed: string, settings: DaySettings): LifeFrame {
+  const seed = daySeed(new Date(tick * 1000), officeSeed);
+  const states = new Map([...settings.seats.keys()].map((agentId) => [agentId, "idle" as const]));
+  return {
+    tick,
+    officeSeed,
+    seed,
+    random: seed,
+    states,
+    world: meet({ ...EMPTY_WORLD, wings: wingsOf(settings) }, rowsOf(states, settings)),
+    pets: startPets(),
+    ceo: START_CEO,
+    chats: NO_CHATS,
+    setOff: false,
+  };
+}
+
+/** Earlier first; at the same millisecond, by id. */
+const byTime = (a: LifeInput, b: LifeInput) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+function applyInput(frame: LifeFrame, input: LifeInput, settings: DaySettings): LifeFrame {
+  if (input.kind === "status") {
+    if (!settings.seats.has(input.agentId)) return frame;
+    return { ...frame, states: new Map(frame.states).set(input.agentId, input.state) };
+  }
+  const wings = wingsOf(settings);
+  const ceo =
+    "to" in input ? walkCeoTo(frame.ceo, input.to, wings) : walkCeoToPlace(frame.ceo, input.place, wings);
+  return { ...frame, ceo, setOff: true };
+}
+
+/**
+ * Lives the next second. Inputs that happened during the second just gone are applied first, in time order, then
+ * everyone moves on by one second. `inputs` may hold others; only those inside that second are used.
+ */
+export function nextFrame(frame: LifeFrame, inputs: readonly LifeInput[], settings: DaySettings): Lived {
+  const tick = frame.tick + 1;
+  const from = frame.tick * 1000;
+  const due = inputs.filter((input) => input.at >= from && input.at < from + 1000).sort(byTime);
+  const ready = due.reduce((current, input) => applyInput(current, input, settings), frame);
+
+  const now = new Date(tick * 1000);
+  // A new local day: new numbers, the same on every computer sharing this office.
+  const seed = localDate(now) === localDate(new Date(from)) ? ready.seed : daySeed(now, ready.officeSeed);
+  const cursor = randomFrom(seed === ready.seed ? ready.random : seed);
+  const random = cursor.next;
+
+  const wings = wingsOf(settings);
+  const rows = rowsOf(ready.states, settings);
+  // Personal space: everyone steps around everyone else, using where they were at the start of the second.
+  const petsAt = ready.pets.map((pet) => pet.at);
+  const world = step({ ...ready.world, wings }, rows, 1, random, minuteOfDay(now), [ready.ceo.at, ...petsAt]);
+  const agentsAt = [...world.agents.values()].filter((a) => a.plan.kind !== "away").map((a) => a.at);
+  const ceo = stepCeo(ready.ceo, 1, [...agentsAt, ...petsAt], wings);
+  const pets = stepPets(ready.pets, { at: ceo.at, startedWalk: ready.setOff }, 1, random, wings, false, [
+    ...agentsAt,
+    ceo.at,
+  ]);
+  const talked = talk(world, ready.chats, 1, random, settings.canTalk);
+
+  return {
+    frame: {
+      ...ready,
+      tick,
+      seed,
+      random: cursor.position(),
+      world,
+      ceo,
+      pets,
+      chats: talked.chats,
+      setOff: false,
+    },
+    moves: movesBetween(ready.world, world),
+    said: talked.said,
+    started: talked.started,
+  };
+}

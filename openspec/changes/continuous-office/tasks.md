@@ -4,7 +4,7 @@
 
 ## 2. The office runs life (one computer)
 
-- [ ] 2.1 Test first: `LifeHost` ticks on wall-clock seconds, applies timestamped inputs in order, same seed gives the same world
+- [x] 2.1 Test first: `LifeHost` ticks on wall-clock seconds, applies timestamped inputs in order, same seed gives the same world
 - [ ] 2.2 Test first: checkpoints and replay for a late input; replay from midnight on start ("After an update", "Away for an hour")
 - [ ] 2.3 Test first: snapshot and per-tick `life` messages; validated `walk` message ("You walk"); `banter` message removed ("The page cannot ask")
 - [ ] 2.4 Test first: the office keeps today's chat, makes work and life lines, sends the newest 100 on connect ("A reload keeps the chat")
