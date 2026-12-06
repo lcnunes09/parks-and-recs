@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { freePort } from "../test-support/net.ts";
 import { InProcessEventBus } from "../bus/in-process-event-bus.ts";
@@ -251,7 +252,8 @@ describe("stopping the office", () => {
     await new Promise((resolve) => socket.once("connect", resolve));
     socket.write(
       "GET /live HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
-        "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n",
+        // A fresh random handshake value, as a browser makes one.
+        `Sec-WebSocket-Key: ${randomBytes(16).toString("base64")}\r\nSec-WebSocket-Version: 13\r\n\r\n`,
     );
     await new Promise((resolve) => socket.once("data", resolve));
     const closed = new Promise<void>((resolve) => {
