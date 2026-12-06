@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+import { fakeSystem, type FakeOptions } from "../test-support/fake-setup-system.ts";
+import { officeSettingsStep } from "./office-settings.ts";
+import type { SetupContext } from "./setup-system.ts";
+
+const ENV = "/home/me/.parks-and-recs/office.env";
+const READ_KEY = "r".repeat(43);
+const COMPUTER_KEY = "c".repeat(43);
+const FUN_KEY = `sk-ant-${"f".repeat(40)}`;
+const COMPLETE = [
+  `OFFICE_TOKEN=${"t".repeat(43)}`,
+  "OFFICE_RELAY_URL=https://relay.example.dev",
+  `OFFICE_RELAY_READ_KEY=${READ_KEY}`,
+  `OFFICE_RELAY_COMPUTER_KEY=${COMPUTER_KEY}`,
+  `ANTHROPIC_API_KEY=${FUN_KEY}`,
+  "OFFICE_DEVICE=Ahsoka",
+  "",
+].join("\n");
+
+async function setUp(options: FakeOptions, askSkipped = false) {
+  const fake = fakeSystem(options);
+  const context: SetupContext = { system: fake.system, askSkipped, settingsChanged: false };
+  const results = await officeSettingsStep.run(context);
+  const status = (name: string) => results.find((result) => result.name === name)?.status;
+  return { ...fake, context, results, status, env: () => fake.files.get(ENV) ?? "" };
+}
+
+describe("office settings", () => {
+  it("on a new computer: makes the office key, asks for the rest, and keeps the file private", async () => {
+    const run = await setUp({
+      answers: ["https://relay.example.dev/", ""],
+      hidden: [READ_KEY, COMPUTER_KEY, FUN_KEY],
+    });
+
+    expect(run.env()).toBe(
+      [
+        `OFFICE_TOKEN=${"k".repeat(43)}`,
+        "OFFICE_RELAY_URL=https://relay.example.dev",
+        `OFFICE_RELAY_READ_KEY=${READ_KEY}`,
+        `OFFICE_RELAY_COMPUTER_KEY=${COMPUTER_KEY}`,
+        `ANTHROPIC_API_KEY=${FUN_KEY}`,
+        "OFFICE_DEVICE=ahsoka",
+        "",
+      ].join("\n"),
+    );
+    expect(run.modes.get(ENV)).toBe(0o600);
+    expect(run.status("Office key")).toBe("done");
+    expect(run.status("Read key")).toBe("done");
+    expect(run.status("Computer name")).toBe("done");
+    expect(run.context.settingsChanged).toBe(true);
+    expect(run.shown).toContain("Read key: saved");
+  });
+
+  it("never shows, repeats or reports a pasted key", async () => {
+    const run = await setUp({
+      answers: ["https://relay.example.dev", ""],
+      hidden: [READ_KEY, COMPUTER_KEY, FUN_KEY],
+    });
+    const everything = [...run.shown, ...run.questions, JSON.stringify(run.results)].join("\n");
+
+    for (const key of [READ_KEY, COMPUTER_KEY, FUN_KEY]) expect(everything).not.toContain(key);
+  });
+
+  it("asks nothing and changes nothing when every setting is already there", async () => {
+    const run = await setUp({ files: { [ENV]: COMPLETE } });
+
+    expect(run.questions).toEqual([]);
+    expect(run.env()).toBe(COMPLETE);
+    expect(run.results.every((result) => result.status === "already")).toBe(true);
+    expect(run.context.settingsChanged).toBe(false);
+  });
+
+  it("asks only for what is missing, and keeps the keys you have", async () => {
+    const half = `OFFICE_TOKEN=${"t".repeat(43)}\nOFFICE_RELAY_URL=https://relay.example.dev\nOFFICE_RELAY_READ_KEY=${READ_KEY}\n`;
+    const run = await setUp({ files: { [ENV]: half }, answers: [""], hidden: [COMPUTER_KEY, ""] });
+
+    expect(run.questions).toEqual([
+      expect.stringContaining("Computer key"),
+      expect.stringContaining("Fun-budget key"),
+      expect.stringContaining("Computer name [ahsoka]"),
+    ]);
+    expect(run.env().startsWith(half)).toBe(true);
+    expect(run.status("Read key")).toBe("already");
+  });
+
+  it("makes a settings file readable by others private again", async () => {
+    const fake = fakeSystem({ files: { [ENV]: COMPLETE } });
+    fake.modes.set(ENV, 0o644);
+    const results = await officeSettingsStep.run({
+      system: fake.system,
+      askSkipped: false,
+      settingsChanged: false,
+    });
+
+    expect(fake.modes.get(ENV)).toBe(0o600);
+    expect(results).toContainEqual({
+      name: "Settings file",
+      status: "done",
+      note: "now readable only by you",
+    });
+  });
+
+  it("says a key looks incomplete and asks again, without showing it", async () => {
+    const run = await setUp({
+      files: { [ENV]: `OFFICE_TOKEN=${"t".repeat(43)}\nOFFICE_RELAY_URL=https://relay.example.dev\n` },
+      hidden: ["short-key", READ_KEY, "", ""],
+      answers: [""],
+    });
+
+    expect(run.shown).toContain("That key looks incomplete. Paste the whole key, or press Enter to skip.");
+    expect(run.shown.join("\n")).not.toContain("short-key");
+    expect(run.env()).toContain(`OFFICE_RELAY_READ_KEY=${READ_KEY}`);
+  });
+
+  it("skips a key on Enter, remembers it, and does not ask again", async () => {
+    const files = { [ENV]: `OFFICE_TOKEN=${"t".repeat(43)}\nOFFICE_DEVICE=Ahsoka\n` };
+    const first = await setUp({ files, answers: [""], hidden: [""] });
+
+    expect(first.status("Relay address")).toBe("skipped");
+    expect(first.status("Fun-budget key")).toBe("skipped");
+    expect(first.status("Read key")).toBeUndefined();
+
+    const second = await setUp({ files: { [ENV]: first.env() } });
+    expect(second.questions).toEqual([]);
+    expect(second.status("Fun-budget key")).toBe("skipped");
+  });
+
+  it("asks again for skipped keys when you ask it to", async () => {
+    const env = `OFFICE_TOKEN=${"t".repeat(43)}\nOFFICE_DEVICE=Ahsoka\n# setup: skipped OFFICE_RELAY_URL\n# setup: skipped ANTHROPIC_API_KEY\n`;
+    const run = await setUp({ files: { [ENV]: env }, answers: [""], hidden: [FUN_KEY] }, true);
+
+    expect(run.status("Fun-budget key")).toBe("done");
+    expect(run.env()).toContain(`ANTHROPIC_API_KEY=${FUN_KEY}`);
+  });
+
+  it("refuses a relay address that is not https, and a computer name the office can't use", async () => {
+    const run = await setUp({
+      files: { [ENV]: `OFFICE_TOKEN=${"t".repeat(43)}\n# setup: skipped ANTHROPIC_API_KEY\n` },
+      answers: ["http://relay.example.dev", "", "Ahsoka's PC!", "Desk PC"],
+    });
+
+    expect(run.shown).toContain("The relay address starts with https://. Try again, or press Enter to skip.");
+    expect(run.shown).toContain(
+      "Names may have letters, numbers, spaces and dashes, up to 24 characters, such as Ahsoka or Desk PC.",
+    );
+    expect(run.env()).toContain("OFFICE_DEVICE=Desk PC");
+    expect(run.env()).not.toContain("http://");
+  });
+});

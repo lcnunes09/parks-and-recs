@@ -11,7 +11,7 @@ The relay does two jobs. Set up the first, and add the second when you want it:
 | You are…                                                 | Follow                                                            |
 | -------------------------------------------------------- | ----------------------------------------------------------------- |
 | Setting up the relay for the first time (no keys yet)    | [First-time setup](#first-time-setup), steps 1–6                  |
-| Adding a computer, and you already have the relay's keys | [Add another computer](#add-another-computer), ~2 minutes         |
+| Adding a computer, and you already have the relay's keys | [Add another computer](#add-another-computer): one command        |
 | Adding a cloud environment, and the relay already exists | [Step 4](#4-let-cloud-sessions-post-to-the-relay) and step 5 only |
 
 When you start a Claude session in the cloud, for example a thread from the Claude app on your phone, it
@@ -197,11 +197,17 @@ set up · see docs/cloud-crew.md**. If Sam doesn't go to work:
 
 ## Add another computer
 
-For a computer that should show the Cloud crew when the relay already exists. You need two things from your
-first setup: the relay's address and the **read key** (from your password manager, or from `office.env` on a
-computer that already has it). Nothing changes on Cloudflare or in the cloud environment.
+For a computer that should show the Cloud crew when the relay already exists. You need the relay's address and
+the **read key** (from your password manager, or from `office.env` on a computer that already has it), and the
+**computer key** if this computer's own work should show on your other offices. Nothing changes on Cloudflare or
+in the cloud environment.
 
-Run these in a terminal on the new computer. The key is typed at a hidden prompt, so it never shows on screen
+**One command (recommended).** Run [the setup command](install.md#set-up-a-computer-with-one-command) on the new
+computer. It installs whatever is missing, then asks for the relay address and the two keys at a hidden prompt
+(Enter skips one), and restarts the office so it reads them. Run it again any time: it only asks for what is
+still missing.
+
+**By hand.** Run these in a terminal on the new computer. The key is typed at a hidden prompt, so it never shows on screen
 and never lands in your shell history:
 
 ```bash

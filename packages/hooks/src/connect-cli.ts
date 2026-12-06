@@ -36,15 +36,26 @@ async function ask(question: string): Promise<boolean> {
   }
 }
 
+/** The connect plan for the current settings: nothing to add means Claude Code is already connected. */
+function currentPlan(): ReturnType<typeof planConnect> & { readonly answering: boolean } {
+  // The waiting hook only when you switched on answering from the office in office.env.
+  const answering = answersOn(read(join(officeHome, "office.env")) ?? "");
+  return { ...planConnect(read(settingsPath), command, answering ? answer : undefined), answering };
+}
+
+/** `status`: exit code 0 when connected, 1 when hooks are missing. Changes nothing (used by office:setup). */
+function status(): number {
+  return currentPlan().added.length === 0 ? 0 : 1;
+}
+
 async function connect(): Promise<number> {
   if (!existsSync(join(officeCurrent, "packages", "hooks", "src", "report.ts"))) {
     console.log("The office is not installed yet. Run `npm run office:update` first, then try again.");
     return 1;
   }
   const original = read(settingsPath);
-  // The waiting hook only when you switched on answering from the office in office.env.
-  const answering = answersOn(read(join(officeHome, "office.env")) ?? "");
-  const plan = planConnect(original, command, answering ? answer : undefined);
+  const plan = currentPlan();
+  const { answering } = plan;
   if (plan.added.length === 0) {
     console.log("Claude Code is already connected to the office. Nothing to change.");
     return 0;
@@ -86,4 +97,6 @@ process.exitCode =
     ? await connect()
     : action === "disconnect"
       ? disconnect()
-      : (console.error("Usage: connect-cli <connect|disconnect>"), 2);
+      : action === "status"
+        ? status()
+        : (console.error("Usage: connect-cli <connect|disconnect|status>"), 2);

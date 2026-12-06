@@ -29,6 +29,18 @@ Branch, commit and pull request rules: [CONTRIBUTING.md](CONTRIBUTING.md).
 | `.claude/skills/`    | OpenSpec workflows for Claude Code (`/openspec-propose`, `/openspec-apply-change`, ...) |
 | `.github/workflows/` | CI: validates every spec and change on each pull request                                |
 
+## Set up the office on a computer
+
+One command, on a new computer or one that is half set up (Ubuntu on Windows or a Mac). It does only what is
+missing and asks only for keys this computer doesn't have:
+
+```bash
+gh auth login
+bash <(gh api -H 'Accept: application/vnd.github.raw' repos/lcnunes09/parks-and-recs/contents/scripts/setup.sh)
+```
+
+Details, and adding another computer: [docs/install.md](docs/install.md#set-up-a-computer-with-one-command).
+
 ## Local checks
 
 ```bash

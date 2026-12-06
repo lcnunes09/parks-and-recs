@@ -39,6 +39,13 @@ Let your services run even when no Ubuntu window is open:
 sudo loginctl enable-linger "$USER"
 ```
 
+## The quick way: one command (after steps 1 and 2)
+
+Once steps 1 and 2 are done, the [setup command](install.md#set-up-a-computer-with-one-command) does steps 3, 4
+and 6 for you, turns on "keep running with no Ubuntu window" (it asks before using `sudo`), and tells you if the
+Windows login task from step 5 is missing. It works with bash or zsh. Then come back for step 5 if the report
+lists it under "Needs you". The steps below are the same thing by hand.
+
 ## 3. Install the tools (once)
 
 ```bash
