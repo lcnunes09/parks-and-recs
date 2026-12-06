@@ -112,7 +112,8 @@ test("A hand-off shows in the chat: the agent that starts a helper says so, by n
 test("A thread on your phone: Sam works it at his own desk, thinking, then using tools, then Replied", async ({
   page,
 }) => {
-  await page.goto(`${office.address}#key=${office.key}`);
+  // Office life at a fixed 10:00, so Sam is at work (not gone home) and his card shows need bars at any hour.
+  await page.goto(`${office.address}?life-seed=1&life-time=10:00#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
   const cloud = { runsIn: "cloud", cloudEnv: "Default", startedFrom: "remote_projects" };
   const sam = page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Sam/ });
