@@ -41,15 +41,6 @@ describe("office store", () => {
     expect(store.getState().questions).toEqual([]);
   });
 
-  it("counts each ask to go to the patio, so the camera can answer every one", () => {
-    const store = createOfficeStore({ now: () => 1_000 });
-    expect(store.getState().patioAsks).toBe(0);
-
-    store.getState().goToPatio();
-    store.getState().goToPatio();
-    expect(store.getState().patioAsks).toBe(2);
-  });
-
   it("knows whether the Cloud crew is set up, off until the office says", () => {
     const store = createOfficeStore({ now: () => 1_000 });
     expect(store.getState().cloudCrew).toEqual({ on: false });
@@ -124,21 +115,39 @@ describe("office store", () => {
           state: "blocked",
           places: [{ state: "blocked" }, { device: "Laptop", state: "calling_tool" }],
         },
-        { agentId: "reviewer", state: "thinking", device: "Laptop" },
+        { agentId: "reviewer", state: "thinking", runsIn: "cloud" },
       ],
     });
-    store
-      .getState()
-      .apply({ type: "agent", agent: { agentId: "cloud:abcd1234", state: "thinking", runsIn: "cloud" } });
 
-    const [builder, reviewer, cloud] = rowsOf(store.getState());
+    const [builder, reviewer] = rowsOf(store.getState());
     expect(builder?.device).toBe("Ahsoka");
     expect(builder?.places).toEqual([
       { device: "Ahsoka", state: "blocked" },
       { device: "Laptop", state: "calling_tool" },
     ]);
-    expect(reviewer?.device).toBe("Laptop");
-    expect(cloud?.device).toBeUndefined();
+    expect(reviewer?.device).toBeUndefined();
+  });
+
+  it("Cloud and laptop: names this computer's place and leaves the cloud place in the cloud", () => {
+    const store = createOfficeStore();
+    store.getState().apply({
+      type: "snapshot",
+      device: "Ahsoka",
+      team,
+      agents: [
+        {
+          agentId: "builder",
+          state: "blocked",
+          runsIn: "cloud",
+          places: [{ cloud: true, cloudEnv: "Default", state: "blocked" }, { state: "calling_tool" }],
+        },
+      ],
+    });
+
+    expect(rowsOf(store.getState())[0]?.places).toEqual([
+      { cloud: true, cloudEnv: "Default", state: "blocked" },
+      { device: "Ahsoka", state: "calling_tool" },
+    ]);
   });
 
   it("names no computer when the office does not share", () => {
@@ -159,21 +168,21 @@ describe("office store", () => {
     });
   });
 
-  it("A thread on your phone: adds the Cloud crew after the team, with their patio desks", () => {
+  it("A thread on your phone: shows only the team, however many cloud notes arrive", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [] });
     store.getState().apply({
       type: "agent",
-      agent: { agentId: "cloud:a1b2c3d4", state: "thinking", runsIn: "cloud", sessionName: "Fix login" },
+      agent: { agentId: "builder", state: "thinking", runsIn: "cloud", sessionName: "Fix login" },
     });
 
     const rows = rowsOf(store.getState());
-    expect(rows.map((r) => [r.agentId, r.cloudDesk])).toEqual([
-      ["builder", undefined],
-      ["reviewer", undefined],
-      ["cloud:a1b2c3d4", 0],
-    ]);
-    expect(rows[2]?.member.role).toBe("Cloud crew · Fix login");
+    expect(rows.map((r) => r.agentId)).toEqual(["builder", "reviewer"]);
+    expect(rows[0]).toMatchObject({
+      state: "thinking",
+      runsIn: "cloud",
+      member: { seat: rows[0]?.member.seat },
+    });
   });
 
   it("follows the connection status", () => {
@@ -268,6 +277,27 @@ describe("office chat in the store", () => {
     expect(store.getState().chat).toEqual([
       { at: 5, from: "builder", to: "qa", text: "Over to you, Priya", kind: "work" },
     ]);
+  });
+
+  it("No echo: the same agent starting the same thing again within 10 minutes says nothing new", () => {
+    let clock = 0;
+    const store = createOfficeStore({ now: () => clock });
+    store.getState().apply({ type: "snapshot", team: named, agents: [] });
+    const start = () => {
+      store
+        .getState()
+        .apply({ type: "agent", agent: { agentId: "builder", state: "thinking", runsIn: "cloud" } });
+      store.getState().apply({ type: "agent", agent: { agentId: "builder", state: "idle" } });
+    };
+
+    start();
+    clock = 5 * 60_000;
+    start();
+    expect(store.getState().chat.map((line) => [line.at, line.text])).toEqual([[0, "Thinking"]]);
+
+    clock = 11 * 60_000;
+    start();
+    expect(store.getState().chat).toHaveLength(2);
   });
 
   it("keeps the newest 100 lines (A long day)", () => {

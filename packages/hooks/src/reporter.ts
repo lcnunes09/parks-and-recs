@@ -59,10 +59,6 @@ export function relayTarget(env: NodeJS.ProcessEnv): string | undefined {
   }
 }
 
-/** A cloud main session is its own Cloud crew member, named from the end of its session id. */
-const cloudAgentFor = (sessionId: unknown): string =>
-  `cloud:${typeof sessionId === "string" ? sessionId.replace(/[^A-Za-z0-9]/g, "").slice(-8) : "session"}`;
-
 /** Sharing your prompt's first words is opt-in: only an exact `OFFICE_SHARE_TOPIC=1` line switches it on. */
 export function sharesTopic(officeEnv: string): boolean {
   return officeEnv.split(/\r?\n/).some((line) => line.trim() === "OFFICE_SHARE_TOPIC=1");
@@ -112,12 +108,9 @@ async function reportFromTheCloud(deps: ReporterDeps): Promise<void> {
   const target = relayTarget(deps.env);
   if (target === undefined || deps.sendToRelay === undefined) return;
   const payload = JSON.parse(await deps.readStdin()) as unknown;
-  const sessionId =
-    typeof payload === "object" && payload !== null
-      ? (payload as Record<string, unknown>).session_id
-      : undefined;
+  // Cloud work shows as the team at their own desks: a main session is Sam, as on your computers.
   const event = toEvent(deps.hookName, payload, {
-    defaultAgent: cloudAgentFor(sessionId),
+    defaultAgent: DEFAULT_AGENT,
     rosterIds: new Set(parseRoster(deps.readRoster()).map((agent) => agent.id)),
     now: deps.now(),
     newId: deps.newId ?? randomUUID,

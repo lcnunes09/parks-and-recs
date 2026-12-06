@@ -26,6 +26,23 @@ describe("ChatSection", () => {
     expect(lines[1]?.textContent).toContain("Priya");
   });
 
+  it("shows the project as a small quiet tag in the small print, not as a big chip", () => {
+    render(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} />);
+
+    const small = screen.getAllByRole("listitem")[0]?.querySelector("small");
+    expect(small?.querySelector(".chat-project")?.textContent).toBe("parks");
+    expect(small?.querySelector(".project")).toBeNull();
+  });
+
+  it('Starting in the cloud: says "in the cloud" in the small print of cloud work only', () => {
+    const cloudLine: ChatLine = { at: AT, from: "builder", text: "Reading files", kind: "work", cloud: true };
+    render(<ChatSection rows={rows} chat={[cloudLine, ...chat]} open onToggle={vi.fn()} />);
+
+    const [cloud, local] = screen.getAllByRole("listitem");
+    expect(cloud?.querySelector("small")?.textContent).toContain("in the cloud");
+    expect(local?.querySelector("small")?.textContent).not.toContain("in the cloud");
+  });
+
   it("Filtering to work: shows only work lines, and back to all", () => {
     render(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} />);
 

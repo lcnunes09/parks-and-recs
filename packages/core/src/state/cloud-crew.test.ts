@@ -1,18 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { AgentEvent, EventType } from "../events/index.ts";
-import {
-  CLOUD_CREW_SEATS,
-  CLOUD_QUIET_MS,
-  deriveAgentStates,
-  isCloudCrew,
-  type Clock,
-  type Roster,
-} from "./index.ts";
+import { CLOUD_QUIET_MS, deriveAgentStates, isCloudCrew, type Clock, type Roster } from "./index.ts";
 
 const T0 = Date.parse("2026-12-05T10:00:00-07:00");
 const MINUTE = 60_000;
 const clock = (ms: number): Clock => ({ now: () => new Date(ms) });
-const roster: Roster = { agents: () => [{ id: "builder", scheduled: false }] };
+const roster: Roster = {
+  agents: () => [
+    { id: "generalist", scheduled: false, kind: "main-session" },
+    { id: "reviewer", scheduled: false, kind: "claude-code-subagent" },
+  ],
+};
 
 let counter = 0;
 function note(agentId: string, type: EventType, at: number, extra: Partial<AgentEvent> = {}): AgentEvent {
@@ -30,105 +28,95 @@ function note(agentId: string, type: EventType, at: number, extra: Partial<Agent
   };
 }
 
-const crew = (events: AgentEvent[], now: number) =>
-  deriveAgentStates(events, clock(now), roster).filter((agent) => isCloudCrew(agent.agentId));
+const shown = (events: AgentEvent[], now: number) => deriveAgentStates(events, clock(now), roster);
+const sam = (events: AgentEvent[], now: number) => shown(events, now).find((a) => a.agentId === "generalist");
 
-describe("the Cloud crew", () => {
-  it("knows a Cloud crew id when it sees one", () => {
+describe("cloud work at the team's desks", () => {
+  it("A thread on your phone: Sam works it at his desk, and nobody new appears", () => {
+    const events = [
+      note("generalist", "prompt_received", T0, { sessionName: "Fix the sofa" }),
+      note("generalist", "tool_started", T0 + 1_000, { tool: "Edit" }),
+    ];
+
+    expect(shown(events, T0 + 2_000).map((a) => a.agentId)).toEqual(["generalist", "reviewer"]);
+    expect(sam(events, T0 + 2_000)).toMatchObject({ state: "calling_tool", tool: "Edit", runsIn: "cloud" });
+  });
+
+  it("A helper in the cloud: the Reviewer works at her own desk", () => {
+    const events = [note("reviewer", "tool_started", T0, { tool: "Read" })];
+    expect(shown(events, T0).find((a) => a.agentId === "reviewer")).toMatchObject({ state: "calling_tool" });
+  });
+
+  it("counts a note from an older reporter (cloud:<id>) as Sam's", () => {
     expect(isCloudCrew("cloud:abc12345")).toBe(true);
-    expect(isCloudCrew("builder")).toBe(false);
+    const events = [note("cloud:abc12345", "prompt_received", T0)];
+
+    expect(shown(events, T0).map((a) => a.agentId)).toEqual(["generalist", "reviewer"]);
+    expect(sam(events, T0)?.state).toBe("thinking");
   });
 
-  it("A thread on your phone: a cloud session shows after the roster, with its own state and facts", () => {
+  it("Gone quiet: a cloud session silent for 30 minutes no longer keeps Sam busy", () => {
+    const events = [note("generalist", "approval_requested", T0, { tool: "Bash" })];
+
+    expect(sam(events, T0 + CLOUD_QUIET_MS - 1)?.state).toBe("blocked");
+    expect(sam(events, T0 + CLOUD_QUIET_MS)?.state).toBe("idle");
+  });
+
+  it("Two cloud threads: the most urgent decides, and both are listed as places", () => {
     const events = [
-      note("cloud:abc12345", "prompt_received", T0, { sessionName: "Fix the sofa" }),
-      note("cloud:abc12345", "tool_started", T0 + 1_000, { tool: "Edit" }),
+      note("generalist", "prompt_received", T0, { sessionId: "a", cloudEnv: "Default" }),
+      note("generalist", "approval_requested", T0 + 1, { sessionId: "b", tool: "Bash", cloudEnv: "Default" }),
     ];
-    const all = deriveAgentStates(events, clock(T0 + 2_000), roster);
+    const shownSam = sam(events, T0 + 1);
 
-    expect(all.map((agent) => agent.agentId)).toEqual(["builder", "cloud:abc12345"]);
-    expect(all[1]).toMatchObject({
-      state: "calling_tool",
-      tool: "Edit",
-      sessionName: "Fix the sofa",
-      runsIn: "cloud",
-    });
-  });
-
-  it("Gone quiet: a cloud session that has sent nothing for 30 minutes leaves its desk", () => {
-    const events = [note("cloud:abc12345", "reply_ready", T0)];
-
-    expect(crew(events, T0 + CLOUD_QUIET_MS - 1)[0]?.state).toBe("replied");
-    expect(crew(events, T0 + CLOUD_QUIET_MS)[0]).toMatchObject({
-      state: "clocked_out",
-      since: T0 + CLOUD_QUIET_MS,
-    });
-  });
-
-  it("keeps at most six desks: the session quiet the longest leaves first", () => {
-    const events = Array.from({ length: CLOUD_CREW_SEATS + 1 }, (_, i) =>
-      note(`cloud:s${String(i)}`, "prompt_received", T0 + i * MINUTE),
-    );
-    const shown = crew(events, T0 + 10 * MINUTE);
-
-    expect(shown.filter((agent) => agent.state !== "clocked_out")).toHaveLength(CLOUD_CREW_SEATS);
-    expect(shown.find((agent) => agent.agentId === "cloud:s0")?.state).toBe("clocked_out");
-  });
-
-  it("forgets sessions after a day, so the list never grows without end", () => {
-    const events = [
-      note("cloud:old", "prompt_received", T0),
-      note("cloud:new", "prompt_received", T0 + 25 * 60 * MINUTE),
-    ];
-
-    expect(crew(events, T0 + 25 * 60 * MINUTE).map((agent) => agent.agentId)).toEqual(["cloud:new"]);
-  });
-
-  it("lists the crew in the order they arrived, so desks do not shuffle", () => {
-    const events = [
-      note("cloud:first", "prompt_received", T0),
-      note("cloud:second", "prompt_received", T0 + MINUTE),
-      note("cloud:first", "tool_started", T0 + 2 * MINUTE, { tool: "Bash" }),
-    ];
-
-    expect(crew(events, T0 + 3 * MINUTE).map((agent) => agent.agentId)).toEqual([
-      "cloud:first",
-      "cloud:second",
+    expect(shownSam?.state).toBe("blocked");
+    expect(shownSam?.places).toEqual([
+      { cloud: true, cloudEnv: "Default", state: "blocked" },
+      { cloud: true, cloudEnv: "Default", state: "thinking" },
     ]);
   });
 
-  it("leaves a roster agent working in the cloud at its own place in the list", () => {
-    const events = [note("builder", "tool_started", T0, { tool: "Edit" })];
-    const all = deriveAgentStates(events, clock(T0), roster);
+  it("Cloud and laptop: both places are listed, each with where it runs", () => {
+    const events = [
+      note("generalist", "prompt_received", T0, { sessionId: "a" }),
+      note("generalist", "tool_started", T0 + 1, {
+        sessionId: "b",
+        tool: "Bash",
+        runsIn: "terminal",
+        device: "Ahsoka",
+      }),
+    ];
 
-    expect(all).toHaveLength(1);
-    expect(all[0]).toMatchObject({ agentId: "builder", runsIn: "cloud" });
+    expect(sam(events, T0 + 1)?.places).toEqual([
+      { device: "Ahsoka", state: "calling_tool" },
+      { cloud: true, state: "thinking" },
+    ]);
   });
 });
 
 describe("where a cloud request came from", () => {
   it("keeps the environment's name and the start code a cloud session reported", () => {
     const events = [
-      note("cloud:abc12345", "tool_started", T0, { cloudEnv: "Default", startedFrom: "remote_projects" }),
+      note("generalist", "tool_started", T0, { cloudEnv: "Default", startedFrom: "remote_projects" }),
     ];
-    const [member] = crew(events, T0);
+    const member = sam(events, T0);
     expect([member?.cloudEnv, member?.startedFrom]).toEqual(["Default", "remote_projects"]);
   });
 
   it("keeps them from the session's first note when later notes leave them out", () => {
     const events = [
-      note("cloud:abc12345", "session_started", T0, { cloudEnv: "Locked", startedFrom: "remote_projects" }),
-      note("cloud:abc12345", "tool_started", T0 + MINUTE),
+      note("generalist", "session_started", T0, { cloudEnv: "Locked", startedFrom: "remote_projects" }),
+      note("generalist", "tool_started", T0 + MINUTE),
     ];
-    const [member] = crew(events, T0 + MINUTE);
+    const member = sam(events, T0 + MINUTE);
     expect([member?.cloudEnv, member?.startedFrom]).toEqual(["Locked", "remote_projects"]);
   });
 
   it("ignores them on work that does not run in the cloud", () => {
     const events = [
-      note("builder", "tool_started", T0, { runsIn: "terminal", cloudEnv: "Default", startedFrom: "cli" }),
+      note("reviewer", "tool_started", T0, { runsIn: "terminal", cloudEnv: "Default", startedFrom: "cli" }),
     ];
-    const [builder] = deriveAgentStates(events, clock(T0), roster);
-    expect([builder?.cloudEnv, builder?.startedFrom]).toEqual([undefined, undefined]);
+    const reviewer = shown(events, T0).find((a) => a.agentId === "reviewer");
+    expect([reviewer?.cloudEnv, reviewer?.startedFrom]).toEqual([undefined, undefined]);
   });
 });

@@ -3,7 +3,6 @@ import { createStore } from "zustand/vanilla";
 import type { CloudCrewFlag, ConnectionEvent, ConnectionStatus } from "../live/office-connection.ts";
 import {
   CEO_LOOK,
-  cloudCrewRows,
   type AgentView,
   type FullLook,
   type Question,
@@ -13,7 +12,7 @@ import {
   walletOf,
   type Budget,
 } from "../office-model/index.ts";
-import { workLine, type ChatLine } from "../office-model/chat/work-line.ts";
+import { echoes, workLine, type ChatLine } from "../office-model/chat/work-line.ts";
 
 /** The chat keeps the newest lines of this window only; it is never saved. */
 export const CHAT_LIMIT = 100;
@@ -46,8 +45,6 @@ export interface OfficeState {
   readonly budget: Budget;
   /** Whether the office is set up to hear the Cloud crew, so Team can say "not set up" or "none right now". */
   readonly cloudCrew: CloudCrewFlag;
-  /** How many times you asked to see the patio; the camera glides there each time this goes up. */
-  readonly patioAsks: number;
 }
 
 export interface OfficeActions {
@@ -56,8 +53,6 @@ export interface OfficeActions {
   /** Arrow-function properties (not methods), so passing `select` around keeps working. */
   readonly select: (agentId: string | undefined) => void;
   readonly setReducedMotion: (reduced: boolean) => void;
-  /** Turns the camera to the Cloud crew's patio (the heading, a cloud row and the Patio button all use it). */
-  readonly goToPatio: () => void;
   /** Changes your look and saves it in this browser. */
   readonly setCeoLook: (look: FullLook) => void;
   readonly openYou: (open: boolean) => void;
@@ -83,8 +78,6 @@ export type OfficeStore = ReturnType<typeof createOfficeStore>;
 export interface AgentRow extends AgentView {
   readonly title: string;
   readonly member: SeatedMember;
-  /** Only for the Cloud crew: which patio desk the member has (see `office-model/cloud-crew.ts`). */
-  readonly cloudDesk?: number;
   /** Agent of the Week: a ★ by the name. */
   readonly star?: true;
   /** Its fun wallet today, "1.2k / 10k", while the fun budget is on. */
@@ -104,8 +97,9 @@ export function createOfficeStore({
   saveSeen,
   now = Date.now,
 }: OfficeStoreDeps = {}) {
+  // A work line the same agent said word for word in the last 10 minutes is an echo, and is left out.
   const added = (chat: readonly ChatLine[], line: ChatLine | undefined) =>
-    line === undefined ? chat : [...chat, line].slice(-CHAT_LIMIT);
+    line === undefined || echoes(chat, line) ? chat : [...chat, line].slice(-CHAT_LIMIT);
   return createStore<OfficeState & OfficeActions>()((set, get) => ({
     status: "connecting",
     version: undefined,
@@ -121,7 +115,6 @@ export function createOfficeStore({
     chat: [],
     budget: BUDGET_OFF,
     cloudCrew: { on: false },
-    patioAsks: 0,
     say: (line) => {
       set((state) => ({ chat: added(state.chat, line) }));
     },
@@ -193,9 +186,6 @@ export function createOfficeStore({
       set({ ceoLook: look });
       saveCeoLook?.(look);
     },
-    goToPatio: () => {
-      set({ patioAsks: get().patioAsks + 1 });
-    },
     setReducedMotion: (reduced) => {
       set({ reducedMotion: reduced });
     },
@@ -203,8 +193,8 @@ export function createOfficeStore({
 }
 
 /**
- * Every agent on the roster, in roster order, then the Cloud crew members at a patio desk. An agent the office
- * has no news of yet shows as free.
+ * Every agent on the roster, in roster order. Cloud work arrives under the teammate who did it, so it shows at
+ * their own desk and nobody new appears. An agent the office has no news of yet shows as free.
  */
 export function rowsOf(
   state: Pick<OfficeState, "team" | "agents"> & {
@@ -228,21 +218,26 @@ export function rowsOf(
       ...(thought === undefined ? {} : { thought }),
     };
   });
-  return [...team, ...cloudCrewRows(state.agents.values())];
+  return team;
 }
 
 /**
  * One office on all your computers: a session from another computer already carries its name; when this office
- * shares, its own sessions get this computer's name too, so a card can say "Runs on Ahsoka". Cloud work is left
- * alone, and an office that does not share names no computer.
+ * shares, its own sessions get this computer's name too, so a card can say "Runs on Ahsoka". Cloud work (the
+ * agent's or one of its places) is left alone, and an office that does not share names no computer.
  */
 function placed(agent: AgentView, here: string | undefined): AgentView {
-  if (here === undefined || agent.runsIn === "cloud") return agent;
+  if (here === undefined) return agent;
+  const local = agent.runsIn !== "cloud" && !(agent.state === "idle" && agent.device === undefined);
   return {
     ...agent,
-    ...(agent.state === "idle" && agent.device === undefined ? {} : { device: agent.device ?? here }),
+    ...(local ? { device: agent.device ?? here } : {}),
     ...(agent.places
-      ? { places: agent.places.map((place) => ({ ...place, device: place.device ?? here })) }
+      ? {
+          places: agent.places.map((place) =>
+            place.cloud ? place : { ...place, device: place.device ?? here },
+          ),
+        }
       : {}),
   };
 }

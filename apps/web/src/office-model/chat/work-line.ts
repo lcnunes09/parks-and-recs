@@ -1,5 +1,6 @@
 import { gateWords } from "../harness.ts";
 import { STATUS, type AgentView } from "../status.ts";
+import { toolWords } from "../tool-words.ts";
 
 /** One line in the office chat. Work lines come from real work; social lines from free time. */
 export interface ChatLine {
@@ -11,6 +12,8 @@ export interface ChatLine {
   readonly text: string;
   readonly kind: "work" | "social";
   readonly project?: string;
+  /** Work done in Claude's cloud: the line's small print says "in the cloud". */
+  readonly cloud?: true;
   /** Written by the model from the office's own token budget; the chat marks it "fun tokens". */
   readonly fun?: boolean;
   /** Social lines: the conversation they belong to ("cafe-3") and where ("the café"), to show them together. */
@@ -64,9 +67,14 @@ const RULES: readonly Rule[] = [
   },
   {
     fits: (before, after) => groupOf(before) === "free" && groupOf(after) === "working",
+    // What it starts doing, in the same words as its status ("Reading files", "Thinking"). Only the tool's
+    // name is used, never the session's name or topic, so nothing you typed can show here.
     say: (_before, after) => ({
       from: after.agentId,
-      text: after.project === undefined ? "Starting work" : `Starting on ${after.project}`,
+      text:
+        after.state === "calling_tool" && after.tool !== undefined
+          ? toolWords(after.tool)
+          : STATUS[after.state].word,
     }),
   },
 ];
@@ -85,5 +93,26 @@ export function workLine(
   const rule = RULES.find((r) => r.fits(previous, after));
   if (rule === undefined) return undefined;
   const line = rule.say(previous, after, nameOf);
-  return { at, ...line, kind: "work", ...(after.project === undefined ? {} : { project: after.project }) };
+  return {
+    at,
+    ...line,
+    kind: "work",
+    ...(after.project === undefined ? {} : { project: after.project }),
+    ...(after.runsIn === "cloud" ? { cloud: true as const } : {}),
+  };
+}
+
+/** How long the same agent keeps quiet about the same thing: an echo within this is left out of the log. */
+export const ECHO_MS = 10 * 60_000;
+
+/** True when `line` is a work line the same agent already said, word for word, within the last 10 minutes. */
+export function echoes(log: readonly ChatLine[], line: ChatLine): boolean {
+  if (line.kind !== "work") return false;
+  return log.some(
+    (said) =>
+      said.kind === "work" &&
+      said.from === line.from &&
+      said.text === line.text &&
+      line.at - said.at < ECHO_MS,
+  );
 }

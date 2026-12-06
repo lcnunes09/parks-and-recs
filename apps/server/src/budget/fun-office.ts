@@ -33,7 +33,7 @@ export function startFunOffice(deps: FunOfficeDeps): FunOffice {
   const personas = new Map<string, Persona>(
     deps.team.map((m) => [m.agentId, { name: m.name ?? m.title, title: m.title, role: m.role }]),
   );
-  const roster = deps.team.filter((m) => !m.agentId.startsWith("cloud:")).map((m) => m.agentId);
+  const roster = deps.team.map((m) => m.agentId);
   const changed = () => {
     deps.bus.publish({ kind: "budget_changed" });
   };

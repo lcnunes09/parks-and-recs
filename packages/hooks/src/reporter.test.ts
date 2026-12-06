@@ -142,10 +142,10 @@ describe("runReporter", () => {
       );
     });
 
-    it("shows a cloud main session as its own Cloud crew member, named from the session", async () => {
+    it("A thread on your phone: a cloud main session reports as Sam, like a session on your computer", async () => {
       const { d, sendToRelay } = cloud();
       await runReporter(d);
-      expect(sendToRelay.mock.calls[0]?.[0]).toMatchObject({ agentId: "cloud:abc123" });
+      expect(sendToRelay.mock.calls[0]?.[0]).toMatchObject({ agentId: DEFAULT_AGENT });
     });
 
     it("says which environment it runs in and how it started (where a cloud request came from)", async () => {

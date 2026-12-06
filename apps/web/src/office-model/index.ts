@@ -1,15 +1,5 @@
 // The office model: everything the window shows, in plain TypeScript with no React or 3D, so it is all unit-tested.
-export { GLIDE_MS, glide, type FloorPoint } from "./camera.ts";
-export {
-  CLOUD_DESKS,
-  CLOUD_NAMES,
-  PATIO_CENTRE,
-  cloudCrewRows,
-  inTheCloud,
-  isCloudCrew,
-  placeOf,
-  type CloudCrewRow,
-} from "./cloud-crew.ts";
+export { inTheCloud, placeOf, placesWords } from "./cloud-crew.ts";
 export { doingNow } from "./doing-now.ts";
 export { cardRoleOf, nameOf, nameOrId, roleOf, type Named } from "./names.ts";
 export {
