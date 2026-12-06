@@ -1,4 +1,4 @@
-import type { AgentDisplayState } from "@parks-and-recs/core";
+import type { AgentDisplayState, Roster } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
 import { InProcessEventBus } from "../bus/in-process-event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
@@ -7,7 +7,12 @@ import { recordActivity } from "../record-activity.ts";
 import { MINUTE, makeEvent, manualClock, SECOND, T0, testRoster } from "../test-support/events.ts";
 import { OfficeProjection } from "./office-projection.ts";
 
-function setup() {
+/** The same team, with the builder as the main-session agent (Sam's stand-in), so cloud work has a desk. */
+const withMainSession: Roster = {
+  agents: () => testRoster.agents().map((a) => (a.id === "builder" ? { ...a, kind: "main-session" } : a)),
+};
+
+function setup(roster: Roster = testRoster) {
   const log = SqliteEventLog.open(":memory:");
   const bus = new InProcessEventBus<OfficeMessage>();
   const clock = manualClock();
@@ -16,7 +21,7 @@ function setup() {
     if (m.kind === "agent_changed") changes.push(m.agent);
   });
   const record = recordActivity({ log, bus, clock });
-  const projection = new OfficeProjection({ log, bus, clock, roster: testRoster });
+  const projection = new OfficeProjection({ log, bus, clock, roster });
   return { log, bus, clock, changes, record, projection };
 }
 
@@ -48,16 +53,18 @@ describe("OfficeProjection", () => {
     expect(saved[0]?.model).toBe("claude-opus-5");
   });
 
-  it("Gone quiet: a Cloud crew member that sends nothing for 30 minutes is told to leave its desk", () => {
-    const { record, projection, changes, clock } = setup();
+  it("Gone quiet: cloud work silent for 30 minutes stops keeping its teammate busy", () => {
+    const { record, projection, changes, clock } = setup(withMainSession);
     projection.start();
+    // A note from an older cloud reporter counts as the main-session agent's work, at its own desk.
     record(makeEvent("prompt_received", { agentId: "cloud:abc12345", runsIn: "cloud" }));
-    expect(stateOf(projection.snapshot(), "cloud:abc12345")?.state).toBe("thinking");
+    expect(stateOf(projection.snapshot(), "builder")?.state).toBe("thinking");
+    expect(stateOf(projection.snapshot(), "cloud:abc12345")).toBeUndefined();
 
     clock.advance(30 * MINUTE);
     projection.refresh();
 
-    expect(changes.at(-1)).toMatchObject({ agentId: "cloud:abc12345", state: "clocked_out" });
+    expect(changes.at(-1)).toMatchObject({ agentId: "builder", state: "idle" });
   });
 
   it("publishes only the agents whose state changed", () => {

@@ -1,5 +1,5 @@
 import type { AgentEvent, PermissionMode, RunsIn } from "../events/index.ts";
-import { CLOUD_QUIET_MS, cloudCrewFrom, type CloudCrewMember } from "./cloud-crew.ts";
+import { CLOUD_QUIET_MS, isCloudCrew, mainAgentOf } from "./cloud-crew.ts";
 import { applyEvent, emptyEngineState, type EngineState, type SessionState } from "./engine.ts";
 import type { Clock, Roster, RosterAgent } from "./ports.ts";
 import { QUIET_PERIODS_MS, WORK_STATE_PRIORITY, type WorkState } from "./work-states.ts";
@@ -44,20 +44,41 @@ export interface AgentDisplayState {
 /** One busy session of an agent, and the computer it runs on (absent for this computer). */
 export interface AgentPlace {
   readonly device?: string;
+  /** True for a session in Claude's cloud, with the environment's name when it gave one. */
+  readonly cloud?: true;
+  readonly cloudEnv?: string;
   readonly state: WorkState;
 }
 
 /** States in which a session is not doing or waiting on anything, so it is not listed as a place. */
 const AT_REST: ReadonlySet<WorkState> = new Set(["idle", "done", "clocked_out"]);
 
-/** Every busy session, when they run on more than one computer (spec: "One agent on two computers"). */
+/**
+ * Where a session runs, as a key: a computer's name, this computer, or one cloud thread. Each cloud thread is its
+ * own place, so two threads in one environment are both listed.
+ */
+const whereKey = (session: SessionState): string =>
+  session.runsIn === "cloud" ? `cloud:${session.sessionId}` : `computer:${session.device ?? ""}`;
+
+function placeOf(session: SessionState): AgentPlace {
+  if (session.runsIn === "cloud") {
+    return {
+      cloud: true,
+      ...(session.cloudEnv !== undefined ? { cloudEnv: session.cloudEnv } : {}),
+      state: session.state,
+    };
+  }
+  return { ...(session.device !== undefined ? { device: session.device } : {}), state: session.state };
+}
+
+/**
+ * Every busy session, when they run in more than one place (one-office: "One agent on two computers";
+ * cloud-work-at-desks: "Two cloud threads", "Cloud and laptop").
+ */
 function placesOf(byPriority: readonly SessionState[]): AgentPlace[] | undefined {
   const busy = byPriority.filter((session) => !AT_REST.has(session.state));
-  if (new Set(busy.map((session) => session.device)).size < 2) return undefined;
-  return busy.map((session) => ({
-    ...(session.device !== undefined ? { device: session.device } : {}),
-    state: session.state,
-  }));
+  if (new Set(busy.map(whereKey)).size < 2) return undefined;
+  return busy.map(placeOf);
 }
 
 /** Falls back to idle when a session has been quiet for longer than its state allows. */
@@ -76,14 +97,6 @@ function comparePriority(a: SessionState, b: SessionState): number {
   return (
     rank(a.state) - rank(b.state) || b.lastEventAt - a.lastEventAt || a.sessionId.localeCompare(b.sessionId)
   );
-}
-
-/** A Cloud crew member away from its desk shows as off shift, from the moment it went quiet. */
-function cloudDisplay(member: CloudCrewMember): AgentDisplayState {
-  const shown = displayFor({ id: member.agentId, scheduled: false }, member.sessions, new Map());
-  if (member.atDesk) return shown;
-  const { tool: _tool, statusLine: _statusLine, topic: _topic, ...rest } = shown;
-  return { ...rest, state: "clocked_out", since: member.lastEventAt + CLOUD_QUIET_MS };
 }
 
 /** The harness facts read across all of an agent's sessions, not only the one that decided the status. */
@@ -152,7 +165,7 @@ function displayFor(
 
 /**
  * Replays events in arrival order, applies quiet periods at `clock.now()`, and returns one
- * displayed state per roster agent, in roster order, followed by the Cloud crew in the order they arrived.
+ * displayed state per roster agent, in roster order. Cloud work counts toward the roster agent it names.
  * Same events + same clock = same result.
  */
 export function deriveAgentStates(
@@ -171,16 +184,22 @@ export function deriveAgentStates(
  */
 export function agentStatesFrom(engine: EngineState, clock: Clock, roster: Roster): AgentDisplayState[] {
   const nowMs = clock.now().getTime();
+  const main = mainAgentOf(roster.agents());
   const sessionsByAgent = new Map<string, SessionState[]>();
-  for (const session of engine.sessions.values()) {
-    const list = sessionsByAgent.get(session.agentId) ?? [];
-    list.push(withQuietPeriod(session, nowMs));
-    sessionsByAgent.set(session.agentId, list);
+  for (const raw of engine.sessions.values()) {
+    // A cloud session silent for 30 minutes stops counting (spec: "Gone quiet").
+    if (raw.runsIn === "cloud" && nowMs - raw.lastEventAt >= CLOUD_QUIET_MS) continue;
+    // A note from an older cloud reporter is the main-session agent's (Sam's) work.
+    const agentId = isCloudCrew(raw.agentId) ? main : raw.agentId;
+    if (agentId === undefined) continue;
+    const list = sessionsByAgent.get(agentId) ?? [];
+    list.push(withQuietPeriod({ ...raw, agentId }, nowMs));
+    sessionsByAgent.set(agentId, list);
   }
 
   const startedBy = openHandOffs([...sessionsByAgent.values()].flat());
   const team = roster
     .agents()
     .map((agent) => displayFor(agent, sessionsByAgent.get(agent.id) ?? [], startedBy));
-  return [...team, ...cloudCrewFrom(sessionsByAgent, nowMs).map(cloudDisplay)];
+  return team;
 }
