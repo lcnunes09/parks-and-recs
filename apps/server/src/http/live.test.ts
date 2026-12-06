@@ -242,3 +242,34 @@ describe("GET /live", () => {
     expect((await post(app, port, makeEvent("prompt_received"))).statusCode).toBe(202);
   });
 });
+
+describe("stopping the office", () => {
+  /** A live window that connects but never answers the office's goodbye, like a busy browser tab. */
+  async function silentWindow(port: number) {
+    const { connect } = await import("node:net");
+    const socket = connect(port, "127.0.0.1");
+    await new Promise((resolve) => socket.once("connect", resolve));
+    socket.write(
+      "GET /live HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+        "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n",
+    );
+    await new Promise((resolve) => socket.once("data", resolve));
+    const closed = new Promise<void>((resolve) => {
+      socket.once("close", () => {
+        resolve();
+      });
+    });
+    return { closed };
+  }
+
+  it("A busy window: stops within about a second, even when a window never answers goodbye", async () => {
+    const { app, port } = await setup();
+    const window = await silentWindow(port);
+
+    const started = Date.now();
+    await app.close();
+    await window.closed;
+
+    expect(Date.now() - started).toBeLessThan(2_000);
+  }, 10_000);
+});

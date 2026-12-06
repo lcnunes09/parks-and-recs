@@ -1,3 +1,4 @@
+import type { Socket } from "node:net";
 import { parseAgentEvent, parseQuestionAsk, type AgentEvent, type SeatedMember } from "@parks-and-recs/core";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -80,6 +81,38 @@ const LIVE_AUTH_TIMEOUT_MS = 2_000;
 /** The only message a window sends is the key, so 1 KB is plenty. */
 const LIVE_MAX_MESSAGE_BYTES = 1024;
 
+/**
+ * How long a window gets to answer the office's goodbye when the office stops. The WebSocket library waits up to
+ * 30 s by default, so one busy browser tab could hold up a restart or an update; after this the line is cut.
+ */
+export const GOODBYE_WAIT_MS = 1_000;
+/** The WebSocket close code for "going away": the page shows it is offline and reconnects. */
+const GOING_AWAY = 1001;
+
+/**
+ * Lets the office stop quickly. Every connection is tracked from the moment it opens (live windows included, even
+ * one still being set up), each open window gets a goodbye, and a second later whatever is still open is cut.
+ */
+export function quickStop(
+  app: FastifyInstance,
+  windows: () => Iterable<Pick<LiveSocket, "close">>,
+  waitMs = GOODBYE_WAIT_MS,
+): void {
+  const connections = new Set<Socket>();
+  app.server.on("connection", (socket: Socket) => {
+    connections.add(socket);
+    socket.once("close", () => connections.delete(socket));
+  });
+  app.addHook("preClose", (done) => {
+    for (const window of windows()) window.close(GOING_AWAY, "office stopping");
+    // Do not hold the stop: Node waits for these connections anyway, and the timer cuts them.
+    setTimeout(() => {
+      for (const socket of connections) socket.destroy();
+    }, waitMs).unref();
+    done();
+  });
+}
+
 export type OfficeApp = FastifyInstance;
 
 const NOT_ALLOWED = { error: "not allowed" } as const;
@@ -153,9 +186,23 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
     });
   }
 
-  void app.register(websocket, { options: { maxPayload: LIVE_MAX_MESSAGE_BYTES } });
+  void app.register(websocket, {
+    options: { maxPayload: LIVE_MAX_MESSAGE_BYTES },
+    // quickStop says goodbye instead, and does not wait for answers.
+    preClose: (done) => {
+      done();
+    },
+  });
+  // The live windows that reached the office, for their goodbye.
+  const windows = new Set<LiveSocket>();
+  quickStop(app, () => windows);
   void app.register((instance, _options, done) => {
     instance.get("/live", { websocket: true }, (socket) => {
+      const live = socket as LiveSocket;
+      windows.add(live);
+      live.on("close", () => {
+        windows.delete(live);
+      });
       handleLiveWindow(socket as LiveSocket, {
         token: deps.token,
         projection: deps.projection,
