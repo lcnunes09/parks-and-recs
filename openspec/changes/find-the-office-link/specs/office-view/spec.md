@@ -9,7 +9,7 @@ computer, using its own port, and how to get the private link in a new browser. 
 - **THEN** the last line says "Your office: http://localhost:4317/. New browser? Run parks-open."
 
 #### Scenario: Another port
-- **WHEN** office.env sets OFFICE_PORT=4400 and you restart the office
+- **WHEN** OFFICE_PORT is set to 4400 and you restart the office
 - **THEN** the address printed is http://localhost:4400/
 
 #### Scenario: No key in the output

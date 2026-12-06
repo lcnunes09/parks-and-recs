@@ -260,6 +260,23 @@ Change `~/dev/parks-and-recs` if your copy lives somewhere else, and use `~/.zsh
 a Mac. After each release, type `parks-update`, then reload the office tab (Ctrl+Shift+R, or Cmd+Shift+R on a
 Mac). The `&&` stops at the first step that fails, so a stuck `git pull` never leads to a half-done update.
 
+The last line of `parks-update` (and of `npm run office:restart` and `npm run office:rollback`) is your office's
+address, such as "Your office: http://localhost:4317/. New browser? Run parks-open." In a browser that has
+opened the office before, that address is all you need.
+
+### Lost the link? `parks-open`
+
+A browser that has never opened the office needs the private link once, because it carries the office's key.
+Add a second short command the same way (use `~/.zshrc` on a computer with zsh):
+
+```bash
+echo 'parks-open() { cd ~/dev/parks-and-recs && npm run --silent office:open; }' >> ~/.bashrc && source ~/.bashrc
+```
+
+Type `parks-open` and click the link it prints. The link holds your key, so open it yourself and never paste it
+in a chat, an issue or a pull request. That is also why update, restart and rollback print only the plain
+address.
+
 Use `npm ci` rather than `npm install`: it installs exactly what the project lists and never changes
 the file. The project needs npm 12; an older npm stops with "Unsupported engine" (update it with
 `npm install --global npm@12`).

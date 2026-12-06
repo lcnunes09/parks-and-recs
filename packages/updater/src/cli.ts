@@ -1,4 +1,5 @@
 import { sha256File } from "./checksum.ts";
+import { addressLine } from "./office-address.ts";
 import type { UpdaterPorts } from "./ports.ts";
 import { GitHubReleases } from "./github-releases.ts";
 import { LocalHealthCheck, officeHome, SystemService, tarExtractor } from "./system-adapters.ts";
@@ -47,4 +48,6 @@ if (result === null) {
     ["up_to_date", "updated", "installed_not_running", "restarted"].includes(result.status) ||
     (command === "rollback" && result.status === "rolled_back");
   process.exitCode = ok ? 0 : 1;
+  // Last, so it is the line you see: where the office is. Never the key (only parks-open prints that).
+  console.log(addressLine(process.env));
 }
