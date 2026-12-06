@@ -8,12 +8,12 @@ The office's own small, capped token budget: who may spend it, on what, how the 
 
 ### Requirement: A separate key, off without it
 The office SHALL make model calls only with the fun API key from its settings file, and only from the office
-server. Without a key it SHALL make no calls, SHALL use only written lines, and the Tokens tab SHALL say the
-budget is off and how to turn it on.
+server. Without a key it SHALL make no calls, agents SHALL say nothing (the chat still logs what happens), and the
+Tokens tab SHALL say the budget is off and how to turn it on.
 
 #### Scenario: No key
 - **WHEN** the settings file has no fun API key and two free agents sit at the café
-- **THEN** they chat with written lines, no call is made, and the Tokens tab says "The fun budget is off"
+- **THEN** they say nothing, no call is made, and the Tokens tab says "The fun budget is off"
 
 #### Scenario: The page never holds the key
 - **WHEN** the office page is open with a key set
@@ -37,7 +37,7 @@ agent's fun wallet SHALL be 10k tokens a day, the shared growth pool 5k a day, a
 
 #### Scenario: An empty wallet
 - **WHEN** Priya has 40 tokens left today and sits with Leo at the café
-- **THEN** their conversation uses written lines and no call is made
+- **THEN** they say nothing and no call is made
 
 #### Scenario: A new day
 - **WHEN** Priya's wallet was empty yesterday and the clock passes midnight
@@ -47,11 +47,11 @@ agent's fun wallet SHALL be 10k tokens a day, the shared growth pool 5k a day, a
 - **WHEN** a call reports 120 tokens in and 30 out for a conversation between Leo and Priya
 - **THEN** 150 tokens are recorded, split between their wallets
 
-### Requirement: Model-written banter, with a safe fallback
+### Requirement: Model-written banter, or nothing
 When free agents start a conversation and every speaker's wallet has room, the office MAY ask the model for two
 to four short lines, at most one call a minute. A line SHALL be one sentence of at most 80 characters with no
-secret-looking text; otherwise, or when the call fails or takes longer than 10 seconds, the conversation SHALL use
-written lines. A model-written line SHALL carry a "fun tokens" mark in the chat.
+secret-looking text; otherwise, or when the call fails or takes longer than 10 seconds, the speakers SHALL say
+nothing. A model-written line SHALL carry a "fun tokens" mark in the chat.
 
 #### Scenario: A good answer
 - **WHEN** the model returns three suitable lines for Leo and Priya at the café
@@ -59,7 +59,7 @@ written lines. A model-written line SHALL carry a "fun tokens" mark in the chat.
 
 #### Scenario: The call fails
 - **WHEN** the call times out
-- **THEN** Leo and Priya chat with written lines and nothing is charged
+- **THEN** Leo and Priya say nothing and nothing is charged
 
 ### Requirement: Today's thought
 Once each evening at 18:00 local time, or when the office starts later that day, each agent that finished at

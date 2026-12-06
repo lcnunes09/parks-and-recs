@@ -65,7 +65,7 @@ function Message({
           )}
         </small>
         <div>
-          <span className={line.kind === "work" ? "work" : undefined}>{line.text}</span>
+          <span className={line.kind === "social" ? undefined : line.kind}>{line.text}</span>
         </div>
       </div>
     </li>
@@ -79,7 +79,11 @@ function Message({
  */
 export function ChatSection({ rows, chat, open, onToggle }: ChatSectionProps) {
   const [filter, setFilter] = useState<Filter>("all");
-  const shown = filter === "all" ? chat : chat.filter((line) => line.kind === filter);
+  // Social is free time: what really happened (life lines) and what the model wrote, together.
+  const shown =
+    filter === "all"
+      ? chat
+      : chat.filter((line) => (filter === "work" ? line.kind === "work" : line.kind !== "work"));
   const rowOf = (agentId: string) => rows.find((row) => row.agentId === agentId);
   return (
     <section className="team-section chat" aria-label="Office chat">

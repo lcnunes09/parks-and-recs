@@ -10,19 +10,20 @@ export {
   walkCeoToPlace,
 } from "./ceo.ts";
 export type { CeoLife, CeoPlace } from "./ceo.ts";
-export { dayPart, EXCHANGES, type DayPart, type Exchange } from "./exchanges.ts";
 export {
   LINE_SECONDS,
+  LINES_WAIT_SECONDS,
   NO_CHATS,
   speaking,
   talk,
+  withInvite,
   withLines,
   type Chats,
   type Said,
   type SaidAt,
   type Started,
-  type TalkFacts,
 } from "./talk.ts";
+export { movesBetween, moveWords, spotWords, type Move } from "./moves.ts";
 export { chooseSpot } from "./choose.ts";
 export { ceoDrawn, drawnAgent, facingAlong, foodBubble, type Drawn, type DrawnAgent } from "./draw.ts";
 export { lunchRush, minuteOfDay } from "./day.ts";

@@ -1,32 +1,26 @@
-import { chooseExchange, fill, NO_MEMORY, remember, type Memory } from "./choose-exchange.ts";
-import { dayPart, EXCHANGES, type DayPart } from "./exchanges.ts";
-import type { Mood } from "./mood.ts";
 import { SPOTS, type SpotId } from "./spots.ts";
 import type { World } from "./step.ts";
 
 /**
- * Social chat: `talk(world, chats, seconds, random, …)` returns the conversations `seconds` later and the lines
- * just said. Like `step`, it is a pure reducer with an injected random source, so the same seed gives the same
- * conversations and every spec scenario is a short test. It reads where agents sit and never moves anyone.
+ * Social chat: `talk(world, chats, seconds, random, canTalk)` returns the meetings `seconds` later and the lines
+ * just said. The office holds no written lines (chat-without-scripts): a meeting starts with no lines, the page
+ * asks the office for model-written ones paid from the speakers' fun wallets, and if none come the meeting ends
+ * quietly. Like `step`, it is a pure reducer with an injected random source, so the same seed gives the same
+ * meetings, and it never moves anyone.
  */
 
-/** One line of a conversation. */
+/** One line, always written by the model from the office's token budget. */
 export interface Said {
   readonly speaker: string;
   readonly text: string;
-  /** Written by the model from the office's token budget, not from the written set. */
   readonly fun?: true;
 }
 
-/** A conversation that just started: the page may ask the office for model-written lines for it. */
+/** A meeting that just started: the page may ask the office for lines for it. */
 export interface Started {
   readonly spot: SpotId;
   /** Who takes part, in speaking order. */
   readonly speakers: readonly string[];
-  /** The time of day, for the model's prompt. */
-  readonly part: DayPart;
-  /** The line it opened with (already said by the first speaker), for the model to answer. */
-  readonly opener: string;
 }
 
 /** A line just said at a spot, for the chat log. */
@@ -38,39 +32,38 @@ export interface SaidAt extends Said {
 
 export interface Conversation {
   readonly id: string;
+  readonly speakers: readonly string[];
+  /** Empty until the model's lines arrive. */
   readonly lines: readonly Said[];
-  /** The line being said now, and how many seconds it has left. */
+  /** The line being said now (−1 before the first), and how many seconds it (or the wait for lines) has left. */
   readonly index: number;
   readonly left: number;
 }
 
+/** A single paid line shown over its speaker for a few seconds, such as an invite. */
+interface Solo {
+  readonly text: string;
+  readonly left: number;
+}
+
 export interface Chats {
-  /** At most one conversation per spot. */
+  /** At most one meeting per spot. */
   readonly running: ReadonlyMap<SpotId, Conversation>;
-  /** Seconds before a new conversation may start at a spot that has company. */
+  /** Seconds before a new meeting may start at a spot that has company. */
   readonly waits: ReadonlyMap<SpotId, number>;
-  /** Which exchanges were said, and when, so none comes back within the hour (see `choose-exchange.ts`). */
-  readonly memory: Memory;
-  /** How many conversations have started, for each one's id. */
+  /** Single lines (invites) showing over their speakers. */
+  readonly solos: ReadonlyMap<string, Solo>;
+  /** How many meetings have started, for each one's id. */
   readonly count: number;
 }
 
-export const NO_CHATS: Chats = { running: new Map(), waits: new Map(), memory: NO_MEMORY, count: 0 };
-
-/** What the office already shows about everyone, for exchanges about them. All optional: none is needed. */
-export interface TalkFacts {
-  /** Personal names ("Priya"), for `{a}` and `{b}`. */
-  readonly names?: ReadonlyMap<string, string>;
-  /** Job titles ("Reviewer"). */
-  readonly jobs?: ReadonlyMap<string, string>;
-  /** Hand-offs today, as "from>to" agent ids. */
-  readonly handoffs?: ReadonlySet<string>;
-  readonly day?: "busy" | "quiet" | undefined;
-}
+export const NO_CHATS: Chats = { running: new Map(), waits: new Map(), solos: new Map(), count: 0 };
 
 /** How long each line shows as a bubble. */
 export const LINE_SECONDS = 4;
-/** The pause between conversations at a spot. */
+/** How long a meeting waits for the model's lines (the office gives the model 10 s) before ending quietly. */
+export const LINES_WAIT_SECONDS = 12;
+/** The pause between meetings at a spot. */
 const PAUSE = [20, 60] as const;
 
 type Random = () => number;
@@ -84,62 +77,33 @@ function sittersAt(world: World, spot: SpotId): string[] {
     .sort();
 }
 
-/**
- * The next conversation at a spot: an exchange chosen for two of the people sitting there (A opens, B answers,
- * then A, then B), with their names filled in. Nothing when every fitting exchange was said in the last hour.
- */
-function compose(
-  spot: SpotId,
-  sitters: readonly string[],
-  random: Random,
-  minute: number,
-  moods: ReadonlyMap<string, Mood>,
-  memory: Memory,
-  facts: TalkFacts,
-): { readonly lines: Said[]; readonly memory: Memory } | undefined {
+/** Two of the people sitting at a spot, chosen by the seeded random: the first speaks first. */
+function pair(sitters: readonly string[], random: Random): string[] {
   const first = Math.floor(random() * sitters.length);
-  const a = sitters.at(first) ?? "";
-  const b = sitters.at((first + 1) % sitters.length) ?? "";
-  const chosen = chooseExchange(
-    EXCHANGES,
-    [
-      [a, b],
-      [b, a],
-    ],
-    {
-      spot,
-      part: dayPart(minute),
-      moods,
-      jobs: facts.jobs ?? new Map(),
-      handoffs: facts.handoffs ?? new Set(),
-      day: facts.day,
-    },
-    memory,
-    minute,
-    random,
-  );
-  if (chosen === undefined) return undefined;
-  const names = facts.names ?? new Map();
-  const lines = chosen.exchange.lines.map((text, i) => ({
-    speaker: i % 2 === 0 ? chosen.a : chosen.b,
-    text: fill(text, chosen.a, chosen.b, names),
-  }));
-  return { lines, memory: remember(memory, chosen.exchange.id, minute, chosen.newRound) };
+  return [sitters.at(first) ?? "", sitters.at((first + 1) % sitters.length) ?? ""];
 }
 
-/** Moves every spot's conversation on by `seconds`; `minute` is the minute of the local day. */
+/** Counts every invite bubble down, dropping the ones whose time is up. */
+function tickSolos(solos: ReadonlyMap<string, Solo>, seconds: number): Map<string, Solo> {
+  const next = new Map<string, Solo>();
+  for (const [speaker, solo] of solos)
+    if (solo.left - seconds > 0) next.set(speaker, { ...solo, left: solo.left - seconds });
+  return next;
+}
+
+/**
+ * Moves every spot's meeting on by `seconds`. `canTalk` is whether the page may ask for model lines at all (the
+ * fun budget is on); without it nobody meets to talk, and the log shows only where everyone went.
+ */
 export function talk(
   world: World,
   chats: Chats,
   seconds: number,
   random: Random,
-  minute: number,
-  moods: ReadonlyMap<string, Mood>,
-  facts: TalkFacts = {},
+  canTalk: boolean,
 ): { readonly chats: Chats; readonly said: readonly SaidAt[]; readonly started: readonly Started[] } {
   const running = new Map(chats.running);
   const waits = new Map(chats.waits);
-  let memory = chats.memory;
   let count = chats.count;
   const said: SaidAt[] = [];
   const started: Started[] = [];
@@ -152,8 +116,8 @@ export function talk(
     const sitters = sittersAt(world, spot);
     const now = running.get(spot);
     if (now) {
-      // Work interrupts: the moment a speaker leaves the spot, the conversation stops.
-      if (now.lines.some(({ speaker }) => !sitters.includes(speaker))) {
+      // Work interrupts: the moment a speaker leaves the spot, the meeting stops.
+      if (now.speakers.some((speaker) => !sitters.includes(speaker))) {
         end(spot);
         continue;
       }
@@ -164,6 +128,7 @@ export function talk(
       }
       const index = now.index + 1;
       const line = now.lines.at(index);
+      // No lines came in time, or the last line is over.
       if (line === undefined) {
         end(spot);
         continue;
@@ -172,8 +137,8 @@ export function talk(
       said.push({ ...line, spot, conversation: now.id });
       continue;
     }
-    // Nobody to talk to.
-    if (sitters.length < 2) {
+    // Nobody to talk to, or nothing to talk with.
+    if (sitters.length < 2 || !canTalk) {
       waits.delete(spot);
       continue;
     }
@@ -182,53 +147,46 @@ export function talk(
       waits.set(spot, wait);
       continue;
     }
-    const next = compose(spot, sitters, random, minute, moods, memory, facts);
-    const opening = next?.lines[0];
-    // Everything that fits was said in the last hour: a quiet spell, then try again.
-    if (next === undefined || opening === undefined) {
-      waits.set(spot, pause(random));
-      continue;
-    }
-    memory = next.memory;
     count += 1;
-    const id = `${spot}-${String(count)}`;
+    const speakers = pair(sitters, random);
     waits.delete(spot);
-    running.set(spot, { id, lines: next.lines, index: 0, left: LINE_SECONDS });
-    said.push({ ...opening, spot, conversation: id });
-    started.push({
-      spot,
-      speakers: [...new Set(next.lines.map((line) => line.speaker))],
-      part: dayPart(minute),
-      opener: opening.text,
+    running.set(spot, {
+      id: `${spot}-${String(count)}`,
+      speakers,
+      lines: [],
+      index: -1,
+      left: LINES_WAIT_SECONDS,
     });
+    started.push({ spot, speakers });
   }
-  return { chats: { running, waits, memory, count }, said, started };
+  return { chats: { running, waits, solos: tickSolos(chats.solos, seconds), count }, said, started };
 }
 
 /**
- * Lines from the model for a conversation already running: they replace the written lines still to come, so the
- * opening line stays and the speakers carry on in turn. Lines for another spot, or from someone not in the
- * conversation, are ignored (the written lines go on).
+ * The model's lines for a meeting waiting for them: the speakers say them in turn from the next tick. Lines for
+ * a spot with no meeting, for a meeting already talking, or from someone not in it are ignored.
  */
 export function withLines(chats: Chats, spot: SpotId, lines: readonly Said[]): Chats {
   const now = chats.running.get(spot);
-  if (now === undefined || lines.length === 0) return chats;
-  const speakers = new Set(now.lines.map((line) => line.speaker));
-  if (!lines.every((line) => speakers.has(line.speaker))) return chats;
+  if (now === undefined || now.lines.length > 0 || lines.length === 0) return chats;
+  if (!lines.every((line) => now.speakers.includes(line.speaker))) return chats;
   const fun = lines.map(({ speaker, text }) => ({ speaker, text, fun: true as const }));
-  const running = new Map(chats.running).set(spot, {
-    ...now,
-    lines: [...now.lines.slice(0, now.index + 1), ...fun],
-  });
+  const running = new Map(chats.running).set(spot, { ...now, lines: fun, index: -1, left: 0 });
   return { ...chats, running };
+}
+
+/** An invite the model wrote: it shows over the inviter for a few seconds. */
+export function withInvite(chats: Chats, speaker: string, text: string): Chats {
+  return { ...chats, solos: new Map(chats.solos).set(speaker, { text, left: LINE_SECONDS }) };
 }
 
 /** What each agent is saying right now, for the bubbles over their heads. */
 export function speaking(chats: Chats): ReadonlyMap<string, string> {
   const now = new Map<string, string>();
+  for (const [speaker, { text }] of chats.solos) now.set(speaker, text);
   for (const { lines, index } of chats.running.values()) {
     const line = lines.at(index);
-    if (line) now.set(line.speaker, line.text);
+    if (line && index >= 0) now.set(line.speaker, line.text);
   }
   return now;
 }

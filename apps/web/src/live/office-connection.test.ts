@@ -181,8 +181,6 @@ describe("asking the office for café lines", () => {
     spot: "café",
     speakers: ["builder", "reviewer"],
     moods: ["happy", "tired"],
-    part: "evening",
-    opener: "Long day. Good day, though.",
   } as const;
   function liveHarness() {
     const h = harness();

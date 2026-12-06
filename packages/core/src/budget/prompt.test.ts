@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { banterPrompt, reflectionFacts, reflectionPrompt, speechPrompt } from "./prompt.ts";
+import {
+  banterPrompt,
+  dayPartAt,
+  invitePrompt,
+  reflectionFacts,
+  reflectionPrompt,
+  speechPrompt,
+} from "./prompt.ts";
 
 const leo = { name: "Leo", title: "Builder", role: "Writes the code" };
 const priya = { name: "Priya", title: "Reviewer" };
@@ -71,6 +78,61 @@ describe("banterPrompt", () => {
     expect(prompt.user).toContain("Kenji: Best of three?");
     expect(prompt.system).toContain("Each line answers the one before it");
     expect(prompt.user).toMatch(/replies that follow/);
+  });
+});
+
+describe("dayPartAt", () => {
+  const at = (hours: number, minutes = 0) => new Date(2026, 11, 6, hours, minutes);
+
+  it("Late at night: 10:34 PM on this computer's clock is night", () => {
+    expect(dayPartAt(at(22, 34))).toBe("night");
+    expect(dayPartAt(at(5, 59))).toBe("night");
+  });
+
+  it("splits the rest of the day into morning, lunch, afternoon and evening", () => {
+    expect([at(6), at(11, 59), at(12), at(13, 29), at(13, 30), at(17), at(21, 59)].map(dayPartAt)).toEqual([
+      "morning",
+      "morning",
+      "lunch",
+      "lunch",
+      "afternoon",
+      "evening",
+      "evening",
+    ]);
+  });
+});
+
+describe("the time of day in a prompt", () => {
+  it("Late at night: says it is night, so nobody talks about lunch", () => {
+    const prompt = banterPrompt({
+      speakers: [
+        { ...leo, mood: "tired" },
+        { ...priya, mood: "happy" },
+      ],
+      place: "café",
+      part: "night",
+      said: [],
+    });
+    expect(prompt.user).toContain("at the café at night");
+    expect(prompt.user).toContain("Write their small talk");
+  });
+});
+
+describe("invitePrompt", () => {
+  it("Ping-pong?: asks for one line from the inviter to the invited, with only office facts", () => {
+    const prompt = invitePrompt({
+      inviter: { ...leo, mood: "happy" },
+      invited: priya,
+      place: "game corner",
+      part: "afternoon",
+    });
+
+    expect(prompt.user).toContain("Leo (Builder, writes the code), feeling happy");
+    expect(prompt.user).toContain(
+      "invites Priya (Reviewer) to join them at the game corner in the afternoon",
+    );
+    expect(prompt.system).toMatch(/one line/i);
+    expect(prompt.system).toMatch(/never mention code/i);
   });
 });
 

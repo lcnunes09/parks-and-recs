@@ -56,7 +56,7 @@ SQLite). Rows are kept; they are tiny (a few hundred a day).
 3. Call the model with a 10 s timeout.
 4. Record the **reported** usage: `input_tokens + cache_creation_input_tokens + cache_read_input_tokens +
    output_tokens`, then drop the reservation. A failed call records nothing (the API does not charge an
-   error), and the page falls back to written lines.
+   error), and the speakers say nothing (chat-without-scripts).
 
 ### 4. The model call
 
@@ -123,7 +123,7 @@ KPI cards and the seven-day table, and the card line "Fun wallet 1.2k / 10k". No
   case to cents a day. If the key leaks, the console limit caps the damage; the key stays in `.env`, never in
   logs, the page or the relay.
 - **Odd lines.** A model can write something off-tone. Mitigation: short lines, a fixed voice, checks on every
-  line, and the written set always ready.
+  line, and silence when a line fails a check (chat-without-scripts removed the written set).
 - **One more network connection.** The server stays bound to localhost; the call is outbound only.
 - **Estimates.** The pre-call estimate is rough but cautious; the record uses real usage, so the totals are exact.
 

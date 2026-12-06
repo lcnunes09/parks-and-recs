@@ -1346,6 +1346,12 @@ code {
   color: var(--ink);
 }
 
+/* Life lines are a log of what happened ("Iris went to the café"), not speech: quiet italic, no bubble. */
+.chat .msg .life {
+  color: var(--muted);
+  font-style: italic;
+}
+
 /* The project in a line's small print: quiet text with a colour dot, lighter than the speaker's name. */
 .chat .chat-project {
   display: inline-flex;

@@ -125,6 +125,14 @@ describe("echoes", () => {
     expect(echoes(log, line("generalist", "Thinking", 60_000))).toBe(false);
   });
 
+  it("A calm log: the same life line for the same agent within 10 minutes is an echo too", () => {
+    const went: ChatLine = { at: 0, from: "spec-writer", text: "Iris went to the café", kind: "life" };
+    expect(echoes([went], { ...went, at: 5 * 60_000 })).toBe(true);
+    expect(echoes([went], { ...went, at: ECHO_MS })).toBe(false);
+    // A work line with the same words is a different thing.
+    expect(echoes([{ ...went, kind: "work" }], { ...went, at: 60_000 })).toBe(false);
+  });
+
   it("never counts a social line as an echo", () => {
     const social: ChatLine = { ...line("generalist", "Reading files", 60_000), kind: "social" };
     expect(echoes(log, social)).toBe(false);
