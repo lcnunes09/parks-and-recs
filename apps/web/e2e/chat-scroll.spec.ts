@@ -1,0 +1,58 @@
+import { expect, test } from "@playwright/test";
+import { TestOffice } from "./office.ts";
+
+/** Its own office, so the chat holds exactly the lines this test makes. */
+const office = new TestOffice();
+
+test.beforeAll(async () => {
+  await office.start();
+});
+
+test.afterAll(async () => {
+  await office.remove();
+});
+
+test("A long chat: the Chat header stays at the top of its section, so you can fold it from anywhere", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+  const ids = [
+    "generalist",
+    "spec-writer",
+    "ux-designer",
+    "builder",
+    "reviewer",
+    "qa-tester",
+    "release-keeper",
+  ];
+  for (const id of ids) {
+    await office.post("tool_started", id, { tool: "Read" });
+    await office.post("reply_ready", id);
+  }
+  const chat = page.getByRole("region", { name: "Office chat" });
+  await expect(chat.getByRole("listitem")).toHaveCount(ids.length * 2);
+  expect(await chat.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+
+  // Read to the newest line at the bottom, as you would.
+  await chat.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  const fold = chat.getByRole("button", { name: /Chat/ });
+  const header = await fold.boundingBox();
+  const section = await chat.boundingBox();
+  // The header is still at the top of the section, and nothing covers it.
+  expect(header !== null && section !== null && header.y >= section.y && header.y < section.y + 40).toBe(
+    true,
+  );
+  const onTop = await fold.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+  });
+  expect(onTop).toBe(true);
+  await page.screenshot({ path: "design-shots/desktop-chat-scrolled.png" });
+
+  await fold.click();
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+});

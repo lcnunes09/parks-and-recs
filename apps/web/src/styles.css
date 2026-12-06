@@ -631,6 +631,19 @@ code {
   flex: none;
 }
 
+/* Every section keeps at least its header in view, and a long For you list scrolls instead of squeezing them. */
+.floating .side > .needs-you,
+.floating .side > .team-section {
+  min-height: 2.4rem;
+}
+
+.floating .side > .for-you {
+  flex: 0 1 auto;
+  max-height: 30%;
+  min-height: 0;
+  overflow-y: auto;
+}
+
 /*
  * Prototype v5: compact type in the left column, so more of the team fits without scrolling,
  * and slim rounded scrollbars in the card colours instead of the system's dark ones with arrows.
@@ -656,6 +669,19 @@ code {
 
 .side .fold-header button {
   padding: 3px 4px;
+}
+
+/*
+ * A long Team or Chat scrolls inside its own section; its header stays at the top so you can fold it from
+ * anywhere. The header pulls itself into the section's top padding and covers it, so lines never show above it.
+ */
+.side .fold-header {
+  position: sticky;
+  top: -8px;
+  z-index: 1;
+  margin-top: -8px;
+  padding-top: 8px;
+  background: var(--panel);
 }
 
 .side .count {
