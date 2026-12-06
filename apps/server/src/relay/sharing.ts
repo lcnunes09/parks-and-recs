@@ -5,7 +5,7 @@ import { MIN_KEY_LENGTH, settingOf } from "./relay-collector.ts";
 export interface Sharing {
   /** Lets this office's notes into the relay. */
   readonly computerKey: string;
-  /** This computer's name on cards and in the Control tower, such as "Ahsoka". */
+  /** This computer's name on cards and in the Control tower, such as "Home-PC". */
   readonly device: string;
   /** A random id kept in office.env, so two computers cannot share under one name. */
   readonly installId: string;
@@ -16,8 +16,8 @@ const INSTALL_ID = /^inst_[A-Za-z0-9_]{1,59}$/;
 export const FALLBACK_NAME = "This computer";
 
 /**
- * The machine's own name, cleaned up to what a note may carry: up to the first dot ("ahsoka.local" is
- * "ahsoka"), only letters, numbers, spaces and dashes, at most 24 characters, ending on a letter or number.
+ * The machine's own name, cleaned up to what a note may carry: up to the first dot ("home-pc.local" is
+ * "home-pc"), only letters, numbers, spaces and dashes, at most 24 characters, ending on a letter or number.
  */
 export function machineName(hostname: string): string {
   const cleaned = (hostname.split(".")[0] ?? "")
@@ -46,7 +46,7 @@ export function sharingSettings(
   const chosen = settingOf(officeEnv, "OFFICE_DEVICE");
   if (chosen !== undefined && !isDeviceName(chosen))
     return {
-      problem: "OFFICE_DEVICE must be 1-24 letters, numbers, spaces or dashes, such as Ahsoka or Desk PC.",
+      problem: "OFFICE_DEVICE must be 1-24 letters, numbers, spaces or dashes, such as Home-PC or Desk PC.",
     };
   return { sharing: { computerKey, device: chosen ?? machineName(hostname), installId } };
 }

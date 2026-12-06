@@ -3,7 +3,7 @@
 ## Why
 
 A cloud session's card says "Runs on: Claude's cloud". For your own computers the card names the computer
-("Ahsoka", "Beskar"), but every cloud session looks the same. If you have more than one cloud environment
+("Home-PC", "Work-PC"), but every cloud session looks the same. If you have more than one cloud environment
 (for example one with the relay set up and one locked down), you can't tell which one a session used, so you
 can't tell which settings, network rules and secrets it had.
 

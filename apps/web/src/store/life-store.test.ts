@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { seededRandom } from "../office-model/index.ts";
 import { createOfficeStore } from "./office-store.ts";
-import { createLifeStore, startLifeClock, tickLife, type BanterAsk } from "./life-store.ts";
+import { createLifeStore, meetTeam, startLifeClock, tickLife, type BanterAsk } from "./life-store.ts";
 import { speaking } from "../office-model/index.ts";
 
 const team = [
@@ -40,6 +40,33 @@ describe("life store", () => {
 
     expect([...life.getState().world.agents.keys()]).toEqual(["builder", "reviewer"]);
     expect(office.getState()).toBe(before);
+  });
+
+  it("meets the team as soon as the office names it, before the first tick, so a card opened at once shows needs", () => {
+    const office = officeWith({ builder: "calling_tool", reviewer: "idle" });
+    // No time passes and nothing is chosen: meeting never draws a random number.
+    const life = createLifeStore({
+      random: () => {
+        throw new Error("meeting the team must not use chance");
+      },
+    });
+
+    meetTeam(office.getState(), life);
+
+    const agents = life.getState().world.agents;
+    expect([...agents.keys()]).toEqual(["builder", "reviewer"]);
+    expect(agents.get("builder")?.plan).toEqual({ kind: "desk", rest: undefined });
+  });
+
+  it("leaves everyone it already knows where they are when it meets the team again", () => {
+    const office = officeWith({ builder: "calling_tool", reviewer: "idle" });
+    const life = createLifeStore({ random: seededRandom(1) });
+    for (let i = 0; i < 30; i++) tickLife(office.getState(), life, 1);
+    const before = life.getState().world;
+
+    meetTeam(office.getState(), life);
+
+    expect(life.getState().world).toBe(before);
   });
 
   it("A thread on your phone: a teammate working in the cloud lives in the building like everyone else", () => {

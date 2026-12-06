@@ -27,8 +27,8 @@ your computers, its status SHALL come from the most urgent one and its card SHAL
 - **THEN** Sam shows "Needs you" and his card lists both, each with "Claude's cloud"
 
 #### Scenario: Cloud and laptop
-- **WHEN** a cloud thread is thinking and a session on Ahsoka is running a command
-- **THEN** Sam's card lists "Claude's cloud: Thinking" and "Ahsoka: Running a command"
+- **WHEN** a cloud thread is thinking and a session on Home-PC is running a command
+- **THEN** Sam's card lists "Claude's cloud: Thinking" and "Home-PC: Running a command"
 
 #### Scenario: Nothing reported
 - **WHEN** a cloud thread never reported its model
