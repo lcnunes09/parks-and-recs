@@ -65,13 +65,19 @@ type Stamped =
 /**
  * The same rules as the office, then the origin the key allows: the topic (your words) never travels; a cloud
  * note is always cloud work and cannot name a computer; a computer's note must name its computer and office,
- * and cannot claim to be cloud work.
+ * and cannot claim to be cloud work (nor a cloud environment or start code).
  */
 function stamp(raw: unknown, sender: Sender): Stamped {
   const parsed = parseAgentEvent(raw);
   if (!parsed.ok) return { ok: false, errors: parsed.errors.map((error) => error.reason) };
-  const { topic: _topic, device, installId, runsIn, ...note } = parsed.event;
-  if (sender === "cloud") return { ok: true, note: { ...note, runsIn: "cloud" } };
+  const { topic: _topic, device, installId, runsIn, cloudEnv, startedFrom, ...note } = parsed.event;
+  if (sender === "cloud") {
+    const origin = {
+      ...(cloudEnv !== undefined ? { cloudEnv } : {}),
+      ...(startedFrom !== undefined ? { startedFrom } : {}),
+    };
+    return { ok: true, note: { ...note, ...origin, runsIn: "cloud" } };
+  }
   if (device === undefined) return { ok: false, errors: ["device: is required from a computer"] };
   if (installId === undefined) return { ok: false, errors: ["installId: is required from a computer"] };
   const place: Partial<AgentEvent> = runsIn === undefined || runsIn === "cloud" ? {} : { runsIn };

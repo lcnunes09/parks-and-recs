@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { parseOfficeToken, parseRoster } from "@parks-and-recs/core";
 import { DEFAULT_AGENT } from "./default-agent.ts";
 import type { OfficeAddress, SendOutcome } from "./send.ts";
+import { cloudOriginFrom } from "./cloud-origin.ts";
 import { runsInFrom } from "./runs-in.ts";
 import { toEvent } from "./to-event.ts";
 
@@ -108,5 +109,5 @@ async function reportFromTheCloud(deps: ReporterDeps): Promise<void> {
     runsIn: "cloud",
     shareTopic: false,
   });
-  if (event !== null) await deps.sendToRelay(event, target);
+  if (event !== null) await deps.sendToRelay({ ...event, ...cloudOriginFrom(deps.env) }, target);
 }

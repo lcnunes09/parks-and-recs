@@ -175,6 +175,31 @@ describe("How it runs", () => {
     expect(facts.get("Starts with")).toBe("The project's CLAUDE.md");
   });
 
+  it("Two environments: names the cloud environment you set, after Claude's cloud", () => {
+    const facts = new Map(howItRuns({ runsIn: "cloud", cloudEnv: "Default", member: {} }, titleOf, NOW));
+    expect(facts.get("Runs on")).toBe("Claude's cloud · Default");
+  });
+
+  it.each([
+    ["From a Claude project", "remote_projects", "A Claude project"],
+    ["A start the office doesn't know yet", "remote_mobile", "remote_mobile"],
+  ])("%s: says where the request came from", (_why, startedFrom, words) => {
+    const facts = howItRuns({ runsIn: "cloud", startedFrom, member: {} }, titleOf, NOW);
+    expect(facts.slice(0, 2)).toEqual([
+      ["Runs on", "Claude's cloud"],
+      ["Started from", words],
+    ]);
+  });
+
+  it("No code: leaves Started from out, and never shows it for work on your computers", () => {
+    expect(new Map(howItRuns({ runsIn: "cloud", member: {} }, titleOf, NOW)).has("Started from")).toBe(false);
+    const local = new Map(
+      howItRuns({ runsIn: "terminal", startedFrom: "cli", cloudEnv: "X", member: {} }, titleOf, NOW),
+    );
+    expect(local.has("Started from")).toBe(false);
+    expect(local.get("Runs on")).toBe("Your computer");
+  });
+
   it("shows the model and mode a cloud session reported", () => {
     const facts = new Map(
       howItRuns(

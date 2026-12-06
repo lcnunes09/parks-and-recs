@@ -22,6 +22,9 @@ export interface AgentView {
   readonly topic?: string;
   /** Which of your computers the deciding session runs on, such as "Laptop" (one-office). */
   readonly device?: string;
+  /** Where a cloud request came from: the environment's name you set, and Claude Code's start code. */
+  readonly cloudEnv?: string;
+  readonly startedFrom?: string;
   /** Each busy session with its computer, when the agent works on more than one (one-office). */
   readonly places?: readonly AgentPlace[];
   /** Harness facts (harness in the office): when the office last heard from the agent, its permission mode… */

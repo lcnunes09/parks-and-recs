@@ -13,6 +13,9 @@ export interface HarnessRow {
   readonly runsIn?: AgentView["runsIn"];
   /** Which of your computers it runs on, when the office shares (one-office). */
   readonly device?: string | undefined;
+  /** Where a cloud request came from (cloud work only): the environment's name and Claude Code's start code. */
+  readonly cloudEnv?: string | undefined;
+  readonly startedFrom?: string | undefined;
   readonly lastHeardAt?: number | undefined;
   readonly permissionMode?: PermissionMode | undefined;
   /** The model the session itself reported, when Claude Code sent it. */
@@ -55,6 +58,24 @@ export function runBadge(row: HarnessRow, titleOf: (agentId: string) => string):
     kind,
     words: computer === undefined ? (RUN_BADGES.get(kind)?.words ?? "") : `Runs on ${computer}`,
   };
+}
+
+/**
+ * Claude Code's start codes in words. A code missing here still shows as it is, so a new surface is visible the
+ * first time it appears; adding its words is one new row. The phone or computer you typed on is never known.
+ */
+const START_WORDS: ReadonlyMap<string, string> = new Map([["remote_projects", "A Claude project"]]);
+
+/** The card's "Runs on" words: a named computer, or a cloud environment you named, or the plain place. */
+function runsOnWords(row: HarnessRow, kind: Exclude<BadgeKind, "helper">): string {
+  const place = computerName(row, kind) ?? RUN_BADGES.get(kind)?.card ?? UNKNOWN;
+  return kind === "cloud" && row.cloudEnv !== undefined ? `${place} · ${row.cloudEnv}` : place;
+}
+
+/** "Started from", only for cloud work that gave a start code. */
+function startedFrom(row: HarnessRow, kind: Exclude<BadgeKind, "helper">): [string, string][] {
+  if (kind !== "cloud" || row.startedFrom === undefined) return [];
+  return [["Started from", START_WORDS.get(row.startedFrom) ?? row.startedFrom]];
 }
 
 // ---------- tools ----------
@@ -187,7 +208,8 @@ export function howItRuns(
         : `${harness.definition} and ${PROJECT_INSTRUCTIONS}`;
   const model = row.model ?? (harness === undefined ? gap : (harness.model ?? DEFAULT_MODEL));
   return [
-    ["Runs on", computerName(row, kind) ?? RUN_BADGES.get(kind)?.card ?? UNKNOWN],
+    ["Runs on", runsOnWords(row, kind)],
+    ...startedFrom(row, kind),
     ...(row.helperOf === undefined ? [] : [["Started by", titleOf(row.helperOf)] as [string, string]]),
     ["Model", model],
     ["Permission mode", row.permissionMode === undefined ? gap : modeWords(row.permissionMode)],

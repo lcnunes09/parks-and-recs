@@ -99,12 +99,17 @@ environment or edit the one you use.
 
 1. **Network access:** under **Allowed domains**, add your relay's host, for example
    `parks-and-recs-relay.<your-name>.workers.dev`. Keep **Allow package managers** ticked.
-2. **Environment variables:** add both lines:
+2. **Environment variables:** add these lines:
 
    ```text
    OFFICE_RELAY_URL=https://parks-and-recs-relay.<your-name>.workers.dev
    NODE_USE_ENV_PROXY=1
+   OFFICE_ENVIRONMENT=Default
    ```
+
+   The third line is optional: it names this environment on each cloud session's card ("Claude's cloud ·
+   Default"), so you can tell environments apart. Use a short plain name (letters, numbers, spaces and dashes,
+   up to 24), like a computer name. Without it the card just says "Claude's cloud".
 
    The second line matters. Node's built-in `fetch` skips the cloud's network gateway unless it's told to use
    it, and the gateway is what adds the write key (step 3). Without it, every note reaches the relay with no
@@ -115,6 +120,11 @@ environment or edit the one you use.
    host on the way out, so the key is never visible inside the session.
 
 New cloud sessions on that environment use these settings. Sessions that are already running don't.
+
+**Where a request came from.** A cloud session's card also shows **Started from** when Claude Code says how
+the session began, for example "A Claude project". A start the office has no words for yet shows as its code
+(like `remote_mobile`). The card can't show which phone or computer you typed on: Claude's cloud doesn't tell
+the session that.
 
 Full reference: <https://code.claude.com/docs/en/cloud-environments#network-access>.
 

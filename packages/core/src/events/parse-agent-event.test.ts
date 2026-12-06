@@ -175,7 +175,22 @@ describe("parseAgentEvent: harness facts", () => {
     ]);
   });
 
+  it("keeps a cloud environment's name and the start code (where a cloud request came from)", () => {
+    const result = parseAgentEvent(validRawEvent({ cloudEnv: "Default", startedFrom: "remote_projects" }));
+    expect(result.ok && [result.event.cloudEnv, result.event.startedFrom]).toEqual([
+      "Default",
+      "remote_projects",
+    ]);
+  });
+
   it.each([
+    ["cloudEnv", "two\nlines"],
+    ["cloudEnv", "e".repeat(25)],
+    ["cloudEnv", "https://x.example"],
+    ["startedFrom", "s".repeat(33)],
+    ["startedFrom", "remote projects"],
+    ["startedFrom", "a/b"],
+    ["startedFrom", ""],
     ["device", ""],
     ["device", "d".repeat(25)],
     ["device", "Laptop; rm"],

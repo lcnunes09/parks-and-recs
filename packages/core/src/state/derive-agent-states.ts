@@ -25,6 +25,9 @@ export interface AgentDisplayState {
   readonly topic?: string;
   /** The computer the deciding session runs on; absent for this computer and the cloud (one-office). */
   readonly device?: string;
+  /** Where a cloud request came from: the environment's name and the start code (only for cloud work). */
+  readonly cloudEnv?: string;
+  readonly startedFrom?: string;
   /**
    * When the agent is busy on more than one of your computers: each busy session, most urgent first, with its
    * computer (absent for this one). Absent when all its work is in one place.
@@ -109,6 +112,15 @@ function openHandOffs(sessions: Iterable<SessionState>): Map<string, string> {
   return startedBy;
 }
 
+/** The environment's name and the start code, only when the session runs in the cloud. */
+function cloudFacts(session: SessionState): Pick<AgentDisplayState, "cloudEnv" | "startedFrom"> {
+  if (session.runsIn !== "cloud") return {};
+  return {
+    ...(session.cloudEnv !== undefined ? { cloudEnv: session.cloudEnv } : {}),
+    ...(session.startedFrom !== undefined ? { startedFrom: session.startedFrom } : {}),
+  };
+}
+
 function displayFor(
   agent: RosterAgent,
   sessions: readonly SessionState[],
@@ -133,6 +145,7 @@ function displayFor(
     ...(winner.sessionName !== undefined ? { sessionName: winner.sessionName } : {}),
     ...(winner.topic !== undefined ? { topic: winner.topic } : {}),
     ...(winner.device !== undefined ? { device: winner.device } : {}),
+    ...cloudFacts(winner),
     ...(places !== undefined ? { places } : {}),
   };
 }

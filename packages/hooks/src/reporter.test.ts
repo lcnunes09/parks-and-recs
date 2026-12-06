@@ -106,6 +106,16 @@ describe("runReporter", () => {
       expect(sendToRelay.mock.calls[0]?.[0]).toMatchObject({ agentId: "cloud:abc123" });
     });
 
+    it("says which environment it runs in and how it started (where a cloud request came from)", async () => {
+      const env = { ...cloudEnv, OFFICE_ENVIRONMENT: "Default", CLAUDE_CODE_ENTRYPOINT: "remote_projects" };
+      const { d, sendToRelay } = cloud({ env });
+      await runReporter(d);
+      expect(sendToRelay.mock.calls[0]?.[0]).toMatchObject({
+        cloudEnv: "Default",
+        startedFrom: "remote_projects",
+      });
+    });
+
     it("keeps a roster helper as itself", async () => {
       const payload = { ...payloads.PreToolUse, agent_type: "reviewer" };
       const { d, sendToRelay } = cloud({ readStdin: () => Promise.resolve(JSON.stringify(payload)) });
@@ -142,6 +152,13 @@ describe("runReporter", () => {
       const { d } = cloud({ sendToRelay: () => Promise.reject(new Error("offline")) });
       await expect(runReporter(d)).resolves.toBeUndefined();
     });
+  });
+
+  it("on your own computer: never sends a cloud environment or start code", async () => {
+    const d = deps({ env: { OFFICE_ENVIRONMENT: "Default", CLAUDE_CODE_ENTRYPOINT: "cli" } });
+    await runReporter(d);
+    const note = d.send.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect([note.cloudEnv, note.startedFrom]).toEqual([undefined, undefined]);
   });
 
   it("follows OFFICE_PORT", async () => {
