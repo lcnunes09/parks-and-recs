@@ -2,16 +2,16 @@
 
 ## 1. The rule in one place (core)
 
-- [ ] 1.1 Write failing tests for `modelFamily`, `tierOf` and `modelWords` (Sonnet/Haiku allowed; Opus, Fable and unknown need your OK; aliases and dated ids)
-- [ ] 1.2 Implement `model-policy.ts` and make them pass
-- [ ] 1.3 Write failing tests for `verdict` with and without a standing approval, including a newer version asking again; implement
+- [x] 1.1 Write failing tests for `modelFamily`, `tierOf` and `modelWords` (Sonnet/Haiku allowed; Opus, Fable and unknown need your OK; aliases and dated ids)
+- [x] 1.2 Implement `model-policy.ts` and make them pass
+- [x] 1.3 Write failing tests for `verdict` with and without a standing approval, including a newer version asking again; implement
 
 ## 2. Every agent has a model (roster)
 
-- [ ] 2.1 Write failing roster tests: `defaults.model`, per-agent and per-shift `model`, a bad model name names its agent
-- [ ] 2.2 Parse and validate the new fields; add `effectiveModel`
-- [ ] 2.3 Write a failing test that every definition's `model:` matches the roster; add `model: claude-sonnet-5-5` to the roster default, each definition and Otto's three shifts
-- [ ] 2.4 Add `"model": "claude-sonnet-5-5"` to the project's Claude Code settings and the cloud copy, with a settings test
+- [x] 2.1 Write failing roster tests: `defaults.model`, per-agent and per-shift `model`, a bad model name names its agent
+- [x] 2.2 Parse and validate the new fields; add `effectiveModel`
+- [x] 2.3 Write a failing test that every definition's `model:` matches the roster; add `model: claude-sonnet-5-5` to the roster default, each definition and Otto's three shifts
+- [x] 2.4 Add `"model": "claude-sonnet-5-5"` to the project's Claude Code settings and the cloud copy, with a settings test
 
 ## 3. Standing approvals and alerts (server)
 
