@@ -14,7 +14,7 @@ so a difference is always a decision and never an accident.
   it runs** on the card and the **Control tower** tab ("Tower" on a phone).
   Later the same day (show-version): the side panel's title reads "Parks & Recs | v0.7.0", the release
   in the same small grey print as an agent's job.
-  Version 10 (one-office): "Runs on" names the computer, such as Ahsoka or Laptop, on the card, the badge and
+  Version 10 (one-office): "Runs on" names the computer, such as Home-PC or Laptop, on the card, the badge and
   the Control tower.
 - Version 5, 2026-12-04: the compact left column with slim scrollbars, always in the lakeside park.
 - Reference screenshots (sample data), in [`prototype-v6/`](prototype-v6/):

@@ -132,12 +132,12 @@ describe("GET /live", () => {
   });
 
   it("tells the window this computer's name when it shares with your other computers (one-office)", async () => {
-    const { port } = await setup("Ahsoka");
+    const { port } = await setup("Home-PC");
     const { socket, received } = await openWindow(port);
     socket.send(TOKEN);
 
     await eventually(() => {
-      expect(received[0]).toMatchObject({ type: "snapshot", device: "Ahsoka" });
+      expect(received[0]).toMatchObject({ type: "snapshot", device: "Home-PC" });
     });
   });
 

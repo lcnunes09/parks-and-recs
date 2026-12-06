@@ -83,12 +83,12 @@ describe("cloud work at the team's desks", () => {
         sessionId: "b",
         tool: "Bash",
         runsIn: "terminal",
-        device: "Ahsoka",
+        device: "Home-PC",
       }),
     ];
 
     expect(sam(events, T0 + 1)?.places).toEqual([
-      { device: "Ahsoka", state: "calling_tool" },
+      { device: "Home-PC", state: "calling_tool" },
       { cloud: true, state: "thinking" },
     ]);
   });

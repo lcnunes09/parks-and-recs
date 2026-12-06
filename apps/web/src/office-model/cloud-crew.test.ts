@@ -18,10 +18,10 @@ describe("the card's list of sessions", () => {
   it("Cloud and laptop: names each place with its status, one line each", () => {
     expect(
       placesWords([
-        { device: "Ahsoka", state: "calling_tool" },
+        { device: "Home-PC", state: "calling_tool" },
         { cloud: true, state: "thinking" },
       ]),
-    ).toEqual(["Ahsoka: Working", "Claude's cloud: Thinking"]);
+    ).toEqual(["Home-PC: Working", "Claude's cloud: Thinking"]);
   });
 
   it("Two cloud threads: each says Claude's cloud, with the environment when it is named", () => {
