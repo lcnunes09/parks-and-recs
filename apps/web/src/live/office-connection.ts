@@ -16,7 +16,7 @@ import type { BanterAsk } from "../store/life-store.ts";
 export const KEY_REFUSED = 1008;
 const FIRST_RETRY_MS = 500;
 const MAX_RETRY_MS = 10_000;
-/** The office gives the model 10 s; the page waits a little longer, then the written lines carry on. */
+/** The office gives the model 10 s; the page waits a little longer, then the meeting ends quietly. */
 export const BANTER_WAIT_MS = 12_000;
 
 export type ConnectionStatus = "connecting" | "live" | "offline" | "no-key";
@@ -44,7 +44,7 @@ export type ConnectionEvent =
   /** The relay started or stopped refusing the office's read key. */
   | { readonly type: "cloud_crew"; readonly cloudCrew: CloudCrewFlag }
   | { readonly type: "say"; readonly line: OfficeLine }
-  /** The office's answer to a request for model-written lines; no `lines` means "keep the written ones". */
+  /** The office's answer to a request for model-written lines; no `lines` means none came. */
   | { readonly type: "banter"; readonly id: string; readonly lines?: readonly Said[] };
 
 /** Whether the office listens for the Cloud crew. Only yes or no reaches the page. */
@@ -208,7 +208,7 @@ export class OfficeConnection {
       onClose: (code) => {
         this.socket = undefined;
         this.live = false;
-        // Nobody will answer the requests still waiting, so their conversations keep the written lines.
+        // Nobody will answer the requests still waiting, so their meetings end quietly.
         for (const finish of [...this.waiting.values()]) finish(undefined);
         if (this.stopped) return;
         if (code === KEY_REFUSED) {
@@ -237,8 +237,8 @@ export class OfficeConnection {
   }
 
   /**
-   * Asks the office for model-written lines for a conversation that just started. Resolves with the lines, or with
-   * undefined (keep the written ones) when the window is not live, the office says no, or no answer comes in time.
+   * Asks the office for model-written lines for a meeting that just started, or for an invite. Resolves with the lines, or with
+   * undefined (the meeting ends quietly) when the window is not live, the office says no, or no answer comes in time.
    */
   banter(ask: BanterAsk): Promise<readonly Said[] | undefined> {
     const socket = this.socket;

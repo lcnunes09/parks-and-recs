@@ -90,11 +90,13 @@ run `npm run office:restart`.
 
 ### The fun budget: model-written chat (off by default)
 
-Office life costs nothing: who goes for coffee, who naps and what they say at the café all come from code and
-a set of written lines. If you want a little more, you can give the office its own small budget for a Claude
-model (Haiku, the smallest and cheapest). With it, café chats get fresh lines, each agent writes one short
-thought in the evening, and Monday's Agent of the Week says thank you. Lines written this way are marked
-**fun tokens** in the chat.
+Office life costs nothing: who goes for coffee, who plays ping-pong and who clocks out all come from code, and
+the chat logs them as quiet lines such as "Iris went to the café". The office holds no written lines, so
+without a budget the agents say nothing. If you want them to talk, give the office its own small budget for a
+Claude model (Haiku, the smallest and cheapest). With it, agents who meet at a spot chat, an agent can invite
+a teammate over ("Leo, ping-pong?", paid by the one inviting), each agent writes one short thought in the
+evening, and Monday's Agent of the Week says thank you. Every line an agent says is written this way, knows the
+time of day on your computer, and is marked **fun tokens** in the chat.
 
 This uses a separate API key, not your Claude subscription, so it gets its own bill and its own limit:
 
@@ -119,7 +121,7 @@ The office keeps its own count as well, so it stops long before the Console limi
 - **Agent of the Week:** whoever finished the most work last week gets a ★ and a one-time 2k bonus, which it
   can spend on more café chat once its own wallet runs out.
 
-When a wallet or the pool runs out, the office simply goes back to the written lines until the next day (days
+When a wallet or the pool runs out, those agents simply stay quiet until the next day (days
 follow your computer's clock). The new **Tokens** tab shows each wallet, the pool and the star, and each
 agent's card shows its wallet and "Today's thought".
 
@@ -259,6 +261,23 @@ echo 'parks-update() { cd ~/dev/parks-and-recs && git pull && npm ci && npm run 
 Change `~/dev/parks-and-recs` if your copy lives somewhere else, and use `~/.zshrc` instead of `~/.bashrc` on
 a Mac. After each release, type `parks-update`, then reload the office tab (Ctrl+Shift+R, or Cmd+Shift+R on a
 Mac). The `&&` stops at the first step that fails, so a stuck `git pull` never leads to a half-done update.
+
+The last line of `parks-update` (and of `npm run office:restart` and `npm run office:rollback`) is your office's
+address, such as "Your office: http://localhost:4317/. New browser? Run parks-open." In a browser that has
+opened the office before, that address is all you need.
+
+### Lost the link? `parks-open`
+
+A browser that has never opened the office needs the private link once, because it carries the office's key.
+Add a second short command the same way (use `~/.zshrc` on a computer with zsh):
+
+```bash
+echo 'parks-open() { cd ~/dev/parks-and-recs && npm run --silent office:open; }' >> ~/.bashrc && source ~/.bashrc
+```
+
+Type `parks-open` and click the link it prints. The link holds your key, so open it yourself and never paste it
+in a chat, an issue or a pull request. That is also why update, restart and rollback print only the plain
+address.
 
 Use `npm ci` rather than `npm install`: it installs exactly what the project lists and never changes
 the file. The project needs npm 12; an older npm stops with "Unsupported engine" (update it with

@@ -3,6 +3,8 @@ import {
   LIMITS,
   REFLECTION_CHARS,
   banterPrompt,
+  dayPartAt,
+  invitePrompt,
   checkLines,
   funCharge,
   localDay,
@@ -13,7 +15,6 @@ import {
   split,
   usedTokens,
   type Charge,
-  type DayPart,
   type LineLimits,
   type Persona,
   type Prompt,
@@ -41,9 +42,11 @@ export interface BanterRequest {
   readonly speakers: readonly string[];
   readonly moods: readonly string[];
   readonly place: string;
-  readonly part: DayPart;
-  /** The written line the conversation opened with, said by the first speaker; the model writes the replies. */
-  readonly opener?: string | undefined;
+  /**
+   * An invite: the first speaker invites the second to join them. One line, paid only by the inviter. The time
+   * of day is never asked for: the office reads it from this computer's clock.
+   */
+  readonly invite?: true;
 }
 
 export interface DayCounts {
@@ -69,6 +72,7 @@ const BANTER_TOKENS = 120;
 const LONG_TOKENS = 200;
 const BANTER_EVERY_MS = 60_000;
 const BANTER_LINES: LineLimits = { min: 2, max: 4, chars: BANTER_CHARS };
+const INVITE_LINE: LineLimits = { min: 1, max: 1, chars: BANTER_CHARS };
 const ONE_LINE: LineLimits = { min: 1, max: 1, chars: REFLECTION_CHARS };
 
 /** A cautious guess at a prompt's input tokens: characters ÷ 3, which over-counts English. */
@@ -86,7 +90,7 @@ function plus(a: Spent, b: Charge): Spent {
 /**
  * The only place the office calls a model. Each call follows the same steps: check every purse has room for the
  * worst case, hold that room while the call runs, call, check the lines, and record what the model reported it
- * used. A failed call records nothing; every refusal means the page keeps its written lines (fail safe).
+ * used. A failed call records nothing; every refusal means nobody speaks (fail safe).
  */
 export class FunDesk {
   readonly #deps: FunDeskDeps;
@@ -97,35 +101,48 @@ export class FunDesk {
     this.#deps = deps;
   }
 
-  /** Two to four lines for free agents chatting, or undefined to use written lines. */
+  /**
+   * Two to four lines for free agents chatting, or one invite line, or undefined: then nobody says anything
+   * (the office holds no written lines).
+   */
   async banter(request: BanterRequest): Promise<SaidLine[] | undefined> {
     const personas = request.speakers.map((id) => this.#deps.persona(id));
     if (personas.length < 2 || personas.some((p) => p === undefined)) return undefined;
+    if (request.invite === true && personas.length !== 2) return undefined;
     if (this.#deps.now() - this.#lastBanter < BANTER_EVERY_MS) return undefined;
     const known = personas as Persona[];
-    const prompt = banterPrompt({
-      speakers: known.map((p, i) => ({ ...p, mood: request.moods.at(i) ?? "fine" })),
-      place: request.place,
-      part: request.part,
-      said: request.opener === undefined ? [] : [{ speaker: known[0]?.name ?? "", text: request.opener }],
-    });
+    const part = dayPartAt(new Date(this.#deps.now()));
+    const mood = (i: number) => request.moods.at(i) ?? "fine";
+    const [inviter, invited] = known;
+    const invite = request.invite === true && inviter !== undefined && invited !== undefined;
+    const prompt = invite
+      ? invitePrompt({ inviter: { ...inviter, mood: mood(0) }, invited, place: request.place, part })
+      : banterPrompt({
+          speakers: known.map((p, i) => ({ ...p, mood: mood(i) })),
+          place: request.place,
+          part,
+          said: [],
+        });
+    // An invite is the inviter's own choice, so only the inviter pays for it.
+    const payers = invite ? request.speakers.slice(0, 1) : request.speakers;
     const charge = funCharge(
       this.#spent(),
-      split(estimate(prompt) + BANTER_TOKENS, request.speakers),
+      split(estimate(prompt) + BANTER_TOKENS, payers),
       LIMITS,
       this.#deps.star()?.agent,
     );
     if (charge === undefined) return undefined;
     this.#lastBanter = this.#deps.now();
     const lines = await this.#call(prompt, BANTER_TOKENS, charge, "banter", (tokens) =>
-      [...split(tokens, request.speakers)].map(([agent, share]) => ({
+      [...split(tokens, payers)].map(([agent, share]) => ({
         purse: charge.bonus.has(agent) ? ("bonus" as const) : ("fun" as const),
         agent,
         tokens: share,
       })),
     );
-    const names = known.map((p) => p.name);
-    const checked = lines === undefined ? undefined : checkLines(lines, names, BANTER_LINES);
+    const names = invite ? known.slice(0, 1).map((p) => p.name) : known.map((p) => p.name);
+    const checked =
+      lines === undefined ? undefined : checkLines(lines, names, invite ? INVITE_LINE : BANTER_LINES);
     return checked?.map((line) => ({
       speaker: request.speakers.at(names.indexOf(line.speaker)) ?? "",
       text: line.text,

@@ -78,7 +78,7 @@ async function eventually(check: () => void, timeoutMs = 1_000): Promise<void> {
 }
 
 const request = (id: string, speakers = ["builder", "reviewer"]) =>
-  JSON.stringify({ type: "banter", id, spot: "café", speakers, moods: ["happy", "tired"], part: "morning" });
+  JSON.stringify({ type: "banter", id, spot: "café", speakers, moods: ["happy", "tired"] });
 
 describe("banter over the live window", () => {
   it("A good answer: passes a window's request to the fun desk and sends the lines back", async () => {
@@ -94,7 +94,6 @@ describe("banter over the live window", () => {
       speakers: ["builder", "reviewer"],
       moods: ["happy", "tired"],
       place: "café",
-      part: "morning",
     });
     window.socket.close();
   });
@@ -149,18 +148,18 @@ describe("banter over the live window", () => {
 });
 
 describe("parseBanter", () => {
+  const good = {
+    type: "banter",
+    id: "b1",
+    spot: "game corner",
+    speakers: ["a", "b"],
+    moods: ["happy", "bored"],
+  };
+
   it("reads only well-formed requests", () => {
-    const good = {
-      type: "banter",
-      id: "b1",
-      spot: "game corner",
-      speakers: ["a", "b"],
-      moods: ["happy", "bored"],
-      part: "lunch",
-    };
     expect(parseBanter(JSON.stringify(good))).toEqual({
       id: "b1",
-      request: { speakers: ["a", "b"], moods: ["happy", "bored"], place: "game corner", part: "lunch" },
+      request: { speakers: ["a", "b"], moods: ["happy", "bored"], place: "game corner" },
     });
     const bad = (change: object) => parseBanter(JSON.stringify({ ...good, ...change }));
     expect(bad({ type: "answer" })).toBeUndefined();
@@ -170,27 +169,25 @@ describe("parseBanter", () => {
     expect(bad({ speakers: ["a", "b", "c", "d", "e"], moods: ["x", "x", "x", "x", "x"] })).toBeUndefined();
     expect(bad({ moods: ["happy"] })).toBeUndefined();
     expect(bad({ moods: ["happy", "Very Sad!"] })).toBeUndefined();
-    expect(bad({ part: "night" })).toBeUndefined();
     expect(parseBanter("not json")).toBeUndefined();
     expect(parseBanter("null")).toBeUndefined();
   });
 
-  it("A model-written reply: keeps a plain opening line, and drops the request if the line is not plain", () => {
-    const good = {
-      type: "banter",
-      id: "b2",
-      spot: "game corner",
-      speakers: ["a", "b"],
-      moods: ["happy", "bored"],
-      part: "afternoon",
-      opener: "Best of three?",
-    };
-    expect(parseBanter(JSON.stringify(good))?.request.opener).toBe("Best of three?");
-    const bad = (opener: unknown) => parseBanter(JSON.stringify({ ...good, opener }));
-    expect(bad("Run `rm -rf /` now")).toBeUndefined();
-    expect(bad("See src/index.ts")).toBeUndefined();
-    expect(bad("x".repeat(81))).toBeUndefined();
-    expect(bad(3)).toBeUndefined();
+  it("never takes the time of day or any line from the page: the office decides the time, and the model writes every line", () => {
+    const request = parseBanter(
+      JSON.stringify({ ...good, part: "lunch", opener: "Leftover curry?" }),
+    )?.request;
+    expect(request).toEqual({ speakers: ["a", "b"], moods: ["happy", "bored"], place: "game corner" });
+  });
+
+  it("Ping-pong?: reads an invite, from exactly one inviter to one teammate", () => {
+    expect(parseBanter(JSON.stringify({ ...good, invite: true }))?.request.invite).toBe(true);
+    expect(parseBanter(JSON.stringify({ ...good, invite: "yes" }))).toBeUndefined();
+    expect(
+      parseBanter(
+        JSON.stringify({ ...good, invite: true, speakers: ["a", "b", "c"], moods: ["x", "x", "x"] }),
+      ),
+    ).toBeUndefined();
   });
 });
 

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import type { Gh } from "./github-releases.ts";
 import type { HealthCheck, OfficeService } from "./ports.ts";
+import { officePort } from "./office-address.ts";
 import type { Extractor } from "./version-store.ts";
 
 /**
@@ -30,7 +31,6 @@ export const runGh: Gh = (args) =>
   });
 
 export const SERVICE_LABEL = "com.parks-and-recs.office";
-export const DEFAULT_PORT = 4317;
 
 export function officeHome(): string {
   return process.env.OFFICE_HOME ?? join(homedir(), ".parks-and-recs");
@@ -85,7 +85,7 @@ export class LocalHealthCheck implements HealthCheck {
   private readonly url: string;
   private readonly timeoutMs: number;
 
-  constructor(port = Number(process.env.OFFICE_PORT ?? DEFAULT_PORT), timeoutMs = 30_000) {
+  constructor(port = officePort(process.env), timeoutMs = 30_000) {
     this.url = `http://127.0.0.1:${String(port)}/health`;
     this.timeoutMs = timeoutMs;
   }

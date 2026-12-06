@@ -38,7 +38,6 @@ const cafe = (speakers = ["builder", "reviewer"]) => ({
   speakers,
   moods: speakers.map(() => "happy"),
   place: "café",
-  part: "morning" as const,
 });
 
 describe("FunDesk banter", () => {
@@ -63,13 +62,38 @@ describe("FunDesk banter", () => {
     );
   });
 
-  it("A model-written reply: the opening line goes in the prompt, said by the first speaker", async () => {
+  it("tells the model the time of day from this computer's clock", async () => {
     const { fun, write } = desk();
-
-    await fun.banter({ ...cafe(), opener: "Oat milk or regular today?" });
-
+    await fun.banter(cafe());
     const [prompt] = write.mock.calls[0] as [Prompt, number];
-    expect(prompt.user).toContain("Leo: Oat milk or regular today?");
+    expect(prompt.user).toContain("at the café in the morning");
+    expect(prompt.user).toContain("Write their small talk");
+  });
+
+  it("Late at night: at 10:34 PM the prompt says night", async () => {
+    const { fun, write, later } = desk();
+    later(new Date(2026, 11, 5, 22, 34).getTime() - NOW);
+    await fun.banter(cafe());
+    const [prompt] = write.mock.calls[0] as [Prompt, number];
+    expect(prompt.user).toContain("at the café at night");
+  });
+
+  it("Ping-pong?: an invite is one line from the inviter, charged only to the inviter's wallet", async () => {
+    const { fun, ledger, write } = desk({
+      write: () => Promise.resolve(answer([{ speaker: "Leo", text: "Priya, fancy a game?" }], usage(90, 10))),
+    });
+
+    const lines = await fun.banter({ ...cafe(), place: "game corner", invite: true });
+
+    expect(lines).toEqual([{ speaker: "builder", text: "Priya, fancy a game?" }]);
+    const [prompt] = write.mock.calls[0] as [Prompt, number];
+    expect(prompt.user).toContain("invites Priya (Reviewer) to join them at the game corner");
+    expect(ledger.spentOn("2026-12-05", "2026-11-30").fun).toEqual(new Map([["builder", 100]]));
+  });
+
+  it("drops an invite that comes back from the wrong speaker or with more than one line", async () => {
+    const { fun } = desk({ write: () => Promise.resolve(answer(THREE)) });
+    expect(await fun.banter({ ...cafe(), invite: true })).toBeUndefined();
   });
 
   it("The call fails: no lines and nothing charged", async () => {
