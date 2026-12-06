@@ -33,7 +33,7 @@ shows while you paste, and nothing lands in your shell history or a log. Press E
 | Relay address                        | for cloud work and your other offices | yes      |
 | Read key, then computer key          | only after a relay address            | yes      |
 | Fun-budget key (`ANTHROPIC_API_KEY`) | on ONE computer only                  | yes      |
-| Computer name, such as Ahsoka        | it suggests this computer's own name  | Enter    |
+| Computer name, such as Home-PC       | it suggests this computer's own name  | Enter    |
 
 A key you skipped isn't asked again on that computer. To be asked again, run it with `--ask-skipped` (inside the
 project: `bash scripts/setup.sh --ask-skipped`). The office key is made on the computer, never pasted, and
@@ -354,10 +354,10 @@ address, read key and computer key when it asks. That's all. By hand instead:
 1. Do the [first-time setup](#first-time-setup-by-hand) on the new computer.
 2. Follow [Share between your computers](cloud-crew.md#share-between-your-computers) on **each** computer. It
    adds three lines to `office.env`.
-3. Restart each office with `npm run office:restart`. The log says `Sharing with your other computers as "Ahsoka"`,
+3. Restart each office with `npm run office:restart`. The log says `Sharing with your other computers as "Home-PC"`,
    using the computer's own name.
 
-Cards then say "Runs on Ahsoka" or "Runs on Laptop". The relay is optional: without it, each office simply shows
+Cards then say "Runs on Home-PC" or "Runs on Laptop". The relay is optional: without it, each office simply shows
 its own computer's work.
 
 ## Go back to the previous version

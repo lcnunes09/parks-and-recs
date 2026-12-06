@@ -266,10 +266,10 @@ OFFICE_RELAY_COMPUTER_KEY=<the computer key>
 
 Every computer uses the same three values. Then restart that computer's office with `npm run office:restart`.
 
-**3. Check it.** The office log says `Sharing with your other computers as "Ahsoka"`. The name is the computer's
+**3. Check it.** The office log says `Sharing with your other computers as "Home-PC"`. The name is the computer's
 own name. To choose another, add `OFFICE_DEVICE=Desk PC` (letters, numbers, spaces and dashes, up to 24) and
 run `npm run office:restart`. Start a Claude Code session on one computer: within about 5 seconds the other office shows it, and the
-agent's card says "Runs on Ahsoka".
+agent's card says "Runs on Home-PC".
 
 **Good to know:**
 

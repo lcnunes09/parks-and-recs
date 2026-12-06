@@ -78,7 +78,7 @@ describe("the deployed relay", () => {
       new Request("https://relay.example/notes", {
         method: "POST",
         headers: { authorization: `Bearer ${COMPUTER}` },
-        body: JSON.stringify([{ ...note, agentId: "builder", device: "Ahsoka", installId: "inst_a" }]),
+        body: JSON.stringify([{ ...note, agentId: "builder", device: "Home-PC", installId: "inst_a" }]),
       }),
       env,
     );

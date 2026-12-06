@@ -11,7 +11,7 @@ import {
   startForwarding,
 } from "./relay-forwarder.ts";
 
-const sharing = { computerKey: "c".repeat(43), device: "Ahsoka", installId: "inst_a" };
+const sharing = { computerKey: "c".repeat(43), device: "Home-PC", installId: "inst_a" };
 
 const event = (eventId: string, extra: Partial<AgentEvent> = {}): AgentEvent => ({
   eventId,
@@ -48,7 +48,7 @@ describe("RelayForwarder", () => {
     f.enqueue(event("e1"));
 
     expect(await f.flushOnce()).toBe(FLUSH_DELAY_MS);
-    expect(sent).toEqual([[{ ...event("e1"), device: "Ahsoka", installId: "inst_a" }]]);
+    expect(sent).toEqual([[{ ...event("e1"), device: "Home-PC", installId: "inst_a" }]]);
   });
 
   it("The topic stays home: the forwarded note has no topic", async () => {
