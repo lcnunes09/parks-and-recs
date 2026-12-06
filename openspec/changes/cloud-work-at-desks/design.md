@@ -22,6 +22,11 @@ most urgent decides the state, and `places` lists each busy session when they ru
 5. **Old notes still work.** The office maps any `cloud:` agent id it still receives (from a reporter that
    hasn't updated) to the Generalist, so nothing breaks while cloud environments pick up the new hooks.
 
+6. **Chat.** The work bubble used a fixed light blue, so dark mode put light text on it. It gets a colour token
+   with a light and a dark value. The project tag in chat drops to the size of the small print. The starting
+   line reuses `doingNow` without the session name or topic (both your words), so it matches the Team list.
+   A per-agent memory of the last line and when it was said stops echoes, like the café's one-hour memory.
+
 ## Alternative considered
 
 Each new cloud thread takes the next free teammate. More people would move, but a job would often show the

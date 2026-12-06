@@ -24,6 +24,12 @@ own teammate. Cloud work should look the same.
   "Cloud work: not set up · see docs/cloud-crew.md". The page still learns only yes or no, never the relay's
   address or keys.
 
+- **A chat you can read.** Work lines were white on white in dark mode, the project tag was louder than the
+  name, and every start said "Starting on parks-and-recs". Now: work bubbles are readable in light and dark
+  mode; the project is a small quiet tag; a starting line says what the agent is doing in the status words
+  ("Reading files", "Thinking it through"); cloud work says "in the cloud" in the small print, like café lines
+  say "at the café"; and the same agent doesn't repeat the same line within 10 minutes.
+
 ## Capabilities
 
 ### New Capabilities
@@ -34,6 +40,7 @@ None.
 
 - `cloud-crew`: cloud work shows as the roster team at their desks; the patio, Cloud crew group and cloud
   names are removed.
+- `office-chat`: readable work lines in both modes, a quiet project tag, specific starting lines, no echoes.
 
 ## Impact
 

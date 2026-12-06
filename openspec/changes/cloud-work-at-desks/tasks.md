@@ -12,7 +12,9 @@
 - [ ] 3.1 Web: remove patio desks, Patio button, Cloud crew group and cloud names, with their tests
 - [ ] 3.2 Web: "Cloud work: on / not set up" line; card lists each place in words, test first
 - [ ] 3.3 e2e: a cloud thread makes Sam work at his desk; two threads list two places on his card
-- [ ] 3.4 docs/cloud-crew.md: describe cloud work at the team's desks
+- [ ] 3.4 Chat: readable work bubbles in light and dark mode, small project tag, test first
+- [ ] 3.5 Chat: starting lines in status words, "in the cloud" in small print, no same line twice in 10 minutes, test first
+- [ ] 3.6 docs/cloud-crew.md: describe cloud work at the team's desks
 
 ## 4. Check
 
