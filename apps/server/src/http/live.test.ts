@@ -12,7 +12,7 @@ import { buildOfficeApp, type OfficeApp } from "./office-app.ts";
 const TOKEN = "test-token-that-is-long-enough-0123456789";
 
 const apps: OfficeApp[] = [];
-async function setup(device?: string, cloudCrew?: boolean) {
+async function setup(device?: string, cloudCrew?: boolean, relayRefused?: () => boolean) {
   const port = await freePort();
   const log = SqliteEventLog.open(":memory:");
   const bus = new InProcessEventBus<OfficeMessage>();
@@ -35,10 +35,11 @@ async function setup(device?: string, cloudCrew?: boolean) {
     version: "v0.7.0",
     ...(device !== undefined ? { device } : {}),
     ...(cloudCrew !== undefined ? { cloudCrew } : {}),
+    ...(relayRefused !== undefined ? { relayRefused } : {}),
   });
   apps.push(app);
   await app.listen({ host: "127.0.0.1", port });
-  return { app, port };
+  return { app, port, bus };
 }
 
 afterEach(async () => {
@@ -149,6 +150,49 @@ describe("GET /live", () => {
       expect(received[0]).toMatchObject({ type: "snapshot", cloudCrew: { on: true } });
     });
     expect(JSON.stringify(received[0])).not.toMatch(/https|workers\.dev|KEY/);
+  });
+
+  it("A window opened later: the snapshot already says the relay refuses the read key", async () => {
+    const { port } = await setup(undefined, true, () => true);
+    const { socket, received } = await openWindow(port);
+    socket.send(TOKEN);
+
+    await eventually(() => {
+      expect(received[0]).toMatchObject({ type: "snapshot", cloudCrew: { on: true, refused: true } });
+    });
+  });
+
+  it("leaves refused out of the snapshot while the relay lets the office in", async () => {
+    const { port } = await setup(undefined, true, () => false);
+    const { socket, received } = await openWindow(port);
+    socket.send(TOKEN);
+
+    await eventually(() => {
+      expect(received[0]).toMatchObject({ type: "snapshot" });
+    });
+    expect((received[0] as { cloudCrew: object }).cloudCrew).toEqual({ on: true });
+  });
+
+  it("tells open windows when the relay starts and stops refusing, with yes or no only", async () => {
+    let refused = false;
+    const { port, bus } = await setup(undefined, true, () => refused);
+    const { socket, received } = await openWindow(port);
+    socket.send(TOKEN);
+    await eventually(() => {
+      expect(received).toHaveLength(1);
+    });
+
+    refused = true;
+    bus.publish({ kind: "cloud_crew_changed" });
+    await eventually(() => {
+      expect(received[1]).toEqual({ type: "cloud_crew", cloudCrew: { on: true, refused: true } });
+    });
+
+    refused = false;
+    bus.publish({ kind: "cloud_crew_changed" });
+    await eventually(() => {
+      expect(received[2]).toEqual({ type: "cloud_crew", cloudCrew: { on: true } });
+    });
   });
 
   it("tells an open window within a second when an agent starts using a tool", async () => {

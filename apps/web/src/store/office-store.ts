@@ -149,6 +149,9 @@ export function createOfficeStore({
         case "budget":
           set({ budget: event.budget });
           return;
+        case "cloud_crew":
+          set({ cloudCrew: event.cloudCrew });
+          return;
         case "say":
           // Evening thoughts and the star's thank-you: written from the budget, so marked "fun tokens".
           set((state) => ({

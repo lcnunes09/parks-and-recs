@@ -8,4 +8,6 @@ export type OfficeMessage =
   /** An evening thought or the star's thank-you, for every window's chat. */
   | { readonly kind: "office_said"; readonly line: SaidByOffice }
   /** Tokens were spent or a thought was kept: windows fetch the new budget report. */
-  | { readonly kind: "budget_changed" };
+  | { readonly kind: "budget_changed" }
+  /** What the Cloud crew panel should say changed (the relay started or stopped refusing the read key). */
+  | { readonly kind: "cloud_crew_changed" };

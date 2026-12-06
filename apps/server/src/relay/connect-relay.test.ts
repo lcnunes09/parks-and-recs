@@ -2,7 +2,7 @@ import type { AgentEvent } from "@parks-and-recs/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { T0 } from "../test-support/events.ts";
 import { connectRelay } from "./connect-relay.ts";
-import type { NotesPage } from "./relay-collector.ts";
+import { RelayRefusedError, type NotesPage } from "./relay-collector.ts";
 
 const sharing = { computerKey: "c".repeat(43), device: "Ahsoka", installId: "inst_mine" };
 const event = (eventId: string, extra: Partial<AgentEvent> = {}): AgentEvent => ({
@@ -16,11 +16,15 @@ const event = (eventId: string, extra: Partial<AgentEvent> = {}): AgentEvent => 
   ...extra,
 });
 
-function wire(pages: NotesPage[], withSharing = true) {
+function wire(pages: (NotesPage | Error)[], withSharing = true) {
   const recorded: AgentEvent[] = [];
   const sent: object[][] = [];
   const said: string[] = [];
+  let changes = 0;
   const relay = connectRelay({
+    onCloudCrewChange: () => {
+      changes += 1;
+    },
     ...(withSharing ? { sharing } : {}),
     record: (e) => {
       recorded.push(e);
@@ -28,13 +32,16 @@ function wire(pages: NotesPage[], withSharing = true) {
     },
     now: () => T0,
     say: (message) => said.push(message),
-    fetchNotes: () => Promise.resolve(pages.shift() ?? { notes: [] }),
+    fetchNotes: () => {
+      const next = pages.shift() ?? { notes: [] };
+      return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
+    },
     send: (notes) => {
       sent.push(notes);
       return Promise.resolve();
     },
   });
-  return { relay, recorded, sent, said };
+  return { relay, recorded, sent, said, changes: () => changes };
 }
 
 afterEach(() => {
@@ -104,5 +111,42 @@ describe("connectRelay", () => {
     relay.stop();
 
     expect(sent).toEqual([]);
+  });
+});
+
+describe("connectRelay, when the relay refuses the read key", () => {
+  it("Wrong read key: says it once in the log, reports refused, and tells the windows", async () => {
+    vi.useFakeTimers();
+    const { relay, said, changes } = wire([new RelayRefusedError(401), new RelayRefusedError(401)], false);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(relay.refused()).toBe(true);
+    expect(said.filter((line) => line.includes("refused"))).toEqual([
+      "The relay refused this office's read key (OFFICE_RELAY_READ_KEY). Cloud work won't show until it matches the relay's READ_KEY. See docs/cloud-crew.md.",
+    ]);
+    expect(changes()).toBe(1);
+    relay.stop();
+  });
+
+  it("Fixed: says the relay lets the office in again, and tells the windows", async () => {
+    vi.useFakeTimers();
+    const { relay, said, changes } = wire([new RelayRefusedError(401), { notes: [] }], false);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(relay.refused()).toBe(false);
+    expect(said.at(-1)).toBe("The relay accepts this office's read key again.");
+    expect(changes()).toBe(2);
+    relay.stop();
+  });
+
+  it("never mentions the key itself", async () => {
+    vi.useFakeTimers();
+    const { relay, said } = wire([new RelayRefusedError(401)], false);
+    await vi.advanceTimersByTimeAsync(0);
+    relay.stop();
+
+    expect(said.join(" ")).not.toContain("c".repeat(43));
   });
 });

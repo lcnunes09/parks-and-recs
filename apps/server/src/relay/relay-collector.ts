@@ -27,6 +27,19 @@ export interface RelayCollectorDeps {
   readonly onCaughtUp?: () => void;
   /** Called once, when another computer's office shares under this computer's name. */
   readonly onSameName?: () => void;
+  /** Called when the relay starts refusing the read key (true) or lets the office in again (false); only on a change. */
+  readonly onRefusedChange?: (refused: boolean) => void;
+}
+
+/**
+ * The relay turned the read key away (401 or 403). Kept apart from every other failure, so "refused" always
+ * means "check your key" and never "the relay is down".
+ */
+export class RelayRefusedError extends Error {
+  constructor(status: number) {
+    super(`relay refused the read key (${String(status)})`);
+    this.name = "RelayRefusedError";
+  }
 }
 
 function isPage(value: unknown): value is NotesPage {
@@ -57,6 +70,7 @@ export class RelayCollector {
   private lastNewAt: number;
   private caughtUp = false;
   private sameName = false;
+  private refusedNow = false;
 
   constructor(deps: RelayCollectorDeps) {
     this.deps = deps;
@@ -68,10 +82,13 @@ export class RelayCollector {
     let page: unknown;
     try {
       page = await this.deps.fetchNotes(this.cursor);
-    } catch {
+    } catch (error) {
+      // Only a refusal changes what we say; a relay that is down tells us nothing about the key.
+      if (error instanceof RelayRefusedError) this.setRefused(true);
       return ERROR_DELAY_MS;
     }
     if (!isPage(page)) return ERROR_DELAY_MS;
+    this.setRefused(false);
 
     for (const { seq, note } of page.notes) {
       this.cursor = Math.max(this.cursor, seq);
@@ -89,6 +106,17 @@ export class RelayCollector {
       return POLL_DELAY_MS;
     }
     return this.deps.now() - this.lastNewAt >= QUIET_AFTER_MS ? IDLE_DELAY_MS : POLL_DELAY_MS;
+  }
+
+  /** True while the relay refuses this office's read key. */
+  get refused(): boolean {
+    return this.refusedNow;
+  }
+
+  private setRefused(refused: boolean): void {
+    if (this.refusedNow === refused) return;
+    this.refusedNow = refused;
+    this.deps.onRefusedChange?.(refused);
   }
 
   /**
@@ -153,6 +181,7 @@ export function fetchFromRelay(
       headers: { authorization: `Bearer ${settings.readKey}` },
       signal: AbortSignal.timeout(timeoutMs),
     });
+    if (response.status === 401 || response.status === 403) throw new RelayRefusedError(response.status);
     if (!response.ok) throw new Error(`relay answered ${String(response.status)}`);
     return (await response.json()) as NotesPage;
   };
