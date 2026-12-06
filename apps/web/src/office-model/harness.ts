@@ -178,6 +178,25 @@ export function permissionChips(harness: Harness | undefined): PermissionChip[] 
   return [...can, ...ask, ...cannot];
 }
 
+// ---------- outside tools ----------
+
+/** The chip's short text for each outside tool (one row per tool); a tool missing here shows its full name. */
+const TOOL_CHIP_TEXT: ReadonlyMap<string, string> = new Map([["OpenAI Codex", "Codex"]]);
+
+export interface ToolChip {
+  /** What the chip shows, such as "Codex". */
+  readonly text: string;
+  /** What a screen reader hears, such as "Runs in OpenAI Codex". */
+  readonly words: string;
+}
+
+/** The name tag's chip for an agent that works through another tool than Claude Code; none for Claude Code. */
+export function outsideToolChip(row: Pick<HarnessRow, "member">): ToolChip | undefined {
+  const tool = row.member.harness?.outsideTool;
+  if (tool === undefined) return undefined;
+  return { text: TOOL_CHIP_TEXT.get(tool) ?? tool, words: `Runs in ${tool}` };
+}
+
 // ---------- the card ----------
 
 const UNKNOWN = "Unknown";
@@ -206,14 +225,19 @@ export function howItRuns(
       : harness.definition === undefined
         ? THE_PROJECT_INSTRUCTIONS
         : `${harness.definition} and ${PROJECT_INSTRUCTIONS}`;
-  const model = row.model ?? (harness === undefined ? gap : (harness.model ?? DEFAULT_MODEL));
+  const tool = harness?.outsideTool;
+  // An outside tool reports its own model and set-up; Claude Code's default would be wrong for it.
+  const model =
+    row.model ??
+    (tool !== undefined ? NOT_REPORTED : harness === undefined ? gap : (harness.model ?? DEFAULT_MODEL));
   return [
+    ...(tool === undefined ? [] : [["Runs in", tool] as [string, string]]),
     ["Runs on", runsOnWords(row, kind)],
     ...startedFrom(row, kind),
     ...(row.helperOf === undefined ? [] : [["Started by", titleOf(row.helperOf)] as [string, string]]),
     ["Model", model],
     ["Permission mode", row.permissionMode === undefined ? gap : modeWords(row.permissionMode)],
-    ["Starts with", startsWith],
+    ["Starts with", tool === undefined ? startsWith : `Set in ${tool} (not reported)`],
     ["Last heard", row.lastHeardAt === undefined ? "Never" : agoWords(row.lastHeardAt, now)],
   ];
 }

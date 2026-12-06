@@ -13,6 +13,7 @@ import {
   towerRow,
   atGate,
   handOffs,
+  outsideToolChip,
 } from "./harness.ts";
 import { STATUS } from "./status.ts";
 
@@ -316,5 +317,45 @@ describe("gates and hand-offs on the desks", () => {
     ];
 
     expect(handOffs(rows)).toEqual([{ from: "generalist", to: "reviewer" }]);
+  });
+});
+
+describe("Outside tools are marked (add-codex-agent)", () => {
+  const codexHarness = {
+    runsOn: "computer",
+    outsideTool: "OpenAI Codex",
+    tools: "all",
+    signOff: [],
+  } as const;
+  const remy = { member: { harness: codexHarness } };
+
+  it("Codex badge: a short chip on the name tag, read aloud as 'Runs in OpenAI Codex'", () => {
+    expect(outsideToolChip(remy)).toEqual({ text: "Codex", words: "Runs in OpenAI Codex" });
+  });
+
+  it("has no chip for Claude Code agents, or when the office has no harness", () => {
+    expect(outsideToolChip({ member: { harness: builderHarness } })).toBeUndefined();
+    expect(outsideToolChip({ member: {} })).toBeUndefined();
+  });
+
+  it("Codex model on the card: Runs in, and the model Codex reported, with no Claude Code default", () => {
+    const lines = new Map(
+      howItRuns({ ...remy, model: "gpt-5.3-codex", lastHeardAt: NOW - MIN }, titleOf, NOW),
+    );
+    expect(lines.get("Runs in")).toBe("OpenAI Codex");
+    expect(lines.get("Runs on")).toBe("Your computer");
+    expect(lines.get("Model")).toBe("gpt-5.3-codex");
+    expect(lines.get("Starts with")).toBe("Set in OpenAI Codex (not reported)");
+    expect([...lines.keys()][0]).toBe("Runs in");
+  });
+
+  it("says Not reported, never Claude Code's default, before Codex has sent a model", () => {
+    expect(new Map(howItRuns(remy, titleOf, NOW)).get("Model")).toBe("Not reported");
+  });
+
+  it("leaves a Claude Code agent's card without a Runs in line", () => {
+    expect(new Map(howItRuns({ member: { harness: builderHarness } }, titleOf, NOW)).has("Runs in")).toBe(
+      false,
+    );
   });
 });

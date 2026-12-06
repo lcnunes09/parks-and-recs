@@ -8,6 +8,7 @@ import {
   STATUS,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
+import { OutsideToolChip } from "./HarnessIcons.tsx";
 import { JobTag } from "./JobTag.tsx";
 import { Star } from "./Star.tsx";
 import { Avatar, CeoAvatar } from "./Avatar.tsx";
@@ -60,6 +61,7 @@ function AgentRowButton({
         <Star row={row} />
         <JobTag row={row} />
         {inTheCloud(row) && <span className="chip chip-cloud">In the cloud</span>}
+        <OutsideToolChip row={row} />
       </span>
       <span className="status">{word}</span>
       {/* "Free · Free" says nothing twice: doing-now only shows when it adds something. */}

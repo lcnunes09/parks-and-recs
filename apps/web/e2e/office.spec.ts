@@ -92,6 +92,29 @@ test("Work on the laptop shows on the desk PC: a note from another computer show
   await expect(page.getByRole("dialog", { name: "Leo" })).toContainText("Laptop");
 });
 
+test("A Codex session shows on its teammate: Remy works at the Codex desk, marked as OpenAI Codex (add-codex-agent)", async ({
+  page,
+}) => {
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+
+  // The note the Codex reporter sends (the reporter itself is covered by the hooks package's tests).
+  const codex = { source: "codex_hook", model: "gpt-5.3-codex" };
+  await office.post("session_started", "codex", codex);
+  await office.post("tool_started", "codex", { ...codex, tool: "Bash" });
+
+  const remy = page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Remy/ });
+  await expect(remy).toContainText("Running a command");
+  await expect(remy.getByRole("img", { name: "Runs in OpenAI Codex" })).toHaveText("Codex");
+
+  await remy.click();
+  const card = page.getByRole("dialog", { name: "Remy" });
+  await expect(card).toContainText("OpenAI Codex");
+  await expect(card).toContainText("gpt-5.3-codex");
+  // Your Sonnet 5.5 rule is for the Claude team: Codex's model raises nothing in Needs you.
+  await expect(page.getByRole("region", { name: "Needs you" })).not.toContainText("gpt-5.3-codex");
+});
+
 test("A hand-off shows in the chat: the agent that starts a helper says so, by name", async ({ page }) => {
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();

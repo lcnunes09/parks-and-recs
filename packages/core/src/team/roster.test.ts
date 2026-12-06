@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { frontMatter } from "./harness.ts";
+import { outsideToolOf } from "./outside-tools.ts";
 import { DESK_ITEMS, parseRoster, teamFrom } from "./roster.ts";
 
 const minimal = ["version: 1", "agents:", "  - id: builder", "    kind: claude-code-subagent"].join("\n");
@@ -192,9 +193,14 @@ describe("parseRoster", () => {
       }
     });
 
-    it("puts every agent and shift on the real roster on Sonnet 5.5 unless you approved otherwise", () => {
+    it("puts every Claude agent and shift on the real roster on Sonnet 5.5 unless you approved otherwise", () => {
       const text = readFileSync(new URL("../../../../team/roster.yaml", import.meta.url), "utf8");
       for (const agent of parseRoster(text)) {
+        // An outside tool (the Codex teammate) reports its own model; the roster gives it none (add-codex-agent).
+        if (outsideToolOf(agent.kind) !== undefined) {
+          expect(agent.model, agent.id).toBeUndefined();
+          continue;
+        }
         expect(agent.model?.id, agent.id).toMatch(/^claude-(sonnet|haiku)-/);
         for (const shift of agent.shifts ?? [])
           expect(shift.model.id, shift.name).toMatch(/^claude-(sonnet|haiku)-/);

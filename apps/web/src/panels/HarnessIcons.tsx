@@ -1,5 +1,6 @@
 import {
   howItRuns,
+  outsideToolChip,
   permissionChips,
   toolKind,
   type BadgeKind,
@@ -64,6 +65,17 @@ function LineIcon({
 export function BadgeIcon({ badge }: { readonly badge: RunBadge }) {
   return (
     <LineIcon d={BADGE_PATHS.get(badge.kind) ?? ""} label={badge.words} className={`badge-${badge.kind}`} />
+  );
+}
+
+/** A small chip naming the outside tool an agent works through, read aloud as "Runs in OpenAI Codex". */
+export function OutsideToolChip({ row }: { readonly row: Pick<HarnessRow, "member"> }) {
+  const chip = outsideToolChip(row);
+  if (chip === undefined) return null;
+  return (
+    <span className="chip chip-tool" role="img" aria-label={chip.words}>
+      {chip.text}
+    </span>
   );
 }
 

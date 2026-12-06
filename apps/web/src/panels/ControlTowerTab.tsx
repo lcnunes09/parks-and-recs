@@ -2,7 +2,7 @@ import { nameOf, towerRow } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { JobTag } from "./JobTag.tsx";
 import { Avatar } from "./Avatar.tsx";
-import { BadgeIcon } from "./HarnessIcons.tsx";
+import { BadgeIcon, OutsideToolChip } from "./HarnessIcons.tsx";
 import { runBadge } from "../office-model/index.ts";
 
 export interface ControlTowerTabProps {
@@ -53,6 +53,7 @@ export function ControlTowerTab({ rows, now, onSelect }: ControlTowerTabProps) {
                         {nameOf(row)}
                       </button>
                       <JobTag row={row} />
+                      <OutsideToolChip row={row} />
                     </span>
                   </th>
                   <td>

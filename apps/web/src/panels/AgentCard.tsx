@@ -17,7 +17,7 @@ import {
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
-import { HowItRuns } from "./HarnessIcons.tsx";
+import { HowItRuns, OutsideToolChip } from "./HarnessIcons.tsx";
 import { Star } from "./Star.tsx";
 import { NeedBars } from "./NeedBars.tsx";
 import { StatusDot } from "./StatusDot.tsx";
@@ -59,6 +59,7 @@ export function AgentCard({ row, now, onClose, life, titleOf = asIs }: AgentCard
         <Avatar row={row} />
         {nameOf(row)}
         <Star row={row} />
+        <OutsideToolChip row={row} />
       </h2>
       {cardRoleOf(row) !== undefined && <p className="role">{cardRoleOf(row)}</p>}
       <dl>
