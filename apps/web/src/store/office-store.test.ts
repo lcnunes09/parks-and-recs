@@ -60,6 +60,15 @@ describe("office store", () => {
     expect(store.getState().cloudCrew).toEqual({ on: false });
   });
 
+  it("Fixed: follows the office's news that the relay refuses the read key, and that it lets it in again", () => {
+    const store = createOfficeStore({ now: () => 1_000 });
+    store.getState().apply({ type: "snapshot", team, agents: [], cloudCrew: { on: true, refused: true } });
+    expect(store.getState().cloudCrew).toEqual({ on: true, refused: true });
+
+    store.getState().apply({ type: "cloud_crew", cloudCrew: { on: true } });
+    expect(store.getState().cloudCrew).toEqual({ on: true });
+  });
+
   it("keeps the budget, off until the office says, and puts the office's own lines in the chat as fun tokens", () => {
     const store = createOfficeStore({ now: () => 1_000 });
     expect(store.getState().budget).toEqual({ on: false });

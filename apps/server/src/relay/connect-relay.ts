@@ -14,11 +14,20 @@ export interface ConnectRelayDeps {
   readonly say: (message: string) => void;
   readonly fetchNotes: (after: number) => Promise<NotesPage>;
   readonly send: (notes: object[]) => Promise<void>;
+  /** Called when what the Cloud crew panel should say changes (the relay started or stopped refusing). */
+  readonly onCloudCrewChange?: () => void;
 }
+
+/** The office log's lines when the relay starts and stops refusing. They never contain the key or address. */
+export const REFUSED_LINE =
+  "The relay refused this office's read key (OFFICE_RELAY_READ_KEY). Cloud work won't show until it matches the relay's READ_KEY. See docs/cloud-crew.md.";
+export const ACCEPTED_AGAIN_LINE = "The relay accepts this office's read key again.";
 
 export interface RelayConnection {
   /** The way in for notes from this computer's hooks: records them, then sends new ones on when sharing. */
   readonly record: (event: AgentEvent) => AppendResult;
+  /** True while the relay refuses this office's read key. */
+  readonly refused: () => boolean;
   stop(): void;
 }
 
@@ -33,6 +42,10 @@ export function connectRelay(deps: ConnectRelayDeps): RelayConnection {
     fetchNotes: deps.fetchNotes,
     record: deps.record,
     now: deps.now,
+    onRefusedChange: (refused) => {
+      deps.say(refused ? REFUSED_LINE : ACCEPTED_AGAIN_LINE);
+      deps.onCloudCrewChange?.();
+    },
     ...(sharing && forwarder
       ? {
           own: sharing,
@@ -52,6 +65,7 @@ export function connectRelay(deps: ConnectRelayDeps): RelayConnection {
   const forwarding = forwarder && startForwarding(forwarder);
 
   return {
+    refused: () => collector.refused,
     record: (event) => {
       const result = deps.record(event);
       if (result === "recorded") forwarder?.enqueue(event);

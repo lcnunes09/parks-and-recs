@@ -7,6 +7,7 @@ import {
   IDLE_DELAY_MS,
   POLL_DELAY_MS,
   RelayCollector,
+  RelayRefusedError,
   relaySettings,
   startCollecting,
   type NotesPage,
@@ -27,7 +28,9 @@ function collector(pages: (NotesPage | Error)[]) {
   let now = T0;
   const asked: number[] = [];
   const recorded: AgentEvent[] = [];
+  const flips: boolean[] = [];
   const c = new RelayCollector({
+    onRefusedChange: (refused) => flips.push(refused),
     fetchNotes: (after) => {
       asked.push(after);
       const next = pages.shift() ?? { notes: [] };
@@ -38,7 +41,7 @@ function collector(pages: (NotesPage | Error)[]) {
     },
     now: () => now,
   });
-  return { c, asked, recorded, advance: (ms: number) => (now += ms) };
+  return { c, asked, recorded, flips, advance: (ms: number) => (now += ms) };
 }
 
 describe("RelayCollector", () => {
@@ -105,6 +108,65 @@ describe("RelayCollector", () => {
     const { c, recorded } = collector([{ notes: "nope" } as unknown as NotesPage]);
     expect(await c.pollOnce()).toBe(ERROR_DELAY_MS);
     expect(recorded).toEqual([]);
+  });
+});
+
+describe("RelayCollector, when the relay refuses the read key", () => {
+  it("Wrong read key: marks the office as refused and keeps asking every 30 s", async () => {
+    const { c, flips } = collector([new RelayRefusedError(401)]);
+
+    expect(c.refused).toBe(false);
+    expect(await c.pollOnce()).toBe(ERROR_DELAY_MS);
+    expect(c.refused).toBe(true);
+    expect(flips).toEqual([true]);
+  });
+
+  it("Still wrong: says so only once, however many asks are refused", async () => {
+    const { c, flips } = collector([
+      new RelayRefusedError(401),
+      new RelayRefusedError(401),
+      new RelayRefusedError(403),
+    ]);
+    await c.pollOnce();
+    await c.pollOnce();
+    await c.pollOnce();
+
+    expect(flips).toEqual([true]);
+  });
+
+  it("Fixed: the next good page clears it, once", async () => {
+    const { c, flips, recorded } = collector([
+      new RelayRefusedError(401),
+      { notes: [{ seq: 1, note: note("e1") }] },
+      { notes: [] },
+    ]);
+    await c.pollOnce();
+    await c.pollOnce();
+    await c.pollOnce();
+
+    expect(c.refused).toBe(false);
+    expect(flips).toEqual([true, false]);
+    expect(recorded.map((e) => e.eventId)).toEqual(["e1"]);
+  });
+
+  it("Relay down: an unreachable relay is not a refused key, and does not clear one either", async () => {
+    const down = collector([new Error("fetch failed")]);
+    await down.c.pollOnce();
+    expect(down.c.refused).toBe(false);
+    expect(down.flips).toEqual([]);
+
+    const refusedThenDown = collector([new RelayRefusedError(401), new Error("fetch failed")]);
+    await refusedThenDown.c.pollOnce();
+    await refusedThenDown.c.pollOnce();
+    expect(refusedThenDown.c.refused).toBe(true);
+    expect(refusedThenDown.flips).toEqual([true]);
+  });
+
+  it("a good answer while never refused says nothing", async () => {
+    const { c, flips } = collector([{ notes: [] }]);
+    await c.pollOnce();
+
+    expect(flips).toEqual([]);
   });
 });
 
@@ -209,10 +271,23 @@ describe("fetchFromRelay", () => {
     expect(seen[0]?.[1]?.headers).toEqual({ authorization: `Bearer ${"r".repeat(43)}` });
   });
 
-  it("fails when the relay says no", async () => {
-    vi.stubGlobal("fetch", () => Promise.resolve(new Response("not allowed", { status: 401 })));
+  it.each([401, 403])("fails with a refusal when the relay turns the read key away (%i)", async (status) => {
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response("not allowed", { status })));
     try {
-      await expect(fetchFromRelay(settings)(0)).rejects.toThrow("401");
+      const failure = fetchFromRelay(settings)(0);
+      await expect(failure).rejects.toBeInstanceOf(RelayRefusedError);
+      await expect(failure).rejects.toThrow(String(status));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("fails with a plain error, not a refusal, when the relay is broken", async () => {
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response("oops", { status: 500 })));
+    try {
+      const failure = fetchFromRelay(settings)(0);
+      await expect(failure).rejects.toThrow("500");
+      await expect(failure).rejects.not.toBeInstanceOf(RelayRefusedError);
     } finally {
       vi.unstubAllGlobals();
     }

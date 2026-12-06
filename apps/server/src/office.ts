@@ -110,6 +110,9 @@ export async function startOffice({
     now: () => clock.now().getTime(),
     say,
     hostname,
+    onCloudCrewChange: () => {
+      bus.publish({ kind: "cloud_crew_changed" });
+    },
   });
 
   // Answering approvals from the office: only when office.env says OFFICE_ANSWERS=on (off by default).
@@ -135,6 +138,7 @@ export async function startOffice({
     ...(writeAnswer !== undefined ? { writeAnswer } : {}),
     ...(fun !== undefined ? { fun: fun.desk, budget: fun.report } : {}),
     cloudCrew: relay !== undefined,
+    ...(relay !== undefined ? { relayRefused: relay.refused } : {}),
   });
   await app.listen({ host: LOOPBACK, port: config.port });
 
@@ -163,7 +167,9 @@ export function answersSwitchedOn(officeEnv: string): boolean {
 /** Reads the relay settings from office.env and connects, or returns undefined when there is no relay. */
 function connectRelayFrom(
   officeEnvPath: string,
-  deps: Pick<ConnectRelayDeps, "record" | "now" | "say"> & { readonly hostname: string },
+  deps: Pick<ConnectRelayDeps, "record" | "now" | "say" | "onCloudCrewChange"> & {
+    readonly hostname: string;
+  },
 ) {
   /* eslint-disable security/detect-non-literal-fs-filename -- path from the owner's config */
   if (settingOf(readFileSync(officeEnvPath, "utf8"), "OFFICE_RELAY_COMPUTER_KEY") !== undefined)

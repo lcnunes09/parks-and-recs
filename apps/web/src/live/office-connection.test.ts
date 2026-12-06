@@ -257,6 +257,31 @@ describe("asking the office for café lines", () => {
 });
 
 describe("parseMessage", () => {
+  it("Wrong read key: keeps refused from the snapshot, as yes or no only", () => {
+    const snapshot = (cloudCrew: unknown) =>
+      JSON.stringify({ type: "snapshot", cloudCrew, agents: [], team: [] });
+
+    expect(parseMessage(snapshot({ on: true, refused: true }))).toMatchObject({
+      cloudCrew: { on: true, refused: true },
+    });
+    expect(parseMessage(snapshot({ on: true, refused: "yes" }))).toMatchObject({ cloudCrew: { on: true } });
+    expect(parseMessage(snapshot({ on: true, refused: "yes" }))).not.toHaveProperty("cloudCrew.refused");
+  });
+
+  it("reads the office's news that the relay started or stopped refusing", () => {
+    expect(
+      parseMessage(JSON.stringify({ type: "cloud_crew", cloudCrew: { on: true, refused: true } })),
+    ).toEqual({
+      type: "cloud_crew",
+      cloudCrew: { on: true, refused: true },
+    });
+    expect(parseMessage(JSON.stringify({ type: "cloud_crew", cloudCrew: { on: true } }))).toEqual({
+      type: "cloud_crew",
+      cloudCrew: { on: true },
+    });
+    expect(parseMessage(JSON.stringify({ type: "cloud_crew", cloudCrew: "on" }))).toBeUndefined();
+  });
+
   it("keeps this computer's name when the office shares, and drops a name that is not one", () => {
     const snapshot = (device: unknown) => JSON.stringify({ type: "snapshot", device, agents: [], team: [] });
 
