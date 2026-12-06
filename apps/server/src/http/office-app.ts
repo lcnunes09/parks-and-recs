@@ -90,7 +90,10 @@ const NOT_ALLOWED = { error: "not allowed" } as const;
  */
 export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
   // Fastify's own request logging is off: it would log URLs and headers we do not need.
-  const app = Fastify({ logger: false, bodyLimit: MAX_BODY_BYTES });
+  // On stop, every connection is closed at once. By default Fastify closes only the connections that are idle at
+  // that moment, so a window still loading the page kept its connection open and the office waited for it, for up
+  // to 72 seconds, before it stopped. Windows reconnect by themselves once the office is back.
+  const app = Fastify({ logger: false, bodyLimit: MAX_BODY_BYTES, forceCloseConnections: true });
   const allowedHosts = new Set([`127.0.0.1:${deps.port}`, `localhost:${deps.port}`]);
 
   // Runs before the body is read. A web page that tricks the browser into calling this computer
