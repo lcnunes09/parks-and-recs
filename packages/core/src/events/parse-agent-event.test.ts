@@ -168,9 +168,9 @@ describe("parseAgentEvent: harness facts", () => {
   });
 
   it("keeps which of your computers a note came from, and that office's install id (one-office)", () => {
-    const result = parseAgentEvent(validRawEvent({ device: "Ahsoka", installId: "inst_0123456789abcdef" }));
+    const result = parseAgentEvent(validRawEvent({ device: "Home-PC", installId: "inst_0123456789abcdef" }));
     expect(result.ok && [result.event.device, result.event.installId]).toEqual([
-      "Ahsoka",
+      "Home-PC",
       "inst_0123456789abcdef",
     ]);
   });
@@ -234,12 +234,12 @@ describe("parseAgentEvent: harness facts", () => {
 
 describe("isDeviceName", () => {
   it.each([
-    ["Ahsoka", true],
+    ["Home-PC", true],
     ["DESKTOP-7Q2", true],
     ["Work laptop", true],
     ["", false],
     ["Laptop ", false],
-    ["ahsoka.local", false],
+    ["home-pc.local", false],
     ["x".repeat(25), false],
   ])("%s → %s", (name, ok) => {
     expect(isDeviceName(name)).toBe(ok);

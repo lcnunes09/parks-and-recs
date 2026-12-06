@@ -21,7 +21,7 @@ export interface OfficeState {
   readonly status: ConnectionStatus;
   /** Which release the office is ("v0.7.0", or "dev"); unknown until the office first answers. */
   readonly version: string | undefined;
-  /** This computer's name when the office shares with your other computers ("Ahsoka"); otherwise unknown. */
+  /** This computer's name when the office shares with your other computers ("Home-PC"); otherwise unknown. */
   readonly device: string | undefined;
   /** Who is on the team, in roster order, with their desks. */
   readonly team: readonly SeatedMember[];
@@ -223,7 +223,7 @@ export function rowsOf(
 
 /**
  * One office on all your computers: a session from another computer already carries its name; when this office
- * shares, its own sessions get this computer's name too, so a card can say "Runs on Ahsoka". Cloud work (the
+ * shares, its own sessions get this computer's name too, so a card can say "Runs on Home-PC". Cloud work (the
  * agent's or one of its places) is left alone, and an office that does not share names no computer.
  */
 function placed(agent: AgentView, here: string | undefined): AgentView {

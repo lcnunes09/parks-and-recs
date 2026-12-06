@@ -34,7 +34,7 @@ scripted and repetitive, which is what you asked to remove.
 
 ## Risks
 
-- With the budget off (every computer but Beskar), the café is quiet: agents meet and the log says so, but
+- With the budget off (every computer without the fun key), the café is quiet: agents meet and the log says so, but
   nobody talks. That is the honest result of "no hardcoded lines", and the Tokens tab already says how to turn
   the budget on.
 - More calls when invites are added: still at most one call a minute across the office, and within wallets.

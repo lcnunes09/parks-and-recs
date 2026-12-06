@@ -103,11 +103,11 @@ describe("office store", () => {
     expect(store.getState().version).toBe("v0.7.0");
   });
 
-  it("Runs on Ahsoka: names this computer's own sessions once the office shares, and leaves the cloud alone", () => {
+  it("Runs on Home-PC: names this computer's own sessions once the office shares, and leaves the cloud alone", () => {
     const store = createOfficeStore();
     store.getState().apply({
       type: "snapshot",
-      device: "Ahsoka",
+      device: "Home-PC",
       team,
       agents: [
         {
@@ -120,9 +120,9 @@ describe("office store", () => {
     });
 
     const [builder, reviewer] = rowsOf(store.getState());
-    expect(builder?.device).toBe("Ahsoka");
+    expect(builder?.device).toBe("Home-PC");
     expect(builder?.places).toEqual([
-      { device: "Ahsoka", state: "blocked" },
+      { device: "Home-PC", state: "blocked" },
       { device: "Laptop", state: "calling_tool" },
     ]);
     expect(reviewer?.device).toBeUndefined();
@@ -132,7 +132,7 @@ describe("office store", () => {
     const store = createOfficeStore();
     store.getState().apply({
       type: "snapshot",
-      device: "Ahsoka",
+      device: "Home-PC",
       team,
       agents: [
         {
@@ -146,7 +146,7 @@ describe("office store", () => {
 
     expect(rowsOf(store.getState())[0]?.places).toEqual([
       { cloud: true, cloudEnv: "Default", state: "blocked" },
-      { device: "Ahsoka", state: "calling_tool" },
+      { device: "Home-PC", state: "calling_tool" },
     ]);
   });
 

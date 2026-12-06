@@ -248,7 +248,7 @@ cd ~/dev/parks-and-recs && bash scripts/setup.sh --ask-skipped
 It asks for the relay address and read key too, unless that computer already has them from step 3. Every
 computer uses the same three values. It restarts the office for you.
 
-**3. Check it.** The office log says `Sharing with your other computers as "Ahsoka"`. The name is the computer's
+**3. Check it.** The office log says `Sharing with your other computers as "Home-PC"`. The name is the computer's
 own name. To choose another (letters, numbers, spaces and dashes, up to 24), change `Desk PC` below to the name
 you want, then paste it:
 
@@ -259,7 +259,7 @@ cd ~/dev/parks-and-recs && npm run office:restart
 ```
 
 Start a Claude Code session on one computer: within about 5 seconds the other office shows it, and the
-agent's card says "Runs on Ahsoka".
+agent's card says "Runs on Home-PC".
 
 **Good to know:**
 

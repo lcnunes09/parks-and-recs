@@ -37,7 +37,7 @@ there's no new release, so the new settings weren't read until you ran `systemct
   - **Starts with** says "The project's CLAUDE.md", which is true for every cloud session in a repository.
   - **Runs on** says "Claude's cloud". A cloud session doesn't tell its hooks which environment it runs in,
     so the office can't name one. For your own computers the card keeps showing the computer's name
-    ("Ahsoka", "Beskar").
+    ("Home-PC", "Work-PC").
   - **Need bars** come back. Cloud sessions get energy, coffee and the rest like the team, rising and
     falling with their work. They stay at their patio desks (they can't walk into the office), so the bars only
     shape their feeling.

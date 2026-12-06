@@ -4,7 +4,7 @@ import { T0 } from "../test-support/events.ts";
 import { connectRelay } from "./connect-relay.ts";
 import { RelayRefusedError, type NotesPage } from "./relay-collector.ts";
 
-const sharing = { computerKey: "c".repeat(43), device: "Ahsoka", installId: "inst_mine" };
+const sharing = { computerKey: "c".repeat(43), device: "Home-PC", installId: "inst_mine" };
 const event = (eventId: string, extra: Partial<AgentEvent> = {}): AgentEvent => ({
   eventId,
   agentId: "builder",
@@ -59,7 +59,7 @@ describe("connectRelay", () => {
     relay.stop();
 
     expect(recorded.map((e) => e.eventId)).toEqual(["e1"]);
-    expect(sent).toEqual([[{ ...event("e1"), device: "Ahsoka", installId: "inst_mine" }]]);
+    expect(sent).toEqual([[{ ...event("e1"), device: "Home-PC", installId: "inst_mine" }]]);
   });
 
   it("does not send a note the office already had", async () => {
@@ -88,7 +88,7 @@ describe("connectRelay", () => {
 
   it("Same name on two computers: says to choose a different name, and never sends", async () => {
     vi.useFakeTimers();
-    const clash = event("x", { device: "Ahsoka", installId: "inst_other", runsIn: "terminal" });
+    const clash = event("x", { device: "Home-PC", installId: "inst_other", runsIn: "terminal" });
     const { relay, sent, said } = wire([{ notes: [{ seq: 1, note: clash }] }]);
     await vi.advanceTimersByTimeAsync(0);
 
@@ -98,7 +98,7 @@ describe("connectRelay", () => {
 
     expect(sent).toEqual([]);
     expect(said).toEqual([
-      'Another computer already shares as "Ahsoka". Set OFFICE_DEVICE in office.env to a different name, then restart the office.',
+      'Another computer already shares as "Home-PC". Set OFFICE_DEVICE in office.env to a different name, then restart the office.',
     ]);
   });
 

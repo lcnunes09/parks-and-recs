@@ -30,7 +30,7 @@ async function start(officeEnv?: string, funWriter?: Writer) {
     roster: testRoster,
     writeLog: () => undefined,
     say: (message) => said.push(message),
-    hostname: "ahsoka.local",
+    hostname: "home-pc.local",
     ...(funWriter !== undefined ? { funWriter } : {}),
   });
   running.push(office);
@@ -77,7 +77,7 @@ describe("startOffice", () => {
     const { config, said } = await start(`${TOKEN}${RELAY}OFFICE_RELAY_COMPUTER_KEY=${"c".repeat(43)}\n`);
 
     expect(readFileSync(config.tokenPath, "utf8")).toMatch(/^OFFICE_INSTALL_ID=inst_[0-9a-f]{16}$/m);
-    expect(said).toEqual(['Sharing with your other computers as "ahsoka".']);
+    expect(said).toEqual(['Sharing with your other computers as "home-pc".']);
   });
 
   it("says which setting to fix when sharing cannot start", async () => {

@@ -219,9 +219,9 @@ describe("AgentCard", () => {
     const sam = {
       ...row("generalist", "Generalist", {
         state: "blocked",
-        device: "Ahsoka",
+        device: "Home-PC",
         places: [
-          { device: "Ahsoka", state: "blocked" },
+          { device: "Home-PC", state: "blocked" },
           { device: "Laptop", state: "calling_tool" },
         ],
       }),
@@ -229,9 +229,9 @@ describe("AgentCard", () => {
     render(<AgentCard row={sam} now={NOW} onClose={() => undefined} />);
 
     const card = screen.getByRole("dialog", { name: "Generalist" });
-    expect(within(card).getByText("Ahsoka: Waiting for you")).toBeDefined();
+    expect(within(card).getByText("Home-PC: Waiting for you")).toBeDefined();
     expect(within(card).getByText("Laptop: Working")).toBeDefined();
-    expect(within(card).getAllByText("Ahsoka").length).toBeGreaterThan(0);
+    expect(within(card).getAllByText("Home-PC").length).toBeGreaterThan(0);
   });
 
   it('Reading needs: an agent at the café says "At the café" and shows its five need bars', () => {
