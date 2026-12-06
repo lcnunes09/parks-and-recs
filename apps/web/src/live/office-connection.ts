@@ -41,6 +41,8 @@ export type ConnectionEvent =
   | { readonly type: "agent"; readonly agent: AgentView }
   | { readonly type: "questions"; readonly questions: readonly Question[] }
   | { readonly type: "budget"; readonly budget: Budget }
+  /** The relay started or stopped refusing the office's read key. */
+  | { readonly type: "cloud_crew"; readonly cloudCrew: CloudCrewFlag }
   | { readonly type: "say"; readonly line: OfficeLine }
   /** The office's answer to a request for model-written lines; no `lines` means "keep the written ones". */
   | { readonly type: "banter"; readonly id: string; readonly lines?: readonly Said[] };
@@ -48,6 +50,14 @@ export type ConnectionEvent =
 /** Whether the office listens for the Cloud crew. Only yes or no reaches the page. */
 export interface CloudCrewFlag {
   readonly on: boolean;
+  /** True only while the relay refuses the office's read key. */
+  readonly refused?: boolean;
+}
+
+/** Only booleans get through: the page never learns anything else about the relay. */
+function cloudCrewFlagOf(value: unknown): CloudCrewFlag | undefined {
+  if (!isObject(value) || typeof value.on !== "boolean") return undefined;
+  return { on: value.on, ...(value.refused === true ? { refused: true } : {}) };
 }
 
 /** The few things this class needs from a WebSocket, so tests can use a fake (Interface Segregation). */
@@ -96,6 +106,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
   }
   if (!isObject(message)) return undefined;
   if (message.type === "snapshot" && Array.isArray(message.agents) && Array.isArray(message.team)) {
+    const cloudCrew = cloudCrewFlagOf(message.cloudCrew);
     return {
       type: "snapshot",
       ...(isVersion(message.version) ? { version: message.version } : {}),
@@ -108,10 +119,12 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ),
       ...(Array.isArray(message.questions) ? { questions: message.questions.filter(isQuestion) } : {}),
       ...(isBudget(message.budget) ? { budget: message.budget } : {}),
-      ...(isObject(message.cloudCrew) && typeof message.cloudCrew.on === "boolean"
-        ? { cloudCrew: { on: message.cloudCrew.on } }
-        : {}),
+      ...(cloudCrew !== undefined ? { cloudCrew } : {}),
     };
+  }
+  if (message.type === "cloud_crew") {
+    const cloudCrew = cloudCrewFlagOf(message.cloudCrew);
+    return cloudCrew === undefined ? undefined : { type: "cloud_crew", cloudCrew };
   }
   if (message.type === "budget" && isBudget(message.budget))
     return { type: "budget", budget: message.budget };

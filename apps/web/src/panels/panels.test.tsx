@@ -64,6 +64,18 @@ describe("TeamList: the Cloud crew", () => {
     expect(screen.getByText("No cloud sessions right now")).toBeDefined();
   });
 
+  it("Wrong read key: says the relay refused the key instead of 'no cloud sessions'", () => {
+    render(<TeamList rows={team} cloudCrew={{ on: true, refused: true }} {...props} />);
+    expect(screen.getByText("Read key refused. See docs/cloud-crew.md")).toBeDefined();
+    expect(screen.queryByText("No cloud sessions right now")).toBeNull();
+  });
+
+  it("Wrong read key with cloud threads still on the patio: says it above them", () => {
+    render(<TeamList rows={[nova, ...team]} cloudCrew={{ on: true, refused: true }} {...props} />);
+    const crew = screen.getByRole("group", { name: "Cloud crew" });
+    expect(within(crew).getByText("Read key refused. See docs/cloud-crew.md")).toBeDefined();
+  });
+
   it("A cloud thread at work: lists it under Cloud crew, after the team and never between", () => {
     render(<TeamList rows={[nova, ...team]} cloudCrew={{ on: true }} {...props} />);
     const list = screen.getByRole("navigation", { name: "Team" });

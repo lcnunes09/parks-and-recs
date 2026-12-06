@@ -48,6 +48,8 @@ export interface OfficeAppDeps {
   readonly budget?: LiveWindowDeps["budget"];
   /** Whether a Cloud crew relay is set up (yes/no only). */
   readonly cloudCrew?: boolean;
+  /** Whether the relay refuses the office's read key right now (yes/no only). */
+  readonly relayRefused?: LiveWindowDeps["relayRefused"];
   /** Notes each answer given from the office: who and which answer, never what was asked. */
   readonly writeAnswer?: (line: AnswerLogLine) => void;
   /** How long one wait for an answer is held open. Tests shorten it. */
@@ -164,6 +166,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         ...(deps.fun !== undefined ? { fun: deps.fun } : {}),
         ...(deps.budget !== undefined ? { budget: deps.budget } : {}),
         ...(deps.cloudCrew !== undefined ? { cloudCrew: deps.cloudCrew } : {}),
+        ...(deps.relayRefused !== undefined ? { relayRefused: deps.relayRefused } : {}),
         ...(questions !== undefined
           ? {
               questions,

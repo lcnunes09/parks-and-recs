@@ -44,6 +44,16 @@ export interface LiveWindowDeps {
   readonly budget?: () => BudgetReport;
   /** Whether office.env names a Cloud crew relay. Only this yes/no reaches the page, never the address or keys. */
   readonly cloudCrew?: boolean;
+  /** Whether the relay refuses the office's read key right now. Only this yes/no reaches the page. */
+  readonly relayRefused?: () => boolean;
+}
+
+/** What the Cloud crew panel needs: on or off, and `refused: true` only while the relay refuses the read key. */
+function cloudCrewFlag(deps: Pick<LiveWindowDeps, "cloudCrew" | "relayRefused">): {
+  readonly on: boolean;
+  readonly refused?: true;
+} {
+  return { on: deps.cloudCrew === true, ...(deps.relayRefused?.() === true ? { refused: true } : {}) };
 }
 
 /** The one message a window may send after the key: your answer to an open question. Anything else is ignored. */
@@ -141,12 +151,13 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       team: deps.team,
       ...(deps.questions !== undefined ? { questions: deps.questions.questions() } : {}),
       budget: deps.budget?.() ?? OFF,
-      cloudCrew: { on: deps.cloudCrew === true },
+      cloudCrew: cloudCrewFlag(deps),
     });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
       if (message.kind === "office_said") send({ type: "say", ...message.line });
       if (message.kind === "budget_changed") send({ type: "budget", budget: deps.budget?.() ?? OFF });
+      if (message.kind === "cloud_crew_changed") send({ type: "cloud_crew", cloudCrew: cloudCrewFlag(deps) });
     });
     socket.on("close", unsubscribe);
 

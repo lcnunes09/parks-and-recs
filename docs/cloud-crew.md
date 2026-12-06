@@ -169,6 +169,10 @@ its own (like Nova or Theo) with the project as its job, and it shows **Thinking
 then **Replied**. Click the group's heading, or the ☁ camera button, to go to the patio. If nothing shows:
 
 - Did you restart the office after adding the `OFFICE_RELAY_…` lines? Run `npm run office:restart`.
+- **Team says "Read key refused"?** The relay turned this office's read key away, so it can't collect anything.
+  The office's log says so once too. `OFFICE_RELAY_READ_KEY` in this computer's `office.env` must be the same
+  value as the relay's `READ_KEY` (copy it from a computer where the Cloud crew works, or rotate it: see
+  "Change the keys"). Then run `npm run office:restart`. The message goes away at the next good read.
 
 - `curl <relay>/health` should answer `{"status":"ok"}`.
 - The office keeps working whether or not the relay answers, so a missing patio is always a setup step.

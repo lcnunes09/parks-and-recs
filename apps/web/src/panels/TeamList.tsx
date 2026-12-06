@@ -14,7 +14,7 @@ export interface TeamListProps {
   /** Opens your own card ("Your look"). */
   readonly onOpenYou: () => void;
   /** Whether the office has a Cloud crew relay set up; left out, the Cloud crew group is not shown. */
-  readonly cloudCrew?: { readonly on: boolean };
+  readonly cloudCrew?: { readonly on: boolean; readonly refused?: boolean };
   /** Moves the camera to the patio, where the Cloud crew sit. */
   readonly onPatio?: () => void;
 }
@@ -61,6 +61,7 @@ export function TeamList({ rows, now, onSelect, ceoLook, onOpenYou, cloudCrew, o
   const team = rows.filter((row) => row.cloudDesk === undefined);
   const crew = rows.filter((row) => row.cloudDesk !== undefined);
   const showCrew = cloudCrew !== undefined || crew.length > 0;
+  const refused = cloudCrew?.on === true && cloudCrew.refused === true;
   return (
     <>
       <nav aria-label="Team">
@@ -90,10 +91,15 @@ export function TeamList({ rows, now, onSelect, ceoLook, onOpenYou, cloudCrew, o
             <span className="name">Cloud crew</span>
             <span className="role">Show the patio ↘</span>
           </button>
+          {refused && <p className="lede">Read key refused. See docs/cloud-crew.md</p>}
           {crew.length === 0 ? (
-            <p className="lede">
-              {cloudCrew?.on === true ? "No cloud sessions right now" : "Not set up. See docs/cloud-crew.md"}
-            </p>
+            !refused && (
+              <p className="lede">
+                {cloudCrew?.on === true
+                  ? "No cloud sessions right now"
+                  : "Not set up. See docs/cloud-crew.md"}
+              </p>
+            )
           ) : (
             <ul className="team-list">
               {byUrgency(crew).map((row) => (
