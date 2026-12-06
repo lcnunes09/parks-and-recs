@@ -16,6 +16,8 @@ install, and with it the setup script, fails before the office can start.
 - If a copy of the project was already given its own hooks folder on purpose, the install leaves it alone and
   says the guard rails were skipped; CI still runs every check.
 - The setup script gets the same fix for free, because it installs the project the same way.
+- An older npm on the computer is not a problem: the setup script already borrows the right npm for each
+  install, without `sudo`. The install guides now say so, instead of asking her to update npm system-wide.
 
 This is a tooling-only change: nothing the office does changes, so there are no spec scenarios.
 
