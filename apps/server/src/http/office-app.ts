@@ -1,4 +1,10 @@
-import { parseAgentEvent, parseQuestionAsk, type AgentEvent, type SeatedMember } from "@parks-and-recs/core";
+import {
+  MODEL_NAME,
+  parseAgentEvent,
+  parseQuestionAsk,
+  type AgentEvent,
+  type SeatedMember,
+} from "@parks-and-recs/core";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import fastifyStatic from "@fastify/static";
@@ -7,9 +13,10 @@ import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { AppendResult, EventLog } from "../event-log/event-log.ts";
+import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
 import type { Behavior, QuestionDesk } from "../questions/question-desk.ts";
-import { handleLiveWindow, type LiveSocket, type LiveWindowDeps } from "./live-window.ts";
+import { AGENT_ID, handleLiveWindow, type LiveSocket, type LiveWindowDeps } from "./live-window.ts";
 import { bearerToken, tokenMatches } from "./token-check.ts";
 
 /** A real note is a few hundred bytes; anything over 4 KB is refused before it is read. */
@@ -54,6 +61,8 @@ export interface OfficeAppDeps {
   readonly writeAnswer?: (line: AnswerLogLine) => void;
   /** How long one wait for an answer is held open. Tests shorten it. */
   readonly answerWaitMs?: number;
+  /** The model rule (approvals and alerts). Left out, the office shows no model rule. */
+  readonly modelRules?: ModelRules;
 }
 
 /** The only thing the office logs about an answer. */
@@ -156,6 +165,27 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
     });
   }
 
+  const modelRules = deps.modelRules;
+  if (modelRules !== undefined) {
+    // The hook that asks before a bigger model checks here first. It only says yes or no; nothing is changed.
+    app.get<{ Querystring: { agent?: string; model?: string } }>(
+      "/model-approvals",
+      withKey,
+      async (request, reply) => {
+        const { agent, model } = request.query;
+        if (
+          typeof agent !== "string" ||
+          !AGENT_ID.test(agent) ||
+          typeof model !== "string" ||
+          !MODEL_NAME.test(model)
+        ) {
+          return reply.code(400).send({ error: "not a plain agent and model" });
+        }
+        return reply.code(200).send({ approved: modelRules.isApproved(agent, model) });
+      },
+    );
+  }
+
   void app.register(websocket, { options: { maxPayload: LIVE_MAX_MESSAGE_BYTES } });
   void app.register((instance, _options, done) => {
     instance.get("/live", { websocket: true }, (socket) => {
@@ -170,6 +200,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         ...(deps.budget !== undefined ? { budget: deps.budget } : {}),
         ...(deps.cloudCrew !== undefined ? { cloudCrew: deps.cloudCrew } : {}),
         ...(deps.relayRefused !== undefined ? { relayRefused: deps.relayRefused } : {}),
+        ...(modelRules !== undefined ? { modelRules } : {}),
         ...(questions !== undefined
           ? {
               questions,
