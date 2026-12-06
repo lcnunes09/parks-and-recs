@@ -30,7 +30,7 @@ export function fakeSystem(options: FakeOptions = {}) {
     platform: options.platform ?? "linux",
     isWsl: options.isWsl ?? false,
     homeDir: "/home/me",
-    hostname: options.hostname ?? "ahsoka.local",
+    hostname: options.hostname ?? "home-pc.local",
     shell: options.shell ?? "/bin/bash",
     uid: 1000,
     user: "me",

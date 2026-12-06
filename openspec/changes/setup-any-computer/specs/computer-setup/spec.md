@@ -78,11 +78,11 @@ When the office settings name no computer, the setup command SHALL suggest the c
 type another. It SHALL accept only names the office accepts.
 
 #### Scenario: Keep the suggested name
-- **WHEN** the computer is called "ahsoka.local" and you press Enter at "Computer name [ahsoka]"
-- **THEN** the office calls this computer "ahsoka"
+- **WHEN** the computer is called "home-pc.local" and you press Enter at "Computer name [home-pc]"
+- **THEN** the office calls this computer "home-pc"
 
 #### Scenario: A name the office can't use
-- **WHEN** you type "Ahsoka's PC!"
+- **WHEN** you type "My PC!"
 - **THEN** it says names may have letters, numbers, spaces and dashes, up to 24, and asks again
 
 ### Requirement: Setup ends with a short report

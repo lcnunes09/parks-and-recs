@@ -31,7 +31,7 @@ const MAX_LABEL_LENGTH = 80;
 const MAX_TOPIC_LENGTH = 60;
 /** A model id such as "claude-opus-5" or "claude-fable-5-2". */
 const MODEL_PATTERN = /^[a-z0-9][a-z0-9.-]{0,63}$/;
-/** A computer's name, such as "Ahsoka" or "DESKTOP-7Q2": letters, numbers, spaces and dashes, 1-24 long. */
+/** A computer's name, such as "Home-PC" or "DESKTOP-7Q2": letters, numbers, spaces and dashes, 1-24 long. */
 const DEVICE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 -]{0,23}$/;
 /** …and it ends on a letter or number, so "Laptop " and "Laptop" are not two computers. */
 const ENDS_PLAIN = /[A-Za-z0-9]$/;
@@ -125,7 +125,7 @@ export type AgentEvent = Omit<ParsedEvent, (typeof SOFT_FACTS)[number]> & {
   readonly sessionName?: string;
   /** The first words of your prompt; only when you switched the topic setting on. */
   readonly topic?: string;
-  /** Which of your computers the note came from, such as "Ahsoka"; only on notes shared through the relay. */
+  /** Which of your computers the note came from, such as "Home-PC"; only on notes shared through the relay. */
   readonly device?: string;
   /** The sending office's random install id, so two computers cannot share one name. */
   readonly installId?: string;

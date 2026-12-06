@@ -13,7 +13,7 @@ const COMPLETE = [
   `OFFICE_RELAY_READ_KEY=${READ_KEY}`,
   `OFFICE_RELAY_COMPUTER_KEY=${COMPUTER_KEY}`,
   `ANTHROPIC_API_KEY=${FUN_KEY}`,
-  "OFFICE_DEVICE=Ahsoka",
+  "OFFICE_DEVICE=Home-PC",
   "",
 ].join("\n");
 
@@ -39,7 +39,7 @@ describe("office settings", () => {
         `OFFICE_RELAY_READ_KEY=${READ_KEY}`,
         `OFFICE_RELAY_COMPUTER_KEY=${COMPUTER_KEY}`,
         `ANTHROPIC_API_KEY=${FUN_KEY}`,
-        "OFFICE_DEVICE=ahsoka",
+        "OFFICE_DEVICE=home-pc",
         "",
       ].join("\n"),
     );
@@ -77,7 +77,7 @@ describe("office settings", () => {
     expect(run.questions).toEqual([
       expect.stringContaining("Computer key"),
       expect.stringContaining("Fun-budget key"),
-      expect.stringContaining("Computer name [ahsoka]"),
+      expect.stringContaining("Computer name [home-pc]"),
     ]);
     expect(run.env().startsWith(half)).toBe(true);
     expect(run.status("Read key")).toBe("already");
@@ -113,7 +113,7 @@ describe("office settings", () => {
   });
 
   it("skips a key on Enter, remembers it, and does not ask again", async () => {
-    const files = { [ENV]: `OFFICE_TOKEN=${"t".repeat(43)}\nOFFICE_DEVICE=Ahsoka\n` };
+    const files = { [ENV]: `OFFICE_TOKEN=${"t".repeat(43)}\nOFFICE_DEVICE=Home-PC\n` };
     const first = await setUp({ files, answers: [""], hidden: [""] });
 
     expect(first.status("Relay address")).toBe("skipped");
@@ -126,7 +126,7 @@ describe("office settings", () => {
   });
 
   it("asks again for skipped keys when you ask it to", async () => {
-    const env = `OFFICE_TOKEN=${"t".repeat(43)}\nOFFICE_DEVICE=Ahsoka\n# setup: skipped OFFICE_RELAY_URL\n# setup: skipped ANTHROPIC_API_KEY\n`;
+    const env = `OFFICE_TOKEN=${"t".repeat(43)}\nOFFICE_DEVICE=Home-PC\n# setup: skipped OFFICE_RELAY_URL\n# setup: skipped ANTHROPIC_API_KEY\n`;
     const run = await setUp({ files: { [ENV]: env }, answers: [""], hidden: [FUN_KEY] }, true);
 
     expect(run.status("Fun-budget key")).toBe("done");
@@ -136,12 +136,12 @@ describe("office settings", () => {
   it("refuses a relay address that is not https, and a computer name the office can't use", async () => {
     const run = await setUp({
       files: { [ENV]: `OFFICE_TOKEN=${"t".repeat(43)}\n# setup: skipped ANTHROPIC_API_KEY\n` },
-      answers: ["http://relay.example.dev", "", "Ahsoka's PC!", "Desk PC"],
+      answers: ["http://relay.example.dev", "", "My PC!", "Desk PC"],
     });
 
     expect(run.shown).toContain("The relay address starts with https://. Try again, or press Enter to skip.");
     expect(run.shown).toContain(
-      "Names may have letters, numbers, spaces and dashes, up to 24 characters, such as Ahsoka or Desk PC.",
+      "Names may have letters, numbers, spaces and dashes, up to 24 characters, such as Home-PC or Desk PC.",
     );
     expect(run.env()).toContain("OFFICE_DEVICE=Desk PC");
     expect(run.env()).not.toContain("http://");

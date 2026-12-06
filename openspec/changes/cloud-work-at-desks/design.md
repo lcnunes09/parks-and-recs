@@ -13,7 +13,7 @@ most urgent decides the state, and `places` lists each busy session when they ru
    line, and cloud and local work can never disagree about who did it. Helpers are unchanged.
 2. **Places include the cloud.** `placesOf` keys sessions by where they run: a computer's name, or
    `cloud:<environment>` for cloud work. Two cloud threads count as two places even in the same environment, so
-   the card lists both. The page words each place ("Claude's cloud · Default", "Ahsoka").
+   the card lists both. The page words each place ("Claude's cloud · Default", "Home-PC").
 3. **The deciding session still names "Runs on".** The card's "Runs on" and "Started from" come from the
    most urgent session, as today.
 4. **Remove, don't hide.** Patio desks, the Patio button, `cloud-crew.ts` names and the Team group are deleted,

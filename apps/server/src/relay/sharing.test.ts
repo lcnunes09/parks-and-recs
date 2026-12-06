@@ -6,8 +6,8 @@ const env = (extra: string) => `OFFICE_TOKEN=x\nOFFICE_RELAY_URL=https://relay.e
 
 describe("machineName", () => {
   it.each([
-    ["Ahsoka", "Ahsoka"],
-    ["ahsoka.local", "ahsoka"],
+    ["Home-PC", "Home-PC"],
+    ["home-pc.local", "home-pc"],
     ["DESKTOP-7Q2ABC", "DESKTOP-7Q2ABC"],
     ["my_box!", "mybox"],
     ["a-really-long-computer-name-indeed", "a-really-long-computer-n"],
@@ -18,11 +18,11 @@ describe("machineName", () => {
 });
 
 describe("sharingSettings", () => {
-  it("names the computer after the machine by default (Ahsoka)", () => {
+  it("names the computer after the machine by default (Home-PC)", () => {
     expect(
-      sharingSettings(env(`OFFICE_RELAY_COMPUTER_KEY=${COMPUTER}\nOFFICE_INSTALL_ID=inst_abc\n`), "Ahsoka"),
+      sharingSettings(env(`OFFICE_RELAY_COMPUTER_KEY=${COMPUTER}\nOFFICE_INSTALL_ID=inst_abc\n`), "Home-PC"),
     ).toEqual({
-      sharing: { computerKey: COMPUTER, device: "Ahsoka", installId: "inst_abc" },
+      sharing: { computerKey: COMPUTER, device: "Home-PC", installId: "inst_abc" },
     });
   });
 
@@ -30,11 +30,11 @@ describe("sharingSettings", () => {
     const text = env(
       `OFFICE_RELAY_COMPUTER_KEY=${COMPUTER}\nOFFICE_INSTALL_ID=inst_abc\nOFFICE_DEVICE=Desk PC\n`,
     );
-    expect(sharingSettings(text, "Ahsoka").sharing?.device).toBe("Desk PC");
+    expect(sharingSettings(text, "Home-PC").sharing?.device).toBe("Desk PC");
   });
 
   it("Sharing not set up: no computer key means this office works on its own, and says nothing", () => {
-    expect(sharingSettings(env(""), "Ahsoka")).toEqual({});
+    expect(sharingSettings(env(""), "Home-PC")).toEqual({});
   });
 
   it.each([
@@ -50,7 +50,7 @@ describe("sharingSettings", () => {
       "OFFICE_DEVICE",
     ],
   ])("stays off with %s, and says which setting to fix", (_why, extra, setting) => {
-    const result = sharingSettings(env(extra), "Ahsoka");
+    const result = sharingSettings(env(extra), "Home-PC");
     expect(result.sharing).toBeUndefined();
     expect(result.problem).toContain(setting);
   });

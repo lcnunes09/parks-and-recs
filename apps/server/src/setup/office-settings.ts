@@ -145,7 +145,7 @@ async function computerName(
       return { name, status: "done", note: chosen };
     }
     system.show(
-      "Names may have letters, numbers, spaces and dashes, up to 24 characters, such as Ahsoka or Desk PC.",
+      "Names may have letters, numbers, spaces and dashes, up to 24 characters, such as Home-PC or Desk PC.",
     );
   }
 }

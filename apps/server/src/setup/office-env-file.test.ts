@@ -5,14 +5,14 @@ const existing = "OFFICE_TOKEN=abc\nOFFICE_RELAY_URL=https://relay.example\n";
 
 describe("office.env editing", () => {
   it("adds a missing setting after the existing lines, leaving them byte for byte", () => {
-    const next = withSetting(existing, "OFFICE_DEVICE", "Ahsoka");
+    const next = withSetting(existing, "OFFICE_DEVICE", "Home-PC");
     expect(next.startsWith(existing)).toBe(true);
-    expect(next).toBe(`${existing}OFFICE_DEVICE=Ahsoka\n`);
+    expect(next).toBe(`${existing}OFFICE_DEVICE=Home-PC\n`);
   });
 
   it("adds the line break a hand-edited file forgot", () => {
-    expect(withSetting("OFFICE_TOKEN=abc", "OFFICE_DEVICE", "Ahsoka")).toBe(
-      "OFFICE_TOKEN=abc\nOFFICE_DEVICE=Ahsoka\n",
+    expect(withSetting("OFFICE_TOKEN=abc", "OFFICE_DEVICE", "Home-PC")).toBe(
+      "OFFICE_TOKEN=abc\nOFFICE_DEVICE=Home-PC\n",
     );
   });
 
