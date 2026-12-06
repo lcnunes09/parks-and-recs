@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { frontMatter } from "./harness.ts";
 import { DESK_ITEMS, parseRoster, teamFrom } from "./roster.ts";
 
 const minimal = ["version: 1", "agents:", "  - id: builder", "    kind: claude-code-subagent"].join("\n");
@@ -58,6 +59,7 @@ describe("parseRoster", () => {
       scheduled: false,
       desk: [],
       signOff: [],
+      model: { id: "claude-sonnet-5-5", source: "team-default" },
     });
   });
 
@@ -125,6 +127,81 @@ describe("parseRoster", () => {
     expect(() => parseRoster("agents: [")).toThrow(/roster/);
   });
 
+  describe("models (spec: Every agent has a model)", () => {
+    it("gives an agent with no model of its own the team default", () => {
+      const [qa] = parseRoster("defaults:\n  model: claude-sonnet-5-5\nagents:\n  - id: qa-tester\n");
+      expect(qa?.model).toEqual({ id: "claude-sonnet-5-5", source: "team-default" });
+    });
+
+    it("uses Sonnet 5.5 as the team default when the roster sets none", () => {
+      const [qa] = parseRoster("agents:\n  - id: qa-tester\n");
+      expect(qa?.model).toEqual({ id: "claude-sonnet-5-5", source: "team-default" });
+    });
+
+    it("reads a team default and an agent's own model", () => {
+      const agents = parseRoster(
+        "defaults:\n  model: claude-haiku-5-5\nagents:\n  - id: a\n  - id: b\n    model: claude-opus-5-5\n",
+      );
+      expect(agents.map((a) => a.model)).toEqual([
+        { id: "claude-haiku-5-5", source: "team-default" },
+        { id: "claude-opus-5-5", source: "agent" },
+      ]);
+    });
+
+    it("gives each shift its own model, or the team default", () => {
+      const [otto] = parseRoster(
+        [
+          "agents:",
+          "  - id: inbox-manager",
+          "    kind: scheduled-task-group",
+          "    shifts:",
+          "      - { name: Promo sweep, task: Promo sender filter, model: claude-haiku-5-5 }",
+          "      - { name: Daily report, task: Promo filter daily report }",
+        ].join("\n"),
+      );
+      expect(otto?.shifts).toEqual([
+        {
+          name: "Promo sweep",
+          task: "Promo sender filter",
+          model: { id: "claude-haiku-5-5", source: "agent" },
+        },
+        {
+          name: "Daily report",
+          task: "Promo filter daily report",
+          model: { id: "claude-sonnet-5-5", source: "team-default" },
+        },
+      ]);
+    });
+
+    it.each([
+      ["an agent model", "agents:\n  - id: builder\n    model: 'opus; rm -rf'\n"],
+      ["a shift model", "agents:\n  - id: otto\n    shifts:\n      - { name: A, task: B, model: '<x>' }\n"],
+    ])("refuses %s that is not a plain name, and names the agent", (_, text) => {
+      expect(() => parseRoster(text)).toThrow(/model".*agent \d/);
+    });
+
+    it("refuses a team default that is not a plain name", () => {
+      expect(() => parseRoster("defaults:\n  model: '<b>'\nagents:\n  - id: a\n")).toThrow(/default model/);
+    });
+
+    it("keeps every definition's model the same as the roster's, so new work starts on the right model", () => {
+      const read = (path: string) => readFileSync(new URL(`../../../../${path}`, import.meta.url), "utf8");
+      const agents = parseRoster(read("team/roster.yaml"));
+      for (const agent of agents.filter((a) => a.definition !== undefined)) {
+        expect(frontMatter(read(agent.definition ?? "")).model, agent.id).toBe(agent.model?.id);
+      }
+    });
+
+    it("puts every agent and shift on the real roster on Sonnet 5.5 unless you approved otherwise", () => {
+      const text = readFileSync(new URL("../../../../team/roster.yaml", import.meta.url), "utf8");
+      for (const agent of parseRoster(text)) {
+        expect(agent.model?.id, agent.id).toMatch(/^claude-(sonnet|haiku)-/);
+        for (const shift of agent.shifts ?? [])
+          expect(shift.model.id, shift.name).toMatch(/^claude-(sonnet|haiku)-/);
+      }
+    });
+  });
+
   it("knows the desk items the office can draw", () => {
     expect(DESK_ITEMS).toContain("cactus");
   });
@@ -178,8 +255,27 @@ describe("teamFrom", () => {
         title: "QA tester",
         kind: "claude-code-subagent",
         desk: ["cactus"],
+        model: { id: "claude-sonnet-5-5", source: "team-default" },
       },
-      { agentId: "builder", title: "Builder", kind: "claude-code-subagent", desk: [] },
+      {
+        agentId: "builder",
+        title: "Builder",
+        kind: "claude-code-subagent",
+        desk: [],
+        model: { id: "claude-sonnet-5-5", source: "team-default" },
+      },
+    ]);
+  });
+
+  it("passes each agent's model and shifts through, for the model rule", () => {
+    const [otto] = teamFrom(
+      parseRoster(
+        "agents:\n  - id: inbox-manager\n    shifts:\n      - { name: A, task: B, model: claude-haiku-5-5 }\n",
+      ),
+    );
+    expect(otto?.model).toEqual({ id: "claude-sonnet-5-5", source: "team-default" });
+    expect(otto?.shifts).toEqual([
+      { name: "A", task: "B", model: { id: "claude-haiku-5-5", source: "agent" } },
     ]);
   });
 

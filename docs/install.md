@@ -10,12 +10,22 @@ The office runs only on your computer. "Deploying" a new version means installin
 This is the quickest way, on a new computer or one that is half set up. It works in Ubuntu on Windows (bash or
 zsh) and on a Mac. On Windows, do steps 1 and 2 of [the WSL guide](windows-wsl.md) first.
 
+Once per computer, sign in to GitHub (on a Mac without `gh`, run `brew install gh` first). Then run the setup:
+
 ```bash
-gh auth login   # once per computer; on a Mac without gh: brew install gh
+gh auth login
 bash <(gh api -H 'Accept: application/vnd.github.raw' repos/lcnunes09/parks-and-recs/contents/scripts/setup.sh)
 ```
 
-Already have the project on this computer? `bash scripts/setup.sh` inside it does the same.
+Already have the project on this computer? This does the same, and also asks again for any key you skipped
+before:
+
+```bash
+cd ~/dev/parks-and-recs && bash scripts/setup.sh --ask-skipped
+```
+
+Use it whenever a guide asks you to add a relay address or a key: you never need to open `office.env` in an
+editor.
 
 It gets the project into `~/dev/parks-and-recs` (or brings your copy up to date), installs Node 22 if needed (it
 asks first when that needs your password), installs the project's libraries with npm 12, installs the office,
@@ -97,18 +107,20 @@ Reviewer) shows on that helper. Agents' names live in `team/roster.yaml` (see `t
 ### Answer approvals from the office (off by default)
 
 Normally an agent that needs your OK waits in Claude Code, and the office only points there. To press
-**Approve** or **Deny** in the office instead, add this line to `~/.parks-and-recs/office.env` on that computer:
+**Approve** or **Deny** in the office instead, paste this on that computer:
 
-```text
-OFFICE_ANSWERS=on
+```bash
+F=~/.parks-and-recs/office.env
+( umask 077; grep -v '^OFFICE_ANSWERS=' "$F" > "$F.new"; echo 'OFFICE_ANSWERS=on' >> "$F.new" ) && mv "$F.new" "$F"
+cd ~/dev/parks-and-recs && npm run office:connect-claude && npm run office:restart
 ```
 
-Then run `npm run office:connect-claude` again: it adds one more hook, which waits (up to about 10 minutes) for
-your answer each time Claude Code asks for approval. Restart the office with `npm run office:restart` so it reads the
-setting. While a question is open, **Needs you** shows what the agent wants to do, for example the command
-`npm test` or the file it wants to change, with **Approve** and **Deny**. Deny asks once more ("Deny Leo running
-this command?") so a slip of the mouse does not stop work. You can still answer in Claude Code; whichever comes
-first counts.
+It sets `OFFICE_ANSWERS=on` in `~/.parks-and-recs/office.env` (replacing any older line, so it's never there
+twice), then `office:connect-claude` adds one more hook, which waits (up to about 10 minutes) for your answer
+each time Claude Code asks for approval, and the restart makes the office read the setting. While a question
+is open, **Needs you** shows what the agent wants to do, for example the command `npm test` or the file it
+wants to change, with **Approve** and **Deny**. Deny asks once more ("Deny Leo running this command?") so a slip
+of the mouse does not stop work. You can still answer in Claude Code; whichever comes first counts.
 
 What to know before switching it on:
 
@@ -123,8 +135,13 @@ What to know before switching it on:
   office page and answer for you. That is the same reach as typing in your own terminal, which is why it is
   off by default and set per computer.
 
-To switch it off, remove the line (or set it to anything else), run `npm run office:connect-claude` again, and
-run `npm run office:restart`.
+To switch it off, paste this:
+
+```bash
+F=~/.parks-and-recs/office.env
+( umask 077; grep -v '^OFFICE_ANSWERS=' "$F" > "$F.new" ) && mv "$F.new" "$F"
+cd ~/dev/parks-and-recs && npm run office:connect-claude && npm run office:restart
+```
 
 ### The fun budget: model-written chat (off by default)
 
@@ -142,15 +159,18 @@ This uses a separate API key, not your Claude subscription, so it gets its own b
    [Workspaces](https://platform.claude.com/docs/en/manage-claude/workspaces) if the menus have moved).
 2. In that workspace, set a **monthly spend limit** you are happy with (a few dollars is plenty). The limit is
    the real safety net: even if something went wrong, Anthropic stops the key at that amount.
-3. Still in that workspace, create an **API key**. Copy it straight into the file in the next step; do not
+3. Still in that workspace, create an **API key**. Paste it straight into the setup in the next step; do not
    paste it in chat, email or a ticket.
-4. Add it to `~/.parks-and-recs/office.env` on the computer that runs the office:
+4. On the ONE computer that should pay for chat, run the setup command and paste the key when it asks for the
+   **fun-budget key** (nothing shows while you paste; press Enter after). Press Enter to skip the other
+   questions.
 
-   ```text
-   ANTHROPIC_API_KEY=sk-ant-…
+   ```bash
+   cd ~/dev/parks-and-recs && bash scripts/setup.sh --ask-skipped
    ```
 
-5. Restart the office with `npm run office:restart`. Its log says "The fun budget is on."
+5. It saves the key to `~/.parks-and-recs/office.env`, readable only by you, and restarts the office. The
+   office's log says "The fun budget is on."
 
 The office keeps its own count as well, so it stops long before the Console limit would matter:
 
@@ -167,7 +187,13 @@ What the model sees: only office facts, such as names, roles, moods, the spot ("
 many tasks someone finished. Never your code, files, commands, prompts or approvals. The key stays in
 `office.env` on your computer; the office page never receives it.
 
-To switch it off, remove the line and run `npm run office:restart`. Without a key the office never calls a model.
+To switch it off, paste this. Without a key the office never calls a model.
+
+```bash
+F=~/.parks-and-recs/office.env
+( umask 077; grep -v '^ANTHROPIC_API_KEY=' "$F" > "$F.new" ) && mv "$F.new" "$F"
+cd ~/dev/parks-and-recs && npm run office:restart
+```
 
 ## Open the office
 
@@ -222,10 +248,19 @@ The page loads nothing from the internet and talks only to the office on your co
   such as a thread you started from your phone, shows on the teammate who did it, at their own desk: a
   thread's main session is Sam. An "In the cloud" chip on the name tag and in Team says where it runs. It
   stops counting after 30 quiet minutes.
-- **What it is thinking about (off by default).** To see the first words of your prompt on the card, add
-  the line `OFFICE_SHARE_TOPIC=1` to `~/.parks-and-recs/office.env`. Only the first 60 characters are sent,
-  anything that looks like a key or password is dropped, and the topic is never saved in the office's
-  history. Remove the line to switch it off again.
+- **What it is thinking about (off by default).** To see the first words of your prompt on the card, paste
+  this. Only the first 60 characters are sent, anything that looks like a key or password is dropped, and the
+  topic is never saved in the office's history.
+
+  ```bash
+  F=~/.parks-and-recs/office.env
+  ( umask 077; grep -v '^OFFICE_SHARE_TOPIC=' "$F" > "$F.new"; echo 'OFFICE_SHARE_TOPIC=1' >> "$F.new" ) && mv "$F.new" "$F"
+  cd ~/dev/parks-and-recs && npm run office:restart
+  ```
+
+  To switch it off again, paste the same block with the second line changed to
+  `( umask 077; grep -v '^OFFICE_SHARE_TOPIC=' "$F" > "$F.new" ) && mv "$F.new" "$F"`.
+
 - **You.** Click **You** at the top of the team list to choose your look (hair, skin, shirt, accessory) and to
   walk somewhere with **Walk to**. You can also click the floor to walk there; dragging only turns the camera.
   Your look is remembered in this browser.
@@ -294,7 +329,7 @@ git rm -r --cached -q . && git reset --hard -q
 them by hand instead, paste this once (in Ubuntu on Windows, or in your terminal on a Mac). It adds a short command, `parks-update`:
 
 ```bash
-echo 'parks-update() { cd ~/dev/parks-and-recs && git pull && npm ci && npm run office:update; }' >> ~/.bashrc && source ~/.bashrc
+echo 'parks-update() { cd ~/dev/parks-and-recs && git pull && npx -y npm@12.2.3 ci && npm run office:update; }' >> ~/.bashrc && source ~/.bashrc
 ```
 
 Change `~/dev/parks-and-recs` if your copy lives somewhere else, and use `~/.zshrc` instead of `~/.bashrc` on
@@ -319,8 +354,13 @@ in a chat, an issue or a pull request. That is also why update, restart and roll
 address.
 
 Use `npm ci` rather than `npm install`: it installs exactly what the project lists and never changes
-the file. The project needs npm 12; an older npm stops with "Unsupported engine" (update it with
-`npm install --global npm@12`).
+the file. The project needs npm 12; an older npm stops with "Unsupported engine". You don't need to update
+your npm (which can need `sudo`): `npx -y npm@12.2.3 ci` borrows the right npm for that one run, and
+`parks-update` and the setup command already do that.
+
+If your git settings send the hooks of all your projects to one personal folder (`core.hooksPath`), the
+install says "this project keeps its own" hooks in its own `.git/hooks`. That is expected: your git settings
+and your other projects are not changed, and inside this project its own checks run instead.
 
 What happens, step by step:
 
@@ -347,9 +387,9 @@ For you, Board and Control tower), they share through your relay.
 address, read key and computer key when it asks. That's all. By hand instead:
 
 1. Do the [first-time setup](#first-time-setup-by-hand) on the new computer.
-2. Follow [Share between your computers](cloud-crew.md#share-between-your-computers) on **each** computer. It
-   adds three lines to `office.env`.
-3. Restart each office with `npm run office:restart`. The log says `Sharing with your other computers as "Home-PC"`,
+2. Follow [Share between your computers](cloud-crew.md#share-between-your-computers) on **each** computer. Its
+   setup command saves the three values to `office.env` and restarts the office.
+3. The log says `Sharing with your other computers as "Home-PC"`,
    using the computer's own name.
 
 Cards then say "Runs on Home-PC" or "Runs on Laptop". The relay is optional: without it, each office simply shows

@@ -1,7 +1,8 @@
 import { parse } from "yaml";
 import { z } from "zod";
-import type { AgentLook, RosterAgent } from "../state/index.ts";
-import { definitionFile, harnessFor, type Harness } from "./harness.ts";
+import { TEAM_DEFAULT_MODEL } from "../models/index.ts";
+import type { AgentLook, ModelChoice, RosterAgent, Shift } from "../state/index.ts";
+import { definitionFile, harnessFor, MODEL_NAME, type Harness } from "./harness.ts";
 
 /** Lookup tables the office can draw. A new hairstyle or desk item is one new entry (Open/Closed). */
 export const HAIR_STYLES = ["short", "long", "bun", "pony", "afro"] as const;
@@ -30,6 +31,15 @@ const oneLine = (max: number) =>
     .max(max)
     .regex(/^[^\n\r<>]*$/);
 
+/** A model id such as "claude-sonnet-5-5": a plain name, never anything that could be a command or markup. */
+const modelName = z.string().regex(MODEL_NAME);
+
+const shiftSchema = z.object({
+  name: oneLine(60),
+  task: oneLine(120),
+  model: modelName.optional(),
+});
+
 const agentSchema = z.object({
   id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
   kind: z
@@ -57,16 +67,27 @@ const agentSchema = z.object({
     .array(z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/))
     .max(20)
     .default([]),
+  model: modelName.optional(),
+  shifts: z.array(shiftSchema).max(20).optional(),
 });
 type AgentEntry = z.infer<typeof agentSchema>;
 
 /** Field names in error messages, so the owner knows which line to fix. */
 function problemWith(error: z.ZodError): string {
-  const field = error.issues[0]?.path.filter((part) => typeof part === "string")[0];
-  return field === undefined ? "an entry" : `"${field}"`;
+  const fields = error.issues[0]?.path.filter((part) => typeof part === "string") ?? [];
+  return fields.length === 0 ? "an entry" : `"${fields.join(".")}"`;
 }
 
-function toAgent(entry: AgentEntry): RosterAgent & { readonly desk: readonly string[] } {
+/** The roster's own model for an agent or shift, else the team default. */
+const choose = (own: string | undefined, teamDefault: string): ModelChoice =>
+  own === undefined ? { id: teamDefault, source: "team-default" } : { id: own, source: "agent" };
+
+function toAgent(entry: AgentEntry, teamDefault: string): RosterAgent & { readonly desk: readonly string[] } {
+  const shifts: Shift[] | undefined = entry.shifts?.map((shift) => ({
+    name: shift.name,
+    task: shift.task,
+    model: choose(shift.model, teamDefault),
+  }));
   return {
     id: entry.id,
     kind: entry.kind,
@@ -78,11 +99,23 @@ function toAgent(entry: AgentEntry): RosterAgent & { readonly desk: readonly str
     ...(entry.title !== undefined ? { title: entry.title } : {}),
     ...(entry.role !== undefined ? { role: entry.role } : {}),
     ...(entry.look !== undefined ? { look: entry.look as AgentLook } : {}),
+    model: choose(entry.model, teamDefault),
+    ...(shifts !== undefined ? { shifts } : {}),
   };
 }
 
+/** The roster's `defaults.model`, or Sonnet 5.5 when it sets none. */
+function teamDefaultOf(document: unknown): string {
+  const value: unknown = (document as { defaults?: { model?: unknown } } | null)?.defaults?.model;
+  if (value === undefined) return TEAM_DEFAULT_MODEL;
+  if (typeof value !== "string" || !MODEL_NAME.test(value)) {
+    throw new Error('The roster\'s default model is not a plain model name, such as "claude-sonnet-5-5".');
+  }
+  return value;
+}
+
 /**
- * Reads `team/roster.yaml`. Only the fields the office uses are checked; other fields (shifts, scope) are left
+ * Reads `team/roster.yaml`. Only the fields the office uses are checked; other fields (such as scope) are left
  * for the tools that own them. Any problem stops the office with a clear
  * message rather than drawing a half-broken team.
  */
@@ -95,6 +128,7 @@ export function parseRoster(text: string): (RosterAgent & { readonly desk: reado
   }
   const raw: unknown = (document as { agents?: unknown } | null)?.agents;
   if (!Array.isArray(raw) || raw.length === 0) throw new Error("The roster has no agents.");
+  const teamDefault = teamDefaultOf(document);
 
   const seen = new Set<string>();
   return raw.map((item: unknown, index) => {
@@ -106,7 +140,7 @@ export function parseRoster(text: string): (RosterAgent & { readonly desk: reado
     }
     if (seen.has(result.data.id)) throw new Error(`The roster lists "${result.data.id}" twice.`);
     seen.add(result.data.id);
-    return toAgent(result.data);
+    return toAgent(result.data, teamDefault);
   });
 }
 
@@ -123,6 +157,10 @@ export interface TeamMember {
   readonly desk: readonly string[];
   /** How the agent runs, as declared (harness in the office); only when the office could read definitions. */
   readonly harness?: Harness;
+  /** The model the roster sets for this agent (its own or the team default). */
+  readonly model?: ModelChoice;
+  /** A scheduled agent's shifts, each with its model. */
+  readonly shifts?: readonly Shift[];
 }
 
 /** "qa-tester" becomes "Qa tester": a readable name until the roster gives a real title. */
@@ -154,5 +192,7 @@ export function teamFrom(
     desk: agent.desk ?? [],
     ...(agent.role !== undefined ? { role: agent.role } : {}),
     ...(agent.look !== undefined ? { look: agent.look } : {}),
+    ...(agent.model !== undefined ? { model: agent.model } : {}),
+    ...(agent.shifts !== undefined ? { shifts: agent.shifts } : {}),
   }));
 }

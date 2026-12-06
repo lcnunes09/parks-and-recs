@@ -23,7 +23,7 @@
     "format:check": "prettier --check .",
     "test:coverage": "npm run test:coverage --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
-    "prepare": "lefthook install",
+    "prepare": "sh scripts/install-git-hooks.sh",
     "office:update": "node packages/updater/src/cli.ts update",
     "office:rollback": "node packages/updater/src/cli.ts rollback",
     "office:restart": "node packages/updater/src/cli.ts restart",

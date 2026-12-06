@@ -86,21 +86,22 @@ So a leak of one key can't do the other key's job. A relay without keys refuses 
 
 ## 3. Tell your office where the relay is
 
-Add two lines to `~/.parks-and-recs/office.env`, the same file that holds your office key:
-
-```text
-OFFICE_RELAY_URL=https://parks-and-recs-relay.<your-name>.workers.dev
-OFFICE_RELAY_READ_KEY=<the second key>
-```
-
-Then restart the office, so it reads the new lines (the office reads `office.env` only when it starts):
+The setup command saves the relay's address and read key for you. Copy and paste this into a terminal (Ubuntu
+on Windows, or Terminal on a Mac; bash and zsh both work):
 
 ```bash
-npm run office:restart
+cd ~/dev/parks-and-recs && bash scripts/setup.sh --ask-skipped
 ```
 
-It says "The office is running again" when it's back. `office:update` only restarts when there is a new
-release, so it's not the way to pick up a changed setting.
+It asks only for what this computer doesn't have yet:
+
+1. **Relay address:** paste `https://parks-and-recs-relay.<your-name>.workers.dev` and press Enter.
+2. **Read key:** paste the second key and press Enter. Nothing shows while you paste; that's on purpose.
+3. **Computer key** and **fun-budget key:** press Enter to skip them for now.
+
+It writes them to `~/.parks-and-recs/office.env` (the same file that holds your office key) without
+repeating a line that is already there, makes the file readable only by you, and restarts the office so it
+reads them. `--ask-skipped` makes it ask again for a setting you skipped on an earlier run.
 
 The office only uses an `https` address, and only a read key at least 43 characters long. If either is
 missing or wrong, the office starts as usual without a Cloud crew.
@@ -185,9 +186,9 @@ set up · see docs/cloud-crew.md**. If Sam doesn't go to work:
 
 - Did you restart the office after adding the `OFFICE_RELAY_…` lines? Run `npm run office:restart`.
 - **Team says "Cloud work: Read key refused"?** The relay turned this office's read key away, so it can't collect anything.
-  The office's log says so once too. `OFFICE_RELAY_READ_KEY` in this computer's `office.env` must be the same
-  value as the relay's `READ_KEY` (copy it from a computer where cloud work shows, or rotate it: see
-  "Change the keys"). Then run `npm run office:restart`. The message goes away at the next good read.
+  The office's log says so once too. This computer's read key must be the same value as the relay's
+  `READ_KEY`. Copy it from your password manager (or rotate it), then replace it on this computer with the
+  block in [Change the keys](#change-the-keys-rotate). The message goes away at the next good read.
 
 - `curl <relay>/health` should answer `{"status":"ok"}`.
 - The office keeps working whether or not the relay answers, so cloud work that never shows is always a setup step.
@@ -207,40 +208,23 @@ computer. It installs whatever is missing, then asks for the relay address and t
 (Enter skips one), and restarts the office so it reads them. Run it again any time: it only asks for what is
 still missing.
 
-**By hand.** Run these in a terminal on the new computer. The key is typed at a hidden prompt, so it never shows on screen
-and never lands in your shell history:
+If the project is already on this computer, this is the same command:
 
 ```bash
-cd ~/dev/parks-and-recs && git pull && npx -y npm@12.2.3 ci   # the office must be installed and up to date
-F=~/.parks-and-recs/office.env
-
-# 1. The relay's address (change <your-name> to yours)
-echo 'OFFICE_RELAY_URL=https://parks-and-recs-relay.<your-name>.workers.dev' >> "$F"
-
-# 2. The read key, at a hidden prompt: paste it, then press Enter
-printf 'Read key: '; read -rs KEY; echo; echo "OFFICE_RELAY_READ_KEY=$KEY" >> "$F"; unset KEY
-
-# 3. Only you can read the file, then restart the office so it reads the new lines
-chmod 600 "$F" && npm run office:restart
+cd ~/dev/parks-and-recs && bash scripts/setup.sh --ask-skipped
 ```
 
-**Check it**, without showing any key: this lists the setting names only. You should see both lines once.
+**Check it**, without showing any key: this lists the setting names only. You should see each name once.
 
 ```bash
 grep -o '^OFFICE_RELAY_[A-Z_]*' ~/.parks-and-recs/office.env
 ```
 
-If a name shows twice, open `office.env` in an editor and delete the older line. Then start a cloud thread:
-it should appear on this computer's patio too.
+Then start a cloud thread: it should appear on this computer's patio too.
 
-**Also want this computer's own work on your other offices?** Add the computer key the same way, then restart
-(see [Share between your computers](#share-between-your-computers) for what it does):
-
-```bash
-F=~/.parks-and-recs/office.env
-printf 'Computer key: '; read -rs KEY; echo; echo "OFFICE_RELAY_COMPUTER_KEY=$KEY" >> "$F"; unset KEY
-npm run office:restart
-```
+**Also want this computer's own work on your other offices?** Paste the computer key when the setup command
+asks for it (see [Share between your computers](#share-between-your-computers) for what it does). Skipped it?
+Run the same command again: `--ask-skipped` asks for it once more.
 
 ## Share between your computers
 
@@ -255,20 +239,26 @@ npx wrangler deploy                  # once, so the relay knows about computer n
 npx wrangler secret put COMPUTER_KEY # paste the new key
 ```
 
-**2. On each computer**, add these lines to `~/.parks-and-recs/office.env` (the first two may already be there
-from step 3):
+**2. On each computer**, run the setup command and paste the computer key when it asks:
 
-```text
-OFFICE_RELAY_URL=https://parks-and-recs-relay.<your-name>.workers.dev
-OFFICE_RELAY_READ_KEY=<the read key>
-OFFICE_RELAY_COMPUTER_KEY=<the computer key>
+```bash
+cd ~/dev/parks-and-recs && bash scripts/setup.sh --ask-skipped
 ```
 
-Every computer uses the same three values. Then restart that computer's office with `npm run office:restart`.
+It asks for the relay address and read key too, unless that computer already has them from step 3. Every
+computer uses the same three values. It restarts the office for you.
 
 **3. Check it.** The office log says `Sharing with your other computers as "Home-PC"`. The name is the computer's
-own name. To choose another, add `OFFICE_DEVICE=Desk PC` (letters, numbers, spaces and dashes, up to 24) and
-run `npm run office:restart`. Start a Claude Code session on one computer: within about 5 seconds the other office shows it, and the
+own name. To choose another (letters, numbers, spaces and dashes, up to 24), change `Desk PC` below to the name
+you want, then paste it:
+
+```bash
+F=~/.parks-and-recs/office.env
+( umask 077; grep -v '^OFFICE_DEVICE=' "$F" > "$F.new"; echo 'OFFICE_DEVICE=Desk PC' >> "$F.new" ) && mv "$F.new" "$F"
+cd ~/dev/parks-and-recs && npm run office:restart
+```
+
+Start a Claude Code session on one computer: within about 5 seconds the other office shows it, and the
 agent's card says "Runs on Home-PC".
 
 **Good to know:**
@@ -287,14 +277,51 @@ Do this if a key may have leaked, or once in a while:
 1. Make a new key (step 2), then `npx wrangler secret put WRITE_KEY`, `READ_KEY` or `COMPUTER_KEY` with the
    new value.
 2. For the write key: update the Network secret in the cloud environment.
-3. For the read key or the computer key: update `OFFICE_RELAY_READ_KEY` or `OFFICE_RELAY_COMPUTER_KEY` in
-   `office.env` on each computer, then `npm run office:restart`.
+3. For the read key or the computer key: replace it on each computer with the blocks below.
 
 The old key stops working the moment the relay has the new one.
 
+The setup command never changes a key that is already saved, so replacing one is a short paste. Each block
+asks for the new key at a hidden prompt (nothing shows while you paste; press Enter after), replaces the old
+line instead of adding a second one, and keeps the file readable only by you. Pressing Enter without a key
+changes nothing.
+
+**New read key:**
+
+```bash
+F=~/.parks-and-recs/office.env; printf 'New read key: '; read -rs KEY; echo; [ -n "$KEY" ] && ( umask 077; grep -v '^OFFICE_RELAY_READ_KEY=' "$F" > "$F.new"; printf 'OFFICE_RELAY_READ_KEY=%s\n' "$KEY" >> "$F.new" ) && mv "$F.new" "$F" && echo Saved.; unset KEY
+```
+
+**New computer key:**
+
+```bash
+F=~/.parks-and-recs/office.env; printf 'New computer key: '; read -rs KEY; echo; [ -n "$KEY" ] && ( umask 077; grep -v '^OFFICE_RELAY_COMPUTER_KEY=' "$F" > "$F.new"; printf 'OFFICE_RELAY_COMPUTER_KEY=%s\n' "$KEY" >> "$F.new" ) && mv "$F.new" "$F" && echo Saved.; unset KEY
+```
+
+**Then restart the office** so it reads the new key:
+
+```bash
+cd ~/dev/parks-and-recs && npm run office:restart
+```
+
 ## Turn it off
 
-- **Sharing only:** remove `OFFICE_RELAY_COMPUTER_KEY` on a computer and run `npm run office:restart`. That office stops sending,
-  and keeps showing cloud work and your other computers.
-- **Office only:** remove the `OFFICE_RELAY_…` lines and run `npm run office:restart`. Cloud work stops counting after 30 quiet minutes.
+- **Sharing only:** on a computer, paste this. That office stops sending, and keeps showing cloud work and your
+  other computers.
+
+  ```bash
+  F=~/.parks-and-recs/office.env
+  ( umask 077; grep -v '^OFFICE_RELAY_COMPUTER_KEY=' "$F" > "$F.new" ) && mv "$F.new" "$F"
+  cd ~/dev/parks-and-recs && npm run office:restart
+  ```
+
+- **Office only:** paste this to remove all the relay lines on a computer. Cloud work stops counting after 30
+  quiet minutes.
+
+  ```bash
+  F=~/.parks-and-recs/office.env
+  ( umask 077; grep -v '^OFFICE_RELAY_' "$F" > "$F.new" ) && mv "$F.new" "$F"
+  cd ~/dev/parks-and-recs && npm run office:restart
+  ```
+
 - **Everything:** in `apps/relay`, run `npx wrangler delete`. This removes the relay and its notes.

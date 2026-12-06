@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
+import { TEAM_DEFAULT_MODEL } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
 import { HOOK_NAMES } from "./hook-mapping.ts";
 import {
+  TEAM_MODEL,
   ANSWER_TIMEOUT_SECONDS,
   answerCommand,
   CLOUD_TAG,
@@ -174,6 +176,11 @@ describe("projectSettings (the hooks committed for cloud sessions)", () => {
     expect(projectSettings()).not.toContain(REPORTER_TAG);
   });
 
+  it("starts sessions in this repository on the team's model, Sonnet 5.5 (spec: Every agent has a model)", () => {
+    expect(TEAM_MODEL).toBe(TEAM_DEFAULT_MODEL);
+    expect((JSON.parse(projectSettings()) as { model?: string }).model).toBe("claude-sonnet-5-5");
+  });
+
   it("is exactly what is committed in .claude/settings.json", () => {
     const committed = readFileSync(new URL("../../../.claude/settings.json", import.meta.url), "utf8");
     expect(committed).toBe(projectSettings());
@@ -204,13 +211,18 @@ describe("outsideSettings (the hooks for sessions that open above the repository
     ]);
   });
 
+  it("starts project threads on the team's model, even if the file named another", () => {
+    const settings = JSON.parse(outsideSettings('{ "model": "opus" }', repo)) as Settings;
+    expect(settings.model).toBe(TEAM_DEFAULT_MODEL);
+  });
+
   it("keeps settings and hooks that were already there", () => {
     const existing = JSON.stringify({
-      model: "opus",
+      theme: "dark",
       hooks: { Stop: [{ hooks: [{ type: "command", command: "echo hi" }] }] },
     });
-    const settings = JSON.parse(outsideSettings(existing, repo)) as Settings;
-    expect(settings.model).toBe("opus");
+    const settings = JSON.parse(outsideSettings(existing, repo)) as Settings & { theme?: string };
+    expect(settings.theme).toBe("dark");
     expect(settings.hooks.Stop?.map((group) => group.hooks[0]?.command)).toEqual([
       "echo hi",
       `node "/home/user/parks-and-recs/packages/hooks/src/report.ts" Stop ${OUTSIDE_TAG}`,

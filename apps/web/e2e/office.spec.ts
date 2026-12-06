@@ -112,8 +112,12 @@ test("A hand-off shows in the chat: the agent that starts a helper says so, by n
 test("A thread on your phone: Sam works it at his own desk, thinking, then using tools, then Replied", async ({
   page,
 }) => {
-  await page.goto(`${office.address}#key=${office.key}`);
+  // Office life at a fixed 10:00, so Sam is at work (not gone home) and his card shows need bars at any hour.
+  await page.goto(`${office.address}?life-seed=1&life-time=10:00#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
+  // The 3D room loads first: on a machine without a graphics card (CI) it keeps the page busy for seconds,
+  // and office life only starts ticking (and fills the card's need bars) once it is done.
+  await expect(page.locator(".room canvas")).toBeVisible({ timeout: 20_000 });
   const cloud = { runsIn: "cloud", cloudEnv: "Default", startedFrom: "remote_projects" };
   const sam = page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Sam/ });
 
@@ -197,6 +201,8 @@ test("a wrong key is forgotten and explained", async ({ page }) => {
 test("the window says when the office is offline and recovers by itself", async ({ page }) => {
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
+  // Let the 3D room finish loading, so the page is free to notice the office going away.
+  await expect(page.locator(".room canvas")).toBeVisible({ timeout: 20_000 });
 
   await office.stop();
   await expect(page.getByRole("alert")).toHaveText("The office is offline, reconnecting…");

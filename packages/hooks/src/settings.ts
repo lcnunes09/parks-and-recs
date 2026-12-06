@@ -1,5 +1,12 @@
 import { HOOK_NAMES } from "./hook-mapping.ts";
 
+/**
+ * The team's model (the house rule: everyone works on Sonnet 5.5). Kept here as a plain value because
+ * `cloud-hooks.ts` must run before `npm ci`, without the core package; a test checks it equals core's
+ * TEAM_DEFAULT_MODEL, so the two cannot drift.
+ */
+export const TEAM_MODEL = "claude-sonnet-5-5";
+
 /** Marks every hook entry the office adds, so disconnecting removes ours and nothing else. */
 export const REPORTER_TAG = "parks-and-recs-reporter";
 
@@ -60,7 +67,7 @@ export function projectSettings(): string {
       ],
     ]),
   );
-  return serialize({ hooks: Object.fromEntries(hooks) });
+  return serialize({ model: TEAM_MODEL, hooks: Object.fromEntries(hooks) });
 }
 
 /**
@@ -72,8 +79,9 @@ export const OUTSIDE_TAG = "parks-and-recs-outside";
 /**
  * The settings for the folder above the repository. Claude Code loads hooks only from the folder a session opens
  * in, and project threads open one folder up, so the repository's committed hooks never load there. These run
- * the same reporter by its full path (`$CLAUDE_PROJECT_DIR` would be the folder above). Other settings and hooks
- * are kept; our own entries are replaced, so running it again gives the same file.
+ * the same reporter by its full path (`$CLAUDE_PROJECT_DIR` would be the folder above). The model is set to the
+ * team's (Sonnet 5.5). Other settings and hooks are kept; our own entries are replaced, so running it again gives
+ * the same file.
  */
 export function outsideSettings(existingText: string | undefined, repoDir: string): string {
   const reporter = quoted(`${repoDir}/packages/hooks/src/report.ts`);
@@ -94,7 +102,7 @@ export function outsideSettings(existingText: string | undefined, repoDir: strin
     };
     hooks.set(hook, [...others, { hooks: [entry] }]);
   }
-  return serialize({ ...settings, hooks: Object.fromEntries(hooks) });
+  return serialize({ ...settings, model: TEAM_MODEL, hooks: Object.fromEntries(hooks) });
 }
 
 /**
