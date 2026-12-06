@@ -109,6 +109,36 @@ describe("runReporter", () => {
       expect(sendToRelay).not.toHaveBeenCalled();
     });
 
+    // Claude Code keeps each session's transcript under a folder named after the folder the session opened in.
+    const startedIn = (folder: string) =>
+      Promise.resolve(
+        JSON.stringify({
+          ...payloads.PreToolUse,
+          cwd: "/home/user/parks-and-recs",
+          transcript_path: `/root/.claude/projects/${folder}/abc123.jsonl`,
+        }),
+      );
+
+    it("Moved into the repository: a thread that opened above it keeps reporting after it works inside it", async () => {
+      const { d, sendToRelay } = outside(() => projectSettings());
+      await runReporter({
+        ...d,
+        repoFolder: "/home/user/parks-and-recs",
+        readStdin: () => startedIn("-home-user"),
+      });
+      expect(sendToRelay).toHaveBeenCalledOnce();
+    });
+
+    it("Opened inside the repository: stays quiet, because the repository's own hooks were loaded and send", async () => {
+      const { d, sendToRelay } = outside(() => "{}");
+      await runReporter({
+        ...d,
+        repoFolder: "/home/user/parks-and-recs",
+        readStdin: () => startedIn("-home-user-parks-and-recs"),
+      });
+      expect(sendToRelay).not.toHaveBeenCalled();
+    });
+
     it("on your own computer: does nothing", async () => {
       const d = deps({ cloudOnly: true, outside: true, readProjectSettings: () => "{}" });
       await runReporter(d);

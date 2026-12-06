@@ -36,11 +36,33 @@ export interface ReporterDeps {
    */
   readonly cloudOnly?: boolean;
   /**
-   * Run from the hooks set up in the folder above the repository (`OUTSIDE_TAG`). They stay quiet when the
-   * session's own folder already reports, read through `readProjectSettings`.
+   * Run from the hooks set up in the folder above the repository (`OUTSIDE_TAG`). They stay quiet only when the
+   * session opened inside the repository, whose own hooks were then loaded and already send.
    */
   readonly outside?: boolean;
+  /** The repository's folder, to compare with the folder the session opened in. */
+  readonly repoFolder?: string;
+  /** The opening folder's settings, for a payload with no transcript path (older Claude Code). */
   readonly readProjectSettings?: () => string;
+}
+
+/** Claude Code names a session's transcript folder after the folder it opened in, with every other sign as "-". */
+const folderKey = (folder: string) => folder.replace(/[^A-Za-z0-9]/g, "-");
+
+/**
+ * Whether the repository's own hooks are running in this session. Claude Code loads hooks once, from the folder
+ * the session opened in, so moving into the repository later does not load them: the transcript's folder says
+ * where it opened. Without a transcript path, the opening folder's settings decide.
+ */
+function repoHooksLoaded(payload: unknown, deps: ReporterDeps): boolean {
+  const transcript =
+    typeof payload === "object" && payload !== null && "transcript_path" in payload
+      ? payload.transcript_path
+      : undefined;
+  if (typeof transcript === "string" && deps.repoFolder !== undefined) {
+    return transcript.split("/").at(-2) === folderKey(deps.repoFolder);
+  }
+  return reportsItself(readOrUndefined(deps.readProjectSettings));
 }
 
 /**
@@ -77,8 +99,9 @@ export function portFrom(env: NodeJS.ProcessEnv): number {
 export async function runReporter(deps: ReporterDeps): Promise<void> {
   try {
     if (deps.env.CLAUDE_CODE_REMOTE === "true") {
-      if (deps.outside === true && reportsItself(readOrUndefined(deps.readProjectSettings))) return;
-      await reportFromTheCloud(deps);
+      const payload = JSON.parse(await deps.readStdin()) as unknown;
+      if (deps.outside === true && repoHooksLoaded(payload, deps)) return;
+      await reportFromTheCloud(deps, payload);
       return;
     }
     if (deps.cloudOnly === true) return;
@@ -104,10 +127,9 @@ export async function runReporter(deps: ReporterDeps): Promise<void> {
 }
 
 /** A cloud session has no office next to it: its notes go to the relay, as cloud work, never with a topic. */
-async function reportFromTheCloud(deps: ReporterDeps): Promise<void> {
+async function reportFromTheCloud(deps: ReporterDeps, payload: unknown): Promise<void> {
   const target = relayTarget(deps.env);
   if (target === undefined || deps.sendToRelay === undefined) return;
-  const payload = JSON.parse(await deps.readStdin()) as unknown;
   // Cloud work shows as the team at their own desks: a main session is Sam, as on your computers.
   const event = toEvent(deps.hookName, payload, {
     defaultAgent: DEFAULT_AGENT,
