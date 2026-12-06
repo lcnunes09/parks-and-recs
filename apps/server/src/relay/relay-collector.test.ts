@@ -171,7 +171,7 @@ describe("RelayCollector, when the relay refuses the read key", () => {
 });
 
 describe("RelayCollector, shared between your computers (one-office)", () => {
-  const own = { device: "Ahsoka", installId: "inst_mine" };
+  const own = { device: "Home-PC", installId: "inst_mine" };
   const fromComputer = (eventId: string, device: string, installId: string) =>
     note(eventId, { agentId: "builder", device, installId, runsIn: "terminal" });
 
@@ -202,7 +202,7 @@ describe("RelayCollector, shared between your computers (one-office)", () => {
 
   it("Reading its own note back: skips it, so the activity shows once", async () => {
     const { c, recorded } = sharingCollector([
-      { notes: [{ seq: 1, note: fromComputer("e1", "Ahsoka", "inst_mine") }] },
+      { notes: [{ seq: 1, note: fromComputer("e1", "Home-PC", "inst_mine") }] },
     ]);
     await c.pollOnce();
 
@@ -219,7 +219,7 @@ describe("RelayCollector, shared between your computers (one-office)", () => {
 
   it("Same name on two computers: another office using this name stops sharing before it starts", async () => {
     const { c, recorded, calls } = sharingCollector([
-      { notes: [{ seq: 1, note: fromComputer("e1", "Ahsoka", "inst_someone_else") }] },
+      { notes: [{ seq: 1, note: fromComputer("e1", "Home-PC", "inst_someone_else") }] },
     ]);
     await c.pollOnce();
 

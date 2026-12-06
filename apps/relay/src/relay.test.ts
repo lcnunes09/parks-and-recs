@@ -120,8 +120,8 @@ describe("relay", () => {
 });
 
 describe("relay, shared between your computers (one-office)", () => {
-  const fromAhsoka = (extra: Record<string, unknown> = {}) =>
-    note({ device: "Ahsoka", installId: "inst_a", runsIn: "terminal", ...extra });
+  const fromHomePc = (extra: Record<string, unknown> = {}) =>
+    note({ device: "Home-PC", installId: "inst_a", runsIn: "terminal", ...extra });
   const outNotes = async (call: ReturnType<typeof relay>["call"]) =>
     (
       (await (await call("/notes?after=0", read())).json()) as { notes: { note: Record<string, unknown> }[] }
@@ -130,14 +130,14 @@ describe("relay, shared between your computers (one-office)", () => {
   it("Work on the laptop shows on the desk PC: a computer's notes come out with its name, as computer work", async () => {
     const { call } = relay();
 
-    expect((await call("/notes", post([fromAhsoka()], COMPUTER))).status).toBe(202);
+    expect((await call("/notes", post([fromHomePc()], COMPUTER))).status).toBe(202);
 
-    expect(await outNotes(call)).toEqual([fromAhsoka()]);
+    expect(await outNotes(call)).toEqual([fromHomePc()]);
   });
 
   it("A cloud note pretends to be your laptop: it is kept as cloud work, without the computer's name", async () => {
     const { call } = relay();
-    await call("/notes", post(fromAhsoka()));
+    await call("/notes", post(fromHomePc()));
 
     const [stored] = await outNotes(call);
     expect(stored).toMatchObject({ runsIn: "cloud" });
@@ -147,7 +147,7 @@ describe("relay, shared between your computers (one-office)", () => {
 
   it("a computer's note cannot claim to be cloud work", async () => {
     const { call } = relay();
-    await call("/notes", post([fromAhsoka({ runsIn: "cloud" })], COMPUTER));
+    await call("/notes", post([fromHomePc({ runsIn: "cloud" })], COMPUTER));
 
     expect((await outNotes(call))[0]).not.toHaveProperty("runsIn");
   });
@@ -156,7 +156,7 @@ describe("relay, shared between your computers (one-office)", () => {
     const { call } = relay();
     await call(
       "/notes",
-      post([fromAhsoka({ cloudEnv: "Default", startedFrom: "remote_projects" })], COMPUTER),
+      post([fromHomePc({ cloudEnv: "Default", startedFrom: "remote_projects" })], COMPUTER),
     );
 
     const [stored] = await outNotes(call);
@@ -166,14 +166,14 @@ describe("relay, shared between your computers (one-office)", () => {
 
   it("The topic stays home: a computer's note never carries it", async () => {
     const { call } = relay();
-    await call("/notes", post([fromAhsoka({ topic: "Fix the sofa" })], COMPUTER));
+    await call("/notes", post([fromHomePc({ topic: "Fix the sofa" })], COMPUTER));
 
     expect(JSON.stringify(await outNotes(call))).not.toContain("sofa");
   });
 
   it("takes up to 20 notes in one request, in order", async () => {
     const { call } = relay();
-    const batch = Array.from({ length: 20 }, (_, n) => fromAhsoka({ eventId: `e${String(n)}` }));
+    const batch = Array.from({ length: 20 }, (_, n) => fromHomePc({ eventId: `e${String(n)}` }));
 
     expect((await call("/notes", post(batch, COMPUTER))).status).toBe(202);
     expect((await outNotes(call)).map((n) => n.eventId)).toEqual(batch.map((n) => n.eventId));
@@ -188,7 +188,7 @@ describe("relay, shared between your computers (one-office)", () => {
     ["one bad note among good ones", [{}, { agentId: "not ok!" }]],
   ])("refuses a computer's request with %s, and keeps none of it", async (_why, extras) => {
     const { call, mailbox } = relay();
-    const body = Array.isArray(extras) ? extras.map((extra) => fromAhsoka(extra)) : fromAhsoka(extras);
+    const body = Array.isArray(extras) ? extras.map((extra) => fromHomePc(extra)) : fromHomePc(extras);
 
     expect((await call("/notes", post(body, COMPUTER))).status).toBe(400);
     expect(mailbox.size()).toBe(0);
@@ -204,7 +204,7 @@ describe("relay, shared between your computers (one-office)", () => {
     expect((await call("/notes?after=0", read(COMPUTER))).status).toBe(401);
 
     const mailbox = new Mailbox({ shelf: new MemoryShelf(), now: () => 0 });
-    const noComputerKey = await handle(new Request(`${BASE}/notes`, post([fromAhsoka()], "")), {
+    const noComputerKey = await handle(new Request(`${BASE}/notes`, post([fromHomePc()], "")), {
       mailbox,
       writeKey: WRITE,
       readKey: READ,
