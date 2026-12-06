@@ -1499,3 +1499,116 @@ code {
   margin-top: 12px;
   font-size: 12px;
 }
+
+/* The model rule (spec: model-rules). Words always go with colour: a red chip also says "Not approved". */
+.rule {
+  margin: 4px 0 8px;
+  padding: 4px 8px;
+  border-left: 3px solid var(--teal);
+  background: var(--teal-soft);
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 0.72rem;
+}
+
+.mchip {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.mchip-approved {
+  border-color: #8fb4dc;
+  background: var(--cloud-soft);
+  color: var(--cloud-ink);
+}
+
+.mchip-not-approved {
+  border-color: #d9534f;
+  background: #fdecea;
+  color: #a12622;
+  font-weight: 600;
+}
+
+.model-needs {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.model-needs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.78rem;
+}
+
+.model-needs .what {
+  flex: 1 1 100%;
+}
+
+.malert .what {
+  color: #a12622;
+}
+
+.malert .where {
+  color: var(--muted);
+}
+
+.model-banner {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid #d9534f;
+  border-radius: var(--radius);
+  background: #fdecea;
+  color: #a12622;
+  font-weight: 600;
+}
+
+.apprs {
+  margin: 0 0 14px;
+}
+
+.apprs h3,
+.tokens .models h3 {
+  margin: 8px 0 4px;
+  font-size: 0.85rem;
+}
+
+.apprs ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.apprs li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.8rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  .mchip-not-approved,
+  .model-banner {
+    background: #3b1a19;
+    color: #ffb4ae;
+  }
+
+  .malert .what {
+    color: #ffb4ae;
+  }
+}

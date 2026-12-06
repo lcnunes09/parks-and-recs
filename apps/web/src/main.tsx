@@ -101,8 +101,11 @@ createRoot(root).render(
       Room={Room}
       narrow={isNarrow(window.matchMedia.bind(window))}
       life={life}
-      onAnswer={(id, behavior) => {
-        connection.answer(id, behavior);
+      onAnswer={(id, behavior, always) => {
+        connection.answer(id, behavior, always);
+      }}
+      onModelAction={(action, agentId, model) => {
+        connection.modelAction(action, agentId, model);
       }}
     />
   </StrictMode>,

@@ -16,6 +16,13 @@ so a difference is always a decision and never an accident.
   in the same small grey print as an agent's job.
   Version 10 (one-office): "Runs on" names the computer, such as Ahsoka or Laptop, on the card, the badge and
   the Control tower.
+  Version 6.4 (approve-model-changes): the house rule line atop Team and the Control tower, a model chip
+  on every Team row, the Board, the Control tower and Tokens (red "Not approved: Fable 5.2" when you did
+  not approve it), the card's Model line with where it came from and one line per shift, the Control
+  tower's alert banner and "Your model approvals" list with Remove, and in Needs you the model question
+  (Approve once, Always for Iris, Deny) and the alert (Approve, Keep the rule). Built as drawn, except: the
+  card keeps its "Started on" line at the top as well, and the Tokens tab's model column is its own small
+  "Models" table under the budgets, so it also shows while the fun budget is off.
 - Version 5, 2026-12-04: the compact left column with slim scrollbars, always in the lakeside park.
 - Reference screenshots (sample data), in [`prototype-v6/`](prototype-v6/):
 

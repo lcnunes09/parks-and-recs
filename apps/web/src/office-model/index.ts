@@ -64,3 +64,18 @@ export { agoWords, sinceWords } from "./since.ts";
 export { byUrgency, STATUS, summaryLine, type AgentView, type StatusGroup } from "./status.ts";
 export { denyQuestion, isQuestion, type Behavior, type Question } from "./questions.ts";
 export * from "./budget.ts";
+export {
+  approvalWords,
+  isModelRules,
+  modelChip,
+  modelLine,
+  NO_MODEL_RULES,
+  RULE_WORDS,
+  shiftLines,
+  whereToChange,
+  type ChipState,
+  type ModelAlertView,
+  type ModelApprovalView,
+  type ModelRow,
+  type ModelRules,
+} from "./model-rule.ts";

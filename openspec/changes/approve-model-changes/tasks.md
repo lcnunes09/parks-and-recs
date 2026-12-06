@@ -27,13 +27,13 @@
 
 ## 5. See it in the office (page, UX designer first)
 
-- [ ] 5.1 Update the prototype: rule line, Team model chip, card model line, Control tower column and approvals list, alert banner, Needs you model question, Tokens model column
-- [ ] 5.2 Write failing tests for the chip and card words; implement in the office model
-- [ ] 5.3 Build the Team chip, card line and rule line
-- [ ] 5.4 Build the Control tower banner, "Not approved" column and approvals list with Remove
-- [ ] 5.5 Build the Needs you model question and alert (Approve once, Always, Deny / Approve, Keep the rule)
-- [ ] 5.6 Add the Tokens tab model column and fun-lines note
-- [ ] 5.7 Browser tests for the scenarios in the model-rules spec, and design-check screenshots
+- [x] 5.1 Update the prototype: rule line, Team model chip, card model line, Control tower column and approvals list, alert banner, Needs you model question, Tokens model column
+- [x] 5.2 Write failing tests for the chip and card words; implement in the office model
+- [x] 5.3 Build the Team chip, card line and rule line
+- [x] 5.4 Build the Control tower banner, "Not approved" column and approvals list with Remove
+- [x] 5.5 Build the Needs you model question and alert (Approve once, Always, Deny / Approve, Keep the rule)
+- [x] 5.6 Add the Tokens tab model column and fun-lines note
+- [x] 5.7 Browser tests for the scenarios in the model-rules spec, and design-check screenshots
 
 ## 6. Your checks
 
