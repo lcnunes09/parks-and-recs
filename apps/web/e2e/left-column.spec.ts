@@ -79,11 +79,16 @@ test("Needs you stays in sight: a long team and a busy chat never squeeze it", a
   expect(await tray.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
   expect(await inView(tray.getByRole("button", { name: "Show me" }).first())).toBe(true);
 
-  // Team and Chat share the rest, about evenly, each with room for several rows.
+  // Team and Chat share the rest, Team getting more (polish-office-ux): at least four people show without
+  // scrolling, and Chat is the shorter of the two.
   const team = await page.locator(".side > .team-section:not(.chat)").boundingBox();
   const chat = await page.getByRole("region", { name: "Office chat" }).boundingBox();
-  expect(team && chat && team.height > 120 && chat.height > 120).toBeTruthy();
-  expect(team && chat && Math.abs(team.height - chat.height) < 60).toBeTruthy();
+  expect(team && chat && team.height > 120 && chat.height >= 119).toBeTruthy();
+  expect(team && chat && team.height > chat.height).toBeTruthy();
+  const rows = page.getByRole("navigation", { name: "Team" }).getByRole("button");
+  let visible = 0;
+  for (let i = 0; i < (await rows.count()); i += 1) if (await inView(rows.nth(i))) visible += 1;
+  expect(visible).toBeGreaterThanOrEqual(4);
   await page.screenshot({ path: "design-shots/desktop-left-column.png" });
 });
 

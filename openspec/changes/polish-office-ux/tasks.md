@@ -1,7 +1,7 @@
 ## 1. Left column
 
-- [ ] 1.1 Team 3 : Chat 2, room for four people with something waiting (browser test measures row visibility at 900px), test first
-- [ ] 1.2 Needs you: one help line, model alerts in the same shape as gates, test first
+- [x] 1.1 Team 3 : Chat 2, room for four people with something waiting (browser test measures row visibility at 900px), test first
+- [x] 1.2 Needs you: one help line, model alerts in the same shape as gates, test first
 
 ## 2. Phone
 
