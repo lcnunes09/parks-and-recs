@@ -8,19 +8,37 @@ export interface OfficeAddress {
   readonly token: string;
 }
 
-/** Posts one note to the local office. Never throws: every failure becomes an outcome. */
-export async function sendNote(note: object, { port, token }: OfficeAddress): Promise<SendOutcome> {
+/** Posts one JSON body to the local office with its key. Never throws: every failure becomes an outcome. */
+async function postToOffice(
+  path: string,
+  body: object,
+  { port, token }: OfficeAddress,
+  timeoutMs: number,
+): Promise<SendOutcome> {
   try {
-    const response = await fetch(`http://127.0.0.1:${String(port)}/events`, {
+    const response = await fetch(`http://127.0.0.1:${String(port)}${path}`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify(note),
-      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     return response.ok ? "sent" : "refused";
   } catch {
     return "unreachable";
   }
+}
+
+/** Posts one note to the local office. Never throws: every failure becomes an outcome. */
+export function sendNote(note: object, address: OfficeAddress): Promise<SendOutcome> {
+  return postToOffice("/events", note, address, SEND_TIMEOUT_MS);
+}
+
+/** A status line runs after every answer, so it waits even less than a hook: 300 ms (show-work-tokens). */
+export const PLAN_TIMEOUT_MS = 300;
+
+/** Posts the plan meter's reading (two percentages and reset times) to the local office. Never throws. */
+export function sendPlan(limits: object, address: OfficeAddress): Promise<SendOutcome> {
+  return postToOffice("/plan", limits, address, PLAN_TIMEOUT_MS);
 }
 
 /** The relay is on the internet, so it gets a little longer than the office next door, and never more. */

@@ -221,6 +221,21 @@ describe("the fun budget", () => {
     expect(onText).not.toContain("r".repeat(43));
   });
 
+  it("keeps a plan meter reading and shows it to the page, with the plan meter off without its status line", async () => {
+    const { office } = await start(TOKEN);
+    const response = await fetch(`http://127.0.0.1:${String(office.address.port)}/plan`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${"t".repeat(43)}` },
+      body: JSON.stringify({ fiveHour: { usedPercent: 42, resetsAt: 1_800_000_000 } }),
+    });
+    expect(response.status).toBe(204);
+    const snapshot = JSON.parse(await snapshotText(office.address.port)) as { plan: unknown };
+    expect(snapshot.plan).toMatchObject({
+      line: false,
+      reading: { fiveHour: { usedPercent: 42, resetsAt: 1_800_000_000 } },
+    });
+  });
+
   it("The page never holds the key: with a key set, nothing the page receives contains it", async () => {
     const { office, said } = await start(`${TOKEN}ANTHROPIC_API_KEY=${FUN_KEY}\n`, neverCalled);
     const text = await snapshotText(office.address.port);
