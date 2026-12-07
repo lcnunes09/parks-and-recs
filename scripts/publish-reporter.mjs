@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cloudSetupLine } from "../packages/hooks/src/cloud-setup-line.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const officeHome = process.env.OFFICE_HOME ?? join(homedir(), ".parks-and-recs");
@@ -48,6 +49,4 @@ console.log(`Put the reporter on your relay (checksum ${hash}).\n`);
 console.log(
   "Setup line for a cloud environment (replaces the older cloud-hooks line; changing it is your call):\n",
 );
-console.log(
-  `  { curl -fsS --max-time 20 "$OFFICE_RELAY_URL/reporter/${hash}" -o /tmp/parks-reporter.mjs && echo "${hash}  /tmp/parks-reporter.mjs" | sha256sum -c - >/dev/null && node /tmp/parks-reporter.mjs install; } || true`,
-);
+console.log(`  ${cloudSetupLine(url, hash)}`);
