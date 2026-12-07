@@ -19,6 +19,16 @@ const view: WorkView = {
       parts: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 },
     },
   },
+  threads: [
+    {
+      sessionId: "s1",
+      title: "Make the office one place",
+      agentId: "builder",
+      today: 1_000_000,
+      week: 4_000_000,
+    },
+    { sessionId: "s2", agentId: "release-keeper", today: 0, week: 120_000 },
+  ],
   days: [{ day: "2026-12-07", work: 1_234_000 }],
 };
 
@@ -26,16 +36,34 @@ describe("work tokens on the page (show-work-tokens)", () => {
   it("accepts the office's figures and refuses anything else", () => {
     expect(isWorkView(view)).toBe(true);
     expect(isWorkView(NO_WORK)).toBe(true);
-    expect(isWorkView({ agents: {}, days: [{ day: 1, work: 2 }] })).toBe(false);
-    expect(isWorkView({ agents: { a: { today: "lots" } }, days: [] })).toBe(false);
-    expect(isWorkView({ agents: { a: { ...view.agents.builder, models: [{ model: 3 }] } }, days: [] })).toBe(
-      false,
-    );
-    expect(isWorkView({ agents: { a: { ...view.agents.builder, parts: { input: 1 } } }, days: [] })).toBe(
-      false,
-    );
+    expect(isWorkView({ agents: {}, threads: [], days: [{ day: 1, work: 2 }] })).toBe(false);
+    expect(isWorkView({ agents: { a: { today: "lots" } }, threads: [], days: [] })).toBe(false);
+    expect(
+      isWorkView({
+        agents: { a: { ...view.agents.builder, models: [{ model: 3 }] } },
+        threads: [],
+        days: [],
+      }),
+    ).toBe(false);
+    expect(
+      isWorkView({ agents: { a: { ...view.agents.builder, parts: { input: 1 } } }, threads: [], days: [] }),
+    ).toBe(false);
     expect(isWorkView(null)).toBe(false);
-    expect(isWorkView({ agents: [], days: [] })).toBe(false);
+    expect(isWorkView({ agents: [], threads: [], days: [] })).toBe(false);
+    expect(isWorkView({ agents: {}, days: [] })).toBe(false);
+    expect(
+      isWorkView({ agents: {}, threads: [{ sessionId: "s", agentId: "a", today: -1, week: 1 }], days: [] }),
+    ).toBe(false);
+    expect(
+      isWorkView({ agents: {}, threads: [{ sessionId: 3, agentId: "a", today: 1, week: 1 }], days: [] }),
+    ).toBe(false);
+    expect(
+      isWorkView({
+        agents: {},
+        threads: [{ sessionId: "s", agentId: "a", title: 9, today: 1, week: 1 }],
+        days: [],
+      }),
+    ).toBe(false);
   });
 
   it("finds one agent's figures", () => {

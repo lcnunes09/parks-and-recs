@@ -152,6 +152,26 @@ describe("relay, shared between your computers (one-office)", () => {
     expect(await outNotes(call)).toEqual([fromHomePc()]);
   });
 
+  it("carries the kind of work a session's branch names, from a computer and from the cloud (one-teammate-per-thread)", async () => {
+    const { call } = relay();
+
+    expect((await call("/notes", post([fromHomePc({ workKind: "fix" })], COMPUTER))).status).toBe(202);
+    expect((await call("/notes", post(note({ workKind: "spec" })))).status).toBe(202);
+
+    expect((await outNotes(call)).map((n) => n.workKind)).toEqual(["fix", "spec"]);
+  });
+
+  it("carries the feature a session's branch names, and drops one that is not a plain topic (work-pipeline)", async () => {
+    const { call } = relay();
+
+    expect((await call("/notes", post([fromHomePc({ feature: "show-questions" })], COMPUTER))).status).toBe(
+      202,
+    );
+    expect((await call("/notes", post(note({ feature: "Not A Topic/../x" })))).status).toBe(202);
+
+    expect((await outNotes(call)).map((n) => n.feature)).toEqual(["show-questions", undefined]);
+  });
+
   it("A cloud note pretends to be your laptop: it is kept as cloud work, without the computer's name", async () => {
     const { call } = relay();
     await call("/notes", post(fromHomePc()));
@@ -371,5 +391,65 @@ describe("GET /listen (cloud-status-in-real-time)", () => {
   it("only listens to GET", async () => {
     const { call } = relay(() => new Response("line"));
     expect((await call("/listen", { method: "POST", ...upgrade(READ) })).status).toBe(404);
+  });
+});
+
+describe("relay, the cloud reporter file (one-teammate-per-thread)", () => {
+  const FILE = "// the single-file reporter\n";
+  const sha = async (text: string) =>
+    [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))]
+      .map((byte) => byte.toString(16).padStart(2, "0"))
+      .join("");
+  const put = (body: string, key = COMPUTER) => ({
+    method: "PUT",
+    headers: { authorization: `Bearer ${key}` },
+    body,
+  });
+  const get = (key = WRITE) => ({ headers: { authorization: `Bearer ${key}` } });
+
+  it("keeps a file under its checksum, and serves it to a cloud environment", async () => {
+    const { call } = relay();
+    const hash = await sha(FILE);
+
+    expect((await call(`/reporter/${hash}`, put(FILE))).status).toBe(201);
+
+    const answer = await call(`/reporter/${hash}`, get());
+    expect([answer.status, await answer.text()]).toEqual([200, FILE]);
+    expect((await call(`/reporter/${hash}`, get(READ))).status).toBe(200);
+  });
+
+  it("refuses a file that does not have the checksum it is put under", async () => {
+    const { call } = relay();
+    expect((await call(`/reporter/${await sha("other")}`, put(FILE))).status).toBe(400);
+  });
+
+  it("lets only your computers put a file, and only your keys read one", async () => {
+    const { call } = relay();
+    const hash = await sha(FILE);
+    expect((await call(`/reporter/${hash}`, put(FILE, WRITE))).status).toBe(401);
+    expect((await call(`/reporter/${hash}`, put(FILE, "x".repeat(43)))).status).toBe(401);
+    await call(`/reporter/${hash}`, put(FILE));
+    expect((await call(`/reporter/${hash}`, { method: "GET" })).status).toBe(401);
+    expect((await call(`/reporter/${hash}`, get("x".repeat(43)))).status).toBe(401);
+  });
+
+  it("says not found for a checksum it does not have, and for anything that is not a checksum", async () => {
+    const { call } = relay();
+    expect((await call(`/reporter/${"0".repeat(64)}`, get())).status).toBe(404);
+    expect((await call("/reporter/latest", get())).status).toBe(404);
+  });
+
+  it("keeps only the newest few", async () => {
+    const { call } = relay();
+    const files = ["a", "b", "c", "d"].map((letter) => `// ${letter}\n`);
+    for (const file of files) await call(`/reporter/${await sha(file)}`, put(file));
+    expect((await call(`/reporter/${await sha(files[0] as string)}`, get())).status).toBe(404);
+    expect((await call(`/reporter/${await sha(files[3] as string)}`, get())).status).toBe(200);
+  });
+
+  it("refuses a file that is too big", async () => {
+    const { call } = relay();
+    const big = "x".repeat(1_500_001);
+    expect((await call(`/reporter/${await sha(big)}`, put(big))).status).toBe(413);
   });
 });

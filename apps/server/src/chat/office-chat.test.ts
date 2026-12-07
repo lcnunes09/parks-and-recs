@@ -139,6 +139,14 @@ describe("startOfficeChat", () => {
     ]);
   });
 
+  it("keeps the office's calm notice as a plain life line, not marked as fun tokens", () => {
+    const { chat, bus } = office();
+    const text = "No Agent of the Week: one teammate did nearly all the work.";
+    bus.publish({ kind: "office_said", line: { from: "Office", text, kind: "notice" } });
+
+    expect(chat.newest()).toEqual([{ at: TEN_AM, from: "Office", text, kind: "life" }]);
+  });
+
   it("A reload keeps the chat: a restarted office shows today's lines again, the newest 100", () => {
     const book = SqliteChatBook.open(":memory:");
     const first = office(book);

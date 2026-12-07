@@ -1,14 +1,22 @@
 import { useState } from "react";
-import { OTHER_WORK, UNKNOWN_PROJECT, type HeardProject, type ProjectNames } from "@parks-and-recs/core";
+import {
+  OTHER_WORK,
+  UNKNOWN_PROJECT,
+  type FeatureView,
+  type HeardProject,
+  type ProjectNames,
+} from "@parks-and-recs/core";
 import {
   lastWorkWords,
   nameOf,
   projectColour,
   projectsView,
+  readyWords,
   type ProjectView,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar } from "./Avatar.tsx";
+import { Steps } from "./FeatureSteps.tsx";
 
 const WHY: Readonly<Record<string, string>> = {
   taken: "Another project already has that name.",
@@ -107,6 +115,7 @@ export function ProjectsTab({
   onRename,
   refused,
   now = Date.now(),
+  features = [],
 }: {
   readonly rows: readonly AgentRow[];
   readonly heard?: readonly HeardProject[];
@@ -117,6 +126,8 @@ export function ProjectsTab({
   /** The office's last "no" to a rename, shown on that project's card. */
   readonly refused?: { readonly project: string; readonly reason: string };
   readonly now?: number;
+  /** Every feature the office has seen (work-pipeline), listed under its project. */
+  readonly features?: readonly FeatureView[];
 }) {
   const projects = projectsView(rows, heard, names);
   const byId = new Map(rows.map((r) => [r.agentId, r]));
@@ -170,6 +181,7 @@ export function ProjectsTab({
                   })}
                 </ul>
               )}
+              <FeatureList features={features.filter((f) => f.project === project.key)} rows={rows} />
             </li>
           ))}
         </ul>
@@ -185,4 +197,29 @@ function waitingWords(rows: readonly AgentRow[], project: string, count: number)
   const who =
     names.length === 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
   return `${who} ${names.length === 1 ? "is" : "are"} waiting for your OK`;
+}
+
+/** A project's features, each with its four steps and what it waits for. */
+function FeatureList({
+  features,
+  rows,
+}: {
+  readonly features: readonly FeatureView[];
+  readonly rows: readonly AgentRow[];
+}) {
+  if (features.length === 0) return null;
+  return (
+    <ul className="feats" aria-label="Features">
+      {features.map((feature) => (
+        <li key={feature.name}>
+          <b>{feature.name}</b>{" "}
+          {feature.waiting !== undefined && <span className="waitfor">Waiting for your OK</span>}
+          {feature.readyFor !== undefined && (
+            <span className="readyfor">{readyWords(feature.readyFor, rows)}</span>
+          )}
+          <Steps feature={feature} rows={rows} />
+        </li>
+      ))}
+    </ul>
+  );
 }

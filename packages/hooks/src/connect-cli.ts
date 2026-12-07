@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { answersOn } from "./answer-hook.ts";
 import { ask, readIfThere as read, writeAtomically, writeBackup } from "./cli-io.ts";
+import { linkTeam, planTeamLinks, unlinkTeam } from "./team-links.ts";
 import { withoutPlanLine } from "./plan-line-settings.ts";
 import { answerCommand, gateCommand, planConnect, planDisconnect, reporterCommand } from "./settings.ts";
 
@@ -17,6 +18,26 @@ const command = (hook: string): string => reporterCommand(process.execPath, offi
 const answer = answerCommand(process.execPath, officeCurrent);
 // The model gate is always on: without an office answer it falls back to Claude Code's own prompt.
 const gate = gateCommand(process.execPath, officeCurrent);
+
+const teamSource = join(officeCurrent, "team", "agents");
+const teamTarget = join(homedir(), ".claude", "agents");
+
+/** Offers the team's helpers to every project on this computer (one-teammate-per-thread); asks first. */
+async function offerTeam(): Promise<void> {
+  const plan = planTeamLinks(teamSource, teamTarget);
+  for (const name of plan.yours) console.log(`Keeping your own ${name} in ${teamTarget}.`);
+  if (plan.toLink.length === 0) return;
+  console.log(
+    `\nThis also makes the team's helpers available to every project on this computer, by linking:\n`,
+  );
+  for (const name of plan.toLink) console.log(`  ${join(teamTarget, name)} -> ${join(teamSource, name)}`);
+  console.log("\nNothing you already have is replaced, and disconnecting removes only these links.");
+  if (!(await ask("Link the team? [y/N] "))) {
+    console.log("The team was not linked.");
+    return;
+  }
+  console.log(`Linked ${String(linkTeam(teamSource, teamTarget).length)} helpers.`);
+}
 
 /** The connect plan for the current settings: nothing to add means Claude Code is already connected. */
 function currentPlan(): ReturnType<typeof planConnect> & { readonly answering: boolean } {
@@ -40,6 +61,7 @@ async function connect(): Promise<number> {
   const { answering } = plan;
   if (plan.added.length === 0) {
     console.log("Claude Code is already connected to the office. Nothing to change.");
+    await offerTeam();
     return 0;
   }
   console.log(`This adds ${String(plan.added.length)} background hooks to ${settingsPath}:\n`);
@@ -59,10 +81,13 @@ async function connect(): Promise<number> {
   writeBackup(backupPath, original);
   writeAtomically(settingsPath, plan.newText);
   console.log("Connected. New Claude Code sessions will show up in the office.");
+  await offerTeam();
   return 0;
 }
 
 function disconnect(): number {
+  const unlinked = unlinkTeam(teamSource, teamTarget);
+  if (unlinked.length > 0) console.log(`Removed ${String(unlinked.length)} team helper links.`);
   const current = read(settingsPath);
   if (current === undefined) {
     console.log("There is no Claude Code settings file, so nothing to disconnect.");

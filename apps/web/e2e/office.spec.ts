@@ -118,6 +118,35 @@ test("A Codex session shows on its teammate: Remy works at the Codex desk, marke
   await expect(page.getByRole("complementary", { name: "Needs you" })).not.toContainText("gpt-5.3-codex");
 });
 
+test("A second Codex session brings an extra Codex teammate, who leaves when the session ends (connect-codex-windows-app)", async ({
+  page,
+}) => {
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+  const codex = { source: "codex_hook", model: "gpt-5.3-codex" };
+
+  // Remy's session from the test above is still running; a second one, in the Windows desktop app, arrives.
+  await office.post("tool_started", "codex", {
+    ...codex,
+    sessionId: "second",
+    tool: "Bash",
+    runsIn: "desktop",
+  });
+
+  const extra = page
+    .getByRole("navigation", { name: "Team" })
+    .getByRole("button")
+    .filter({ has: page.getByRole("img", { name: "Runs in OpenAI Codex" }) })
+    .filter({ hasNotText: "Remy" });
+  await expect(extra).toHaveCount(1);
+  await expect(extra).toContainText("Running a command");
+  await expect(extra).not.toContainText("Not approved");
+
+  await office.post("session_finished", "codex", { ...codex, sessionId: "second" });
+  // The Codex teammate for the finished session leaves the Team list once the "done" moment has passed.
+  await expect(extra).toHaveCount(0, { timeout: 30_000 });
+});
+
 test("A hand-off shows in the chat: the agent that starts a helper says so, by name", async ({ page }) => {
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
@@ -170,7 +199,9 @@ test("A thread on your phone: Sam works it at his own desk, thinking, then using
   await expect(card.getByRole("meter", { name: /Coffee/ })).toBeVisible();
 });
 
-test("Two cloud threads: Sam's card lists both, each in Claude's cloud", async ({ page }) => {
+test("Two cloud threads: each gets its own teammate, both in Claude's cloud (one-teammate-per-thread)", async ({
+  page,
+}) => {
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
   const cloud = { runsIn: "cloud", cloudEnv: "Default" };
@@ -178,12 +209,16 @@ test("Two cloud threads: Sam's card lists both, each in Claude's cloud", async (
   await office.post("prompt_received", "generalist", { ...cloud, sessionId: "thread-one" });
   await office.post("approval_requested", "generalist", { ...cloud, sessionId: "thread-two", tool: "Bash" });
 
-  const sam = page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Sam/ });
-  await expect(sam).toContainText("Waiting for you");
-  await sam.click();
-  const card = page.getByRole("dialog", { name: "Sam" });
-  await expect(card).toContainText("Claude's cloud · Default: Waiting for you");
-  await expect(card).toContainText("Claude's cloud · Default: Thinking");
+  const team = page.getByRole("navigation", { name: "Team" }).getByRole("button");
+  const waiting = team.filter({ hasText: "Waiting for you" }).filter({ hasText: "In the cloud" });
+  const thinking = team.filter({ hasText: "Thinking" }).filter({ hasText: "In the cloud" });
+  await expect(waiting).toHaveCount(1);
+  await expect(thinking).toHaveCount(1);
+  await waiting.click();
+  await expect(page.getByRole("dialog")).toContainText("Claude's cloud · Default");
+  // A thread waiting for you holds its teammate for good, so end both: later tests share this office.
+  await office.post("session_finished", "generalist", { ...cloud, sessionId: "thread-one" });
+  await office.post("session_finished", "generalist", { ...cloud, sessionId: "thread-two" });
 });
 
 test("Dark mode: work lines in the chat are light text on a dark bubble", async ({ page }) => {

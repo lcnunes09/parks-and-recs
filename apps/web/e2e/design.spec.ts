@@ -29,8 +29,8 @@ test.beforeAll(async () => {
   // A hand-off: the Generalist has the UX designer working as its helper (dotted line, helper badge).
   await office.post("subagent_started", "generalist", { helper: "ux-designer" });
   await office.post("tool_started", "ux-designer", { tool: "Read" });
-  // Cloud work at the team's desks: a thread from your phone is Sam's too (a second place on his card), and a
-  // roster agent works in the cloud at her own desk.
+  // Cloud work at the team's desks: a thread from your phone gets the next free teammate (one teammate per thread),
+  // and a roster agent works in the cloud at her own desk.
   await office.post("tool_started", "generalist", {
     sessionId: "cloud-thread",
     tool: "Bash",
@@ -38,6 +38,16 @@ test.beforeAll(async () => {
     cloudEnv: "Default",
   });
   await office.post("prompt_received", "spec-writer", { runsIn: "cloud" });
+  // Work pipeline: a spec thread that finished (waiting for your approval), and a build thread still going.
+  const spec = { project: "parks-and-recs", workKind: "spec", feature: "show-questions-in-needs-you" };
+  await office.post("session_started", "generalist", { ...spec, sessionId: "spec-thread" });
+  await office.post("session_finished", "generalist", { ...spec, sessionId: "spec-thread" });
+  await office.post("prompt_received", "generalist", {
+    project: "parks-and-recs",
+    workKind: "feat",
+    feature: "work-pipeline",
+    sessionId: "build-thread",
+  });
   // The office's morning was already running, so the agents just called to work walk back to their desks from
   // wherever they were (the same places every run, from the fixed seed). Give them time, so every shot shows the
   // scene the prototype does: the workers at their desks.
@@ -77,9 +87,9 @@ test.describe("desktop", () => {
     await page.screenshot({ path: `${SHOTS}/desktop-agent-card.png` });
     await page.keyboard.press("Escape");
 
-    // Cloud work at Sam's desk: his card lists the computer session and the cloud thread.
-    await page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Sam/ }).click();
-    await expect(page.getByRole("dialog", { name: "Sam" })).toContainText("Claude's cloud · Default");
+    // Cloud work at its own teammate's desk (Iris, the next free teammate): her card says where it runs.
+    await page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Iris/ }).click();
+    await expect(page.getByRole("dialog", { name: "Iris" })).toContainText("Claude's cloud · Default");
     await page.screenshot({ path: `${SHOTS}/desktop-cloud-at-desk.png` });
     await page.keyboard.press("Escape");
 
@@ -90,8 +100,21 @@ test.describe("desktop", () => {
     await page.emulateMedia({ colorScheme: "light" });
 
     await page.getByRole("tab", { name: "Board" }).click();
-    await expect(page.getByRole("table")).toBeVisible();
+    await expect(page.getByRole("table").first()).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/desktop-board.png` });
+
+    // Work pipeline: the features table, then your tap moves a feature on (it is "Ready for" the next teammate).
+    const features = page.locator("table.features");
+    await expect(features).toContainText("show-questions-in-needs-you");
+    await features.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${SHOTS}/desktop-features.png` });
+    await page.getByRole("tab", { name: "Office" }).click();
+    await page.getByRole("button", { name: "Approve the proposal" }).click();
+    await page.getByRole("tab", { name: "Board" }).click();
+    await expect(features.locator("tr", { hasText: "show-questions-in-needs-you" })).toContainText(
+      /Ready for \w+/,
+    );
+    await page.screenshot({ path: `${SHOTS}/desktop-features-approved.png` });
 
     await page.getByRole("tab", { name: "Control tower" }).click();
     await expect(page.getByRole("heading", { name: "Control tower" })).toBeVisible();
@@ -115,7 +138,7 @@ test.describe("desktop", () => {
     // Rosa may still be walking back from wherever office life had her.
     await expect(effect("search")).toContainText("Rosa", { timeout: 60_000 });
     await expect(effect("edit")).toContainText("Leo");
-    await expect(effect("run")).toContainText("Sam");
+    await expect(effect("run")).toContainText("Iris");
     await expect(effect("glow")).toContainText("Kenji");
     // Reading has no effect of its own: Amara just types.
     await expect(page.locator(".tag", { hasText: "Amara" })).toHaveAttribute("data-effect", "none");
@@ -241,5 +264,22 @@ test.describe("phone", () => {
   test("office with the team folded", async ({ page }) => {
     await open(page);
     await page.screenshot({ path: `${SHOTS}/phone-office.png` });
+  });
+});
+
+test.describe("extra teammates (one-teammate-per-thread)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("an eighth thread brings Nova to a new-hires desk", async ({ page }) => {
+    test.setTimeout(300_000);
+    // More threads than teammates: every thread of the day so far plus new ones, until the team is full.
+    for (let i = 0; i < 9; i += 1) {
+      await office.post("prompt_received", "generalist", { sessionId: `busy-${String(i)}`, runsIn: "cloud" });
+    }
+    await open(page);
+    await expect(
+      page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Nova/ }),
+    ).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/desktop-extra-teammate.png` });
   });
 });

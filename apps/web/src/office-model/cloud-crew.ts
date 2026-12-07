@@ -27,3 +27,11 @@ function placeName(place: NonNullable<AgentView["places"]>[number]): string {
 export function placesWords(places: NonNullable<AgentView["places"]>): readonly string[] {
   return places.map((place) => `${placeName(place)}: ${STATUS[place.state].word}`);
 }
+
+/**
+ * True when work is running and all of it is in the cloud. A cloud thread runs no status line, so the plan meter
+ * cannot fill in from it; the Tokens tab then says to open a terminal session (spec thread-usage).
+ */
+export function onlyCloud(rows: readonly { readonly runsIn?: AgentView["runsIn"] }[]): boolean {
+  return rows.some(inTheCloud) && rows.every((row) => row.runsIn === undefined || inTheCloud(row));
+}

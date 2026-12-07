@@ -1,4 +1,4 @@
-import type { Entry, Shelf } from "./mailbox.ts";
+import { KEPT_REPORTERS, type Entry, type Shelf } from "./mailbox.ts";
 
 /**
  * The part of a Durable Object's SQLite storage (`ctx.storage.sql`) the relay uses. Written as a small
@@ -26,6 +26,9 @@ export class SqlShelf implements Shelf {
       "CREATE TABLE IF NOT EXISTS counter (id INTEGER PRIMARY KEY CHECK (id = 1), last INTEGER NOT NULL)",
     );
     sql.exec("INSERT OR IGNORE INTO counter (id, last) VALUES (1, 0)");
+    sql.exec(
+      "CREATE TABLE IF NOT EXISTS reporters (hash TEXT PRIMARY KEY, body TEXT NOT NULL, n INTEGER NOT NULL)",
+    );
     sql.exec("CREATE TABLE IF NOT EXISTS seed (id INTEGER PRIMARY KEY CHECK (id = 1), seed TEXT NOT NULL)");
   }
 
@@ -37,6 +40,25 @@ export class SqlShelf implements Shelf {
   keepSeed(seed: string): string {
     this.sql.exec("INSERT OR IGNORE INTO seed (id, seed) VALUES (1, ?)", seed);
     return this.seed() ?? seed;
+  }
+
+  reporter(hash: string): string | undefined {
+    const row = this.sql.exec("SELECT body FROM reporters WHERE hash = ?", hash).toArray()[0];
+    return row === undefined ? undefined : String(row.body);
+  }
+
+  keepReporter(hash: string, body: string): void {
+    const newest = num(this.sql.exec("SELECT COALESCE(MAX(n), 0) AS n FROM reporters").toArray()[0]?.n);
+    this.sql.exec(
+      "INSERT OR REPLACE INTO reporters (hash, body, n) VALUES (?, ?, ?)",
+      hash,
+      body,
+      newest + 1,
+    );
+    this.sql.exec(
+      "DELETE FROM reporters WHERE hash NOT IN (SELECT hash FROM reporters ORDER BY n DESC LIMIT ?)",
+      KEPT_REPORTERS,
+    );
   }
 
   lastSeq(): number {

@@ -127,3 +127,33 @@ describe("planReadingSchema", () => {
     expect(planReadingSchema.safeParse({ at: "2026-12-07T15:10:00.000Z" }).success).toBe(true);
   });
 });
+
+describe("the weekly Fable limit (spec thread-usage: A weekly Fable row that never guesses)", () => {
+  const fable = { used_percentage: 6, resets_at: IN_AN_HOUR + 86_400 };
+
+  it("keeps it when Claude Code reports it, and nothing else about the status", () => {
+    const limits = limitsFromStatus(status({ seven_day_fable: fable }), NOW);
+    expect(limits).toEqual({ sevenDayFable: { usedPercent: 6, resetsAt: IN_AN_HOUR + 86_400 } });
+  });
+
+  it("has no Fable limit when Claude Code does not report one", () => {
+    const limits = limitsFromStatus(
+      status({ five_hour: { used_percentage: 1, resets_at: IN_AN_HOUR } }),
+      NOW,
+    );
+    expect(limits).not.toHaveProperty("sevenDayFable");
+  });
+
+  it("accepts it in a reading and shows it as a meter", () => {
+    const reading = planReadingSchema.parse({
+      sevenDayFable: { usedPercent: 6, resetsAt: IN_AN_HOUR + 86_400 },
+      at: new Date(NOW).toISOString(),
+    });
+    expect(meterOf(reading, "sevenDayFable", NOW)).toMatchObject({ usedPercent: 6 });
+    expect(meterOf(reading, "sevenDay", NOW)).toBeUndefined();
+  });
+
+  it("does not change the status line's one short line", () => {
+    expect(planLineText({ sevenDayFable: { usedPercent: 6, resetsAt: IN_AN_HOUR } })).toBe("Office");
+  });
+});
