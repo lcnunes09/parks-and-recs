@@ -32,7 +32,8 @@ test("A long chat: the Chat header stays at the top of its section, so you can f
     await office.post("reply_ready", id);
   }
   const chat = page.getByRole("region", { name: "Office chat" });
-  await expect(chat.getByRole("listitem")).toHaveCount(ids.length * 2);
+  // At least one line each for the tool and the reply; office life may add a move or two of its own.
+  await expect.poll(() => chat.getByRole("listitem").count()).toBeGreaterThanOrEqual(ids.length * 2);
   expect(await chat.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
 
   // Read to the newest line at the bottom, as you would.

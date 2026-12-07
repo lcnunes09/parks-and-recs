@@ -1,0 +1,129 @@
+import { seatTeam, teamFrom } from "@parks-and-recs/core";
+import { afterEach, describe, expect, it } from "vitest";
+import { ProjectNameSettings } from "../project-names/project-names.ts";
+import { SqliteProjectNameBook } from "../project-names/sqlite-project-name-book.ts";
+import { InProcessEventBus } from "../bus/in-process-event-bus.ts";
+import type { OfficeMessage } from "../bus/office-messages.ts";
+import { SqliteEventLog } from "../event-log/sqlite-event-log.ts";
+import { OfficeProjection } from "../projection/office-projection.ts";
+import { recordActivity } from "../record-activity.ts";
+import { manualClock, testRoster } from "../test-support/events.ts";
+import { freePort } from "../test-support/net.ts";
+import { buildOfficeApp, type OfficeApp } from "./office-app.ts";
+
+const TOKEN = "test-token-that-is-long-enough-0123456789";
+const apps: OfficeApp[] = [];
+afterEach(async () => {
+  for (const app of apps.splice(0)) await app.close();
+});
+
+async function setup() {
+  const port = await freePort();
+  const log = SqliteEventLog.open(":memory:");
+  const bus = new InProcessEventBus<OfficeMessage>();
+  const clock = manualClock();
+  const projection = new OfficeProjection({ log, bus, clock, roster: testRoster });
+  projection.start();
+  const projectNames = new ProjectNameSettings({
+    book: SqliteProjectNameBook.open(":memory:"),
+    bus,
+    projects: () => ["parks-and-recs", "unknown"],
+  });
+  const app = buildOfficeApp({
+    port,
+    token: TOKEN,
+    eventLog: log,
+    record: recordActivity({ log, bus, clock }),
+    projection,
+    bus,
+    writeLog: () => undefined,
+    team: seatTeam(teamFrom(testRoster.agents()), new Map()).team,
+    liveAuthTimeoutMs: 50,
+    projectNames,
+  });
+  apps.push(app);
+  await app.listen({ host: "127.0.0.1", port });
+  return { port, projectNames };
+}
+
+async function openWindow(port: number) {
+  const socket = new WebSocket(`ws://127.0.0.1:${String(port)}/live`);
+  const received: Record<string, unknown>[] = [];
+  socket.addEventListener("message", (event) => {
+    received.push(JSON.parse(String(event.data)) as Record<string, unknown>);
+  });
+  await new Promise((resolve) => {
+    socket.addEventListener("open", resolve, { once: true });
+  });
+  socket.send(TOKEN);
+  return { socket, received };
+}
+
+async function eventually(check: () => void, timeoutMs = 1_000): Promise<void> {
+  const started = Date.now();
+  for (;;) {
+    try {
+      check();
+      return;
+    } catch (error) {
+      if (Date.now() - started > timeoutMs) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  }
+}
+
+describe("Renaming a project from a window (spec: tidy-office-panels, Rename a project)", () => {
+  it("a window gets the names with its first picture", async () => {
+    const { port, projectNames } = await setup();
+    projectNames.rename("unknown", "Taxes");
+    const { received } = await openWindow(port);
+    await eventually(() => {
+      expect(received[0]).toMatchObject({ type: "snapshot", projectNames: { unknown: "Taxes" } });
+    });
+  });
+
+  it("a name given in one window reaches every window", async () => {
+    const { port, projectNames } = await setup();
+    const laptop = await openWindow(port);
+    const phone = await openWindow(port);
+    await eventually(() => {
+      expect(phone.received[0]).toMatchObject({ type: "snapshot" });
+    });
+
+    laptop.socket.send(JSON.stringify({ type: "rename_project", project: "unknown", name: "Taxes" }));
+
+    await eventually(() => {
+      expect(phone.received).toContainEqual({ type: "project_names", names: { unknown: "Taxes" } });
+      expect(laptop.received).toContainEqual({ type: "project_names", names: { unknown: "Taxes" } });
+    });
+    expect(projectNames.view()).toEqual({ unknown: "Taxes" });
+  });
+
+  it("tells only the asking window when a name is taken, and keeps the old one", async () => {
+    const { port, projectNames } = await setup();
+    const laptop = await openWindow(port);
+    const phone = await openWindow(port);
+    await eventually(() => {
+      expect(phone.received[0]).toMatchObject({ type: "snapshot" });
+    });
+
+    laptop.socket.send(
+      JSON.stringify({ type: "rename_project", project: "unknown", name: "parks-and-recs" }),
+    );
+
+    await eventually(() => {
+      expect(laptop.received).toContainEqual({ type: "rename_refused", project: "unknown", reason: "taken" });
+    });
+    expect(phone.received.some((m) => m.type === "rename_refused")).toBe(false);
+    expect(projectNames.view()).toEqual({});
+  });
+
+  it("ignores a rename that is not two plain strings", async () => {
+    const { port, projectNames } = await setup();
+    const { socket } = await openWindow(port);
+    socket.send(JSON.stringify({ type: "rename_project", project: "unknown", name: 5 }));
+    socket.send(JSON.stringify({ type: "rename_project", project: "", name: "x" }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(projectNames.view()).toEqual({});
+  });
+});

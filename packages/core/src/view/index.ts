@@ -36,6 +36,7 @@ export {
   type Place,
 } from "./places.ts";
 export { hashText, randomFrom, seededRandom, type RandomCursor } from "./random.ts";
+export { answerPlace, threadUrl, type AnswerPlace } from "./answer-place.ts";
 export { agoWords, sinceWords } from "./since.ts";
 export { byUrgency, STATUS, summaryLine, type AgentView, type StatusGroup } from "./status.ts";
 export { toolEffect, type ToolEffect } from "./tool-effects.ts";

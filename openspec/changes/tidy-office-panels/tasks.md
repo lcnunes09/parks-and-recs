@@ -10,22 +10,22 @@
 
 ## 3. Projects
 
-- [ ] 3.1 Project name from the repository's origin, from the single repository under a home start folder, and never a home or system folder (reports `unknown`), test first
+- [x] 3.1 Project name from the repository's origin, from the single repository under a home start folder, and never a home or system folder (reports `unknown`), test first
 - [ ] 3.2 The office remembers each project's last note and sends it to windows, test first
 - [ ] 3.3 Projects lists projects from the last 30 days, newest work first, with "Last work", test first
 
-- [ ] 3.4 Roster `area` for work that is not code; one `projectLabel` used by every screen ("Other work" for `unknown`), test first
-- [ ] 3.5 Rename a project: kept by the office, sent to every window, "taken" refused, clear goes back, test first
+- [x] 3.4 Roster `area` for work that is not code; one `projectLabel` used by every screen ("Other work" for `unknown`), test first
+- [x] 3.5 Rename a project: kept by the office, sent to every window, "taken" refused, clear goes back, test first
 
 ## 4. Control tower
 
-- [ ] 4.1 One facts line, "Asks you before" chips, folded tool lists, one-line rows, test first
+- [x] 4.1 One facts line, "Asks you before" chips, folded tool lists, one-line rows, test first
 
 ## 5. Answers and models
 
-- [ ] 5.1 Cloud threads send their thread id (checked shape only), test first
-- [ ] 5.2 "Open the thread" on For you and the card; words instead of a dead button when unknown, test first
-- [ ] 5.3 The card's model comes from the session, else the session log, never the roster as a guess, test first
+- [x] 5.1 Cloud threads send their thread id (checked shape only), test first
+- [x] 5.2 "Open the thread" on For you and the card; words instead of a dead button when unknown, test first
+- [x] 5.3 The card's model comes from the session, else the session log, never the roster as a guess, test first
 
 ## 6. Check
 
