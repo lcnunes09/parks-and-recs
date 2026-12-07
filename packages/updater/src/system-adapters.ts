@@ -3,7 +3,7 @@ import { homedir, platform, userInfo } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { Gh } from "./github-releases.ts";
-import type { HealthCheck, OfficeService } from "./ports.ts";
+import type { HealthAnswer, HealthCheck, OfficeService } from "./ports.ts";
 import { officePort } from "./office-address.ts";
 import type { Extractor } from "./version-store.ts";
 
@@ -80,6 +80,21 @@ export class SystemService implements OfficeService {
   }
 }
 
+/** A release tag or "dev"; anything else from the port is shown only as "an unknown version". */
+const VERSION_WORD = /^(?:v\d+\.\d+\.\d+|dev)$/;
+
+/** The version a /health answer names, or undefined when it names none (an older office). */
+function versionIn(body: string): string | undefined {
+  try {
+    const parsed: unknown = JSON.parse(body);
+    if (typeof parsed !== "object" || parsed === null || !("version" in parsed)) return undefined;
+    const { version } = parsed;
+    return typeof version === "string" && VERSION_WORD.test(version) ? version : "an unknown version";
+  } catch {
+    return undefined;
+  }
+}
+
 /** Polls the office's local /health endpoint until it answers or the time runs out. */
 export class LocalHealthCheck implements HealthCheck {
   private readonly url: string;
@@ -90,17 +105,23 @@ export class LocalHealthCheck implements HealthCheck {
     this.timeoutMs = timeoutMs;
   }
 
-  async isHealthy(): Promise<boolean> {
+  async check(expected: string): Promise<HealthAnswer> {
     const deadline = Date.now() + this.timeoutMs;
+    let other: string | undefined;
     while (Date.now() < deadline) {
       try {
         const response = await fetch(this.url, { signal: AbortSignal.timeout(2_000) });
-        if (response.ok) return true;
+        if (response.ok) {
+          const version = versionIn(await response.text());
+          // An office from before /health named its version is taken at its word.
+          if (version === undefined || version === expected) return { kind: "healthy" };
+          other = version;
+        }
       } catch {
         // Not up yet; try again shortly.
       }
       await new Promise((resolve) => setTimeout(resolve, 1_000));
     }
-    return false;
+    return other === undefined ? { kind: "down" } : { kind: "other", version: other };
   }
 }

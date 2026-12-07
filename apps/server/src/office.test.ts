@@ -94,7 +94,7 @@ describe("startOffice", () => {
   it("answers the health check once running", async () => {
     const { office } = await start();
     const response = await fetch(`http://127.0.0.1:${office.address.port}/health`);
-    expect(await response.json()).toEqual({ status: "ok" });
+    expect(await response.json()).toEqual({ status: "ok", version: "dev" });
   });
 
   it("remembers each agent's desk in the office database, so a restart never moves anyone", async () => {

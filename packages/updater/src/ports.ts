@@ -33,9 +33,18 @@ export interface OfficeService {
   restart(): Promise<void>;
 }
 
+/** What answers on the office's port: the version just started, nothing, or another office (and which). */
+export type HealthAnswer =
+  | { readonly kind: "healthy" }
+  | { readonly kind: "down" }
+  | { readonly kind: "other"; readonly version: string };
+
 export interface HealthCheck {
-  /** Waits a bounded time for the office to answer, and says whether it did. */
-  isHealthy(): Promise<boolean>;
+  /**
+   * Waits a bounded time for the office to answer as `expected`. Another office that holds the port (for example
+   * one started from your code folder) answers too, so "something answered" is not enough to say it updated.
+   */
+  check(expected: string): Promise<HealthAnswer>;
 }
 
 export interface UpdaterPorts {

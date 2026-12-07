@@ -185,7 +185,8 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
 
   app.get("/health", async (_request, reply) =>
     deps.eventLog.isReadable()
-      ? reply.code(200).send({ status: "ok" })
+      ? // The release is no secret (the page shows it too); it lets the updater tell its own office from another.
+        reply.code(200).send({ status: "ok", version: deps.version ?? "dev" })
       : reply.code(503).send({ status: "unavailable" }),
   );
 

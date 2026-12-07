@@ -9,6 +9,8 @@ function fakes(options: {
   checksumMatches?: boolean;
   healthy?: (tag: string) => boolean;
   serviceInstalled?: boolean;
+  /** Another office (for example one started from your code folder) already holds the port and answers as this. */
+  otherOffice?: string;
 }) {
   const log: string[] = [];
   const state = {
@@ -61,7 +63,13 @@ function fakes(options: {
       },
     },
     health: {
-      isHealthy: () => Promise.resolve((options.healthy ?? (() => true))(state.current ?? "")),
+      check: (expected) => {
+        log.push(`check ${expected}`);
+        if (options.otherOffice !== undefined)
+          return Promise.resolve({ kind: "other" as const, version: options.otherOffice });
+        const healthy = (options.healthy ?? (() => true))(state.current ?? "");
+        return Promise.resolve(healthy ? { kind: "healthy" as const } : { kind: "down" as const });
+      },
     },
     log: (message) => log.push(`log: ${message}`),
   };
@@ -100,6 +108,7 @@ describe("updateOffice", () => {
       "install v1.1.0",
       "activate v1.1.0",
       "restart",
+      "check v1.1.0",
     ]);
     expect(state.current).toBe("v1.1.0");
     expect(state.removedDownloads).toBe(1);
@@ -122,9 +131,10 @@ describe("updateOffice", () => {
     expect(await updateOffice(ports)).toEqual({ status: "rolled_back", from: "v1.1.0", to: "v1.0.0" });
     expect(state.current).toBe("v1.0.0");
     // Switch back first (the office comes back quickly), then delete the broken version.
-    expect(log.filter((l) => !l.startsWith("log:")).slice(-3)).toEqual([
+    expect(log.filter((l) => !l.startsWith("log:")).slice(-4)).toEqual([
       "activate v1.0.0",
       "restart",
+      "check v1.0.0",
       "remove v1.1.0",
     ]);
   });
@@ -147,6 +157,21 @@ describe("updateOffice", () => {
     await expect(updateOffice(ports)).rejects.toThrow("disk full");
     expect(state.removedDownloads).toBe(1);
     expect(state.current).toBe("v1.0.0");
+  });
+});
+
+describe("updateOffice, when another office holds the port", () => {
+  it("Another office on the port: says so instead of 'Updated', keeps the new version and removes nothing", async () => {
+    const { ports, log, state } = fakes({ installed: ["v1.0.0"], current: "v1.0.0", otherOffice: "dev" });
+
+    expect(await updateOffice(ports)).toEqual({ status: "port_taken", version: "v1.1.0", answering: "dev" });
+    expect(log).toContain("check v1.1.0");
+    expect(log).not.toContain("log: Updated to v1.1.0.");
+    expect(log).not.toContain("remove v1.0.0");
+    expect(state.current).toBe("v1.1.0");
+    const said = log.join("\n");
+    expect(said).toContain("Another office (dev) is using the office's port");
+    expect(said).toContain("npm run office:restart");
   });
 });
 
@@ -185,6 +210,15 @@ describe("restartOffice", () => {
     expect(await restartOffice(ports)).toEqual({ status: "not_installed" });
     expect(log).not.toContain("restart");
     expect(log.join("\n")).toContain("npm run office:install-service");
+  });
+
+  it("Another office on the port: says which one answers instead of 'running again'", async () => {
+    const { ports, log } = fakes({ current: "v1.1.0", otherOffice: "dev" });
+
+    expect(await restartOffice(ports)).toEqual({ status: "port_taken", version: "v1.1.0", answering: "dev" });
+    expect(log).toContain("check v1.1.0");
+    expect(log.join("\n")).not.toContain("running again");
+    expect(log.join("\n")).toContain("Another office (dev) is using the office's port");
   });
 
   it("says so when the office does not come back healthy", async () => {
