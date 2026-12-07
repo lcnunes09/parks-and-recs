@@ -4,10 +4,10 @@
 
 ## 2. Build (test first)
 
-- [ ] 2.1 Core: `toolEffect` table (Claude Code tools and Codex `apply_patch`), unit tests first
-- [ ] 2.2 Web model: `deskEffect` and `effectMotionAt` with the For you "Got it" rule and reduced motion, unit tests first
-- [ ] 2.3 Scene: radar, sparks, terminal screen and glow at the desk, not clickable
-- [ ] 2.4 Browser test and design check: close-up picture of the four effects next to the prototype
+- [x] 2.1 Core: `toolEffect` table (Claude Code tools and Codex `apply_patch`), unit tests first
+- [x] 2.2 Web model: `deskEffect` and `effectMotionAt` with the For you "Got it" rule and reduced motion, unit tests first
+- [x] 2.3 Scene: radar, sparks, terminal screen and glow at the desk, not clickable
+- [x] 2.4 Browser test and design check: close-up picture of the four effects next to the prototype
 
 ## 3. Check
 

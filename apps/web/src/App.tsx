@@ -29,6 +29,8 @@ export interface RoomProps {
   readonly ceoLook: FullLook;
   /** Office life, ticked by the clock in main.tsx. Left out (as in tests), everyone stays at their desks. */
   readonly life?: LifeStore;
+  /** Answers you marked "Got it", so the room stops glowing for them (show-tool-effects). */
+  readonly seen?: ReadonlySet<string>;
 }
 
 const TICK_MS = 15_000;
@@ -137,6 +139,7 @@ export function App({
             reducedMotion={reducedMotion}
             onSelect={select}
             ceoLook={ceoLook}
+            seen={seen}
             {...(life ? { life } : {})}
           />
         </Suspense>

@@ -101,6 +101,58 @@ test.describe("desktop", () => {
     await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/desktop-projects.png` });
   });
+
+  // show-tool-effects: each kind of tool shows its own effect at the desk, named on the tag for this check.
+  test("tool effects at the desks", async ({ page }) => {
+    // Leo handed work to Rosa in the test above; now she searches and he edits again.
+    await office.post("tool_started", "release-keeper", { tool: "Grep", project: "website" });
+    await office.post("tool_started", "builder", { tool: "Edit", project: "website" });
+    await open(page);
+    test.skip((await page.locator(".room canvas").count()) === 0, "no 3D room in this browser");
+    const effect = (name: string) => page.locator(`.tag[data-effect="${name}"]`);
+    // Rosa may still be walking back from wherever office life had her.
+    await expect(effect("search")).toContainText("Rosa", { timeout: 60_000 });
+    await expect(effect("edit")).toContainText("Leo");
+    await expect(effect("run")).toContainText("Sam");
+    await expect(effect("glow")).toContainText("Kenji");
+    // Reading has no effect of its own: Amara just types.
+    await expect(page.locator(".tag", { hasText: "Amara" })).toHaveAttribute("data-effect", "none");
+    // Words still say it (spec: effects never replace words).
+    await expect(page.getByRole("navigation", { name: "Team" })).toContainText("Searching the code");
+
+    // Close-ups for the design check, next to prototype v6.6: the room zoomed in, then each effect's desk, cut
+    // out below its name tag, from all four sides (a screen faces one way), skipping desks under the side panel.
+    for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Zoom in" }).click();
+    await page.waitForTimeout(1_500);
+    await page.screenshot({ path: `${SHOTS}/desktop-tool-effects.png` });
+    const view = page.viewportSize() ?? { width: 1440, height: 900 };
+    const panel = (await page.getByRole("region", { name: "Office panels" }).boundingBox()) ?? {
+      x: 0,
+      width: 0,
+    };
+    for (let side = 0; side < 4; side++) {
+      for (const name of ["search", "edit", "run", "glow"]) {
+        const box = await effect(name).boundingBox();
+        if (box === null) continue;
+        const centre = box.x + box.width / 2;
+        if (
+          centre < panel.x + panel.width + 40 ||
+          centre > view.width - 40 ||
+          box.y < 0 ||
+          box.y > view.height - 120
+        )
+          continue;
+        const x = Math.round(Math.min(Math.max(centre - 150, panel.x + panel.width), view.width - 300));
+        const y = Math.round(Math.min(Math.max(box.y - 10, 0), view.height - 260));
+        await page.screenshot({
+          path: `${SHOTS}/tool-effect-${name}-${String(side)}.png`,
+          clip: { x, y, width: 300, height: 260 },
+        });
+      }
+      await page.getByRole("button", { name: "Turn right" }).click();
+      await page.waitForTimeout(1_000);
+    }
+  });
 });
 
 /**

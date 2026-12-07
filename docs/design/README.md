@@ -27,6 +27,10 @@ so a difference is always a decision and never an accident.
   from the tool's name only: a blue radar while it searches, yellow sparks while it edits, a dark terminal with a
   blinking cursor while it runs a command, and a quiet teal glow under the chair while its answer waits for you
   (until "Got it"). Remy (Codex) shows the terminal and the sparks. With reduced motion every effect is still.
+  Built as drawn, except: the radar is a small round screen beside the monitor that always faces you (lying flat,
+  the person or a name tag hid it), and the sparks rise higher and wider so they show beside the person. The
+  design check adds `desktop-tool-effects.png` and a close-up of each effect from each side it is visible from
+  (`tool-effect-<effect>-<side>.png`).
 - Version 5, 2026-12-04: the compact left column with slim scrollbars, always in the lakeside park.
 - Reference screenshots (sample data), in [`prototype-v6/`](prototype-v6/):
 

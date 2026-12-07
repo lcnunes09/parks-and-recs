@@ -38,9 +38,10 @@ event schema or the server changes.
    export function deskEffect(row: { state; tool? }, waitingForYou: boolean, atDesk: boolean): DeskEffect | "none";
    ```
 
-   - not at the desk (walking, café, off shift) → `none`
-   - `calling_tool` → `toolEffect(tool)`
-   - `replied` and still in For you (not marked "Got it", using the existing `forYou`/`seenKey`) → `glow`
+   - `calling_tool` at the desk → `toolEffect(tool)`; walking to the desk → `none`
+   - `replied` and still in For you (not marked "Got it", using the existing `forYou`/`seenKey`) → `glow`, even
+     while office life has the agent at the café (found in the build: a replied agent is free, so it often leaves
+     its desk; the glow stays under the empty chair so the desk still says "an answer waits")
    - anything else → `none`
 
    Pure and tested; the 3D code only maps the answer to meshes (Dependency Inversion: the scene depends on the
@@ -48,14 +49,15 @@ event schema or the server changes.
 
 3. **Effects are small, low-poly and cheap.** New `apps/web/src/scene/DeskEffects.tsx`, drawn inside the desk
    group of `Agent` so it follows the desk's rotation:
-   - **Radar**: a flat ring (`ringGeometry`) on the desk top beside the monitor in the search blue `#2f7de1`
-     at 0.5 opacity, plus a thin wedge (`circleGeometry` with a 0.6 rad sector) that turns at 1.2 rad/s.
-   - **Sparks**: five tiny yellow (`#f2c94c`) boxes above the keyboard that rise and fade over a 0.6 s loop,
-     offset in phase.
+   - **Radar**: a small round radar screen beside the monitor (white disc, blue `#2f7de1` ring and a 0.7 rad
+     wedge that turns at 1.2 rad/s), in a drei `Billboard` so it always faces the camera. Found in the build: lying
+     flat on the desk, the person or a name tag hid it from most camera sides.
+   - **Sparks**: five small yellow (`#ffc21a`) cubes rising from the keyboard past the screen and fading over a
+     0.6 s loop, offset in phase, spread wide enough to show beside the person's head.
    - **Terminal**: the monitor face switches to `#1d2124` with three short green (`#3fd06a`) line boxes and a
      cursor box that blinks at 2 Hz. Desk.tsx gets a `screen` prop (`"normal" | "terminal"`) rather than the
      effect drawing over the monitor, so the monitor stays one component.
-   - **Glow**: a `circleGeometry` disc under the chair in teal `#0f8f87` (the Replied status colour), opacity
+   - **Glow**: a `circleGeometry` disc under the chair, just above the rug, in teal `#0f8f87` (the Replied status colour), opacity
      0.35 breathing ±0.1 over 4 s. Smaller and softer than the orange Needs-you ring (0.75–0.92 radius, 0.45–0.85
      opacity), and never both at once (one state at a time).
    - All use `meshBasicMaterial`, no lights or shadows, no textures: about 10 meshes per working agent.
