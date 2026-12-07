@@ -20,4 +20,6 @@ export type OfficeMessage =
       readonly moves: readonly Move[];
     }
   /** A new line in today's chat, for every window. */
-  | { readonly kind: "chat_said"; readonly line: ChatLine };
+  | { readonly kind: "chat_said"; readonly line: ChatLine }
+  /** The model rule's alerts or the owner's standing approvals changed: windows get the new view. */
+  | { readonly kind: "model_rules_changed" };

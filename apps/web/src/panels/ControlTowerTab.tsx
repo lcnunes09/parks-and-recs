@@ -1,25 +1,38 @@
-import { nameOf, towerRow } from "../office-model/index.ts";
+import { nameOf, NO_MODEL_RULES, towerRow, type ModelRules } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { JobTag } from "./JobTag.tsx";
 import { Avatar } from "./Avatar.tsx";
 import { BadgeIcon } from "./HarnessIcons.tsx";
 import { runBadge } from "../office-model/index.ts";
+import { ModelChip, ModelRulesPanel, RuleLine, type ModelAction } from "./ModelRule.tsx";
 
 export interface ControlTowerTabProps {
   readonly rows: readonly AgentRow[];
   readonly now: number;
   readonly onSelect: (agentId: string) => void;
+  /** Your model approvals and open alerts (spec: model-rules). */
+  readonly modelRules?: ModelRules;
+  /** Remove on a standing approval. */
+  readonly onModelAction?: ModelAction;
 }
 
 /**
  * Every agent's harness at a glance: where it runs, model, permission mode, tools, what needs your OK and when
  * the office last heard from it. Same table shape as the Board, in roster order so rows do not jump around.
  */
-export function ControlTowerTab({ rows, now, onSelect }: ControlTowerTabProps) {
+export function ControlTowerTab({
+  rows,
+  now,
+  onSelect,
+  modelRules = NO_MODEL_RULES,
+  onModelAction,
+}: ControlTowerTabProps) {
   const titleOf = (agentId: string) => rows.find((r) => r.agentId === agentId)?.title ?? agentId;
   return (
     <section className="page">
       <h2>Control tower</h2>
+      <RuleLine />
+      <ModelRulesPanel rows={rows} rules={modelRules} onModelAction={onModelAction} />
       <p className="lede">
         How each agent is set up to work, and when the office last heard from it. Click a name for its card.
       </p>
@@ -61,7 +74,9 @@ export function ControlTowerTab({ rows, now, onSelect }: ControlTowerTabProps) {
                       {facts.runsOn}
                     </span>
                   </td>
-                  <td>{facts.model}</td>
+                  <td>
+                    <ModelChip row={row} rules={modelRules} fallback={facts.model} />
+                  </td>
                   <td>{facts.mode}</td>
                   <td>{facts.canUse}</td>
                   <td>{facts.needsOk}</td>

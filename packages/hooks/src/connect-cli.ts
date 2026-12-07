@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { answersOn } from "./answer-hook.ts";
-import { answerCommand, planConnect, planDisconnect, reporterCommand } from "./settings.ts";
+import { answerCommand, gateCommand, planConnect, planDisconnect, reporterCommand } from "./settings.ts";
 
 /* eslint-disable security/detect-non-literal-fs-filename --
    Paths are the owner's own ~/.claude/settings.json and office folder, never outside input. */
@@ -14,6 +14,8 @@ const officeHome = process.env.OFFICE_HOME ?? join(homedir(), ".parks-and-recs")
 const officeCurrent = join(officeHome, "current");
 const command = (hook: string): string => reporterCommand(process.execPath, officeCurrent, hook);
 const answer = answerCommand(process.execPath, officeCurrent);
+// The model gate is always on: without an office answer it falls back to Claude Code's own prompt.
+const gate = gateCommand(process.execPath, officeCurrent);
 
 const read = (path: string): string | undefined =>
   existsSync(path) ? readFileSync(path, "utf8") : undefined;
@@ -40,7 +42,7 @@ async function ask(question: string): Promise<boolean> {
 function currentPlan(): ReturnType<typeof planConnect> & { readonly answering: boolean } {
   // The waiting hook only when you switched on answering from the office in office.env.
   const answering = answersOn(read(join(officeHome, "office.env")) ?? "");
-  return { ...planConnect(read(settingsPath), command, answering ? answer : undefined), answering };
+  return { ...planConnect(read(settingsPath), command, answering ? answer : undefined, gate), answering };
 }
 
 /** `status`: exit code 0 when connected, 1 when hooks are missing. Changes nothing (used by office:setup). */
@@ -86,7 +88,7 @@ function disconnect(): number {
     console.log("There is no Claude Code settings file, so nothing to disconnect.");
     return 0;
   }
-  writeAtomically(settingsPath, planDisconnect(current, read(backupPath), command, answer));
+  writeAtomically(settingsPath, planDisconnect(current, read(backupPath), command, answer, gate));
   console.log("Disconnected. Your own hooks and settings are kept.");
   return 0;
 }
