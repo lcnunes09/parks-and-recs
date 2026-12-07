@@ -192,6 +192,22 @@ describe("parseAgentEvent: harness facts", () => {
     ]);
   });
 
+  it("keeps the thread id of a Claude cloud thread (where the answer is)", () => {
+    const result = parseAgentEvent(validRawEvent({ threadId: "cse_01ABCDEFGHJKMNPQRSTVWXYZ12" }));
+    expect(result.ok && result.event.threadId).toBe("cse_01ABCDEFGHJKMNPQRSTVWXYZ12");
+  });
+
+  it.each([
+    ["threadId", "https://claude.ai/code/session_x"],
+    ["threadId", "cse_short"],
+    ["threadId", "cse_" + "a".repeat(41)],
+    ["threadId", "session_01ABCDEFGHJKMNPQRSTVWXYZ12"],
+    ["threadId", "cse_01ABC/../x1234"],
+  ])("drops a thread id that is not exactly cse_ and letters or digits (%s)", (field, value) => {
+    const result = parseAgentEvent(validRawEvent({ [field]: value }));
+    expect(result.ok && result.event).not.toHaveProperty("threadId");
+  });
+
   it.each([
     ["cloudEnv", "two\nlines"],
     ["cloudEnv", "e".repeat(25)],

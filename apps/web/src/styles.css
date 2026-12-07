@@ -1819,3 +1819,12 @@ code {
     color: #e3b341;
   }
 }
+
+/* Where the answer is: a link to the cloud thread, or plain words (tidy-office-panels). */
+.answer-place {
+  font-size: 0.75rem;
+}
+a.answer-place {
+  color: #0b6b63;
+  font-weight: 600;
+}

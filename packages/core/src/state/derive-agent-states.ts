@@ -33,6 +33,8 @@ export interface AgentDisplayState {
   /** Where a cloud request came from: the environment's name and the start code (only for cloud work). */
   readonly cloudEnv?: string;
   readonly startedFrom?: string;
+  /** The Claude cloud thread the session runs in (only for cloud sessions), for "Open the thread". */
+  readonly threadId?: string;
   /**
    * When the agent is busy on more than one of your computers: each busy session, most urgent first, with its
    * computer (absent for this one). Absent when all its work is in one place.
@@ -131,11 +133,12 @@ function openHandOffs(sessions: Iterable<SessionState>): Map<string, string> {
 }
 
 /** The environment's name and the start code, only when the session runs in the cloud. */
-function cloudFacts(session: SessionState): Pick<AgentDisplayState, "cloudEnv" | "startedFrom"> {
+function cloudFacts(session: SessionState): Pick<AgentDisplayState, "cloudEnv" | "startedFrom" | "threadId"> {
   if (session.runsIn !== "cloud") return {};
   return {
     ...(session.cloudEnv !== undefined ? { cloudEnv: session.cloudEnv } : {}),
     ...(session.startedFrom !== undefined ? { startedFrom: session.startedFrom } : {}),
+    ...(session.threadId !== undefined ? { threadId: session.threadId } : {}),
   };
 }
 
