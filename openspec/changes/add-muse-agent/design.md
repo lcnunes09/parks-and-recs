@@ -1,0 +1,98 @@
+# Design: Muse gets a desk (when it works in your browser)
+
+## Context
+
+See proposal.md (Why). The pattern is add-codex-agent: a new event source, a roster kind in
+`packages/core/src/team/outside-tools.ts`, a badge from `harness-words.ts`, and no team model rule for outside
+kinds. Codex had hooks on the owner's computer; Muse does not, so the sender is an office-owned browser
+extension instead of a hook command.
+
+### Research (checked 2026-12-07; all secondhand, Meta's own help pages were not fetched)
+
+| Surface | What exists | Can it reach a localhost-only office? |
+| --- | --- | --- |
+| Muse app (iOS, Android, muse.ai, WhatsApp) | Runs tasks on "Muse Secure VM", a Meta cloud computer with its own browser. No public API, webhooks, hooks or task export ("There is no public API for driving your Muse", parallel.ai). | No. Nothing runs on her computer. |
+| Muse extension (Chrome Web Store, side panel, launched Nov 2026) | Side panel chat about the open page; runs tasks "in its own tab group" in her signed-in browser. Meta lists Chrome 137+; Edge not confirmed by Meta, but she runs it there. No documented messaging, `externally_connectable` or events. | Not by itself. An extension cannot see another extension's side panel. It *can* see tabs and tab groups. |
+| Muse custom connectors | Muse builds an MCP client on its VM (streamable HTTP) and saves it as a skill. No review by Meta for custom ones. | Only a public URL; the VM is in Meta's cloud. Same blocker as ChatGPT developer mode. |
+| Muse Code (terminal agent, beta since 2026-08-05) | Hooks in `~/.config/muse/settings.json` (`schema_version: 1`): `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PermissionRequest`, `PostToolUse`, `SubagentStart/Stop`, `Stop`, `SessionEnd`; stdin has `session_id`, `cwd`, `hook_event_name`, `tool_name`, `model`. | Yes, Codex-style. Out of scope: she doesn't use it. |
+
+Sources: about.fb.com/news/2026/09/introducing-muse, builtin.com/articles/meta-muse,
+freakyjolly.com/meta-muse-chrome-extension-guide, builtwithmuse.com/blog/muse-chrome-extension,
+androidheadlines.com/2026/11/meta-muse-ai-chrome-extension.html, parallel.ai/articles/meta-muse-custom-integrations,
+codersera.com/blog/muse-code-complete-guide-2026, agenticcontrolplane.com/blog/muse-code-hooks-reference,
+github.com/Dicklesworthstone/destructive_command_guard/issues/572.
+
+## Goals / Non-Goals
+
+- Goal: a truthful, coarse signal (open / working / quiet) for Muse in Edge, at 0 tokens, with least privilege.
+- Non-goal: knowing what Muse does, which site it visits, approvals, model, or anything on the phone.
+
+## Decisions
+
+1. **An office-owned MV3 extension, `apps/muse-helper`.** Plain TypeScript built with the repo's existing
+   toolchain (no new dependency). Loaded unpacked in Edge (`edge://extensions`, developer mode). A stable `key`
+   in `manifest.json` pins the extension id so the server can check it.
+   *Alternatives rejected:* reading Muse's DOM with a content script on muse.ai (sees her chats: privacy, and
+   breaks whenever Meta changes the page); a public connector on the relay (opens a write path from Meta's cloud,
+   and Muse only calls it when it remembers); a manual "Muse is on it" button (honest but no automation; can be
+   added later if the helper proves too coarse).
+2. **Least privilege.** `permissions: ["tabs"]` is **not** requested. Without it, `chrome.tabs` returns tab ids,
+   group ids and status but no `url`/`title`, except for hosts in `host_permissions`. Requested:
+   `host_permissions: ["https://muse.ai/*", "https://*.muse.ai/*", "http://localhost:4317/*", "http://127.0.0.1:4317/*"]`
+   (port from the office config, written into the manifest by the connect command), `permissions: ["tabGroups", "alarms", "storage"]`.
+   No content scripts, no `webRequest`, no `scripting`, no `cookies`.
+3. **Signals, as a pure state machine** (`muse-signals.ts`, unit-tested with fake tab snapshots; SRP: the
+   browser adapter only collects snapshots, the machine decides):
+   - `session_started` when the first muse.ai tab appears (`url` visible only because of host permission).
+   - `tool_started` / `tool_finished` with `tool_name: "browser"` when a tab group whose title matches Muse's
+     task group appears / empties. **Unverified:** the group's exact title. Task 2.1 checks it on her Edge; if Muse
+     names groups per task, we match on "the group a muse.ai tab opened" (tab `openerTabId`), which needs no title.
+   - `session_finished` when the last muse.ai tab and Muse group close, or after 10 minutes with no muse.ai tab
+     active and no Muse group (checked with `chrome.alarms` every minute, since MV3 workers sleep).
+   Side-panel-only chats with no Muse tab are invisible; the proposal says so.
+4. **New source `muse_browser` in `EVENT_SOURCES`.** The core schema additionally refuses, for this source, any
+   type other than `session_started`, `tool_started`, `tool_finished`, `session_finished`, and any `project`,
+   `topic`, `model`, `permission_mode` or `helper` field (fail closed). Agent id comes from the roster kind
+   `muse-browser`; the helper never names an agent.
+5. **A separate Muse key.** `OfficeConfig.museTokenPath = $OFFICE_HOME/muse.env`, made by `ensureToken` like
+   `dashboard.env`. New route `POST /events/muse` with `keyCheck(deps.museToken)`; it forces
+   `source = "muse_browser"` and the Muse agent before the normal `acceptEvent` path (no copy of validation: DRY).
+   The office key is not accepted there, and the Muse key is accepted nowhere else (reuses the dashboard's
+   "one key check, two keys" pattern). An unset Muse key refuses everything. `Origin` must equal
+   `chrome-extension://<pinned id>`; no CORS headers are sent.
+6. **Connect / disconnect.** `npm run office:connect-muse` creates the key if needed, writes the port into the
+   helper's manifest, prints the key, the folder to load, and the Edge steps. `office:disconnect-muse` deletes
+   `muse.env` and makes a new one on next connect, so a leaked key dies at once. The helper keeps the key in
+   `chrome.storage.local` (not `sync`, so it never leaves the computer).
+7. **Roster and UI.** `id: muse`, `kind: muse-browser`, `name: Mira`, `title: Muse`, `tool: meta-muse`.
+   `OUTSIDE_TOOLS` gets `["muse-browser", "Meta Muse"]` (one row, Open/Closed). Card: "Runs in: Meta Muse (Edge)",
+   "Model: not shared by Muse". No session for this agent → "away" pose instead of idle-at-desk. Neutral text chip,
+   not Meta's logo.
+8. **Speed.** The helper posts with a 500 ms `AbortController` timeout and drops failures silently.
+
+## Security
+
+- The office still binds to 127.0.0.1; Edge on Windows reaches WSL through WSL's localhost forwarding, exactly
+  as she already opens the office page.
+- The Muse key can only add coarse Muse notes. Worst case if stolen by something on her computer: Mira looks busy.
+- The helper reads no page content and no other tab's address; reviewed by checking the manifest has no
+  `tabs`, `scripting`, `webRequest` or content scripts (a test asserts this).
+- Unpacked extensions don't auto-update, so a change to the helper needs her to reload it: no silent code updates.
+
+## Risks / Trade-offs
+
+- [Muse changes its domain or tab-group behaviour] → the signal machine has one table of Muse hosts and one group
+  matcher; fixture tests fail loudly; worst case Mira shows "away".
+- [Edge isn't officially supported by Muse] → the helper doesn't depend on the Muse extension at all, only on
+  muse.ai tabs, so it works whether the Muse extension does or not.
+- [Coarse signal disappoints] → the proposal sets expectations; a manual "Muse is on it" button is a cheap follow-up.
+- [Developer-mode notice in Edge] → named as a sign-off point; publishing to the Edge store is a later choice.
+
+## Migration Plan
+
+Two-way door: remove the helper from Edge and run `office:disconnect-muse`; reverting the PRs removes the source,
+route and roster entry. Stored `muse_browser` notes stay readable as history.
+
+## Open Questions
+
+- The exact Muse task tab-group title (task 2.1 settles it on her Edge before the matcher is written).
