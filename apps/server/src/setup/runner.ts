@@ -24,10 +24,12 @@ export async function runSetup(steps: readonly SetupStep[], context: SetupContex
   return { results };
 }
 
+const ASK_SKIPPED = "cd ~/dev/parks-and-recs && bash scripts/setup.sh --ask-skipped";
+
 const GROUPS: readonly { readonly status: StepStatus; readonly title: string }[] = [
-  { status: "done", title: "Done" },
-  { status: "already", title: "Already set" },
-  { status: "skipped", title: "Skipped" },
+  { status: "done", title: "Done just now" },
+  { status: "already", title: "Already set, nothing to do" },
+  { status: "skipped", title: "Skipped, still missing" },
   { status: "needs_you", title: "Needs you" },
 ];
 
@@ -40,6 +42,8 @@ export function formatReport(outcome: SetupOutcome, port: number): string {
     lines.push(`${title}:`);
     for (const { name, note } of matching) lines.push(`  ${name}${note === undefined ? "" : `: ${note}`}`);
   }
+  if (outcome.results.some((result) => result.status === "skipped"))
+    lines.push(`To add what you skipped: ${ASK_SKIPPED}`);
   if (outcome.failed !== undefined) {
     lines.push(
       `Stopped at: ${outcome.failed.step} (${outcome.failed.reason})`,

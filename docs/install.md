@@ -36,7 +36,9 @@ and connects Claude Code.
 nothing and asks nothing.
 
 **You only paste keys.** It asks only for settings this computer doesn't have yet, at a hidden prompt: nothing
-shows while you paste, and nothing lands in your shell history or a log. Press Enter to skip an optional one:
+shows while you paste, and nothing lands in your shell history or a log. In most Linux terminals, paste with
+**Ctrl+Shift+V** or a right-click (Ctrl+V doesn't paste there; if you press it, the setup says nothing was pasted
+and asks again). Press Enter to skip an optional one:
 
 | It asks for                    | What it is and what it's for                                                                                                  | If you skip it                                                     |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -58,8 +60,8 @@ A key you skipped isn't asked again on that computer. To be asked again, run it 
 project: `bash scripts/setup.sh --ask-skipped`). The office key is made on the computer, never pasted, and
 `office.env` ends up readable only by you.
 
-It ends with your office's address and a short report: what it did, what was already set, what you skipped, and
-anything only you can do (for example, the Windows login task in step 5 of the WSL guide).
+It ends with your office's address and a short report: what it did just now, what was already set, what you
+skipped and is still missing (with the command that adds it), and anything only you can do (for example, the Windows login task in step 5 of the WSL guide).
 
 ## First-time setup (by hand)
 
