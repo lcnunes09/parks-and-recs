@@ -48,13 +48,13 @@ test("A reply waits for you under For you, and leaves when you write to that ses
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
 
-  await office.post("session_started", "generalist", { runsIn: "terminal", sessionName: "Fix login" });
+  await office.post("session_started", "generalist", { runsIn: "terminal", sessionName: "Design login" });
   await office.post("reply_ready", "generalist");
 
   const forYou = page.getByRole("complementary", { name: "For you" });
-  // A thread titled "Fix ..." is building work, so it sits with Leo, the builder.
-  await expect(forYou).toContainText("Leo");
-  await expect(forYou).toContainText("Fix login");
+  // A thread titled "Design ..." is design work, so it sits with Amara, the UX designer (free at this point).
+  await expect(forYou).toContainText("Amara");
+  await expect(forYou).toContainText("Design login");
   await expect(forYou).toContainText("In your terminal");
   await expect(page.getByRole("status")).toContainText("1 for you");
 
