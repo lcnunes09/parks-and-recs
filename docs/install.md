@@ -93,6 +93,7 @@ curl http://127.0.0.1:4317/health     # {"status":"ok"}
 | `~/.parks-and-recs/current`         | the version that is running (a link to one of `versions/`)               |
 | `~/.parks-and-recs/data/office.db`  | the history of every activity note; updates never touch it               |
 | `~/.parks-and-recs/office.env`      | the office's secret key and relay settings, readable only by you         |
+| `~/.parks-and-recs/dashboard.env`   | the read-only dashboard key for widgets, readable only by you            |
 | `~/.parks-and-recs/logs/office.log` | the office log on macOS (`journalctl --user -u parks-and-recs` on Linux) |
 
 The office only listens on `127.0.0.1`, so nothing else on your Wi-Fi or the internet can reach it.
@@ -228,6 +229,24 @@ To switch it off, paste this. Without a key the office never calls a model.
 F=~/.parks-and-recs/office.env
 ( umask 077; grep -v '^ANTHROPIC_API_KEY=' "$F" > "$F.new" ) && mv "$F.new" "$F"
 cd ~/dev/parks-and-recs && npm run office:restart
+```
+
+### A widget on your desktop: the dashboard key
+
+A desktop widget can show your team without opening the office window. It reads a short summary from
+`http://127.0.0.1:4317/dashboard`: each agent's state and project, each teammate's name, how many approvals are
+waiting and, when the fun budget is on, today's token numbers. Nothing else: no prompts, code, files, topics,
+session names, computer names or keys.
+
+The widget needs the dashboard key, not the office key. The office makes it on first start, in
+`~/.parks-and-recs/dashboard.env` (the value after `OFFICE_TOKEN=`). The widget sends it as
+`Authorization: Bearer <key>`. This key can only read that summary: it cannot send notes, answer approvals or open
+the office window. The office key, in turn, does not open the dashboard.
+
+To get a new dashboard key (say a widget leaked it), delete the file and restart; your office key does not change:
+
+```bash
+rm ~/.parks-and-recs/dashboard.env && npm run office:restart
 ```
 
 ## Open the office
