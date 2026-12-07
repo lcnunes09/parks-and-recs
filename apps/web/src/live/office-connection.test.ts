@@ -445,3 +445,24 @@ describe("parseMessage", () => {
     expect(parseMessage(JSON.stringify({ type: "snapshot", agents: [] }))).toBeUndefined();
   });
 });
+
+describe("project names (tidy-office-panels)", () => {
+  it("reads the names you gave from the snapshot and from news, keeping only plain short text", () => {
+    const names = { unknown: "Taxes", Email: 3, long: "x".repeat(41) };
+    const snapshot = JSON.stringify({ type: "snapshot", agents: [], team: [], projectNames: names });
+
+    expect(parseMessage(snapshot)).toMatchObject({ projectNames: { unknown: "Taxes" } });
+    expect(parseMessage(JSON.stringify({ type: "project_names", names }))).toEqual({
+      type: "project_names",
+      names: { unknown: "Taxes" },
+    });
+    expect(parseMessage(JSON.stringify({ type: "project_names", names: "no" }))).toBeUndefined();
+  });
+
+  it("reads the office's refusal, only for reasons it knows", () => {
+    const refused = { type: "rename_refused", project: "unknown", reason: "taken" };
+
+    expect(parseMessage(JSON.stringify(refused))).toEqual(refused);
+    expect(parseMessage(JSON.stringify({ ...refused, reason: "because" }))).toBeUndefined();
+  });
+});
