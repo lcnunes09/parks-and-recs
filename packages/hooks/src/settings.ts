@@ -1,3 +1,4 @@
+import { CODEX_HOOK_NAMES } from "./codex-mapping.ts";
 import { HOOK_NAMES } from "./hook-mapping.ts";
 
 /**
@@ -31,6 +32,33 @@ function quoted(value: string): string {
 export function reporterCommand(nodePath: string, officeCurrent: string, hook: string): string {
   return `${quoted(nodePath)} ${quoted(`${officeCurrent}/packages/hooks/src/report.ts`)} ${hook} ${REPORTER_TAG}`;
 }
+
+/** The shell command Codex runs for one hook (add-codex-agent): the Codex reporter, quoted and tagged as ours. */
+export function codexReporterCommand(nodePath: string, officeCurrent: string, hook: string): string {
+  return `${quoted(nodePath)} ${quoted(`${officeCurrent}/packages/hooks/src/codex-report.ts`)} ${hook} ${REPORTER_TAG}`;
+}
+
+/**
+ * Which tool's hook file a connect plan is for: its hook names, the reporter script it runs, and the name used in
+ * messages. Claude Code's settings and Codex's hooks.json share one shape, so one planner serves both.
+ */
+export interface ConnectTarget {
+  readonly hookNames: readonly string[];
+  readonly script: string;
+  readonly fileName: string;
+}
+
+export const CLAUDE_CODE_TARGET: ConnectTarget = {
+  hookNames: HOOK_NAMES,
+  script: "report.ts",
+  fileName: "Claude Code settings file",
+};
+
+export const CODEX_TARGET: ConnectTarget = {
+  hookNames: CODEX_HOOK_NAMES,
+  script: "codex-report.ts",
+  fileName: "Codex hooks file",
+};
 
 /**
  * The waiting hook that answers approvals from the office (only with `OFFICE_ANSWERS=on`). Claude Code waits for
@@ -135,16 +163,16 @@ const isOurs = (handler: Handler): boolean =>
 const runs = (handler: Handler, script: string): boolean =>
   isOurs(handler) && typeof handler.command === "string" && handler.command.includes(`/${script}" `);
 
-function parseSettings(text: string | undefined): Json {
+function parseSettings(text: string | undefined, fileName = CLAUDE_CODE_TARGET.fileName): Json {
   if (text === undefined || text.trim() === "") return {};
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new Error("Your Claude Code settings file is not valid JSON, so it was left untouched.");
+    throw new Error(`Your ${fileName} is not valid JSON, so it was left untouched.`);
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    throw new Error("Your Claude Code settings file is not a JSON object, so it was left untouched.");
+    throw new Error(`Your ${fileName} is not a JSON object, so it was left untouched.`);
   }
   return parsed as Json;
 }
@@ -176,19 +204,19 @@ export function planConnect(
   originalText: string | undefined,
   command: (hook: string) => string,
   answer?: string,
+  target: ConnectTarget = CLAUDE_CODE_TARGET,
 ): ConnectPlan {
-  const settings = parseSettings(originalText);
+  const settings = parseSettings(originalText, target.fileName);
   // A Map (not a plain object) so a key such as "__proto__" in the file cannot change object behaviour.
   const hooks = hooksOf(settings);
   const added: { hook: string; command: string }[] = [];
 
-  const wanted: { hook: string; script: string; entry: Handler & { command: string } }[] = HOOK_NAMES.map(
-    (hook) => ({
+  const wanted: { hook: string; script: string; entry: Handler & { command: string } }[] =
+    target.hookNames.map((hook) => ({
       hook,
-      script: "report.ts",
+      script: target.script,
       entry: { type: "command", command: command(hook), async: true, timeout: 5 },
-    }),
-  );
+    }));
   if (answer !== undefined) {
     wanted.push({
       hook: "PermissionRequest",
@@ -216,11 +244,12 @@ export function planDisconnect(
   backupText: string | undefined,
   command: (hook: string) => string,
   answer?: string,
+  target: ConnectTarget = CLAUDE_CODE_TARGET,
 ): string {
-  if (backupText !== undefined && planConnect(backupText, command, answer).newText === currentText)
+  if (backupText !== undefined && planConnect(backupText, command, answer, target).newText === currentText)
     return backupText;
 
-  const settings = parseSettings(currentText);
+  const settings = parseSettings(currentText, target.fileName);
   const kept = new Map<string, MatcherGroup[]>();
   for (const [hook, groups] of hooksOf(settings)) {
     const remaining = groups
