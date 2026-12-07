@@ -1,5 +1,5 @@
 import type { PermissionMode, RunsIn } from "../events/index.ts";
-import { WORK_STATE_PRIORITY, type AgentPlace, type WorkState } from "../state/index.ts";
+import { WORK_STATE_PRIORITY, type AgentPlace, type ExtraTeammate, type WorkState } from "../state/index.ts";
 
 /** What the window knows about one agent right now (the server's display state). */
 export interface AgentView {
@@ -27,6 +27,8 @@ export interface AgentView {
   readonly permissionMode?: PermissionMode;
   /** …and, while it works as a helper, the agent that started it. */
   readonly helperOf?: string;
+  /** Set for an extra teammate (one-teammate-per-thread): who they are, since they are not on the team list. */
+  readonly extra?: ExtraTeammate;
 }
 
 export type StatusGroup = "working" | "needs-you" | "for-you" | "free" | "off";

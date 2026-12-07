@@ -20,7 +20,7 @@ import {
   type AgentWork,
   type WorkView,
 } from "../office-model/index.ts";
-import { ALERTS_ON, type ChatLine, type NeedsYouAlerts } from "@parks-and-recs/core";
+import { ALERTS_ON, FIRST_HIRE_SEAT, type ChatLine, type NeedsYouAlerts } from "@parks-and-recs/core";
 
 /** The chat shows the office's newest lines; the office keeps today's chat, so a reload shows the same ones. */
 export const CHAT_LIMIT = 100;
@@ -235,7 +235,55 @@ export function rowsOf(
       ...(used === undefined ? {} : { work: used }),
     };
   });
-  return team;
+  return [
+    ...team,
+    ...extraRows(
+      state,
+      team.map((row) => row.member.seat),
+    ),
+  ];
+}
+
+/**
+ * Extra teammates (one-teammate-per-thread): people the team list does not have. Each takes the next free
+ * new-hires desk, in name order, so the same extras sit at the same desks on every window. They are shown only
+ * while the office still sends them as extras; their leaving is a note with no `extra` on it.
+ */
+function extraRows(
+  state: Pick<OfficeState, "agents"> & {
+    readonly device?: string | undefined;
+    readonly budget?: Budget | undefined;
+    readonly work?: WorkView | undefined;
+  },
+  taken: readonly number[],
+): AgentRow[] {
+  const work = state.work ?? NO_WORK;
+  const used = new Set(taken);
+  let seat = FIRST_HIRE_SEAT;
+  const extras = [...state.agents.values()]
+    .filter((agent) => agent.extra !== undefined)
+    .sort((a, b) => a.agentId.localeCompare(b.agentId));
+  return extras.map((agent) => {
+    while (used.has(seat)) seat += 1;
+    used.add(seat);
+    const extra = agent.extra as NonNullable<AgentView["extra"]>;
+    const member: SeatedMember = {
+      agentId: agent.agentId,
+      name: extra.name,
+      title: "Extra teammate",
+      kind: "extra",
+      desk: extra.desk,
+      look: extra.look,
+      seat,
+    };
+    const worked = workOf(work, agent.agentId);
+    return {
+      ...placed(agent, state.device),
+      title: member.title,
+      member,
+      ...(worked === undefined ? {} : { work: worked }),
+    };
+  });
 }
 
 /**
