@@ -10,7 +10,7 @@
 
 ## 3. Projects
 
-- [ ] 3.1 Project name from the repository's origin, from the single repository under a home start folder, and never a home or system folder (reports `unknown`), test first
+- [x] 3.1 Project name from the repository's origin, from the single repository under a home start folder, and never a home or system folder (reports `unknown`), test first
 - [ ] 3.2 The office remembers each project's last note and sends it to windows, test first
 - [ ] 3.3 Projects lists projects from the last 30 days, newest work first, with "Last work", test first
 
