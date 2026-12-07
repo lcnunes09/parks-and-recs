@@ -104,6 +104,8 @@ test.describe("desktop", () => {
 
   // show-tool-effects: each kind of tool shows its own effect at the desk, named on the tag for this check.
   test("tool effects at the desks", async ({ page }) => {
+    // Each CI screenshot is drawn by a software GPU and takes several seconds; this test takes a dozen of them.
+    test.setTimeout(300_000);
     // Leo handed work to Rosa in the test above; now she searches and he edits again.
     await office.post("tool_started", "release-keeper", { tool: "Grep", project: "website" });
     await office.post("tool_started", "builder", { tool: "Edit", project: "website" });
@@ -121,7 +123,7 @@ test.describe("desktop", () => {
     await expect(page.getByRole("navigation", { name: "Team" })).toContainText("Searching the code");
 
     // Close-ups for the design check, next to prototype v6.6: the room zoomed in, then each effect's desk, cut
-    // out below its name tag, from all four sides (a screen faces one way), skipping desks under the side panel.
+    // out below its name tag, from two opposite sides (a screen faces one way), skipping desks under the side panel.
     for (let i = 0; i < 2; i++) await page.getByRole("button", { name: "Zoom in" }).click();
     await page.waitForTimeout(1_500);
     await page.screenshot({ path: `${SHOTS}/desktop-tool-effects.png` });
@@ -130,7 +132,7 @@ test.describe("desktop", () => {
       x: 0,
       width: 0,
     };
-    for (let side = 0; side < 4; side++) {
+    for (let side = 0; side < 4; side += 2) {
       for (const name of ["search", "edit", "run", "glow"]) {
         const box = await effect(name).boundingBox();
         if (box === null) continue;
@@ -149,6 +151,8 @@ test.describe("desktop", () => {
           clip: { x, y, width: 300, height: 260 },
         });
       }
+      // Half a turn: the opposite side shows the screens that faced away.
+      await page.getByRole("button", { name: "Turn right" }).click();
       await page.getByRole("button", { name: "Turn right" }).click();
       await page.waitForTimeout(1_000);
     }
