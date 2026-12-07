@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { HOOK_NAMES } from "./hook-mapping.ts";
 import {
   TEAM_MODEL,
+  GATE_MATCHER,
+  gateCommand,
   ANSWER_TIMEOUT_SECONDS,
   answerCommand,
   CLOUD_TAG,
@@ -157,18 +159,16 @@ describe("projectSettings (the hooks committed for cloud sessions)", () => {
 
   it("runs the reporter in the background on every reported moment, from this repository's own copy", () => {
     expect(Object.keys(settings.hooks)).toEqual(HOOK_NAMES);
-    expect(settings.hooks.PreToolUse).toEqual([
-      {
-        hooks: [
-          {
-            type: "command",
-            command: `node "$CLAUDE_PROJECT_DIR/packages/hooks/src/report.ts" PreToolUse ${CLOUD_TAG}`,
-            async: true,
-            timeout: 5,
-          },
-        ],
-      },
-    ]);
+    expect(settings.hooks.PreToolUse?.[0]).toEqual({
+      hooks: [
+        {
+          type: "command",
+          command: `node "$CLAUDE_PROJECT_DIR/packages/hooks/src/report.ts" PreToolUse ${CLOUD_TAG}`,
+          async: true,
+          timeout: 5,
+        },
+      ],
+    });
   });
 
   it("carries its own tag, so disconnecting your computer's reporter never touches it", () => {
@@ -179,6 +179,20 @@ describe("projectSettings (the hooks committed for cloud sessions)", () => {
   it("starts sessions in this repository on the team's model, Sonnet 5.5 (spec: Every agent has a model)", () => {
     expect(TEAM_MODEL).toBe(TEAM_DEFAULT_MODEL);
     expect((JSON.parse(projectSettings()) as { model?: string }).model).toBe("claude-sonnet-5-5");
+  });
+
+  it("asks before a helper starts on a bigger model (spec: Ask before a bigger model)", () => {
+    const settings = JSON.parse(projectSettings()) as { hooks: Record<string, unknown[]> };
+    expect(settings.hooks.PreToolUse?.[1]).toEqual({
+      matcher: GATE_MATCHER,
+      hooks: [
+        {
+          type: "command",
+          command: `node "$CLAUDE_PROJECT_DIR/packages/hooks/src/model-gate-cli.ts" PreToolUse ${CLOUD_TAG}`,
+          timeout: 610,
+        },
+      ],
+    });
   });
 
   it("is exactly what is committed in .claude/settings.json", () => {
@@ -214,6 +228,26 @@ describe("outsideSettings (the hooks for sessions that open above the repository
   it("starts project threads on the team's model, even if the file named another", () => {
     const settings = JSON.parse(outsideSettings('{ "model": "opus" }', repo)) as Settings;
     expect(settings.model).toBe(TEAM_DEFAULT_MODEL);
+  });
+
+  it("adds the model gate for helpers, once, even when run again", () => {
+    const once = outsideSettings(undefined, repo);
+    const settings = JSON.parse(outsideSettings(once, repo)) as {
+      hooks: Record<string, { matcher?: string; hooks: { command: string }[] }[]>;
+    };
+    const gates = (settings.hooks.PreToolUse ?? []).filter((group) => group.matcher === GATE_MATCHER);
+    expect(gates).toEqual([
+      {
+        matcher: GATE_MATCHER,
+        hooks: [
+          {
+            type: "command",
+            command: `node "/home/user/parks-and-recs/packages/hooks/src/model-gate-cli.ts" PreToolUse ${OUTSIDE_TAG}`,
+            timeout: 610,
+          },
+        ],
+      },
+    ]);
   });
 
   it("keeps settings and hooks that were already there", () => {
@@ -255,5 +289,24 @@ describe("reportsItself (does a project's own settings already report to the rel
     expect(reportsItself('{"hooks":{"Stop":[{"hooks":[{"command":"echo parks"}]}]}}')).toBe(false);
     expect(reportsItself("not json")).toBe(false);
     expect(reportsItself(undefined)).toBe(false);
+  });
+});
+
+describe("the model gate on your computer", () => {
+  const gate = gateCommand("/usr/bin/node", "/home/owner/.parks-and-recs/current");
+
+  it("runs the gate script with your office's tag", () => {
+    expect(gate).toBe(
+      `"/usr/bin/node" "/home/owner/.parks-and-recs/current/packages/hooks/src/model-gate-cli.ts" PreToolUse ${REPORTER_TAG}`,
+    );
+  });
+
+  it("is added once for helpers, and taken out again on disconnect", () => {
+    const plan = planConnect(undefined, command, undefined, gate);
+    const settings = JSON.parse(plan.newText) as { hooks: Record<string, { matcher?: string }[]> };
+    expect(settings.hooks.PreToolUse?.filter((group) => group.matcher === GATE_MATCHER)).toHaveLength(1);
+    expect(plan.added).toContainEqual({ hook: "PreToolUse", command: gate });
+    expect(planConnect(plan.newText, command, undefined, gate).added).toEqual([]);
+    expect(planDisconnect(plan.newText, undefined, command, undefined, gate)).toBe("{}\n");
   });
 });

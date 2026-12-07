@@ -15,7 +15,8 @@ import { Tabs } from "./panels/Tabs.tsx";
 import { TeamList } from "./panels/TeamList.tsx";
 import { TokensTab } from "./panels/TokensTab.tsx";
 import { YouCard } from "./panels/YouCard.tsx";
-import { ceoWords, nameOf, nameOrId, type Behavior, type FullLook } from "./office-model/index.ts";
+import type { AnswerWithAlways, ModelAction } from "./panels/ModelRule.tsx";
+import { ceoWords, nameOf, nameOrId, type FullLook } from "./office-model/index.ts";
 import { createLifeStore, type LifeStore } from "./store/life-store.ts";
 import { rowsOf, type AgentRow, type OfficeStore } from "./store/office-store.ts";
 
@@ -58,7 +59,9 @@ export interface AppProps {
   /** Office life, passed through to the room. */
   readonly life?: LifeStore;
   /** Sends your Approve or Deny to the office. Left out (as in tests), Needs you only points to Claude Code. */
-  readonly onAnswer?: (id: string, behavior: Behavior) => void;
+  readonly onAnswer?: AnswerWithAlways;
+  /** Approve on a model alert or Remove on a standing approval. Left out, those buttons are hidden. */
+  readonly onModelAction?: ModelAction;
 }
 
 /**
@@ -75,6 +78,7 @@ export function App({
   narrow = false,
   life,
   onAnswer,
+  onModelAction,
 }: AppProps) {
   const status = useStore(store, (s) => s.status);
   const version = useStore(store, (s) => s.version);
@@ -94,6 +98,7 @@ export function App({
   const chat = useStore(store, (s) => s.chat);
   const budget = useStore(store, (s) => s.budget);
   const cloudCrew = useStore(store, (s) => s.cloudCrew);
+  const modelRules = useStore(store, (s) => s.modelRules);
   // Without office life (as in most tests) a still, empty life store stands in, so the hooks below always run.
   const still = useMemo(() => createLifeStore(), []);
   const lifeStore = life ?? still;
@@ -147,7 +152,9 @@ export function App({
           now={now}
           onShow={select}
           questions={questions}
+          modelRules={modelRules}
           {...(onAnswer ? { onAnswer } : {})}
+          {...(onModelAction ? { onModelAction } : {})}
         />
         <ForYouTray rows={rows} now={now} seen={seen} onShow={select} onSeen={markSeen} />
         <section className="team-section">
@@ -169,6 +176,7 @@ export function App({
                 openYou(true);
               }}
               cloudCrew={cloudCrew}
+              modelRules={modelRules}
             />
           )}
         </section>
@@ -187,21 +195,49 @@ export function App({
         tabs={[
           { id: "office", label: "Office", panel: null },
           { id: "projects", label: "Projects", panel: <ProjectsTab rows={rows} /> },
-          { id: "board", label: "Board", panel: <BoardTab rows={rows} now={now} onSelect={select} /> },
+          {
+            id: "board",
+            label: "Board",
+            panel: <BoardTab rows={rows} now={now} onSelect={select} modelRules={modelRules} />,
+          },
           {
             id: "tokens",
             label: "Tokens",
-            panel: <TokensTab budget={budget} {...(star ? { starName: nameOf(star) } : {})} />,
+            panel: (
+              <TokensTab
+                budget={budget}
+                rows={rows}
+                modelRules={modelRules}
+                {...(star ? { starName: nameOf(star) } : {})}
+              />
+            ),
           },
           {
             id: "tower",
             label: "Control tower",
-            panel: <ControlTowerTab rows={rows} now={now} onSelect={select} />,
+            panel: (
+              <ControlTowerTab
+                rows={rows}
+                now={now}
+                onSelect={select}
+                modelRules={modelRules}
+                {...(onModelAction ? { onModelAction } : {})}
+              />
+            ),
           },
         ]}
       />
       <OfflineBanner status={status} />
-      {card && <AgentCard row={card} now={now} onClose={closeCard} life={cardLife} titleOf={titleOf} />}
+      {card && (
+        <AgentCard
+          row={card}
+          now={now}
+          onClose={closeCard}
+          life={cardLife}
+          titleOf={titleOf}
+          modelRules={modelRules}
+        />
+      )}
       {youOpen && (
         <YouCard
           look={ceoLook}
