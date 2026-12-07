@@ -1,5 +1,12 @@
 import { officeSettingsStep } from "./office-settings.ts";
-import { claudeHooksStep, officeInstalledStep, restartStep, serviceStep, wslStep } from "./office-steps.ts";
+import {
+  claudeHooksStep,
+  officeInstalledStep,
+  planMeterStep,
+  restartStep,
+  serviceStep,
+  wslStep,
+} from "./office-steps.ts";
 import type { SetupStep } from "./setup-system.ts";
 import { shellHelpersStep } from "./shell-helpers.ts";
 
@@ -14,5 +21,6 @@ export const SETUP_STEPS: readonly SetupStep[] = [
   wslStep,
   shellHelpersStep,
   claudeHooksStep,
+  planMeterStep,
   restartStep,
 ];
