@@ -7,7 +7,7 @@ you did not approve.
 ## ADDED Requirements
 
 ### Requirement: The house rule is written in the office
-The Team panel and the Control tower SHALL each open with the rule in words: "House rule: everyone works on
+The Control tower SHALL open with the rule in words: "House rule: everyone works on
 Sonnet 5.5. Opus or Fable needs your OK." Models are grouped as allowed (Sonnet 5.5 and the smaller Haiku) and
 needing your OK (Opus and Fable, any version). A model the office does not recognise SHALL count as needing your
 OK.

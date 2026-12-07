@@ -25,7 +25,7 @@ export type ModelAction = (action: "approve" | "remove", agentId: string, model:
 /** Sends your answer to a question; `always` only with Approve ("Always for Leo"). */
 export type AnswerWithAlways = (id: string, behavior: Behavior, always?: boolean) => void;
 
-/** "House rule: everyone works on Sonnet 5.5. Opus or Fable needs your OK." */
+/** "House rule: everyone works on Sonnet 5.5. Opus or Fable needs your OK." Only the Control tower opens with it. */
 export function RuleLine() {
   return <p className="rule">{RULE_WORDS}</p>;
 }

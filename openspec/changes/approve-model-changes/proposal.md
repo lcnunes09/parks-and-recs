@@ -10,7 +10,7 @@ on Opus. The rule needs to be written down in one place, visible at a glance, an
 
 ## What Changes
 
-- **The rule, written in the office.** The Control tower and the Team panel open with one line:
+- **The rule, written in the office.** The Control tower opens with one line:
   "House rule: everyone works on Sonnet 5.5. Opus or Fable needs your OK." Haiku, the small model, is allowed
   without asking, because it is cheaper than Sonnet.
 - **A model for every agent.** The team roster says which model each agent uses, and Otto's three shifts each

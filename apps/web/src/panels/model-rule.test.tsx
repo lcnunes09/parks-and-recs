@@ -47,7 +47,7 @@ const RULES: ModelRules = {
 };
 
 describe("Team list", () => {
-  it("opens with the house rule and gives each agent a model chip, red with words when not approved", () => {
+  it("gives each agent a model chip, red with words when not approved, without the house rule line", () => {
     render(
       <TeamList
         rows={rows}
@@ -59,7 +59,7 @@ describe("Team list", () => {
       />,
     );
 
-    expect(screen.getByText(/House rule: everyone works on Sonnet 5.5/)).toBeDefined();
+    expect(screen.queryByText(/House rule/)).toBeNull();
     expect(screen.getByText("Not approved: Fable 5.2").className).toContain("mchip-not-approved");
     expect(screen.getByText("Opus 5.5").className).toContain("mchip-approved");
     expect(screen.getAllByText("Sonnet 5.5")[0]?.className).toContain("mchip-ok");
