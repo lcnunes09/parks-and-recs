@@ -293,7 +293,7 @@ export function App({
           },
           {
             id: "tower",
-            label: "Control tower",
+            label: narrow ? "Tower" : "Control tower",
             panel: (
               <ControlTowerTab
                 rows={rows}

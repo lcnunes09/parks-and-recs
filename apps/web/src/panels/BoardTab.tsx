@@ -40,7 +40,7 @@ export function BoardTab({ rows, now, onSelect, modelRules = NO_MODEL_RULES, fea
   // When nobody has reported a number, say so once and show dashes (spec: polish-office-ux, Quiet pages say so once).
   const nobodyReported = rows.every((row) => row.work === undefined);
   return (
-    <section className="page">
+    <section className="page board-page">
       <h2>Who is working on what</h2>
       <p className="lede">
         Every agent, what it is doing now, for how long, and its work tokens today. Click a name for its card.
@@ -79,19 +79,19 @@ export function BoardTab({ rows, now, onSelect, modelRules = NO_MODEL_RULES, fea
                     <ModelChip row={row} rules={modelRules} />
                   </span>
                 </th>
-                <td>
+                <td data-label="Status">
                   <StatusDot agent={row} /> {STATUS[row.state].word}
                 </td>
-                <td>{doingWords(row)}</td>
-                <td>
+                <td data-label="Doing now">{doingWords(row)}</td>
+                <td data-label="Project">
                   {row.project === undefined ? (
                     "—"
                   ) : (
                     <ProjectChip name={row.project} colour={projectColour(row.project)} />
                   )}
                 </td>
-                <td>{sinceWords(row.since, now)}</td>
-                <td className="num">
+                <td data-label="How long">{sinceWords(row.since, now)}</td>
+                <td className="num" data-label="Work tokens today">
                   {row.work === undefined ? (nobodyReported ? "—" : "Not reported") : k(row.work.today)}
                 </td>
               </tr>
