@@ -45,7 +45,8 @@ export function ControlTowerTab({
       <p className="rule plan-line">{planLineWords(plan)}</p>
       <ModelRulesPanel rows={rows} rules={modelRules} onModelAction={onModelAction} />
       <p className="lede">
-        How each agent is set up to work, and when the office last heard from it. Click a name for its card.
+        How each agent is set up to work: standing rules, not what is happening now. What waits for you right
+        now is in Needs you. Click a name for its card.
       </p>
       <div className="table-wrap">
         <table className="board tower">
@@ -56,7 +57,7 @@ export function ControlTowerTab({
               <th scope="col">Model</th>
               <th scope="col">Permission mode</th>
               <th scope="col">Can use</th>
-              <th scope="col">Needs your OK</th>
+              <th scope="col">Asks you before</th>
               <th scope="col">Last heard</th>
             </tr>
           </thead>
@@ -90,8 +91,29 @@ export function ControlTowerTab({
                     <ModelChip row={row} rules={modelRules} fallback={facts.model} />
                   </td>
                   <td>{facts.mode}</td>
-                  <td>{facts.canUse}</td>
-                  <td>{facts.needsOk}</td>
+                  <td>
+                    {facts.tools.length > 1 ? (
+                      <details className="tools">
+                        <summary>{`${String(facts.tools.length)} tools`}</summary>
+                        {facts.tools.join(", ")}
+                      </details>
+                    ) : facts.tools.length === 1 ? (
+                      facts.tools[0]
+                    ) : (
+                      facts.canUse
+                    )}
+                  </td>
+                  <td>
+                    {facts.asks.length === 0 ? (
+                      facts.needsOk
+                    ) : (
+                      <ul className="asks" aria-label={`${nameOf(row)} asks you before`}>
+                        {facts.asks.map((ask) => (
+                          <li key={ask}>{ask}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
                   <td>{facts.lastHeard}</td>
                 </tr>
               );
