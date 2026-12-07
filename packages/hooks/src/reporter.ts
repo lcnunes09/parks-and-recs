@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { parseOfficeToken, parseRoster } from "@parks-and-recs/core";
-import { DEFAULT_AGENT } from "./default-agent.ts";
 import type { OfficeAddress, SendOutcome } from "./send.ts";
 import { cloudOriginFrom } from "./cloud-origin.ts";
 import { runsInFrom } from "./runs-in.ts";
 import { reportsItself } from "./settings.ts";
+import { CLAUDE_CODE, type HookTable } from "./hook-mapping.ts";
 import { toEvent } from "./to-event.ts";
 
 const readOrUndefined = (read: (() => string) | undefined): string | undefined => {
@@ -20,6 +20,8 @@ const DEFAULT_PORT = 4317;
 /** Everything the reporter touches, passed in so tests run without a real Claude Code or office. */
 export interface ReporterDeps {
   readonly hookName: string;
+  /** Which agent tool ran the hook: Claude Code unless said otherwise (Codex has its own entry, codex-report.ts). */
+  readonly tool?: HookTable;
   readonly readStdin: () => Promise<string>;
   readonly readOfficeEnv: () => string;
   readonly readRoster: () => string;
@@ -97,8 +99,10 @@ export function portFrom(env: NodeJS.ProcessEnv): number {
  * the reporter must never print, throw or change what Claude Code does.
  */
 export async function runReporter(deps: ReporterDeps): Promise<void> {
+  const tool = deps.tool ?? CLAUDE_CODE;
   try {
-    if (deps.env.CLAUDE_CODE_REMOTE === "true") {
+    // Only Claude Code runs in Claude's cloud; any other tool reports to the office on this computer.
+    if (tool === CLAUDE_CODE && deps.env.CLAUDE_CODE_REMOTE === "true") {
       const payload = JSON.parse(await deps.readStdin()) as unknown;
       if (deps.outside === true && repoHooksLoaded(payload, deps)) return;
       await reportFromTheCloud(deps, payload);
@@ -109,15 +113,21 @@ export async function runReporter(deps: ReporterDeps): Promise<void> {
     const key = parseOfficeToken(officeEnv);
     if (key === undefined) return;
 
-    const event = toEvent(deps.hookName, JSON.parse(await deps.readStdin()) as unknown, {
-      defaultAgent: DEFAULT_AGENT,
-      rosterIds: new Set(parseRoster(deps.readRoster()).map((agent) => agent.id)),
-      now: deps.now(),
-      newId: deps.newId ?? randomUUID,
-      projectFor: deps.projectFor,
-      runsIn: runsInFrom(deps.env),
-      shareTopic: sharesTopic(officeEnv),
-    });
+    const event = toEvent(
+      deps.hookName,
+      JSON.parse(await deps.readStdin()) as unknown,
+      {
+        defaultAgent: tool.agent,
+        rosterIds: new Set(parseRoster(deps.readRoster()).map((agent) => agent.id)),
+        now: deps.now(),
+        newId: deps.newId ?? randomUUID,
+        projectFor: deps.projectFor,
+        // Where it runs is read from Claude Code's environment, so other tools leave it out rather than guess.
+        runsIn: tool === CLAUDE_CODE ? runsInFrom(deps.env) : undefined,
+        shareTopic: sharesTopic(officeEnv),
+      },
+      tool,
+    );
     if (event === null) return;
 
     await deps.send(event, { port: portFrom(deps.env), token: key });
@@ -132,7 +142,7 @@ async function reportFromTheCloud(deps: ReporterDeps, payload: unknown): Promise
   if (target === undefined || deps.sendToRelay === undefined) return;
   // Cloud work shows as the team at their own desks: a main session is Sam, as on your computers.
   const event = toEvent(deps.hookName, payload, {
-    defaultAgent: DEFAULT_AGENT,
+    defaultAgent: CLAUDE_CODE.agent,
     rosterIds: new Set(parseRoster(deps.readRoster()).map((agent) => agent.id)),
     now: deps.now(),
     newId: deps.newId ?? randomUUID,

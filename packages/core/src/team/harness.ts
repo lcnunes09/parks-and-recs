@@ -1,3 +1,5 @@
+import { outsideToolOf } from "./outside-tools.ts";
+
 /**
  * How an agent runs, as the owner declared it: where it runs, which definition file sets it up, which model and
  * tools that file names, and which steps need the owner's sign-off. Pure functions over text, so the server
@@ -5,6 +7,8 @@
  */
 export interface Harness {
   readonly runsOn: "computer" | "schedule";
+  /** The tool it works through when that is not Claude Code, such as "OpenAI Codex" (see outside-tools.ts). */
+  readonly outsideTool?: string;
   /** The definition's file name only, such as "builder.md". Never a path. */
   readonly definition?: string;
   /** The definition's `model:`; absent means Claude Code's default. */
@@ -66,8 +70,10 @@ export function frontMatter(text: string): { tools?: readonly string[]; model?: 
 export function harnessFor(entry: HarnessEntry, definitionText: string | undefined): Harness {
   const file = entry.definition === undefined ? undefined : definitionFile(entry.definition);
   const facts = file !== undefined && definitionText !== undefined ? frontMatter(definitionText) : {};
+  const outsideTool = outsideToolOf(entry.kind);
   return {
     runsOn: entry.kind === SCHEDULED_KIND ? "schedule" : "computer",
+    ...(outsideTool === undefined ? {} : { outsideTool }),
     ...(file === undefined ? {} : { definition: file }),
     ...(facts.model === undefined ? {} : { model: facts.model }),
     tools: facts.tools ?? "all",

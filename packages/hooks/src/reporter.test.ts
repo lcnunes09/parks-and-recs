@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { parseRoster } from "@parks-and-recs/core";
 import { describe, expect, it, vi } from "vitest";
 import payloads from "./__fixtures__/hook-payloads.json" with { type: "json" };
+import codexPayloads from "./__fixtures__/codex-payloads.json" with { type: "json" };
+import { CODEX, CODEX_AGENT } from "./codex-mapping.ts";
 import { DEFAULT_AGENT } from "./default-agent.ts";
 import { runReporter, type ReporterDeps } from "./reporter.ts";
 import { projectSettings } from "./settings.ts";
@@ -21,6 +23,60 @@ function deps(overrides: Partial<ReporterDeps> = {}): ReporterDeps & { send: Ret
     ...overrides,
   } as ReporterDeps & { send: ReturnType<typeof vi.fn> };
 }
+
+describe("runReporter for Codex (add-codex-agent)", () => {
+  const codex = (overrides: Partial<ReporterDeps> = {}) =>
+    deps({
+      tool: CODEX,
+      readStdin: () => Promise.resolve(JSON.stringify(codexPayloads.PreToolUse)),
+      ...overrides,
+    });
+
+  it("A Codex session shows on its teammate: sends a Codex note for the Codex teammate to the same office", async () => {
+    const d = codex();
+    await runReporter(d);
+    expect(d.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "tool_started",
+        tool: "Bash",
+        agentId: CODEX_AGENT,
+        source: "codex_hook",
+      }),
+      { port: 4317, token: "t".repeat(43) },
+    );
+  });
+
+  it("A Codex helper named like a roster character still shows on the Codex teammate", async () => {
+    const d = codex({
+      hookName: "SubagentStart",
+      readStdin: () => Promise.resolve(JSON.stringify(codexPayloads.SubagentStart)),
+    });
+    await runReporter(d);
+    expect(d.send.mock.calls[0]?.[0]).toMatchObject({ agentId: CODEX_AGENT });
+    expect(d.send.mock.calls[0]?.[0]).not.toHaveProperty("helper");
+  });
+
+  it("A Codex prompt is never sent, even with OFFICE_SHARE_TOPIC=1", async () => {
+    const d = codex({
+      hookName: "UserPromptSubmit",
+      readStdin: () => Promise.resolve(JSON.stringify(codexPayloads.UserPromptSubmit)),
+      readOfficeEnv: () => `OFFICE_TOKEN=${"t".repeat(43)}\nOFFICE_SHARE_TOPIC=1\n`,
+    });
+    await runReporter(d);
+    expect(JSON.stringify(d.send.mock.calls[0]?.[0])).not.toContain("CANARY");
+  });
+
+  it("The office is closed while Codex works: the reporter stays quiet and never throws", async () => {
+    const d = codex({ send: vi.fn(() => Promise.reject(new Error("ECONNREFUSED"))) });
+    await expect(runReporter(d)).resolves.toBeUndefined();
+  });
+
+  it("does nothing without an office key", async () => {
+    const d = codex({ readOfficeEnv: () => "" });
+    await runReporter(d);
+    expect(d.send).not.toHaveBeenCalled();
+  });
+});
 
 describe("runReporter", () => {
   it("sends one note for a hook, to port 4317 with the office key", async () => {

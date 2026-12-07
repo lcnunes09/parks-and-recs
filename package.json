@@ -33,7 +33,9 @@
     "office:install-service": "node apps/server/src/service/service-cli.ts install",
     "office:uninstall-service": "node apps/server/src/service/service-cli.ts uninstall",
     "office:connect-claude": "node packages/hooks/src/connect-cli.ts connect",
-    "office:disconnect-claude": "node packages/hooks/src/connect-cli.ts disconnect"
+    "office:disconnect-claude": "node packages/hooks/src/connect-cli.ts disconnect",
+    "office:connect-codex": "node packages/hooks/src/codex-connect-cli.ts connect",
+    "office:disconnect-codex": "node packages/hooks/src/codex-connect-cli.ts disconnect"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
