@@ -23,13 +23,13 @@
 
 ## 4. Plan meter
 
-- [ ] 4.1 Test then add the status line command (verify: "Nothing else leaves", "The office is closed")
-- [ ] 4.2 Test then add `POST /plan`, the `plan_reading` table and the meters (verify: "A fresh reading", "No reading yet", "Only one limit reported", "The limit has reset")
-- [ ] 4.3 Test then add the setup step, disconnect and the Control tower line (verify: "Saying yes", "You already have one")
+- [x] 4.1 Test then add the status line command (verify: "Nothing else leaves", "The office is closed")
+- [x] 4.2 Test then add `POST /plan`, the `plan_reading` table and the meters (verify: "A fresh reading", "No reading yet", "Only one limit reported", "The limit has reset")
+- [x] 4.3 Test then add the setup step, disconnect and the Control tower line (verify: "Saying yes", "You already have one")
 
 ## 5. Docs and owner check
 
-- [ ] 5.1 Docs: what the numbers mean and where they come from, and how to add the office's line to your own status line
+- [x] 5.1 Docs: what the numbers mean and where they come from, and how to add the office's line to your own status line
 - [ ] 5.2 Owner check: after a release, work a few turns and see your tokens on the name tag, card and Tokens tab, and the plan meter after a terminal session
 
 ## Workflow follow-up
