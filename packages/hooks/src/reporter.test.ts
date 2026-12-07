@@ -71,6 +71,12 @@ describe("runReporter for Codex (add-codex-agent)", () => {
     await expect(runReporter(d)).resolves.toBeUndefined();
   });
 
+  it("Work in the Windows app shows on the Codex teammate: the note says it runs in the desktop app", async () => {
+    const d = codex({ runsIn: "desktop" });
+    await runReporter(d);
+    expect(d.send.mock.calls[0]?.[0]).toMatchObject({ agentId: CODEX_AGENT, runsIn: "desktop" });
+  });
+
   it("does nothing without an office key", async () => {
     const d = codex({ readOfficeEnv: () => "" });
     await runReporter(d);
