@@ -4,8 +4,10 @@ import {
   EVENT_TYPES,
   PERMISSION_MODES,
   RUNS_IN,
+  WORK_KINDS,
   type PermissionMode,
   type RunsIn,
+  type WorkKind,
 } from "./event-types.ts";
 import { looksLikeSecret } from "./secret-detector.ts";
 
@@ -111,6 +113,8 @@ export const agentEventSchema = z.object(
     helper: id.optional().catch(undefined),
     model: z.string().regex(MODEL_PATTERN).optional().catch(undefined),
     runsIn: z.enum(RUNS_IN).optional().catch(undefined),
+    // The kind of work the branch name says, one word from a fixed list; anything else is dropped.
+    kind: z.enum(WORK_KINDS).optional().catch(undefined),
     sessionName: label.optional().catch(undefined),
     topic: plainLine(MAX_TOPIC_LENGTH).optional().catch(undefined),
     // Which of your computers a shared note came from, and that office's random install id (one-office).
@@ -133,6 +137,7 @@ export const SOFT_FACTS = [
   "helper",
   "model",
   "runsIn",
+  "kind",
   "sessionName",
   "topic",
   "device",
@@ -152,6 +157,8 @@ export type AgentEvent = Omit<ParsedEvent, (typeof SOFT_FACTS)[number]> & {
   /** The model the session started on, such as "claude-opus-5". */
   readonly model?: string;
   readonly runsIn?: RunsIn;
+  /** The kind of work the session's branch names, such as "fix". */
+  readonly kind?: WorkKind;
   /** The name you gave the session, if any. */
   readonly sessionName?: string;
   /** The first words of your prompt; only when you switched the topic setting on. */

@@ -62,21 +62,24 @@ describe("cloud work at the team's desks", () => {
     expect(sam(events, T0 + CLOUD_QUIET_MS)?.state).toBe("idle");
   });
 
-  it("Two cloud threads: the most urgent decides, and both are listed as places", () => {
+  it("Two cloud threads: each gets its own teammate (one-teammate-per-thread)", () => {
     const events = [
       note("generalist", "prompt_received", T0, { sessionId: "a", cloudEnv: "Default" }),
       note("generalist", "approval_requested", T0 + 1, { sessionId: "b", tool: "Bash", cloudEnv: "Default" }),
     ];
-    const shownSam = sam(events, T0 + 1);
+    const everyone = shown(events, T0 + 1);
 
-    expect(shownSam?.state).toBe("blocked");
-    expect(shownSam?.places).toEqual([
-      { cloud: true, cloudEnv: "Default", state: "blocked" },
-      { cloud: true, cloudEnv: "Default", state: "thinking" },
-    ]);
+    expect(everyone.find((a) => a.agentId === "generalist")).toMatchObject({
+      state: "thinking",
+      runsIn: "cloud",
+    });
+    expect(everyone.find((a) => a.agentId === "reviewer")).toMatchObject({
+      state: "blocked",
+      runsIn: "cloud",
+    });
   });
 
-  it("Cloud and laptop: both places are listed, each with where it runs", () => {
+  it("Cloud and laptop: each thread shows on its own teammate, with where it runs", () => {
     const events = [
       note("generalist", "prompt_received", T0, { sessionId: "a" }),
       note("generalist", "tool_started", T0 + 1, {
@@ -86,11 +89,13 @@ describe("cloud work at the team's desks", () => {
         device: "Home-PC",
       }),
     ];
+    const everyone = shown(events, T0 + 1);
 
-    expect(sam(events, T0 + 1)?.places).toEqual([
-      { device: "Home-PC", state: "calling_tool" },
-      { cloud: true, state: "thinking" },
-    ]);
+    expect(everyone.find((a) => a.agentId === "generalist")).toMatchObject({ runsIn: "cloud" });
+    expect(everyone.find((a) => a.agentId === "reviewer")).toMatchObject({
+      state: "calling_tool",
+      device: "Home-PC",
+    });
   });
 });
 

@@ -60,3 +60,23 @@ export const HANDOFF_TYPES: ReadonlySet<EventType> = new Set(["subagent_started"
 export const RUNS_IN = ["terminal", "desktop", "editor", "cloud", "remote-control"] as const;
 
 export type RunsIn = (typeof RUNS_IN)[number];
+
+/**
+ * The kind of work a branch name says (one-teammate-per-thread). The only thing about a branch that ever leaves a
+ * session, and only when its name starts with one of these words.
+ */
+export const WORK_KINDS = [
+  "spec",
+  "docs",
+  "feat",
+  "fix",
+  "refactor",
+  "perf",
+  "test",
+  "build",
+  "ci",
+  "chore",
+  "release",
+] as const;
+
+export type WorkKind = (typeof WORK_KINDS)[number];

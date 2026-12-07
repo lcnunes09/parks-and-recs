@@ -9,3 +9,13 @@ export {
   type AgentPlace,
 } from "./derive-agent-states.ts";
 export { CLOUD_CREW_PREFIX, CLOUD_QUIET_MS, isCloudCrew, mainAgentOf } from "./cloud-crew.ts";
+export {
+  EXTRA_NAMES,
+  EXTRA_PREFIX,
+  KIND_TO_TEAMMATE,
+  seatThreads,
+  type ExtraTeammate,
+  type Seat,
+  type SeatingInput,
+} from "./thread-seating.ts";
+export { claudePool } from "./derive-agent-states.ts";

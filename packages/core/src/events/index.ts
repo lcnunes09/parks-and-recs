@@ -4,11 +4,13 @@ export {
   HANDOFF_TYPES,
   USAGE_TYPES,
   RUNS_IN,
+  WORK_KINDS,
   PERMISSION_MODES,
   type EventSource,
   type EventType,
   type PermissionMode,
   type RunsIn,
+  type WorkKind,
 } from "./event-types.ts";
 export {
   agentEventSchema,
