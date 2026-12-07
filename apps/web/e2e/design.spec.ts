@@ -14,6 +14,7 @@ const SHOTS = "design-shots";
 test.describe.configure({ timeout: 120_000 });
 
 test.beforeAll(async () => {
+  test.setTimeout(90_000);
   await office.start();
   // A small, fixed scene: one agent working, one waiting for you.
   await office.post("tool_started", "builder", { tool: "Edit", project: "website" });
@@ -37,6 +38,10 @@ test.beforeAll(async () => {
     cloudEnv: "Default",
   });
   await office.post("prompt_received", "spec-writer", { runsIn: "cloud" });
+  // The office's morning was already running, so the agents just called to work walk back to their desks from
+  // wherever they were (the same places every run, from the fixed seed). Give them time, so every shot shows the
+  // scene the prototype does: the workers at their desks.
+  await new Promise((resolve) => setTimeout(resolve, 45_000));
 });
 
 test.afterAll(async () => {
@@ -44,7 +49,7 @@ test.afterAll(async () => {
 });
 
 async function open(page: Page) {
-  await page.goto(`${office.address}?life-seed=1&life-time=10:00#key=${office.key}`);
+  await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toHaveText(/1 needs you/);
   // Give the 3D room time to draw where the browser can; otherwise the note is shown.
   await expect(page.locator(".room canvas, .note").first()).toBeVisible({ timeout: 20_000 });

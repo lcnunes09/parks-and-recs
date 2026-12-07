@@ -16,7 +16,7 @@ import { TeamList } from "./panels/TeamList.tsx";
 import { TokensTab } from "./panels/TokensTab.tsx";
 import { YouCard } from "./panels/YouCard.tsx";
 import type { AnswerWithAlways, ModelAction } from "./panels/ModelRule.tsx";
-import { ceoWords, nameOf, nameOrId, wingsFor, type FullLook } from "./office-model/index.ts";
+import { ceoWords, nameOf, nameOrId, type FullLook } from "./office-model/index.ts";
 import { createLifeStore, type LifeStore } from "./store/life-store.ts";
 import { rowsOf, type AgentRow, type OfficeStore } from "./store/office-store.ts";
 
@@ -100,7 +100,7 @@ export function App({
   const cloudCrew = useStore(store, (s) => s.cloudCrew);
   const modelRules = useStore(store, (s) => s.modelRules);
   // Without office life (as in most tests) a still, empty life store stands in, so the hooks below always run.
-  const still = useMemo(() => createLifeStore({ random: () => 0.5 }), []);
+  const still = useMemo(() => createLifeStore(), []);
   const lifeStore = life ?? still;
   const ceo = useStore(lifeStore, (s) => s.ceo);
   const cardLife = useStore(lifeStore, (s) =>
@@ -127,7 +127,6 @@ export function App({
       rows.find((r) => r.agentId === agentId),
       agentId,
     );
-  const wings = wingsFor(rows.map((r) => r.member.seat));
   const floating = has3D && Room !== undefined;
   return (
     <div className={floating ? "office floating" : "office"} data-view={view}>
@@ -246,7 +245,7 @@ export function App({
           onClose={closeYou}
           where={ceoWords(ceo)}
           onWalk={(place) => {
-            lifeStore.getState().walkToPlace(place, wings);
+            lifeStore.getState().walkToPlace(place);
           }}
         />
       )}

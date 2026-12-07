@@ -2,8 +2,9 @@ import { expect, test } from "@playwright/test";
 import { TestOffice } from "./office.ts";
 
 /**
- * Office life in a real browser, at a fixed life seed so the same day plays out on every run. The agent's
- * card says where the agent is, and your card says where you are, so the test reads words, not 3D pixels.
+ * Office life in a real browser. The office runs life (from a fixed seed, starting at 10:00, see office.ts), so the
+ * page only shows it. The agent's card says where the agent is, and your card says where you are, so the test
+ * reads words, not 3D pixels.
  */
 const office = new TestOffice();
 
@@ -18,16 +19,16 @@ test.afterAll(async () => {
   await office.remove();
 });
 
-test("you walk on a click but not on a drag; an agent called back to work ends at its desk; nothing is sent", async ({
+test("you walk on a click but not on a drag; an agent called back to work ends at its desk; the page asks for nothing", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`${office.address}?life-seed=7&life-time=10:00#key=${office.key}`);
+  await page.goto(`${office.address}#key=${office.key}`);
   const canvas = page.locator(".room canvas");
   await expect(canvas).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(3_000);
 
-  // From here on, office life must not make the page send anything.
+  // From here on, office life must not make the page fetch anything: it only listens, and sends your walks.
   const sent: string[] = [];
   page.on("request", (request) => sent.push(request.url()));
 
@@ -42,18 +43,17 @@ test("you walk on a click but not on a drag; an agent called back to work ends a
   await page.waitForTimeout(1_500);
   await expect(you).toContainText("At your desk");
 
-  // Click to walk.
+  // Click to walk: the office moves you in its next second.
   await page.mouse.click(900, 450);
   await expect(you).toContainText(/Walking|Out and about/, { timeout: 5_000 });
   await page.keyboard.press("Escape");
 
-  // A free agent gets up after a while…
+  // A free agent is up and about, or gets up after its rest (the office's day was already running)…
   await page
     .getByRole("navigation", { name: "Team" })
     .getByRole("button", { name: /Builder/ })
     .click();
   const card = page.getByRole("dialog", { name: "Leo" });
-  await expect(card).toContainText("At the desk");
   await expect(card.getByRole("meter")).toHaveCount(5);
   await expect(card).not.toContainText("At the desk", { timeout: 150_000 });
 
@@ -69,8 +69,7 @@ test("No fun budget: free agents go to a spot and the chat logs it; nobody says 
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  // 22:34: late at night, when the old written lines talked about lunch.
-  await page.goto(`${office.address}?life-seed=7&life-time=22:34#key=${office.key}`);
+  await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.locator(".room canvas")).toBeVisible({ timeout: 20_000 });
 
   // Free agents get up after their rest and walk to a spot: a quiet log line says so.

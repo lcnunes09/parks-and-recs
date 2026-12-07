@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { CEO_LOOK } from "../office-model/index.ts";
+import type { ChatLine } from "@parks-and-recs/core";
 import { createOfficeStore, rowsOf } from "./office-store.ts";
 
 const team = [
@@ -42,7 +43,7 @@ describe("office store", () => {
   });
 
   it("knows whether the Cloud crew is set up, off until the office says", () => {
-    const store = createOfficeStore({ now: () => 1_000 });
+    const store = createOfficeStore();
     expect(store.getState().cloudCrew).toEqual({ on: false });
 
     store.getState().apply({ type: "snapshot", team, agents: [], cloudCrew: { on: true } });
@@ -52,7 +53,7 @@ describe("office store", () => {
   });
 
   it("Fixed: follows the office's news that the relay refuses the read key, and that it lets it in again", () => {
-    const store = createOfficeStore({ now: () => 1_000 });
+    const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [], cloudCrew: { on: true, refused: true } });
     expect(store.getState().cloudCrew).toEqual({ on: true, refused: true });
 
@@ -60,23 +61,14 @@ describe("office store", () => {
     expect(store.getState().cloudCrew).toEqual({ on: true });
   });
 
-  it("keeps the budget, off until the office says, and puts the office's own lines in the chat as fun tokens", () => {
-    const store = createOfficeStore({ now: () => 1_000 });
+  it("keeps the budget, off until the office says", () => {
+    const store = createOfficeStore();
     expect(store.getState().budget).toEqual({ on: false });
 
     store.getState().apply({ type: "snapshot", team, agents: [], budget: { on: true, star: "builder" } });
     expect(store.getState().budget).toEqual({ on: true, star: "builder" });
     store.getState().apply({ type: "budget", budget: { on: true } });
     expect(store.getState().budget).toEqual({ on: true });
-
-    store.getState().apply({ type: "say", line: { from: "builder", text: "A good day.", kind: "growth" } });
-    expect(store.getState().chat.at(-1)).toEqual({
-      at: 1_000,
-      from: "builder",
-      text: "A good day.",
-      kind: "social",
-      fun: true,
-    });
   });
 
   it("marks the star, each wallet and the latest thought on the rows while the fun budget is on", () => {
@@ -249,61 +241,41 @@ describe("office store", () => {
   });
 });
 
-describe("office chat in the store", () => {
-  const named = [
-    { agentId: "builder", name: "Leo", title: "Builder", kind: "claude-code-subagent", desk: [], seat: 4 },
-    { agentId: "qa", name: "Priya", title: "QA tester", kind: "claude-code-subagent", desk: [], seat: 5 },
-  ];
+describe("office chat in the store (the office keeps it)", () => {
+  const line = (at: number, text: string): ChatLine => ({ at, from: "qa", text, kind: "social" });
 
-  it("does not fill the log with old news from the first picture", () => {
-    const store = createOfficeStore({ now: () => 5 });
-    store
-      .getState()
-      .apply({ type: "snapshot", team: named, agents: [{ agentId: "qa", state: "blocked", tool: "Bash" }] });
+  it("A reload keeps the chat: shows today's lines the office sends with the picture", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [], chat: [line(1, "Hi"), line(2, "Coffee?")] });
 
-    expect(store.getState().chat).toEqual([]);
+    expect(store.getState().chat.map((said) => said.text)).toEqual(["Hi", "Coffee?"]);
   });
 
-  it("adds a work line, by name, when a change is worth saying (A hand-off)", () => {
-    const store = createOfficeStore({ now: () => 5 });
-    store.getState().apply({ type: "snapshot", team: named, agents: [] });
+  it("adds each new line the office says, and makes none of its own from a change", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [] });
     store
       .getState()
       .apply({ type: "agent", agent: { agentId: "qa", state: "thinking", helperOf: "builder" } });
-    store
-      .getState()
-      .apply({ type: "agent", agent: { agentId: "qa", state: "calling_tool", helperOf: "builder" } });
+    expect(store.getState().chat).toEqual([]);
 
-    expect(store.getState().chat).toEqual([
-      { at: 5, from: "builder", to: "qa", text: "Over to you, Priya", kind: "work" },
-    ]);
+    const handOff: ChatLine = { at: 5, from: "builder", to: "qa", text: "Over to you, Priya", kind: "work" };
+    store.getState().apply({ type: "chat", line: handOff });
+    expect(store.getState().chat).toEqual([handOff]);
   });
 
-  it("No echo: the same agent starting the same thing again within 10 minutes says nothing new", () => {
-    let clock = 0;
-    const store = createOfficeStore({ now: () => clock });
-    store.getState().apply({ type: "snapshot", team: named, agents: [] });
-    const start = () => {
-      store
-        .getState()
-        .apply({ type: "agent", agent: { agentId: "builder", state: "thinking", runsIn: "cloud" } });
-      store.getState().apply({ type: "agent", agent: { agentId: "builder", state: "idle" } });
-    };
+  it("Back online: the office's picture replaces what this window had, so no line shows twice", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [], chat: [line(1, "Hi")] });
+    store.getState().apply({ type: "chat", line: line(2, "Coffee?") });
+    store.getState().apply({ type: "snapshot", team, agents: [], chat: [line(1, "Hi"), line(2, "Coffee?")] });
 
-    start();
-    clock = 5 * 60_000;
-    start();
-    expect(store.getState().chat.map((line) => [line.at, line.text])).toEqual([[0, "Thinking"]]);
-
-    clock = 11 * 60_000;
-    start();
     expect(store.getState().chat).toHaveLength(2);
   });
 
   it("keeps the newest 100 lines (A long day)", () => {
     const store = createOfficeStore();
-    for (let i = 0; i < 105; i++)
-      store.getState().say({ at: i, from: "qa", text: `line ${i}`, kind: "social" });
+    for (let i = 0; i < 105; i++) store.getState().apply({ type: "chat", line: line(i, `line ${i}`) });
 
     const chat = store.getState().chat;
     expect(chat).toHaveLength(100);

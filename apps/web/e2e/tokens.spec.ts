@@ -66,7 +66,7 @@ test("Reading today: the Tokens tab shows the day's budgets, and the star's card
       socket.send(JSON.stringify({ type: "snapshot", version: "dev", agents: [], team, budget }));
     });
   });
-  await page.goto(`${office.address}?life-seed=1&life-time=10:00#key=${office.key}`);
+  await page.goto(`${office.address}#key=${office.key}`);
   await expect(
     page.getByRole("navigation", { name: "Team" }).getByRole("img", { name: "Agent of the Week" }),
   ).toBeVisible();

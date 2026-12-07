@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  BANTER_WAIT_MS,
   KEY_REFUSED,
   OfficeConnection,
   parseMessage,
@@ -190,12 +189,7 @@ describe("OfficeConnection", () => {
   });
 });
 
-describe("asking the office for café lines", () => {
-  const ASK = {
-    spot: "café",
-    speakers: ["builder", "reviewer"],
-    moods: ["happy", "tired"],
-  } as const;
+describe("your walks", () => {
   function liveHarness() {
     const h = harness();
     h.connection.start();
@@ -203,68 +197,25 @@ describe("asking the office for café lines", () => {
     h.last().handlers.onMessage(SNAPSHOT);
     return h;
   }
-  const sentAsk = (h: ReturnType<typeof harness>) =>
-    JSON.parse(h.last().sent.at(-1) ?? "{}") as { id: string };
 
-  it("A good answer: sends the conversation's facts and resolves with the office's lines, not passing them to the store", async () => {
+  it("You walk: sends where you clicked, or the place you picked, to the office", () => {
     const h = liveHarness();
-    const answer = h.connection.banter(ASK);
-    const { id } = sentAsk(h);
-    const before = h.events.length;
-    h.last().handlers.onMessage(
-      JSON.stringify({
-        type: "banter",
-        id,
-        lines: [{ speaker: "reviewer", text: "Best coffee in the park." }],
-      }),
-    );
 
-    expect(sentAsk(h)).toEqual({ type: "banter", id, ...ASK });
-    expect(await answer).toEqual([{ speaker: "reviewer", text: "Best coffee in the park." }]);
-    expect(h.events.length).toBe(before);
-    expect(h.timers.at(-1)?.cancelled).toBe(true);
+    expect(h.connection.walk({ to: { x: 3.5, z: -2 } })).toBe(true);
+    expect(h.connection.walk({ place: "cafe" })).toBe(true);
+    expect(h.last().sent.slice(-2)).toEqual([
+      JSON.stringify({ type: "walk", to: { x: 3.5, z: -2 } }),
+      JSON.stringify({ type: "walk", place: "cafe" }),
+    ]);
   });
 
-  it("The office says no: resolves with nothing, so the written lines carry on", async () => {
-    const h = liveHarness();
-    const answer = h.connection.banter(ASK);
-    h.last().handlers.onMessage(JSON.stringify({ type: "banter", id: sentAsk(h).id, none: true }));
-    expect(await answer).toBeUndefined();
-  });
-
-  it("No answer in time: gives up after twelve seconds", async () => {
-    const h = liveHarness();
-    const answer = h.connection.banter(ASK);
-    const timer = h.timers.at(-1);
-    expect(timer?.ms).toBe(BANTER_WAIT_MS);
-    timer?.run();
-    expect(await answer).toBeUndefined();
-  });
-
-  it("The office goes away: every waiting request gives up", async () => {
-    const h = liveHarness();
-    const answers = [h.connection.banter(ASK), h.connection.banter(ASK)];
-    h.last().handlers.onClose(1006);
-    expect(await Promise.all(answers)).toEqual([undefined, undefined]);
-  });
-
-  it("Not live: sends nothing and resolves with nothing at once", async () => {
+  it("Not live: sends nothing, so you stay where the office last showed you", () => {
     const h = harness();
     h.connection.start();
     h.last().handlers.onOpen();
-    expect(await h.connection.banter(ASK)).toBeUndefined();
-    expect(h.last().sent).toEqual([KEY]);
-  });
 
-  it("gives each request its own id and ignores an answer nobody is waiting for", async () => {
-    const h = liveHarness();
-    const first = h.connection.banter(ASK);
-    const firstId = sentAsk(h).id;
-    void h.connection.banter(ASK);
-    expect(sentAsk(h).id).not.toBe(firstId);
-    h.last().handlers.onMessage(JSON.stringify({ type: "banter", id: "nobody", lines: [] }));
-    h.last().handlers.onMessage(JSON.stringify({ type: "banter", id: firstId }));
-    expect(await first).toBeUndefined();
+    expect(h.connection.walk({ place: "cafe" })).toBe(false);
+    expect(h.last().sent).toEqual([KEY]);
   });
 });
 
@@ -378,7 +329,7 @@ describe("parseMessage", () => {
     expect(extra && "cloudCrew" in extra ? extra.cloudCrew : undefined).toEqual({ on: false });
   });
 
-  it("keeps the budget from the picture and each change, and the office's own lines", () => {
+  it("keeps the budget from the picture and each change", () => {
     const budget = { on: true, star: "builder" };
     expect(parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), budget }))).toMatchObject({ budget });
     expect(parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), budget: { on: "?" } }))).not.toHaveProperty(
@@ -386,32 +337,41 @@ describe("parseMessage", () => {
     );
     expect(parseMessage(JSON.stringify({ type: "budget", budget }))).toEqual({ type: "budget", budget });
     expect(parseMessage(JSON.stringify({ type: "budget", budget: 3 }))).toBeUndefined();
-    expect(
-      parseMessage(JSON.stringify({ type: "say", from: "builder", text: "A good day.", kind: "growth" })),
-    ).toEqual({
-      type: "say",
-      line: { from: "builder", text: "A good day.", kind: "growth" },
-    });
-    expect(
-      parseMessage(JSON.stringify({ type: "say", from: "builder", text: "Hi", kind: "work" })),
-    ).toBeUndefined();
   });
 
-  it("keeps only lines with a speaker and text from a banter answer", () => {
+  it("keeps the office's life from the picture and from each second, and drops a broken frame", () => {
+    const life = {
+      tick: 5,
+      wings: 0,
+      agents: [{ id: "builder", at: { x: 1, z: 2 }, plan: { kind: "desk" }, needs: {} }],
+      pets: [],
+      ceo: { at: { x: 9, z: 7 }, plan: { kind: "desk" } },
+      speaking: [],
+    };
+    expect(parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), life }))).toMatchObject({ life });
+    expect(parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), life: { tick: 5 } }))).not.toHaveProperty(
+      "life",
+    );
+    expect(parseMessage(JSON.stringify({ type: "life", life }))).toEqual({ type: "life", life });
+    expect(parseMessage(JSON.stringify({ type: "life", life: { ...life, ceo: {} } }))).toBeUndefined();
+  });
+
+  it("A reload keeps the chat: keeps the office's lines from the picture and each new one, dropping broken ones", () => {
+    const line = { at: 1_000, from: "builder", text: "Thinking", kind: "work" };
     expect(
-      parseMessage(
-        JSON.stringify({
-          type: "banter",
-          id: "b1",
-          lines: [{ speaker: "builder", text: "Hi", extra: 1 }, { speaker: 3 }, "nope"],
-        }),
-      ),
-    ).toEqual({ type: "banter", id: "b1", lines: [{ speaker: "builder", text: "Hi" }] });
-    expect(parseMessage(JSON.stringify({ type: "banter", id: "b1", lines: [{}] }))).toEqual({
-      type: "banter",
-      id: "b1",
+      parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), chat: [line, { text: 3 }] })),
+    ).toMatchObject({
+      chat: [line],
     });
-    expect(parseMessage(JSON.stringify({ type: "banter", id: 1 }))).toBeUndefined();
+    expect(parseMessage(JSON.stringify({ type: "chat", line }))).toEqual({ type: "chat", line });
+    expect(parseMessage(JSON.stringify({ type: "chat", line: { ...line, kind: "growth" } }))).toBeUndefined();
+  });
+
+  it("no longer takes model-written lines or office lines meant for the page to show itself", () => {
+    expect(parseMessage(JSON.stringify({ type: "banter", id: "b1", lines: [] }))).toBeUndefined();
+    expect(
+      parseMessage(JSON.stringify({ type: "say", from: "builder", text: "A good day.", kind: "growth" })),
+    ).toBeUndefined();
   });
 
   it("ignores unknown types, non-objects and broken changes", () => {

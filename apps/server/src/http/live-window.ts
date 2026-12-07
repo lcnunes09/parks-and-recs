@@ -171,7 +171,6 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
     });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
-      if (message.kind === "office_said") send({ type: "say", ...message.line });
       if (message.kind === "budget_changed") send({ type: "budget", budget: deps.budget?.() ?? OFF });
       if (message.kind === "cloud_crew_changed") send({ type: "cloud_crew", cloudCrew: cloudCrewFlag(deps) });
       if (message.kind === "life_lived") send({ type: "life", life: message.life });

@@ -51,15 +51,15 @@ Screenshots are compared by eye, not pixel by pixel: the prototype uses sample d
 
 ## Differences on purpose
 
-| In the prototype                                         | In the office today                            | Why                                                                                                      |
-| -------------------------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Chat, Tokens tab, token columns, Hire an agent           | Not yet                                        | Each comes with its own approved change ("office life", chat, tokens, answering from the office, hiring) |
-| Status shown only as a coloured dot                      | Dot plus the status word                       | Colour must never be the only signal (accessibility)                                                     |
-| Title "Office"                                           | "Parks & Recs"                                 | The window's name                                                                                        |
-| Warm beige page background                               | Soft green                                     | Matches the lot; to review with the UX designer                                                          |
-| Avatars show the first letter                            | A face portrait drawn from the agent's 3D look | The owner asked for pictures (2026-12-04); the prototype will follow                                     |
-| No card for you                                          | Your row opens a "You" card with "Your look"   | Office life spec: choose your look (hair, skin, shirt, accessory); the prototype will follow             |
-| Agents always at their desks                             | Free agents walk to spots; pets; Walk to       | Office life spec (PR 48); the design check fixes `?life-seed=1` so screenshots repeat                    |
-| Sample data buttons (Pause, Simulate a restart)          | None                                           | The office shows real activity                                                                           |
-| Thin 1-pixel hand-off line                               | A thicker dashed line                          | The prototype's 3D library can only draw thin lines; the office's thicker line is easier to see          |
-| Name tags show a small text sign for where an agent runs | Drawn icons                                    | The prototype uses plain characters; the office draws proper icons                                       |
+| In the prototype                                         | In the office today                            | Why                                                                                                                 |
+| -------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Chat, Tokens tab, token columns, Hire an agent           | Not yet                                        | Each comes with its own approved change ("office life", chat, tokens, answering from the office, hiring)            |
+| Status shown only as a coloured dot                      | Dot plus the status word                       | Colour must never be the only signal (accessibility)                                                                |
+| Title "Office"                                           | "Parks & Recs"                                 | The window's name                                                                                                   |
+| Warm beige page background                               | Soft green                                     | Matches the lot; to review with the UX designer                                                                     |
+| Avatars show the first letter                            | A face portrait drawn from the agent's 3D look | The owner asked for pictures (2026-12-04); the prototype will follow                                                |
+| No card for you                                          | Your row opens a "You" card with "Your look"   | Office life spec: choose your look (hair, skin, shirt, accessory); the prototype will follow                        |
+| Agents always at their desks                             | Free agents walk to spots; pets; Walk to       | Office life spec (PR 48); the design check fixes the office's day (`OFFICE_LIFE_SEED`, 10:00) so screenshots repeat |
+| Sample data buttons (Pause, Simulate a restart)          | None                                           | The office shows real activity                                                                                      |
+| Thin 1-pixel hand-off line                               | A thicker dashed line                          | The prototype's 3D library can only draw thin lines; the office's thicker line is easier to see                     |
+| Name tags show a small text sign for where an agent runs | Drawn icons                                    | The prototype uses plain characters; the office draws proper icons                                                  |

@@ -21,7 +21,7 @@ test.afterAll(async () => {
 test.use({ viewport: { width: 1440, height: 900 } });
 
 test("Approve a command from Needs you: the waiting hook gets your Approve", async ({ page }) => {
-  await page.goto(`${office.address}?life-seed=1&life-time=10:00#key=${office.key}`);
+  await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toContainText("free");
 
   await office.post("approval_requested", "builder", { tool: "Bash" });

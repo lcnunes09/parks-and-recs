@@ -64,6 +64,10 @@ office already shows its version, and the docs say to update both.
 - One new page-to-office message: `{ type: "walk", to: { x, z } | { place } }`. `x`/`z` must be finite numbers
   inside the floor bounds, `place` one of the CEO places; anything else is ignored. The `banter` message and
   `parseBanter` are removed.
+- The page's own `?life-seed` and `?life-time` go with its simulation. The browser tests and design screenshots pin
+  the office's day instead, with `OFFICE_LIFE_TIME=10:00` and `OFFICE_LIFE_SEED` in the test office's environment
+  (never set in a real office), so the same scene shows on every run. The office's chat replaces the `say` message:
+  evening thoughts reach a page only as chat lines.
 
 ### 5. The chat belongs to the office
 

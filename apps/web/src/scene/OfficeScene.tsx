@@ -9,7 +9,6 @@ import {
   doingNow,
   drawnAgent,
   foodBubble,
-  speaking,
   handOffs,
   lightFor,
   inTheCloud,
@@ -21,7 +20,6 @@ import {
   placeOf,
   ROOM,
   runBadge,
-  seededRandom,
   STATUS,
   WING_WIDTH,
   wingsFor,
@@ -159,7 +157,7 @@ function Agent({
 }) {
   const place = placeOf(row);
   const lived: AgentLife | undefined = useStore(life, (s) => s.world.agents.get(row.agentId));
-  const said = useStore(life, (s) => speaking(s.chats).get(row.agentId));
+  const said = useStore(life, (s) => s.speaking.get(row.agentId));
   const drawn = drawnAgent(row.state, lived, place.facing);
   const select = () => {
     onSelect(row.agentId);
@@ -278,7 +276,7 @@ function PingPongBall({
  * Click to walk: an invisible sheet over the whole floor and lot. Only a real click counts; a press that moved
  * (turning or panning the camera) is ignored. Your own desk is a separate target that walks you back to it.
  */
-function WalkableFloor({ life, wings }: { readonly life: LifeStore; readonly wings: number }) {
+function WalkableFloor({ life }: { readonly life: LifeStore }) {
   return (
     <>
       <mesh
@@ -287,7 +285,7 @@ function WalkableFloor({ life, wings }: { readonly life: LifeStore; readonly win
         onClick={(event) => {
           if (!isClick(event.delta)) return;
           event.stopPropagation();
-          life.getState().walkTo({ x: event.point.x, z: event.point.z }, wings);
+          life.getState().walkTo({ x: event.point.x, z: event.point.z });
         }}
       >
         <planeGeometry args={[140, 90]} />
@@ -298,7 +296,7 @@ function WalkableFloor({ life, wings }: { readonly life: LifeStore; readonly win
         onClick={(event) => {
           if (!isClick(event.delta)) return;
           event.stopPropagation();
-          life.getState().walkToPlace("desk", wings);
+          life.getState().walkToPlace("desk");
         }}
       >
         <boxGeometry args={[2.4, 1.2, 1.2]} />
@@ -364,7 +362,7 @@ export interface OfficeSceneProps {
 /** The 3D office. Reads only what it is given and draws it; all decisions live in the office model. */
 export default function OfficeScene({ rows, reducedMotion, onSelect, ceoLook, life }: OfficeSceneProps) {
   const controls = useRef<Controls | null>(null);
-  const still = useMemo(() => createLifeStore({ random: seededRandom(1) }), []);
+  const still = useMemo(() => createLifeStore(), []);
   const lifeStore = life ?? still;
   const wings = wingsFor(rows.map((r) => r.member.seat));
   const titleOf = (agentId: string) =>
@@ -421,7 +419,7 @@ export default function OfficeScene({ rows, reducedMotion, onSelect, ceoLook, li
         <HandOffLines rows={rows} />
         <Ceo look={ceoLook} life={lifeStore} reducedMotion={reducedMotion} />
         <Pets life={lifeStore} reducedMotion={reducedMotion} />
-        <WalkableFloor life={lifeStore} wings={wings} />
+        <WalkableFloor life={lifeStore} />
         <PingPongBall life={lifeStore} reducedMotion={reducedMotion} />
         <CameraRig wings={wings} controlsRef={controls} />
       </Canvas>

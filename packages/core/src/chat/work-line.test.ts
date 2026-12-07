@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentView } from "../view/status.ts";
-import { ECHO_MS, echoes, workLine, type ChatLine } from "./work-line.ts";
+import { ECHO_MS, echoes, isChatLine, workLine, type ChatLine } from "./work-line.ts";
 
 const NAMES = new Map([
   ["builder", "Leo"],
@@ -136,5 +136,38 @@ describe("echoes", () => {
   it("never counts a social line as an echo", () => {
     const social: ChatLine = { ...line("generalist", "Reading files", 60_000), kind: "social" };
     expect(echoes(log, social)).toBe(false);
+  });
+});
+
+describe("isChatLine", () => {
+  const line: ChatLine = {
+    at: 1_000,
+    from: "builder",
+    to: "qa",
+    text: "Over to you, Priya",
+    kind: "work",
+    project: "parks",
+  };
+
+  it("accepts a line the office kept, with any of its small print", () => {
+    expect(isChatLine(line)).toBe(true);
+    expect(
+      isChatLine({ ...line, kind: "social", fun: true, conversation: "cafe-1", place: "the café" }),
+    ).toBe(true);
+  });
+
+  it.each([
+    ["no time", { at: "now" }],
+    ["no speaker", { from: 3 }],
+    ["no words", { text: undefined }],
+    ["a kind the chat does not show", { kind: "growth" }],
+    ["small print that is not text", { place: 4 }],
+  ])("refuses a line with %s", (_, broken) => {
+    expect(isChatLine({ ...line, ...broken })).toBe(false);
+  });
+
+  it("refuses anything that is not a line", () => {
+    expect(isChatLine(null)).toBe(false);
+    expect(isChatLine("Hi")).toBe(false);
   });
 });

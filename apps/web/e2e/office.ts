@@ -38,7 +38,15 @@ export class TestOffice {
   async start(): Promise<void> {
     this.process = spawn(process.execPath, ["apps/server/src/main.ts"], {
       cwd: REPO,
-      env: { ...process.env, OFFICE_HOME: this.home, OFFICE_PORT: String(this.port) },
+      env: {
+        ...process.env,
+        OFFICE_HOME: this.home,
+        OFFICE_PORT: String(this.port),
+        // The same day on every run: office life starts at 10:00 (never the lunch rush) from a fixed seed, so the
+        // design screenshots and life tests do not depend on when or where they run.
+        OFFICE_LIFE_TIME: "10:00",
+        OFFICE_LIFE_SEED: "e2e-1",
+      },
       stdio: "ignore",
     });
     for (let i = 0; i < 100; i += 1) {

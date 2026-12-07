@@ -27,3 +27,34 @@ export function lifeView(frame: LifeFrame): LifeView {
     speaking: [...speaking(frame.chats)].map(([speaker, text]) => ({ speaker, text })),
   };
 }
+
+type Shape = Record<string, unknown>;
+const isShape = (value: unknown): value is Shape =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+const isPoint = (value: unknown) => isShape(value) && isNumber(value.x) && isNumber(value.z);
+/** Everyone drawn in the room needs a place and a plan with a kind; the rest the room reads as it can. */
+const isPlaced = (value: unknown) =>
+  isShape(value) && isPoint(value.at) && isShape(value.plan) && typeof value.plan.kind === "string";
+const isAgent = (value: unknown) => isPlaced(value) && typeof (value as Shape).id === "string";
+const isBubble = (value: unknown) =>
+  isShape(value) && typeof value.speaker === "string" && typeof value.text === "string";
+const allOf = (value: unknown, check: (item: unknown) => boolean) =>
+  Array.isArray(value) && value.every(check);
+
+/**
+ * Whether a frame from the office has what the room draws: a tick, everyone placed with a plan, and words in
+ * every bubble. The office has already proved itself with the key, so this guards against a broken or older office
+ * rather than an attacker; anything it says is only drawn or shown as text.
+ */
+export function isLifeView(value: unknown): value is LifeView {
+  return (
+    isShape(value) &&
+    isNumber(value.tick) &&
+    isNumber(value.wings) &&
+    allOf(value.agents, isAgent) &&
+    allOf(value.pets, isPlaced) &&
+    isPlaced(value.ceo) &&
+    allOf(value.speaking, isBubble)
+  );
+}

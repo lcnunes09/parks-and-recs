@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { hostname as machineHostname } from "node:os";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { seatTeam, teamFrom, type Clock, type Roster } from "@parks-and-recs/core";
+import { lifeClock, seatTeam, teamFrom, type Clock, type Roster } from "@parks-and-recs/core";
 import { InProcessEventBus } from "./bus/in-process-event-bus.ts";
 import type { OfficeMessage } from "./bus/office-messages.ts";
 import { ensureInstallId, ensureToken, type OfficeConfig } from "./config.ts";
@@ -153,7 +153,8 @@ export async function startOffice({
     roster,
     team,
     bus,
-    now: () => clock.now().getTime(),
+    // The real clock, unless the browser tests hold the time of day (OFFICE_LIFE_TIME).
+    now: lifeClock(config.lifeTime, () => clock.now().getTime()),
     later: (run, ms) => {
       const timer = setTimeout(run, ms);
       timer.unref();
@@ -161,7 +162,7 @@ export async function startOffice({
         clearTimeout(timer);
       };
     },
-    officeSeed: lifeSeedFrom(officeEnv, hostname),
+    officeSeed: config.lifeSeed ?? lifeSeedFrom(officeEnv, hostname),
     // Only the office asks the fun desk, for its own meetings; no page can (continuous-office).
     ...(fun !== undefined ? { fun: fun.desk } : {}),
   });

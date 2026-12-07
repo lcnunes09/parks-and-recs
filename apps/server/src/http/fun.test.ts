@@ -31,7 +31,7 @@ describe("the fun budget over the live window", () => {
     expect(window.received).toHaveLength(1);
   });
 
-  it("sends the report with the picture, then each office line and each change", async () => {
+  it("sends the report with the picture, then each change; an evening thought reaches the page only through the chat", async () => {
     let used = 0;
     const office = await liveOffice({
       team: [],
@@ -62,10 +62,7 @@ describe("the fun budget over the live window", () => {
     });
 
     await eventually(() => {
-      expect(window.received.slice(1)).toMatchObject([
-        { type: "budget", budget: { today: { fun: 150 } } },
-        { type: "say", from: "builder", text: "A good day.", kind: "growth" },
-      ]);
+      expect(window.received.slice(1)).toMatchObject([{ type: "budget", budget: { today: { fun: 150 } } }]);
     });
     window.socket.close();
   });
