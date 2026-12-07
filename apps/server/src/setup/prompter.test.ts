@@ -45,6 +45,46 @@ describe("Prompter", () => {
     expect(await answer).toBe("abc");
   });
 
+  it("Ctrl+V that didn't paste: says nothing was pasted and asks again, instead of skipping", async () => {
+    const t = terminal();
+    const answer = t.prompter.ask("Read key: ", { hidden: true });
+    t.type("\u0016");
+    t.type("\r");
+    t.type("\u001b[200~secret-value\u001b[201~\r");
+
+    expect(await answer).toBe("secret-value");
+    expect(t.written.join("")).toContain("Nothing was pasted");
+    expect(t.written.join("")).toContain("Ctrl+Shift+V");
+    expect(t.written.join("")).not.toContain("secret-value");
+    expect(t.rawModes).toEqual([true, false]);
+  });
+
+  it("Enter again after the 'nothing was pasted' hint still skips", async () => {
+    const t = terminal();
+    const answer = t.prompter.ask("Read key: ", { hidden: true });
+    t.type("\u0016\r");
+    t.type("\r");
+    expect(await answer).toBe("");
+  });
+
+  it("a plain Enter skips without a hint", async () => {
+    const t = terminal();
+    const answer = t.prompter.ask("Read key: ", { hidden: true });
+    t.type("\r");
+    expect(await answer).toBe("");
+    expect(t.written.join("")).not.toContain("Nothing was pasted");
+  });
+
+  it("drops paste markers even when the terminal splits them across reads", async () => {
+    const t = terminal();
+    const answer = t.prompter.ask("Read key: ", { hidden: true });
+    t.type("\u001b[20");
+    t.type("0~secret-value\u001b[2");
+    t.type("01~");
+    t.type("\r");
+    expect(await answer).toBe("secret-value");
+  });
+
   it("cancels on Ctrl+C and still puts the terminal back", async () => {
     const t = terminal();
     const answer = t.prompter.ask("Key: ", { hidden: true });

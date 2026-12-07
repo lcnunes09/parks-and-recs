@@ -60,6 +60,16 @@ history or in any log. After setup, the settings file SHALL be readable only by 
 - **WHEN** office.env can be read by other users on the computer
 - **THEN** after setup only you can read it
 
+#### Scenario: Ctrl+V that didn't paste
+- **WHEN** you press Ctrl+V at a key prompt in a terminal where it doesn't paste, then press Enter
+- **THEN** it says nothing was pasted and how to paste in that terminal (Ctrl+Shift+V or a right-click), and asks
+  again instead of skipping the key
+- **AND** pressing Enter once more skips it
+
+#### Scenario: Paste split by the terminal
+- **WHEN** the terminal delivers a pasted key in several pieces
+- **THEN** only the key itself is saved, never the terminal's paste markers
+
 #### Scenario: A key that is too short
 - **WHEN** you paste only part of a key
 - **THEN** it says the key looks incomplete and asks again, without showing what you pasted
@@ -70,7 +80,8 @@ skip them. A skipped key SHALL NOT be asked for again on that computer unless yo
 
 #### Scenario: Skip the fun-budget key
 - **WHEN** you press Enter at the fun-budget key prompt
-- **THEN** the report says "Fun-budget key: skipped", and the next run doesn't ask for it
+- **THEN** it says right away that the fun-budget key is not saved, the closing report lists it under "Skipped,
+  still missing" with the command that adds it later, and the next run doesn't ask for it
 
 #### Scenario: Ask again for skipped keys
 - **WHEN** you run the setup command asking it to ask again for skipped keys

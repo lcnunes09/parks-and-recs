@@ -146,8 +146,8 @@ async function ask(
     return { result: { name, status: "already" } };
   }
   if (isSkipped(env, question.setting) && !askSkipped) {
-    const note = "skipped earlier (run with --ask-skipped to add it)";
-    system.show(`${name}: ${note}`);
+    const note = "skipped earlier";
+    system.show(`${name}: skipped earlier, not saved`);
     return { result: { name, status: "skipped", note } };
   }
 
@@ -157,7 +157,10 @@ async function ask(
     const typed = (
       question.hidden ? await system.askHidden(question.prompt) : await system.ask(question.prompt)
     ).trim();
-    if (typed === "") return { result: { name, status: "skipped" }, skippedNow: true };
+    if (typed === "") {
+      system.show(`${name}: not saved (skipped). To add it later: bash scripts/setup.sh --ask-skipped`);
+      return { result: { name, status: "skipped" }, skippedNow: true };
+    }
     if (question.valid(typed)) {
       system.show(`${name}: saved`);
       return { result: { name, status: "done" }, value: question.clean?.(typed) ?? typed };

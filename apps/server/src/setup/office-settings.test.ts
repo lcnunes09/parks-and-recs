@@ -151,6 +151,9 @@ describe("office settings", () => {
     const first = await setUp({ files, answers: [""], hidden: [""] });
 
     expect(first.status("Relay address")).toBe("skipped");
+    expect(first.shown).toContain(
+      "Relay address: not saved (skipped). To add it later: bash scripts/setup.sh --ask-skipped",
+    );
     expect(first.status("Fun-budget key")).toBe("skipped");
     expect(first.status("Read key")).toBeUndefined();
 

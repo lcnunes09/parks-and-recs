@@ -55,10 +55,18 @@ describe("formatReport", () => {
     );
     expect(text).toContain("Your office: http://localhost:4317/");
     expect(text).toContain("New browser? Run parks-open");
-    expect(text).toMatch(/Done:\n {2}Office/);
-    expect(text).toMatch(/Already set:\n {2}Read key/);
-    expect(text).toMatch(/Skipped:\n {2}Fun-budget key/);
+    expect(text).toMatch(/Done just now:\n {2}Office/);
+    expect(text).toMatch(/Already set, nothing to do:\n {2}Read key/);
+    expect(text).toMatch(/Skipped, still missing:\n {2}Fun-budget key/);
+    expect(text).toContain(
+      "To add what you skipped: cd ~/dev/parks-and-recs && bash scripts/setup.sh --ask-skipped",
+    );
     expect(text).toMatch(/Needs you:\n {2}Keep WSL awake: See docs\/windows-wsl.md step 5/);
+  });
+
+  it("gives no 'add what you skipped' line when nothing was skipped", () => {
+    const text = formatReport({ results: [{ name: "Read key", status: "already" }] }, 4317);
+    expect(text).not.toContain("--ask-skipped");
   });
 
   it("says where it stopped and that running it again carries on", () => {

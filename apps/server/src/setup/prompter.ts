@@ -21,6 +21,16 @@ const BACKSPACE = new Set(["\u007f", "\b"]);
 const PASTE_MARKERS = ["\u001b[200~", "\u001b[201~"];
 const withoutPasteMarkers = (text: string): string =>
   PASTE_MARKERS.reduce((rest, marker) => rest.replaceAll(marker, ""), text);
+const isControl = (character: string): boolean => character < " " || character === "\u007f";
+/** The answer: paste markers removed (even ones a terminal split across reads), then other control keys. */
+const answerOf = (keys: string): string =>
+  Array.from(withoutPasteMarkers(keys))
+    .filter((character) => !isControl(character))
+    .join("");
+/** At a hidden prompt, nothing shows, so a Ctrl+V that didn't paste looks like it worked. Say so, once. */
+export const NOTHING_PASTED =
+  "\nNothing was pasted: Ctrl+V doesn't paste in this terminal. Paste with Ctrl+Shift+V or a right-click,\n" +
+  "then press Enter. Or press Enter again to skip: ";
 
 /**
  * Asks questions on one terminal, one line at a time. One reader for every question, so text typed or pasted
@@ -50,7 +60,10 @@ export class Prompter {
     if (raw) this.input.setRawMode?.(true);
 
     return new Promise((resolve, reject) => {
-      let typed = "";
+      // Every key since the question, control keys included, so paste markers split across reads can still be
+      // found and removed whole. The answer is worked out from it on Enter.
+      let keys = "";
+      let hinted = false;
       const finish = (error?: Error): void => {
         this.input.off("data", onData);
         this.input.off("end", onEnd);
@@ -58,16 +71,25 @@ export class Prompter {
         this.input.pause();
         // With echo off, the Enter key isn't shown either, so move to the next line ourselves.
         if (raw) this.output.write("\n");
-        if (error === undefined) resolve(typed);
+        if (error === undefined) resolve(answerOf(keys));
         else reject(error);
       };
       /** Reads characters up to the end of the line; keeps the rest for the next question. True when done. */
       const take = (text: string): boolean => {
-        const characters = Array.from(withoutPasteMarkers(text));
+        const characters = Array.from(text);
         for (const [index, character] of characters.entries()) {
           if (ENTER.has(character)) {
             const rest = characters.slice(index + 1).join("");
-            this.pending = character === "\r" && rest.startsWith("\n") ? rest.slice(1) : rest;
+            const next = character === "\r" && rest.startsWith("\n") ? rest.slice(1) : rest;
+            // Enter with nothing but control keys before it (such as a Ctrl+V that didn't paste): explain and
+            // keep listening, instead of quietly skipping the key.
+            if (hidden && !hinted && keys !== "" && answerOf(keys) === "") {
+              hinted = true;
+              keys = "";
+              this.output.write(NOTHING_PASTED);
+              return take(next);
+            }
+            this.pending = next;
             finish();
             return true;
           }
@@ -76,8 +98,8 @@ export class Prompter {
             finish(new Error("Setup cancelled."));
             return true;
           }
-          if (BACKSPACE.has(character)) typed = typed.slice(0, -1);
-          else if (character >= " ") typed += character;
+          if (BACKSPACE.has(character)) keys = Array.from(keys).slice(0, -1).join("");
+          else keys += character;
         }
         return false;
       };
