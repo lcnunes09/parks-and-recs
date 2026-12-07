@@ -115,7 +115,7 @@ describe("the budget on cards, names and the chat", () => {
       }),
     ).toBeDefined();
     fireEvent.click(screen.getByRole("tab", { name: "Tokens" }));
-    expect(screen.getByRole("heading", { name: "Tokens today" })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 2, name: "Tokens" })).toBeDefined();
     expect(screen.getByText("Leo ★, one time only.")).toBeDefined();
   });
 });

@@ -1819,3 +1819,32 @@ code {
     color: #e3b341;
   }
 }
+
+/* polish-office-ux: one quiet note instead of "Not reported" in every row; an unknown plan meter takes one line. */
+.nonote {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.kpi.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.kpi.line strong {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.kpi.line p {
+  margin: 0;
+}

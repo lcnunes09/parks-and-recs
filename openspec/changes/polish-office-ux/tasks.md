@@ -10,8 +10,8 @@
 
 ## 3. Quiet pages and Tokens
 
-- [ ] 3.1 One "nothing reported" note and dashes on Board and Tokens; no repeated "Free", test first
-- [ ] 3.2 Tokens title and compact plan meters, test first
+- [x] 3.1 One "nothing reported" note and dashes on Board and Tokens; no repeated "Free", test first
+- [x] 3.2 Tokens title and compact plan meters, test first
 
 ## 4. Readable
 

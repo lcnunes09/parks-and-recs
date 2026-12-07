@@ -24,14 +24,23 @@ export interface BoardTabProps {
   readonly modelRules?: ModelRules;
 }
 
+/** What it is doing, or a dash when that would only repeat its status ("Free" and "Free"). */
+function doingWords(row: AgentRow): string {
+  const words = doingNow(row);
+  return words === STATUS[row.state].word ? "—" : words;
+}
+
 /** One row per agent: status, doing now, project and how long, in the same order as the team list. */
 export function BoardTab({ rows, now, onSelect, modelRules = NO_MODEL_RULES }: BoardTabProps) {
+  // When nobody has reported a number, say so once and show dashes (spec: polish-office-ux, Quiet pages say so once).
+  const nobodyReported = rows.every((row) => row.work === undefined);
   return (
     <section className="page">
       <h2>Who is working on what</h2>
       <p className="lede">
         Every agent, what it is doing now, for how long, and its work tokens today. Click a name for its card.
       </p>
+      {nobodyReported && rows.length > 0 && <p className="nonote">Nothing has reported tokens yet.</p>}
       <div className="table-wrap">
         <table className="board">
           <thead>
@@ -68,7 +77,7 @@ export function BoardTab({ rows, now, onSelect, modelRules = NO_MODEL_RULES }: B
                 <td>
                   <StatusDot agent={row} /> {STATUS[row.state].word}
                 </td>
-                <td>{doingNow(row)}</td>
+                <td>{doingWords(row)}</td>
                 <td>
                   {row.project === undefined ? (
                     "—"
@@ -77,7 +86,9 @@ export function BoardTab({ rows, now, onSelect, modelRules = NO_MODEL_RULES }: B
                   )}
                 </td>
                 <td>{sinceWords(row.since, now)}</td>
-                <td className="num">{row.work === undefined ? "Not reported" : k(row.work.today)}</td>
+                <td className="num">
+                  {row.work === undefined ? (nobodyReported ? "—" : "Not reported") : k(row.work.today)}
+                </td>
               </tr>
             ))}
           </tbody>
