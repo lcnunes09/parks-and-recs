@@ -3,8 +3,10 @@ import { TestOffice } from "./office.ts";
 
 /**
  * One continuous office (continuous-office): the office runs life, so a refresh and a second tab show the same
- * day. The office's day is pinned (10:00, a fixed seed; see office.ts), and at that moment Rosa is having a coffee
- * at the café, so the test can read where she is from her card instead of from 3D pixels.
+ * day. The office's day is pinned (10:00, a fixed seed; see office.ts), so by then most free teammates are out at a
+ * spot. The test reads where they are from their cards instead of from 3D pixels. Which spot each one is at changes
+ * whenever the team or life's rules change (one more teammate shifts everyone's numbers for the day), so the test
+ * finds whoever is out at a spot rather than naming one.
  */
 const office = new TestOffice();
 
@@ -19,7 +21,7 @@ test.afterAll(async () => {
   await office.remove();
 });
 
-async function open(page: Page) {
+async function openOffice(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toHaveText(/working/);
@@ -37,27 +39,50 @@ async function placeOf(page: Page, name: string) {
   return words;
 }
 
-test("A refresh: Rosa is still at the café and the chat keeps its lines, not everyone back at their desks", async ({
-  page,
+/** Free teammates in the test office (Leo is working). */
+const FREE = ["Rosa", "Kenji", "Priya", "Iris", "Amara", "Sam", "Otto"];
+/** Staying at a spot: not at the desk and not walking. */
+const AT_A_SPOT = /^At the (?!desk)/;
+
+test("A refresh: someone out at a spot is shown there again after a reload, and the chat keeps its lines", async ({
+  context,
 }) => {
-  await open(page);
-  const before = await placeOf(page, "Rosa");
-  expect(before).toBe("At the café");
-  const chat = page.getByRole("region", { name: "Office chat" });
+  // A second window stays open the whole time, so the test can tell "the same office" from "a fresh start" even
+  // if the teammate moves on while the page reloads.
+  const reloaded = await context.newPage();
+  const open = await context.newPage();
+  await openOffice(reloaded);
+  await openOffice(open);
+  let who: string | undefined;
+  for (const name of FREE) {
+    if (AT_A_SPOT.test(await placeOf(reloaded, name))) {
+      who = name;
+      break;
+    }
+  }
+  expect(who, "a free teammate is out at a spot at 10:00, not at their desk").toBeDefined();
+  const chat = reloaded.getByRole("region", { name: "Office chat" });
   await expect(chat).toContainText("Editing a file");
 
-  await page.reload();
-  await expect(page.getByRole("status")).toHaveText(/working/);
+  await reloaded.reload();
+  await expect(reloaded.getByRole("status")).toHaveText(/working/);
 
-  expect(await placeOf(page, "Rosa")).toBe(before);
+  // A fresh start would put everyone at their desks; the same office shows what the open window shows.
+  const name = who ?? "";
+  await expect
+    .poll(async () => {
+      const after = await placeOf(reloaded, name);
+      return after === (await placeOf(open, name)) ? after : `${after} (the open window differs)`;
+    })
+    .not.toMatch(/differs|^At the desk$/);
   await expect(chat).toContainText("Editing a file");
 });
 
 test("Two tabs: both show the same day, and you walk in both when you click in one", async ({ context }) => {
   const first = await context.newPage();
   const second = await context.newPage();
-  await open(first);
-  await open(second);
+  await openOffice(first);
+  await openOffice(second);
 
   expect(await placeOf(second, "Rosa")).toBe(await placeOf(first, "Rosa"));
 
