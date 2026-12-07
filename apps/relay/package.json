@@ -15,6 +15,6 @@
     "@parks-and-recs/core": "0.0.0"
   },
   "devDependencies": {
-    "wrangler": "4.165.0"
+    "wrangler": "4.171.0"
   }
 }
