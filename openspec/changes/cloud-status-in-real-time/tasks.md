@@ -1,13 +1,13 @@
 ## 1. The last word gets out (hooks)
 
-- [ ] 1.1 `outsideSettings` and `projectSettings`: Stop and SessionEnd run in the foreground (no `async`), other hooks stay async; running `cloud-hooks.ts` again updates an existing settings file, test first
-- [ ] 1.2 `localIsoWithOffset` stamps milliseconds; old notes without them still parse, test first
+- [x] 1.1 `outsideSettings` and `projectSettings`: Stop and SessionEnd run in the foreground (no `async`), other hooks stay async; running `cloud-hooks.ts` again updates an existing settings file, test first
+- [x] 1.2 `localIsoWithOffset` stamps milliseconds; old notes without them still parse, test first
 
 ## 2. Status you can trust (core)
 
-- [ ] 2.1 Same-moment tie-break in `applyEvent`: an ending note is not undone by a tool note, test first (incl. replay and `statusInputs` agree)
-- [ ] 2.2 Cloud quiet period: calling_tool goes idle after 10 minutes for cloud sessions, 30 on your computers, test first
-- [ ] 2.3 Update docs/cloud-crew.md: what "idle" means for a silent cloud thread
+- [x] 2.1 Same-moment tie-break in `applyEvent`: an ending note is not undone by a tool note, test first (incl. replay and `statusInputs` agree)
+- [x] 2.2 Cloud quiet period: calling_tool goes idle after 10 minutes for cloud sessions, 30 on your computers, test first
+- [x] 2.3 Update docs/cloud-crew.md: what "idle" means for a silent cloud thread
 
 ## 3. Part 2: the open line
 

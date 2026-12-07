@@ -180,7 +180,14 @@ work at his own desk. His row in Team and his name tag show a small **In the clo
 **Thinking**, then the tool he's using, then **Replied**. His card says where the work runs, for example
 "Claude's cloud · Default". When several threads are busy at once (or one in the cloud and one on your
 laptop), Sam's status comes from the most urgent one, and his card lists each, one line each. A cloud thread
-that sends nothing for 30 minutes stops counting.
+that sends nothing for 30 minutes stops counting. One that was **using a tool** and then goes silent shows as
+idle after 10 minutes (on your own computer a tool gets 30, because a long test run can be silent), and thinking
+goes idle after 5 minutes everywhere. The next note from that thread brings it back at once.
+
+The end of every cloud turn ("Replied") and of every session is sent before the thread moves on, so the cloud
+can't pause the thread before that last note leaves. It adds at most 2 seconds to the end of a turn. Your cloud
+environment's setup script already writes these hooks (`cloud-hooks.ts`), so a new thread picks them up on its
+own; a thread that was already running keeps the old ones.
 
 The last line of Team says whether cloud work can reach this office: **Cloud work: on**, or **Cloud work: not
 set up · see docs/cloud-crew.md**. If Sam doesn't go to work:

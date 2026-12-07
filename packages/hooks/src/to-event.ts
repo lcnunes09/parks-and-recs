@@ -42,16 +42,19 @@ export function toId(raw: string): string | undefined {
   return cleaned.length > 0 ? cleaned : undefined;
 }
 
-const pad = (n: number): string => String(n).padStart(2, "0");
+const pad = (n: number, width = 2): string => String(n).padStart(width, "0");
 
-/** "2026-12-04T08:00:00-07:00": the computer's local time with its offset (project rule: local time). */
+/**
+ * "2026-12-04T08:00:00.250-07:00": the computer's local time with its offset (project rule: local time), to the
+ * thousandth of a second so notes sent close together keep their order (cloud-status-in-real-time).
+ */
 export function localIsoWithOffset(date: Date): string {
   const offsetMinutes = -date.getTimezoneOffset();
   const sign = offsetMinutes >= 0 ? "+" : "-";
   const abs = Math.abs(offsetMinutes);
   return (
     `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
-    `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}` +
     `${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`
   );
 }
