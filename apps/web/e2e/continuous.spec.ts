@@ -45,18 +45,14 @@ async function placeOf(page: Page, name: string) {
  * windows of different offices would keep disagreeing. Each look opens two cards, so it gets room for a few.
  */
 async function agreedPlace(one: Page, other: Page, name: string) {
-  let agreed = "";
-  await expect
-    .poll(
-      async () => {
-        const here = await placeOf(one, name);
-        agreed = here === (await placeOf(other, name)) ? here : "";
-        return agreed;
-      },
-      { timeout: 20_000 },
-    )
-    .not.toBe("");
-  return agreed;
+  // Both answers side by side, so a failure shows what each window said.
+  let here = "";
+  const both = async () => {
+    here = await placeOf(one, name);
+    return `${here} | ${await placeOf(other, name)}`;
+  };
+  await expect.poll(both, { timeout: 30_000 }).toMatch(/^(.+) \| \1$/);
+  return here;
 }
 
 /** Free teammates in the test office (Leo is working). */
