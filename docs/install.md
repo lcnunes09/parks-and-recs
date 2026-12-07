@@ -283,6 +283,9 @@ The page loads nothing from the internet and talks only to the office on your co
   such as a thread you started from your phone, shows on the teammate who did it, at their own desk: a
   thread's main session is Sam. An "In the cloud" chip on the name tag and in Team says where it runs. It
   stops counting after 30 quiet minutes.
+- **Work tokens and the plan meter.** Each agent's work tokens today (name tag, Team, card, Board and the
+  Tokens tab), counted from Claude Code's own session log, numbers only. With the office's status line on,
+  the Tokens tab also shows your plan's 5-hour and weekly limits. See [Work tokens](work-tokens.md).
 - **What it is thinking about (off by default).** To see the first words of your prompt on the card, paste
   this. Only the first 60 characters are sent, anything that looks like a key or password is dropped, and the
   topic is never saved in the office's history.
