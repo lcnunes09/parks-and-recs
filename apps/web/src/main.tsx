@@ -75,20 +75,36 @@ watchReducedMotion(window.matchMedia.bind(window), (reduced) => {
   store.getState().setReducedMotion(reduced);
 });
 
-createRoot(root).render(
-  <StrictMode>
-    <App
-      store={store}
-      has3D={canDraw3D(() => document.createElement("canvas"))}
-      Room={Room}
-      narrow={isNarrow(window.matchMedia.bind(window))}
-      life={life}
-      onAnswer={(id, behavior, always) => {
-        connection.answer(id, behavior, always);
-      }}
-      onModelAction={(action, agentId, model) => {
-        connection.modelAction(action, agentId, model);
-      }}
-    />
-  </StrictMode>,
-);
+const page = createRoot(root);
+/** Draws the window; again once the office icon's drawing has loaded, so the tab can badge it. */
+const show = (iconSvg?: string) => {
+  page.render(
+    <StrictMode>
+      <App
+        store={store}
+        has3D={canDraw3D(() => document.createElement("canvas"))}
+        Room={Room}
+        narrow={isNarrow(window.matchMedia.bind(window))}
+        life={life}
+        onAnswer={(id, behavior, always) => {
+          connection.answer(id, behavior, always);
+        }}
+        onModelAction={(action, agentId, model) => {
+          connection.modelAction(action, agentId, model);
+        }}
+        onAlerts={(alerts) => {
+          connection.setAlerts(alerts);
+        }}
+        {...(iconSvg !== undefined ? { iconSvg } : {})}
+      />
+    </StrictMode>,
+  );
+};
+show();
+// The office's own icon, from this page's own address (needs no key and shows nothing about your work).
+void fetch("/favicon.svg")
+  .then(async (response) => (response.ok ? response.text() : undefined))
+  .then((svg) => {
+    if (svg !== undefined) show(svg);
+  })
+  .catch(() => undefined);

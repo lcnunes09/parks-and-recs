@@ -5,6 +5,7 @@ import {
   gateWords,
   nameOrId,
   needsYou,
+  needsYouQueue,
   projectColour,
   sinceWords,
   NO_MODEL_RULES,
@@ -31,6 +32,8 @@ export interface NeedsYouTrayProps {
   readonly modelRules?: ModelRules;
   /** Approve on a model alert. */
   readonly onModelAction?: ModelAction;
+  /** "N jumps to the next" is on: the hint says so while anyone waits (needs-you-alert). */
+  readonly jumpKey?: boolean;
 }
 
 /** What the agent asks to do, Approve, and Deny with one check first. */
@@ -108,6 +111,7 @@ export function NeedsYouTray({
   onAnswer,
   modelRules = NO_MODEL_RULES,
   onModelAction,
+  jumpKey = false,
 }: NeedsYouTrayProps) {
   const [open, setOpen] = useState(startOpen);
   const asks = needsYou(rows);
@@ -119,7 +123,8 @@ export function NeedsYouTray({
       ? undefined
       : questions.find((q) => q.agentId === agentId && q.tool !== MODEL_TOOL);
   const answerable = asks.some((ask) => questionOf(ask.agentId) !== undefined);
-  const count = asks.length + modelQuestions.length + modelRules.alerts.length;
+  // The same count the tab shows (needsYouQueue), so the two never disagree.
+  const { count } = needsYouQueue(rows, modelQuestions, modelRules.alerts);
   return (
     <aside className={count > 0 ? "needs-you waiting" : "needs-you calm"} aria-label="Needs you">
       <FoldHeader
@@ -177,6 +182,12 @@ export function NeedsYouTray({
             {answerable
               ? "Approve or Deny here, or answer in Claude Code."
               : "Answer in Claude Code, where the agent asked."}
+            {jumpKey && (
+              <>
+                {" "}
+                Press <kbd>N</kbd> to jump to the next one.
+              </>
+            )}
           </p>
         </>
       )}

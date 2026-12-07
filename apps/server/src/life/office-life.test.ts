@@ -101,6 +101,18 @@ describe("startOfficeLife", () => {
     expect(life.frame().states.get("builder")).toBe("calling_tool");
   });
 
+  it("Every screen follows: hears Pixel's switch and lives it from that second (needs-you-alert)", () => {
+    const { life, bus, time } = officeAt(T0);
+    expect(life.frame().pixelAlert).toBe(true);
+    bus.publish({
+      kind: "alerts_changed",
+      alerts: { lantern: true, pixel: false, jumpKey: true, tabCount: true },
+    });
+    time.moveTo(T0 + 1_000);
+
+    expect(life.frame().pixelAlert).toBe(false);
+  });
+
   it("You walk: sets you off from this second", () => {
     const { life, time } = officeAt(T0);
     life.walk({ place: "cafe" });

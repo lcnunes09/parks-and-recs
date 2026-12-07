@@ -2,8 +2,10 @@ import {
   isChatLine,
   isDeviceName,
   isLifeView,
+  parseAlerts,
   type ChatLine,
   type LifeView,
+  type NeedsYouAlerts,
   type SeatedMember,
   type WalkTo,
 } from "@parks-and-recs/core";
@@ -54,11 +56,15 @@ export type ConnectionEvent =
       readonly chat?: readonly ChatLine[];
       /** The model rule: your standing approvals and open alerts. Left out by an older office. */
       readonly modelRules?: ModelRules;
+      /** Your "Needs you alerts" switches, kept by the office. Left out by an older office (all on). */
+      readonly alerts?: NeedsYouAlerts;
       /** Work tokens per agent, numbers only (show-work-tokens). Left out by an older office. */
       readonly work?: WorkView;
       /** The plan meter: whether its status line is on, and the last reading (show-work-tokens). */
       readonly plan?: PlanView;
     }
+  /** You (in this or another window) changed a "Needs you alerts" switch. */
+  | { readonly type: "alerts"; readonly alerts: NeedsYouAlerts }
   | { readonly type: "model_rules"; readonly modelRules: ModelRules }
   | { readonly type: "agent"; readonly agent: AgentView }
   | { readonly type: "questions"; readonly questions: readonly Question[] }
@@ -132,6 +138,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
   if (!isObject(message)) return undefined;
   if (message.type === "snapshot" && Array.isArray(message.agents) && Array.isArray(message.team)) {
     const cloudCrew = cloudCrewFlagOf(message.cloudCrew);
+    const alerts = parseAlerts(message.alerts);
     return {
       type: "snapshot",
       ...(isVersion(message.version) ? { version: message.version } : {}),
@@ -148,9 +155,14 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(isLifeView(message.life) ? { life: message.life } : {}),
       ...(Array.isArray(message.chat) ? { chat: message.chat.filter(isChatLine) } : {}),
       ...(isModelRules(message.modelRules) ? { modelRules: message.modelRules } : {}),
+      ...(alerts !== undefined ? { alerts } : {}),
       ...(isWorkView(message.work) ? { work: message.work } : {}),
       ...(isPlanView(message.plan) ? { plan: message.plan } : {}),
     };
+  }
+  if (message.type === "alerts") {
+    const changed = parseAlerts(message.alerts);
+    return changed === undefined ? undefined : { type: "alerts", alerts: changed };
   }
   if (message.type === "model_rules") {
     const modelRules = { approvals: message.approvals, alerts: message.alerts };
@@ -271,6 +283,16 @@ export class OfficeConnection {
   walk(to: WalkTo): boolean {
     if (!this.live || this.socket === undefined) return false;
     this.socket.send(JSON.stringify({ type: "walk", ...to }));
+    return true;
+  }
+
+  /**
+   * Sends your four "Needs you alerts" switches to the office, which keeps them and tells every window (this one
+   * too). Only on a live connection; returns whether it was sent.
+   */
+  setAlerts(alerts: NeedsYouAlerts): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "alerts", alerts }));
     return true;
   }
 

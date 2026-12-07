@@ -20,6 +20,7 @@ import {
   placeOf,
   ROOM,
   runBadge,
+  showsLantern,
   STATUS,
   WING_WIDTH,
   wingsFor,
@@ -150,12 +151,15 @@ function Agent({
   reducedMotion,
   onSelect,
   titleOf,
+  lanternOn,
 }: {
   readonly row: AgentRow;
   readonly titleOf: (agentId: string) => string;
   readonly life: LifeStore;
   readonly reducedMotion: boolean;
   readonly onSelect: (id: string) => void;
+  /** "Lantern over the desk" is on (needs-you-alert). */
+  readonly lanternOn: boolean;
 }) {
   const place = placeOf(row);
   const lived: AgentLife | undefined = useStore(life, (s) => s.world.agents.get(row.agentId));
@@ -174,7 +178,13 @@ function Agent({
           select();
         }}
       >
-        <Desk items={row.member.desk} light={lightFor(row.state)} locked={atGate(row)} />
+        <Desk
+          items={row.member.desk}
+          light={lightFor(row.state)}
+          locked={atGate(row)}
+          lantern={showsLantern(row, lanternOn)}
+          reducedMotion={reducedMotion}
+        />
         {!drawn.pose.present && <Tag row={row} onSelect={onSelect} titleOf={titleOf} />}
       </group>
       {drawn.pose.present && (
@@ -359,10 +369,19 @@ export interface OfficeSceneProps {
   readonly ceoLook: FullLook;
   /** Office life: where everyone is. Left out, everyone stays at their desks (as before office life). */
   readonly life?: LifeStore;
+  /** "Lantern over the desk" (needs-you-alert). On if left out. */
+  readonly lantern?: boolean;
 }
 
 /** The 3D office. Reads only what it is given and draws it; all decisions live in the office model. */
-export default function OfficeScene({ rows, reducedMotion, onSelect, ceoLook, life }: OfficeSceneProps) {
+export default function OfficeScene({
+  rows,
+  reducedMotion,
+  onSelect,
+  ceoLook,
+  life,
+  lantern = true,
+}: OfficeSceneProps) {
   const controls = useRef<Controls | null>(null);
   const still = useMemo(() => createLifeStore(), []);
   const lifeStore = life ?? still;
@@ -416,6 +435,7 @@ export default function OfficeScene({ rows, reducedMotion, onSelect, ceoLook, li
             reducedMotion={reducedMotion}
             onSelect={onSelect}
             titleOf={titleOf}
+            lanternOn={lantern}
           />
         ))}
         <HandOffLines rows={rows} />

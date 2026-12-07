@@ -24,6 +24,8 @@ import { buildOfficeApp, type AnswerLogLine, type RequestLogLine } from "./http/
 import { startOfficeChat } from "./chat/office-chat.ts";
 import { SqliteChatBook } from "./chat/sqlite-chat-book.ts";
 import { startOfficeLife } from "./life/office-life.ts";
+import { AlertSettings } from "./alerts/alert-settings.ts";
+import { SqliteAlertBook } from "./alerts/sqlite-alert-book.ts";
 import { localDate, ModelRules } from "./models/model-rules.ts";
 import { SqliteModelApprovals } from "./models/sqlite-model-approvals.ts";
 import { officeVersion } from "./office-version.ts";
@@ -207,6 +209,10 @@ export async function startOffice({
     now: () => clock.now().getTime(),
   });
 
+  // Your "Needs you alerts" switches, kept here so every window and computer follows the same choice.
+  const alertBook = SqliteAlertBook.open(config.dbPath);
+  const alerts = new AlertSettings({ book: alertBook, bus });
+
   const lifeNow = lifeClock(config.lifeTime, () => clock.now().getTime());
   // Office life runs here, not in each page, so a refresh, a second tab and the next start all see one office.
   const life = startOfficeLife({
@@ -229,6 +235,7 @@ export async function startOffice({
     officeSeed: config.lifeSeed ?? lifeSeedFrom(officeEnv, hostname),
     // Only the office asks the fun desk, for its own meetings; no page can (continuous-office).
     ...(fun !== undefined ? { fun: fun.desk } : {}),
+    pixelAlert: alerts.view().pixel,
   });
 
   const app = buildOfficeApp({
@@ -254,6 +261,7 @@ export async function startOffice({
     life,
     chat,
     modelRules,
+    alerts,
   });
   await app.listen({ host: LOOPBACK, port: config.port });
 
@@ -276,6 +284,7 @@ export async function startOffice({
       approvals.close();
       fun?.stop();
       chatBook.close();
+      alertBook.close();
       log.close();
     },
   };
