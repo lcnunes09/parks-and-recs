@@ -1,20 +1,19 @@
 import {
-  CEO_VISITS,
+  checkWalk,
   MODEL_NAME,
   MODEL_TOOL,
   parseAlerts,
-  type CeoPlace,
   type ChatLine,
   type LifeView,
   type NeedsYouAlerts,
   type SeatedMember,
   type PlanView,
+  type WalkTo,
   type WorkView,
 } from "@parks-and-recs/core";
 import { OFF, type BudgetReport } from "../budget/report.ts";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
-import type { WalkTo } from "../life/office-life.ts";
 import type { AlertSettings } from "../alerts/alert-settings.ts";
 import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
@@ -72,13 +71,8 @@ export interface LiveWindowDeps {
   readonly alerts?: Pick<AlertSettings, "view" | "set">;
 }
 
-/** How far from the middle of the office a walk may aim: the grounds, with room to spare. Further is ignored. */
-const FARTHEST = 100;
 /** One walk per window per quarter second at most: nobody clicks faster, so more is noise. */
 const WALK_EVERY_MS = 250;
-
-const onTheGrounds = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= FARTHEST;
 
 /**
  * Your click on the floor or on one of your places: the one thing about life a window may send. Only two plain
@@ -87,12 +81,7 @@ const onTheGrounds = (value: unknown): value is number =>
 export function parseWalk(text: string): WalkTo | undefined {
   const message = parseJson(text);
   if (message?.type !== "walk") return undefined;
-  const { to, place } = message;
-  if (typeof place === "string")
-    return Object.hasOwn(CEO_VISITS, place) ? { place: place as CeoPlace } : undefined;
-  if (typeof to !== "object" || to === null) return undefined;
-  const { x, z } = to as Record<string, unknown>;
-  return onTheGrounds(x) && onTheGrounds(z) ? { to: { x, z } } : undefined;
+  return checkWalk(message);
 }
 
 /** What the Cloud crew panel needs: on or off, and `refused: true` only while the relay refuses the read key. */

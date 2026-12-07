@@ -3,12 +3,11 @@ import {
   isDeviceName,
   isLifeView,
   parseAlerts,
-  type CeoPlace,
   type ChatLine,
   type LifeView,
   type NeedsYouAlerts,
-  type Point,
   type SeatedMember,
+  type WalkTo,
 } from "@parks-and-recs/core";
 import {
   isBudget,
@@ -31,7 +30,7 @@ const FIRST_RETRY_MS = 500;
 const MAX_RETRY_MS = 10_000;
 
 /** Where you asked to walk: a point on the floor, or one of your places. The office checks both. */
-export type WalkTo = { readonly to: Point } | { readonly place: CeoPlace };
+export type { WalkTo } from "@parks-and-recs/core";
 
 export type ConnectionStatus = "connecting" | "live" | "offline" | "no-key";
 

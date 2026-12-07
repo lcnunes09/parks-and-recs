@@ -78,14 +78,19 @@ changes with the same `workLine` rules and echo check.
 ### 6. Talk is asked by the office
 
 `LifeHost` calls `FunDesk.banter` itself when a meeting starts or an invite happens. With sharing on, only the
-office whose `FunDesk` is on asks; it posts the answer as a `said` note to the relay
-`{ kind: "said", meeting, speaker, text, at }` with its computer key. Other offices read it like any note,
-re-check it with the same line checks as banter (one sentence, at most 80 characters, no secret-looking text,
-speaker in the meeting), and feed it to `withLines` as a timestamped input. Meeting ids are deterministic
-(`spot-count` within the day), so the lines attach to the same meeting everywhere. When sharing, the wait for
-lines grows from 12 s to 20 s to cover relay polling.
+office whose `FunDesk` is on asks; it posts the answer to the relay with its computer key as the very input its
+own host plays: `{ kind: "lines", at, id, spot, lines }` for a meeting, `{ kind: "invite", at, id, speaker, text }`
+for an invite. Both the relay and every office check a note with the same rules (`parseLifeNote` in core: the
+banter line checks of one sentence, at most 80 characters and no secret-looking text; known spots and places; a
+plain id), and each office also checks the speakers are in that meeting before feeding it to `withLines`. The
+meeting is found by its spot at that moment, which is the same everywhere because the day is. When sharing, the
+wait for lines grows from 12 s to 20 s to cover relay polling.
 
-Your walks travel the same way as `{ kind: "walk", to, at }` notes, so every computer moves you.
+Your walks travel the same way, as `{ kind: "walk", at, id, to }` or `{ kind: "walk", at, id, place }` notes, so
+every computer moves you. The cloud key may send neither kind.
+
+The shared seed is made once by the relay (a random UUID kept in its storage) the first time an office asks
+`GET /seed` with the read key; nothing can set it.
 
 ## Alternatives considered
 

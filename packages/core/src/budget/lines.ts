@@ -1,5 +1,5 @@
 import { looksLikeSecret } from "../events/secret-detector.ts";
-import type { SaidLine } from "./prompt.ts";
+import { BANTER_CHARS, type SaidLine } from "./prompt.ts";
 
 export interface LineLimits {
   /** Fewest and most lines in the answer. */
@@ -8,6 +8,11 @@ export interface LineLimits {
   /** Longest line, in characters. */
   readonly chars: number;
 }
+
+/** A meeting's conversation: two to four lines. */
+export const BANTER_LINES: LineLimits = { min: 2, max: 4, chars: BANTER_CHARS };
+/** An invite: one line from the one who asks. */
+export const INVITE_LINE: LineLimits = { min: 1, max: 1, chars: BANTER_CHARS };
 
 /**
  * Checks a model's answer before anyone says it: the right number of lines, each from one of the speakers, one
