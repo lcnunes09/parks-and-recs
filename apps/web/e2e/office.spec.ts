@@ -106,11 +106,14 @@ test("A Codex session shows on its teammate: Remy works at the Codex desk, marke
   const remy = page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Remy/ });
   await expect(remy).toContainText("Running a command");
   await expect(remy.getByRole("img", { name: "Runs in OpenAI Codex" })).toHaveText("Codex");
+  // The model chip states Codex's model as a fact, never "Not approved".
+  await expect(remy).toContainText("gpt-5.3-codex");
+  await expect(remy).not.toContainText("Not approved");
 
   await remy.click();
   const card = page.getByRole("dialog", { name: "Remy" });
   await expect(card).toContainText("OpenAI Codex");
-  await expect(card).toContainText("gpt-5.3-codex");
+  await expect(card).toContainText("the Sonnet 5.5 rule is for the Claude team");
   // Your Sonnet 5.5 rule is for the Claude team: Codex's model raises nothing in Needs you.
   await expect(page.getByRole("complementary", { name: "Needs you" })).not.toContainText("gpt-5.3-codex");
 });

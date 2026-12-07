@@ -1,4 +1,4 @@
-import { modelWords, verdict, type ModelChoice, type Shift } from "@parks-and-recs/core";
+import { modelWords, outsideToolOf, verdict, type ModelChoice, type Shift } from "@parks-and-recs/core";
 
 /**
  * The model rule on screen (spec: model-rules). The rule itself lives in core (`verdict`), so the page, the
@@ -60,6 +60,8 @@ export interface ModelRow {
   readonly agentId: string;
   readonly model?: string | undefined;
   readonly member: {
+    /** The roster kind: an outside tool's agent (such as the Codex teammate) is not judged by the house rule. */
+    readonly kind?: string | undefined;
     readonly model?: ModelChoice | undefined;
     readonly shifts?: readonly Shift[] | undefined;
   };
@@ -86,6 +88,8 @@ export function modelChip(
 ): { readonly words: string; readonly state: ChipState } | undefined {
   const model = modelOf(row);
   if (model === undefined) return undefined;
+  // The house rule is for the Claude team: an outside tool's model is a plain fact, never "Not approved".
+  if (outsideToolOf(row.member.kind) !== undefined) return { words: modelWords(model), state: "ok" };
   const decided = verdict(row.agentId, model, rules.approvals);
   if (!decided.ok) return { words: `Not approved: ${modelWords(model)}`, state: "not-approved" };
   return { words: modelWords(model), state: decided.source === "approval" ? "approved" : "ok" };
@@ -111,6 +115,9 @@ function sourceWords(
 export function modelLine(row: ModelRow, rules: ModelRules): string {
   const model = modelOf(row);
   if (model === undefined) return "Not reported";
+  const tool = outsideToolOf(row.member.kind);
+  if (tool !== undefined)
+    return `${modelWords(model)} (reported by ${tool}; the Sonnet 5.5 rule is for the Claude team)`;
   return `${modelWords(model)} (${sourceWords(row.agentId, model, row.member.model, rules, "set for this agent")})`;
 }
 
