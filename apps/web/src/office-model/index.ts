@@ -3,6 +3,7 @@ export { inTheCloud, onlyCloud, placeOf, placesWords } from "./cloud-crew.ts";
 export { deskEffect, effectMotionAt, GLOW, type DeskEffect } from "./desk-effect.ts";
 export { featureAsks, readyWords, stepWords, type FeatureAsk, type StepTone } from "./features.ts";
 export { doingNow, workBubble } from "./doing-now.ts";
+export { spreadLabels, type LabelBox } from "./spread-labels.ts";
 export { cardRoleOf, nameOf, nameOrId, roleOf, type Named } from "./names.ts";
 export { forYou, seenKey } from "./for-you.ts";
 export { modelWords, runsInWords } from "./session-words.ts";
