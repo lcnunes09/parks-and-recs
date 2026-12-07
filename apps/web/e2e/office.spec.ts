@@ -48,8 +48,14 @@ test("A reply waits for you under For you, and leaves when you write to that ses
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
 
-  await office.post("session_started", "generalist", { runsIn: "terminal", sessionName: "Design login" });
-  await office.post("reply_ready", "generalist");
+  // Its own session, so its title (and its teammate) stays out of the later tests that share this office.
+  const mine = { sessionId: "design-login" };
+  await office.post("session_started", "generalist", {
+    ...mine,
+    runsIn: "terminal",
+    sessionName: "Design login",
+  });
+  await office.post("reply_ready", "generalist", mine);
 
   const forYou = page.getByRole("complementary", { name: "For you" });
   // A thread titled "Design ..." is design work, so it sits with Amara, the UX designer (free at this point).
@@ -58,8 +64,9 @@ test("A reply waits for you under For you, and leaves when you write to that ses
   await expect(forYou).toContainText("In your terminal");
   await expect(page.getByRole("status")).toContainText("1 for you");
 
-  await office.post("prompt_received", "generalist");
+  await office.post("prompt_received", "generalist", mine);
   await expect(forYou).toHaveCount(0);
+  await office.post("session_finished", "generalist", mine);
 });
 
 test("No command text: a command shows as running a command, and the command itself never reaches the page", async ({
