@@ -31,7 +31,14 @@ export interface Shelf {
   seed(): string | undefined;
   /** Keeps `seed` unless one is already kept, and returns the one kept, so two first asks agree. */
   keepSeed(seed: string): string;
+  /** A kept cloud reporter bundle by its checksum, or undefined. */
+  reporter(hash: string): string | undefined;
+  /** Keeps a bundle under its checksum; only the newest few are kept. */
+  keepReporter(hash: string, body: string): void;
 }
+
+/** How many reporter bundles the relay keeps (the current one, and a couple of older ones for a slow rollout). */
+export const KEPT_REPORTERS = 3;
 
 export class MemoryShelf implements Shelf {
   private entries: Entry[] = [];
@@ -45,6 +52,18 @@ export class MemoryShelf implements Shelf {
   keepSeed(seed: string): string {
     this.kept ??= seed;
     return this.kept;
+  }
+
+  private readonly reporters = new Map<string, string>();
+
+  reporter(hash: string): string | undefined {
+    return this.reporters.get(hash);
+  }
+
+  keepReporter(hash: string, body: string): void {
+    this.reporters.delete(hash);
+    this.reporters.set(hash, body);
+    for (const old of [...this.reporters.keys()].slice(0, -KEPT_REPORTERS)) this.reporters.delete(old);
   }
 
   lastSeq(): number {
@@ -104,6 +123,16 @@ export class Mailbox {
     shelf.trim(now - MAX_AGE_MS + 1, MAX_NOTES);
     this.deps.onAdded?.(shelf.lastSeq());
     return "added";
+  }
+
+  /** A kept cloud reporter bundle, by its checksum. */
+  reporter(hash: string): string | undefined {
+    return this.deps.shelf.reporter(hash);
+  }
+
+  /** Keeps a cloud reporter bundle under its checksum. */
+  keepReporter(hash: string, body: string): void {
+    this.deps.shelf.keepReporter(hash, body);
   }
 
   after(seq: number): Entry[] {

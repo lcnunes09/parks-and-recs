@@ -44,6 +44,15 @@ so a difference is always a decision and never an accident.
   the person or a name tag hid it), and the sparks rise higher and wider so they show beside the person. The
   design check adds `desktop-tool-effects.png` and a close-up of each effect from each side it is visible from
   (`tool-effect-<effect>-<side>.png`).
+  Version 6.10 (show-thread-usage, 2026-12-07): on the Tokens tab, under the Work tokens table, **Threads using
+  the most**: the app's panel rebuilt from the office's own counts. A This week / Today switch, one row per thread
+  (the agent's portrait, the thread's title, the agent's name in small grey print, "1.1B · 77%" and a thin share
+  bar), the six biggest with "Show all N" for the rest, and a clicked row opens that agent's card. A thread with
+  no title reads "Untitled session". Picture: [`tokens-threads.png`](prototype-v6/tokens-threads.png). The plan meters now say where their number came
+  from ("From your terminal, as of 3:10 PM · resets 6:00 PM"), say "Open a terminal session to read your plan limits" on
+  a cloud-only day, and have a third card, "Plan: Weekly · Fable", that reads "Not reported by Claude Code yet"
+  until Claude Code reports that limit ([`tokens-plan-meters.png`](prototype-v6/tokens-plan-meters.png)). These sections are drawn by the UX designer in the built page first; the prototype artifact itself is not edited by this change
+  (other changes are editing it), so it does not show the section yet.
 - Version 5, 2026-12-04: the compact left column with slim scrollbars, always in the lakeside park.
 - Reference screenshots (sample data), in [`prototype-v6/`](prototype-v6/):
 

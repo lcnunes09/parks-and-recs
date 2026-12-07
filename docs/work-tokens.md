@@ -55,6 +55,32 @@ What is **not** counted:
 
 Tokens, not dollars: on a Max plan a token has no fixed price, so the office does not show one.
 
+## Threads using the most
+
+Under the Work tokens table, the Tokens tab lists the **threads** (Claude Code sessions) that used the most work
+tokens, like the "Threads using the most" list in the Claude app's usage panel. Switch between **This week** and
+**Today**. Each row shows the agent's portrait, the thread's title, the agent's name, the tokens ("1.1B") and its
+share of the period's total. The six biggest show; **Show all** opens the rest. Click a row to open that agent's
+card. A thread with no title reads "Untitled session".
+
+It is rebuilt from the titles and token totals sessions already send, so nothing new leaves your computers. It will
+be **close to, not the same as**, the app's list: the office counts only sessions that report to it, only from the
+day work tokens started counting, and only what the session log holds.
+
+## What the office can and cannot read from your plan
+
+There is no official way for a program to read the Claude app's usage panel on a Max plan, and the office does not
+try. In particular it never uses Claude Code's saved login to call an undocumented usage address, and never reads
+the app's screen.
+
+| In the app's panel       | In the office                                                                                                                    |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| 5-hour limit             | Yes, from a terminal session with the office's status line ("From your terminal, as of 3:10 PM")                                 |
+| Weekly, all models       | Yes, the same way                                                                                                                |
+| Weekly, Fable            | No: "Not reported by Claude Code yet" until Claude Code hands it to status lines                                                 |
+| Limits during cloud work | No: a cloud thread runs no status line, so on a cloud-only day the meters say "Open a terminal session to read your plan limits" |
+| Threads using the most   | Yes, rebuilt as above                                                                                                            |
+
 ## The plan meter (5-hour and weekly limits)
 
 Claude Code tells a **status line** command how much of your plan's 5-hour and weekly limits you have used. The

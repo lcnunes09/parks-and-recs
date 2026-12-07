@@ -19,7 +19,14 @@ import type { AnswerWithAlways, ModelAction } from "./panels/ModelRule.tsx";
 import { MODEL_TOOL, type NeedsYouAlerts } from "@parks-and-recs/core";
 import { useJumpKey } from "./alert/use-jump-key.ts";
 import { useTabAlert } from "./alert/use-tab-alert.ts";
-import { ceoWords, nameOf, nameOrId, needsYouQueue, type FullLook } from "./office-model/index.ts";
+import {
+  ceoWords,
+  featureAsks,
+  nameOf,
+  nameOrId,
+  needsYouQueue,
+  type FullLook,
+} from "./office-model/index.ts";
 import { createLifeStore, type LifeStore } from "./store/life-store.ts";
 import { rowsOf, type AgentRow, type OfficeStore } from "./store/office-store.ts";
 
@@ -73,6 +80,10 @@ export interface AppProps {
   readonly onModelAction?: ModelAction;
   /** Sends your "Needs you alerts" switches to the office. Left out (as in tests), your card has no switches. */
   readonly onAlerts?: (alerts: NeedsYouAlerts) => void;
+  /** Sends your tap on a stage's approval (work-pipeline). Left out, those asks only say what waits. */
+  readonly onApproveFeature?: (project: string, feature: string, stage: string) => void;
+  /** Names the feature of the thread a card is about. Left out, cards cannot name one. */
+  readonly onNameFeature?: (agentId: string, name: string) => void;
   /** Sends your name for a project to the office (empty clears it). Left out (as in tests), cards have no Rename. */
   readonly onRenameProject?: (project: string, name: string) => void;
   /** The office icon's own drawing, for the tab's waiting badge. Left out, only the tab title counts. */
@@ -96,6 +107,8 @@ export function App({
   onAnswer,
   onModelAction,
   onAlerts,
+  onApproveFeature,
+  onNameFeature,
   onRenameProject,
   iconSvg,
 }: AppProps) {
@@ -121,6 +134,7 @@ export function App({
   const alerts = useStore(store, (s) => s.alerts);
   const work = useStore(store, (s) => s.work);
   const plan = useStore(store, (s) => s.plan);
+  const features = useStore(store, (s) => s.features);
   const heardProjects = useStore(store, (s) => s.projects);
   const projectNames = useStore(store, (s) => s.projectNames);
   const refusedRename = useStore(store, (s) => s.renameRefused);
@@ -147,8 +161,8 @@ export function App({
   const queue = useMemo(() => {
     const waitingRows = rowsOf({ team, agents, device, budget, projectNames });
     const modelQuestions = onAnswer === undefined ? [] : questions.filter((q) => q.tool === MODEL_TOOL);
-    return needsYouQueue(waitingRows, modelQuestions, modelRules.alerts);
-  }, [team, agents, device, budget, projectNames, questions, modelRules, onAnswer]);
+    return needsYouQueue(waitingRows, modelQuestions, modelRules.alerts, featureAsks(features, waitingRows));
+  }, [team, agents, device, budget, projectNames, questions, modelRules, onAnswer, features]);
   useTabAlert(queue.count, alerts.tabCount && status !== "no-key", iconSvg);
   useJumpKey(queue.agents, selected, select, alerts.jumpKey && status !== "no-key");
 
@@ -194,6 +208,8 @@ export function App({
           {...(onAnswer ? { onAnswer } : {})}
           {...(onModelAction ? { onModelAction } : {})}
           jumpKey={alerts.jumpKey}
+          features={features}
+          {...(onApproveFeature ? { onApproveFeature } : {})}
           open={needsOpen}
           onToggle={() => {
             setNeedsOpen(!needsOpen);
@@ -244,6 +260,7 @@ export function App({
               <ProjectsTab
                 rows={rows}
                 now={now}
+                features={features}
                 names={projectNames}
                 {...(refusedRename ? { refused: refusedRename } : {})}
                 {...(onRenameProject ? { onRename: onRenameProject } : {})}
@@ -254,7 +271,9 @@ export function App({
           {
             id: "board",
             label: "Board",
-            panel: <BoardTab rows={rows} now={now} onSelect={select} modelRules={modelRules} />,
+            panel: (
+              <BoardTab rows={rows} now={now} onSelect={select} modelRules={modelRules} features={features} />
+            ),
           },
           {
             id: "tokens",
@@ -267,6 +286,7 @@ export function App({
                 now={now}
                 rows={rows}
                 modelRules={modelRules}
+                onSelect={select}
                 {...(star ? { starName: nameOf(star) } : {})}
               />
             ),
@@ -309,6 +329,7 @@ export function App({
           life={cardLife}
           titleOf={titleOf}
           modelRules={modelRules}
+          {...(onNameFeature ? { onNameFeature } : {})}
         />
       )}
       {youOpen && (

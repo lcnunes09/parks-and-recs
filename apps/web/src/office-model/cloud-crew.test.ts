@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inTheCloud, placeOf, placesWords } from "./cloud-crew.ts";
+import { inTheCloud, onlyCloud, placeOf, placesWords } from "./cloud-crew.ts";
 import { placeForSeat } from "@parks-and-recs/core";
 
 describe("cloud work at the team's desks", () => {
@@ -11,6 +11,18 @@ describe("cloud work at the team's desks", () => {
     expect(inTheCloud({ runsIn: "cloud" })).toBe(true);
     expect(inTheCloud({ runsIn: "terminal" })).toBe(false);
     expect(inTheCloud({})).toBe(false);
+  });
+});
+
+describe("onlyCloud (a cloud thread runs no status line)", () => {
+  it("is true when work runs only in the cloud", () => {
+    expect(onlyCloud([{ runsIn: "cloud" }, {}])).toBe(true);
+  });
+
+  it("is false when a terminal session is open, when nothing runs, and with no agents", () => {
+    expect(onlyCloud([{ runsIn: "cloud" }, { runsIn: "terminal" }])).toBe(false);
+    expect(onlyCloud([{}, {}])).toBe(false);
+    expect(onlyCloud([])).toBe(false);
   });
 });
 
