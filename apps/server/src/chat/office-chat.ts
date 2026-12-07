@@ -90,6 +90,11 @@ export function startOfficeChat(deps: OfficeChatDeps): OfficeChat {
         add(message.line);
         return;
       case "office_said":
+        // A calm notice is the office speaking at 0 tokens; thoughts and the thank-you are written from the budget.
+        if (message.line.kind === "notice") {
+          add({ at: deps.now(), from: message.line.from, text: message.line.text, kind: "life" });
+          return;
+        }
         // Evening thoughts and the star's thank-you: written from the budget, so marked "fun tokens".
         add({ at: deps.now(), from: message.line.from, text: message.line.text, kind: "social", fun: true });
         return;

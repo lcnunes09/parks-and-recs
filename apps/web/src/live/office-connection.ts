@@ -4,6 +4,7 @@ import {
   isLifeView,
   parseAlerts,
   type ChatLine,
+  type FeatureView,
   type HeardProject,
   type LifeView,
   type NeedsYouAlerts,
@@ -64,6 +65,8 @@ export type ConnectionEvent =
       readonly work?: WorkView;
       /** The plan meter: whether its status line is on, and the last reading (show-work-tokens). */
       readonly plan?: PlanView;
+      /** Every feature the office has seen, with its stage and what it waits for (work-pipeline). */
+      readonly features?: readonly FeatureView[];
       /** Projects heard of in the last 30 days, newest first (tidy-office-panels). Left out by an older office. */
       readonly projects?: readonly HeardProject[];
       /** The names you gave projects, by the office's name for each (tidy-office-panels). Left out by an older office. */
@@ -79,6 +82,8 @@ export type ConnectionEvent =
       readonly project: string;
       readonly reason: "invalid" | "taken" | "unknown-project";
     }
+  /** The board of features changed (work-pipeline). */
+  | { readonly type: "features"; readonly features: readonly FeatureView[] }
   /** You (in this or another window) changed a "Needs you alerts" switch. */
   | { readonly type: "alerts"; readonly alerts: NeedsYouAlerts }
   | { readonly type: "model_rules"; readonly modelRules: ModelRules }
@@ -137,6 +142,12 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 /** Only a release tag or "dev" is shown, so the title can never carry anything else. */
 const isVersion = (value: unknown): value is string =>
   typeof value === "string" && /^(v\d{1,4}\.\d{1,4}\.\d{1,4}|dev)$/.test(value);
+const isFeatureView = (value: unknown): value is FeatureView =>
+  isObject(value) &&
+  typeof value.project === "string" &&
+  typeof value.name === "string" &&
+  Array.isArray(value.steps) &&
+  Array.isArray(value.working);
 const isHeardProject = (value: unknown): value is HeardProject =>
   isObject(value) &&
   typeof value.name === "string" &&
@@ -195,10 +206,13 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(alerts !== undefined ? { alerts } : {}),
       ...(isWorkView(message.work) ? { work: message.work } : {}),
       ...(isPlanView(message.plan) ? { plan: message.plan } : {}),
+      ...(Array.isArray(message.features) ? { features: message.features.filter(isFeatureView) } : {}),
       ...(Array.isArray(message.projects) ? { projects: message.projects.filter(isHeardProject) } : {}),
       ...(projectNames !== undefined ? { projectNames } : {}),
     };
   }
+  if (message.type === "features" && Array.isArray(message.features))
+    return { type: "features", features: message.features.filter(isFeatureView) };
   if (message.type === "projects" && Array.isArray(message.projects)) {
     return { type: "projects", projects: message.projects.filter(isHeardProject) };
   }
@@ -346,6 +360,20 @@ export class OfficeConnection {
   setAlerts(alerts: NeedsYouAlerts): boolean {
     if (!this.live || this.socket === undefined) return false;
     this.socket.send(JSON.stringify({ type: "alerts", alerts }));
+    return true;
+  }
+
+  /** Sends your tap on "Approve the proposal" (or the build, or the review) for a feature. Only on a live connection. */
+  approveFeature(project: string, feature: string, stage: string): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "feature_approve", project, feature, stage }));
+    return true;
+  }
+
+  /** Names the feature of the thread a teammate's card is about; an empty name takes it away. */
+  nameFeature(agentId: string, feature: string): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "feature_name", agentId, feature }));
     return true;
   }
 

@@ -22,8 +22,11 @@ import {
 } from "../office-model/index.ts";
 import {
   ALERTS_ON,
+  FIRST_HIRE_SEAT,
+  harnessFor,
   projectLabel,
   type ChatLine,
+  type FeatureView,
   type NeedsYouAlerts,
   type ProjectNames,
 } from "@parks-and-recs/core";
@@ -67,6 +70,8 @@ export interface OfficeState {
   readonly work: WorkView;
   /** The plan meter: whether the office's status line is on, and its last reading (show-work-tokens). */
   readonly plan: PlanView;
+  /** Every feature the office has seen, with its stage and what it waits for (work-pipeline). */
+  readonly features: readonly FeatureView[];
   /** Projects heard of in the last 30 days, kept by the office (Projects tab). Undefined until it says. */
   readonly projects: readonly HeardProject[] | undefined;
   /** The names you gave projects, kept by the office for every window (none until you rename one). */
@@ -143,6 +148,7 @@ export function createOfficeStore({
     alerts: ALERTS_ON,
     work: NO_WORK,
     plan: NO_PLAN,
+    features: [],
     projects: undefined,
     projectNames: {},
     renameRefused: undefined,
@@ -171,6 +177,7 @@ export function createOfficeStore({
             alerts: event.alerts ?? ALERTS_ON,
             work: event.work ?? NO_WORK,
             plan: event.plan ?? NO_PLAN,
+            features: event.features ?? [],
             projects: event.projects,
             projectNames: event.projectNames ?? {},
           });
@@ -187,6 +194,9 @@ export function createOfficeStore({
         case "alerts":
           // The office's echo of a change, from this window or another: the office stays the source of truth.
           set({ alerts: event.alerts });
+          return;
+        case "features":
+          set({ features: event.features });
           return;
         case "work":
           set({ work: event.work });
@@ -270,7 +280,57 @@ export function rowsOf(
       ...(used === undefined ? {} : { work: used }),
     };
   });
-  return team;
+  return [
+    ...team,
+    ...extraRows(
+      state,
+      team.map((row) => row.member.seat),
+    ),
+  ];
+}
+
+/**
+ * Extra teammates (one-teammate-per-thread): people the team list does not have. Each takes the next free
+ * new-hires desk, in name order, so the same extras sit at the same desks on every window. They are shown only
+ * while the office still sends them as extras; their leaving is a note with no `extra` on it.
+ */
+function extraRows(
+  state: Pick<OfficeState, "agents"> & {
+    readonly device?: string | undefined;
+    readonly budget?: Budget | undefined;
+    readonly work?: WorkView | undefined;
+  },
+  taken: readonly number[],
+): AgentRow[] {
+  const work = state.work ?? NO_WORK;
+  const used = new Set(taken);
+  let seat = FIRST_HIRE_SEAT;
+  const extras = [...state.agents.values()]
+    .filter((agent) => agent.extra !== undefined)
+    .sort((a, b) => a.agentId.localeCompare(b.agentId));
+  return extras.map((agent) => {
+    while (used.has(seat)) seat += 1;
+    used.add(seat);
+    const extra = agent.extra as NonNullable<AgentView["extra"]>;
+    const member: SeatedMember = {
+      agentId: agent.agentId,
+      name: extra.name,
+      title: extra.kind === undefined ? "Extra teammate" : "Codex",
+      kind: extra.kind ?? "extra",
+      // The same words as for any teammate: where it runs and, for Codex, the tool's chip.
+      harness: harnessFor({ kind: extra.kind ?? "claude-code-subagent", signOff: [] }, undefined),
+      desk: extra.desk,
+      look: extra.look,
+      seat,
+    };
+    const worked = workOf(work, agent.agentId);
+    return {
+      ...placed(agent, state.device),
+      title: member.title,
+      member,
+      ...(worked === undefined ? {} : { work: worked }),
+    };
+  });
 }
 
 /**

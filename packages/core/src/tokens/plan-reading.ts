@@ -21,11 +21,13 @@ const limitSchema = z.object({
 export const planLimitsSchema = z.object({
   fiveHour: limitSchema.optional(),
   sevenDay: limitSchema.optional(),
+  /** The weekly limit for Fable only. Claude Code does not report it yet; kept ready for when it does. */
+  sevenDayFable: limitSchema.optional(),
 });
 
 export type PlanLimit = z.infer<typeof limitSchema>;
 export type PlanLimits = z.infer<typeof planLimitsSchema>;
-export type PlanWindow = "fiveHour" | "sevenDay";
+export type PlanWindow = "fiveHour" | "sevenDay" | "sevenDayFable";
 
 /** The last reading the office received, with the time it arrived (ISO, the office's own clock). */
 export interface PlanReading extends PlanLimits {
@@ -59,7 +61,7 @@ function limitFrom(window: unknown, nowMs: number): PlanLimit | undefined {
 }
 
 /**
- * The two windows from the status line's input, and nothing else from it: not the folder, the model, the session
+ * The windows from the status line's input, and nothing else from it: not the folder, the model, the session
  * or the cost (spec: Nothing else leaves). Claude Code sends `rate_limits` only on Pro, Max and Ultra plans, and
  * only after the session's first answer, so an empty result is normal.
  */
@@ -67,12 +69,15 @@ export function limitsFromStatus(status: unknown, nowMs: number): PlanLimits {
   if (typeof status !== "object" || status === null) return {};
   const rateLimits = (status as { rate_limits?: unknown }).rate_limits;
   if (typeof rateLimits !== "object" || rateLimits === null) return {};
-  const r = rateLimits as { five_hour?: unknown; seven_day?: unknown };
+  const r = rateLimits as { five_hour?: unknown; seven_day?: unknown; seven_day_fable?: unknown };
   const fiveHour = limitFrom(r.five_hour, nowMs);
   const sevenDay = limitFrom(r.seven_day, nowMs);
+  // Claude Code does not send a Fable bucket today; the name is the obvious one and is ignored while absent.
+  const sevenDayFable = limitFrom(r.seven_day_fable, nowMs);
   return {
     ...(fiveHour === undefined ? {} : { fiveHour }),
     ...(sevenDay === undefined ? {} : { sevenDay }),
+    ...(sevenDayFable === undefined ? {} : { sevenDayFable }),
   };
 }
 

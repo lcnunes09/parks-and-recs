@@ -226,12 +226,19 @@ describe("parseAgentEvent: harness facts", () => {
     ["model", "Claude Opus!"],
     ["model", "x".repeat(65)],
     ["runsIn", "toaster"],
+    ["workKind", "feature-x"],
+    ["workKind", "Fix"],
     ["sessionName", "two\nlines"],
     ["sessionName", "n".repeat(81)],
     ["topic", "t".repeat(61)],
   ])("drops a %s that is not in the expected shape, and keeps the rest of the note", (field, value) => {
     const result = parseAgentEvent(validRawEvent({ [field]: value }));
     expect(result).toEqual({ ok: true, event: validRawEvent() });
+  });
+
+  it("keeps a kind from the fixed list", () => {
+    const result = parseAgentEvent(validRawEvent({ workKind: "fix" }));
+    expect(result.ok && result.event.workKind).toBe("fix");
   });
 
   it("drops a topic that looks like a secret (A topic that looks like a secret is dropped)", () => {
@@ -268,5 +275,30 @@ describe("isDeviceName", () => {
     ["x".repeat(25), false],
   ])("%s → %s", (name, ok) => {
     expect(isDeviceName(name)).toBe(ok);
+  });
+});
+
+describe("the feature fact (work-pipeline)", () => {
+  const base = {
+    eventId: "e1",
+    agentId: "generalist",
+    sessionId: "s1",
+    project: "parks-and-recs",
+    type: "prompt_received",
+    occurredAt: "2026-12-07T10:00:00-07:00",
+    source: "claude_code_hook",
+  };
+  const featureOf = (feature: unknown) => {
+    const result = parseAgentEvent({ ...base, feature });
+    return result.ok ? result.event.feature : "refused";
+  };
+
+  it("keeps a branch topic of letters, numbers and dashes", () => {
+    expect(featureOf("show-questions-in-needs-you")).toBe("show-questions-in-needs-you");
+  });
+
+  it("drops anything else, and never refuses the note for it", () => {
+    for (const odd of ["Has Spaces", "a/b", "x".repeat(61), "", "UPPER", "tab\tbed"])
+      expect(featureOf(odd)).toBeUndefined();
   });
 });

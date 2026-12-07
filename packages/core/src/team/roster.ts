@@ -148,6 +148,22 @@ export function parseRoster(text: string): (RosterAgent & { readonly desk: reado
   });
 }
 
+/**
+ * The owner's order for giving new threads a teammate: the roster's top-level `thread_order` list of agent ids.
+ * Ids that are not on the roster are ignored later; anything that is not a list of plain ids is ignored here.
+ */
+export function parseThreadOrder(text: string): string[] {
+  let document: unknown;
+  try {
+    document = parse(text);
+  } catch {
+    return [];
+  }
+  const raw: unknown = (document as { thread_order?: unknown } | null)?.thread_order;
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((id): id is string => typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(id));
+}
+
 /** What the office window needs to know about each agent, in roster order (which also sets the seats). */
 export interface TeamMember {
   readonly agentId: string;
