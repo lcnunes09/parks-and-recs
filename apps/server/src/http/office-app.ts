@@ -55,6 +55,8 @@ export interface OfficeAppDeps {
   readonly questions?: QuestionDesk;
   /** The Tokens tab's numbers, when the fun budget is on. */
   readonly budget?: LiveWindowDeps["budget"];
+  /** Work tokens per agent (show-work-tokens). */
+  readonly work?: LiveWindowDeps["work"];
   /** Whether a Cloud crew relay is set up (yes/no only). */
   readonly cloudCrew?: boolean;
   /** Whether the relay refuses the office's read key right now (yes/no only). */
@@ -267,6 +269,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         authTimeoutMs: deps.liveAuthTimeoutMs ?? LIVE_AUTH_TIMEOUT_MS,
         version: deps.version ?? "dev",
         ...(deps.budget !== undefined ? { budget: deps.budget } : {}),
+        ...(deps.work !== undefined ? { work: deps.work } : {}),
         ...(deps.cloudCrew !== undefined ? { cloudCrew: deps.cloudCrew } : {}),
         ...(deps.relayRefused !== undefined ? { relayRefused: deps.relayRefused } : {}),
         ...(deps.life !== undefined ? { life: deps.life } : {}),

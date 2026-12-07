@@ -11,8 +11,8 @@
 
 ## 2. The office counts (core + server)
 
-- [ ] 2.1 Test then add the pure `applyUsage` fold and `workView` (verify: "Counting a turn", "A session that crosses midnight", "This week", "Cloud work counts too")
-- [ ] 2.2 Test then add `WorkTokens` on the server: replay on start, follow the bus, `work` in the snapshot and live messages (verify: "The office restarts")
+- [x] 2.1 Test then add the pure `applyUsage` fold and `workView` (verify: "Counting a turn", "A session that crosses midnight", "This week", "Cloud work counts too")
+- [x] 2.2 Test then add `WorkTokens` on the server: replay on start, follow the bus, `work` in the snapshot and live messages (verify: "The office restarts")
 
 ## 3. The page (UX designer, prototype v6.7)
 
