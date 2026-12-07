@@ -26,6 +26,8 @@ import { SqliteChatBook } from "./chat/sqlite-chat-book.ts";
 import { startOfficeLife } from "./life/office-life.ts";
 import { AlertSettings } from "./alerts/alert-settings.ts";
 import { SqliteAlertBook } from "./alerts/sqlite-alert-book.ts";
+import { ProjectNameSettings } from "./project-names/project-names.ts";
+import { SqliteProjectNameBook } from "./project-names/sqlite-project-name-book.ts";
 import { localDate, ModelRules } from "./models/model-rules.ts";
 import { SqliteModelApprovals } from "./models/sqlite-model-approvals.ts";
 import { officeVersion } from "./office-version.ts";
@@ -212,6 +214,18 @@ export async function startOffice({
   // Your "Needs you alerts" switches, kept here so every window and computer follows the same choice.
   const alertBook = SqliteAlertBook.open(config.dbPath);
   const alerts = new AlertSettings({ book: alertBook, bus });
+  // The names you gave projects, kept here for the same reason.
+  const projectNameBook = SqliteProjectNameBook.open(config.dbPath);
+  const projectNames = new ProjectNameSettings({
+    book: projectNameBook,
+    bus,
+    projects: () => [
+      ...new Set([
+        ...projection.projects().map((project) => project.name),
+        ...projection.snapshot().flatMap((agent) => (agent.project === undefined ? [] : [agent.project])),
+      ]),
+    ],
+  });
 
   const lifeNow = lifeClock(config.lifeTime, () => clock.now().getTime());
   // Office life runs here, not in each page, so a refresh, a second tab and the next start all see one office.
@@ -262,6 +276,7 @@ export async function startOffice({
     chat,
     modelRules,
     alerts,
+    projectNames,
   });
   await app.listen({ host: LOOPBACK, port: config.port });
 
@@ -285,6 +300,7 @@ export async function startOffice({
       fun?.stop();
       chatBook.close();
       alertBook.close();
+      projectNameBook.close();
       log.close();
     },
   };
