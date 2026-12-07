@@ -11,7 +11,7 @@
 
 ## 3. One teammate per session
 
-- [ ] 3.1 Core: `SessionSeats` gives the first Codex session Remy and each further concurrent one an extra teammate, the same on every computer, test first
+- [ ] 3.1 Core: the shared seating function (from `one-teammate-per-thread`) with the pool `[codex]` gives the first Codex session Remy and each further concurrent one an extra teammate, the same on every computer, test first
 - [ ] 3.2 Core: extra teammates get a spare name, a look seeded by the session id, a free new-hires seat and the Codex chip; no fun wallet, test first
 - [ ] 3.3 Core: an extra teammate leaves on session end or after 30 quiet minutes (injected clock), test first
 - [ ] 3.4 Prototype: extra Codex teammates at new-hires desks (UX designer, design check)

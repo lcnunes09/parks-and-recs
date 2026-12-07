@@ -49,9 +49,12 @@ decides who shows it, the same place that decides for Claude threads (`one-teamm
 lives in one place (Single Responsibility; the reporter stays simple and needs no shared state between
 sessions). In core's projection:
 
-- A small `SessionSeats` table maps session id → teammate. The first Codex session takes `codex` (Remy). A
-  further concurrent one gets an extra teammate id such as `codex~2`, the lowest free number.
-- Names come from a fixed list of spare names; the look (skin, hair, shirt, accessory) is picked with the
+- The shared seating function from `one-teammate-per-thread` maps session id → teammate, given a "regular
+  team" pool: the build team for Claude threads, `[codex]` for Codex. So Codex takes Remy first, never a build
+  teammate, and Claude threads never take Remy. A further concurrent Codex session gets an extra teammate with
+  the id `extra:<name>`.
+- Names come from the shared spare list (Nova, Juno, Milo, Ada, Theo, Lux, Kai, Bea, then "Nova 2" and so on),
+  shared with Claude extras so two extras never have the same name; the look (skin, hair, shirt, accessory) is picked with the
   seeded random generator, seeded by the session id, so every office draws the same person (CLAUDE.md: life
   code takes an injected, seeded generator).
 - Seats: the next free new-hires seat (the same seat list Remy uses); extras free their seat when they leave.
