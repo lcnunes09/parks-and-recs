@@ -154,6 +154,7 @@ describe("GET /live", () => {
           parts: { input: today, cacheWrite: 0, cacheRead: 0, output: 0 },
         },
       },
+      threads: [],
       days: [],
     });
     const { port, bus } = await setup({ work });

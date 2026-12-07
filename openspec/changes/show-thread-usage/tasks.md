@@ -2,10 +2,10 @@
 
 ## 1. Count work tokens per thread
 
-- [ ] 1.1 Failing tests in work-tally.test.ts: per-thread totals for today and this week, helpers counted for their
+- [x] 1.1 Failing tests in work-tally.test.ts: per-thread totals for today and this week, helpers counted for their
       thread, repeated notes counted once, latest title wins, "Untitled session" when there is none
-- [ ] 1.2 Add the per-session index and `threads(today, period)` to `WorkTally`; make 1.1 pass
-- [ ] 1.3 Failing test, then add shares (whole percent of the period total)
+- [x] 1.2 Add the per-session index and `threads(today, period)` to `WorkTally`; make 1.1 pass
+- [x] 1.3 Failing test, then add shares (whole percent of the period total)
 
 ## 2. Show the list on the Tokens tab
 

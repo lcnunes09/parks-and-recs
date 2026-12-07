@@ -34,6 +34,7 @@ const amara = { ...named("ux-designer", "Amara", "UX designer", { state: "idle" 
 const rosa = named("release-keeper", "Rosa", "Release keeper", { state: "idle" });
 const WORK: WorkView = {
   agents: { builder: LEO_WORK, "ux-designer": QUIET },
+  threads: [],
   days: [
     { day: "2026-12-06", work: 4_300_000 },
     { day: "2026-12-07", work: 1_234_000 },

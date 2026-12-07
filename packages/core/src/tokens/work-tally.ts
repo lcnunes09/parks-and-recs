@@ -24,8 +24,21 @@ export interface AgentWork {
   readonly parts: ModelUsage;
 }
 
+/** One thread (a Claude Code session) and its work tokens, helpers included (thread-usage). */
+export interface ThreadWork {
+  readonly sessionId: string;
+  /** The session's latest title; left out when it never had one (the page says "Untitled session"). */
+  readonly title?: string;
+  /** The agent the session last showed as. */
+  readonly agentId: string;
+  readonly today: number;
+  readonly week: number;
+}
+
 export interface WorkView {
   readonly agents: Readonly<Record<string, AgentWork>>;
+  /** Threads with work this week, biggest week first. */
+  readonly threads: readonly ThreadWork[];
   /** The last seven days, oldest first, the whole team's work tokens each. */
   readonly days: readonly { readonly day: string; readonly work: number }[];
 }
@@ -73,6 +86,10 @@ export class WorkTally {
   private readonly marks = new Map<string, ModelUsage>();
   /** Tokens per day → agent → model. */
   private readonly byDay = new Map<string, Map<string, Map<string, ModelUsage>>>();
+  /** Tokens per day → session: a helper's tokens count for the session that started it. */
+  private readonly threadDays = new Map<string, Map<string, number>>();
+  /** The latest title and agent each session showed. */
+  private readonly threadInfo = new Map<string, { title?: string; agentId: string }>();
 
   /** Counts one note's totals; a note without totals changes nothing. */
   add(event: AgentEvent): void {
@@ -86,12 +103,49 @@ export class WorkTally {
       const added = difference(totals, this.marks.get(key));
       this.marks.set(key, totals);
       if (totalOf(added) === 0) continue;
+      this.addThread(day, event, totalOf(added));
       const agents = this.byDay.get(day) ?? new Map<string, Map<string, ModelUsage>>();
       const models = agents.get(agent) ?? new Map<string, ModelUsage>();
       models.set(model, plus(models.get(model) ?? ZERO, added));
       agents.set(agent, models);
       this.byDay.set(day, agents);
     }
+  }
+
+  private addThread(day: string, event: AgentEvent, tokens: number): void {
+    const sessions = this.threadDays.get(day) ?? new Map<string, number>();
+    sessions.set(event.sessionId, (sessions.get(event.sessionId) ?? 0) + tokens);
+    this.threadDays.set(day, sessions);
+    const before = this.threadInfo.get(event.sessionId);
+    const title = event.sessionName ?? before?.title;
+    this.threadInfo.set(event.sessionId, {
+      ...(title === undefined ? {} : { title }),
+      agentId: event.agentId,
+    });
+  }
+
+  private threads(today: string, monday: string): ThreadWork[] {
+    const week = new Map<string, { today: number; week: number }>();
+    for (const [day, sessions] of this.threadDays) {
+      if (day < monday || day > today) continue;
+      for (const [sessionId, tokens] of sessions) {
+        const entry = week.get(sessionId) ?? { today: 0, week: 0 };
+        entry.week += tokens;
+        if (day === today) entry.today += tokens;
+        week.set(sessionId, entry);
+      }
+    }
+    return [...week]
+      .map(([sessionId, used]): ThreadWork => {
+        const info = this.threadInfo.get(sessionId);
+        return {
+          sessionId,
+          ...(info?.title === undefined ? {} : { title: info.title }),
+          agentId: info?.agentId ?? "",
+          ...used,
+        };
+      })
+      .sort((a, b) => b.week - a.week);
   }
 
   /** Today and this week per agent, and the last seven days, for `today` on this computer's clock. */
@@ -121,6 +175,6 @@ export class WorkTally {
         for (const used of models.values()) work += totalOf(used);
       return { day, work };
     });
-    return { agents, days };
+    return { agents, threads: this.threads(today, monday), days };
   }
 }
