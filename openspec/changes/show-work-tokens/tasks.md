@@ -2,10 +2,12 @@
 
 ## 1. Notes carry token counts (core + hooks)
 
-- [ ] 1.1 Test then add the `usage` soft fact to the note schema (verify: "Token counts are kept", "Token counts that are not numbers are dropped")
-- [ ] 1.2 Test then add `tallyLog` with a log fixture: one answer over three lines counts once, sidechain and other sessions skipped (verify: "An answer written in several pieces is counted once")
-- [ ] 1.3 Test then add `readUsage`: path check, read from the cached offset, 16 MB cap, cache file mode 600 (verify: "No log", "A long session stays quick")
-- [ ] 1.4 Test then send `usage` on Stop, SubagentStop and SessionEnd, locally and to the relay (verify: "Only numbers leave the log", "A helper's tokens are its own")
+- [x] 1.1 Test then add the `usage` soft fact to the note schema (verify: "Token counts are kept", "Token counts that are not numbers are dropped")
+- [x] 1.2 Test then add `tallyLog` with a log fixture: one answer over three lines counts once, sidechain and other sessions skipped (verify: "An answer written in several pieces is counted once")
+- [x] 1.3 Test then add `readUsage`: path check, read from the cached offset, 16 MB cap, cache file mode 600 (verify: "No log", "A long session stays quick")
+- [x] 1.4 Test then send `usage` on Stop, SubagentStop and SessionEnd, locally and to the relay (verify: "Only numbers leave the log", "A helper's tokens are its own")
+  - Checked on a real 1,000-line session log: the totals match a separate count by answer id. The relay passes the
+    counts through (it uses the same rules), but your deployed relay only does so after `npx wrangler deploy`.
 
 ## 2. The office counts (core + server)
 
