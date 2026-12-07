@@ -39,7 +39,8 @@ async function limitsFrom(deps: PlanLineDeps): Promise<PlanLimits> {
 
 /** Sends the reading to the office when there is one, the office is set up here, and a minute has passed. */
 async function passOn(limits: PlanLimits, deps: PlanLineDeps): Promise<void> {
-  if (limits.fiveHour === undefined && limits.sevenDay === undefined) return;
+  if (limits.fiveHour === undefined && limits.sevenDay === undefined && limits.sevenDayFable === undefined)
+    return;
   // A cloud session has no office next door; its line still shows.
   if (deps.env.CLAUDE_CODE_REMOTE === "true") return;
   const last = deps.readLastSent();

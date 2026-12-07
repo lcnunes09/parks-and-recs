@@ -15,10 +15,10 @@
 
 ## 3. Plan meter wording and the Fable row
 
-- [ ] 3.1 Failing tests: "From your terminal, as of …", the cloud-only message, the Fable row "Not reported by
+- [x] 3.1 Failing tests: "From your terminal, as of …", the cloud-only message, the Fable row "Not reported by
       Claude Code yet"
-- [ ] 3.2 Implement the wording and the optional Fable field in the status line reading
-- [ ] 3.3 Update docs/work-tokens.md: what the office can and cannot read, and why it never uses your login
+- [x] 3.2 Implement the wording and the optional Fable field in the status line reading
+- [x] 3.3 Update docs/work-tokens.md: what the office can and cannot read, and why it never uses your login
 
 ## 4. Check with the owner
 
