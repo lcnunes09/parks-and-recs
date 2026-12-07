@@ -23,6 +23,7 @@ describe("loadConfig", () => {
       port: DEFAULT_PORT,
       dbPath: "/home/owner/.parks-and-recs/data/office.db",
       tokenPath: "/home/owner/.parks-and-recs/office.env",
+      claudeSettingsPath: "/home/owner/.claude/settings.json",
     });
   });
 

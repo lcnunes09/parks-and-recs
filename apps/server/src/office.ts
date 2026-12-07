@@ -1,9 +1,18 @@
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { hostname as machineHostname } from "node:os";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lifeClock, seatTeam, teamFrom, type Clock, type Roster } from "@parks-and-recs/core";
+import {
+  lifeClock,
+  seatTeam,
+  statusLineOwner,
+  teamFrom,
+  type Clock,
+  type PlanLimits,
+  type PlanView,
+  type Roster,
+} from "@parks-and-recs/core";
 import { InProcessEventBus } from "./bus/in-process-event-bus.ts";
 import type { OfficeMessage } from "./bus/office-messages.ts";
 import { ensureInstallId, ensureToken, type OfficeConfig } from "./config.ts";
@@ -27,6 +36,7 @@ import { postToRelay } from "./relay/relay-forwarder.ts";
 import { sharingSettings } from "./relay/sharing.ts";
 import { SqliteSeatBook } from "./seats/sqlite-seat-book.ts";
 import { startTicker } from "./ticker.ts";
+import { SqlitePlanBook } from "./work/sqlite-plan-book.ts";
 import { WorkTokens } from "./work/work-tokens.ts";
 
 /** The built office page, inside the same installed version as this server (`apps/web/dist`). */
@@ -58,6 +68,16 @@ export interface OfficeDeps {
 export interface RunningOffice {
   readonly address: { readonly host: string; readonly port: number };
   stop(): Promise<void>;
+}
+
+/** A file's text, or undefined when it is missing or cannot be read. */
+function readIfThere(path: string): string | undefined {
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
+    return existsSync(path) ? readFileSync(path, "utf8") : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Composition root: wires the real parts together and starts listening. */
@@ -127,6 +147,22 @@ export async function startOffice({
     },
   });
   work.start();
+
+  // The plan meter (show-work-tokens): the last reading from the office's status line, and whether that line is set
+  // up in Claude Code's settings here (read each time a window asks, so the Control tower is never out of date).
+  const planBook = SqlitePlanBook.open(config.dbPath);
+  const plan = {
+    view: (): PlanView => {
+      const reading = planBook.latest();
+      return {
+        line: statusLineOwner(readIfThere(config.claudeSettingsPath)) === "ours",
+        ...(reading !== undefined ? { reading } : {}),
+      };
+    },
+    save: (limits: PlanLimits) => {
+      planBook.save({ ...limits, at: clock.now().toISOString() });
+    },
+  };
 
   const stopTicker = startTicker(() => {
     projection.refresh();
@@ -200,6 +236,7 @@ export async function startOffice({
     ...(writeAnswer !== undefined ? { writeAnswer } : {}),
     ...(fun !== undefined ? { budget: fun.report } : {}),
     work: () => work.view(),
+    plan,
     cloudCrew: relay !== undefined,
     ...(relay !== undefined ? { relayRefused: relay.refused } : {}),
     life,
@@ -222,6 +259,7 @@ export async function startOffice({
       await app.close();
       projection.stop();
       work.stop();
+      planBook.close();
       modelRules.stop();
       approvals.close();
       fun?.stop();

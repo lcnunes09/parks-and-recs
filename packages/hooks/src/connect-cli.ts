@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { answersOn } from "./answer-hook.ts";
 import { ask, readIfThere as read, writeAtomically, writeBackup } from "./cli-io.ts";
+import { withoutPlanLine } from "./plan-line-settings.ts";
 import { answerCommand, gateCommand, planConnect, planDisconnect, reporterCommand } from "./settings.ts";
 
 /* eslint-disable security/detect-non-literal-fs-filename --
@@ -67,8 +68,10 @@ function disconnect(): number {
     console.log("There is no Claude Code settings file, so nothing to disconnect.");
     return 0;
   }
-  writeAtomically(settingsPath, planDisconnect(current, read(backupPath), command, answer, gate));
-  console.log("Disconnected. Your own hooks and settings are kept.");
+  // The office's status line goes too (show-work-tokens); a status line of your own stays.
+  const withoutHooks = planDisconnect(current, read(backupPath), command, answer, gate);
+  writeAtomically(settingsPath, withoutPlanLine(withoutHooks));
+  console.log("Disconnected. Your own hooks, status line and settings are kept.");
   return 0;
 }
 

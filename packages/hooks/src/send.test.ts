@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
-import { askOffice, sendNote, sendToRelay, SEND_TIMEOUT_MS } from "./send.ts";
+import { askOffice, sendNote, sendPlan, sendToRelay, PLAN_TIMEOUT_MS, SEND_TIMEOUT_MS } from "./send.ts";
 
 const note = { eventId: "e1", type: "tool_started" };
 const servers: Server[] = [];
@@ -11,7 +11,9 @@ afterEach(() => {
 /** A tiny stand-in office that answers with `status` after `delayMs`, and records what it received. */
 async function fakeOffice(status: number, delayMs = 0) {
   const received: { auth: string | undefined; body: string }[] = [];
+  const paths: (string | undefined)[] = [];
   const server = createServer((request, response) => {
+    paths.push(request.url);
     let body = "";
     request.on("data", (chunk: Buffer) => (body += chunk.toString()));
     request.on("end", () => {
@@ -23,8 +25,25 @@ async function fakeOffice(status: number, delayMs = 0) {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   const port = address && typeof address === "object" ? address.port : 0;
-  return { port, received };
+  return { port, received, paths };
 }
+
+describe("sendPlan", () => {
+  it("posts the reading with the key to the office's /plan", async () => {
+    const office = await fakeOffice(204);
+    const limits = { fiveHour: { usedPercent: 42, resetsAt: 1_800_000_000 } };
+    expect(await sendPlan(limits, { port: office.port, token: "k".repeat(43) })).toBe("sent");
+    expect(office.received).toEqual([{ auth: `Bearer ${"k".repeat(43)}`, body: JSON.stringify(limits) }]);
+    expect(office.paths).toEqual(["/plan"]);
+  });
+
+  it("gives up after 300 ms, so the status line is never slow", async () => {
+    const office = await fakeOffice(204, 10_000);
+    const started = Date.now();
+    expect(await sendPlan({}, { port: office.port, token: "k" })).toBe("unreachable");
+    expect(Date.now() - started).toBeLessThan(PLAN_TIMEOUT_MS + 400);
+  });
+});
 
 describe("sendNote", () => {
   it("sends the note with the key to the local office", async () => {

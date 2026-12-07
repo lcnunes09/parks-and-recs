@@ -6,6 +6,7 @@ import {
   type ChatLine,
   type LifeView,
   type SeatedMember,
+  type PlanView,
   type WorkView,
 } from "@parks-and-recs/core";
 import { OFF, type BudgetReport } from "../budget/report.ts";
@@ -60,6 +61,8 @@ export interface LiveWindowDeps {
   readonly chat?: { newest(): readonly ChatLine[] };
   /** Work tokens per agent, today and this week (show-work-tokens). Left out, the page shows none. */
   readonly work?: () => WorkView;
+  /** The plan meter: whether the office's status line is on here, and its last reading (show-work-tokens). */
+  readonly plan?: () => PlanView;
   /** The model rule: approvals and alerts, and the owner's Approve and Remove. */
   readonly modelRules?: Pick<ModelRules, "view" | "approveAlert" | "approveAsked" | "remove">;
 }
@@ -172,6 +175,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       ...(deps.chat !== undefined ? { chat: deps.chat.newest() } : {}),
       ...(deps.modelRules !== undefined ? { modelRules: deps.modelRules.view() } : {}),
       ...(deps.work !== undefined ? { work: deps.work() } : {}),
+      ...(deps.plan !== undefined ? { plan: deps.plan() } : {}),
     });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
@@ -181,6 +185,8 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (message.kind === "chat_said") send({ type: "chat", line: message.line });
       if (message.kind === "work_changed" && deps.work !== undefined)
         send({ type: "work", work: deps.work() });
+      if (message.kind === "plan_changed" && deps.plan !== undefined)
+        send({ type: "plan", plan: deps.plan() });
       if (message.kind === "model_rules_changed" && deps.modelRules !== undefined) {
         send({ type: "model_rules", ...deps.modelRules.view() });
       }

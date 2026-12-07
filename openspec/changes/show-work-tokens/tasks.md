@@ -23,7 +23,7 @@
 
 ## 4. Plan meter
 
-- [ ] 4.1 Test then add the status line command (verify: "Nothing else leaves", "The office is closed")
+- [x] 4.1 Test then add the status line command (verify: "Nothing else leaves", "The office is closed")
 - [ ] 4.2 Test then add `POST /plan`, the `plan_reading` table and the meters (verify: "A fresh reading", "No reading yet", "Only one limit reported", "The limit has reset")
 - [ ] 4.3 Test then add the setup step, disconnect and the Control tower line (verify: "Saying yes", "You already have one")
 
