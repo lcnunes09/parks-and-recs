@@ -103,6 +103,29 @@ test.describe("desktop", () => {
   });
 });
 
+/**
+ * The office's icon (add-office-icon), drawn into two mock browser tabs, dark and light, at the size a tab uses,
+ * plus the bookmark and home-screen sizes. A test browser has no tab bar of its own to photograph.
+ */
+test("the office's icon in a tab", async ({ page }) => {
+  const tab = (bar: string, active: string, ink: string): string =>
+    `<div style="background:${bar};padding:8px 8px 0;display:flex;gap:2px;font:12px system-ui">
+       <div style="background:${active};color:${ink};border-radius:8px 8px 0 0;padding:8px 12px;display:flex;gap:8px;align-items:center;width:220px">
+         <img src="${office.address}favicon.svg" width="16" height="16" alt=""> Parks &amp; Recs office</div>
+       <div style="color:${ink};opacity:.6;padding:8px 12px">Other tab</div></div>`;
+  await page.setViewportSize({ width: 520, height: 300 });
+  await page.setContent(
+    `<body style="margin:0;font:12px system-ui;background:#fff">
+       ${tab("#202124", "#35363a", "#e8eaed")}${tab("#dee1e6", "#ffffff", "#1f1f1f")}
+       <div style="display:flex;gap:24px;align-items:end;padding:16px">
+         <img src="${office.address}favicon.svg" width="16"><img src="${office.address}favicon.svg" width="32">
+         <img src="${office.address}favicon-32.png"><img src="${office.address}apple-touch-icon.png" width="90">
+         <img src="${office.address}icon-192.png" width="96"></div></body>`,
+  );
+  await expect(page.locator("img").first()).toHaveJSProperty("complete", true);
+  await page.screenshot({ path: `${SHOTS}/icon-tab.png` });
+});
+
 test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 
