@@ -25,5 +25,7 @@ export type OfficeMessage =
   | { readonly kind: "invite_said"; readonly line: ChatLine }
   /** A new line in today's chat, for every window. */
   | { readonly kind: "chat_said"; readonly line: ChatLine }
+  /** New work-token counts arrived, or a new day started: windows get the new figures (show-work-tokens). */
+  | { readonly kind: "work_changed" }
   /** The model rule's alerts or the owner's standing approvals changed: windows get the new view. */
   | { readonly kind: "model_rules_changed" };

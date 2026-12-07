@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { parseOfficeToken, parseRoster } from "@parks-and-recs/core";
+import { parseOfficeToken, parseRoster, type ModelUsage, type WorkUsage } from "@parks-and-recs/core";
 import type { OfficeAddress, SendOutcome } from "./send.ts";
 import { cloudOriginFrom } from "./cloud-origin.ts";
 import { runsInFrom } from "./runs-in.ts";
 import { reportsItself } from "./settings.ts";
 import { CLAUDE_CODE, type HookTable } from "./hook-mapping.ts";
 import { toEvent } from "./to-event.ts";
+import type { UsageTarget } from "./usage/read-usage.ts";
+import { usageTarget } from "./usage/usage-target.ts";
 
 const readOrUndefined = (read: (() => string) | undefined): string | undefined => {
   try {
@@ -46,6 +48,24 @@ export interface ReporterDeps {
   readonly repoFolder?: string;
   /** The opening folder's settings, for a payload with no transcript path (older Claude Code). */
   readonly readProjectSettings?: () => string;
+  /** A log's token totals so far, per model (show-work-tokens); left out, notes carry no totals. */
+  readonly readUsage?: (target: UsageTarget) => Readonly<Record<string, ModelUsage>> | undefined;
+}
+
+/**
+ * The log's token totals for the hooks that end a turn, a helper or a session, numbers only; nothing when the log
+ * can't be read. Only Claude Code's logs are read: Codex keeps its own, not counted yet.
+ */
+function usageFor(deps: ReporterDeps, tool: HookTable, payload: unknown): WorkUsage | undefined {
+  if (tool !== CLAUDE_CODE || deps.readUsage === undefined) return undefined;
+  const target = usageTarget(deps.hookName, payload);
+  if (target === undefined) return undefined;
+  try {
+    const models = deps.readUsage(target);
+    return models === undefined ? undefined : { part: target.part, models };
+  } catch {
+    return undefined;
+  }
 }
 
 /** Claude Code names a session's transcript folder after the folder it opened in, with every other sign as "-". */
@@ -113,9 +133,10 @@ export async function runReporter(deps: ReporterDeps): Promise<void> {
     const key = parseOfficeToken(officeEnv);
     if (key === undefined) return;
 
+    const payload = JSON.parse(await deps.readStdin()) as unknown;
     const event = toEvent(
       deps.hookName,
-      JSON.parse(await deps.readStdin()) as unknown,
+      payload,
       {
         defaultAgent: tool.agent,
         rosterIds: new Set(parseRoster(deps.readRoster()).map((agent) => agent.id)),
@@ -125,6 +146,7 @@ export async function runReporter(deps: ReporterDeps): Promise<void> {
         // Where it runs is read from Claude Code's environment, so other tools leave it out rather than guess.
         runsIn: tool === CLAUDE_CODE ? runsInFrom(deps.env) : undefined,
         shareTopic: sharesTopic(officeEnv),
+        usage: usageFor(deps, tool, payload),
       },
       tool,
     );
@@ -149,6 +171,7 @@ async function reportFromTheCloud(deps: ReporterDeps, payload: unknown): Promise
     projectFor: deps.projectFor,
     runsIn: "cloud",
     shareTopic: false,
+    usage: usageFor(deps, CLAUDE_CODE, payload),
   });
   if (event !== null) await deps.sendToRelay({ ...event, ...cloudOriginFrom(deps.env) }, target);
 }

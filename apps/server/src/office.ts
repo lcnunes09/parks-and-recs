@@ -22,11 +22,12 @@ import { OfficeProjection } from "./projection/office-projection.ts";
 import { QuestionDesk } from "./questions/question-desk.ts";
 import { recordActivity } from "./record-activity.ts";
 import { connectRelay, type ConnectRelayDeps } from "./relay/connect-relay.ts";
-import { fetchFromRelay, relaySettings, settingOf } from "./relay/relay-collector.ts";
+import { fetchFromRelay, relaySettings, repeatedSettings, settingOf } from "./relay/relay-collector.ts";
 import { postToRelay } from "./relay/relay-forwarder.ts";
 import { sharingSettings } from "./relay/sharing.ts";
 import { SqliteSeatBook } from "./seats/sqlite-seat-book.ts";
 import { startTicker } from "./ticker.ts";
+import { WorkTokens } from "./work/work-tokens.ts";
 
 /** The built office page, inside the same installed version as this server (`apps/web/dist`). */
 export const WEB_ROOT = fileURLToPath(new URL("../../web/dist", import.meta.url));
@@ -72,6 +73,8 @@ export async function startOffice({
   funWriter,
 }: OfficeDeps): Promise<RunningOffice> {
   const token = ensureToken(config.tokenPath);
+  // A second, read-only key for widgets: it opens the dashboard summary and nothing else.
+  const dashboardToken = ensureToken(config.dashboardTokenPath);
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
   mkdirSync(dirname(config.dbPath), { recursive: true, mode: 0o700 });
   const log = SqliteEventLog.open(config.dbPath);
@@ -95,6 +98,11 @@ export async function startOffice({
   modelRules.start();
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
   const officeEnv = readFileSync(config.tokenPath, "utf8");
+  // A setting on two lines is how a replaced key can linger. Say so (names only), so it is easy to tidy up.
+  for (const name of repeatedSettings(officeEnv))
+    say(
+      `office.env sets ${name} on more than one line. The office uses the last one, as your shell does; delete the others so there is only one.`,
+    );
 
   // The fun budget: only with a fun key in office.env. Without it the office never calls a model.
   const funKey = funKeyFrom(officeEnv);
@@ -112,8 +120,24 @@ export async function startOffice({
         });
   if (fun !== undefined) say("The fun budget is on.");
 
+  // Work tokens per agent, from the counts on notes (show-work-tokens): rebuilt from the history, no table of its own.
+  const work = new WorkTokens({
+    log,
+    bus,
+    today: () => localDate(clock.now()),
+    later: (run, ms) => {
+      const timer = setTimeout(run, ms);
+      timer.unref();
+      return () => {
+        clearTimeout(timer);
+      };
+    },
+  });
+  work.start();
+
   const stopTicker = startTicker(() => {
     projection.refresh();
+    work.tick();
     void fun?.tick();
   });
 
@@ -170,6 +194,7 @@ export async function startOffice({
   const app = buildOfficeApp({
     port: config.port,
     token,
+    dashboardToken,
     eventLog: log,
     record: relay?.record ?? record,
     projection,
@@ -182,6 +207,7 @@ export async function startOffice({
     ...(questions !== undefined ? { questions } : {}),
     ...(writeAnswer !== undefined ? { writeAnswer } : {}),
     ...(fun !== undefined ? { budget: fun.report } : {}),
+    work: () => work.view(),
     cloudCrew: relay !== undefined,
     ...(relay !== undefined ? { relayRefused: relay.refused } : {}),
     life,
@@ -203,6 +229,7 @@ export async function startOffice({
       stopTicker();
       await app.close();
       projection.stop();
+      work.stop();
       modelRules.stop();
       approvals.close();
       fun?.stop();

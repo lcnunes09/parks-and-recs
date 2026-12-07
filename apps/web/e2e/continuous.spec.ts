@@ -29,6 +29,8 @@ async function openOffice(page: Page) {
 
 /** Where a teammate's card says they are, such as "At the café". */
 async function placeOf(page: Page, name: string) {
+  // Only the tab in front gets animation frames; a tab behind it shows where people were when it lost the front.
+  await page.bringToFront();
   await page.getByRole("navigation", { name: "Team" }).getByRole("button", { name }).click();
   const card = page.getByRole("dialog", { name });
   // The card's "Where" line.
@@ -68,12 +70,17 @@ test("A refresh: someone out at a spot is shown there again after a reload, and 
   await expect(reloaded.getByRole("status")).toHaveText(/working/);
 
   // A fresh start would put everyone at their desks; the same office shows what the open window shows.
+  // One look takes two card openings on a page that has just drawn its first 3D frame, which can take over 10 s
+  // with software graphics (CI), so the poll gets far longer than its 5 s default to finish even one look.
   const name = who ?? "";
   await expect
-    .poll(async () => {
-      const after = await placeOf(reloaded, name);
-      return after === (await placeOf(open, name)) ? after : `${after} (the open window differs)`;
-    })
+    .poll(
+      async () => {
+        const after = await placeOf(reloaded, name);
+        return after === (await placeOf(open, name)) ? after : `${after} (the open window differs)`;
+      },
+      { timeout: 45_000 },
+    )
     .not.toMatch(/differs|^At the desk$/);
   await expect(chat).toContainText("Editing a file");
 });

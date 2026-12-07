@@ -4,6 +4,7 @@ import {
   type AgentEvent,
   type PermissionMode,
   type RunsIn,
+  type WorkUsage,
 } from "@parks-and-recs/core";
 import { CLAUDE_CODE, type HookTable } from "./hook-mapping.ts";
 
@@ -19,6 +20,8 @@ export interface ReporterContext {
   readonly runsIn?: RunsIn | undefined;
   /** You switched on sharing the first words of your prompt (`OFFICE_SHARE_TOPIC=1`). Off by default. */
   readonly shareTopic?: boolean;
+  /** The log's token totals, numbers only, for the hooks that end a turn, a helper or a session (show-work-tokens). */
+  readonly usage?: WorkUsage | undefined;
 }
 
 /** The topic is the first words of a prompt: one line, at most 60 characters. */
@@ -61,7 +64,8 @@ const textField = (payload: Record<string, unknown>, key: string): string | unde
 
 /**
  * Builds the activity note for one hook call. It reads ONLY session_id, cwd, tool_name, agent_type,
- * permission_mode, model and session_title, plus the prompt's first words when you switched the topic on.
+ * permission_mode, model and session_title, plus the prompt's first words when you switched the topic on, and the
+ * token totals the reporter counted from the session's log (numbers only).
  * Commands, file contents, replies and paths are never touched (allow-list, not pass-through).
  * Returns null when there is nothing safe and valid to send.
  */
@@ -97,6 +101,7 @@ export function toEvent(
       table.topics && context.shareTopic === true && hookName === "UserPromptSubmit"
         ? topicOf(textField(fields, "prompt"))
         : undefined,
+    usage: context.usage,
   };
 
   const result = parseAgentEvent({

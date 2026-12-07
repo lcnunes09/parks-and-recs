@@ -25,6 +25,8 @@ export interface OfficeConfig {
   readonly port: number;
   readonly dbPath: string;
   readonly tokenPath: string;
+  /** The dashboard's read-only key, kept apart from the office key so a widget can only look (read-only-dashboard). */
+  readonly dashboardTokenPath: string;
   /**
    * Only for the browser tests and design screenshots: the time of day office life starts at ("10:00") and the text
    * its days are seeded from, so the same scene shows on every run. Never set in a real office.
@@ -45,6 +47,7 @@ export function loadConfig(env: NodeJS.ProcessEnv, homeDir: string): OfficeConfi
     // Outside the version folders, so updates and rollbacks never touch the history.
     dbPath: join(home, "data", "office.db"),
     tokenPath: join(home, "office.env"),
+    dashboardTokenPath: join(home, "dashboard.env"),
     ...(env.OFFICE_LIFE_TIME ? { lifeTime: env.OFFICE_LIFE_TIME } : {}),
     ...(env.OFFICE_LIFE_SEED !== undefined && LIFE_SEED.test(env.OFFICE_LIFE_SEED)
       ? { lifeSeed: env.OFFICE_LIFE_SEED }

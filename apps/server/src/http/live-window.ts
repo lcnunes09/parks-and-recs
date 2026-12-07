@@ -6,6 +6,7 @@ import {
   type LifeView,
   type SeatedMember,
   type WalkTo,
+  type WorkView,
 } from "@parks-and-recs/core";
 import { OFF, type BudgetReport } from "../budget/report.ts";
 import type { EventBus } from "../bus/event-bus.ts";
@@ -56,6 +57,8 @@ export interface LiveWindowDeps {
   readonly life?: { view(): LifeView; walk(to: WalkTo): void };
   /** Today's chat, kept by the office: the newest lines for a window that just opened. */
   readonly chat?: { newest(): readonly ChatLine[] };
+  /** Work tokens per agent, today and this week (show-work-tokens). Left out, the page shows none. */
+  readonly work?: () => WorkView;
   /** The model rule: approvals and alerts, and the owner's Approve and Remove. */
   readonly modelRules?: Pick<ModelRules, "view" | "approveAlert" | "approveAsked" | "remove">;
 }
@@ -157,6 +160,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       ...(deps.life !== undefined ? { life: deps.life.view() } : {}),
       ...(deps.chat !== undefined ? { chat: deps.chat.newest() } : {}),
       ...(deps.modelRules !== undefined ? { modelRules: deps.modelRules.view() } : {}),
+      ...(deps.work !== undefined ? { work: deps.work() } : {}),
     });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
@@ -164,6 +168,8 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (message.kind === "cloud_crew_changed") send({ type: "cloud_crew", cloudCrew: cloudCrewFlag(deps) });
       if (message.kind === "life_lived") send({ type: "life", life: message.life });
       if (message.kind === "chat_said") send({ type: "chat", line: message.line });
+      if (message.kind === "work_changed" && deps.work !== undefined)
+        send({ type: "work", work: deps.work() });
       if (message.kind === "model_rules_changed" && deps.modelRules !== undefined) {
         send({ type: "model_rules", ...deps.modelRules.view() });
       }

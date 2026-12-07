@@ -29,6 +29,7 @@ import {
 import { createLifeStore, type LifeStore } from "../store/life-store.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { BadgeIcon, OutsideToolChip, ToolIcon } from "../panels/HarnessIcons.tsx";
+import { TokenPill } from "../panels/TokenPill.tsx";
 import { Building } from "./Building.tsx";
 import { Character } from "./Character.tsx";
 import { Desk } from "./Desk.tsx";
@@ -131,6 +132,7 @@ function Tag({
           )}
           {inTheCloud(row) && <span className="chip chip-cloud">In the cloud</span>}
           <OutsideToolChip row={row} />
+          <TokenPill row={row} />
         </button>
       </div>
     </Html>

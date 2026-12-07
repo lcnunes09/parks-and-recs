@@ -1,5 +1,5 @@
 import { agentEventSchema, RULES, SOFT_FACTS, type AgentEvent } from "./agent-event-schema.ts";
-import { HANDOFF_TYPES } from "./event-types.ts";
+import { HANDOFF_TYPES, USAGE_TYPES } from "./event-types.ts";
 
 export interface ValidationError {
   /** The field that failed, e.g. "agentId". Empty when the whole input is wrong. */
@@ -31,14 +31,18 @@ export function parseAgentEvent(raw: unknown): ParseResult {
 }
 
 /**
- * Removes soft facts that were dropped, and a helper on a note that is not a hand-off, so the note carries
+ * Removes soft facts that were dropped, a helper on a note that is not a hand-off, and token totals on a note
+ * that does not end a turn, a helper or a session, so the note carries
  * only what is true (spec: "Unknown permission mode is dropped", "Helper named on a hand-off").
  */
 function withoutDroppedFacts(parsed: ReturnType<typeof agentEventSchema.parse>): AgentEvent {
   const kept: Record<string, unknown> = { ...parsed };
   for (const fact of SOFT_FACTS) {
-    // eslint-disable-next-line security/detect-object-injection -- fact is one of the fixed SOFT_FACTS
-    const dropped = kept[fact] === undefined || (fact === "helper" && !HANDOFF_TYPES.has(parsed.type));
+    const dropped =
+      // eslint-disable-next-line security/detect-object-injection -- fact is one of the fixed SOFT_FACTS
+      kept[fact] === undefined ||
+      (fact === "helper" && !HANDOFF_TYPES.has(parsed.type)) ||
+      (fact === "usage" && !USAGE_TYPES.has(parsed.type));
     // eslint-disable-next-line security/detect-object-injection, @typescript-eslint/no-dynamic-delete -- as above
     if (dropped) delete kept[fact];
   }
