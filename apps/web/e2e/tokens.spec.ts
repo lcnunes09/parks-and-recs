@@ -84,6 +84,8 @@ const work = {
       parts: parts(49_000, 111_000, 1_050_000, 24_000),
     },
   },
+  // No threads here: the thread list has its own checks (thread-usage).
+  threads: [],
   days: [6, 5, 4, 3, 2, 1, 0].map((offset) => ({ day: day(offset), work: 3_544_000 + offset * 210_000 })),
 };
 

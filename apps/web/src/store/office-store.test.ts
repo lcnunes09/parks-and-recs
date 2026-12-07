@@ -101,21 +101,28 @@ describe("office store", () => {
 
   it("keeps work tokens from the picture and each change, and puts each agent's on its row (show-work-tokens)", () => {
     const store = createOfficeStore();
-    expect(store.getState().work).toEqual({ agents: {}, days: [] });
+    expect(store.getState().work).toEqual({ agents: {}, threads: [], days: [] });
     const leo = {
       today: 1_200,
       week: 3_000,
       models: [{ model: "claude-sonnet-5-5", today: 1_200 }],
       parts: { input: 1_200, cacheWrite: 0, cacheRead: 0, output: 0 },
     };
-    store
-      .getState()
-      .apply({ type: "snapshot", team, agents: [], work: { agents: { builder: leo }, days: [] } });
+    store.getState().apply({
+      type: "snapshot",
+      team,
+      agents: [],
+      work: { agents: { builder: leo }, threads: [], days: [] },
+    });
     expect(store.getState().work.agents.builder).toEqual(leo);
-    store.getState().apply({ type: "work", work: { agents: {}, days: [] } });
+    store.getState().apply({ type: "work", work: { agents: {}, threads: [], days: [] } });
     expect(store.getState().work.agents).toEqual({});
 
-    const [row, quiet] = rowsOf({ team, agents: new Map(), work: { agents: { builder: leo }, days: [] } });
+    const [row, quiet] = rowsOf({
+      team,
+      agents: new Map(),
+      work: { agents: { builder: leo }, threads: [], days: [] },
+    });
     expect(row?.work).toEqual(leo);
     expect(quiet).not.toHaveProperty("work");
   });

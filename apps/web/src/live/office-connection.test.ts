@@ -371,7 +371,7 @@ describe("parseMessage", () => {
   });
 
   it("keeps work tokens from the picture and each change, and drops anything else (show-work-tokens)", () => {
-    const work = { agents: {}, days: [{ day: "2026-12-07", work: 5 }] };
+    const work = { agents: {}, threads: [], days: [{ day: "2026-12-07", work: 5 }] };
     expect(parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), work }))).toMatchObject({ work });
     expect(parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), work: { agents: 1 } }))).not.toHaveProperty(
       "work",

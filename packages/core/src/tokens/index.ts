@@ -4,6 +4,7 @@ export {
   WorkTally,
   type AgentWork,
   type ModelToday,
+  type ThreadWork,
   type WorkView,
 } from "./work-tally.ts";
 export {
