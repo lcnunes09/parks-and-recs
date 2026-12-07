@@ -185,7 +185,7 @@ describe("ControlTowerTab", () => {
         "Your computer",
         "Default (set in Claude Code)",
         "Accept edits",
-        "Read, Bash",
+        "2 toolsRead, Bash",
         "Merge to main",
         "1 min ago",
       ],

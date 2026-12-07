@@ -267,6 +267,8 @@ describe("Control tower", () => {
       mode: "Plan only",
       canUse: "Read, Grep, Glob, Write, Edit, Bash",
       needsOk: "Merge to main, Add a dependency",
+      asks: ["Merge to main", "Add a dependency"],
+      tools: ["Read", "Grep", "Glob", "Write", "Edit", "Bash"],
       lastHeard: "5 min ago",
       quiet: false,
     });
@@ -280,6 +282,8 @@ describe("Control tower", () => {
       quiet: true,
       canUse: "Unknown",
       needsOk: "Unknown",
+      asks: [],
+      tools: [],
     });
     expect(towerRow({ lastHeardAt: NOW - 3 * 24 * 60 * MIN, member: {} }, titleOf, NOW).lastHeard).toBe(
       "Quiet, last heard 3 days ago",
@@ -297,6 +301,8 @@ describe("Control tower", () => {
       runsOn: "A schedule",
       canUse: "All tools",
       needsOk: "Nothing",
+      asks: [],
+      tools: [],
       lastHeard: "Never",
       quiet: false,
     });

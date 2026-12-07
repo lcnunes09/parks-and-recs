@@ -24,7 +24,7 @@ so a difference is always a decision and never an accident.
   card keeps its "Started on" line at the top as well, and the Tokens tab's model column is its own small
   "Models" table under the budgets, so it also shows while the fun budget is off.
   Version 6.8 (2026-12-07, owner's request): the house rule line is gone from the top of Team and of the
-  Control tower; she found it unnecessary. The model chips, alerts and approvals still show the rule.
+  Control tower, where it was not needed. The model chips, alerts and approvals still show the rule.
   Version 7 (2026-12-07, polish-office-ux, proposed): Team gets more of the column than Chat, one help line under
   Needs you, readable orange, Board and Tokens say "nothing reported" once, speech bubbles only for the picked
   agent, and a phone layout with the column folded, five tabs on one line and Board as cards. The "before"

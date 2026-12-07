@@ -146,6 +146,7 @@ export {
   isModelRules,
   modelChip,
   modelLine,
+  sessionModelLine,
   NO_MODEL_RULES,
   shiftLines,
   whereToChange,
