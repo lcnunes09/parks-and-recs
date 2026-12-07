@@ -2,15 +2,18 @@ import {
   CEO_VISITS,
   MODEL_NAME,
   MODEL_TOOL,
+  parseAlerts,
   type CeoPlace,
   type ChatLine,
   type LifeView,
+  type NeedsYouAlerts,
   type SeatedMember,
 } from "@parks-and-recs/core";
 import { OFF, type BudgetReport } from "../budget/report.ts";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { WalkTo } from "../life/office-life.ts";
+import type { AlertSettings } from "../alerts/alert-settings.ts";
 import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
 import type { Behavior, QuestionDesk } from "../questions/question-desk.ts";
@@ -59,6 +62,8 @@ export interface LiveWindowDeps {
   readonly chat?: { newest(): readonly ChatLine[] };
   /** The model rule: approvals and alerts, and the owner's Approve and Remove. */
   readonly modelRules?: Pick<ModelRules, "view" | "approveAlert" | "approveAsked" | "remove">;
+  /** Your "Needs you alerts" switches, kept by the office for every window (spec: needs-you-alert). */
+  readonly alerts?: Pick<AlertSettings, "view" | "set">;
 }
 
 /** How far from the middle of the office a walk may aim: the grounds, with room to spare. Further is ignored. */
@@ -131,6 +136,12 @@ export function parseModelAction(
   return { action, agentId, model };
 }
 
+/** Your four "Needs you alerts" switches, from your card. Anything but exactly four true/false values is ignored. */
+export function parseAlertsMessage(text: string): NeedsYouAlerts | undefined {
+  const message = parseJson(text);
+  return message?.type === "alerts" ? parseAlerts(message.alerts) : undefined;
+}
+
 const asText = (data: unknown): string => (Buffer.isBuffer(data) ? data.toString("utf8") : "");
 
 /**
@@ -168,6 +179,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       ...(deps.life !== undefined ? { life: deps.life.view() } : {}),
       ...(deps.chat !== undefined ? { chat: deps.chat.newest() } : {}),
       ...(deps.modelRules !== undefined ? { modelRules: deps.modelRules.view() } : {}),
+      ...(deps.alerts !== undefined ? { alerts: deps.alerts.view() } : {}),
     });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
@@ -178,6 +190,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (message.kind === "model_rules_changed" && deps.modelRules !== undefined) {
         send({ type: "model_rules", ...deps.modelRules.view() });
       }
+      if (message.kind === "alerts_changed") send({ type: "alerts", alerts: message.alerts });
     });
     socket.on("close", unsubscribe);
 
@@ -191,7 +204,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       );
     }
 
-    // After the key, a window may send only an answer or a walk; anything else (such as an old page asking for
+    // After the key, a window may send only an answer, a model action, your alert switches or a walk; anything else (such as an old page asking for
     // model-written lines) is ignored. Only the office itself asks the fun desk (office-life).
     let lastWalk = -Infinity;
     socket.on("message", (data) => {
@@ -214,6 +227,12 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
         if (modelAction.action === "approve")
           deps.modelRules.approveAlert(modelAction.agentId, modelAction.model);
         else deps.modelRules.remove(modelAction.agentId, modelAction.model);
+        return;
+      }
+      const alerts = deps.alerts === undefined ? undefined : parseAlertsMessage(text);
+      if (alerts !== undefined) {
+        // Saved and told to every window (this one too) through the bus.
+        deps.alerts?.set(alerts);
         return;
       }
       const walk = deps.life === undefined ? undefined : parseWalk(text);

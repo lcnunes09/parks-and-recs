@@ -1,4 +1,12 @@
-import type { AgentDisplayState, AgentEvent, ChatLine, LifeView, Move, SaidAt } from "@parks-and-recs/core";
+import type {
+  AgentDisplayState,
+  AgentEvent,
+  ChatLine,
+  LifeView,
+  Move,
+  NeedsYouAlerts,
+  SaidAt,
+} from "@parks-and-recs/core";
 import type { SaidByOffice } from "../budget/fun-clock.ts";
 
 /** Everything that travels on the office bus. */
@@ -26,4 +34,6 @@ export type OfficeMessage =
   /** A new line in today's chat, for every window. */
   | { readonly kind: "chat_said"; readonly line: ChatLine }
   /** The model rule's alerts or the owner's standing approvals changed: windows get the new view. */
-  | { readonly kind: "model_rules_changed" };
+  | { readonly kind: "model_rules_changed" }
+  /** You changed a "Needs you alerts" switch: every window and office life (for Pixel) follow it. */
+  | { readonly kind: "alerts_changed"; readonly alerts: NeedsYouAlerts };

@@ -34,6 +34,8 @@ export interface OfficeLifeDeps {
   readonly officeSeed: string;
   /** The fun desk, when the fun budget is on. Without it nobody meets to talk and nothing is ever asked. */
   readonly fun?: { banter(request: BanterRequest): Promise<readonly SaidLine[] | undefined> };
+  /** "Pixel comes to tell you" at start (needs-you-alert); later changes come on the bus. On if left out. */
+  readonly pixelAlert?: boolean;
 }
 
 export interface OfficeLife {
@@ -68,6 +70,7 @@ export function startOfficeLife(deps: OfficeLifeDeps): OfficeLife {
       seats: new Map(deps.team.map((member) => [member.agentId, member.seat])),
       // Meetings need the fun budget: without it nobody meets to talk.
       canTalk: deps.fun !== undefined,
+      pixelAlert: deps.pixelAlert ?? true,
     },
     history: statusInputs(deps.log.replay(), deps.roster, midnight, now),
     onSecond: (lived) => {
@@ -123,6 +126,12 @@ export function startOfficeLife(deps: OfficeLifeDeps): OfficeLife {
   };
 
   const unsubscribe = deps.bus.subscribe((message) => {
+    if (message.kind === "alerts_changed") {
+      // Pixel's switch is part of the day, like a walk, so the day still plays out the same everywhere.
+      const at = deps.now();
+      host.add({ at, id: id("pixel_alert", at), kind: "pixel_alert", on: message.alerts.pixel });
+      return;
+    }
     if (message.kind !== "agent_changed") return;
     const at = deps.now();
     const { agentId, state } = message.agent;

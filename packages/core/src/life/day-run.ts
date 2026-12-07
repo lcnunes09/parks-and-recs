@@ -5,12 +5,12 @@
  */
 import type { WorkState } from "../state/index.ts";
 import { hashText, randomFrom } from "../view/random.ts";
-import { wingsFor } from "../view/places.ts";
+import { placeForSeat, wingsFor } from "../view/places.ts";
 import { START_CEO, stepCeo, walkCeoTo, walkCeoToPlace, type CeoLife, type CeoPlace } from "./ceo.ts";
 import { minuteOfDay } from "./day.ts";
 import { movesBetween, type Move } from "./moves.ts";
 import type { Point } from "./paths.ts";
-import { startPets, stepPets, type PetLife } from "./pets.ts";
+import { startPets, stepPets, tellSpot, type PetLife } from "./pets.ts";
 import { EMPTY_WORLD, meet, step, toLifeRow, type LifeRow, type World } from "./step.ts";
 import type { SpotId } from "./spots.ts";
 import {
@@ -34,7 +34,9 @@ export type LifeInput =
   /** The model's lines for the meeting waiting at a spot (fun tokens). */
   | (InputBase & { readonly kind: "lines"; readonly spot: SpotId; readonly lines: readonly Said[] })
   /** The model's one line for an invite, shown over the inviter (fun tokens). */
-  | (InputBase & { readonly kind: "invite"; readonly speaker: string; readonly text: string });
+  | (InputBase & { readonly kind: "invite"; readonly speaker: string; readonly text: string })
+  /** You switched "Pixel comes to tell you" on or off (needs-you-alert). */
+  | (InputBase & { readonly kind: "pixel_alert"; readonly on: boolean });
 
 interface InputBase {
   readonly at: number;
@@ -59,6 +61,10 @@ export interface LifeFrame {
   readonly chats: Chats;
   /** You set off on a walk this second: the pets may come along. */
   readonly setOff: boolean;
+  /** Since which second each agent has waited for your OK, for "longest wait first" (needs-you-alert). */
+  readonly waitingSince: ReadonlyMap<string, number>;
+  /** Whether Pixel goes to waiting desks ("Pixel comes to tell you"). */
+  readonly pixelAlert: boolean;
 }
 
 /** What stays the same all day: who is on the team, at which seat, and whether people can meet to talk. */
@@ -66,6 +72,8 @@ export interface DaySettings {
   readonly seats: ReadonlyMap<string, number>;
   /** Talk needs the fun budget; without it nobody meets to talk. */
   readonly canTalk: boolean;
+  /** "Pixel comes to tell you" when the day starts; later changes are `pixel_alert` inputs. On if left out. */
+  readonly pixelAlert?: boolean;
 }
 
 /** One second lived: the new frame, and what happened in it for the chat. */
@@ -114,7 +122,29 @@ export function startFrame(tick: number, officeSeed: string, settings: DaySettin
     ceo: START_CEO,
     chats: NO_CHATS,
     setOff: false,
+    waitingSince: new Map(),
+    pixelAlert: settings.pixelAlert ?? true,
   };
+}
+
+/** Where Pixel should go: beside the desk of each agent waiting for you, longest wait first (then by seat). */
+function waitingDesks(frame: LifeFrame, settings: DaySettings): Point[] {
+  if (!frame.pixelAlert) return [];
+  return [...frame.waitingSince]
+    .flatMap(([agentId, since]) => {
+      const seat = settings.seats.get(agentId);
+      return seat === undefined ? [] : [{ since, seat }];
+    })
+    .sort((a, b) => a.since - b.since || a.seat - b.seat)
+    .map(({ seat }) => tellSpot(placeForSeat(seat)));
+}
+
+/** Starts or ends an agent's wait for you; a wait that carries on keeps its first second. */
+function withWait(frame: LifeFrame, agentId: string, state: WorkState): ReadonlyMap<string, number> {
+  const waiting = new Map(frame.waitingSince);
+  if (state !== "blocked") waiting.delete(agentId);
+  else if (!waiting.has(agentId)) waiting.set(agentId, frame.tick);
+  return waiting;
 }
 
 /** Earlier first; at the same millisecond, by id. */
@@ -123,8 +153,13 @@ const byTime = (a: LifeInput, b: LifeInput) => a.at - b.at || (a.id < b.id ? -1 
 function applyInput(frame: LifeFrame, input: LifeInput, settings: DaySettings): LifeFrame {
   if (input.kind === "status") {
     if (!settings.seats.has(input.agentId)) return frame;
-    return { ...frame, states: new Map(frame.states).set(input.agentId, input.state) };
+    return {
+      ...frame,
+      states: new Map(frame.states).set(input.agentId, input.state),
+      waitingSince: withWait(frame, input.agentId, input.state),
+    };
   }
+  if (input.kind === "pixel_alert") return { ...frame, pixelAlert: input.on };
   if (input.kind === "lines") return { ...frame, chats: withLines(frame.chats, input.spot, input.lines) };
   if (input.kind === "invite") return { ...frame, chats: withInvite(frame.chats, input.speaker, input.text) };
   const wings = wingsOf(settings);
@@ -146,10 +181,11 @@ export function nextFrame(frame: LifeFrame, inputs: readonly LifeInput[], settin
 
   const now = new Date(tick * 1000);
   // A new local day starts fresh, the same on every computer: everyone at their desk, new numbers for the day.
-  // Only what everyone is doing carries over. An office started after midnight therefore matches one that ran.
+  // Only what everyone is doing (and how long they have waited for you, and Pixel's switch) carries over. An office started after midnight therefore matches one that ran.
   if (localDate(now) !== localDate(new Date(from))) {
     const fresh = startFrame(tick, ready.officeSeed, settings);
-    return { frame: { ...fresh, states: ready.states }, moves: [], said: [], started: [] };
+    const carried = { states: ready.states, waitingSince: ready.waitingSince, pixelAlert: ready.pixelAlert };
+    return { frame: { ...fresh, ...carried }, moves: [], said: [], started: [] };
   }
   const cursor = randomFrom(ready.random);
   const random = cursor.next;
@@ -161,10 +197,16 @@ export function nextFrame(frame: LifeFrame, inputs: readonly LifeInput[], settin
   const world = step({ ...ready.world, wings }, rows, 1, random, minuteOfDay(now), [ready.ceo.at, ...petsAt]);
   const agentsAt = [...world.agents.values()].filter((a) => a.plan.kind !== "away").map((a) => a.at);
   const ceo = stepCeo(ready.ceo, 1, [...agentsAt, ...petsAt], wings);
-  const pets = stepPets(ready.pets, { at: ceo.at, startedWalk: ready.setOff }, 1, random, wings, false, [
-    ...agentsAt,
-    ceo.at,
-  ]);
+  const pets = stepPets(
+    ready.pets,
+    { at: ceo.at, startedWalk: ready.setOff },
+    1,
+    random,
+    wings,
+    false,
+    [...agentsAt, ceo.at],
+    waitingDesks(ready, settings),
+  );
   const talked = talk(world, ready.chats, 1, random, settings.canTalk);
 
   return {

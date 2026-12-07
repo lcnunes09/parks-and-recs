@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { daySeed, nextFrame, startFrame, tickOf, type DaySettings, type LifeInput } from "./day-run.ts";
+import { tellSpot } from "./pets.ts";
 import type { Started } from "./talk.ts";
+import { placeForSeat } from "../view/places.ts";
 
 // 10:00:00 local time on a fixed day, so tests never land in the lunch rush by accident.
 const TEN_AM = new Date(2026, 11, 7, 10, 0, 0).getTime();
@@ -20,7 +22,12 @@ function run(seed: string, ticks: number, inputs: readonly LifeInput[] = []) {
   return frame;
 }
 
-const status = (at: number, id: string, agentId: string, state: "idle" | "thinking"): LifeInput => ({
+const status = (
+  at: number,
+  id: string,
+  agentId: string,
+  state: "idle" | "thinking" | "blocked",
+): LifeInput => ({
   at,
   id,
   kind: "status",
@@ -194,5 +201,41 @@ describe("one second of the office day", () => {
     }
 
     expect(moves.length).toBeGreaterThan(0);
+  });
+});
+
+describe("Pixel comes to tell you, in the shared day (spec: needs-you-alert)", () => {
+  const pixelAt = (frame: ReturnType<typeof run>) => frame.pets.find((pet) => pet.id === "pixel")?.at;
+  const besideBuilder = tellSpot(placeForSeat(4));
+  const besideReviewer = tellSpot(placeForSeat(5));
+
+  it("The longest wait first: Pixel sits beside the desk of whoever started waiting first", () => {
+    const inputs = [
+      status(TEN_AM + 500, "a", "reviewer", "blocked"),
+      status(TEN_AM + 9_500, "b", "builder", "blocked"),
+    ];
+    expect(pixelAt(run("office", 90, inputs))).toEqual(besideReviewer);
+  });
+
+  it("moves to the next one when the first wait ends", () => {
+    const inputs = [
+      status(TEN_AM + 500, "a", "reviewer", "blocked"),
+      status(TEN_AM + 1_500, "b", "builder", "blocked"),
+      status(TEN_AM + 60_500, "c", "reviewer", "thinking"),
+    ];
+    expect(pixelAt(run("office", 150, inputs))).toEqual(besideBuilder);
+  });
+
+  it("stays at his naps while the switch is off, and goes when it is turned back on", () => {
+    const waiting = status(TEN_AM + 500, "a", "builder", "blocked");
+    const off: LifeInput = { at: TEN_AM + 200, id: "off", kind: "pixel_alert", on: false };
+    const on: LifeInput = { at: TEN_AM + 90_500, id: "on", kind: "pixel_alert", on: true };
+    expect(pixelAt(run("office", 90, [off, waiting]))).not.toEqual(besideBuilder);
+    expect(pixelAt(run("office", 180, [off, waiting, on]))).toEqual(besideBuilder);
+  });
+
+  it("starts with the switch the office kept", () => {
+    expect(startFrame(START, "office", { ...settings, pixelAlert: false }).pixelAlert).toBe(false);
+    expect(startFrame(START, "office", settings).pixelAlert).toBe(true);
   });
 });
