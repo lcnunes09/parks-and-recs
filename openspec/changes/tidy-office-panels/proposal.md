@@ -2,7 +2,7 @@
 
 ## Why
 
-On 2026-12-07 you looked at v0.13.0 and found five problems:
+A review of v0.13.0 on 2026-12-07 found these problems:
 
 1. **You can't see Needs you.** The left column gives Team and Chat all the room, so Needs you is squeezed down to
    a sliver with its own tiny scrollbar. Soon Needs you is the most important part of the office.
@@ -19,7 +19,7 @@ On 2026-12-07 you looked at v0.13.0 and found five problems:
    Tokens, "Not approved: Opus 5.5". The last one is true: project threads were running on Opus 5.5. The first two
    come from cloud threads not telling the office their model, and the card filling in the team default.
 7. **The Control tower is cluttered.** Its "Needs your OK" column lists what each agent would ask you, which reads
-   like things waiting for you right now ("why is Needs you everywhere?"). Two banners repeat facts, and tool lists
+   like things waiting for you right now, and Needs you seems to be everywhere. Two banners repeat facts, and tool lists
    wrap one word per line, so each row is very tall. The Needs you card also stays on every page.
 
 ## What Changes

@@ -11,6 +11,14 @@ describe("where a cloud request came from", () => {
     });
   });
 
+  it("reads the cloud thread's id, only when it has the shape of one", () => {
+    expect(cloudOriginFrom({ CLAUDE_CODE_REMOTE_SESSION_ID: "cse_01ABCDEFGHJKMNPQRSTVWXYZ12" })).toEqual({
+      threadId: "cse_01ABCDEFGHJKMNPQRSTVWXYZ12",
+    });
+    expect(cloudOriginFrom({ CLAUDE_CODE_REMOTE_SESSION_ID: "../../etc/passwd" })).toEqual({});
+    expect(cloudOriginFrom({ CLAUDE_CODE_REMOTE_SESSION_ID: "https://x.example" })).toEqual({});
+  });
+
   it("leaves both out when neither is there", () => {
     expect(cloudOriginFrom({})).toEqual({});
   });
