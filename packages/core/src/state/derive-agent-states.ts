@@ -1,4 +1,5 @@
 import type { AgentEvent, PermissionMode, RunsIn } from "../events/index.ts";
+import { projectBase } from "./project-label.ts";
 import { CLOUD_QUIET_MS, isCloudCrew, mainAgentOf } from "./cloud-crew.ts";
 import { applyEvent, emptyEngineState, type EngineState, type SessionState } from "./engine.ts";
 import type { Clock, Roster, RosterAgent } from "./ports.ts";
@@ -153,7 +154,7 @@ function displayFor(
     ...facts,
     agentId: agent.id,
     state: winner.state,
-    project: winner.project,
+    project: projectBase(winner.project, agent.area),
     since: winner.stateSince,
     ...(winner.tool !== undefined ? { tool: winner.tool } : {}),
     ...(winner.statusLine !== undefined ? { statusLine: winner.statusLine } : {}),

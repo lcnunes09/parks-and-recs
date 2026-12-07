@@ -7,6 +7,18 @@ import { DESK_ITEMS, parseRoster, teamFrom } from "./roster.ts";
 const minimal = ["version: 1", "agents:", "  - id: builder", "    kind: claude-code-subagent"].join("\n");
 
 describe("parseRoster", () => {
+  it("reads the area of work that is not code, such as Email", () => {
+    const text = [minimal, "    area: Email"].join("\n");
+
+    expect(parseRoster(text)[0]?.area).toBe("Email");
+  });
+
+  it("gives the real roster's inbox manager the area Email", () => {
+    const text = readFileSync(new URL("../../../../team/roster.yaml", import.meta.url), "utf8");
+
+    expect(parseRoster(text).find((a) => a.id === "inbox-manager")?.area).toBe("Email");
+  });
+
   it("reads each agent's id and marks scheduled task groups", () => {
     const text = [
       "version: 1",
