@@ -21,7 +21,9 @@ runs on Anthropic's computers and not on yours. Your office only listens on your
 The **relay** fixes that. It's a small mailbox on Cloudflare's free plan:
 
 1. A cloud session drops a short activity note in the relay. It needs the **write key** to do that.
-2. Your office checks the relay every few seconds for new notes. It needs the **read key** for that.
+2. Your office keeps a line open to the relay, and the relay says "there is news" the moment a note arrives, so
+   the office reads it within about a second. If the line is down, it checks every few seconds instead. It needs
+   the **read key** for both.
 3. The office shows each note on the teammate who did the work, at their own desk. A cloud thread's main
    session is Sam (the Generalist); a helper from your roster is itself. Nobody new appears.
 
@@ -58,9 +60,18 @@ curl https://parks-and-recs-relay.<your-name>.workers.dev/health
 # {"status":"ok"}
 ```
 
-**Why Cloudflare:** the free plan has no server to patch. One "Durable Object" keeps the notes in order. The
-relay checks for new notes every 5 seconds, which uses about a sixth of the free daily limit even if the
-office is open all day.
+**Why Cloudflare:** the free plan has no server to patch. One "Durable Object" keeps the notes in order.
+
+**The line stays inside the free plan.** Asking every 5 seconds (the old way, still used when the line is down)
+costs about 17,000 of the free 100,000 daily requests per office left open all day. The open line costs one request
+to open, a safety check every 5 minutes (about 290 a day) and one check per burst of notes. The line is a
+"hibernating" WebSocket: while nothing is happening the relay sleeps, so it adds no duration charge. The relay
+only ever says "there is news up to number N". The notes themselves still come the usual way, with your read key,
+and your computer still accepts no connections: your office opens the line, not the other way round.
+
+**After you update the relay once** (`npx wrangler deploy` in `apps/relay`), restart the office
+(`npm run office:restart`) if it was running. The office's log then says "Listening to the relay for cloud news."
+Until the relay is updated, the office doesn't mind: it simply keeps checking every few seconds, as before.
 
 ## 2. Make the two keys
 
@@ -180,7 +191,14 @@ work at his own desk. His row in Team and his name tag show a small **In the clo
 **Thinking**, then the tool he's using, then **Replied**. His card says where the work runs, for example
 "Claude's cloud · Default". When several threads are busy at once (or one in the cloud and one on your
 laptop), Sam's status comes from the most urgent one, and his card lists each, one line each. A cloud thread
-that sends nothing for 30 minutes stops counting.
+that sends nothing for 30 minutes stops counting. One that was **using a tool** and then goes silent shows as
+idle after 10 minutes (on your own computer a tool gets 30, because a long test run can be silent), and thinking
+goes idle after 5 minutes everywhere. The next note from that thread brings it back at once.
+
+The end of every cloud turn ("Replied") and of every session is sent before the thread moves on, so the cloud
+can't pause the thread before that last note leaves. It adds at most 2 seconds to the end of a turn. Your cloud
+environment's setup script already writes these hooks (`cloud-hooks.ts`), so a new thread picks them up on its
+own; a thread that was already running keeps the old ones.
 
 The last line of Team says whether cloud work can reach this office: **Cloud work: on**, or **Cloud work: not
 set up · see docs/cloud-crew.md**. If Sam doesn't go to work:

@@ -33,6 +33,7 @@ import { OfficeProjection } from "./projection/office-projection.ts";
 import { QuestionDesk } from "./questions/question-desk.ts";
 import { recordActivity } from "./record-activity.ts";
 import { connectRelay, type ConnectRelayDeps } from "./relay/connect-relay.ts";
+import { openLineTo } from "./relay/relay-listener.ts";
 import { fetchFromRelay, relaySettings, repeatedSettings, settingOf } from "./relay/relay-collector.ts";
 import { postToRelay } from "./relay/relay-forwarder.ts";
 import { sharingSettings } from "./relay/sharing.ts";
@@ -324,6 +325,7 @@ function connectRelayFrom(
     ...deps,
     ...(sharing ? { sharing, send: postToRelay(settings, sharing) } : { send: () => Promise.resolve() }),
     fetchNotes: fetchFromRelay(settings),
+    openLine: openLineTo(settings),
   });
   return { ...connection, ...(sharing ? { device: sharing.device } : {}) };
 }

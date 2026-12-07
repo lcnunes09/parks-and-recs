@@ -1,5 +1,5 @@
 import type { AgentEvent, PermissionMode, RunsIn } from "../events/index.ts";
-import { TRANSITIONS, type WorkState } from "./work-states.ts";
+import { isOvertakenByEnd, TRANSITIONS, type WorkState } from "./work-states.ts";
 
 export interface SessionState {
   readonly agentId: string;
@@ -89,6 +89,7 @@ function sessionKey(event: Pick<AgentEvent, "agentId" | "sessionId">): string {
  * Applies one validated event and returns a new state; the input is never modified (pure).
  * - A duplicate event id returns the very same state object (nothing changed).
  * - An event older than the session's latest event is remembered but does not rewind it.
+ * - A note from the middle of a turn with the very same moment as an end (Replied, done) does not undo the end.
  */
 export function applyEvent(current: EngineState, event: AgentEvent): EngineState {
   if (current.seenEventIds.has(event.eventId)) return current;
@@ -99,6 +100,10 @@ export function applyEvent(current: EngineState, event: AgentEvent): EngineState
   const occurredAt = Date.parse(event.occurredAt);
 
   if (previous && occurredAt < previous.lastEventAt) {
+    return { sessions: current.sessions, seenEventIds };
+  }
+  // Notes sent together at the end of a turn can arrive in either order: the end keeps its place.
+  if (previous && isOvertakenByEnd(previous.state, previous.lastEventAt, event.type, occurredAt)) {
     return { sessions: current.sessions, seenEventIds };
   }
 

@@ -53,3 +53,31 @@ export const QUIET_PERIODS_MS: Readonly<Partial<Record<WorkState, number>>> = {
   // A reply waits for you through a working day; after that it is old news.
   replied: 8 * HOUR,
 };
+
+/**
+ * Cloud sessions get a shorter wait for a tool (cloud-status-in-real-time): the cloud can pause a thread before its
+ * last note is sent, so a tool that has been silent for 10 minutes is far more likely gone than still running.
+ * Anything not listed here uses `QUIET_PERIODS_MS`. A cloud thread's next note brings it back at once.
+ */
+export const CLOUD_QUIET_PERIODS_MS: Readonly<Partial<Record<WorkState, number>>> = {
+  ...QUIET_PERIODS_MS,
+  calling_tool: 10 * MINUTE,
+};
+
+/** The states that mean a turn or a session ended. */
+const ENDED: ReadonlySet<WorkState> = new Set(["replied", "done"]);
+/** Notes from the middle of a turn: they never undo an end that carries the very same moment. */
+const MIDDLE: ReadonlySet<EventType> = new Set(["tool_started", "tool_finished", "subagent_finished"]);
+
+/**
+ * True when a note must not replace what a session shows: it is from the middle of a turn, but the session already
+ * ended at that very moment. Notes sent together at the end of a turn can reach the office in either order.
+ */
+export function isOvertakenByEnd(
+  shown: WorkState,
+  shownAt: number,
+  event: EventType,
+  eventAt: number,
+): boolean {
+  return ENDED.has(shown) && shownAt === eventAt && MIDDLE.has(event);
+}
