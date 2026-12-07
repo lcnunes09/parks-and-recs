@@ -72,6 +72,8 @@ export async function startOffice({
   funWriter,
 }: OfficeDeps): Promise<RunningOffice> {
   const token = ensureToken(config.tokenPath);
+  // A second, read-only key for widgets: it opens the dashboard summary and nothing else.
+  const dashboardToken = ensureToken(config.dashboardTokenPath);
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
   mkdirSync(dirname(config.dbPath), { recursive: true, mode: 0o700 });
   const log = SqliteEventLog.open(config.dbPath);
@@ -170,6 +172,7 @@ export async function startOffice({
   const app = buildOfficeApp({
     port: config.port,
     token,
+    dashboardToken,
     eventLog: log,
     record: relay?.record ?? record,
     projection,
