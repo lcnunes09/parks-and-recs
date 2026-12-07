@@ -30,6 +30,10 @@ so a difference is always a decision and never an accident.
   reading, one row per agent and a total) with the fun budget under its own heading; the Control tower says
   "Plan meter: on (status line)". Pictures: [`tokens-work.png`](prototype-v6/tokens-work.png),
   [`card-tokens.png`](prototype-v6/card-tokens.png).
+  Version 6.6 (show-tool-effects, 2026-12-07): a small effect at the desk for the kind of tool an agent uses,
+  from the tool's name only: a blue radar while it searches, yellow sparks while it edits, a dark terminal with a
+  blinking cursor while it runs a command, and a quiet teal glow under the chair while its answer waits for you
+  (until "Got it"). Remy (Codex) shows the terminal and the sparks. With reduced motion every effect is still.
 - Version 5, 2026-12-04: the compact left column with slim scrollbars, always in the lakeside park.
 - Reference screenshots (sample data), in [`prototype-v6/`](prototype-v6/):
 

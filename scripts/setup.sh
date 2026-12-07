@@ -15,6 +15,11 @@ set -euo pipefail
 REPO="lcnunes09/parks-and-recs"
 NODE_MIN="22.22.2"
 NPM_PIN="npm@12.2.3"
+# The secret scanner the commit check runs. Same major version (8) as CI's gitleaks-action; see
+# .github/workflows/security.yml. Bump on purpose, never "latest".
+GITLEAKS_VERSION="8.30.1"
+GITLEAKS_DIR="$HOME/.local/bin"
+SCANNER="Secret scanner (gitleaks)"
 
 # Lines for the final report, as "status|name|note" (statuses: done, already, skipped, needs_you).
 STARTER_REPORT=""
@@ -158,6 +163,98 @@ ensure_libraries() {
   note done "Project libraries" "installed with $NPM_PIN"
 }
 
+# The gitleaks this computer already has: on PATH, or where an earlier setup put it.
+find_gitleaks() {
+  if command -v gitleaks >/dev/null 2>&1; then
+    command -v gitleaks
+  elif [ -x "$GITLEAKS_DIR/gitleaks" ]; then
+    printf '%s' "$GITLEAKS_DIR/gitleaks"
+  fi
+}
+
+# The release's name for this computer, like linux_x64 or darwin_arm64.
+gitleaks_platform() {
+  local cpu
+  case "$(uname -m)" in
+    x86_64 | amd64) cpu=x64 ;;
+    aarch64 | arm64) cpu=arm64 ;;
+    *) return 1 ;;
+  esac
+  if [ "$OS" = mac ]; then printf 'darwin_%s' "$cpu"; else printf 'linux_%s' "$cpu"; fi
+}
+
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d ' ' -f 1
+}
+
+# Downloads the pinned release into folder $1 and installs it only if its checksum matches the release's
+# published checksums file. On failure, GITLEAKS_ERROR says why in plain words.
+download_gitleaks() {
+  local dir="$1" platform file base expected actual
+  platform="$(gitleaks_platform)" || {
+    GITLEAKS_ERROR="no download for this CPU ($(uname -m))"
+    return 1
+  }
+  file="gitleaks_${GITLEAKS_VERSION}_${platform}.tar.gz"
+  base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+  curl -fsSL --proto '=https' -o "$dir/$file" "$base/$file" &&
+    curl -fsSL --proto '=https' -o "$dir/checksums.txt" "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt" || {
+    GITLEAKS_ERROR="the download failed"
+    return 1
+  }
+  expected="$(awk -v f="$file" '$2 == f { print $1 }' "$dir/checksums.txt")"
+  actual="$(sha256_of "$dir/$file")"
+  if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
+    GITLEAKS_ERROR="its checksum did not match the published one, so it was not installed"
+    return 1
+  fi
+  tar -xzf "$dir/$file" -C "$dir" gitleaks && mkdir -p "$GITLEAKS_DIR" &&
+    mv "$dir/gitleaks" "$GITLEAKS_DIR/gitleaks" && chmod 755 "$GITLEAKS_DIR/gitleaks" || {
+    GITLEAKS_ERROR="it could not be unpacked into $GITLEAKS_DIR"
+    return 1
+  }
+}
+
+# The commit check finds gitleaks in ~/.local/bin either way; this is for running it by hand.
+path_hint() {
+  case ":$PATH:" in *":$GITLEAKS_DIR:"*) return ;; esac
+  local rc="$HOME/.bashrc"
+  [ "$(basename "${SHELL:-bash}")" = zsh ] && rc="$HOME/.zshrc"
+  printf "; to run it yourself too, add it to your PATH: echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> %s" "$rc"
+}
+
+# Installs the secret scanner the commit check uses. Never stops the setup: CI scans every push anyway.
+ensure_gitleaks() {
+  local found have tmp
+  found="$(find_gitleaks)"
+  if [ -n "$found" ]; then
+    have="$("$found" version 2>/dev/null || true)"
+    have="${have#v}"
+    if [ "${have%%.*}" = "${GITLEAKS_VERSION%%.*}" ]; then
+      note already "$SCANNER" "$have"
+    else
+      note needs_you "$SCANNER" "found ${have:-an unknown version} at $found; the commit check expects version ${GITLEAKS_VERSION%%.*}, like CI"
+    fi
+    return
+  fi
+  if [ "$OS" = mac ] && command -v brew >/dev/null 2>&1; then
+    if brew install gitleaks; then
+      note done "$SCANNER" "installed with Homebrew"
+    else
+      note needs_you "$SCANNER" "brew install gitleaks failed; commits are still checked by CI"
+    fi
+    return
+  fi
+  GITLEAKS_ERROR=""
+  tmp="$(mktemp -d)"
+  if download_gitleaks "$tmp"; then
+    note done "$SCANNER" "$GITLEAKS_VERSION, checksum checked, in $GITLEAKS_DIR$(path_hint)"
+  else
+    note needs_you "$SCANNER" "not installed: $GITLEAKS_ERROR. Commits are still checked by CI"
+  fi
+  rm -rf "$tmp"
+}
+
 main() {
   detect_os
   [ -t 0 ] || say "Tip: run this as 'bash <(…)' or 'bash scripts/setup.sh', so it can ask you questions."
@@ -167,6 +264,7 @@ main() {
   ensure_project "$dir"
   ensure_node
   ensure_libraries "$dir"
+  ensure_gitleaks
   cd "$dir"
   PARKS_SETUP_STARTER="$STARTER_REPORT" exec node "$dir/apps/server/src/setup/cli.ts" "$@"
 }

@@ -17,6 +17,7 @@ import type { AppendResult, EventLog } from "../event-log/event-log.ts";
 import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
 import type { Behavior, QuestionDesk } from "../questions/question-desk.ts";
+import { dashboardView } from "./dashboard-view.ts";
 import { AGENT_ID, handleLiveWindow, type LiveSocket, type LiveWindowDeps } from "./live-window.ts";
 import { bearerToken, tokenMatches } from "./token-check.ts";
 
@@ -33,6 +34,8 @@ export interface RequestLogLine {
 export interface OfficeAppDeps {
   readonly port: number;
   readonly token: string;
+  /** The read-only dashboard key (read-only-dashboard). Left out, the dashboard refuses everyone. */
+  readonly dashboardToken?: string;
   readonly eventLog: EventLog;
   readonly record: (event: AgentEvent) => AppendResult;
   readonly projection: OfficeProjection;
@@ -129,6 +132,19 @@ export type OfficeApp = FastifyInstance;
 const NOT_ALLOWED = { error: "not allowed" } as const;
 
 /**
+ * The check every keyed route runs before its body is read: the request must carry `expected` as its Bearer key,
+ * compared in constant time. With no key to expect, it refuses everyone (fail closed).
+ */
+function keyCheck(expected: string | undefined) {
+  return async (request: { headers: { authorization?: string | undefined } }, reply: FastifyReply) => {
+    if (expected === undefined || !tokenMatches(bearerToken(request.headers.authorization), expected)) {
+      return reply.code(401).send(NOT_ALLOWED);
+    }
+    return undefined;
+  };
+}
+
+/**
  * The office's web front door. It only translates HTTP into calls on the injected parts; it knows
  * nothing about SQLite or how states are worked out (Single Responsibility, Dependency Inversion).
  */
@@ -162,14 +178,19 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
   );
 
   // Checked before the body is parsed, so strangers cannot make the office read their data.
-  const withKey = {
-    onRequest: async (request: { headers: { authorization?: string | undefined } }, reply: FastifyReply) => {
-      if (!tokenMatches(bearerToken(request.headers.authorization), deps.token)) {
-        return reply.code(401).send(NOT_ALLOWED);
-      }
-      return undefined;
-    },
-  };
+  const withKey = { onRequest: keyCheck(deps.token) };
+  // The dashboard key opens only /dashboard, and the office key does not open /dashboard: one job per key.
+  const withDashboardKey = { onRequest: keyCheck(deps.dashboardToken) };
+
+  app.get("/dashboard", withDashboardKey, async (_request, reply) => {
+    void reply.header("cache-control", "no-store");
+    return dashboardView({
+      agents: deps.projection.snapshot(),
+      team: deps.team,
+      questionCount: deps.questions?.questions().length ?? 0,
+      ...(deps.budget !== undefined ? { budget: deps.budget() } : {}),
+    });
+  });
 
   app.post("/events", withKey, async (request, reply) => {
     const result = parseAgentEvent(request.body);

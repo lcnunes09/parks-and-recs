@@ -150,13 +150,44 @@ export interface RelaySettings {
 /** Keys are made the same way as the office key: 32 random bytes, so at least 43 characters. */
 export const MIN_KEY_LENGTH = 43;
 
-/** One `NAME=value` setting from office.env, or undefined when it is not there. */
+/** One `NAME=value` line of office.env, or undefined for a blank line, a comment or anything else. */
+function parsedLine(line: string): { readonly name: string; readonly value: string } | undefined {
+  // `export NAME=value` is a shell line too; the shell sets NAME either way.
+  const text = line.trim().replace(/^export\s+/, "");
+  const equals = text.indexOf("=");
+  if (text.startsWith("#") || equals <= 0) return undefined;
+  return { name: text.slice(0, equals).trim(), value: shellValue(text.slice(equals + 1).trim()) };
+}
+
+/** The value as the shell sees it: without one pair of surrounding quotes, or without a trailing ` # comment`. */
+function shellValue(raw: string): string {
+  const quote = raw[0];
+  if ((quote === '"' || quote === "'") && raw.length >= 2 && raw.endsWith(quote)) return raw.slice(1, -1);
+  return raw.replace(/\s+#.*$/, "");
+}
+
+/**
+ * One `NAME=value` setting from office.env, or undefined when it is not there. Read the way your shell reads
+ * the file (`set -a; . office.env`), so a check you run by hand uses the same value as the office: the LAST line
+ * for a name wins, and quotes, `export` and a trailing comment are handled like the shell does.
+ */
 export function settingOf(text: string, name: string): string | undefined {
+  let found: string | undefined;
   for (const line of text.split("\n")) {
-    const [key, ...rest] = line.trim().split("=");
-    if (key === name) return rest.join("=").trim();
+    const setting = parsedLine(line);
+    if (setting?.name === name) found = setting.value;
   }
-  return undefined;
+  return found;
+}
+
+/** The names set on more than one line of office.env (names only, never values), so the office can say so. */
+export function repeatedSettings(text: string): string[] {
+  const seen = new Map<string, number>();
+  for (const line of text.split("\n")) {
+    const name = parsedLine(line)?.name;
+    if (name !== undefined) seen.set(name, (seen.get(name) ?? 0) + 1);
+  }
+  return [...seen].filter(([, count]) => count > 1).map(([name]) => name);
 }
 
 /**
