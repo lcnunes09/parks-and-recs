@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AgentEvent, EventType } from "../events/index.ts";
 import { deriveFeatures } from "../work/features.ts";
-import { deriveAgentStates, type Clock, type Roster, type RosterAgent } from "./index.ts";
+import { deriveAgentStates, waitingThreads, type Clock, type Roster, type RosterAgent } from "./index.ts";
 
 const T0 = Date.parse("2026-12-07T10:00:00-07:00");
 const MINUTE = 60_000;
@@ -194,5 +194,22 @@ describe("any project", () => {
       ),
     ];
     expect(working(events, T0 + 1_000)).toEqual(["spec-writer"]);
+  });
+});
+
+describe("work that waits for a skill", () => {
+  it("lists a thread waiting for a builder, still running, and keeps it off every desk", () => {
+    const limited: Roster = { ...roster, maxExtras: () => 0 };
+    const events = [
+      note("a", "prompt_received", T0, { sessionName: "Fix one" }),
+      note("b", "prompt_received", T0 + 1_000, { sessionName: "Fix two", project: "other" }),
+    ];
+    const now = clock(T0 + 5_000);
+    const states = deriveAgentStates(events, now, limited);
+    expect(states.filter((s) => s.state === "thinking").map((s) => s.agentId)).toEqual(["builder"]);
+    const waiting = waitingThreads(events, now, limited);
+    expect(waiting).toEqual([
+      expect.objectContaining({ sessionName: "Fix two", skill: "builder", since: T0 + 1_000 }),
+    ]);
   });
 });

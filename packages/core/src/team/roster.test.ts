@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { frontMatter } from "./harness.ts";
 import { outsideToolOf } from "./outside-tools.ts";
-import { DESK_ITEMS, parseRoster, parseThreadOrder, teamFrom } from "./roster.ts";
+import { DESK_ITEMS, parseMaxExtras, parseRoster, parseThreadOrder, teamFrom } from "./roster.ts";
 
 const minimal = ["version: 1", "agents:", "  - id: builder", "    kind: claude-code-subagent"].join("\n");
 
@@ -352,5 +352,25 @@ describe("parseThreadOrder", () => {
   it("is empty when the roster sets none, or is not readable", () => {
     expect(parseThreadOrder(minimal)).toEqual([]);
     expect(parseThreadOrder("{ nope")).toEqual([]);
+  });
+});
+
+describe("parseMaxExtras", () => {
+  it("reads a whole number from 0 to 20", () => {
+    expect(parseMaxExtras("max_extras: 3\nagents: []")).toBe(3);
+    expect(parseMaxExtras("max_extras: 0")).toBe(0);
+  });
+
+  it("leaves anything else unset, so the office default applies", () => {
+    for (const text of [
+      "",
+      "agents: []",
+      "max_extras: -1",
+      "max_extras: 21",
+      "max_extras: 1.5",
+      "max_extras: many",
+      ": :",
+    ])
+      expect(parseMaxExtras(text)).toBeUndefined();
   });
 });

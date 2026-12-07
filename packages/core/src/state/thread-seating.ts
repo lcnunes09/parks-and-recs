@@ -62,13 +62,29 @@ export interface ExtraTeammate {
   readonly desk: readonly string[];
   /** The roster kind of the tool the session runs in, when it is not Claude (for the tool's chip). */
   readonly kind?: string;
+  /** The skill (teammate role id) they were hired for, such as "builder" (seat-threads-by-role). */
+  readonly skill?: string;
 }
 
 /** Where one phase of a thread sat, from `from` until the next phase starts. */
 export interface SeatSegment {
+  /** Who holds this phase. Empty while the phase never gets a seat before its thread ends. */
   readonly agentId: string;
+  /** When the phase actually sits down: its start, or later when it had to wait. `Infinity` if it never does. */
   readonly from: number;
   readonly extra?: ExtraTeammate;
+  /** When the phase started waiting, only when it had to wait for a teammate or a hire slot. */
+  readonly waitedSince?: number;
+  /** The skill the phase needs, only when it had to wait. */
+  readonly skill?: string;
+}
+
+/** How many extras the office hires at once unless the owner says otherwise. */
+export const DEFAULT_MAX_EXTRAS = 4;
+
+export interface SeatingOptions {
+  /** The most extras held at one moment; past it work waits in a queue. Zero never hires. */
+  readonly maxExtras?: number;
 }
 
 export interface Seat {
@@ -163,61 +179,93 @@ function segmentsOf(input: SeatingInput): Segment[] {
 }
 
 /**
- * Seats every thread, phase by phase. Phases are taken in the order they start (ties by session id, key, phase);
- * each one takes, among the teammates not held by an earlier phase still running when it starts:
- * 1. the teammate whose role fits its kind, if they are in this tool's team and free;
- * 2. for a kind with no fitting teammate in the team, the first free one of the owner's unknown-work list;
- * 3. otherwise an extra teammate. Never a teammate whose role does not fit just because they are free.
+ * Seats every thread, phase by phase. Phases are taken in the order they are ready (they start, or stop waiting);
+ * ties go by session id, key, phase. Each takes, among the teammates not held by an earlier phase still running:
+ * 1. the free teammate with the skill it needs (the role that fits its kind; unknown work uses the owner's list);
+ * 2. otherwise a hire: an extra with the same skill, while fewer than `maxExtras` extras are held;
+ * 3. otherwise it waits, first come first served, until a teammate with that skill or any extra lets go.
  * A thread's earlier phase lets go the moment the next one starts, so a hand-over frees the earlier teammate.
+ * Never a teammate whose role does not fit just because they are free.
  */
-export function seatThreads(inputs: readonly SeatingInput[]): Map<string, Seat> {
-  const ordered = inputs
+export function seatThreads(
+  inputs: readonly SeatingInput[],
+  options: SeatingOptions = {},
+): Map<string, Seat> {
+  const maxExtras = options.maxExtras ?? DEFAULT_MAX_EXTRAS;
+  interface Pending extends Segment {
+    readonly ready: number;
+  }
+  const byOrder = (a: Pending, b: Pending) =>
+    a.ready - b.ready ||
+    a.start - b.start ||
+    a.input.sessionId.localeCompare(b.input.sessionId) ||
+    a.input.key.localeCompare(b.input.key) ||
+    a.index - b.index;
+  const pending: Pending[] = inputs
     .flatMap(segmentsOf)
-    .sort(
-      (a, b) =>
-        a.start - b.start ||
-        a.input.sessionId.localeCompare(b.input.sessionId) ||
-        a.input.key.localeCompare(b.input.key) ||
-        a.index - b.index,
-    );
+    .map((segment) => ({ ...segment, ready: segment.start }));
   const placed = new Map<string, SeatSegment[]>();
   let holding: { readonly agentId: string; readonly end: number }[] = [];
 
-  for (const segment of ordered) {
+  while (pending.length > 0) {
+    pending.sort(byOrder);
+    const segment = pending.shift() as Pending;
     const { input } = segment;
     // An earlier phase that has ended by now no longer holds anyone, now or for any later phase.
-    holding = holding.filter((held) => held.end > segment.start);
+    holding = holding.filter((held) => held.end > segment.ready);
     const taken = new Set(holding.map((held) => held.agentId));
     const fitting = segment.kind === undefined ? undefined : KIND_TO_TEAMMATE.get(segment.kind);
-
-    let seat: SeatSegment;
     const known = fitting !== undefined && input.pool.includes(fitting);
     const candidates = known ? [fitting] : input.unknown;
+    const skill = candidates[0] ?? "";
+    const waited = segment.ready > segment.start ? { waitedSince: segment.start, skill } : {};
     const free = candidates.find((id) => !taken.has(id));
+    const hired = holding.filter((held) => held.agentId.startsWith(EXTRA_PREFIX)).length;
+
+    let seat: SeatSegment | undefined;
     if (free !== undefined) {
-      seat = { agentId: free, from: segment.start };
-    } else {
+      seat = { agentId: free, from: segment.ready, ...waited };
+    } else if (hired < maxExtras) {
       let index = 0;
       while (taken.has(extraId(extraName(index)))) index += 1;
       const name = extraName(index);
       seat = {
         agentId: extraId(name),
-        from: segment.start,
+        from: segment.ready,
+        ...waited,
         extra: {
           name,
           ...extraLook(input.sessionId),
           ...(input.memberKind !== undefined ? { kind: input.memberKind } : {}),
+          skill,
         },
       };
     }
-    placed.set(input.key, [...(placed.get(input.key) ?? []), seat]);
-    holding.push({ agentId: seat.agentId, end: segment.end });
+    if (seat !== undefined) {
+      placed.set(input.key, [...(placed.get(input.key) ?? []), seat]);
+      holding.push({ agentId: seat.agentId, end: segment.end });
+      continue;
+    }
+    // Nobody with the skill is free and no hire slot is open: wait for the first of them to let go.
+    const letsGo = holding
+      .filter((held) => candidates.includes(held.agentId) || held.agentId.startsWith(EXTRA_PREFIX))
+      .map((held) => held.end);
+    const until = letsGo.length > 0 ? Math.min(...letsGo) : Number.POSITIVE_INFINITY;
+    if (until >= segment.end) {
+      const never = { agentId: "", from: Number.POSITIVE_INFINITY, waitedSince: segment.start, skill };
+      placed.set(input.key, [...(placed.get(input.key) ?? []), never]);
+    } else {
+      pending.push({ ...segment, ready: until });
+    }
   }
 
   const seats = new Map<string, Seat>();
   for (const [key, segments] of placed) {
+    segments.sort((a, b) => a.from - b.from);
     const current = segments[segments.length - 1] as SeatSegment;
-    const before = [...new Set(segments.map((s) => s.agentId))].filter((id) => id !== current.agentId);
+    const before = [...new Set(segments.map((s) => s.agentId))].filter(
+      (id) => id !== "" && id !== current.agentId,
+    );
     seats.set(key, {
       agentId: current.agentId,
       ...(current.extra !== undefined ? { extra: current.extra } : {}),

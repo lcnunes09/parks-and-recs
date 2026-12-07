@@ -22,7 +22,13 @@ export {
   type SeatSegment,
   type SeatingInput,
 } from "./thread-seating.ts";
-export { claudePool, unknownWorkPool } from "./derive-agent-states.ts";
+export {
+  claudePool,
+  unknownWorkPool,
+  waitingFrom,
+  waitingThreads,
+  type WaitingThread,
+} from "./derive-agent-states.ts";
 export {
   checkProjectName,
   MAX_PROJECT_NAME,

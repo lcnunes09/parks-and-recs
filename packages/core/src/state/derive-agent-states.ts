@@ -287,7 +287,7 @@ export function seatedSessionsFrom(
   const nowMs = clock.now().getTime();
   const agents = roster.agents();
   const main = mainAgentOf(agents);
-  const seats = seatsOf(engine, agents, roster.threadOrder?.(), main);
+  const seats = seatsOf(engine, agents, roster.threadOrder?.(), main, roster.maxExtras?.());
   const out: SeatedSession[] = [];
   for (const [key, shown] of engine.sessions.entries()) {
     const named = shown.feature === undefined ? featureNames.get(shown.sessionId) : undefined;
@@ -296,6 +296,8 @@ export function seatedSessionsFrom(
     if (raw.runsIn === "cloud" && nowMs - raw.lastEventAt >= CLOUD_QUIET_MS) continue;
     // A thread gets its own teammate; one from an older cloud reporter with no seat is the main agent's (Sam's).
     const seat = seats.get(key);
+    // A thread still waiting for a teammate or a hire slot sits at no desk (see `waitingThreads`).
+    if (seat !== undefined && isWaiting(seat, nowMs)) continue;
     const agentId = seat?.agentId ?? (isCloudCrew(raw.agentId) ? main : raw.agentId);
     if (agentId === undefined) continue;
     out.push({
@@ -312,6 +314,54 @@ export function seatedSessionsFrom(
     });
   }
   return out;
+}
+
+/** True while a thread's latest phase has not yet sat down (it started waiting and the seat opens later). */
+function isWaiting(seat: Seat, nowMs: number): boolean {
+  const last = seat.segments[seat.segments.length - 1];
+  return last !== undefined && last.from > nowMs;
+}
+
+/** A thread waiting for a skill nobody has free, still running (seat-threads-by-role). */
+export interface WaitingThread {
+  readonly sessionId: string;
+  readonly project: string;
+  readonly sessionName?: string;
+  /** The skill it waits for: a teammate role id such as "builder". */
+  readonly skill: string;
+  /** When it started waiting, in milliseconds since the epoch. */
+  readonly since: number;
+  /** Where it runs, when the office knows. */
+  readonly runsIn?: RunsIn;
+}
+
+/** The threads waiting for a teammate right now, oldest first, from an engine state built note by note. */
+export function waitingFrom(engine: EngineState, clock: Clock, roster: Roster): WaitingThread[] {
+  const nowMs = clock.now().getTime();
+  const agents = roster.agents();
+  const seats = seatsOf(engine, agents, roster.threadOrder?.(), mainAgentOf(agents), roster.maxExtras?.());
+  const out: WaitingThread[] = [];
+  for (const [key, session] of engine.sessions.entries()) {
+    const seat = seats.get(key);
+    if (seat === undefined || !isWaiting(seat, nowMs) || seatEnd(session) <= nowMs) continue;
+    const last = seat.segments[seat.segments.length - 1];
+    out.push({
+      sessionId: session.sessionId,
+      project: session.project,
+      ...(session.sessionName !== undefined ? { sessionName: session.sessionName } : {}),
+      skill: last?.skill ?? "",
+      since: last?.waitedSince ?? session.sessionSince,
+      ...(session.runsIn !== undefined ? { runsIn: session.runsIn } : {}),
+    });
+  }
+  return out.sort((a, b) => a.since - b.since || a.sessionId.localeCompare(b.sessionId));
+}
+
+/** The same answer from a list of notes, for tests and replays. */
+export function waitingThreads(events: Iterable<AgentEvent>, clock: Clock, roster: Roster): WaitingThread[] {
+  let engine = emptyEngineState();
+  for (const event of events) engine = applyEvent(engine, event);
+  return waitingFrom(engine, clock, roster);
 }
 
 /** A thread that sends nothing for this long lets its teammate go (the same 30 minutes the Cloud crew uses). */
@@ -355,6 +405,7 @@ function seatsOf(
   agents: readonly RosterAgent[],
   order: readonly string[] | undefined,
   main: string | undefined,
+  maxExtras?: number,
 ): Map<string, Seat> {
   if (main === undefined && !agents.some((agent) => outsideToolOf(agent.kind) !== undefined))
     return new Map();
@@ -382,5 +433,5 @@ function seatsOf(
       ...(toolKind !== undefined ? { memberKind: toolKind } : {}),
     });
   }
-  return seatThreads(inputs);
+  return seatThreads(inputs, maxExtras === undefined ? {} : { maxExtras });
 }

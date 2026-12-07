@@ -100,7 +100,7 @@ describe("seatThreads", () => {
     const extras = Array.from({ length: EXTRA_NAMES.length + 1 }, (_, i) =>
       thread((10 + i) * MINUTE, { end: 600 * MINUTE }),
     );
-    const seats = seatThreads([...seven, ...extras]);
+    const seats = seatThreads([...seven, ...extras], { maxExtras: 20 });
     expect(agentOf(seats, extras[0] as SeatingInput)).toBe("extra:nova");
     expect(agentOf(seats, extras[1] as SeatingInput)).toBe("extra:juno");
     expect(agentOf(seats, extras[EXTRA_NAMES.length] as SeatingInput)).toBe("extra:nova-2");

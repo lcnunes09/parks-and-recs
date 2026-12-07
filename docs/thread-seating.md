@@ -22,8 +22,20 @@ One team list serves them all.
 | Release, Ship, Publish               | releasing     | Rosa (release keeper) |
 | Design, UI                           | design        | Amara (UX designer)   |
 
-A title that starts with any other word says nothing, and the thread goes to Sam. If the fitting teammate is
-already busy, an extra teammate appears for the thread. Nobody is given a thread that does not fit their role.
+A title that starts with any other word says nothing, and the thread goes to Sam. Nobody is given a thread that
+does not fit their role.
+
+## When nobody with the skill is free
+
+Every thread needs a skill (the role that fits it; Sam's "anything" when unknown). The office gives it a free
+teammate with that skill. If none is free it **hires** an extra teammate with the same skill ("Builder, extra"),
+who has a new-hires desk, costs no tokens and leaves when the thread ends.
+
+The office hires at most `max_extras` extras at once (default 4; `0` never hires). Past that, the thread waits in a
+queue, first come first served, and takes the first teammate with that skill who frees up, or the first hire slot
+that opens. The office can only follow work, not start or hold it, so a waiting thread is still running: it is shown
+as working and waiting for a teammate to free up, never as paused. How long it has waited and the cloud or session
+limits are not used, because the office cannot see them.
 
 ## One thread, several teammates
 

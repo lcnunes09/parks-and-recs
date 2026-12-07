@@ -13,6 +13,9 @@ defaults:
 # thread_order: who takes a thread when nothing says what kind of work it is (the first free one wins; Sam alone if left out).
 # A thread whose kind is known goes to the teammate whose role fits it (or an extra teammate when they are busy), never here. Only the Claude team: Codex and shifts never take a Claude thread.
 # thread_order: [generalist]
+# max_extras: the most extra teammates the office hires at once when nobody with the needed skill is free
+# (default 4, 0 never hires). Work beyond it waits in a visible queue until a teammate or a hire slot frees up.
+max_extras: 4
 agents:
   - id: generalist
     name: Sam

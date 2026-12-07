@@ -175,3 +175,73 @@ describe("handing a thread from phase to phase", () => {
     for (const t of [a, b, c]) expect(backward.get(t.key)).toEqual(forward.get(t.key));
   });
 });
+
+describe("hiring extras with the same skill, then waiting in view", () => {
+  const fix = (start: number, overrides: Partial<SeatingInput> = {}) =>
+    thread(start, { kind: "fix", ...overrides });
+
+  it("hires an extra that carries the skill it was hired for", () => {
+    const leo = fix(0);
+    const second = fix(MINUTE);
+    const unknown = thread(2 * MINUTE);
+    const sam = thread(0);
+    const seats = seatThreads([leo, second, sam, unknown]);
+    expect(seats.get(second.key)?.extra?.skill).toBe("builder");
+    expect(seats.get(unknown.key)?.extra?.skill).toBe("generalist");
+  });
+
+  it("hires at most the limit, then queues the next thread, shown as waiting for that skill", () => {
+    const leo = fix(0, { end: 100 * MINUTE });
+    const hires = [1, 2].map((i) => fix(i * MINUTE, { end: 100 * MINUTE }));
+    const waiter = fix(5 * MINUTE, { end: 200 * MINUTE });
+    const seats = seatThreads([leo, ...hires, waiter], { maxExtras: 2 });
+    expect(hires.map((h) => who(seats, h))).toEqual(["extra:nova", "extra:juno"]);
+    const last = seats.get(waiter.key)?.segments.at(-1);
+    expect(last?.waitedSince).toBe(5 * MINUTE);
+    expect(last?.from).toBe(100 * MINUTE);
+  });
+
+  it("gives a freed teammate to the thread that arrived first", () => {
+    const leo = fix(0, { end: 50 * MINUTE });
+    const first = fix(MINUTE, { end: 300 * MINUTE });
+    const second = fix(2 * MINUTE, { end: 300 * MINUTE });
+    const seats = seatThreads([leo, first, second], { maxExtras: 0 });
+    expect(who(seats, first)).toBe("builder");
+    expect(seats.get(first.key)?.segments.at(-1)?.from).toBe(50 * MINUTE);
+    // The second still waits: nobody else frees before its thread ends.
+    expect(seats.get(second.key)?.segments.at(-1)?.from).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it("gives a freed hire slot to a waiting thread as a hire with its skill", () => {
+    const leo = fix(0, { end: 500 * MINUTE });
+    const hire = fix(MINUTE, { end: 40 * MINUTE });
+    const waiter = fix(2 * MINUTE, { end: 500 * MINUTE });
+    const seats = seatThreads([leo, hire, waiter], { maxExtras: 1 });
+    expect(who(seats, waiter)).toBe("extra:nova");
+    expect(seats.get(waiter.key)?.segments.at(-1)?.from).toBe(40 * MINUTE);
+  });
+
+  it("never hires when the limit is zero", () => {
+    const leo = fix(0, { end: 500 * MINUTE });
+    const second = fix(MINUTE, { end: 500 * MINUTE });
+    const seats = seatThreads([leo, second], { maxExtras: 0 });
+    expect(seats.get(second.key)?.segments.at(-1)?.from).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it("queues the same way in any listing order", () => {
+    const threads = [fix(0, { end: 100 * MINUTE }), fix(MINUTE), fix(2 * MINUTE), fix(3 * MINUTE)];
+    const forward = seatThreads(threads, { maxExtras: 1 });
+    const backward = seatThreads([...threads].reverse(), { maxExtras: 1 });
+    for (const t of threads) expect(backward.get(t.key)).toEqual(forward.get(t.key));
+  });
+
+  it("hires four extras by default", () => {
+    const threads = Array.from({ length: 6 }, (_, i) =>
+      fix(i * MINUTE, { end: (i === 5 ? 500 : 100) * MINUTE }),
+    );
+    const seats = seatThreads(threads);
+    const extras = threads.filter((t) => seats.get(t.key)?.extra !== undefined);
+    expect(extras).toHaveLength(4);
+    expect(seats.get(threads[5]?.key as string)?.segments.at(-1)?.from).toBe(100 * MINUTE);
+  });
+});

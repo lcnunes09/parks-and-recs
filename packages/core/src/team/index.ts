@@ -4,6 +4,7 @@ export {
   HAIR_STYLES,
   MAX_DESK_ITEMS,
   parseRoster,
+  parseMaxExtras,
   parseThreadOrder,
   teamFrom,
   type TeamMember,
