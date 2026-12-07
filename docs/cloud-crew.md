@@ -97,7 +97,8 @@ It asks only for what this computer doesn't have yet:
 
 1. **Relay address:** paste `https://parks-and-recs-relay.<your-name>.workers.dev` and press Enter.
 2. **Read key:** paste the second key and press Enter. Nothing shows while you paste; that's on purpose.
-3. **Computer key** and **fun-budget key:** press Enter to skip them for now.
+3. **Computer key** (lets this computer's own work show on your other computers) and **fun-budget key** (an
+   Anthropic API key that pays for café chat, not your Claude Max sign-in): press Enter to skip them for now.
 
 It writes them to `~/.parks-and-recs/office.env` (the same file that holds your office key) without
 repeating a line that is already there, makes the file readable only by you, and restarts the office so it

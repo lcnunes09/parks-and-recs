@@ -70,13 +70,47 @@ describe("office settings", () => {
     expect(run.context.settingsChanged).toBe(false);
   });
 
+  it("explains each key before asking: what it is, what it's for, where to find it, and what skipping does", async () => {
+    const run = await setUp({
+      answers: ["https://relay.example.dev", ""],
+      hidden: [READ_KEY, COMPUTER_KEY, FUN_KEY],
+    });
+    const said = run.shown.join("\n");
+
+    expect(said).toContain("Read key: the relay's READ_KEY");
+    expect(said).toContain("Computer key: the relay's COMPUTER_KEY");
+    expect(said).toContain("Fun-budget key: an Anthropic API key (starts with sk-ant-)");
+    expect(said).toContain('workspace "Parks & Recs fun"');
+    expect(said).toContain("not your Claude Max sign-in");
+    expect(said).toContain("Only ONE computer needs it");
+    expect(run.shown.filter((line) => line.startsWith("  Skip it:"))).toHaveLength(4);
+    expect(run.questions).toEqual([
+      "Relay address (https://…), or Enter to skip: ",
+      "Paste the read key (nothing will show), or Enter to skip: ",
+      "Paste the computer key (nothing will show), or Enter to skip: ",
+      "Paste the fun-budget key (nothing will show), or Enter to skip: ",
+      "Computer name [home-pc]: ",
+    ]);
+  });
+
+  it("says plainly when a setting is already saved, and asks nothing about it", async () => {
+    const run = await setUp({ files: { [ENV]: COMPLETE } });
+
+    expect(run.shown).toEqual([
+      "Relay address: saved, nothing to do",
+      "Read key: saved, nothing to do",
+      "Computer key: saved, nothing to do",
+      "Fun-budget key: saved, nothing to do",
+    ]);
+  });
+
   it("asks only for what is missing, and keeps the keys you have", async () => {
     const half = `OFFICE_TOKEN=${"t".repeat(43)}\nOFFICE_RELAY_URL=https://relay.example.dev\nOFFICE_RELAY_READ_KEY=${READ_KEY}\n`;
     const run = await setUp({ files: { [ENV]: half }, answers: [""], hidden: [COMPUTER_KEY, ""] });
 
     expect(run.questions).toEqual([
-      expect.stringContaining("Computer key"),
-      expect.stringContaining("Fun-budget key"),
+      expect.stringContaining("computer key"),
+      expect.stringContaining("fun-budget key"),
       expect.stringContaining("Computer name [home-pc]"),
     ]);
     expect(run.env().startsWith(half)).toBe(true);
