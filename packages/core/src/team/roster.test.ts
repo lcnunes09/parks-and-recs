@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { frontMatter } from "./harness.ts";
 import { outsideToolOf } from "./outside-tools.ts";
-import { DESK_ITEMS, parseRoster, teamFrom } from "./roster.ts";
+import { DESK_ITEMS, parseRoster, parseThreadOrder, teamFrom } from "./roster.ts";
 
 const minimal = ["version: 1", "agents:", "  - id: builder", "    kind: claude-code-subagent"].join("\n");
 
@@ -340,5 +340,17 @@ describe("parseRoster: harness fields", () => {
   it("stops on a sign-off rule that is not a plain word", () => {
     const text = ["version: 1", "agents:", "  - id: builder", "    sign_off: ['<b>merge</b>']"].join("\n");
     expect(() => parseRoster(text)).toThrow(/sign_off/);
+  });
+});
+
+describe("parseThreadOrder", () => {
+  it("reads the owner's order and ignores anything that is not a plain id", () => {
+    const text = ["version: 1", "thread_order: [builder, 'Bad Id', generalist, 7]", "agents: []"].join("\n");
+    expect(parseThreadOrder(text)).toEqual(["builder", "generalist"]);
+  });
+
+  it("is empty when the roster sets none, or is not readable", () => {
+    expect(parseThreadOrder(minimal)).toEqual([]);
+    expect(parseThreadOrder("{ nope")).toEqual([]);
   });
 });

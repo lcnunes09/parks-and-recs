@@ -34,5 +34,5 @@ export default tseslint.config(
     files: ["**/*.test.{ts,tsx}", "apps/web/e2e/**/*.ts"],
     rules: { "security/detect-non-literal-fs-filename": "off" },
   },
-  { files: ["**/*.js"], extends: [tseslint.configs.disableTypeChecked] },
+  { files: ["**/*.js", "**/*.mjs"], extends: [tseslint.configs.disableTypeChecked] },
 );

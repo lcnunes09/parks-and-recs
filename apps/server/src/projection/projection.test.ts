@@ -135,6 +135,23 @@ describe("OfficeProjection", () => {
     expect(changes).toEqual([]);
   });
 
+  it("tells windows when an extra teammate leaves", () => {
+    const { record, projection, changes, clock } = setup(withMainSession);
+    projection.start();
+    // The test team has few Claude teammates, so keep adding threads until one needs an extra.
+    for (let i = 0; i < 6; i += 1) {
+      record(makeEvent("prompt_received", { agentId: "builder", sessionId: `thread-${String(i)}` }));
+    }
+    const extra = projection.snapshot().find((a) => a.extra !== undefined);
+    expect(extra).toBeDefined();
+
+    clock.advance(31 * MINUTE);
+    projection.refresh();
+
+    expect(projection.snapshot().some((a) => a.extra !== undefined)).toBe(false);
+    expect(changes).toContainEqual({ agentId: extra?.agentId, state: "idle" });
+  });
+
   describe("projects the office has heard of (tidy-office-panels)", () => {
     const DAY = 24 * 60 * MINUTE;
     const projectMessages = (bus: InProcessEventBus<OfficeMessage>) => {

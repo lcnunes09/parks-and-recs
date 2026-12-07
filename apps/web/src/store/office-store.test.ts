@@ -27,6 +27,27 @@ describe("office store", () => {
     ]);
   });
 
+  it("adds an extra teammate at the next free new-hires desk, and removes them when they leave", () => {
+    const store = createOfficeStore();
+    const nova = {
+      name: "Nova",
+      look: { shirt: "#3f7cc4" },
+      desk: ["mug"],
+    };
+    store.getState().apply({
+      type: "snapshot",
+      team: [...team, { agentId: "codex", title: "Codex", kind: "codex-session", desk: [], seat: 8 }],
+      agents: [{ agentId: "extra:nova", state: "thinking", project: "p", extra: nova }],
+    });
+
+    const rows = rowsOf(store.getState());
+    expect(rows.map((r) => r.agentId)).toEqual(["builder", "reviewer", "codex", "extra:nova"]);
+    expect(rows[3]?.member).toMatchObject({ name: "Nova", seat: 9, look: { shirt: "#3f7cc4" } });
+
+    store.getState().apply({ type: "agent", agent: { agentId: "extra:nova", state: "idle" } });
+    expect(rowsOf(store.getState()).map((r) => r.agentId)).toEqual(["builder", "reviewer", "codex"]);
+  });
+
   it("keeps the office's alert switches, all on until the office says otherwise", () => {
     const store = createOfficeStore();
     expect(store.getState().alerts).toEqual({ lantern: true, pixel: true, jumpKey: true, tabCount: true });

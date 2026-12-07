@@ -77,6 +77,12 @@ export class OfficeProjection {
         this.deps.bus.publish({ kind: "agent_changed", agent });
       }
     }
+    // An extra teammate whose thread is over leaves: windows are told they are free, with no extra left on them.
+    const now = new Set(this.agents.map((agent) => agent.agentId));
+    for (const agentId of before.keys()) {
+      if (!now.has(agentId))
+        this.deps.bus.publish({ kind: "agent_changed", agent: { agentId, state: "idle" } });
+    }
   }
 
   /** Windows hear about projects only when the list or a project's last note (to the minute) changed. */

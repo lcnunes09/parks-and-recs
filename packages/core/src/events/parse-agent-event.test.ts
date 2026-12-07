@@ -226,12 +226,19 @@ describe("parseAgentEvent: harness facts", () => {
     ["model", "Claude Opus!"],
     ["model", "x".repeat(65)],
     ["runsIn", "toaster"],
+    ["workKind", "feature-x"],
+    ["workKind", "Fix"],
     ["sessionName", "two\nlines"],
     ["sessionName", "n".repeat(81)],
     ["topic", "t".repeat(61)],
   ])("drops a %s that is not in the expected shape, and keeps the rest of the note", (field, value) => {
     const result = parseAgentEvent(validRawEvent({ [field]: value }));
     expect(result).toEqual({ ok: true, event: validRawEvent() });
+  });
+
+  it("keeps a kind from the fixed list", () => {
+    const result = parseAgentEvent(validRawEvent({ workKind: "fix" }));
+    expect(result.ok && result.event.workKind).toBe("fix");
   });
 
   it("drops a topic that looks like a secret (A topic that looks like a secret is dropped)", () => {

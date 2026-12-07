@@ -4,6 +4,7 @@ import {
   parseRoster,
   type ModelUsage,
   type RunsIn,
+  type WorkKind,
   type WorkUsage,
 } from "@parks-and-recs/core";
 import type { OfficeAddress, SendOutcome } from "./send.ts";
@@ -56,6 +57,8 @@ export interface ReporterDeps {
   readonly repoFolder?: string;
   /** The opening folder's settings, for a payload with no transcript path (older Claude Code). */
   readonly readProjectSettings?: () => string;
+  /** The kind of work the branch in a folder names, such as "fix" (one-teammate-per-thread); left out, none is sent. */
+  readonly readKind?: (cwd: string) => WorkKind | undefined;
   /** A log's token totals so far, per model (show-work-tokens); left out, notes carry no totals. */
   readonly readUsage?: (target: UsageTarget) => Readonly<Record<string, ModelUsage>> | undefined;
 }
@@ -71,6 +74,17 @@ function usageFor(deps: ReporterDeps, tool: HookTable, payload: unknown): WorkUs
   try {
     const models = deps.readUsage(target);
     return models === undefined ? undefined : { part: target.part, models };
+  } catch {
+    return undefined;
+  }
+}
+
+/** The kind of work the session's branch names; nothing when it cannot be read. Never throws. */
+function kindFrom(deps: ReporterDeps, payload: unknown): WorkKind | undefined {
+  const cwd = typeof payload === "object" && payload !== null && "cwd" in payload ? payload.cwd : undefined;
+  if (typeof cwd !== "string" || deps.readKind === undefined) return undefined;
+  try {
+    return deps.readKind(cwd);
   } catch {
     return undefined;
   }
@@ -154,6 +168,7 @@ export async function runReporter(deps: ReporterDeps): Promise<void> {
         // Where it runs: said by the entry point, else read from Claude Code's environment; never guessed.
         runsIn: deps.runsIn ?? (tool === CLAUDE_CODE ? runsInFrom(deps.env) : undefined),
         shareTopic: sharesTopic(officeEnv),
+        kind: tool === CLAUDE_CODE ? kindFrom(deps, payload) : undefined,
         usage: usageFor(deps, tool, payload),
       },
       tool,
@@ -179,6 +194,7 @@ async function reportFromTheCloud(deps: ReporterDeps, payload: unknown): Promise
     projectFor: deps.projectFor,
     runsIn: "cloud",
     shareTopic: false,
+    kind: kindFrom(deps, payload),
     usage: usageFor(deps, CLAUDE_CODE, payload),
   });
   if (event !== null) await deps.sendToRelay({ ...event, ...cloudOriginFrom(deps.env) }, target);

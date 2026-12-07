@@ -1,7 +1,8 @@
 import type { AgentEvent, PermissionMode, RunsIn } from "../events/index.ts";
 import { projectBase } from "./project-label.ts";
 import { CLOUD_QUIET_MS, isCloudCrew, mainAgentOf } from "./cloud-crew.ts";
-import { applyEvent, emptyEngineState, type EngineState, type SessionState } from "./engine.ts";
+import { applyEvent, emptyEngineState, sessionKey, type EngineState, type SessionState } from "./engine.ts";
+import { seatThreads, type ExtraTeammate, type Seat, type SeatingInput } from "./thread-seating.ts";
 import type { Clock, Roster, RosterAgent } from "./ports.ts";
 import {
   CLOUD_QUIET_PERIODS_MS,
@@ -41,6 +42,8 @@ export interface AgentDisplayState {
    * computer (absent for this one). Absent when all its work is in one place.
    */
   readonly places?: readonly AgentPlace[];
+  /** Set for an extra teammate (one-teammate-per-thread): who they are, since they are not on the team list. */
+  readonly extra?: ExtraTeammate;
   /** Harness facts: when the office last heard from any of the agent's sessions… */
   readonly lastHeardAt?: number;
   /** …the permission mode from its latest session that reported one… */
@@ -193,22 +196,80 @@ export function deriveAgentStates(
  */
 export function agentStatesFrom(engine: EngineState, clock: Clock, roster: Roster): AgentDisplayState[] {
   const nowMs = clock.now().getTime();
-  const main = mainAgentOf(roster.agents());
+  const agents = roster.agents();
+  const main = mainAgentOf(agents);
+  const seats = seatsOf(engine, agents, roster.threadOrder?.(), main);
   const sessionsByAgent = new Map<string, SessionState[]>();
-  for (const raw of engine.sessions.values()) {
+  const extras = new Map<string, ExtraTeammate>();
+  for (const [key, raw] of engine.sessions.entries()) {
     // A cloud session silent for 30 minutes stops counting (spec: "Gone quiet").
     if (raw.runsIn === "cloud" && nowMs - raw.lastEventAt >= CLOUD_QUIET_MS) continue;
-    // A note from an older cloud reporter is the main-session agent's (Sam's) work.
-    const agentId = isCloudCrew(raw.agentId) ? main : raw.agentId;
+    // A thread gets its own teammate; one from an older cloud reporter with no seat is the main agent's (Sam's).
+    const seat = seats.get(key);
+    const agentId = seat?.agentId ?? (isCloudCrew(raw.agentId) ? main : raw.agentId);
     if (agentId === undefined) continue;
+    const session = withQuietPeriod({ ...raw, agentId }, nowMs);
+    // An extra teammate is there only while their thread is: a thread gone quiet has already let them go.
+    if (seat?.extra !== undefined) {
+      if (seatEnd(raw) <= nowMs) continue;
+      extras.set(agentId, seat.extra);
+    }
     const list = sessionsByAgent.get(agentId) ?? [];
-    list.push(withQuietPeriod({ ...raw, agentId }, nowMs));
+    list.push(session);
     sessionsByAgent.set(agentId, list);
   }
 
   const startedBy = openHandOffs([...sessionsByAgent.values()].flat());
-  const team = roster
-    .agents()
-    .map((agent) => displayFor(agent, sessionsByAgent.get(agent.id) ?? [], startedBy));
-  return team;
+  const team = agents.map((agent) => displayFor(agent, sessionsByAgent.get(agent.id) ?? [], startedBy));
+  const extraTeam = [...extras.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, extra]) => ({
+      ...displayFor({ id, scheduled: false }, sessionsByAgent.get(id) ?? [], startedBy),
+      extra,
+    }));
+  return [...team, ...extraTeam];
+}
+
+/** A thread that sends nothing for this long lets its teammate go (the same 30 minutes the Cloud crew uses). */
+const SEAT_QUIET_MS = CLOUD_QUIET_MS;
+
+/** When a session stops holding its teammate: when it ends, 30 quiet minutes after its last note, never while it waits for you. */
+function seatEnd(session: SessionState): number {
+  if (session.state === "blocked") return Number.POSITIVE_INFINITY;
+  if (session.state === "done") return session.lastEventAt;
+  return session.lastEventAt + SEAT_QUIET_MS;
+}
+
+/** The regular team for Claude threads: the roster's main session and its Claude Code helpers, in the owner's order. */
+export function claudePool(agents: readonly RosterAgent[], order?: readonly string[]): string[] {
+  const ids = agents
+    .filter((agent) => agent.kind === "main-session" || agent.kind === "claude-code-subagent")
+    .map((agent) => agent.id);
+  if (order === undefined || order.length === 0) return ids;
+  const wanted = order.filter((id) => ids.includes(id));
+  return [...wanted, ...ids.filter((id) => !wanted.includes(id))];
+}
+
+/** Every main-session thread's teammate, worked out from all the sessions (see `seatThreads`). */
+function seatsOf(
+  engine: EngineState,
+  agents: readonly RosterAgent[],
+  order: readonly string[] | undefined,
+  main: string | undefined,
+): Map<string, Seat> {
+  if (main === undefined) return new Map();
+  const pool = claudePool(agents, order);
+  const inputs: SeatingInput[] = [];
+  for (const raw of engine.sessions.values()) {
+    if (raw.agentId !== main && !isCloudCrew(raw.agentId)) continue;
+    inputs.push({
+      key: sessionKey(raw),
+      sessionId: raw.sessionId,
+      start: raw.sessionSince,
+      end: seatEnd(raw),
+      kind: raw.kind,
+      pool,
+    });
+  }
+  return seatThreads(inputs);
 }

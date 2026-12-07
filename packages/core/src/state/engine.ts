@@ -1,4 +1,4 @@
-import type { AgentEvent, PermissionMode, RunsIn } from "../events/index.ts";
+import type { AgentEvent, PermissionMode, RunsIn, WorkKind } from "../events/index.ts";
 import { isAskingTool } from "./asking-tools.ts";
 import { isOvertakenByEnd, TRANSITIONS, type WorkState } from "./work-states.ts";
 
@@ -20,6 +20,8 @@ export interface SessionState {
   /** Session facts (For you): the latest value each was given, kept for the whole session. */
   readonly model?: string;
   readonly runsIn?: RunsIn;
+  /** The first kind of work the session's branch named (one-teammate-per-thread); it never changes after that. */
+  readonly kind?: WorkKind;
   readonly sessionName?: string;
   /** Which of your computers the session runs on, when it came from another one (one-office). */
   readonly device?: string;
@@ -70,6 +72,7 @@ function helpersAfter(previous: readonly string[] = [], event: AgentEvent): read
 function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
   const model = event.model ?? previous?.model;
   const runsIn = event.runsIn ?? previous?.runsIn;
+  const kind = previous?.kind ?? event.workKind;
   const sessionName = event.sessionName ?? previous?.sessionName;
   const device = event.device ?? previous?.device;
   const cloudEnv = event.cloudEnv ?? previous?.cloudEnv;
@@ -84,6 +87,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
     ...(helpers.length > 0 ? { helpers } : {}),
     ...(model !== undefined ? { model } : {}),
     ...(runsIn !== undefined ? { runsIn } : {}),
+    ...(kind !== undefined ? { kind } : {}),
     ...(sessionName !== undefined ? { sessionName } : {}),
     ...(device !== undefined ? { device } : {}),
     ...(cloudEnv !== undefined ? { cloudEnv } : {}),
@@ -107,7 +111,7 @@ export function emptyEngineState(): EngineState {
 }
 
 /** Sessions are keyed per agent, so two agents can never clash on a session id. */
-function sessionKey(event: Pick<AgentEvent, "agentId" | "sessionId">): string {
+export function sessionKey(event: Pick<AgentEvent, "agentId" | "sessionId">): string {
   return JSON.stringify([event.agentId, event.sessionId]);
 }
 

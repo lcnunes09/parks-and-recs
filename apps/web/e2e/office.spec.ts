@@ -170,7 +170,9 @@ test("A thread on your phone: Sam works it at his own desk, thinking, then using
   await expect(card.getByRole("meter", { name: /Coffee/ })).toBeVisible();
 });
 
-test("Two cloud threads: Sam's card lists both, each in Claude's cloud", async ({ page }) => {
+test("Two cloud threads: each gets its own teammate, both in Claude's cloud (one-teammate-per-thread)", async ({
+  page,
+}) => {
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
   const cloud = { runsIn: "cloud", cloudEnv: "Default" };
@@ -178,12 +180,16 @@ test("Two cloud threads: Sam's card lists both, each in Claude's cloud", async (
   await office.post("prompt_received", "generalist", { ...cloud, sessionId: "thread-one" });
   await office.post("approval_requested", "generalist", { ...cloud, sessionId: "thread-two", tool: "Bash" });
 
-  const sam = page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Sam/ });
-  await expect(sam).toContainText("Waiting for you");
-  await sam.click();
-  const card = page.getByRole("dialog", { name: "Sam" });
-  await expect(card).toContainText("Claude's cloud · Default: Waiting for you");
-  await expect(card).toContainText("Claude's cloud · Default: Thinking");
+  const team = page.getByRole("navigation", { name: "Team" }).getByRole("button");
+  const waiting = team.filter({ hasText: "Waiting for you" }).filter({ hasText: "In the cloud" });
+  const thinking = team.filter({ hasText: "Thinking" }).filter({ hasText: "In the cloud" });
+  await expect(waiting).toHaveCount(1);
+  await expect(thinking).toHaveCount(1);
+  await waiting.click();
+  await expect(page.getByRole("dialog")).toContainText("Claude's cloud · Default");
+  // A thread waiting for you holds its teammate for good, so end both: later tests share this office.
+  await office.post("session_finished", "generalist", { ...cloud, sessionId: "thread-one" });
+  await office.post("session_finished", "generalist", { ...cloud, sessionId: "thread-two" });
 });
 
 test("Dark mode: work lines in the chat are light text on a dark bubble", async ({ page }) => {

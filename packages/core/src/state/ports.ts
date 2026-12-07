@@ -57,4 +57,6 @@ export interface AgentLook {
 
 export interface Roster {
   agents(): readonly RosterAgent[];
+  /** The owner's order for giving new threads a teammate (`thread_order` in the team list), when they set one. */
+  threadOrder?(): readonly string[];
 }

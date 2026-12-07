@@ -4,6 +4,7 @@ import {
   type AgentEvent,
   type PermissionMode,
   type RunsIn,
+  type WorkKind,
   type WorkUsage,
 } from "@parks-and-recs/core";
 import { CLAUDE_CODE, type HookTable } from "./hook-mapping.ts";
@@ -20,6 +21,8 @@ export interface ReporterContext {
   readonly runsIn?: RunsIn | undefined;
   /** You switched on sharing the first words of your prompt (`OFFICE_SHARE_TOPIC=1`). Off by default. */
   readonly shareTopic?: boolean;
+  /** The kind of work the session's branch names, when the reporter could read it (one-teammate-per-thread). */
+  readonly kind?: WorkKind | undefined;
   /** The log's token totals, numbers only, for the hooks that end a turn, a helper or a session (show-work-tokens). */
   readonly usage?: WorkUsage | undefined;
 }
@@ -100,6 +103,8 @@ export function toEvent(
     model: textField(fields, "model"),
     sessionName: textField(fields, "session_title"),
     runsIn: context.runsIn,
+    // Only a main session's work is seated by kind; a helper on the roster already is a teammate.
+    workKind: helperOnRoster === undefined ? context.kind : undefined,
     topic:
       table.topics && context.shareTopic === true && hookName === "UserPromptSubmit"
         ? topicOf(textField(fields, "prompt"))
