@@ -25,6 +25,10 @@ so a difference is always a decision and never an accident.
   "Models" table under the budgets, so it also shows while the fun budget is off.
   Version 6.8 (2026-12-07, owner's request): the house rule line is gone from the top of Team and of the
   Control tower, where it was not needed. The model chips, alerts and approvals still show the rule.
+  Version 7.2 (show-me-opens-pr-or-thread, 2026-12-07): "Show me" on a For you or Needs you entry opens the pull
+  request, else the thread, in a new tab. The separate "Open the thread" link is gone from those entries (the card
+  keeps its own). With both known, a small "Thread" link sits beside "Show me"; with neither, a quiet "No link
+  yet" and "Show me" still brings up the teammate. Picture: [`show-me/for-you-show-me.png`](show-me/for-you-show-me.png).
   Version 7 (2026-12-07, polish-office-ux, proposed): Team gets more of the column than Chat, one help line under
   Needs you, readable orange, Board and Tokens say "nothing reported" once, speech bubbles only for the picked
   agent, and a phone layout with the column folded, five tabs on one line and Board as cards. The "before"

@@ -28,6 +28,7 @@ describe("For you: Show me goes where the work is (spec: show-me-opens-pr-or-thr
     expect(link.getAttribute("href")).toBe(PR_URL);
     expect(link.getAttribute("target")).toBe("_blank");
     expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(link.getAttribute("title")).toBe("Opens the pull request");
     expect(screen.queryByRole("link", { name: "Open the thread" })).toBeNull();
   });
 
@@ -35,6 +36,7 @@ describe("For you: Show me goes where the work is (spec: show-me-opens-pr-or-thr
     tray(row("generalist", "Sam", { state: "replied", runsIn: "cloud", threadId: THREAD, since: NOW }));
 
     expect(screen.getByRole("link", { name: "Show me" }).getAttribute("href")).toBe(URL);
+    expect(screen.getByRole("link", { name: "Show me" }).getAttribute("title")).toBe("Opens the thread");
     expect(screen.queryByRole("link", { name: "Open the thread" })).toBeNull();
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });

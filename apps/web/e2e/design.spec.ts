@@ -283,3 +283,40 @@ test.describe("extra teammates (one-teammate-per-thread)", () => {
     await page.screenshot({ path: `${SHOTS}/desktop-extra-teammate.png` });
   });
 });
+
+test.describe("show me (show-me-opens-pr-or-thread)", () => {
+  test.use({ viewport: { width: 1440, height: 1300 } });
+
+  // show-me-opens-pr-or-thread: "Show me" opens the pull request, else the thread; a small "Thread" link only with both.
+  test("Show me goes to the pull request or the thread", async ({ page }) => {
+    await open(page);
+    const thread = (end: string) => `cse_01ABCDEFGHJKMNPQRSTVWXYZ${end}`;
+    await office.post("reply_ready", "inbox-manager", {
+      runsIn: "cloud",
+      threadId: thread("11"),
+      pullRequest: "lcnunes09/parks-and-recs#246",
+    });
+    await office.post("reply_ready", "release-keeper", {
+      runsIn: "cloud",
+      threadId: thread("22"),
+    });
+
+    const forYou = page.getByRole("complementary", { name: "For you" });
+    const showMe = forYou.getByRole("link", { name: "Show me" });
+    await expect(showMe).toHaveCount(2);
+    await expect(forYou.locator('a[href="https://github.com/lcnunes09/parks-and-recs/pull/246"]')).toHaveText(
+      "Show me",
+    );
+    await expect(
+      forYou.locator('a[href="https://claude.ai/code/session_01ABCDEFGHJKMNPQRSTVWXYZ22"]'),
+    ).toHaveText("Show me");
+    // The pull request entry still reaches its thread, with a small link; nothing is called "Open the thread".
+    await expect(forYou.getByRole("link", { name: "Thread" })).toHaveAttribute(
+      "href",
+      "https://claude.ai/code/session_01ABCDEFGHJKMNPQRSTVWXYZ11",
+    );
+    await expect(forYou.getByRole("link", { name: "Open the thread" })).toHaveCount(0);
+    await forYou.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${SHOTS}/desktop-show-me-links.png` });
+  });
+});

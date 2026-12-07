@@ -32,7 +32,13 @@ export function ShowMe({ row, onShow }: ShowMeProps) {
   }
   return (
     <>
-      <a className="show-me" href={target.href} target="_blank" rel="noopener noreferrer">
+      <a
+        className="show-me"
+        href={target.href}
+        title={target.kind === "pull-request" ? "Opens the pull request" : "Opens the thread"}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
         Show me
       </a>
       {target.kind === "pull-request" && target.threadHref !== undefined && (
