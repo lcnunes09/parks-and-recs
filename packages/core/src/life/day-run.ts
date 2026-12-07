@@ -12,7 +12,17 @@ import { movesBetween, type Move } from "./moves.ts";
 import type { Point } from "./paths.ts";
 import { startPets, stepPets, type PetLife } from "./pets.ts";
 import { EMPTY_WORLD, meet, step, toLifeRow, type LifeRow, type World } from "./step.ts";
-import { NO_CHATS, talk, type Chats, type SaidAt, type Started } from "./talk.ts";
+import type { SpotId } from "./spots.ts";
+import {
+  NO_CHATS,
+  talk,
+  withInvite,
+  withLines,
+  type Chats,
+  type Said,
+  type SaidAt,
+  type Started,
+} from "./talk.ts";
 
 /** Something that happened at a moment (`at`, milliseconds since 1970), which changes office life. */
 export type LifeInput =
@@ -20,7 +30,11 @@ export type LifeInput =
   | (InputBase & { readonly kind: "status"; readonly agentId: string; readonly state: WorkState })
   /** You clicked somewhere on the floor, or on a place to go. */
   | (InputBase & { readonly kind: "walk"; readonly to: Point })
-  | (InputBase & { readonly kind: "walk"; readonly place: CeoPlace });
+  | (InputBase & { readonly kind: "walk"; readonly place: CeoPlace })
+  /** The model's lines for the meeting waiting at a spot (fun tokens). */
+  | (InputBase & { readonly kind: "lines"; readonly spot: SpotId; readonly lines: readonly Said[] })
+  /** The model's one line for an invite, shown over the inviter (fun tokens). */
+  | (InputBase & { readonly kind: "invite"; readonly speaker: string; readonly text: string });
 
 interface InputBase {
   readonly at: number;
@@ -111,6 +125,8 @@ function applyInput(frame: LifeFrame, input: LifeInput, settings: DaySettings): 
     if (!settings.seats.has(input.agentId)) return frame;
     return { ...frame, states: new Map(frame.states).set(input.agentId, input.state) };
   }
+  if (input.kind === "lines") return { ...frame, chats: withLines(frame.chats, input.spot, input.lines) };
+  if (input.kind === "invite") return { ...frame, chats: withInvite(frame.chats, input.speaker, input.text) };
   const wings = wingsOf(settings);
   const ceo =
     "to" in input ? walkCeoTo(frame.ceo, input.to, wings) : walkCeoToPlace(frame.ceo, input.place, wings);

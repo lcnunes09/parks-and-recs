@@ -50,8 +50,6 @@ export interface OfficeAppDeps {
   readonly webRoot?: string;
   /** Answering approvals from the office (`OFFICE_ANSWERS=on`). Left out, the office takes no questions. */
   readonly questions?: QuestionDesk;
-  /** Model-written banter (the fun budget is on). Left out, windows get written lines only. */
-  readonly fun?: LiveWindowDeps["fun"];
   /** The Tokens tab's numbers, when the fun budget is on. */
   readonly budget?: LiveWindowDeps["budget"];
   /** Whether a Cloud crew relay is set up (yes/no only). */
@@ -247,7 +245,6 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         bus: deps.bus,
         authTimeoutMs: deps.liveAuthTimeoutMs ?? LIVE_AUTH_TIMEOUT_MS,
         version: deps.version ?? "dev",
-        ...(deps.fun !== undefined ? { fun: deps.fun } : {}),
         ...(deps.budget !== undefined ? { budget: deps.budget } : {}),
         ...(deps.cloudCrew !== undefined ? { cloudCrew: deps.cloudCrew } : {}),
         ...(deps.relayRefused !== undefined ? { relayRefused: deps.relayRefused } : {}),

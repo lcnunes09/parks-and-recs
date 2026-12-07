@@ -5,10 +5,8 @@ import {
   type CeoPlace,
   type ChatLine,
   type LifeView,
-  type SaidLine,
   type SeatedMember,
 } from "@parks-and-recs/core";
-import type { BanterRequest } from "../budget/fun-desk.ts";
 import { OFF, type BudgetReport } from "../budget/report.ts";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
@@ -49,8 +47,6 @@ export interface LiveWindowDeps {
   readonly questions?: QuestionDesk;
   /** Called after an answer was taken, for the office's log. */
   readonly onAnswer?: (line: { readonly answered: Behavior; readonly agentId: string }) => void;
-  /** Model-written banter, when the fun budget is on. Left out, every request is answered "none". */
-  readonly fun?: { banter(request: BanterRequest): Promise<readonly SaidLine[] | undefined> };
   /** The Tokens tab's numbers. Left out, the fun budget is off. */
   readonly budget?: () => BudgetReport;
   /** Whether office.env names a Cloud crew relay. Only this yes/no reaches the page, never the address or keys. */
@@ -135,34 +131,6 @@ export function parseModelAction(
   return { action, agentId, model };
 }
 
-const REQUEST_ID = /^[A-Za-z0-9-]{1,64}$/;
-const SPOT = /^[\p{L} ]{1,24}$/u;
-const MOOD = /^[a-z]{1,16}$/;
-const isWords = (value: unknown, min: number, max: number): value is string[] =>
-  Array.isArray(value) &&
-  value.length >= min &&
-  value.length <= max &&
-  value.every((item) => typeof item === "string" && item.length <= 128);
-
-/**
- * A window asking for model-written lines for a conversation or an invite it is starting. Only plain words reach
- * the prompt: the spot's label and mood words; speakers are checked against the roster by the caller. The page
- * sends no line and no time of day: the model writes every line, and the office reads its own clock.
- */
-export function parseBanter(
-  text: string,
-): { readonly id: string; readonly request: BanterRequest } | undefined {
-  const message = parseJson(text);
-  if (message === undefined) return undefined;
-  const { type, id, spot, speakers, moods, invite } = message;
-  if (type !== "banter" || typeof id !== "string" || !REQUEST_ID.test(id)) return undefined;
-  if (typeof spot !== "string" || !SPOT.test(spot)) return undefined;
-  if (!isWords(speakers, 2, 4) || !isWords(moods, speakers.length, speakers.length)) return undefined;
-  if (!moods.every((mood) => MOOD.test(mood))) return undefined;
-  if (invite !== undefined && (invite !== true || speakers.length !== 2)) return undefined;
-  return { id, request: { speakers, moods, place: spot, ...(invite === true ? { invite } : {}) } };
-}
-
 const asText = (data: unknown): string => (Buffer.isBuffer(data) ? data.toString("utf8") : "");
 
 /**
@@ -224,23 +192,8 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       );
     }
 
-    // After the key, a window may send only these; anything else is ignored.
-    const roster = new Set(deps.team.map((member) => member.agentId));
-    let asking = false;
-    const banter = async (id: string, request: BanterRequest): Promise<void> => {
-      const known = request.speakers.every((speaker) => roster.has(speaker));
-      if (asking || !known || deps.fun === undefined) {
-        send({ type: "banter", id, none: true });
-        return;
-      }
-      asking = true;
-      try {
-        const lines = await deps.fun.banter(request);
-        send(lines === undefined ? { type: "banter", id, none: true } : { type: "banter", id, lines });
-      } finally {
-        asking = false;
-      }
-    };
+    // After the key, a window may send only an answer or a walk; anything else (such as an old page asking for
+    // model-written lines) is ignored. Only the office itself asks the fun desk (office-life).
     let lastWalk = -Infinity;
     socket.on("message", (data) => {
       const text = asText(data);
@@ -264,8 +217,6 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
         else deps.modelRules.remove(modelAction.agentId, modelAction.model);
         return;
       }
-      const asked = parseBanter(text);
-      if (asked !== undefined) void banter(asked.id, asked.request);
       const walk = deps.life === undefined ? undefined : parseWalk(text);
       if (walk !== undefined && Date.now() - lastWalk >= WALK_EVERY_MS) {
         lastWalk = Date.now();

@@ -1,6 +1,7 @@
 import {
   echoes,
   moveWords,
+  spotWords,
   workLine,
   type AgentView,
   type ChatLine,
@@ -71,6 +72,22 @@ export function startOfficeChat(deps: OfficeChatDeps): OfficeChat {
           const text = moveWords(move, nameOf);
           if (text !== undefined) add({ at: message.at, from: move.agent, text, kind: "life" });
         }
+        // Lines said at a meeting: kept together by their conversation, with where it was.
+        for (const { speaker, text, fun, spot, conversation } of message.said) {
+          const place = spotWords(spot);
+          add({
+            at: message.at,
+            from: speaker,
+            text,
+            kind: "social",
+            conversation,
+            place,
+            ...(fun ? { fun } : {}),
+          });
+        }
+        return;
+      case "invite_said":
+        add(message.line);
         return;
       case "office_said":
         // Evening thoughts and the star's thank-you: written from the budget, so marked "fun tokens".

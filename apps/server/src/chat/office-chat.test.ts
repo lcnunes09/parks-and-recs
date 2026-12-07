@@ -50,6 +50,7 @@ const lived = (at: number, moves: readonly Move[]): OfficeMessage => ({
   life: { ...VIEW, tick: at / 1000 },
   at,
   moves,
+  said: [],
 });
 
 describe("startOfficeChat", () => {
@@ -92,6 +93,41 @@ describe("startOfficeChat", () => {
     expect(chat.newest()).toEqual([
       { at: TEN_AM + 5_000, from: "builder", text: "Leo went to the café", kind: "life" },
     ]);
+  });
+
+  it("keeps what was said at a meeting together, with where it was, marked fun tokens", () => {
+    const { chat, bus } = office();
+    bus.publish({
+      ...lived(TEN_AM + 6_000, []),
+      said: [{ speaker: "builder", text: "Coffee?", fun: true, spot: "cafe", conversation: "cafe-1" }],
+    } as OfficeMessage);
+
+    expect(chat.newest()).toEqual([
+      {
+        at: TEN_AM + 6_000,
+        from: "builder",
+        text: "Coffee?",
+        kind: "social",
+        conversation: "cafe-1",
+        place: "the café",
+        fun: true,
+      },
+    ]);
+  });
+
+  it("keeps an invite the model wrote, from the inviter to the invited", () => {
+    const { chat, bus } = office();
+    const line: ChatLine = {
+      at: TEN_AM,
+      from: "builder",
+      to: "reviewer",
+      text: "Join me?",
+      kind: "social",
+      fun: true,
+    };
+    bus.publish({ kind: "invite_said", line });
+
+    expect(chat.newest()).toEqual([line]);
   });
 
   it("keeps the evening thoughts, marked as fun tokens", () => {

@@ -162,6 +162,8 @@ export async function startOffice({
       };
     },
     officeSeed: lifeSeedFrom(officeEnv, hostname),
+    // Only the office asks the fun desk, for its own meetings; no page can (continuous-office).
+    ...(fun !== undefined ? { fun: fun.desk } : {}),
   });
 
   const app = buildOfficeApp({
@@ -178,7 +180,7 @@ export async function startOffice({
     ...(relay?.device !== undefined ? { device: relay.device } : {}),
     ...(questions !== undefined ? { questions } : {}),
     ...(writeAnswer !== undefined ? { writeAnswer } : {}),
-    ...(fun !== undefined ? { fun: fun.desk, budget: fun.report } : {}),
+    ...(fun !== undefined ? { budget: fun.report } : {}),
     cloudCrew: relay !== undefined,
     ...(relay !== undefined ? { relayRefused: relay.refused } : {}),
     life,

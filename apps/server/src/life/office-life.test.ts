@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { seatTeam, teamFrom, tickOf, type LifeView } from "@parks-and-recs/core";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { seatTeam, teamFrom, tickOf, type LifeView, type SaidLine } from "@parks-and-recs/core";
+import type { BanterRequest } from "../budget/fun-desk.ts";
 import { InProcessEventBus } from "../bus/in-process-event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import { SqliteEventLog } from "../event-log/sqlite-event-log.ts";
@@ -17,14 +18,26 @@ afterEach(() => {
   for (const life of running.splice(0)) life.stop();
 });
 
-function officeAt(start: number, events = [makeEvent("session_started", { at: start - 60_000 })]) {
+type Banter = (request: BanterRequest) => Promise<readonly SaidLine[] | undefined>;
+
+function officeAt(
+  start: number,
+  events = [makeEvent("session_started", { at: start - 60_000 })],
+  banter?: Banter,
+) {
   const log = SqliteEventLog.open(":memory:");
   for (const event of events) log.append(event, new Date(start));
   const bus = new InProcessEventBus<OfficeMessage>();
   const time = fakeTime(start);
   const heard: LifeView[] = [];
+  const said: string[] = [];
+  const invites: string[] = [];
   bus.subscribe((message) => {
-    if (message.kind === "life_lived") heard.push(message.life);
+    if (message.kind === "life_lived") {
+      heard.push(message.life);
+      said.push(...message.said.map((line) => line.text));
+    }
+    if (message.kind === "invite_said") invites.push(message.line.text);
   });
   const life = startOfficeLife({
     log,
@@ -34,9 +47,10 @@ function officeAt(start: number, events = [makeEvent("session_started", { at: st
     now: time.now,
     later: time.later,
     officeSeed: "office",
+    ...(banter !== undefined ? { fun: { banter } } : {}),
   });
   running.push(life);
-  return { life, bus, time, heard };
+  return { life, bus, time, heard, said, invites };
 }
 
 const builderOf = (view: LifeView) => view.agents.find((agent) => agent.id === "builder");
@@ -90,4 +104,65 @@ describe("startOfficeLife", () => {
     expect(heard).toEqual([]);
     expect(life.frame().states.get("builder")).toBe("idle");
   });
+});
+
+describe("the office asks the fun desk itself", () => {
+  /** Lives `seconds` of office life, one second at a time, letting each answer from the desk arrive. */
+  async function live(time: ReturnType<typeof fakeTime>, from: number, seconds: number) {
+    for (let s = 1; s <= seconds; s += 1) {
+      time.moveTo(from + s * 1_000);
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  }
+
+  it("when two people meet, it asks for their lines and they say them, marked fun tokens", async () => {
+    const banter = vi.fn<Banter>((request) =>
+      Promise.resolve(request.speakers.map((speaker, i) => ({ speaker, text: `Line ${String(i + 1)}` }))),
+    );
+    const { time, said } = officeAt(T0, undefined, banter);
+
+    await live(time, T0, 4 * 3_600);
+
+    const meetings = banter.mock.calls.filter(([request]) => request.invite !== true);
+    expect(meetings.length).toBeGreaterThan(0);
+    const [request] = meetings[0] ?? [];
+    expect(request?.speakers).toHaveLength(2);
+    expect(request?.moods).toHaveLength(2);
+    expect(request?.place).not.toMatch(/^the /);
+    expect(said).toContain("Line 1");
+    expect(said).toContain("Line 2");
+  }, 60_000);
+
+  it("an invite: asks for the inviter's one line, shows it, and tells the chat", async () => {
+    const banter = vi.fn<Banter>((request) =>
+      Promise.resolve(
+        request.invite === true ? [{ speaker: request.speakers[0] ?? "", text: "Join me?" }] : undefined,
+      ),
+    );
+    const { time, invites } = officeAt(T0, undefined, banter);
+
+    await live(time, T0, 4 * 3_600);
+
+    const asked = banter.mock.calls.filter(([request]) => request.invite === true);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(invites).toContain("Join me?");
+  }, 60_000);
+
+  it("a meeting whose lines never come ends quietly", async () => {
+    const banter = vi.fn<Banter>(() => Promise.resolve(undefined));
+    const { time, said } = officeAt(T0, undefined, banter);
+
+    await live(time, T0, 4 * 3_600);
+
+    expect(banter).toHaveBeenCalled();
+    expect(said).toEqual([]);
+  }, 60_000);
+
+  it("without the fun budget, nobody meets to talk and nothing is asked", async () => {
+    const { time, said } = officeAt(T0);
+
+    await live(time, T0, 3_600);
+
+    expect(said).toEqual([]);
+  }, 60_000);
 });
