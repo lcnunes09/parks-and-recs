@@ -1,62 +1,61 @@
-# Proposal: Seat each thread on the teammate whose role fits, and hand it on as the work changes phase
+# Proposal: One specialist per thread, and a feature as a chain of threads
 
 ## Why
 
-Today the office decides who takes a new thread from the branch name alone. Most threads, especially cloud
-threads, sit on generic branches, so the office cannot tell what they are for and falls back to "the next free
-person in a fixed order". That put an investigation on the spec writer: right person for a proposal, wrong
-person for finding out why something happens. The office should never show a thread on a teammate whose role
-does not fit it.
-
-There is a second gap. A real piece of work usually passes through several phases: someone investigates, then
-someone writes the proposal, then someone builds it, then someone reviews it. Today one thread keeps one
-teammate for its whole life, so the office shows one person doing four different jobs.
+The team is meant to be specialists, but the office cannot make that true today. It guesses what a thread is for
+from its branch or the first word of its title, and a thread keeps one teammate for its whole life. A real feature
+goes through several kinds of work (a prototype, a spec, code, a review, tests, a release), and in practice one
+thread does most of them, so the reviewer, the tester and the release keeper pick up almost nothing. Work is done
+by whoever happens to hold the thread, not by the teammate responsible for that kind of work. That also blocks the
+next step: a model can only be chosen per role when the right role actually does the work.
 
 ## What Changes
 
-- **The office learns what a thread is for from its title.** The first verb of a thread's title says the kind of
-  work: Fix, Build or Add means building; Find, Investigate or Debug means investigating; Research, Compare or
-  Explore means research; Write a spec, Plan or Propose means a proposal; Review or Audit means a review; Test,
-  Check or Verify means testing; Release or Ship means releasing; Design or UI means design. The office already
-  receives the title, so nothing new leaves anyone's computer.
-- **Every piece of work states the skill it needs.** The skill is a teammate's role: building, investigating,
-  proposals, review, testing, releasing, design, or "anything" (the generalist) when the office cannot tell.
-- **The office picks a free teammate with that skill.** If none is free, it **hires**: an extra teammate with
-  the same skill (an "extra builder") joins for that thread, sits at a new-hires desk, costs nothing in tokens
-  and leaves when the thread ends. Hires are limited (4 at a time unless the owner changes it). Past the limit
-  the work **waits in a visible queue**, shown as "waiting for a builder", and takes the first teammate with
-  that skill who frees up, or the first hire slot that opens, in the order it arrived.
-- **Hire first, wait only at the limit.** Hire is the default because the office only follows work, it cannot
-  start or hold it: a thread is already running when the office hears of it, so making it wait would hide real
-  work. A queued thread is shown honestly as "working, waiting for a teammate to free up". What decides is the
-  number of hires already in the office. How long the work has waited, and the cloud or session limits, are
-  not used: the office cannot see them.
-- **Roles are strict.** A thread is never placed on a teammate whose skill does not fit just because they are free. A thread of unknown kind goes to Sam,
-  the generalist, and to an extra teammate when Sam is busy. No thread is placed on a teammate whose role does
-  not fit just because they are free.
-- **Where investigations and research go (proposed, no new teammate).** Finding out why something happens
-  goes to Leo, the builder, who will usually make the fix. Open research and comparisons go to Sam, the
-  generalist. Neither goes to the spec writer.
-- **One thread, several teammates, one at a time.** When a thread's work moves to a new phase, the office hands
-  the thread to the teammate for that phase. The earlier teammate is free right away. The thread stays one piece
-  of work: one row, one title, one feature in the pipeline. Its card says who has it now and who had it before.
-- **How the office notices a new phase.** A change in what the branch says (a spec branch, then a build branch,
-  then a release branch), and the thread asking the reviewer for a review. When the office cannot tell, the
-  thread stays where it is. It never moves on a guess, and never because someone else is busy.
-- **Any project.** All of this works for every project, with or without a repository or branch (email work
-  included), on any computer or cloud environment. One team list serves every project, and no project name or
-  folder is built in.
-- **The rotation proposal (PR #239) is dropped in favour of this.** Spreading unknown work across whoever is
-  free is the opposite of seating by role.
+- **Every thread names the teammate role that does it. This is required, for every project and every starter.**
+  A thread started by the coordinator, by another thread, by a helper or by any other tool states its role when it
+  starts. The roles are a short fixed list: Spec writer, UX designer, Builder, Quick fix, Reviewer, QA tester,
+  Release keeper and Generalist.
+- **One thread, one specialist, for its whole life.** A thread is never handed from one teammate to another. The
+  prototype, the spec and the code are always three different threads held by three different teammates.
+- **A feature is a chain of threads, sized by the change.**
+  - A real feature runs the full chain: prototype (only when it has screens), spec, build, review, QA.
+  - A quick fix runs a short chain: build, then review.
+  - Either chain ends with the release keeper's short mechanical step once the owner merges.
+  - The starter says which chain applies when the feature begins. A phase is never skipped silently.
+- **Each phase hands on one clear result.** The prototype, the spec pull request, the build pull request, the
+  review result, the test result. The teammate who finishes writes a short hand-off note: which role goes next,
+  which feature, and where the result is. The coordinator starts the next thread from that note, and stops at the
+  owner's approvals (the prototype, the spec and the merge) and asks first. Findings from a review go back to a
+  new build thread.
+- **The office shows the chain as one feature.** One row per feature, with each phase credited to the teammate who
+  did it. Threads join the same feature through the same feature name the branches already carry.
+- **The office seats each thread on a teammate with that role.** If nobody with the role is free, the office hires
+  an extra teammate with the same role. Hires are shared by every project and limited (4 at a time unless the
+  owner changes it). Past the limit the thread waits in a visible queue, first come first served across all
+  projects, and the queue says which project each waiting thread belongs to.
+- **A request that is not specific goes to the Generalist.** The Generalist figures out what the work is and which
+  chain it needs, then hands on to the matching specialist with a note, and does not do the later phases itself.
+  This replaces "unknown work goes to the first free teammate".
+- **A thread that arrives with no role is not guessed.** The office keeps it at a reception desk, marked "no role
+  yet", and asks the owner in Needs you who should have it, with one tap per role. It never picks a teammate
+  itself. This covers threads the owner starts by hand and threads other tools start.
+- **A model per role.** The team list sets a model for each role. The Release keeper and quick fixes run on the
+  cheapest model. Every other role stays on Sonnet 5.5, and any stronger model still needs the owner's approval.
+- **Any project.** This works the same for every project, with or without a repository, branch or code (email work
+  included), on any computer or cloud environment. One team list serves every project.
+- **The earlier idea of guessing a thread's job from its title verb or branch is dropped**, and so is the idea of
+  one thread passing through several teammates. The rotation proposal (PR #239) is dropped too: spreading work
+  across whoever is free is the opposite of specialists.
 
 ## Out of scope
 
-- A new teammate for investigations. The roster stays as it is; the owner can choose to hire one later.
-- Guessing the phase from what a thread reads or edits, or from anything it says. The office never sees text.
-- Reading GitHub for the PR. The branch already tells what a PR is about.
-- Handing a thread to a teammate who then does the work "as" that role (their instructions, model and sign-off
-  rules). The office shows who has the thread; real hand-offs to helpers are unchanged.
-- A phase hint a thread can send itself. Possible later if titles and branches turn out not to be enough.
+- Reading GitHub to notice that a phase finished and nobody has started the next one. That is a separate, small
+  proposal (`read-pr-state-for-phases`); until it ships, the chain is seen only from the threads themselves.
+- Separate stage chips for the prototype and QA on the feature row. They show under Spec and Review for now; new
+  chips need the owner's approval on the prototype first.
+- The office starting threads by itself. It only follows work and warns; the coordinator starts threads.
+- A fairness rule between projects beyond first come first served.
+- A stronger model for any role.
 
 ## Capabilities
 
@@ -66,24 +65,27 @@ teammate for its whole life, so the office shows one person doing four different
 
 ### Modified Capabilities
 
-- `agent-state`: seat by role (strict), kind from the title, hand a thread to the next phase's teammate and free
-  the earlier one, remember who had the thread before.
-- `work-pipeline`: one thread stays one feature across hand-overs; a hand-over is never an approval.
+- `agent-state`: a mandatory role on every thread, strict seating by role, one specialist per thread, hiring,
+  the limit and the queue across projects, the reception desk, a model per role.
+- `work-pipeline`: a feature as a chain of threads sized by the change, one row, each phase credited to its
+  teammate, a hand-off approves nothing.
 
 ## Impact
 
-- The seating rules, the kind table, the team list's order setting, the hire limit, a waiting list on the Board,
-  and the thread card.
-- No new fields leave a computer. No new screens: the card gains one line.
+- The seating rules, the way a thread's role is read, the team list (a model per role, a quick-fix model, the hire
+  limit), the feature row, the Needs-you question for a thread with no role, and a short written rule for every
+  starter.
+- No new fields leave a computer: the role is one of a fixed list of words, carried in the thread title the office
+  already receives. Descriptions and any free text never reach the office.
 
 ## Sign-off points
 
-- **Investigations to Leo and research to Sam.** Alternatives: Kenji (QA tester) for investigations, or a new
-  Investigator hire. Recommended: Leo, who ends up fixing what was found.
-- **Hire first, wait at a limit of 4 hires.** Recommended. Alternatives: always wait (limit 0: never hire, the
-  office stays small but work queues), or never queue (no limit: the office can grow without bound on a busy
-  day). The limit is one line in the team list.
-- **Strict roles.** Recommended: when the right teammate is busy, an extra with the same skill appears, so the
-  office never misrepresents a role. The alternative keeps today's "next free teammate" and brings the wrong-role problem back.
-- **Dropping PR #239 (rotation).** Recommended; close it once this is approved.
-- **The card line** ("Now with Leo · earlier: Iris") needs her OK on the prototype before it is built.
+- **Mandatory role, no guessing.** Recommended. The cost is one tap for each thread that arrives without one.
+- **The chains.** Full: prototype if it has screens, spec, build, review, QA. Quick fix: build, review. Both end
+  with the release keeper. Recommended.
+- **Hiring and the limit.** Recommended: hire first, limit 4 shared by all projects, queue first come first served.
+  Alternatives: a higher limit once several projects run together, or a share per project. Both are a later change
+  if a real bottleneck appears.
+- **Cheapest model** for the Release keeper and for quick fixes only. Approved for these two cases; anything
+  stronger stays behind the owner's approval.
+- **Dropping PR #239 (rotation).** Close it once this is approved.
