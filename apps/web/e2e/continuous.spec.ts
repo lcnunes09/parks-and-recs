@@ -3,8 +3,9 @@ import { TestOffice } from "./office.ts";
 
 /**
  * One continuous office (continuous-office): the office runs life, so a refresh and a second tab show the same
- * day. The office's day is pinned (10:00, a fixed seed; see office.ts), and at that moment Rosa is having a coffee
- * at the café, so the test can read where she is from her card instead of from 3D pixels.
+ * day. The office's day is pinned (10:00, a fixed seed; see office.ts), so by then most free teammates are out at a
+ * spot. The test reads where they are from their cards instead of from 3D pixels. Which spot each one is at depends
+ * on exactly when work notes arrive, so the test finds whoever is at a spot rather than naming one.
  */
 const office = new TestOffice();
 
@@ -37,19 +38,32 @@ async function placeOf(page: Page, name: string) {
   return words;
 }
 
-test("A refresh: Rosa is still at the café and the chat keeps its lines, not everyone back at their desks", async ({
+/** Free teammates in the test office (Leo is working). */
+const FREE = ["Rosa", "Kenji", "Priya", "Iris", "Amara", "Sam", "Otto"];
+/** Staying at a spot (not at the desk, not walking): a stay lasts a minute or more, longer than a reload. */
+const AT_A_SPOT = /^At the (?!desk)/;
+
+test("A refresh: someone at a spot is still there and the chat keeps its lines, not everyone back at their desks", async ({
   page,
 }) => {
   await open(page);
-  const before = await placeOf(page, "Rosa");
-  expect(before).toBe("At the café");
+  let who: string | undefined;
+  let before = "";
+  for (const name of FREE) {
+    before = await placeOf(page, name);
+    if (AT_A_SPOT.test(before)) {
+      who = name;
+      break;
+    }
+  }
+  expect(who, "a free teammate is out at a spot at 10:00").toBeDefined();
   const chat = page.getByRole("region", { name: "Office chat" });
   await expect(chat).toContainText("Editing a file");
 
   await page.reload();
   await expect(page.getByRole("status")).toHaveText(/working/);
 
-  expect(await placeOf(page, "Rosa")).toBe(before);
+  expect(await placeOf(page, who ?? "")).toBe(before);
   await expect(chat).toContainText("Editing a file");
 });
 
