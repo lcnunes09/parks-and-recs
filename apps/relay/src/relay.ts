@@ -1,4 +1,4 @@
-import { parseAgentEvent, type AgentEvent } from "@parks-and-recs/core";
+import { parseAgentEvent, parseLifeNote, type AgentEvent } from "@parks-and-recs/core";
 import { bearerKey, keyMatches } from "./keys.ts";
 import type { Mailbox } from "./mailbox.ts";
 
@@ -29,7 +29,8 @@ type Sender = "cloud" | "computer";
 
 /**
  * The relay's whole surface: `POST /notes` (cloud key: one note; computer key: a list of up to 20),
- * `GET /notes?after=N` (read key), `GET /health`. Everything else is 404. Answers never repeat what was sent,
+ * `GET /notes?after=N` (read key), `GET /seed` (read key: the seed today's office life is played from, the same
+ * for all your computers), `GET /health`. Everything else is 404. Answers never repeat what was sent,
  * so they are always safe to show or log.
  */
 export async function handle(request: Request, deps: RelayDeps): Promise<Response> {
@@ -37,6 +38,10 @@ export async function handle(request: Request, deps: RelayDeps): Promise<Respons
   const key = bearerKey(request.headers.get("authorization"));
 
   if (url.pathname === "/health" && request.method === "GET") return json(200, { status: "ok" });
+  if (url.pathname === "/seed" && request.method === "GET") {
+    if (!(await keyMatches(key, deps.readKey))) return NOT_ALLOWED();
+    return json(200, { seed: deps.mailbox.seed() });
+  }
   if (url.pathname !== "/notes") return text(404, "not found");
 
   if (request.method === "POST") {
@@ -65,9 +70,17 @@ type Stamped =
 /**
  * The same rules as the office, then the origin the key allows: the topic (your words) never travels; a cloud
  * note is always cloud work and cannot name a computer; a computer's note must name its computer and office,
- * and cannot claim to be cloud work (nor a cloud environment or start code).
+ * and cannot claim to be cloud work (nor a cloud environment or start code). A computer may also share life:
+ * your walks and its fun-token lines (continuous-office), rebuilt from the fields such a note may have. The cloud
+ * never may, so a cloud session can neither move you nor put words in anyone's mouth.
  */
 function stamp(raw: unknown, sender: Sender): Stamped {
+  if (sender === "computer" && typeof raw === "object" && raw !== null && "kind" in raw) {
+    const life = parseLifeNote(raw);
+    return life === undefined
+      ? { ok: false, errors: ["kind: is not a life note a computer may share"] }
+      : { ok: true, note: life };
+  }
   const parsed = parseAgentEvent(raw);
   if (!parsed.ok) return { ok: false, errors: parsed.errors.map((error) => error.reason) };
   const { topic: _topic, device, installId, runsIn, cloudEnv, startedFrom, ...note } = parsed.event;
