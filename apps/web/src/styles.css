@@ -1513,6 +1513,10 @@ code {
 
 /* Calm chat: bubbles fade in only when the system does not ask for reduced motion. */
 @media (prefers-reduced-motion: no-preference) {
+  .tag {
+    transition: translate 0.2s ease;
+  }
+
   .tag .bubble.said {
     animation: bubble-in 0.25s ease-out;
   }

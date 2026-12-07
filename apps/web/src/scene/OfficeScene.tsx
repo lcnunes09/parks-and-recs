@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type ComponentRef } from "react";
 import type { Mesh } from "three";
 import { useStore } from "zustand";
+import { useSpreadTags } from "./use-spread-tags.ts";
 import {
   atGate,
   ceoDrawn,
@@ -122,7 +123,11 @@ function Tag({
   const chatting = !working && said !== undefined;
   return (
     <Html position={[0, 2.5, 0]} center zIndexRange={[20, 0]}>
-      <div className={`tag ${row.state === "blocked" ? "tag-waiting" : ""}`} data-effect={effect}>
+      <div
+        className={`tag ${row.state === "blocked" ? "tag-waiting" : ""}`}
+        data-effect={effect}
+        data-agent={row.agentId}
+      >
         {bubble !== undefined && <div className={chatting ? "bubble said" : "bubble"}>{bubble}</div>}
         <button
           type="button"
@@ -417,6 +422,8 @@ export default function OfficeScene({
   picked,
 }: OfficeSceneProps) {
   const controls = useRef<Controls | null>(null);
+  const roomRef = useRef<HTMLElement>(null);
+  useSpreadTags(roomRef);
   const still = useMemo(() => createLifeStore(), []);
   const lifeStore = life ?? still;
   const wings = wingsFor(rows.map((r) => r.member.seat));
@@ -442,7 +449,7 @@ export default function OfficeScene({
   };
 
   return (
-    <section className="room" aria-label="The office">
+    <section className="room" aria-label="The office" ref={roomRef}>
       <Canvas shadows="percentage" dpr={[1, 2]} frameloop={reducedMotion ? "demand" : "always"}>
         <color attach="background" args={["#86bd62"]} />
         <OrthographicCamera

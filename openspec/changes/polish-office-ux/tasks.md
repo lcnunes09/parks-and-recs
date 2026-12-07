@@ -16,7 +16,7 @@
 ## 4. Readable
 
 - [x] 4.1 `--orange-ink` and `--need-fill` at 4.5:1 in light and dark, contrast test first
-- [ ] 4.2 `spreadLabels` keeps name tags apart; bubbles only for the picked and the waiting, test first
+- [x] 4.2 `spreadLabels` keeps name tags apart; bubbles only for the picked and the waiting, test first
 
 ## 5. Card and Projects
 
