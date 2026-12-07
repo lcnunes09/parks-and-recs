@@ -9,6 +9,8 @@ import {
   RelayCollector,
   RelayRefusedError,
   relaySettings,
+  repeatedSettings,
+  settingOf,
   startCollecting,
   type NotesPage,
 } from "./relay-collector.ts";
@@ -249,6 +251,59 @@ describe("relaySettings", () => {
     ["a short key", "OFFICE_RELAY_URL=https://relay.example\nOFFICE_RELAY_READ_KEY=short\n"],
   ])("is off when there is %s", (_why, text) => {
     expect(relaySettings(text)).toBeUndefined();
+  });
+});
+
+describe("settingOf: reads office.env the way your shell does", () => {
+  const good = "g".repeat(43);
+  const old = "b".repeat(172);
+
+  // The bug: a wrong key saved first, the right one added below it. `set -a; . office.env` (and so a manual
+  // curl) used the last line, but the office used the first, so the relay kept refusing the office.
+  it("uses the LAST line when a setting is written twice, like `. office.env` does", () => {
+    const text = `OFFICE_RELAY_READ_KEY=${old}\nOFFICE_RELAY_READ_KEY=${good}\n`;
+    expect(settingOf(text, "OFFICE_RELAY_READ_KEY")).toBe(good);
+  });
+
+  it.each([
+    ["double quotes", `OFFICE_RELAY_READ_KEY="${good}"`],
+    ["single quotes", `OFFICE_RELAY_READ_KEY='${good}'`],
+    ["an export in front", `export OFFICE_RELAY_READ_KEY=${good}`],
+    ["a comment after it", `OFFICE_RELAY_READ_KEY=${good} # new key`],
+    ["Windows line endings", `OFFICE_RELAY_READ_KEY=${good}\r`],
+    ["spaces around it", `  OFFICE_RELAY_READ_KEY=${good}  `],
+  ])("gives the same value as the shell for a line with %s", (_why, line) => {
+    expect(settingOf(`${line}\n`, "OFFICE_RELAY_READ_KEY")).toBe(good);
+  });
+
+  it("keeps an = inside the value", () => {
+    expect(settingOf("A=b=c\n", "A")).toBe("b=c");
+  });
+
+  it("ignores a commented-out line and a setting with a longer name", () => {
+    const text = `# OFFICE_RELAY_READ_KEY=${old}\nOFFICE_RELAY_READ_KEY_OLD=${old}\nOFFICE_RELAY_READ_KEY=${good}\n`;
+    expect(settingOf(text, "OFFICE_RELAY_READ_KEY")).toBe(good);
+  });
+
+  it("is undefined when the setting is not there", () => {
+    expect(settingOf("OFFICE_TOKEN=x\n", "OFFICE_RELAY_READ_KEY")).toBeUndefined();
+  });
+
+  it("the relay settings use the last read key too", () => {
+    const text = `OFFICE_RELAY_URL=https://relay.example\nOFFICE_RELAY_READ_KEY=${old}\nOFFICE_RELAY_READ_KEY=${good}\n`;
+    expect(relaySettings(text)?.readKey).toBe(good);
+  });
+});
+
+describe("repeatedSettings", () => {
+  it("names each setting written on more than one line, once, and never its value", () => {
+    const text =
+      "OFFICE_TOKEN=t\nOFFICE_RELAY_READ_KEY=a\n# OFFICE_DEVICE=x\nexport OFFICE_RELAY_READ_KEY=b\nOFFICE_RELAY_READ_KEY=c\n";
+    expect(repeatedSettings(text)).toEqual(["OFFICE_RELAY_READ_KEY"]);
+  });
+
+  it("is empty for a tidy file", () => {
+    expect(repeatedSettings("OFFICE_TOKEN=t\nOFFICE_RELAY_READ_KEY=a\n")).toEqual([]);
   });
 });
 

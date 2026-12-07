@@ -28,9 +28,19 @@ Use it whenever a guide asks you to add a relay address or a key: you never need
 editor.
 
 It gets the project into `~/dev/parks-and-recs` (or brings your copy up to date), installs Node 22 if needed (it
-asks first when that needs your password), installs the project's libraries with npm 12, installs the office,
+asks first when that needs your password), installs the project's libraries with npm 12, installs the secret
+scanner (see below), installs the office,
 adds the background service, adds `parks-update` and `parks-open` to your shell (`~/.zshrc` or `~/.bashrc`),
 and connects Claude Code.
+
+**The secret scanner (gitleaks).** Before each commit, a quick check looks for keys and passwords in what you are
+about to commit and stops the commit if it finds one. It needs gitleaks, so the setup installs it, without
+`sudo`: on Linux and WSL it downloads the same gitleaks version 8 that GitHub's checks use into `~/.local/bin`, and
+installs it only if the download matches the checksum the gitleaks project publishes. On a Mac it uses Homebrew
+(or the same download without Homebrew). A gitleaks you already have is left alone. The commit check finds it in
+`~/.local/bin` even if that folder isn't on your `PATH`; if you want to run `gitleaks` yourself, the report
+gives you the one line to add. If the install fails, the setup carries on and lists it under "Needs you":
+GitHub still scans every push.
 
 **Safe to run again.** Every step checks first and does only what is missing. On a finished computer it changes
 nothing and asks nothing.
@@ -93,6 +103,7 @@ curl http://127.0.0.1:4317/health     # {"status":"ok"}
 | `~/.parks-and-recs/current`         | the version that is running (a link to one of `versions/`)               |
 | `~/.parks-and-recs/data/office.db`  | the history of every activity note; updates never touch it               |
 | `~/.parks-and-recs/office.env`      | the office's secret key and relay settings, readable only by you         |
+| `~/.parks-and-recs/dashboard.env`   | the read-only dashboard key for widgets, readable only by you            |
 | `~/.parks-and-recs/logs/office.log` | the office log on macOS (`journalctl --user -u parks-and-recs` on Linux) |
 
 The office only listens on `127.0.0.1`, so nothing else on your Wi-Fi or the internet can reach it.
@@ -228,6 +239,24 @@ To switch it off, paste this. Without a key the office never calls a model.
 F=~/.parks-and-recs/office.env
 ( umask 077; grep -v '^ANTHROPIC_API_KEY=' "$F" > "$F.new" ) && mv "$F.new" "$F"
 cd ~/dev/parks-and-recs && npm run office:restart
+```
+
+### A widget on your desktop: the dashboard key
+
+A desktop widget can show your team without opening the office window. It reads a short summary from
+`http://127.0.0.1:4317/dashboard`: each agent's state and project, each teammate's name, how many approvals are
+waiting and, when the fun budget is on, today's token numbers. Nothing else: no prompts, code, files, topics,
+session names, computer names or keys.
+
+The widget needs the dashboard key, not the office key. The office makes it on first start, in
+`~/.parks-and-recs/dashboard.env` (the value after `OFFICE_TOKEN=`). The widget sends it as
+`Authorization: Bearer <key>`. This key can only read that summary: it cannot send notes, answer approvals or open
+the office window. The office key, in turn, does not open the dashboard.
+
+To get a new dashboard key (say a widget leaked it), delete the file and restart; your office key does not change:
+
+```bash
+rm ~/.parks-and-recs/dashboard.env && npm run office:restart
 ```
 
 ## Open the office
@@ -439,6 +468,8 @@ npm run office:rollback
 ## What you need
 
 - Node 22 (22.22.2 or newer) with npm 12, and the GitHub CLI (`gh auth login` once).
+- gitleaks 8 for the secret check before each commit (the setup installs it; without it the commit check skips
+  that part and GitHub still runs it).
 - Settings you can change with environment variables: `OFFICE_HOME` (default `~/.parks-and-recs`) and
   `OFFICE_PORT` (default `4317`).
 
