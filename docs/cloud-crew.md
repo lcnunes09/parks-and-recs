@@ -199,16 +199,19 @@ normal.
    computer's setup script runs before its environment adds the key to requests, so a download that needs a key
    answers 401 and nothing installs. The file is named by its 64-digit checksum and holds no secret; notes
    still need their keys.
-4. When you update the office, run step 1 again and paste the new line. The checksum changes with the file, so
-   an old line keeps using the file it was checked against, and a file that was changed on the way is refused.
+4. When you update the office, `parks-update` does steps 1 and 3 for you (it deploys the relay when its files
+   changed and publishes the reporter when it changed). It tells you "Your cloud setup line CHANGED" only when
+   there is a new line to paste; the checksum changes with the file, so an old line keeps using the file it was
+   checked against, and a file that was changed on the way is refused. `npm run office:sync-cloud` runs just
+   those two steps (for example after `npx wrangler login`).
 
 Each cloud thread then shows on its own teammate, as everywhere else. A cloud thread whose branch starts with a
 kind of work (`spec/`, `fix/`, `feat/`, `docs/`, `test/`, `build/`, `ci/`, `chore/`, `release/`, `refactor/`,
 `perf/`) sits with the matching teammate; Claude project threads usually work on `claude/...` branches, so they
 get the next free teammate instead. The same branch also names the **feature** (the part after the slash, such as
 `show-questions-in-needs-you`), which the Board and Projects follow through Spec, Build, Review and Ship; only the
-topic leaves the session, and only if it is letters, numbers and dashes. After you update the office, run
-`npm run office:publish-reporter` again and paste the new line, so cloud threads send it too. What is not possible: there is no single
+topic leaves the session, and only if it is letters, numbers and dashes. After you update the office, `parks-update`
+publishes the reporter again and tells you if there is a new line to paste, so cloud threads send it too. What is not possible: there is no single
 Claude setting that adds hooks to every project, computer and cloud environment at once. This is once per
 cloud environment (and once per computer: `npm run office:connect-claude` also offers the team's helpers to every
 project there).
