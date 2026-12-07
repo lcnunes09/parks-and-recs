@@ -1,4 +1,5 @@
 import type { AgentEvent, PermissionMode, RunsIn } from "../events/index.ts";
+import { isAskingTool } from "./asking-tools.ts";
 import { isOvertakenByEnd, TRANSITIONS, type WorkState } from "./work-states.ts";
 
 export interface SessionState {
@@ -31,6 +32,28 @@ export interface SessionState {
   readonly permissionMode?: PermissionMode;
   /** Roster helpers this session has started and not yet seen finish (open hand-offs). */
   readonly helpers?: readonly string[];
+  /** True once this turn used an asking tool (decision card, question tool); lasts until the turn ends. */
+  readonly askedThisTurn?: true;
+}
+
+/** The status line of a turn that ended on a question for the owner. */
+export const ASKED_LINE = "Asked you a question";
+
+/**
+ * The turn-end rule (show-questions-in-needs-you): a turn that asked the owner a question and then ended is
+ * waiting for her (blocked), not replied. Kept apart from `applyEvent` so the engine never names a tool.
+ */
+function afterTurnEnd(previous: SessionState | undefined, event: AgentEvent) {
+  if (event.type !== "reply_ready" || previous?.askedThisTurn !== true) return undefined;
+  return { state: "blocked" as const, statusLine: event.label ?? ASKED_LINE };
+}
+
+/** Whether the question flag is set after one note: set by an asking tool, cleared when a new turn or session starts. */
+function askedAfter(previous: SessionState | undefined, event: AgentEvent): boolean {
+  if (event.type === "tool_started" && isAskingTool(event.tool)) return true;
+  if (["prompt_received", "session_started", "session_finished", "reply_ready"].includes(event.type))
+    return false;
+  return previous?.askedThisTurn === true;
 }
 
 /** Open hand-offs after one note: a named helper joins on `subagent_started` and leaves on `subagent_finished`. */
@@ -103,14 +126,24 @@ export function applyEvent(current: EngineState, event: AgentEvent): EngineState
     return { sessions: current.sessions, seenEventIds };
   }
   // Notes sent together at the end of a turn can arrive in either order: the end keeps its place.
-  if (previous && isOvertakenByEnd(previous.state, previous.lastEventAt, event.type, occurredAt)) {
+  if (
+    previous &&
+    isOvertakenByEnd(
+      // A turn that ended on a question counts as ended too: a late middle note must not undo it.
+      previous.state === "blocked" && previous.statusLine === ASKED_LINE ? "replied" : previous.state,
+      previous.lastEventAt,
+      event.type,
+      occurredAt,
+    )
+  ) {
     return { sessions: current.sessions, seenEventIds };
   }
 
-  const state = TRANSITIONS[event.type];
+  const ended = afterTurnEnd(previous, event);
+  const state = ended?.state ?? TRANSITIONS[event.type];
   const sameState = previous?.state === state;
   // A new note's status line wins; otherwise the line lasts as long as the state does.
-  const statusLine = event.label ?? (sameState ? previous.statusLine : undefined);
+  const statusLine = ended?.statusLine ?? event.label ?? (sameState ? previous.statusLine : undefined);
   const next: SessionState = {
     agentId: event.agentId,
     sessionId: event.sessionId,
@@ -120,6 +153,7 @@ export function applyEvent(current: EngineState, event: AgentEvent): EngineState
     stateSince: sameState ? previous.stateSince : occurredAt,
     sessionSince: previous?.sessionSince ?? occurredAt,
     ...factsAfter(previous, event),
+    ...(askedAfter(previous, event) ? { askedThisTurn: true as const } : {}),
     ...(holdsTool(state) && event.tool !== undefined ? { tool: event.tool } : {}),
     ...(statusLine !== undefined ? { statusLine } : {}),
   };
