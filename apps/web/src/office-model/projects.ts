@@ -1,8 +1,17 @@
 import { doingNow } from "./doing-now.ts";
-import { STATUS, type AgentView, type HeardProject } from "@parks-and-recs/core";
+import {
+  projectLabel,
+  STATUS,
+  type AgentView,
+  type HeardProject,
+  type ProjectNames,
+} from "@parks-and-recs/core";
 
 export interface ProjectView {
+  /** What the card shows: the name you gave the project, else the office's ("Other work" for work with no name). */
   readonly name: string;
+  /** The office's own name for the project, which is what renaming it is keyed by. */
+  readonly key: string;
   /** How many agents in this project are waiting for your OK. */
   readonly waiting: number;
   /** Agents working or waiting in this project right now, with what they are doing. */
@@ -22,11 +31,17 @@ const isActive = (agent: AgentView) => {
  * even if that list lags a moment. Left out (an older office), every project from the agents' rows shows, as before.
  * Projects with asks waiting come first, then the busiest, then the newest work, then by name, so the order is stable.
  */
-export function projectsView(team: readonly AgentView[], heard?: readonly HeardProject[]): ProjectView[] {
+export function projectsView(
+  team: readonly (AgentView & { readonly projectKey?: string })[],
+  heard?: readonly HeardProject[],
+  given: ProjectNames = {},
+): ProjectView[] {
   const byName = new Map<string, AgentView[]>();
   for (const agent of team) {
-    if (agent.project === undefined) continue;
-    byName.set(agent.project, [...(byName.get(agent.project) ?? []), agent]);
+    // A row from the store carries the office's own name beside the one shown; a bare agent has only its own.
+    const key = agent.projectKey ?? agent.project;
+    if (key === undefined) continue;
+    byName.set(key, [...(byName.get(key) ?? []), agent]);
   }
   const lastNoteOf = new Map((heard ?? []).map((project) => [project.name, project.lastNoteAt]));
   const names = new Set<string>(lastNoteOf.keys());
@@ -38,7 +53,8 @@ export function projectsView(team: readonly AgentView[], heard?: readonly HeardP
     const agents = byName.get(name) ?? [];
     const lastNoteAt = lastNoteOf.get(name);
     return {
-      name,
+      name: projectLabel(name, given),
+      key: name,
       waiting: agents.filter((a) => STATUS[a.state].group === "needs-you").length,
       agents: agents.filter(isActive).map((a) => ({ agentId: a.agentId, doing: doingNow(a) })),
       ...(lastNoteAt !== undefined ? { lastNoteAt } : {}),
@@ -49,7 +65,8 @@ export function projectsView(team: readonly AgentView[], heard?: readonly HeardP
       b.waiting - a.waiting ||
       b.agents.length - a.agents.length ||
       (b.lastNoteAt ?? 0) - (a.lastNoteAt ?? 0) ||
-      a.name.localeCompare(b.name),
+      a.name.localeCompare(b.name) ||
+      a.key.localeCompare(b.key),
   );
 }
 
