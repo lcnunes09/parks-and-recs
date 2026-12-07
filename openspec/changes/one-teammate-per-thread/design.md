@@ -37,7 +37,13 @@ guess the work; other cloud environments than the ones the owner sets up.
    1. its `kind` maps to a teammate (`KIND_TO_TEAMMATE`, one table) and that teammate is free;
    2. else the first free teammate in `thread_order` from `team/roster.yaml`
       (default: generalist, builder, spec-writer, reviewer, qa-tester, ux-designer, release-keeper);
-   3. else the teammate with the fewest seated threads, ties in `thread_order`.
+   3. else an **extra teammate**: the first unused name in `EXTRA_NAMES` (Nova, Juno, Milo, Ada, Theo, Lux, Kai,
+      Bea, then "Nova 2"…), a look seeded from the session id (deterministic, same on every office), and a desk
+      from the new-hires pod (`FIRST_HIRE_SEAT` = 8 up, via `assignSeats`). Extras are never written to
+      `team/roster.yaml`, get no fun wallet (0 tokens), and are removed with their seating. Their id is
+      `extra:<name>`, so it can never clash with a roster id.
+   The seating function takes a "regular team" pool: the build team for Claude, `[codex]` for Codex (PR #190).
+   One rule, one function, a pool per tool (Open/Closed).
    Default `KIND_TO_TEAMMATE`: spec, docs → spec-writer; feat, fix, refactor, perf → builder; test → qa-tester;
    build, ci, chore, release → release-keeper. Open/Closed: both are data, not branches.
    - A seating is fixed at the thread's first note. If the kind becomes known later (the thread creates its branch
@@ -76,6 +82,8 @@ guess the work; other cloud environments than the ones the owner sets up.
 
 ## Risks / Trade-offs
 
+- Extras need desks: the new-hires pod has 4 and each wing adds 8, so a very busy day opens a wing. Desks are
+  freed when extras leave.
 - Assigning by free desk can show a review thread on Leo. Accepted: the card shows the thread's title, and the
   kind table makes it right whenever a branch says the kind. Being honest beats one overloaded Sam.
 - 30-minute quiet release: a thread paused longer may come back on a different teammate. Accepted and

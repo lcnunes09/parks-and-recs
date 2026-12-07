@@ -20,8 +20,11 @@ working, not one agent", and the fix has to be global, not one repository at a t
   picks the next free teammate in a fixed order the owner can change.
 - **Each card says what that thread is about.** The teammate's card shows the thread's own title and project, so
   "what is Leo doing?" has one answer.
-- **More threads than teammates.** When everyone is busy, the next thread joins the teammate with the fewest
-  threads, whose card lists each one. Nobody is ever left out.
+- **More threads than teammates: extra teammates appear.** When all seven are busy, the next thread brings an
+  extra teammate (Nova, Juno, Milo…) to a new-hires desk, and they leave when that thread ends. The number of
+  people working always equals the number of threads working. Extras cost 0 tokens: no fun wallet.
+- **One rule for Claude and Codex.** Codex follows the same rule, with Remy as its regular teammate: two Codex
+  sessions at once means Remy plus an extra (the Codex change, PR #190, follows this one and merges after it).
 - **Real hand-offs still win.** When a thread hands work to a teammate's helper, that teammate shows the
   helper's work, as today.
 - **Global, set up once.** Every Claude Code session on the owner's computers reports already (the connect
@@ -38,7 +41,7 @@ working, not one agent", and the fix has to be global, not one repository at a t
 - Guessing the kind of work from what a thread says or writes. The office never sees text.
 - Cloud environments other than Default. Each other environment needs the same one line, added by the owner.
 - Showing Needs you for threads that ask a question (its own change: `show-questions-in-needs-you`).
-- Codex (Remy) and the inbox shifts (Otto) keep their own characters and never take a thread.
+- The inbox shifts (Otto) keep their own character and never take a thread.
 
 ## What is not possible
 

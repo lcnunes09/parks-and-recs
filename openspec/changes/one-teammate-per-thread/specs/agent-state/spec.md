@@ -5,8 +5,8 @@
 ### Requirement: Each running thread gets its own teammate
 When a main session or cloud thread starts working, the office SHALL give it a teammate from the build team
 (Sam, Iris, Amara, Leo, Priya, Kenji, Rosa) who has no running thread. The thread SHALL keep that teammate
-until the session ends or has sent nothing for 30 minutes. Codex sessions and scheduled shifts SHALL keep their
-own characters and SHALL never be given a thread. Every office SHALL make the same choice from the same notes.
+until the session ends or has sent nothing for 30 minutes. Every office SHALL make the same choice from the same
+notes. Scheduled shifts and Codex sessions SHALL never take a build-team teammate.
 
 #### Scenario: Four threads, four teammates
 - **WHEN** four threads are working at the same time and none of them names its kind of work
@@ -43,14 +43,37 @@ Sam, so a single thread looks as it does today.
 - **WHEN** the only running thread does not name its kind of work
 - **THEN** the office shows it on Sam
 
-### Requirement: Everyone busy
-When every build-team teammate has a running thread, the office SHALL give the next thread to the teammate
-with the fewest threads (ties in the fixed order). That teammate's card SHALL list each of their threads, one
-line each, and their status SHALL come from the most urgent one.
+### Requirement: Extra teammates
+When no regular teammate is free for a new session or thread, the office SHALL add an extra teammate for that
+one session, instead of doubling up, so the number of characters working always equals the number of sessions
+working. An extra teammate SHALL leave the office when its session ends or sends nothing for 30 minutes. For
+Claude threads the regular team is the build team; other tools follow this rule with their own regular team.
 
 #### Scenario: An eighth thread
-- **WHEN** seven threads are running on seven teammates and an eighth starts
-- **THEN** the office shows it on one of them, whose card lists both threads
+- **WHEN** seven threads are running on the seven build-team teammates and an eighth starts
+- **THEN** an extra teammate, Nova, appears at a new-hires desk and shows the eighth thread
+
+#### Scenario: The extra leaves
+- **WHEN** Nova's thread ends
+- **THEN** Nova leaves the office and her desk is free again
+
+#### Scenario: No extras while someone is free
+- **WHEN** a build-team teammate is free and a new thread starts
+- **THEN** the thread goes to that teammate and no extra teammate appears
+
+### Requirement: What an extra teammate is like
+An extra teammate SHALL get a name from a fixed list of spare names (Nova, Juno, Milo, Ada, Theo, Lux, Kai, Bea,
+then numbered), a look made from the session's id, and the next free desk in the new-hires area. It SHALL carry
+the same chips as its session (In the cloud, Codex). It SHALL never be added to the team list file and SHALL
+have no fun wallet: its office life runs on code only, at 0 tokens.
+
+#### Scenario: The same extra on every computer
+- **WHEN** the owner opens the office on two computers while Nova is working
+- **THEN** Nova has the same name and look on both
+
+#### Scenario: Extras cost no tokens
+- **WHEN** an extra teammate takes a break or chats in the office
+- **THEN** no LLM call is made for them
 
 ### Requirement: The card says what the thread is about
 A teammate's card SHALL show the title and project of the thread they are working on, when the thread has a

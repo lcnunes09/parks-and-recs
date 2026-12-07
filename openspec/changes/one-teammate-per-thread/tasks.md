@@ -2,7 +2,7 @@
 
 ## 1. Seating rules (core, pure)
 
-- [ ] 1.1 Failing tests for every `agent-state` scenario in this change: four threads → four teammates; stable across turns; release on end and after 30 minutes; kind match; busy match falls to fixed order; first unknown → Sam; eighth thread shares with fewest; same result for the same notes in any arrival order
+- [ ] 1.1 Failing tests for every `agent-state` scenario in this change: four threads → four teammates; stable across turns; release on end and after 30 minutes; kind match; busy match falls to fixed order; first unknown → Sam; eighth thread brings extra Nova who leaves when it ends; no extra while a teammate is free; same name and look from the same notes; no fun wallet for extras; same result for the same notes in any arrival order
 - [ ] 1.2 Add `thread-seating.ts` (`KIND_TO_TEAMMATE`, order from the roster, `seatThread`) and `thread_order` to the roster parser; make the tests pass
 - [ ] 1.3 Failing test, then code: a thread moves once when its kind becomes known and it is still on its first teammate
 
