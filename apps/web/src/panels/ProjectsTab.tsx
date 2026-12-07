@@ -32,7 +32,9 @@ export function ProjectsTab({
           {projects.map((project) => (
             <li key={project.name} style={{ borderTopColor: projectColour(project.name) }}>
               <h3>{project.name}</h3>
-              {project.waiting > 0 && <p className="waiting">{project.waiting} waiting for your OK</p>}
+              {project.waiting > 0 && (
+                <p className="waiting">{waitingWords(rows, project.name, project.waiting)}</p>
+              )}
               {project.agents.length === 0 ? (
                 <>
                   <p className="quiet">Nobody working here right now</p>
@@ -42,6 +44,9 @@ export function ProjectsTab({
                 </>
               ) : (
                 <ul>
+                  {project.lastNoteAt !== undefined && (
+                    <li className="quiet">{lastWorkWords(project.lastNoteAt, now)}</li>
+                  )}
                   {project.agents.map((agent) => {
                     const row = byId.get(agent.agentId);
                     return (
@@ -60,4 +65,13 @@ export function ProjectsTab({
       )}
     </section>
   );
+}
+
+/** "Priya is waiting for your OK", "Priya and Leo are waiting for your OK"; the count when there are more than three. */
+function waitingWords(rows: readonly AgentRow[], project: string, count: number): string {
+  const names = rows.filter((r) => r.project === project && r.state === "blocked").map(nameOf);
+  if (names.length === 0 || names.length > 3) return `${String(count)} waiting for your OK`;
+  const who =
+    names.length === 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1) ?? ""}`;
+  return `${who} ${names.length === 1 ? "is" : "are"} waiting for your OK`;
 }

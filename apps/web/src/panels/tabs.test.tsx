@@ -89,10 +89,25 @@ describe("ProjectsTab", () => {
     const items = screen.getAllByRole("heading", { level: 3 }).map((h) => h.closest("li"));
     expect(items[0]?.style.borderTopColor).not.toBe("");
     expect(items.map((li) => li?.textContent)).toEqual([
-      "parks-and-recs1 waiting for your OKReviewerNeeds your OK",
+      "parks-and-recsReviewer is waiting for your OKReviewerNeeds your OK",
       "websiteBuilderEditing a file",
       "docsNobody working here right now",
     ]);
+  });
+
+  it("names who waits, in words, for one and for several (spec: polish-office-ux)", () => {
+    const rows = [
+      row("reviewer", "Reviewer", { state: "blocked", project: "parks-and-recs" }),
+      row("builder", "Builder", { state: "blocked", project: "parks-and-recs" }),
+    ];
+    render(<ProjectsTab rows={rows} />);
+    expect(screen.getByText("Reviewer and Builder are waiting for your OK")).toBeDefined();
+  });
+
+  it("shows when work last happened on a project someone is in too", () => {
+    const rows = [row("builder", "Builder", { state: "calling_tool", tool: "Edit", project: "website" })];
+    render(<ProjectsTab rows={rows} heard={[{ name: "website", lastNoteAt: NOW - 3 * MIN }]} now={NOW} />);
+    expect(screen.getByText("Last work 3 min ago")).toBeDefined();
   });
 
   it("Projects remembers: a project nobody is in right now shows 'Last work 2 h ago'", () => {
