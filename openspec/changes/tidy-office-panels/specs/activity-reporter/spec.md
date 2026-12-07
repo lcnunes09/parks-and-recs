@@ -17,3 +17,16 @@ start folder's name SHALL be used, as before. Only the name SHALL leave the sess
 #### Scenario: No repository at all
 - **WHEN** a session starts in a "notes" folder with no repository in or above it
 - **THEN** its work shows in project "notes"
+
+### Requirement: A cloud thread says which thread it is
+In Claude's cloud, the reporter SHALL send the thread's id, so the office can link to it, when Claude Code makes the
+id available. It SHALL send only the id, checked against the expected shape, never a link or anything else from the
+session. The office SHALL build the link to claude.ai itself.
+
+#### Scenario: A project thread
+- **WHEN** a Claude project thread reports to the office
+- **THEN** its notes carry its thread id, and the office links to that thread on claude.ai
+
+#### Scenario: Something else in the id
+- **WHEN** the id the session gives does not have the expected shape
+- **THEN** the reporter sends no thread id

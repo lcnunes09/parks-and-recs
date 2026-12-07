@@ -18,7 +18,13 @@
 
 - [ ] 4.1 One facts line, "Asks you before" chips, folded tool lists, one-line rows, test first
 
-## 5. Check
+## 5. Answers and models
 
-- [ ] 5.1 Design check screenshots (office with a long team and chat, Projects, Control tower, phone) match prototype v6.9
-- [ ] 5.2 (You) After `parks-update`, Needs you stays visible and Projects shows parks-and-recs
+- [ ] 5.1 Cloud threads send their thread id (checked shape only), test first
+- [ ] 5.2 "Open the thread" on For you and the card; words instead of a dead button when unknown, test first
+- [ ] 5.3 The card's model comes from the session, else the session log, never the roster as a guess, test first
+
+## 6. Check
+
+- [ ] 6.1 Design check screenshots (office with a long team and chat, Projects, Control tower, phone) match prototype v6.9
+- [ ] 6.2 (You) After `parks-update`, Needs you stays visible and Projects shows parks-and-recs
