@@ -20,12 +20,28 @@ export interface BudgetDay {
   readonly bonus: number;
 }
 
+/** Last week's Agent of the Week contest: the numbers the choice used, or why nobody was chosen. */
+export interface Contest {
+  readonly winner?: string;
+  readonly reason?: "one-sided" | "too-few";
+  readonly tokensKnown: boolean;
+  readonly rows: readonly {
+    readonly agentId: string;
+    readonly minutes: number;
+    readonly workingTurns: number;
+    readonly days: number;
+    readonly tokens?: number;
+    readonly percent: number;
+  }[];
+}
+
 export interface Budget {
   readonly on: boolean;
   readonly today?: BudgetToday;
   readonly days?: readonly BudgetDay[];
   readonly agents?: readonly { readonly agentId: string; readonly fun: number; readonly bonus: number }[];
   readonly star?: string;
+  readonly contest?: Contest;
   readonly thoughts?: readonly { readonly agentId: string; readonly text: string }[];
 }
 
@@ -33,7 +49,7 @@ export interface Budget {
 export interface OfficeLine {
   readonly from: string;
   readonly text: string;
-  readonly kind: "growth" | "star";
+  readonly kind: "growth" | "star" | "notice";
 }
 
 export const BUDGET_OFF: Budget = { on: false };
@@ -47,6 +63,23 @@ const numbers = (value: unknown, keys: readonly string[]) =>
 const listOf = (value: unknown, check: (item: unknown) => boolean) =>
   value === undefined || (Array.isArray(value) && value.every(check));
 
+function isContest(value: unknown): boolean {
+  return (
+    isObject(value) &&
+    typeof value.tokensKnown === "boolean" &&
+    (value.winner === undefined || typeof value.winner === "string") &&
+    (value.reason === undefined || value.reason === "one-sided" || value.reason === "too-few") &&
+    Array.isArray(value.rows) &&
+    value.rows.every(
+      (r) =>
+        isObject(r) &&
+        typeof r.agentId === "string" &&
+        numbers(r, ["minutes", "workingTurns", "days", "percent"]) &&
+        (r.tokens === undefined || typeof r.tokens === "number"),
+    )
+  );
+}
+
 export function isBudget(value: unknown): value is Budget {
   if (!isObject(value) || typeof value.on !== "boolean") return false;
   if (
@@ -55,6 +88,7 @@ export function isBudget(value: unknown): value is Budget {
   )
     return false;
   if (value.star !== undefined && typeof value.star !== "string") return false;
+  if (value.contest !== undefined && !isContest(value.contest)) return false;
   return (
     listOf(
       value.days,
@@ -73,13 +107,14 @@ export function isOfficeLine(value: unknown): value is OfficeLine {
     isObject(value) &&
     typeof value.from === "string" &&
     typeof value.text === "string" &&
-    (value.kind === "growth" || value.kind === "star")
+    (value.kind === "growth" || value.kind === "star" || value.kind === "notice")
   );
 }
 
-/** "12.4k", "80k", "950", "1.2M": tokens the way the prototype writes them. */
+/** "12.4k", "80k", "950", "1.2M", "1.1B": tokens the way the prototype writes them. */
 export function k(tokens: number): string {
   if (tokens < 1_000) return String(tokens);
+  if (tokens >= 999_500_000) return `${(tokens / 1_000_000_000).toFixed(1).replace(/\.0$/, "")}B`;
   if (tokens >= 999_500) return `${(tokens / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
   const thousands = tokens / 1_000;
   return `${(tokens >= 100_000 ? thousands.toFixed(0) : thousands.toFixed(1)).replace(/\.0$/, "")}k`;

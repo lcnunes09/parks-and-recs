@@ -137,11 +137,12 @@ function stamp(raw: unknown, sender: Sender): Stamped {
   }
   const parsed = parseAgentEvent(raw);
   if (!parsed.ok) return { ok: false, errors: parsed.errors.map((error) => error.reason) };
-  const { topic: _topic, device, installId, runsIn, cloudEnv, startedFrom, ...note } = parsed.event;
+  const { topic: _topic, device, installId, runsIn, cloudEnv, startedFrom, threadId, ...note } = parsed.event;
   if (sender === "cloud") {
     const origin = {
       ...(cloudEnv !== undefined ? { cloudEnv } : {}),
       ...(startedFrom !== undefined ? { startedFrom } : {}),
+      ...(threadId !== undefined ? { threadId } : {}),
     };
     return { ok: true, note: { ...note, ...origin, runsIn: "cloud" } };
   }

@@ -29,6 +29,8 @@ export interface RosterAgent {
   readonly model?: ModelChoice;
   /** A scheduled agent's shifts (each one cloud scheduled task), each with its own model. */
   readonly shifts?: readonly Shift[];
+  /** The area of work that is not code this agent handles, such as "Email": its project name when it reports none. */
+  readonly area?: string;
 }
 
 /** A model id as the roster sets it: the agent's (or shift's) own, or the team default. */

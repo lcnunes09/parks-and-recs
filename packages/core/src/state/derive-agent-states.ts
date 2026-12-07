@@ -1,4 +1,5 @@
 import type { AgentEvent, PermissionMode, RunsIn } from "../events/index.ts";
+import { projectBase } from "./project-label.ts";
 import { CLOUD_QUIET_MS, isCloudCrew, mainAgentOf } from "./cloud-crew.ts";
 import { applyEvent, emptyEngineState, sessionKey, type EngineState, type SessionState } from "./engine.ts";
 import { seatThreads, type ExtraTeammate, type Seat, type SeatingInput } from "./thread-seating.ts";
@@ -34,6 +35,8 @@ export interface AgentDisplayState {
   /** Where a cloud request came from: the environment's name and the start code (only for cloud work). */
   readonly cloudEnv?: string;
   readonly startedFrom?: string;
+  /** The Claude cloud thread the session runs in (only for cloud sessions), for "Open the thread". */
+  readonly threadId?: string;
   /**
    * When the agent is busy on more than one of your computers: each busy session, most urgent first, with its
    * computer (absent for this one). Absent when all its work is in one place.
@@ -134,11 +137,12 @@ function openHandOffs(sessions: Iterable<SessionState>): Map<string, string> {
 }
 
 /** The environment's name and the start code, only when the session runs in the cloud. */
-function cloudFacts(session: SessionState): Pick<AgentDisplayState, "cloudEnv" | "startedFrom"> {
+function cloudFacts(session: SessionState): Pick<AgentDisplayState, "cloudEnv" | "startedFrom" | "threadId"> {
   if (session.runsIn !== "cloud") return {};
   return {
     ...(session.cloudEnv !== undefined ? { cloudEnv: session.cloudEnv } : {}),
     ...(session.startedFrom !== undefined ? { startedFrom: session.startedFrom } : {}),
+    ...(session.threadId !== undefined ? { threadId: session.threadId } : {}),
   };
 }
 
@@ -156,7 +160,7 @@ function displayFor(
     ...facts,
     agentId: agent.id,
     state: winner.state,
-    project: winner.project,
+    project: projectBase(winner.project, agent.area),
     since: winner.stateSince,
     ...(winner.tool !== undefined ? { tool: winner.tool } : {}),
     ...(winner.statusLine !== undefined ? { statusLine: winner.statusLine } : {}),

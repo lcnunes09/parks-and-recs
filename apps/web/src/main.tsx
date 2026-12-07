@@ -95,6 +95,9 @@ const show = (iconSvg?: string) => {
         onAlerts={(alerts) => {
           connection.setAlerts(alerts);
         }}
+        onRenameProject={(project, name) => {
+          connection.renameProject(project, name);
+        }}
         {...(iconSvg !== undefined ? { iconSvg } : {})}
       />
     </StrictMode>,
