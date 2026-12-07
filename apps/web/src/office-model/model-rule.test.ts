@@ -5,7 +5,6 @@ import {
   modelChip,
   modelLine,
   NO_MODEL_RULES,
-  RULE_WORDS,
   shiftLines,
   whereToChange,
   type ModelRules,
@@ -16,12 +15,6 @@ const rules: ModelRules = {
   approvals: [{ agentId: "builder", model: "claude-opus-5-5", approvedOn: "2026-12-08" }],
   alerts: [{ agentId: "generalist", model: "claude-opus-5-5", where: "session" }],
 };
-
-describe("the house rule in words", () => {
-  it("Reading the rule", () => {
-    expect(RULE_WORDS).toBe("House rule: everyone works on Sonnet 5.5. Opus or Fable needs your OK.");
-  });
-});
 
 describe("modelChip (spec: Each agent's model is easy to see)", () => {
   it("Team row: shows the model in plain words, and that it follows the rule", () => {

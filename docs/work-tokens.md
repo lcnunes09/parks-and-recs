@@ -4,7 +4,7 @@ The office shows two kinds of tokens, and never adds them together:
 
 | Kind            | What it is                                                                  | Where it comes from                                                   |
 | --------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| **Work tokens** | What your agents used on your Claude plan while they worked for you         | Claude Code's own session log on your computer (counts only)          |
+| **Work tokens** | What your agents used on your Claude plan while they worked for you         | Claude Code's own session logs, on your computers and in the cloud    |
 | **Fun budget**  | What the office spends on its own lines, thoughts and the Agent of the Week | The office's own fun key, with its own limits (10k per agent per day) |
 
 ## Where you see work tokens
@@ -39,6 +39,14 @@ Claude Code writes a log of each session on your computer. After each answer, th
 lines of that log, adds up the token counts and sends only the totals per model to the office. It never sends the
 prompts, replies, code or file names in the log, and it reads only logs inside Claude Code's own folder.
 
+Cloud threads count too. Their log is in the cloud, so the hook there reads it the same way and sends the totals
+through your Cloud crew relay. Two things this needs:
+
+- The relay must run code from this release or later. An older relay drops the token counts and passes on the rest,
+  so the office shows cloud agents working but no work tokens. Deploy it again from `main` (see
+  [cloud-crew.md](cloud-crew.md)).
+- Counts arrive when an answer ends, so a thread shows its tokens after its first reply, not while it is thinking.
+
 What is **not** counted:
 
 - A few background calls Claude Code does not write to the log (for example, the short call that names a session).
@@ -56,8 +64,8 @@ cost). The Tokens tab then shows them, with "as of" the time of the reading.
 
 Good to know:
 
-- It fills in only from a **terminal** session, and only after the session's first answer. Claude Code sends these
-  figures on Pro, Max and Ultra plans.
+- It fills in only from a **terminal** session on one of your computers, and only after the session's first
+  answer. Cloud threads can't report it, so an office that only sees cloud work keeps saying "unknown". Claude Code sends these figures on Pro, Max and Ultra plans.
 - Without a reading, or once a limit has reset since the last one, the meter says **unknown**. The office never
   guesses a percentage.
 - The Control tower says "Plan meter: on (status line)" when Claude Code's settings run the office's status line.

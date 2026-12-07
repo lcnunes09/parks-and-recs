@@ -4,7 +4,6 @@ import {
   approvalWords,
   modelChip,
   nameOrId,
-  RULE_WORDS,
   whereToChange,
   type Behavior,
   type ModelAlertView,
@@ -24,11 +23,6 @@ export type ModelAction = (action: "approve" | "remove", agentId: string, model:
 
 /** Sends your answer to a question; `always` only with Approve ("Always for Leo"). */
 export type AnswerWithAlways = (id: string, behavior: Behavior, always?: boolean) => void;
-
-/** "House rule: everyone works on Sonnet 5.5. Opus or Fable needs your OK." */
-export function RuleLine() {
-  return <p className="rule">{RULE_WORDS}</p>;
-}
 
 /** The small model chip: plain for the rule, blue-ish for one you approved, red for one you did not. */
 export function ModelChip({

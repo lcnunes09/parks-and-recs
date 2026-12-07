@@ -47,7 +47,7 @@ const RULES: ModelRules = {
 };
 
 describe("Team list", () => {
-  it("opens with the house rule and gives each agent a model chip, red with words when not approved", () => {
+  it("gives each agent a model chip, red with words when not approved, without the house rule line", () => {
     render(
       <TeamList
         rows={rows}
@@ -59,7 +59,7 @@ describe("Team list", () => {
       />,
     );
 
-    expect(screen.getByText(/House rule: everyone works on Sonnet 5.5/)).toBeDefined();
+    expect(screen.queryByText(/House rule/)).toBeNull();
     expect(screen.getByText("Not approved: Fable 5.2").className).toContain("mchip-not-approved");
     expect(screen.getByText("Opus 5.5").className).toContain("mchip-approved");
     expect(screen.getAllByText("Sonnet 5.5")[0]?.className).toContain("mchip-ok");
@@ -145,7 +145,7 @@ describe("Needs you", () => {
 });
 
 describe("Control tower", () => {
-  it("shows the rule, a banner while something breaks it, chips, and your approvals with Remove", () => {
+  it("shows a banner while something breaks the rule, chips, and your approvals with Remove, without the house rule line", () => {
     const onModelAction = vi.fn();
     render(
       <ControlTowerTab
@@ -161,6 +161,7 @@ describe("Control tower", () => {
       "1 agent is on a model you have not approved. See Needs you.",
     );
     expect(screen.getByText("Not approved: Fable 5.2")).toBeDefined();
+    expect(screen.queryByText(/House rule/)).toBeNull();
     const approvals = screen.getByRole("region", { name: "Your model approvals" });
     expect(within(approvals).getByText(/Leo may use Opus 5.5, approved/)).toBeDefined();
     fireEvent.click(within(approvals).getByRole("button", { name: "Remove" }));

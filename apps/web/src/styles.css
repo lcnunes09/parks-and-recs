@@ -1533,7 +1533,7 @@ code {
   border-color: transparent;
 }
 
-/* The model rule (spec: model-rules). Words always go with colour: a red chip also says "Not approved". */
+/* A quiet info line atop a page (the Control tower's plan meter line). */
 .rule {
   margin: 4px 0 8px;
   padding: 4px 8px;

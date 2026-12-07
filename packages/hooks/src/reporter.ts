@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { parseOfficeToken, parseRoster, type ModelUsage, type WorkUsage } from "@parks-and-recs/core";
+import {
+  parseOfficeToken,
+  parseRoster,
+  type ModelUsage,
+  type RunsIn,
+  type WorkUsage,
+} from "@parks-and-recs/core";
 import type { OfficeAddress, SendOutcome } from "./send.ts";
 import { cloudOriginFrom } from "./cloud-origin.ts";
 import { runsInFrom } from "./runs-in.ts";
@@ -32,6 +38,8 @@ export interface ReporterDeps {
   readonly newId?: () => string;
   readonly projectFor: (cwd: string) => string;
   readonly send: (note: object, address: OfficeAddress) => Promise<SendOutcome>;
+  /** Where the session runs, when the entry point knows (Codex: the Windows desktop app or the terminal). */
+  readonly runsIn?: RunsIn;
   /** Cloud sessions post to the Cloud crew relay instead of an office on this machine. */
   readonly sendToRelay?: (note: object, url: string) => Promise<SendOutcome>;
   /**
@@ -143,8 +151,8 @@ export async function runReporter(deps: ReporterDeps): Promise<void> {
         now: deps.now(),
         newId: deps.newId ?? randomUUID,
         projectFor: deps.projectFor,
-        // Where it runs is read from Claude Code's environment, so other tools leave it out rather than guess.
-        runsIn: tool === CLAUDE_CODE ? runsInFrom(deps.env) : undefined,
+        // Where it runs: said by the entry point, else read from Claude Code's environment; never guessed.
+        runsIn: deps.runsIn ?? (tool === CLAUDE_CODE ? runsInFrom(deps.env) : undefined),
         shareTopic: sharesTopic(officeEnv),
         usage: usageFor(deps, tool, payload),
       },

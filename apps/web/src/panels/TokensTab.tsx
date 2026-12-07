@@ -114,8 +114,8 @@ function WorkTable({
     <section className="work" aria-label="Work tokens">
       <h3>Work tokens</h3>
       <p className="lede">
-        What each agent used on your Claude plan, read from Claude Code&apos;s own session log on this
-        computer. Counts only: no prompts, replies or code.
+        What each agent used on your Claude plan, read from Claude Code&apos;s session logs on your computers
+        and in the cloud. Counts only: no prompts, replies or code.
       </p>
       <div className="kpis">
         <PlanMeter card={planMeterCard(plan, "fiveHour", now)} />
@@ -144,16 +144,8 @@ function WorkTable({
                 return (
                   <tr key={row.agentId}>
                     <th scope="row">{nameOf(row)}</th>
-                    {used === undefined ? (
-                      <td className="num" colSpan={2}>
-                        Not reported
-                      </td>
-                    ) : (
-                      <>
-                        <td className="num">{k(used.today)}</td>
-                        <td className="num">{k(used.week)}</td>
-                      </>
-                    )}
+                    <td className="num">{used === undefined ? "Not reported" : k(used.today)}</td>
+                    <td className="num">{used === undefined ? "Not reported" : k(used.week)}</td>
                     <td className="num">{walletOf(budget, row.agentId) ?? "Off"}</td>
                   </tr>
                 );

@@ -10,9 +10,9 @@ on Opus. The rule needs to be written down in one place, visible at a glance, an
 
 ## What Changes
 
-- **The rule, written in the office.** The Control tower and the Team panel open with one line:
-  "House rule: everyone works on Sonnet 5.5. Opus or Fable needs your OK." Haiku, the small model, is allowed
-  without asking, because it is cheaper than Sonnet.
+- **The rule, visible in the office.** Everyone works on Sonnet 5.5; Opus or Fable needs your OK. Haiku, the
+  small model, is allowed without asking, because it is cheaper than Sonnet. Each agent's model chip shows
+  whether it follows the rule; there is no separate "House rule" line (you found it unnecessary).
 - **A model for every agent.** The team roster says which model each agent uses, and Otto's three shifts each
   have their own. An agent with no model of its own uses the team default, Sonnet 5.5. The agents' instruction
   files and your sessions in this project are set to that model, so new work starts on Sonnet 5.5.

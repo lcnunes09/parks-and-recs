@@ -25,7 +25,7 @@ approved by you on a date) and whether it follows the house rule. A fact the off
 - **THEN** the card says "Last heard: Never" and permission mode "Unknown"
 
 ### Requirement: Control tower
-A "Control tower" tab, next to Projects and Board, SHALL open with the house rule and list every agent with: where
+A "Control tower" tab, next to Projects and Board, SHALL list every agent with: where
 it runs, model, permission mode, the tools it can use, what needs your OK, and when the office last heard from
 it. A model that breaks the rule SHALL be marked "Not approved" in words. Below the agents it SHALL list your
 standing model approvals. Clicking a name SHALL open the agent card. Agents not heard from for over an hour SHALL
@@ -33,7 +33,7 @@ be marked "Quiet".
 
 #### Scenario: Overview
 - **WHEN** you open the Control tower tab
-- **THEN** you see the house rule, one row per agent with those six facts, and your standing model approvals
+- **THEN** you see one row per agent with those six facts, and your standing model approvals
 
 #### Scenario: Quiet agent
 - **WHEN** the office has not heard from the QA tester for two hours
