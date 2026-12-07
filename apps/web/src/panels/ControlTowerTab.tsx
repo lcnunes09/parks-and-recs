@@ -1,4 +1,12 @@
-import { nameOf, NO_MODEL_RULES, towerRow, type ModelRules } from "../office-model/index.ts";
+import {
+  nameOf,
+  NO_MODEL_RULES,
+  NO_PLAN,
+  planLineWords,
+  towerRow,
+  type ModelRules,
+  type PlanView,
+} from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { JobTag } from "./JobTag.tsx";
 import { Avatar } from "./Avatar.tsx";
@@ -14,6 +22,8 @@ export interface ControlTowerTabProps {
   readonly modelRules?: ModelRules;
   /** Remove on a standing approval. */
   readonly onModelAction?: ModelAction;
+  /** Whether the office's status line is on, for the plan meter line (show-work-tokens). */
+  readonly plan?: PlanView;
 }
 
 /**
@@ -26,12 +36,14 @@ export function ControlTowerTab({
   onSelect,
   modelRules = NO_MODEL_RULES,
   onModelAction,
+  plan = NO_PLAN,
 }: ControlTowerTabProps) {
   const titleOf = (agentId: string) => rows.find((r) => r.agentId === agentId)?.title ?? agentId;
   return (
     <section className="page">
       <h2>Control tower</h2>
       <RuleLine />
+      <p className="rule plan-line">{planLineWords(plan)}</p>
       <ModelRulesPanel rows={rows} rules={modelRules} onModelAction={onModelAction} />
       <p className="lede">
         How each agent is set up to work, and when the office last heard from it. Click a name for its card.
