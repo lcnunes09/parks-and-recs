@@ -65,9 +65,17 @@ export interface ReflectionFacts {
   readonly minutesWorked: number;
 }
 
-export interface SpeechFacts {
+/** What the star's thank-you may use: counts from last week, never what the work was about. */
+export interface StarFacts {
+  /** Turns in which a tool was used last week. */
+  readonly workingTurns: number;
+  /** Different days they worked. */
+  readonly days: number;
+  readonly minutesWorked: number;
+}
+
+export interface SpeechFacts extends StarFacts {
   readonly agent: Persona;
-  readonly turns: number;
 }
 
 export interface Prompt {
@@ -156,7 +164,9 @@ export function speechPrompt(facts: SpeechFacts): Prompt {
   return {
     system: `${VOICE} Write one short thank-you line of at most ${String(BANTER_CHARS)} characters.`,
     user:
-      `${who(facts.agent)} is Agent of the Week after finishing ${plural(facts.turns, "turn")}. ` +
-      `Write ${facts.agent.name}'s thank-you to the team.`,
+      `${who(facts.agent)} is Agent of the Week after ${duration(facts.minutesWorked)} of work over ` +
+      `${plural(facts.days, "day")}, with ${plural(facts.workingTurns, "working turn")}. ` +
+      `Write ${facts.agent.name}'s thank-you to the team. Mention only those facts: nothing about quality, ` +
+      "pull requests or finished work.",
   };
 }

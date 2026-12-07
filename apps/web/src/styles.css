@@ -630,32 +630,40 @@ code {
   overflow: hidden;
 }
 
-/* Needs you takes what it needs (up to about a third); the team fills the rest and scrolls. */
+/*
+ * Needs you stays in sight (tidy-office-panels): it never shrinks, takes what its asks need up to about half the
+ * column, and scrolls inside beyond that. An open Team and an open Chat share what is left evenly (a zero basis, so
+ * a long chat cannot take the team's half), each scrolling on its own. A folded section is just its header.
+ */
 .floating .side > .needs-you {
-  flex: 0 1 auto;
-  max-height: 40%;
+  flex: 0 0 auto;
+  max-height: 45%;
+  min-height: 2.4rem;
   overflow-y: auto;
 }
 
 .floating .side > .team-section {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 1 1 0;
+  min-height: 7.5rem;
   overflow-y: auto;
 }
 
 .floating .side > .team-section:has([aria-expanded="false"]) {
   flex: none;
-}
-
-/* Every section keeps at least its header in view, and a long For you list scrolls instead of squeezing them. */
-.floating .side > .needs-you,
-.floating .side > .team-section {
   min-height: 2.4rem;
 }
 
+/* With Team or Chat open the column runs the window's height, as in the prototype, so the two have room to share. */
+@media (min-width: 761px) {
+  .floating .side:has(.team-section [aria-expanded="true"]) {
+    height: calc(100vh - 28px);
+  }
+}
+
+/* For you gives way first (up to about a fifth), so Needs you, Team and Chat keep their room. */
 .floating .side > .for-you {
   flex: 0 1 auto;
-  max-height: 30%;
+  max-height: 22%;
   min-height: 0;
   overflow-y: auto;
 }
@@ -803,22 +811,31 @@ code {
   background: var(--bg);
 }
 
-@media (min-width: 1100px) {
-  .floating [role="tabpanel"] {
-    padding-left: 380px;
-  }
-}
-
-/* On Projects and Board only Needs you stays in the column. */
-.floating:not([data-view="office"]) .side > .summary,
-.floating:not([data-view="office"]) .side > .team-section,
+/*
+ * Needs you lives in one place (tidy-office-panels): on Projects, Board, Tokens and Control tower the left column
+ * steps aside, and the "Needs you N" button under the tabs takes you back while something waits.
+ */
+.floating:not([data-view="office"]) .side,
 .floating:not([data-view="office"]) .camera-buttons {
   display: none;
 }
 
-.floating:not([data-view="office"]) .side > .needs-you {
-  max-height: none;
-  border-top: 0;
+.needs-you-button {
+  border: 1px solid #c2410c;
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: #e8541a;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.floating .needs-you-button {
+  position: fixed;
+  top: 66px;
+  right: 14px;
+  z-index: 3;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 18%);
 }
 
 .floating .offline {
@@ -993,6 +1010,13 @@ code {
 
   .floating [role="tabpanel"] {
     padding: 16px 16px 80px;
+  }
+
+  .floating .needs-you-button {
+    top: auto;
+    right: auto;
+    bottom: 64px;
+    left: 12px;
   }
 
   .floating .agent-card {
@@ -1408,14 +1432,20 @@ code {
   border-radius: 50%;
 }
 
-.floating .side > .chat {
-  flex: 0 1 40%;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.floating .side > .chat:has([aria-expanded="false"]) {
-  flex: none;
+/* Chat shares the column with Team (see the left column rules above); the "↓ N new" button floats at its bottom. */
+.chat .jump {
+  position: sticky;
+  bottom: 6px;
+  display: block;
+  margin: 4px auto 0;
+  border: 0;
+  border-radius: 999px;
+  padding: 2px 10px;
+  background: var(--ink, #1d2124);
+  color: var(--panel, #fff);
+  font-size: 11px;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 20%);
+  cursor: pointer;
 }
 
 /* Calm chat: bubbles fade in only when the system does not ask for reduced motion. */
@@ -1467,6 +1497,12 @@ code {
   font-variant-numeric: tabular-nums;
 }
 
+.tokens .kpi strong.quiet {
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.3;
+}
+
 .tokens .kpi .of {
   color: var(--muted);
   font-size: 16px;
@@ -1490,6 +1526,136 @@ code {
   margin: 6px 0 0;
   color: var(--muted);
   font-size: 12px;
+}
+
+/* Threads using the most (spec thread-usage): the app's panel, rebuilt from the office's own counts. */
+.tokens .threads {
+  margin: 0 0 18px;
+}
+
+.tokens .threads-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tokens .threads .seg {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #ffffff;
+}
+
+.tokens .threads .seg button {
+  padding: 3px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tokens .threads .seg button[aria-pressed="true"] {
+  background: #2f6f4f;
+  color: #ffffff;
+}
+
+.tokens .threads ul {
+  margin: 8px 0 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #ffffff;
+  list-style: none;
+}
+
+.tokens .threads li {
+  position: relative;
+  padding-bottom: 6px;
+}
+
+.tokens .threads li + li {
+  border-top: 1px solid var(--line);
+}
+
+.tokens .threads .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 14px 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.tokens .threads button.row {
+  cursor: pointer;
+}
+
+.tokens .threads button.row:hover {
+  background: #f6f4ee;
+}
+
+.tokens .threads .avatar {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+.tokens .threads .what {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tokens .threads .title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tokens .threads .what small {
+  color: var(--muted);
+}
+
+.tokens .threads .num {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.tokens .threads .share {
+  display: block;
+  height: 4px;
+  margin: 0 14px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #ece9e1;
+}
+
+.tokens .threads .share i {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: #2f6f4f;
+}
+
+.tokens .threads .link {
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #2f6f4f;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .tokens td.num,
@@ -1771,4 +1937,88 @@ code {
   font: inherit;
   font-size: 11px;
   font-weight: 600;
+}
+
+/* Renaming a project from its card (tidy-office-panels). */
+.projects .rename,
+.projects .rename-form button {
+  font-size: 0.72rem;
+  padding: 0.1rem 0.45rem;
+  margin: 0.1rem 0.25rem 0.1rem 0;
+  border: 1px solid var(--line, #ccc);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.projects .rename-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+.projects .rename-form input {
+  min-width: 0;
+  flex: 1 1 8rem;
+  font: inherit;
+  padding: 0.15rem 0.4rem;
+}
+.projects [role="alert"] {
+  color: #9a3b00;
+  font-size: 0.78rem;
+  margin: 0.15rem 0;
+}
+
+/* Quiet work (tidy-office-panels): a working agent with no news for a while looks hollow and says how long. */
+.dot.stale {
+  background: transparent !important;
+  box-shadow: inset 0 0 0 2px currentcolor;
+}
+
+.quiet-news {
+  color: #8a6100;
+  font-style: italic;
+}
+
+@media (prefers-color-scheme: dark) {
+  .quiet-news {
+    color: #e3b341;
+  }
+}
+
+/* Where the answer is: a link to the cloud thread, or plain words (tidy-office-panels). */
+.answer-place {
+  font-size: 0.75rem;
+}
+a.answer-place {
+  color: #0b6b63;
+  font-weight: 600;
+}
+
+/* A calm Control tower: chips for what an agent asks before, folded tool lists, one line per agent. */
+.tower td {
+  vertical-align: middle;
+}
+.tower .asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tower .asks li {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: #f3e9c8;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.tower details.tools summary {
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tower details.tools[open] {
+  white-space: normal;
+  max-width: 14rem;
 }

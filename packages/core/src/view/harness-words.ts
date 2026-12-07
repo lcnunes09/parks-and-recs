@@ -287,6 +287,10 @@ export interface TowerRow {
   readonly mode: string;
   readonly canUse: string;
   readonly needsOk: string;
+  /** What it always asks you before doing, one entry each (empty when nothing, or not known). */
+  readonly asks: readonly string[];
+  /** The tools it can use, one entry each (empty for all tools, an outside tool, or not known). */
+  readonly tools: readonly string[];
   readonly lastHeard: string;
   readonly quiet: boolean;
 }
@@ -315,6 +319,11 @@ export function towerRow(row: HarnessRow, titleOf: (agentId: string) => string, 
         : harness.signOff.length === 0
           ? "Nothing"
           : harness.signOff.map(signOffWords).join(", "),
+    asks: harness === undefined ? [] : harness.signOff.map(signOffWords),
+    tools:
+      harness === undefined || harness.outsideTool !== undefined || harness.tools === "all"
+        ? []
+        : harness.tools.map(toolName),
     lastHeard:
       quietFor === undefined
         ? (facts.get("Last heard") ?? UNKNOWN)

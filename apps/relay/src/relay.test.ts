@@ -190,6 +190,20 @@ describe("relay, shared between your computers (one-office)", () => {
     expect(stored).not.toHaveProperty("startedFrom");
   });
 
+  it("a computer's note cannot claim a cloud thread", async () => {
+    const { call } = relay();
+    await call("/notes", post([fromHomePc({ threadId: "cse_01ABCDEFGHJKMNPQRSTVWXYZ12" })], COMPUTER));
+
+    expect((await outNotes(call))[0]).not.toHaveProperty("threadId");
+  });
+
+  it("a cloud note keeps its thread id", async () => {
+    const { call } = relay();
+    await call("/notes", post(note({ threadId: "cse_01ABCDEFGHJKMNPQRSTVWXYZ12" })));
+
+    expect((await outNotes(call))[0]).toMatchObject({ threadId: "cse_01ABCDEFGHJKMNPQRSTVWXYZ12" });
+  });
+
   it("The topic stays home: a computer's note never carries it", async () => {
     const { call } = relay();
     await call("/notes", post([fromHomePc({ topic: "Fix the sofa" })], COMPUTER));

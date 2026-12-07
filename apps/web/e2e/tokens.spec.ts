@@ -55,6 +55,15 @@ const budget = {
   })),
   agents: [{ agentId: "builder", fun: 7_400, bonus: 800 }],
   star: "builder",
+  contest: {
+    winner: "builder",
+    tokensKnown: true,
+    rows: [
+      { agentId: "builder", minutes: 660, workingTurns: 63, days: 4, tokens: 4_800_000, percent: 56 },
+      { agentId: "generalist", minutes: 420, workingTurns: 41, days: 5, tokens: 3_100_000, percent: 36 },
+      { agentId: "reviewer", minutes: 95, workingTurns: 9, days: 2, tokens: 400_000, percent: 8 },
+    ],
+  },
   thoughts: [{ agentId: "builder", text: "Two projects and a green test run. Good day." }],
 };
 
@@ -84,6 +93,22 @@ const work = {
       parts: parts(49_000, 111_000, 1_050_000, 24_000),
     },
   },
+  // Threads using the most (thread-usage): the biggest first, one of them without a title.
+  threads: [
+    ["a", "Make the office one continuous place", "builder", 1_100_000_000, 40_000_000],
+    ["b", "Show real token usage on each agent", "generalist", 91_000_000, 2_310_000],
+    ["c", "Plan connecting ChatGPT and other tools", "reviewer", 70_200_000, 0],
+    ["d", "Set Sonnet 5.5 default with approval for Opus", "builder", 65_200_000, 0],
+    ["e", "Add a louder needs-you alert", "generalist", 49_700_000, 0],
+    ["f", "Show tool-specific effects on agents", "builder", 40_600_000, 0],
+    ["g", undefined, "reviewer", 9_000_000, 0],
+  ].map(([sessionId, title, agentId, week, today]) => ({
+    sessionId,
+    ...(title === undefined ? {} : { title }),
+    agentId,
+    week,
+    today,
+  })),
   days: [6, 5, 4, 3, 2, 1, 0].map((offset) => ({ day: day(offset), work: 3_544_000 + offset * 210_000 })),
 };
 
@@ -115,9 +140,35 @@ test("Reading today: the Tokens tab shows the day's budgets, and the star's card
   const workTable = page.getByRole("region", { name: "Work tokens" });
   await expect(workTable.getByRole("row", { name: /Leo/ })).toContainText("1.2M");
   await expect(workTable.getByRole("row", { name: /Whole team/ })).toContainText("3.5M");
+  const contest = page.getByRole("table", { name: "Last week's contest" });
+  await expect(page.getByText("Leo got the ★ for last week.")).toBeVisible();
+  await expect(contest.getByRole("row", { name: /Leo ★/ })).toContainText("11 h");
+  await expect(contest.getByRole("row", { name: /Sam/ })).toContainText("36%");
+  await contest.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}/desktop-tokens-contest.png` });
   await expect(page.getByRole("meter", { name: "Plan: 5-hour limit" })).toBeVisible();
   await expect(page.getByText("Plan: weekly limit").locator("..")).toContainText("unknown");
+  await expect(page.getByText("Plan: Weekly · Fable").locator("..")).toContainText(
+    "Not reported by Claude Code yet",
+  );
+  await expect(page.getByRole("meter", { name: "Plan: 5-hour limit" }).locator("..")).toContainText(
+    "From your terminal, as of",
+  );
   await page.screenshot({ path: `${SHOTS}/desktop-tokens.png` });
+
+  // Threads using the most: six rows, "Show all" for the seventh, Today narrows the list, a click opens the card.
+  const threads = page.getByRole("region", { name: "Threads using the most" });
+  const list = threads.getByRole("list", { name: "Threads using the most" });
+  await expect(list.getByRole("listitem")).toHaveCount(6);
+  await expect(list.getByRole("listitem").first()).toContainText("Make the office one continuous place");
+  await expect(list.getByRole("listitem").first()).toContainText("1.1B · 77%");
+  await threads.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}/desktop-tokens-threads.png` });
+  await threads.getByRole("button", { name: "Show all 7" }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(7);
+  await expect(list.getByRole("listitem").last()).toContainText("Untitled session");
+  await threads.getByRole("button", { name: "Today" }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(2);
 
   await page.getByRole("tab", { name: "Control tower" }).click();
   await expect(page.getByText("Plan meter: on (status line)")).toBeVisible();
