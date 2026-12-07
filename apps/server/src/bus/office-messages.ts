@@ -2,6 +2,7 @@ import type {
   AgentDisplayState,
   AgentEvent,
   ChatLine,
+  HeardProject,
   LifeView,
   Move,
   NeedsYouAlerts,
@@ -19,6 +20,8 @@ export type OfficeMessage =
   | { readonly kind: "budget_changed" }
   /** What the Cloud crew panel should say changed (the relay started or stopped refusing the read key). */
   | { readonly kind: "cloud_crew_changed" }
+  /** The list of projects heard of in the last 30 days changed (a new project, a newer last note, or one aged out). */
+  | { readonly kind: "projects_changed"; readonly projects: readonly HeardProject[] }
   /** The office lived another second of office life: every window draws it, and the chat tells its moves. */
   | {
       readonly kind: "life_lived";

@@ -1,4 +1,4 @@
-import type { SeatedMember } from "@parks-and-recs/core";
+import type { HeardProject, SeatedMember } from "@parks-and-recs/core";
 import { createStore } from "zustand/vanilla";
 import type { CloudCrewFlag, ConnectionEvent, ConnectionStatus } from "../live/office-connection.ts";
 import {
@@ -61,6 +61,8 @@ export interface OfficeState {
   readonly work: WorkView;
   /** The plan meter: whether the office's status line is on, and its last reading (show-work-tokens). */
   readonly plan: PlanView;
+  /** Projects heard of in the last 30 days, kept by the office (Projects tab). Undefined until it says. */
+  readonly projects: readonly HeardProject[] | undefined;
 }
 
 export interface OfficeActions {
@@ -129,6 +131,7 @@ export function createOfficeStore({
     alerts: ALERTS_ON,
     work: NO_WORK,
     plan: NO_PLAN,
+    projects: undefined,
     markSeen: (key) => {
       const next = new Set(get().seen).add(key);
       set({ seen: next });
@@ -154,7 +157,11 @@ export function createOfficeStore({
             alerts: event.alerts ?? ALERTS_ON,
             work: event.work ?? NO_WORK,
             plan: event.plan ?? NO_PLAN,
+            projects: event.projects,
           });
+          return;
+        case "projects":
+          set({ projects: event.projects });
           return;
         case "alerts":
           // The office's echo of a change, from this window or another: the office stays the source of truth.

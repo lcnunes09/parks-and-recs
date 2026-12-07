@@ -4,6 +4,7 @@ import {
   isLifeView,
   parseAlerts,
   type ChatLine,
+  type HeardProject,
   type LifeView,
   type NeedsYouAlerts,
   type SeatedMember,
@@ -62,7 +63,11 @@ export type ConnectionEvent =
       readonly work?: WorkView;
       /** The plan meter: whether its status line is on, and the last reading (show-work-tokens). */
       readonly plan?: PlanView;
+      /** Projects heard of in the last 30 days, newest first (tidy-office-panels). Left out by an older office. */
+      readonly projects?: readonly HeardProject[];
     }
+  /** The list of projects changed: a new project, a newer last note, or one aged out. */
+  | { readonly type: "projects"; readonly projects: readonly HeardProject[] }
   /** You (in this or another window) changed a "Needs you alerts" switch. */
   | { readonly type: "alerts"; readonly alerts: NeedsYouAlerts }
   | { readonly type: "model_rules"; readonly modelRules: ModelRules }
@@ -121,6 +126,13 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 /** Only a release tag or "dev" is shown, so the title can never carry anything else. */
 const isVersion = (value: unknown): value is string =>
   typeof value === "string" && /^(v\d{1,4}\.\d{1,4}\.\d{1,4}|dev)$/.test(value);
+const isHeardProject = (value: unknown): value is HeardProject =>
+  isObject(value) &&
+  typeof value.name === "string" &&
+  value.name.length > 0 &&
+  value.name.length <= 100 &&
+  typeof value.lastNoteAt === "number" &&
+  Number.isFinite(value.lastNoteAt);
 const isAgent = (value: unknown): value is AgentView =>
   isObject(value) && typeof value.agentId === "string" && typeof value.state === "string";
 
@@ -158,7 +170,11 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(alerts !== undefined ? { alerts } : {}),
       ...(isWorkView(message.work) ? { work: message.work } : {}),
       ...(isPlanView(message.plan) ? { plan: message.plan } : {}),
+      ...(Array.isArray(message.projects) ? { projects: message.projects.filter(isHeardProject) } : {}),
     };
+  }
+  if (message.type === "projects" && Array.isArray(message.projects)) {
+    return { type: "projects", projects: message.projects.filter(isHeardProject) };
   }
   if (message.type === "alerts") {
     const changed = parseAlerts(message.alerts);

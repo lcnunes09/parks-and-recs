@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { needsYou, PROJECT_COLOURS, projectColour, projectsView } from "./projects.ts";
-import type { AgentView } from "@parks-and-recs/core";
+import { lastWorkWords, needsYou, PROJECT_COLOURS, projectColour, projectsView } from "./projects.ts";
+import type { AgentView, HeardProject } from "@parks-and-recs/core";
 
 describe("projectsView", () => {
   it("lists who is working in each project, and how many asks wait there", () => {
@@ -76,5 +76,63 @@ describe("projectColour", () => {
     expect(
       new Set(["website", "inbox", "parks-and-recs", "budget-app"].map(projectColour)).size,
     ).toBeGreaterThan(1);
+  });
+});
+
+describe("projectsView with the projects the office has heard of (tidy-office-panels)", () => {
+  const NOW = Date.UTC(2026, 11, 7, 12, 0);
+  const HOUR = 3_600_000;
+  const heard = (name: string, agoMs: number): HeardProject => ({ name, lastNoteAt: NOW - agoMs });
+
+  it("A project nobody is in right now still shows, with when work last happened", () => {
+    expect(projectsView([], [heard("parks-and-recs", 2 * HOUR)])).toEqual([
+      { name: "parks-and-recs", waiting: 0, agents: [], lastNoteAt: NOW - 2 * HOUR },
+    ]);
+  });
+
+  it("merges heard projects with who is in each one now, busiest first, then newest work", () => {
+    const team: AgentView[] = [
+      { agentId: "builder", state: "calling_tool", tool: "Edit", project: "website" },
+    ];
+
+    const names = projectsView(team, [
+      heard("old", 20 * HOUR),
+      heard("parks-and-recs", HOUR),
+      heard("website", HOUR),
+    ]).map((p) => p.name);
+
+    expect(names).toEqual(["website", "parks-and-recs", "old"]);
+  });
+
+  it("An old project: an idle agent's old project is not listed once the office has forgotten it", () => {
+    const team: AgentView[] = [{ agentId: "builder", state: "idle", project: "budget-app" }];
+
+    expect(projectsView(team, [heard("parks-and-recs", HOUR)]).map((p) => p.name)).toEqual([
+      "parks-and-recs",
+    ]);
+  });
+
+  it("still lists a project someone is working in, even if the office's list lags a moment", () => {
+    const team: AgentView[] = [{ agentId: "builder", state: "thinking", project: "brand-new" }];
+
+    expect(projectsView(team, []).map((p) => p.name)).toEqual(["brand-new"]);
+  });
+
+  it("an older office that sends no list keeps showing every project from the agents' rows", () => {
+    const team: AgentView[] = [{ agentId: "builder", state: "idle", project: "website" }];
+
+    expect(projectsView(team, undefined).map((p) => p.name)).toEqual(["website"]);
+  });
+});
+
+describe("lastWorkWords", () => {
+  const NOW = Date.UTC(2026, 11, 7, 12, 0);
+  it.each([
+    [30_000, "Last work just now"],
+    [5 * 60_000, "Last work 5 min ago"],
+    [2 * 3_600_000, "Last work 2 h ago"],
+    [3 * 86_400_000, "Last work 3 d ago"],
+  ])("%i ms ago reads %s", (ago, words) => {
+    expect(lastWorkWords(NOW - ago, NOW)).toBe(words);
   });
 });
