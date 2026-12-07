@@ -177,4 +177,19 @@ export class WorkTally {
     });
     return { agents, threads: this.threads(today, monday), days };
   }
+
+  /** Each agent's work tokens for the week that starts on `monday` (Monday to Sunday), for the Agent of the Week. */
+  weekTotals(monday: string): Map<string, number> {
+    const end = shift(monday, 7);
+    const totals = new Map<string, number>();
+    for (const [day, byAgent] of this.byDay) {
+      if (day < monday || day >= end) continue;
+      for (const [agent, models] of byAgent) {
+        let sum = totals.get(agent) ?? 0;
+        for (const used of models.values()) sum += totalOf(used);
+        totals.set(agent, sum);
+      }
+    }
+    return totals;
+  }
 }

@@ -7,7 +7,7 @@ working, working turns, and work tokens. The star SHALL be the teammate with the
 shares. A tie SHALL go to the teammate whose last reply came earliest.
 
 #### Scenario: Real work beats many short replies
-- **WHEN** last week Leo finished 20 turns that used tools and took nine hours, and Priya finished 60 quick replies with no tools that took two hours in total
+- **WHEN** last week Leo finished 20 turns that used tools and took nine hours, and Priya finished 60 quick replies, only 12 of them using tools, that took under three hours in total
 - **THEN** on Monday Leo has the ★
 
 #### Scenario: Tokens not known

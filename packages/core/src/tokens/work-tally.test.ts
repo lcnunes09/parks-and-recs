@@ -164,6 +164,44 @@ describe("mondayOf", () => {
   });
 });
 
+describe("WorkTally.weekTotals (spec: The star is earned by real working)", () => {
+  it("adds each agent's work tokens for the Monday-to-Sunday week that starts on that Monday", () => {
+    const tally = new WorkTally();
+    tally.add(note(local("2026-11-23", "09:00:00"), { [SONNET]: n(10_000) }));
+    tally.add(
+      note(
+        local("2026-11-29", "23:00:00"),
+        { [SONNET]: n(30_000) },
+        { agentId: "reviewer", sessionId: "s2" },
+      ),
+    );
+    tally.add(
+      note(local("2026-11-30", "09:00:00"), { [SONNET]: n(99_000) }, { agentId: "builder", sessionId: "s3" }),
+    );
+    const totals = tally.weekTotals("2026-11-23");
+    expect(totals.get("builder")).toBe(10_000);
+    expect(totals.get("reviewer")).toBe(30_000);
+  });
+
+  it("is empty when no note that week had token counts, and the same after a replay", () => {
+    expect(new WorkTally().weekTotals("2026-11-23").size).toBe(0);
+    const notes = [
+      note(local("2026-11-24", "09:00:00"), { [SONNET]: n(5_000) }),
+      note(local("2026-11-24", "10:00:00"), { [SONNET]: n(8_000) }),
+    ];
+    const first = new WorkTally();
+    const again = new WorkTally();
+    notes.forEach((e) => {
+      first.add(e);
+    });
+    notes.forEach((e) => {
+      again.add(e);
+    });
+    expect(again.weekTotals("2026-11-23")).toEqual(first.weekTotals("2026-11-23"));
+    expect(first.weekTotals("2026-11-23").get("builder")).toBe(8_000);
+  });
+});
+
 describe("WorkTally threads (spec thread-usage: Threads using the most)", () => {
   const today = "2026-12-09";
 
