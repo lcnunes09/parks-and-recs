@@ -21,9 +21,9 @@
 
 ## 4. Ask before a bigger model (hooks)
 
-- [ ] 4.1 Write failing gate tests: allowed model is silent; standing approval is silent; approve once, always, deny; office closed, setting off, timeout, bad reply and crash all answer "ask"; the prompt is never sent
-- [ ] 4.2 Implement `model-gate.ts` with a model question kind on the question desk
-- [ ] 4.3 Register the gate for the helper tool in the hook settings generator and the cloud hooks, with tests
+- [x] 4.1 Write failing gate tests: allowed model is silent; standing approval is silent; approve once, always, deny; office closed, setting off, timeout, bad reply and crash all answer "ask"; the prompt is never sent
+- [x] 4.2 Implement `model-gate.ts` with a model question kind on the question desk
+- [x] 4.3 Register the gate for the helper tool in the hook settings generator and the cloud hooks, with tests
 
 ## 5. See it in the office (page, UX designer first)
 

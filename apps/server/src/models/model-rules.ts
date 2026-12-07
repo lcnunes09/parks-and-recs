@@ -1,4 +1,5 @@
 import {
+  MODEL_NAME,
   modelAlerts,
   verdict,
   type AlertTeamMember,
@@ -86,6 +87,16 @@ export class ModelRules {
     this.#deps.store.add({ agentId, model, approvedOn: this.#deps.today() });
     this.#publishIfChanged();
     return true;
+  }
+
+  /**
+   * The owner pressed "Always for <name>" on a model question in Needs you. Only the live window calls this, and
+   * only for a question the hook really asked.
+   */
+  approveAsked(agentId: string, model: string): void {
+    if (!MODEL_NAME.test(model)) return;
+    this.#deps.store.add({ agentId, model, approvedOn: this.#deps.today() });
+    this.#publishIfChanged();
   }
 
   /** The owner pressed Remove: the next use asks again. */
