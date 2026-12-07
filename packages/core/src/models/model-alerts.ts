@@ -1,9 +1,12 @@
 import type { ModelChoice, Shift } from "../state/index.ts";
+import { outsideToolOf } from "../team/outside-tools.ts";
 import { verdict, type ModelApproval } from "./model-policy.ts";
 
 /** What the alert needs to know about one roster agent. */
 export interface AlertTeamMember {
   readonly agentId: string;
+  /** The roster kind; an outside tool's agent (such as the Codex teammate) is not judged by the house rule. */
+  readonly kind?: string;
   readonly model?: ModelChoice;
   readonly shifts?: readonly Shift[];
 }
@@ -28,7 +31,10 @@ export interface ModelAlertInput {
  * office already knows, never stored: when the next session reports Sonnet 5.5, its alert is simply gone.
  */
 export function modelAlerts({ team, agents, approvals }: ModelAlertInput): ModelAlert[] {
-  const breaks = (agentId: string, model: string): boolean => !verdict(agentId, model, approvals).ok;
+  // The house rule is for the Claude team: an outside tool's agent runs on that tool's own models.
+  const outside = new Set(team.filter((m) => outsideToolOf(m.kind) !== undefined).map((m) => m.agentId));
+  const breaks = (agentId: string, model: string): boolean =>
+    !outside.has(agentId) && !verdict(agentId, model, approvals).ok;
   const alerts: ModelAlert[] = [];
   for (const member of team) {
     if (member.model !== undefined && breaks(member.agentId, member.model.id)) {

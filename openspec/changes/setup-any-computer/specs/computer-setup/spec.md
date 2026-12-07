@@ -47,7 +47,14 @@ history or in any log. After setup, the settings file SHALL be readable only by 
 
 #### Scenario: Key already there
 - **WHEN** office.env already has a read key
-- **THEN** you are not asked for it, and its value is not changed
+- **THEN** you are not asked for it, its value is not changed, and it says "Read key: saved, nothing to do"
+
+#### Scenario: Each key is explained before it is asked for
+- **WHEN** the setup command asks for the relay address, the read key, the computer key or the fun-budget key
+- **THEN** it first says in plain words what that setting is and what it's for, where to find it, and what
+  happens if you skip it
+- **AND** for the fun-budget key it says that it is an API key from the "Parks & Recs fun" workspace, not your
+  Claude Max sign-in, and that only one computer needs it
 
 #### Scenario: Settings file was readable by others
 - **WHEN** office.env can be read by other users on the computer

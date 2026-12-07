@@ -1,8 +1,8 @@
-import { chmodSync, existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { createInterface } from "node:readline/promises";
 import { answersOn } from "./answer-hook.ts";
+import { ask, readIfThere as read, writeAtomically, writeBackup } from "./cli-io.ts";
 import { answerCommand, gateCommand, planConnect, planDisconnect, reporterCommand } from "./settings.ts";
 
 /* eslint-disable security/detect-non-literal-fs-filename --
@@ -16,27 +16,6 @@ const command = (hook: string): string => reporterCommand(process.execPath, offi
 const answer = answerCommand(process.execPath, officeCurrent);
 // The model gate is always on: without an office answer it falls back to Claude Code's own prompt.
 const gate = gateCommand(process.execPath, officeCurrent);
-
-const read = (path: string): string | undefined =>
-  existsSync(path) ? readFileSync(path, "utf8") : undefined;
-
-/** Write to a temporary file, then rename: Claude Code never sees a half-written settings file. */
-function writeAtomically(path: string, text: string): void {
-  const mode = existsSync(path) ? statSync(path).mode & 0o777 : 0o600;
-  const temporary = `${path}.parks-and-recs-tmp`;
-  writeFileSync(temporary, text, { mode });
-  chmodSync(temporary, mode);
-  renameSync(temporary, path);
-}
-
-async function ask(question: string): Promise<boolean> {
-  const prompt = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    return /^y(es)?$/i.test((await prompt.question(question)).trim());
-  } finally {
-    prompt.close();
-  }
-}
 
 /** The connect plan for the current settings: nothing to add means Claude Code is already connected. */
 function currentPlan(): ReturnType<typeof planConnect> & { readonly answering: boolean } {
@@ -76,7 +55,7 @@ async function connect(): Promise<number> {
     console.log("Nothing was changed.");
     return 0;
   }
-  writeFileSync(backupPath, original ?? "", { mode: 0o600 });
+  writeBackup(backupPath, original);
   writeAtomically(settingsPath, plan.newText);
   console.log("Connected. New Claude Code sessions will show up in the office.");
   return 0;

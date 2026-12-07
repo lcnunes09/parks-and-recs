@@ -1,4 +1,5 @@
-import type { EventType } from "@parks-and-recs/core";
+import type { EventSource, EventType } from "@parks-and-recs/core";
+import { DEFAULT_AGENT } from "./default-agent.ts";
 
 /**
  * Which activity note each Claude Code hook becomes. One table (Open/Closed): if Claude Code renames
@@ -28,3 +29,31 @@ export function isHookName(name: string): name is HookName {
 
 /** Hooks about a helper starting or stopping: the hand-off shows on the character who handed off. */
 export const HANDOFF_HOOKS: ReadonlySet<HookName> = new Set(["SubagentStart", "SubagentStop"]);
+
+/**
+ * One agent tool's hooks, as the reporter needs them (Open/Closed: a new tool is one more table, not new branches in
+ * the reporter). Claude Code's table is below; Codex's is in `codex-mapping.ts`.
+ */
+export interface HookTable {
+  /** The roster character for the tool's sessions, and for its helpers that are not on the roster. */
+  readonly agent: string;
+  /** The sender the office knows this tool by. */
+  readonly source: EventSource;
+  /** Which note each of the tool's hooks becomes; any other hook sends nothing. */
+  readonly events: Readonly<Record<string, EventType>>;
+  /** Hooks about a helper starting or stopping. */
+  readonly handoffs: ReadonlySet<string>;
+  /** Whether a helper's type may name a roster character. Only Claude Code's helpers are on the roster. */
+  readonly rosterHelpers: boolean;
+  /** Whether the opt-in topic (first words of the prompt) may be sent at all. */
+  readonly topics: boolean;
+}
+
+export const CLAUDE_CODE: HookTable = {
+  agent: DEFAULT_AGENT,
+  source: "claude_code_hook",
+  events: HOOK_TO_EVENT,
+  handoffs: HANDOFF_HOOKS,
+  rosterHelpers: true,
+  topics: true,
+};
