@@ -28,9 +28,19 @@ Use it whenever a guide asks you to add a relay address or a key: you never need
 editor.
 
 It gets the project into `~/dev/parks-and-recs` (or brings your copy up to date), installs Node 22 if needed (it
-asks first when that needs your password), installs the project's libraries with npm 12, installs the office,
+asks first when that needs your password), installs the project's libraries with npm 12, installs the secret
+scanner (see below), installs the office,
 adds the background service, adds `parks-update` and `parks-open` to your shell (`~/.zshrc` or `~/.bashrc`),
 and connects Claude Code.
+
+**The secret scanner (gitleaks).** Before each commit, a quick check looks for keys and passwords in what you are
+about to commit and stops the commit if it finds one. It needs gitleaks, so the setup installs it, without
+`sudo`: on Linux and WSL it downloads the same gitleaks version 8 that GitHub's checks use into `~/.local/bin`, and
+installs it only if the download matches the checksum the gitleaks project publishes. On a Mac it uses Homebrew
+(or the same download without Homebrew). A gitleaks you already have is left alone. The commit check finds it in
+`~/.local/bin` even if that folder isn't on your `PATH`; if you want to run `gitleaks` yourself, the report
+gives you the one line to add. If the install fails, the setup carries on and lists it under "Needs you":
+GitHub still scans every push.
 
 **Safe to run again.** Every step checks first and does only what is missing. On a finished computer it changes
 nothing and asks nothing.
@@ -439,6 +449,8 @@ npm run office:rollback
 ## What you need
 
 - Node 22 (22.22.2 or newer) with npm 12, and the GitHub CLI (`gh auth login` once).
+- gitleaks 8 for the secret check before each commit (the setup installs it; without it the commit check skips
+  that part and GitHub still runs it).
 - Settings you can change with environment variables: `OFFICE_HOME` (default `~/.parks-and-recs`) and
   `OFFICE_PORT` (default `4317`).
 
