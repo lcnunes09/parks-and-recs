@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { daySeed, nextFrame, startFrame, tickOf, type DaySettings, type LifeInput } from "./day-run.ts";
+import type { Started } from "./talk.ts";
 
 // 10:00:00 local time on a fixed day, so tests never land in the lunch rush by accident.
 const TEN_AM = new Date(2026, 11, 7, 10, 0, 0).getTime();
@@ -140,6 +141,46 @@ describe("one second of the office day", () => {
 
     expect(toSpot.frame.ceo.plan.kind).toBe("walk");
     expect(toCafe.frame.ceo.plan).toMatchObject({ kind: "walk", place: "cafe" });
+  });
+
+  it("model-written lines for a meeting arrive as an input, and are then said in turn", () => {
+    const talking = { ...settings, canTalk: true };
+    let frame = startFrame(START, "office", talking);
+    // Live until two people sit together and a meeting starts, waiting for its lines.
+    let meeting: Started | undefined;
+    for (let i = 0; i < 7_200 && meeting === undefined; i += 1) {
+      const lived = nextFrame(frame, [], talking);
+      frame = lived.frame;
+      meeting = lived.started[0];
+    }
+    if (meeting === undefined) throw new Error("no meeting in two hours");
+    const [first = "", second = ""] = meeting.speakers;
+    const lines = [
+      { speaker: first, text: "Coffee?" },
+      { speaker: second, text: "Always." },
+    ];
+    const at = frame.tick * 1000 + 10;
+
+    const said: string[] = [];
+    let next = nextFrame(frame, [{ at, id: "l", kind: "lines", spot: meeting.spot, lines }], talking);
+    for (let i = 0; i < 20; i += 1) {
+      said.push(...next.said.map((line) => line.text));
+      next = nextFrame(next.frame, [], talking);
+    }
+    expect(said).toEqual(["Coffee?", "Always."]);
+  });
+
+  it("an invite the model wrote shows over the inviter", () => {
+    const frame = startFrame(START, "office", settings);
+    const input: LifeInput = {
+      at: TEN_AM + 10,
+      id: "i",
+      kind: "invite",
+      speaker: "builder",
+      text: "Join me?",
+    };
+
+    expect(nextFrame(frame, [input], settings).frame.chats.solos.get("builder")?.text).toBe("Join me?");
   });
 
   it("says what really happened in the second, for the chat", () => {

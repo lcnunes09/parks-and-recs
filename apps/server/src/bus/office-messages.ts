@@ -1,4 +1,4 @@
-import type { AgentDisplayState, AgentEvent, ChatLine, LifeView, Move } from "@parks-and-recs/core";
+import type { AgentDisplayState, AgentEvent, ChatLine, LifeView, Move, SaidAt } from "@parks-and-recs/core";
 import type { SaidByOffice } from "../budget/fun-clock.ts";
 
 /** Everything that travels on the office bus. */
@@ -18,6 +18,10 @@ export type OfficeMessage =
       /** When that second ended, and what really happened in it (who went where). Only the office reads these. */
       readonly at: number;
       readonly moves: readonly Move[];
+      /** The model-written lines said in that second, at their meeting. */
+      readonly said: readonly SaidAt[];
     }
+  /** The model wrote an invite: one line from the inviter to the invited, for the chat. */
+  | { readonly kind: "invite_said"; readonly line: ChatLine }
   /** A new line in today's chat, for every window. */
   | { readonly kind: "chat_said"; readonly line: ChatLine };

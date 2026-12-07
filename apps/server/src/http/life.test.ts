@@ -45,7 +45,7 @@ describe("office life in the windows", () => {
     });
 
     const next = { ...VIEW, tick: 101 };
-    bus.publish({ kind: "life_lived", life: next, at: 101_000, moves: [] });
+    bus.publish({ kind: "life_lived", life: next, at: 101_000, moves: [], said: [] });
 
     await eventually(() => {
       expect(one.received[1]).toEqual({ type: "life", life: next });

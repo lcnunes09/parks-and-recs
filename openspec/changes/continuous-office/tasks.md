@@ -8,11 +8,11 @@
 - [x] 2.2 Test first: checkpoints and replay for a late input; replay from midnight on start ("After an update", "Away for an hour")
 - [x] 2.3 Test first: snapshot and per-tick `life` messages; validated `walk` message ("You walk")
 - [x] 2.4 Test first: the office keeps today's chat, makes work and life lines, sends the newest 100 on connect ("A reload keeps the chat")
-- [ ] 2.5 Test first: the office asks the fun desk for meeting and invite lines itself
+- [x] 2.5 Test first: the office asks the fun desk for meeting and invite lines itself; the office ignores a page asking ("The page cannot ask")
 
 ## 3. The page shows the office's life
 
-- [ ] 3.1 Test first: the page draws frames from the office and smooths walking; reduced motion shows the newest frame; `banter` message removed, now that the page no longer asks ("The page cannot ask")
+- [ ] 3.1 Test first: the page draws frames from the office and smooths walking; reduced motion shows the newest frame; the page stops sending `banter` and shows the office's chat
 - [ ] 3.2 e2e: "A refresh" and "Two tabs"; design shots unchanged
 
 ## 4. The same day on every computer

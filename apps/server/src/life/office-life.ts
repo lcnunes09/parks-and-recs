@@ -1,6 +1,11 @@
 import {
   lifeView,
+  moodOf,
+  spotWords,
   statusInputs,
+  type Lived,
+  type SaidLine,
+  type SpotId,
   type CeoPlace,
   type LifeFrame,
   type LifeView,
@@ -8,6 +13,7 @@ import {
   type Roster,
   type SeatedMember,
 } from "@parks-and-recs/core";
+import type { BanterRequest } from "../budget/fun-desk.ts";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { EventLog } from "../event-log/event-log.ts";
@@ -26,6 +32,8 @@ export interface OfficeLifeDeps {
   readonly later: (run: () => void, ms: number) => () => void;
   /** The text this office's days are seeded from: this install's id. */
   readonly officeSeed: string;
+  /** The fun desk, when the fun budget is on. Without it nobody meets to talk and nothing is ever asked. */
+  readonly fun?: { banter(request: BanterRequest): Promise<readonly SaidLine[] | undefined> };
 }
 
 export interface OfficeLife {
@@ -45,14 +53,21 @@ export interface OfficeLife {
 export function startOfficeLife(deps: OfficeLifeDeps): OfficeLife {
   const now = deps.now();
   const midnight = new Date(now).setHours(0, 0, 0, 0);
-  const host = new LifeHost({
+  // Unique ids for inputs made here, so two at the same millisecond are still told apart (and ordered) the same way.
+  let made = 0;
+  const id = (kind: string, at: number) => {
+    made += 1;
+    return `${kind}:${String(at)}:${String(made)}`;
+  };
+
+  const host: LifeHost = new LifeHost({
     now: deps.now,
     later: deps.later,
     officeSeed: deps.officeSeed,
     settings: {
       seats: new Map(deps.team.map((member) => [member.agentId, member.seat])),
-      // Meetings need the fun budget, which the office asks itself in task 2.5. Until then, nobody meets to talk.
-      canTalk: false,
+      // Meetings need the fun budget: without it nobody meets to talk.
+      canTalk: deps.fun !== undefined,
     },
     history: statusInputs(deps.log.replay(), deps.roster, midnight, now),
     onSecond: (lived) => {
@@ -61,16 +76,52 @@ export function startOfficeLife(deps: OfficeLifeDeps): OfficeLife {
         life: lifeView(lived.frame),
         at: lived.frame.tick * 1000,
         moves: lived.moves,
+        said: lived.said,
       });
+      askForLines(lived);
     },
   });
 
-  // Unique ids for inputs made here, so two at the same millisecond are still told apart (and ordered) the same way.
-  let made = 0;
-  const id = (kind: string, at: number) => {
-    made += 1;
-    return `${kind}:${String(at)}:${String(made)}`;
+  /**
+   * The office, and only the office, asks the fun desk: for a meeting that just started, and for an invite. The
+   * answer comes back as a timestamped input, so it is part of the day like everything else.
+   */
+  const askForLines = (lived: Lived) => {
+    const fun = deps.fun;
+    if (fun === undefined) return;
+    const moodsOf = (speakers: readonly string[]) =>
+      speakers.map((speaker) =>
+        moodOf(lived.frame.states.get(speaker) ?? "idle", lived.frame.world.agents.get(speaker)),
+      );
+    for (const { spot, speakers } of lived.started) {
+      void fun.banter({ speakers, moods: moodsOf(speakers), place: placeLabel(spot) }).then((lines) => {
+        if (lines === undefined) return;
+        const at = deps.now();
+        host.add({ at, id: id("lines", at), kind: "lines", spot, lines });
+      });
+    }
+    for (const move of lived.moves) {
+      if (move.kind !== "invite") continue;
+      const speakers = [move.agent, move.with];
+      const asked = {
+        speakers,
+        moods: moodsOf(speakers),
+        place: placeLabel(move.spot),
+        invite: true as const,
+      };
+      void fun.banter(asked).then((lines) => {
+        const line = lines?.find((said) => said.speaker === move.agent);
+        if (line === undefined) return;
+        const at = deps.now();
+        host.add({ at, id: id("invite", at), kind: "invite", speaker: move.agent, text: line.text });
+        deps.bus.publish({
+          kind: "invite_said",
+          line: { at, from: move.agent, to: move.with, text: line.text, kind: "social", fun: true },
+        });
+      });
+    }
   };
+
   const unsubscribe = deps.bus.subscribe((message) => {
     if (message.kind !== "agent_changed") return;
     const at = deps.now();
@@ -91,4 +142,9 @@ export function startOfficeLife(deps: OfficeLifeDeps): OfficeLife {
       host.stop();
     },
   };
+}
+
+/** "café" for "the café": the plain place name the model's prompt uses. */
+function placeLabel(spot: SpotId): string {
+  return spotWords(spot).replace(/^the /, "");
 }
