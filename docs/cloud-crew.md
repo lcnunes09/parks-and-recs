@@ -195,6 +195,10 @@ that sends nothing for 30 minutes stops counting. One that was **using a tool** 
 idle after 10 minutes (on your own computer a tool gets 30, because a long test run can be silent), and thinking
 goes idle after 5 minutes everywhere. The next note from that thread brings it back at once.
 
+If a thread stops to ask you something (a decision card, or Claude's question tool), the teammate shows in
+**Needs you** with the line "Asked you a question" instead of Replied, and stays there until you answer. A message
+that only ends with a question mark does not count: the office never reads message text.
+
 The end of every cloud turn ("Replied") and of every session is sent before the thread moves on, so the cloud
 can't pause the thread before that last note leaves. It adds at most 2 seconds to the end of a turn. Your cloud
 environment's setup script already writes these hooks (`cloud-hooks.ts`), so a new thread picks them up on its
