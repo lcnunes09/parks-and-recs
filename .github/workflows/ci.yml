@@ -54,28 +54,38 @@ jobs:
       - run: npm run test:coverage
 
   browser:
-    name: Browser smoke test
+    name: Browser smoke test (${{ matrix.group }})
     runs-on: ubuntu-latest
-    # The 3D room is drawn in software on CI, so the design-check scenes are slow: the run takes about 12 minutes
-    # and more with each new scene. 25 leaves room to grow without a slow run being cut off and shown as failing.
-    timeout-minutes: 25
+    # The 3D room is drawn in software on CI, so the browser tests are slow, and some wait in real time. They run
+    # in three groups on three machines at once (see apps/web/scripts/e2e-groups.ts). The slowest group takes
+    # about 5 minutes, so 12 leaves room to grow without a slow run being cut off and shown as failing.
+    timeout-minutes: 12
+    strategy:
+      # Let the other groups finish, so one red group still shows what the rest did.
+      fail-fast: false
+      matrix:
+        group: [design, life, rest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      # Chromium only, at the version pinned by @playwright/test in package-lock.json.
-      - run: npx playwright install --with-deps chromium
+      # Chromium only, at the version pinned by @playwright/test in package-lock.json. No "--with-deps": the
+      # runner already has every library the browser needs, and that flag spent about 4 minutes downloading
+      # fonts for languages the office never shows.
+      - run: npx playwright install chromium
       - run: npm run build
       # Starts a real office with a throwaway home folder, opens the private link, posts notes,
       # and checks the summary, order, agent card, "no key", "wrong key" and "offline then back".
       # The same run also takes the design-check screenshots (e2e/design.spec.ts).
       - run: npm run e2e -w @parks-and-recs/web
-      # Attaches them to this run as "design-shots", to compare with docs/design/prototype-v5/.
+        env:
+          E2E_GROUP: ${{ matrix.group }}
+      # Attaches them to this run as "design-shots-<group>" (the design and life groups), to compare with docs/design/prototype-v5/.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: design-shots
+          name: design-shots-${{ matrix.group }}
           path: apps/web/design-shots/
           retention-days: 14
           if-no-files-found: warn

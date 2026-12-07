@@ -101,7 +101,7 @@ These are additions to prototype v6, built as designed in the change; the design
 1. Every pull request runs the browser tests, which also take the same five screenshots of a real
    office: office, agent card, Board and Projects on a laptop, and the office on a phone
    (`apps/web/e2e/design.spec.ts`).
-2. CI attaches them to the run as **design-shots** (open the run's Summary page, then Artifacts).
+2. CI attaches them to the run as **design-shots-design**, **design-shots-life** and **design-shots-rest** (the browser test runs in three groups at once; open the run's Summary page, then Artifacts).
 3. Before the pull request is marked ready, the UX designer puts them next to the files above and
    names every difference in the pull request. The template has a checkbox for this.
 4. To take them on your own computer: `npm run build`, then `npm run e2e -w @parks-and-recs/web`;
