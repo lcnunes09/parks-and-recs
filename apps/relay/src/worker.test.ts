@@ -103,3 +103,68 @@ describe("the deployed relay", () => {
     expect(health.status).toBe(200);
   });
 });
+
+describe("the line an office listens on (cloud-status-in-real-time)", () => {
+  /** A pretend Cloudflare with open lines: each one remembers what it was sent. */
+  function withLines(sockets: { send: (text: string) => void }[]) {
+    const env = { WRITE_KEY: WRITE, READ_KEY: READ } as Env;
+    const box = new RelayMailbox({ storage: { sql: nodeSql() }, getWebSockets: () => sockets }, env);
+    const post = (body: object) =>
+      box.fetch(
+        new Request("https://relay.example/notes", {
+          method: "POST",
+          headers: { authorization: `Bearer ${WRITE}` },
+          body: JSON.stringify(body),
+        }),
+      );
+    return { box, post };
+  }
+  const line = () => {
+    const sent: string[] = [];
+    return { sent, send: (text: string) => sent.push(text) };
+  };
+
+  it("tells every open line the number of the newest note, and nothing else about it", async () => {
+    const [a, b] = [line(), line()];
+    const { post } = withLines([a, b]);
+    await post(note);
+    await post({ ...note, eventId: "e2" });
+    expect(a.sent).toEqual(['{"seq":1}', '{"seq":2}']);
+    expect(b.sent).toEqual(['{"seq":1}', '{"seq":2}']);
+  });
+
+  it("still keeps the note when a line is broken", async () => {
+    const broken = {
+      send: () => {
+        throw new Error("closed");
+      },
+    };
+    const good = line();
+    const { post, box } = withLines([broken, good]);
+    expect((await post(note)).status).toBe(202);
+    expect(good.sent).toEqual(['{"seq":1}']);
+    const read = await box.fetch(
+      new Request("https://relay.example/notes?after=0", { headers: { authorization: `Bearer ${READ}` } }),
+    );
+    expect(await read.json()).toMatchObject({ notes: [{ seq: 1 }] });
+  });
+
+  it("says nothing when nobody listens, and a note a cloud session sent is not repeated on the line", async () => {
+    const lonely = withLines([]);
+    expect((await lonely.post(note)).status).toBe(202);
+    const a = line();
+    await withLines([a]).post(note);
+    expect(a.sent.join("")).not.toContain("prompt_received");
+  });
+
+  it("is not offered when Cloudflare cannot upgrade (an older relay answers 404 and the office keeps asking)", async () => {
+    const { env } = cloudflare({ WRITE_KEY: WRITE, READ_KEY: READ });
+    const response = await worker.fetch(
+      new Request("https://relay.example/listen", {
+        headers: { upgrade: "websocket", authorization: `Bearer ${READ}` },
+      }),
+      env,
+    );
+    expect(response.status).toBe(404);
+  });
+});

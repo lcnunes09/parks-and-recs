@@ -11,10 +11,10 @@
 
 ## 3. Part 2: the open line
 
-- [ ] 3.1 Relay: `GET /listen` with the read key upgrades to a hibernating WebSocket; wrong key refused; `add` sends `{seq}` wake-ups to listeners; pings auto-answered, test first
-- [ ] 3.2 Office: listener opens the line with the key in the header, asks on wake-ups (250 ms gather), safety ask every 5 minutes, test first
-- [ ] 3.3 Office: line down or 404 falls back to today's asking and reconnects with backoff up to 60 s, test first
-- [ ] 3.4 docs/cloud-crew.md: run `npm run deploy` in apps/relay once; how to tell the line is up
+- [x] 3.1 Relay: `GET /listen` with the read key upgrades to a hibernating WebSocket; wrong key refused; `add` sends `{seq}` wake-ups to listeners; pings auto-answered, test first
+- [x] 3.2 Office: listener opens the line with the key in the header, asks on wake-ups (250 ms gather), safety ask every 5 minutes, test first
+- [x] 3.3 Office: line down or 404 falls back to today's asking and reconnects with backoff up to 60 s, test first
+- [x] 3.4 docs/cloud-crew.md: run `npm run deploy` in apps/relay once; how to tell the line is up
 
 ## 4. Check
 
