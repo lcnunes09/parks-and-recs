@@ -42,6 +42,9 @@ working, not one agent", and the fix has to be global, not one repository at a t
 - Cloud environments other than Default. Each other environment needs the same one line, added by the owner.
 - Showing Needs you for threads that ask a question (its own change: `show-questions-in-needs-you`).
 - The inbox shifts (Otto) keep their own character and never take a thread.
+- Features (a name for the piece of work) and stages (spec, build, review, ship, with your approvals moving work
+  on). The proposal `work-pipeline-and-features` covers them. The kind table here only decides which teammate a
+  new thread sits with, and that proposal builds on it without changing it.
 
 ## What is not possible
 
