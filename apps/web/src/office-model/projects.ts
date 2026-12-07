@@ -1,5 +1,5 @@
 import { doingNow } from "./doing-now.ts";
-import { STATUS, type AgentView } from "@parks-and-recs/core";
+import { STATUS, type AgentView, type HeardProject } from "@parks-and-recs/core";
 
 export interface ProjectView {
   readonly name: string;
@@ -7,6 +7,8 @@ export interface ProjectView {
   readonly waiting: number;
   /** Agents working or waiting in this project right now, with what they are doing. */
   readonly agents: readonly { readonly agentId: string; readonly doing: string }[];
+  /** When the office last heard from this project (its newest note), when the office says. */
+  readonly lastNoteAt?: number;
 }
 
 const isActive = (agent: AgentView) => {
@@ -15,24 +17,53 @@ const isActive = (agent: AgentView) => {
 };
 
 /**
- * Every project the office has heard of (from each agent's latest session), with who is in it right now.
- * Projects with asks waiting come first, then the busiest, then by name, so the order is stable.
+ * Every project the office has heard of, with who is in it right now. `heard` is the office's own list (every
+ * project with a note in the last 30 days, with its newest note); a project someone is working in always shows,
+ * even if that list lags a moment. Left out (an older office), every project from the agents' rows shows, as before.
+ * Projects with asks waiting come first, then the busiest, then the newest work, then by name, so the order is stable.
  */
-export function projectsView(team: readonly AgentView[]): ProjectView[] {
+export function projectsView(team: readonly AgentView[], heard?: readonly HeardProject[]): ProjectView[] {
   const byName = new Map<string, AgentView[]>();
   for (const agent of team) {
     if (agent.project === undefined) continue;
     byName.set(agent.project, [...(byName.get(agent.project) ?? []), agent]);
   }
+  const lastNoteOf = new Map((heard ?? []).map((project) => [project.name, project.lastNoteAt]));
+  const names = new Set<string>(lastNoteOf.keys());
+  for (const [name, agents] of byName) {
+    if (heard === undefined || agents.some(isActive)) names.add(name);
+  }
 
-  const projects = [...byName].map(([name, agents]) => ({
-    name,
-    waiting: agents.filter((a) => STATUS[a.state].group === "needs-you").length,
-    agents: agents.filter(isActive).map((a) => ({ agentId: a.agentId, doing: doingNow(a) })),
-  }));
+  const projects = [...names].map((name): ProjectView => {
+    const agents = byName.get(name) ?? [];
+    const lastNoteAt = lastNoteOf.get(name);
+    return {
+      name,
+      waiting: agents.filter((a) => STATUS[a.state].group === "needs-you").length,
+      agents: agents.filter(isActive).map((a) => ({ agentId: a.agentId, doing: doingNow(a) })),
+      ...(lastNoteAt !== undefined ? { lastNoteAt } : {}),
+    };
+  });
   return projects.sort(
-    (a, b) => b.waiting - a.waiting || b.agents.length - a.agents.length || a.name.localeCompare(b.name),
+    (a, b) =>
+      b.waiting - a.waiting ||
+      b.agents.length - a.agents.length ||
+      (b.lastNoteAt ?? 0) - (a.lastNoteAt ?? 0) ||
+      a.name.localeCompare(b.name),
   );
+}
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** "Last work 2 h ago": when work in a project last happened, for a project nobody is in right now. */
+export function lastWorkWords(at: number, now: number): string {
+  const elapsed = Math.max(0, now - at);
+  if (elapsed < MINUTE) return "Last work just now";
+  if (elapsed < HOUR) return `Last work ${String(Math.floor(elapsed / MINUTE))} min ago`;
+  if (elapsed < DAY) return `Last work ${String(Math.floor(elapsed / HOUR))} h ago`;
+  return `Last work ${String(Math.floor(elapsed / DAY))} d ago`;
 }
 
 export interface Ask {

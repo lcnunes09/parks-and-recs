@@ -167,6 +167,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       version: deps.version,
       ...(deps.device !== undefined ? { device: deps.device } : {}),
       agents: deps.projection.snapshot(),
+      projects: deps.projection.projects(),
       team: deps.team,
       ...(deps.questions !== undefined ? { questions: deps.questions.questions() } : {}),
       budget: deps.budget?.() ?? OFF,
@@ -180,6 +181,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
     });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
+      if (message.kind === "projects_changed") send({ type: "projects", projects: message.projects });
       if (message.kind === "budget_changed") send({ type: "budget", budget: deps.budget?.() ?? OFF });
       if (message.kind === "cloud_crew_changed") send({ type: "cloud_crew", cloudCrew: cloudCrewFlag(deps) });
       if (message.kind === "life_lived") send({ type: "life", life: message.life });

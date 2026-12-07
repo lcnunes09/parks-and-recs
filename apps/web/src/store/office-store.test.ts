@@ -52,6 +52,19 @@ describe("office store", () => {
     expect(store.getState().questions).toEqual([]);
   });
 
+  it("keeps the projects the office has heard of, none until it says, and follows its news", () => {
+    const store = createOfficeStore();
+    expect(store.getState().projects).toBeUndefined();
+
+    const heard = [{ name: "parks-and-recs", lastNoteAt: 1_700_000_000_000 }];
+    store.getState().apply({ type: "snapshot", team, agents: [], projects: heard });
+    expect(store.getState().projects).toEqual(heard);
+    store.getState().apply({ type: "projects", projects: [] });
+    expect(store.getState().projects).toEqual([]);
+    store.getState().apply({ type: "snapshot", team, agents: [] });
+    expect(store.getState().projects).toBeUndefined();
+  });
+
   it("knows whether the Cloud crew is set up, off until the office says", () => {
     const store = createOfficeStore();
     expect(store.getState().cloudCrew).toEqual({ on: false });

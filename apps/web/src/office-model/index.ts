@@ -133,6 +133,7 @@ export {
   needsYou,
   PROJECT_COLOURS,
   projectColour,
+  lastWorkWords,
   projectsView,
   type Ask,
   type ProjectView,

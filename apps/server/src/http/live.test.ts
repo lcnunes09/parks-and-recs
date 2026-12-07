@@ -106,6 +106,7 @@ describe("GET /live", () => {
             { agentId: "builder", state: "idle" },
             { agentId: "reviewer", state: "idle" },
           ],
+          projects: [],
           team: [
             {
               agentId: "builder",
@@ -130,6 +131,30 @@ describe("GET /live", () => {
           cloudCrew: { on: false },
         },
       ]);
+    });
+  });
+
+  it("sends the projects heard of in the snapshot and again when a new one appears (tidy-office-panels)", async () => {
+    const { app, port } = await setup();
+    await post(app, port, makeEvent("tool_started", { project: "parks-and-recs" }));
+    const { socket, received } = await openWindow(port);
+
+    socket.send(TOKEN);
+
+    await eventually(() => {
+      expect(received[0]).toMatchObject({ type: "snapshot", projects: [{ name: "parks-and-recs" }] });
+    });
+    await post(
+      app,
+      port,
+      makeEvent("tool_started", { agentId: "reviewer", sessionId: "s2", project: "website" }),
+    );
+    await eventually(() => {
+      const sent = received.filter((m) => (m as { type: string }).type === "projects");
+      const names = (sent.at(-1) as { projects: { name: string }[] } | undefined)?.projects.map(
+        (p) => p.name,
+      );
+      expect(names?.toSorted()).toEqual(["parks-and-recs", "website"]);
     });
   });
 
@@ -273,7 +298,8 @@ describe("GET /live", () => {
     await post(app, port, makeEvent("tool_started", { tool: "Bash" }));
 
     await eventually(() => {
-      expect(received[1]).toMatchObject({
+      // A new project is announced too (tidy-office-panels), so look the agent's message up by what it is.
+      expect(received.find((m) => (m as { type: string }).type === "agent")).toMatchObject({
         type: "agent",
         agent: { agentId: "builder", state: "calling_tool", project: "parks-and-recs", tool: "Bash" },
       });

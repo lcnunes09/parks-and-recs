@@ -115,6 +115,7 @@ export function App({
   const alerts = useStore(store, (s) => s.alerts);
   const work = useStore(store, (s) => s.work);
   const plan = useStore(store, (s) => s.plan);
+  const heardProjects = useStore(store, (s) => s.projects);
   // Without office life (as in most tests) a still, empty life store stands in, so the hooks below always run.
   const still = useMemo(() => createLifeStore(), []);
   const lifeStore = life ?? still;
@@ -222,7 +223,11 @@ export function App({
         onSelect={setView}
         tabs={[
           { id: "office", label: "Office", panel: null },
-          { id: "projects", label: "Projects", panel: <ProjectsTab rows={rows} /> },
+          {
+            id: "projects",
+            label: "Projects",
+            panel: <ProjectsTab rows={rows} now={now} {...(heardProjects ? { heard: heardProjects } : {})} />,
+          },
           {
             id: "board",
             label: "Board",

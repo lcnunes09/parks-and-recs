@@ -239,6 +239,26 @@ describe("parseMessage", () => {
     expect(parseMessage(snapshot({ on: true, refused: "yes" }))).not.toHaveProperty("cloudCrew.refused");
   });
 
+  it("reads the projects heard of, from the snapshot and from news, and drops a shape it does not know (tidy-office-panels)", () => {
+    const heard = [{ name: "parks-and-recs", lastNoteAt: 1_700_000_000_000 }];
+    const snapshot = JSON.stringify({
+      type: "snapshot",
+      agents: [],
+      team: [],
+      projects: [...heard, { name: 3 }, "x"],
+    });
+
+    expect(parseMessage(snapshot)).toMatchObject({ type: "snapshot", projects: heard });
+    expect(parseMessage(JSON.stringify({ type: "projects", projects: heard }))).toEqual({
+      type: "projects",
+      projects: heard,
+    });
+    expect(parseMessage(JSON.stringify({ type: "projects", projects: "all" }))).toBeUndefined();
+    expect(parseMessage(JSON.stringify({ type: "snapshot", agents: [], team: [] }))).not.toHaveProperty(
+      "projects",
+    );
+  });
+
   it("reads the office's news that the relay started or stopped refusing", () => {
     expect(
       parseMessage(JSON.stringify({ type: "cloud_crew", cloudCrew: { on: true, refused: true } })),
