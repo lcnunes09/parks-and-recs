@@ -7,6 +7,7 @@
 - [x] 1.5 Steps: background service (launchd / systemd), WSL systemd, linger and login task, test first
 - [x] 1.6 Steps: shell helpers block for zsh or bash, Claude Code hooks, test first
 - [x] 1.7 `npm run office:setup` CLI wiring
+- [x] 1.8 Make the computer key at its prompt ("new"): confirm, give it to the relay over stdin, show once, save, test first
 
 ## 2. Starter
 
@@ -14,6 +15,7 @@
 
 ## 3. Docs
 
+- [x] 3.2 `docs/cloud-crew.md` "Share between your computers" uses "new" on the first computer
 - [x] 3.1 `docs/cloud-crew.md` "Add another computer", `docs/install.md` and `docs/windows-wsl.md` point to it
 
 ## 4. Check

@@ -119,3 +119,24 @@ leave earlier steps in place, so running it again carries on from there.
 #### Scenario: A step fails
 - **WHEN** installing the office fails because GitHub can't be reached
 - **THEN** setup stops at that step, says so, and the steps before it stay done
+
+### Requirement: The first computer to share can make the computer key
+When this computer has a relay address and no computer key, the computer key prompt SHALL offer to make a new
+one. Making one SHALL ask you to confirm first, because a new key replaces the relay's computer key. The new key
+SHALL go to the relay as its `COMPUTER_KEY` without appearing in any command line or log, SHALL be shown on screen
+exactly once so you can save it in your password manager, and SHALL be saved to this computer's settings only
+after the relay has accepted it.
+
+#### Scenario: Make the computer key on the first computer
+- **WHEN** you type "new" at the computer key prompt and confirm
+- **THEN** the relay gets a new computer key, it is shown once with where to save it ("Parks & Recs relay computer
+  key" in your password manager) and how to use it on your other computers, and this computer's settings keep it
+
+#### Scenario: Change your mind
+- **WHEN** you type "new" at the computer key prompt and don't confirm
+- **THEN** nothing changes on the relay, and it asks for the computer key again
+
+#### Scenario: The relay doesn't take the key
+- **WHEN** the relay can't be reached or refuses the new key
+- **THEN** nothing is saved on this computer, and the report says the computer key still needs you, with where to
+  read how to make it by hand

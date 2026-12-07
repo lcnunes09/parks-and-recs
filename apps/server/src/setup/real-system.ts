@@ -24,7 +24,7 @@ function isWsl(): boolean {
 function runProgram(
   command: string,
   args: readonly string[],
-  options: { readonly interactive?: boolean; readonly cwd?: string } = {},
+  options: { readonly interactive?: boolean; readonly cwd?: string; readonly input?: string } = {},
 ): Promise<{ code: number; output: string }> {
   if (options.interactive === true) {
     return new Promise((resolve) => {
@@ -38,10 +38,12 @@ function runProgram(
     });
   }
   return new Promise((resolve) => {
-    execFile(command, [...args], { cwd: options.cwd }, (error, stdout, stderr) => {
+    const child = execFile(command, [...args], { cwd: options.cwd }, (error, stdout, stderr) => {
       const code = error === null ? 0 : typeof error.code === "number" ? error.code : 127;
       resolve({ code, output: `${stdout}${stderr}` });
     });
+    // A key goes in on standard input, never as an argument, so it can't show in `ps` or a log.
+    child.stdin?.end(options.input ?? "");
   });
 }
 

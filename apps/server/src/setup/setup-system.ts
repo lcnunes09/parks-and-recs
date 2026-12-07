@@ -30,12 +30,14 @@ export interface SetupSystem {
   chmod(path: string, mode: number): void;
   /**
    * Runs a program with an argument list (never a shell string, so nothing typed becomes a command). With
-   * `interactive`, it shares this terminal so it can ask its own questions. Resolves to the exit code and output.
+   * `interactive`, it shares this terminal so it can ask its own questions. With `input`, that text is written to
+   * the program's standard input (how a key reaches a program without showing in any command line). Resolves to
+   * the exit code and output.
    */
   run(
     command: string,
     args: readonly string[],
-    options?: { readonly interactive?: boolean; readonly cwd?: string },
+    options?: { readonly interactive?: boolean; readonly cwd?: string; readonly input?: string },
   ): Promise<{ readonly code: number; readonly output: string }>;
   show(text: string): void;
   ask(question: string): Promise<string>;

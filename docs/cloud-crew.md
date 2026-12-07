@@ -233,21 +233,27 @@ Each computer runs its own office. With this, every office sends its own compute
 relay and reads your other computers' notes back, so they all show the same work within a few seconds. Nothing
 new listens on any computer: each office only calls out to the relay.
 
-**1. Make the computer key, once.** In `apps/relay`, make a third key (as in step 2) and give it to the relay:
-
-```bash
-npx wrangler deploy                  # once, so the relay knows about computer notes
-npx wrangler secret put COMPUTER_KEY # paste the new key
-```
-
-**2. On each computer**, run the setup command and paste the computer key when it asks:
+**1. Make the computer key, once, on the first computer.** Run the setup command there:
 
 ```bash
 cd ~/dev/parks-and-recs && bash scripts/setup.sh --ask-skipped
 ```
 
-It asks for the relay address and read key too, unless that computer already has them from step 3. Every
-computer uses the same three values. It restarts the office for you.
+At the computer key prompt, type `new` and press Enter, then `y` to confirm. The setup signs you in to
+Cloudflare if needed (in your browser), gives the new key to the relay as its `COMPUTER_KEY` (through wrangler's
+input, never in a command line), saves it on this computer and restarts the office. It shows the key **once**:
+save it in your password manager as "Parks & Recs relay computer key", then type `clear`.
+
+A new key replaces the relay's old one, so type `new` only on the first computer. If the relay was put on
+Cloudflare before sharing existed, run `npx wrangler deploy` in `apps/relay` once first.
+
+By hand instead (in `apps/relay`): make a key as in step 2, then run `npx wrangler deploy` and
+`npx wrangler secret put COMPUTER_KEY` and paste it.
+
+**2. On each other computer**, run the same setup command and paste the computer key from your password
+manager when it asks (Ctrl+Shift+V in most Linux terminals). It asks for the relay address and read key too,
+unless that computer already has them. Every computer uses the same three values. It restarts the office for
+you.
 
 **3. Check it.** The office log says `Sharing with your other computers as "Home-PC"`. The name is the computer's
 own name. To choose another (letters, numbers, spaces and dashes, up to 24), change `Desk PC` below to the name

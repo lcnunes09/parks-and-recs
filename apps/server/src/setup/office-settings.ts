@@ -3,7 +3,7 @@ import { formatOfficeEnv, isDeviceName, parseOfficeToken } from "@parks-and-recs
 import { MIN_KEY_LENGTH } from "../relay/relay-collector.ts";
 import { machineName } from "../relay/sharing.ts";
 import { isSkipped, settingOf, withSetting, withSkip } from "./office-env-file.ts";
-import type { SetupContext, SetupStep, StepResult } from "./setup-system.ts";
+import type { SetupContext, SetupStep, SetupSystem, StepResult } from "./setup-system.ts";
 
 const PRIVATE = 0o600;
 const PRIVATE_FOLDER = 0o700;
@@ -26,6 +26,58 @@ interface Question {
   readonly clean?: (value: string) => string;
   /** Asked only when this is true for the file so far. */
   readonly when?: (env: string) => boolean;
+  /** Typing "new" at the prompt makes the value here instead of pasting it (see `makeComputerKey`). */
+  readonly make?: (system: SetupSystem) => Promise<Made>;
+}
+
+/** What making a value came to: the value to save, a step only you can finish, or "you changed your mind". */
+type Made = { readonly value: string } | { readonly needsYou: string } | { readonly declined: true };
+
+const MAKE_WORD = "new";
+const COMPUTER_KEY_ITEM = "Parks & Recs relay computer key";
+
+/**
+ * Makes the relay's computer key on the first computer that shares. The key goes to the relay as its
+ * COMPUTER_KEY through wrangler's standard input, so it is never in a command line; it is shown once, to be
+ * saved in your password manager, and only then saved here. A new key replaces the relay's old one, so it asks
+ * first.
+ */
+async function makeComputerKey(system: SetupSystem): Promise<Made> {
+  system.show(
+    "A new computer key replaces the relay's COMPUTER_KEY. Any computer that already shares stops sharing until",
+  );
+  system.show("you paste the new key there.");
+  const sure = (await system.ask("Make a new computer key for your relay? [y/N] ")).trim().toLowerCase();
+  if (sure !== "y" && sure !== "yes") return { declined: true };
+
+  const relayDir = join(system.repoDir, "apps", "relay");
+  const whoami = await system.run("npx", ["wrangler", "whoami"], { cwd: relayDir });
+  // wrangler whoami can end "successfully" while saying you are not signed in, so read what it says too.
+  if (whoami.code !== 0 || /not (authenticated|logged in)/i.test(whoami.output)) {
+    system.show("Sign in to Cloudflare in your browser, so the setup can give the key to your relay:");
+    await system.run("npx", ["wrangler", "login"], { interactive: true, cwd: relayDir });
+  }
+  const key = system.randomKey();
+  const { code } = await system.run("npx", ["wrangler", "secret", "put", "COMPUTER_KEY"], {
+    cwd: relayDir,
+    input: key,
+  });
+  if (code !== 0) {
+    system.show("The relay didn't take the new key, so nothing was saved and nothing changed.");
+    return {
+      needsYou: "the relay didn't take a new key; see docs/cloud-crew.md, Share between your computers",
+    };
+  }
+  system.show("");
+  system.show(`Your new computer key (shown only this once): ${key}`);
+  system.show(
+    `Save it now in your password manager as "${COMPUTER_KEY_ITEM}". Your other computers need it:`,
+  );
+  system.show(
+    "run the setup there and paste it at the computer key prompt. Then type clear to wipe this screen.",
+  );
+  await system.ask("Press Enter once it's saved: ");
+  return { value: key };
 }
 
 const looksLikeKey = (value: string): boolean => value.length >= MIN_KEY_LENGTH && /^\S+$/.test(value);
@@ -71,12 +123,14 @@ const QUESTIONS: readonly Question[] = [
       "  your other computers show this computer's work too. Every computer uses the same one.",
       "  Find it: in your password manager, or in office.env on a computer that already has it.",
       "  Skip it: this computer's work shows only here. It still sees cloud work and your other computers.",
+      "  No computer key yet? On the first computer that shares, type new to make one and give it to the relay.",
     ],
-    prompt: "Paste the computer key (nothing will show), or Enter to skip: ",
+    prompt: "Paste the computer key, type new to make one (nothing will show), or Enter to skip: ",
     hidden: true,
     valid: looksLikeKey,
     retry: INCOMPLETE,
     when: hasRelay,
+    make: makeComputerKey,
   },
   {
     setting: "ANTHROPIC_API_KEY",
@@ -157,6 +211,16 @@ async function ask(
     const typed = (
       question.hidden ? await system.askHidden(question.prompt) : await system.ask(question.prompt)
     ).trim();
+    if (question.make !== undefined && typed === MAKE_WORD) {
+      const made = await question.make(system);
+      if ("value" in made)
+        return {
+          result: { name, status: "done", note: "made here and given to the relay" },
+          value: made.value,
+        };
+      if ("needsYou" in made) return { result: { name, status: "needs_you", note: made.needsYou } };
+      continue;
+    }
     if (typed === "") {
       system.show(`${name}: not saved (skipped). To add it later: bash scripts/setup.sh --ask-skipped`);
       return { result: { name, status: "skipped" }, skippedNow: true };
