@@ -43,7 +43,7 @@ export class OfficeProjection {
     for (const event of this.deps.log.replay()) engine = applyEvent(engine, event);
     this.engine = engine;
     this.agents = agentStatesFrom(engine, this.deps.clock, this.deps.roster);
-    this.heard = projectsHeard(engine, this.deps.clock.now().getTime());
+    this.heard = projectsHeard(engine, this.deps.clock.now().getTime(), this.deps.roster);
     this.told = minuteKey(this.heard);
     this.unsubscribe = this.deps.bus.subscribe((message) => {
       if (message.kind !== "event_recorded") return;
@@ -81,7 +81,7 @@ export class OfficeProjection {
 
   /** Windows hear about projects only when the list or a project's last note (to the minute) changed. */
   private refreshProjects(): void {
-    this.heard = projectsHeard(this.engine, this.deps.clock.now().getTime());
+    this.heard = projectsHeard(this.engine, this.deps.clock.now().getTime(), this.deps.roster);
     const key = minuteKey(this.heard);
     if (key === this.told) return;
     this.told = key;

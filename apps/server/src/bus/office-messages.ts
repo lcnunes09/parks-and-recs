@@ -6,6 +6,7 @@ import type {
   LifeView,
   Move,
   NeedsYouAlerts,
+  ProjectNames,
   SaidAt,
 } from "@parks-and-recs/core";
 import type { SaidByOffice } from "../budget/fun-clock.ts";
@@ -43,4 +44,6 @@ export type OfficeMessage =
   /** The model rule's alerts or the owner's standing approvals changed: windows get the new view. */
   | { readonly kind: "model_rules_changed" }
   /** You changed a "Needs you alerts" switch: every window and office life (for Pixel) follow it. */
-  | { readonly kind: "alerts_changed"; readonly alerts: NeedsYouAlerts };
+  | { readonly kind: "alerts_changed"; readonly alerts: NeedsYouAlerts }
+  /** You renamed a project, or went back to its own name: every window shows the new names. */
+  | { readonly kind: "project_names_changed"; readonly names: ProjectNames };

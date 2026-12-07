@@ -15,6 +15,7 @@ import { OFF, type BudgetReport } from "../budget/report.ts";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { AlertSettings } from "../alerts/alert-settings.ts";
+import type { ProjectNameSettings } from "../project-names/project-names.ts";
 import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
 import type { Behavior, QuestionDesk } from "../questions/question-desk.ts";
@@ -69,6 +70,8 @@ export interface LiveWindowDeps {
   readonly modelRules?: Pick<ModelRules, "view" | "approveAlert" | "approveAsked" | "remove">;
   /** Your "Needs you alerts" switches, kept by the office for every window (spec: needs-you-alert). */
   readonly alerts?: Pick<AlertSettings, "view" | "set">;
+  /** The names you gave projects, kept by the office for every window (spec: tidy-office-panels). */
+  readonly projectNames?: Pick<ProjectNameSettings, "view" | "rename">;
 }
 
 /** One walk per window per quarter second at most: nobody clicks faster, so more is noise. */
@@ -137,6 +140,16 @@ export function parseAlertsMessage(text: string): NeedsYouAlerts | undefined {
   return message?.type === "alerts" ? parseAlerts(message.alerts) : undefined;
 }
 
+/** Your new name for a project (empty clears it). Anything but two plain strings is ignored. */
+export function parseRenameMessage(text: string): { project: string; name: string } | undefined {
+  const message = parseJson(text);
+  if (message?.type !== "rename_project") return undefined;
+  const { project, name } = message;
+  if (typeof project !== "string" || typeof name !== "string") return undefined;
+  if (project.length === 0 || project.length > 200 || name.length > 200) return undefined;
+  return { project, name };
+}
+
 const asText = (data: unknown): string => (Buffer.isBuffer(data) ? data.toString("utf8") : "");
 
 /**
@@ -176,6 +189,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       ...(deps.chat !== undefined ? { chat: deps.chat.newest() } : {}),
       ...(deps.modelRules !== undefined ? { modelRules: deps.modelRules.view() } : {}),
       ...(deps.alerts !== undefined ? { alerts: deps.alerts.view() } : {}),
+      ...(deps.projectNames !== undefined ? { projectNames: deps.projectNames.view() } : {}),
       ...(deps.work !== undefined ? { work: deps.work() } : {}),
       ...(deps.plan !== undefined ? { plan: deps.plan() } : {}),
     });
@@ -194,6 +208,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
         send({ type: "model_rules", ...deps.modelRules.view() });
       }
       if (message.kind === "alerts_changed") send({ type: "alerts", alerts: message.alerts });
+      if (message.kind === "project_names_changed") send({ type: "project_names", names: message.names });
     });
     socket.on("close", unsubscribe);
 
@@ -236,6 +251,14 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (alerts !== undefined) {
         // Saved and told to every window (this one too) through the bus.
         deps.alerts?.set(alerts);
+        return;
+      }
+      const rename = deps.projectNames === undefined ? undefined : parseRenameMessage(text);
+      if (rename !== undefined) {
+        const result = deps.projectNames?.rename(rename.project, rename.name);
+        // A refused name is told to this window only, so it can say why; everyone else keeps what they have.
+        if (result !== undefined && !result.ok)
+          send({ type: "rename_refused", project: rename.project, reason: result.reason });
         return;
       }
       const walk = deps.life === undefined ? undefined : parseWalk(text);

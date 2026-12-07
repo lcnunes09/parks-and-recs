@@ -71,6 +71,8 @@ export interface AppProps {
   readonly onModelAction?: ModelAction;
   /** Sends your "Needs you alerts" switches to the office. Left out (as in tests), your card has no switches. */
   readonly onAlerts?: (alerts: NeedsYouAlerts) => void;
+  /** Sends your name for a project to the office (empty clears it). Left out (as in tests), cards have no Rename. */
+  readonly onRenameProject?: (project: string, name: string) => void;
   /** The office icon's own drawing, for the tab's waiting badge. Left out, only the tab title counts. */
   readonly iconSvg?: string;
 }
@@ -92,6 +94,7 @@ export function App({
   onAnswer,
   onModelAction,
   onAlerts,
+  onRenameProject,
   iconSvg,
 }: AppProps) {
   const status = useStore(store, (s) => s.status);
@@ -117,6 +120,8 @@ export function App({
   const work = useStore(store, (s) => s.work);
   const plan = useStore(store, (s) => s.plan);
   const heardProjects = useStore(store, (s) => s.projects);
+  const projectNames = useStore(store, (s) => s.projectNames);
+  const refusedRename = useStore(store, (s) => s.renameRefused);
   // Without office life (as in most tests) a still, empty life store stands in, so the hooks below always run.
   const still = useMemo(() => createLifeStore(), []);
   const lifeStore = life ?? still;
@@ -138,16 +143,16 @@ export function App({
 
   // Who waits, in the tray's order: the tab and the N key read the same queue as Needs you.
   const queue = useMemo(() => {
-    const waitingRows = rowsOf({ team, agents, device, budget });
+    const waitingRows = rowsOf({ team, agents, device, budget, projectNames });
     const modelQuestions = onAnswer === undefined ? [] : questions.filter((q) => q.tool === MODEL_TOOL);
     return needsYouQueue(waitingRows, modelQuestions, modelRules.alerts);
-  }, [team, agents, device, budget, questions, modelRules, onAnswer]);
+  }, [team, agents, device, budget, projectNames, questions, modelRules, onAnswer]);
   useTabAlert(queue.count, alerts.tabCount && status !== "no-key", iconSvg);
   useJumpKey(queue.agents, selected, select, alerts.jumpKey && status !== "no-key");
 
   if (status === "no-key") return <KeyHelp />;
 
-  const rows = rowsOf({ team, agents, device, budget, work });
+  const rows = rowsOf({ team, agents, device, budget, work, projectNames });
   const star = rows.find((r) => r.star === true);
   const card = rows.find((r) => r.agentId === selected);
   const titleOf = (agentId: string) =>
@@ -232,7 +237,16 @@ export function App({
           {
             id: "projects",
             label: "Projects",
-            panel: <ProjectsTab rows={rows} now={now} {...(heardProjects ? { heard: heardProjects } : {})} />,
+            panel: (
+              <ProjectsTab
+                rows={rows}
+                now={now}
+                names={projectNames}
+                {...(refusedRename ? { refused: refusedRename } : {})}
+                {...(onRenameProject ? { onRename: onRenameProject } : {})}
+                {...(heardProjects ? { heard: heardProjects } : {})}
+              />
+            ),
           },
           {
             id: "board",
