@@ -16,7 +16,7 @@ import { JobTag } from "./JobTag.tsx";
 import { Star } from "./Star.tsx";
 import { Avatar, CeoAvatar } from "./Avatar.tsx";
 import { StatusDot } from "./StatusDot.tsx";
-import { ModelChip, RuleLine } from "./ModelRule.tsx";
+import { ModelChip } from "./ModelRule.tsx";
 
 export interface TeamListProps {
   readonly rows: readonly AgentRow[];
@@ -100,7 +100,6 @@ export function TeamList({
 }: TeamListProps) {
   return (
     <>
-      <RuleLine />
       <nav aria-label="Team">
         <ul className="team-list">
           <li>

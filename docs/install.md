@@ -146,8 +146,13 @@ separately, so you can have either or both.
 
 - **The model rule.** Your "everyone on Sonnet 5.5" rule is for the Claude team. Remy's card shows the model
   Codex reported (a GPT model) as a plain fact, and it never shows up in Needs you.
-- **Where Codex runs.** The reporter runs next to the office. Use Codex in the same place as the office (on
-  Windows, inside WSL). The Codex app running outside WSL is not connected yet.
+- **Where Codex runs.** Codex in Ubuntu (WSL, next to the office) and the Codex in the **Windows ChatGPT/Codex
+  desktop app** both work. On Windows, `office:connect-codex` finds the app's hooks file
+  (`%USERPROFILE%\.codex\hooks.json`) and asks about it separately. Its hooks run a small `wsl.exe` command that
+  hands each moment to the same reporter in Ubuntu, so nothing is opened to the internet. Trust them once in the
+  app: **Review hooks** (or Settings > Hooks). Remy's card says where each session runs: the desktop app or the
+  terminal.
+- **Plain ChatGPT chats** (desktop or phone) can't show in the office: OpenAI sends no signal when you chat.
 - **Helpers.** Helpers that Codex starts show on Remy, because they are not on the roster.
 
 ### Answer approvals from the office (off by default)
