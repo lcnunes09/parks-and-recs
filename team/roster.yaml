@@ -10,6 +10,9 @@
 version: 1
 defaults:
   model: claude-sonnet-5-5
+# thread_order: who a new thread goes to when nothing says what kind of work it is (the first free one wins).
+# Leave it out to use the order of the list below. Only the Claude team: Codex and shifts never take a Claude thread.
+# thread_order: [generalist, spec-writer, ux-designer, builder, reviewer, qa-tester, release-keeper]
 agents:
   - id: generalist
     name: Sam

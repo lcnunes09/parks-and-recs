@@ -1,10 +1,44 @@
-import { LIMITS, localDay } from "@parks-and-recs/core";
+import { LIMITS, localDay, type Contest, type NoStarReason } from "@parks-and-recs/core";
 import type { DayTotal, SpendLedger } from "./spend-ledger.ts";
 
 /**
  * What the Tokens tab and the cards see: numbers only. Built on the server from the spend record, so the page
  * never holds the key or anything the model was sent.
  */
+/** Last week's Agent of the Week contest, as numbers only: the facts the choice used. */
+export interface ContestView {
+  readonly winner?: string;
+  /** Why nobody won, when nobody did. */
+  readonly reason?: NoStarReason;
+  /** False when no work tokens were known, so the table has no tokens column. */
+  readonly tokensKnown: boolean;
+  readonly rows: readonly {
+    readonly agentId: string;
+    readonly minutes: number;
+    readonly workingTurns: number;
+    readonly days: number;
+    readonly tokens?: number;
+    /** The average of the teammate's shares, as a whole percent. */
+    readonly percent: number;
+  }[];
+}
+
+export function contestView(contest: Contest): ContestView {
+  return {
+    ...(contest.winner !== undefined ? { winner: contest.winner } : {}),
+    ...(contest.reason !== undefined ? { reason: contest.reason } : {}),
+    tokensKnown: contest.tokensKnown,
+    rows: contest.rows.map((row) => ({
+      agentId: row.agentId,
+      minutes: Math.round(row.workMs / 60_000),
+      workingTurns: row.workingTurns,
+      days: row.daysWorked,
+      ...(row.tokens !== undefined ? { tokens: row.tokens } : {}),
+      percent: Math.round(row.score * 100),
+    })),
+  };
+}
+
 export interface BudgetReport {
   readonly on: boolean;
   readonly today?: {
@@ -23,6 +57,8 @@ export interface BudgetReport {
   readonly agents?: readonly { readonly agentId: string; readonly fun: number; readonly bonus: number }[];
   /** This week's Agent of the Week. */
   readonly star?: string;
+  /** How last week's star was chosen (or why nobody was). */
+  readonly contest?: ContestView;
   /** Each agent's latest thought ("Today's thought" on its card). */
   readonly thoughts?: readonly { readonly agentId: string; readonly text: string }[];
 }
@@ -35,11 +71,13 @@ export interface BudgetReportDeps {
   readonly roster: readonly string[];
   readonly now: () => number;
   readonly star: () => { readonly agent: string; readonly since: string } | undefined;
+  /** Last week's contest, once there is a fun clock to ask. */
+  readonly contest?: () => ContestView;
 }
 
 const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
 
-export function budgetReport({ ledger, roster, now, star }: BudgetReportDeps): BudgetReport {
+export function budgetReport({ ledger, roster, now, star, contest }: BudgetReportDeps): BudgetReport {
   const date = new Date(now());
   const today = localDay(date);
   const weekAgo = localDay(new Date(date.getFullYear(), date.getMonth(), date.getDate() - 6));
@@ -68,6 +106,7 @@ export function budgetReport({ ledger, roster, now, star }: BudgetReportDeps): B
         bonus: spent.bonus.get(agentId) ?? 0,
       })),
     ...(starNow !== undefined ? { star: starNow.agent } : {}),
+    ...(contest !== undefined ? { contest: contest() } : {}),
     thoughts: [...ledger.thoughts()].map(([agentId, thought]) => ({ agentId, text: thought.text })),
   };
 }

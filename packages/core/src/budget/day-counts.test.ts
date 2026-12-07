@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentEvent, EventType } from "../events/index.ts";
-import { dayCounts, finishedTurns } from "./day-counts.ts";
+import { dayCounts } from "./day-counts.ts";
 
 let n = 0;
 const at = (hour: number, minute = 0, day = 5) => new Date(2026, 11, day, hour, minute).toISOString();
@@ -50,12 +50,5 @@ describe("dayCounts", () => {
       note("tool_started", "release-keeper", at(9, 1)),
     ];
     expect(dayCounts(events, "2026-12-05").has("release-keeper")).toBe(false);
-  });
-});
-
-describe("finishedTurns", () => {
-  it("lists each finished turn with its agent and time", () => {
-    const events = [note("reply_ready", "builder", at(9)), note("tool_started", "builder", at(10))];
-    expect(finishedTurns(events)).toEqual([{ agentId: "builder", at: new Date(2026, 11, 5, 9).getTime() }]);
   });
 });

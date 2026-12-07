@@ -1,7 +1,11 @@
 import {
   agentStatesFrom,
   applyEvent,
+  deciderSessions,
   emptyEngineState,
+  featuresFrom,
+  type FeatureApproval,
+  type FeatureView,
   projectsHeard,
   type AgentDisplayState,
   type HeardProject,
@@ -18,6 +22,11 @@ export interface OfficeProjectionDeps {
   readonly bus: EventBus<OfficeMessage>;
   readonly clock: Clock;
   readonly roster: Roster;
+  /** The owner's feature approvals and thread names (work-pipeline). Left out, there are none. */
+  readonly featureNotes?: {
+    approvals(): readonly FeatureApproval[];
+    names(): ReadonlyMap<string, string>;
+  };
 }
 
 /**
@@ -29,6 +38,7 @@ export class OfficeProjection {
   private readonly deps: OfficeProjectionDeps;
   private engine: EngineState = emptyEngineState();
   private agents: readonly AgentDisplayState[] = [];
+  private featureBoard: readonly FeatureView[] = [];
   private heard: readonly HeardProject[] = [];
   /** What windows were last told, with each time rounded down to the minute: seconds of chatter are not news. */
   private told = "";
@@ -42,6 +52,8 @@ export class OfficeProjection {
     let engine = emptyEngineState();
     for (const event of this.deps.log.replay()) engine = applyEvent(engine, event);
     this.engine = engine;
+    this.agents = this.agentStates();
+    this.featureBoard = this.featuresNow();
     this.agents = agentStatesFrom(engine, this.deps.clock, this.deps.roster);
     this.heard = projectsHeard(engine, this.deps.clock.now().getTime(), this.deps.roster);
     this.told = minuteKey(this.heard);
@@ -62,6 +74,25 @@ export class OfficeProjection {
     return this.agents;
   }
 
+  /** Every feature the office has seen, with its stage and what it waits for (work-pipeline). */
+  features(): readonly FeatureView[] {
+    return this.featureBoard;
+  }
+
+  /** The session a teammate's card is about right now, so a feature name given on the card goes to the right thread. */
+  sessionOf(agentId: string): string | undefined {
+    return deciderSessions(this.engine, this.deps.clock, this.deps.roster).get(agentId);
+  }
+
+  private agentStates(): AgentDisplayState[] {
+    return agentStatesFrom(this.engine, this.deps.clock, this.deps.roster, this.deps.featureNotes?.names());
+  }
+
+  private featuresNow(): FeatureView[] {
+    const notes = this.deps.featureNotes;
+    return featuresFrom(this.engine, this.deps.clock, this.deps.roster, notes?.approvals(), notes?.names());
+  }
+
   /** Every project with a note in the last 30 days, newest first (Projects tab). */
   projects(): readonly HeardProject[] {
     return this.heard;
@@ -71,11 +102,22 @@ export class OfficeProjection {
   refresh(): void {
     this.refreshProjects();
     const before = new Map(this.agents.map((agent) => [agent.agentId, JSON.stringify(agent)]));
-    this.agents = agentStatesFrom(this.engine, this.deps.clock, this.deps.roster);
+    this.agents = this.agentStates();
+    const board = this.featuresNow();
+    if (JSON.stringify(board) !== JSON.stringify(this.featureBoard)) {
+      this.featureBoard = board;
+      this.deps.bus.publish({ kind: "features_changed", features: board });
+    }
     for (const agent of this.agents) {
       if (before.get(agent.agentId) !== JSON.stringify(agent)) {
         this.deps.bus.publish({ kind: "agent_changed", agent });
       }
+    }
+    // An extra teammate whose thread is over leaves: windows are told they are free, with no extra left on them.
+    const now = new Set(this.agents.map((agent) => agent.agentId));
+    for (const agentId of before.keys()) {
+      if (!now.has(agentId))
+        this.deps.bus.publish({ kind: "agent_changed", agent: { agentId, state: "idle" } });
     }
   }
 
