@@ -1,4 +1,4 @@
-import type { Mood } from "./life/mood.ts";
+import type { Mood } from "@parks-and-recs/core";
 
 /**
  * What a face looks like for each mood, as a few named shapes that `Character` knows how to draw. Kept apart

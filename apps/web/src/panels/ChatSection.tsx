@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { nameOrId, projectColour } from "../office-model/index.ts";
 import { groupChat } from "../office-model/chat/conversations.ts";
-import type { ChatLine } from "../office-model/chat/work-line.ts";
+import type { ChatLine } from "@parks-and-recs/core";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar } from "./Avatar.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";

@@ -1,10 +1,5 @@
-import {
-  WORK_STATE_PRIORITY,
-  type AgentPlace,
-  type PermissionMode,
-  type RunsIn,
-  type WorkState,
-} from "@parks-and-recs/core";
+import type { PermissionMode, RunsIn } from "../events/index.ts";
+import { WORK_STATE_PRIORITY, type AgentPlace, type WorkState } from "../state/index.ts";
 
 /** What the window knows about one agent right now (the server's display state). */
 export interface AgentView {

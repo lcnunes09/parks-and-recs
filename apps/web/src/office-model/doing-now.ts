@@ -1,5 +1,5 @@
-import { STATUS, type AgentView } from "./status.ts";
-import { toolWords } from "./tool-words.ts";
+import { STATUS, type AgentView } from "@parks-and-recs/core";
+import { toolWords } from "@parks-and-recs/core";
 
 /** Waiting for you gets a direct ask instead of the status word, and a reply says what it means for you. */
 const WAITING_WORDS = "Needs your OK";

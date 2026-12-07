@@ -1,4 +1,6 @@
-import type { Harness, PermissionMode, WorkState } from "@parks-and-recs/core";
+import type { PermissionMode } from "../events/index.ts";
+import type { WorkState } from "../state/index.ts";
+import type { Harness } from "../team/index.ts";
 import { agoWords } from "./since.ts";
 import { STATUS, type AgentView, type StatusGroup } from "./status.ts";
 

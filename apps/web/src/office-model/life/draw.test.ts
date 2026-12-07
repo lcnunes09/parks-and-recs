@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { LIFE_POSES, POSES } from "../poses.ts";
-import { FULL } from "./needs.ts";
-import { START_CEO, walkCeoToPlace } from "./ceo.ts";
+import { FULL } from "@parks-and-recs/core";
+import { START_CEO, walkCeoToPlace } from "@parks-and-recs/core";
 import { ceoDrawn, drawnAgent, facingAlong, foodBubble } from "./draw.ts";
-import type { AgentLife, Plan } from "./step.ts";
+import type { AgentLife, Plan } from "@parks-and-recs/core";
 
 const life = (plan: Plan): AgentLife => ({ id: "a", needs: FULL, at: { x: 0, z: 0 }, plan });
 const DESK_FACING = -Math.PI / 2;

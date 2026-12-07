@@ -38,12 +38,21 @@ nothing and asks nothing.
 **You only paste keys.** It asks only for settings this computer doesn't have yet, at a hidden prompt: nothing
 shows while you paste, and nothing lands in your shell history or a log. Press Enter to skip an optional one:
 
-| It asks for                          | When                                  | Optional |
-| ------------------------------------ | ------------------------------------- | -------- |
-| Relay address                        | for cloud work and your other offices | yes      |
-| Read key, then computer key          | only after a relay address            | yes      |
-| Fun-budget key (`ANTHROPIC_API_KEY`) | on ONE computer only                  | yes      |
-| Computer name, such as Home-PC       | it suggests this computer's own name  | Enter    |
+| It asks for                    | What it is and what it's for                                                                                                  | If you skip it                                                     |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Relay address                  | Where your relay runs (`https://…workers.dev`). Cloud sessions and your other computers leave activity notes there.           | The office works on its own; it doesn't ask for the two keys below |
+| Read key                       | The relay's `READ_KEY`. Lets this office read those notes, so you see cloud work and your other computers.                    | The Cloud crew stays empty here                                    |
+| Computer key                   | The relay's `COMPUTER_KEY`. Lets this computer send its own activity to the relay, so your other computers show it too.       | This computer's work shows only on this computer                   |
+| Fun-budget key                 | An Anthropic API key (`sk-ant-…`) from the Claude Console workspace "Parks & Recs fun". Pays for the agents' café chat lines. | The agents stay quiet at the café; everything else works           |
+| Computer name, such as Home-PC | The name your other offices show for this computer. Enter keeps the suggested one.                                            | —                                                                  |
+
+Before each question it shows the same explanation, plus where to find the key: the relay address and both relay
+keys are in your password manager, or in `office.env` on a computer that already has them. A setting this computer
+already has is not asked again; it shows, for example, "Read key: saved, nothing to do".
+
+**The fun-budget key is not your Claude Max sign-in.** It is a separate API key with its own bill and monthly
+limit (see [The fun budget](#the-fun-budget-model-written-chat-off-by-default) below). Put it on **one** computer only and skip it on the others: each office
+keeps its own daily budget, so two computers with the key would spend twice as much.
 
 A key you skipped isn't asked again on that computer. To be asked again, run it with `--ask-skipped` (inside the
 project: `bash scripts/setup.sh --ask-skipped`). The office key is made on the computer, never pasted, and

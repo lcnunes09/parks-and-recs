@@ -1,4 +1,4 @@
-import { STATUS, type AgentView } from "./status.ts";
+import { STATUS, type AgentView } from "@parks-and-recs/core";
 
 /**
  * One reply, as "Got it" remembers it: the agent plus when its reply came. A later reply from the same agent

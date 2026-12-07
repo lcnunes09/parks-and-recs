@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { seededRandom } from "../random.ts";
+import { seededRandom } from "../view/random.ts";
 import { FULL } from "./needs.ts";
 import type { SpotId } from "./spots.ts";
 import type { AgentLife, Plan, World } from "./step.ts";

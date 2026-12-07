@@ -1,4 +1,4 @@
-import { ROOM, WING_WIDTH } from "../places.ts";
+import { ROOM, WING_WIDTH } from "../view/places.ts";
 import { furnitureFor, insideAny, type Piece } from "./obstacles.ts";
 
 /**
@@ -181,6 +181,23 @@ export function walkable(a: Point, b: Point, wings: number): boolean {
  * `from` and ending at `to`. Dijkstra over the two ends plus the hallway and furniture-corner points.
  */
 export function pathBetween(from: Point, to: Point, wings: number): readonly Point[] {
+  const key = `${String(wings)}:${String(from.x)},${String(from.z)}>${String(to.x)},${String(to.z)}`;
+  const known = routes.get(key);
+  if (known !== undefined) return known;
+  const route = shortestRoute(from, to, wings);
+  if (routes.size >= MAX_ROUTES) routes.clear();
+  routes.set(key, route);
+  return route;
+}
+
+/**
+ * Routes already worked out, by exact start, end and office size. Most trips repeat (desk to café and back), and
+ * the answer for the same points is always the same, so the office can replay a whole day quickly.
+ */
+const routes = new Map<string, readonly Point[]>();
+const MAX_ROUTES = 2_000;
+
+function shortestRoute(from: Point, to: Point, wings: number): readonly Point[] {
   const { clear, nodes, sees } = graphFor(wings);
   if (clear(from, to)) return [from, to];
 

@@ -1,7 +1,7 @@
-import type { WorkState } from "@parks-and-recs/core";
+import type { WorkState } from "../state/index.ts";
 import { describe, expect, it } from "vitest";
-import { placeForSeat } from "../places.ts";
-import { seededRandom } from "../random.ts";
+import { placeForSeat } from "../view/places.ts";
+import { seededRandom } from "../view/random.ts";
 import { FULL, type Needs } from "./needs.ts";
 import { DOOR } from "./paths.ts";
 import { spotById, type SpotId } from "./spots.ts";

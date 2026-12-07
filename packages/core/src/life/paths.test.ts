@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeForSeat } from "../places.ts";
+import { placeForSeat } from "../view/places.ts";
 import { DOOR, pathBetween, pathLength, pointAlong, wallsFor, type Point } from "./paths.ts";
 import { SPOTS } from "./spots.ts";
 
@@ -95,5 +95,28 @@ describe("paths", () => {
     expect(pointAlong(route, 2)).toEqual({ x: 2, z: 0 });
     expect(pointAlong(route, 6)).toEqual({ x: 4, z: 2 });
     expect(pointAlong(route, 99)).toEqual({ x: 4, z: 4 });
+  });
+});
+
+describe("remembered routes", () => {
+  it("gives the very same route the second time, without working it out again", () => {
+    const desk = placeForSeat(4);
+    const from = { x: desk.x, z: desk.z };
+    const cafe = SPOTS.find((spot) => spot.id === "cafe")?.seats[0] ?? DOOR;
+
+    const first = pathBetween(from, cafe, 1);
+    expect(pathBetween(from, cafe, 1)).toBe(first);
+    expect(pathBetween({ ...from }, { ...cafe }, 1)).toBe(first);
+  });
+
+  it("still finds the right route after it has forgotten old ones", () => {
+    const desk = placeForSeat(4);
+    const from = { x: desk.x, z: desk.z };
+    const before = pathBetween(from, DOOR, 0);
+    // More trips than it remembers, so the store is emptied and starts again. Short steps out on the lawn, far from
+    // walls and furniture, so each one is quick to work out.
+    for (let i = 0; i < 2_100; i += 1) pathBetween({ x: i / 100, z: 60 }, { x: i / 100, z: 61 }, 0);
+
+    expect(pathBetween(from, DOOR, 0)).toEqual(before);
   });
 });
