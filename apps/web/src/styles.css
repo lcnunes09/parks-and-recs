@@ -1492,6 +1492,136 @@ code {
   font-size: 12px;
 }
 
+/* Threads using the most (spec thread-usage): the app's panel, rebuilt from the office's own counts. */
+.tokens .threads {
+  margin: 0 0 18px;
+}
+
+.tokens .threads-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tokens .threads .seg {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #ffffff;
+}
+
+.tokens .threads .seg button {
+  padding: 3px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tokens .threads .seg button[aria-pressed="true"] {
+  background: #2f6f4f;
+  color: #ffffff;
+}
+
+.tokens .threads ul {
+  margin: 8px 0 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #ffffff;
+  list-style: none;
+}
+
+.tokens .threads li {
+  position: relative;
+  padding-bottom: 6px;
+}
+
+.tokens .threads li + li {
+  border-top: 1px solid var(--line);
+}
+
+.tokens .threads .row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 14px 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.tokens .threads button.row {
+  cursor: pointer;
+}
+
+.tokens .threads button.row:hover {
+  background: #f6f4ee;
+}
+
+.tokens .threads .avatar {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
+.tokens .threads .what {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tokens .threads .title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tokens .threads .what small {
+  color: var(--muted);
+}
+
+.tokens .threads .num {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.tokens .threads .share {
+  display: block;
+  height: 4px;
+  margin: 0 14px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #ece9e1;
+}
+
+.tokens .threads .share i {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: #2f6f4f;
+}
+
+.tokens .threads .link {
+  margin: 6px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #2f6f4f;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .tokens td.num,
 .tokens th.num {
   text-align: right;

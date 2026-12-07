@@ -9,9 +9,9 @@
 
 ## 2. Show the list on the Tokens tab
 
-- [ ] 2.1 Failing view tests: six rows, "Show all", Today/This week switch, agent portrait, click opens the card
-- [ ] 2.2 Build the "Threads using the most" section to match the prototype (UX designer; bump the prototype)
-- [ ] 2.3 Design check screenshots on the PR
+- [x] 2.1 Failing view tests: six rows, "Show all", Today/This week switch, agent portrait, click opens the card
+- [x] 2.2 Build the "Threads using the most" section to match the prototype (UX designer; bump the prototype)
+- [x] 2.3 Design check screenshots on the PR
 
 ## 3. Plan meter wording and the Fable row
 
