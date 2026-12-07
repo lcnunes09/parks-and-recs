@@ -40,6 +40,8 @@ export interface SeatingInput {
   readonly kind?: WorkKind | undefined;
   /** The regular team for this session's tool, in the order to try them (Claude: the build team; Codex: Codex). */
   readonly pool: readonly string[];
+  /** The roster kind an extra teammate for this session takes, such as "codex-session" (so it gets that tool's chip). */
+  readonly memberKind?: string;
 }
 
 /** An extra teammate: a person for one session when the regular team is busy. */
@@ -47,6 +49,8 @@ export interface ExtraTeammate {
   readonly name: string;
   readonly look: AgentLook;
   readonly desk: readonly string[];
+  /** The roster kind of the tool the session runs in, when it is not Claude (for the tool's chip). */
+  readonly kind?: string;
 }
 
 export interface Seat {
@@ -141,7 +145,14 @@ export function seatThreads(inputs: readonly SeatingInput[]): Map<string, Seat> 
         let index = 0;
         while (taken.has(extraId(extraName(index)))) index += 1;
         const name = extraName(index);
-        seat = { agentId: extraId(name), extra: { name, ...extraLook(session.sessionId) } };
+        seat = {
+          agentId: extraId(name),
+          extra: {
+            name,
+            ...extraLook(session.sessionId),
+            ...(session.memberKind !== undefined ? { kind: session.memberKind } : {}),
+          },
+        };
       }
     }
     seats.set(session.key, seat);

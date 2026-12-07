@@ -20,7 +20,13 @@ import {
   type AgentWork,
   type WorkView,
 } from "../office-model/index.ts";
-import { ALERTS_ON, FIRST_HIRE_SEAT, type ChatLine, type NeedsYouAlerts } from "@parks-and-recs/core";
+import {
+  ALERTS_ON,
+  FIRST_HIRE_SEAT,
+  harnessFor,
+  type ChatLine,
+  type NeedsYouAlerts,
+} from "@parks-and-recs/core";
 
 /** The chat shows the office's newest lines; the office keeps today's chat, so a reload shows the same ones. */
 export const CHAT_LIMIT = 100;
@@ -270,8 +276,10 @@ function extraRows(
     const member: SeatedMember = {
       agentId: agent.agentId,
       name: extra.name,
-      title: "Extra teammate",
-      kind: "extra",
+      title: extra.kind === undefined ? "Extra teammate" : "Codex",
+      kind: extra.kind ?? "extra",
+      // The same words as for any teammate: where it runs and, for Codex, the tool's chip.
+      harness: harnessFor({ kind: extra.kind ?? "claude-code-subagent", signOff: [] }, undefined),
       desk: extra.desk,
       look: extra.look,
       seat,

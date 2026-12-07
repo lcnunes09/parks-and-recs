@@ -118,6 +118,35 @@ test("A Codex session shows on its teammate: Remy works at the Codex desk, marke
   await expect(page.getByRole("complementary", { name: "Needs you" })).not.toContainText("gpt-5.3-codex");
 });
 
+test("A second Codex session brings an extra Codex teammate, who leaves when the session ends (connect-codex-windows-app)", async ({
+  page,
+}) => {
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+  const codex = { source: "codex_hook", model: "gpt-5.3-codex" };
+
+  // Remy's session from the test above is still running; a second one, in the Windows desktop app, arrives.
+  await office.post("tool_started", "codex", {
+    ...codex,
+    sessionId: "second",
+    tool: "Bash",
+    runsIn: "desktop",
+  });
+
+  const extra = page
+    .getByRole("navigation", { name: "Team" })
+    .getByRole("button")
+    .filter({ has: page.getByRole("img", { name: "Runs in OpenAI Codex" }) })
+    .filter({ hasNotText: "Remy" });
+  await expect(extra).toHaveCount(1);
+  await expect(extra).toContainText("Running a command");
+  await expect(extra).not.toContainText("Not approved");
+
+  await office.post("session_finished", "codex", { ...codex, sessionId: "second" });
+  // The Codex teammate for the finished session leaves the Team list once the "done" moment has passed.
+  await expect(extra).toHaveCount(0, { timeout: 30_000 });
+});
+
 test("A hand-off shows in the chat: the agent that starts a helper says so, by name", async ({ page }) => {
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
