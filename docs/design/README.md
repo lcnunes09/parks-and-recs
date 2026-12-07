@@ -23,6 +23,10 @@ so a difference is always a decision and never an accident.
   (Approve once, Always for Iris, Deny) and the alert (Approve, Keep the rule). Built as drawn, except: the
   card keeps its "Started on" line at the top as well, and the Tokens tab's model column is its own small
   "Models" table under the budgets, so it also shows while the fun budget is off.
+  Version 6.6 (show-tool-effects, 2026-12-07): a small effect at the desk for the kind of tool an agent uses,
+  from the tool's name only: a blue radar while it searches, yellow sparks while it edits, a dark terminal with a
+  blinking cursor while it runs a command, and a quiet teal glow under the chair while its answer waits for you
+  (until "Got it"). Remy (Codex) shows the terminal and the sparks. With reduced motion every effect is still.
 - Version 5, 2026-12-04: the compact left column with slim scrollbars, always in the lakeside park.
 - Reference screenshots (sample data), in [`prototype-v6/`](prototype-v6/):
 
