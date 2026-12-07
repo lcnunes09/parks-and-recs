@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tickOf, type DaySettings, type LifeInput, type Lived } from "@parks-and-recs/core";
+import { fakeTime } from "../test-support/fake-time.ts";
 import { LifeHost } from "./life-host.ts";
 
 // A few minutes after local midnight, so each new office's replay of today so far stays quick in tests.
@@ -12,33 +13,6 @@ const settings: DaySettings = {
   ]),
   canTalk: false,
 };
-
-/** A clock and timer the test moves by hand, so no test waits for real seconds. */
-function fakeTime(start: number) {
-  let now = start;
-  let next: { run: () => void; at: number } | undefined;
-  return {
-    now: () => now,
-    later: (run: () => void, ms: number) => {
-      const timer = { run, at: now + ms };
-      next = timer;
-      return () => {
-        if (next === timer) next = undefined;
-      };
-    },
-    /** How long until the timer fires, or undefined if none is set. */
-    waiting: () => (next === undefined ? undefined : next.at - now),
-    /** Moves the clock to `ms` and fires the timer if it is due (late, like a busy computer, if `ms` is past it). */
-    moveTo(ms: number) {
-      now = ms;
-      const due = next;
-      if (due !== undefined && due.at <= now) {
-        next = undefined;
-        due.run();
-      }
-    },
-  };
-}
 
 function hostAt(start: number, officeSeed = "office", history: readonly LifeInput[] = []) {
   const time = fakeTime(start);

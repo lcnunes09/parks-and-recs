@@ -62,6 +62,8 @@ export interface OfficeAppDeps {
   readonly writeAnswer?: (line: AnswerLogLine) => void;
   /** How long one wait for an answer is held open. Tests shorten it. */
   readonly answerWaitMs?: number;
+  /** The office's own life, for every window. Left out, windows get no life and walks are ignored. */
+  readonly life?: LiveWindowDeps["life"];
   /** The model rule (approvals and alerts). Left out, the office shows no model rule. */
   readonly modelRules?: ModelRules;
 }
@@ -247,6 +249,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         ...(deps.budget !== undefined ? { budget: deps.budget } : {}),
         ...(deps.cloudCrew !== undefined ? { cloudCrew: deps.cloudCrew } : {}),
         ...(deps.relayRefused !== undefined ? { relayRefused: deps.relayRefused } : {}),
+        ...(deps.life !== undefined ? { life: deps.life } : {}),
         ...(modelRules !== undefined ? { modelRules } : {}),
         ...(questions !== undefined
           ? {

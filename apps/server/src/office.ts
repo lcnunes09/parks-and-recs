@@ -12,6 +12,7 @@ import { funKeyFrom } from "./budget/anthropic-writer.ts";
 import type { Writer } from "./budget/fun-desk.ts";
 import { startFunOffice } from "./budget/fun-office.ts";
 import { buildOfficeApp, type AnswerLogLine, type RequestLogLine } from "./http/office-app.ts";
+import { startOfficeLife } from "./life/office-life.ts";
 import { localDate, ModelRules } from "./models/model-rules.ts";
 import { SqliteModelApprovals } from "./models/sqlite-model-approvals.ts";
 import { officeVersion } from "./office-version.ts";
@@ -134,6 +135,23 @@ export async function startOffice({
     ? new QuestionDesk({ newId: () => randomBytes(16).toString("hex"), now: () => clock.now().getTime() })
     : undefined;
 
+  // Office life runs here, not in each page, so a refresh, a second tab and the next start all see one office.
+  const life = startOfficeLife({
+    log,
+    roster,
+    team,
+    bus,
+    now: () => clock.now().getTime(),
+    later: (run, ms) => {
+      const timer = setTimeout(run, ms);
+      timer.unref();
+      return () => {
+        clearTimeout(timer);
+      };
+    },
+    officeSeed: lifeSeedFrom(officeEnv, hostname),
+  });
+
   const app = buildOfficeApp({
     port: config.port,
     token,
@@ -151,6 +169,7 @@ export async function startOffice({
     ...(fun !== undefined ? { fun: fun.desk, budget: fun.report } : {}),
     cloudCrew: relay !== undefined,
     ...(relay !== undefined ? { relayRefused: relay.refused } : {}),
+    life,
     modelRules,
   });
   await app.listen({ host: LOOPBACK, port: config.port });
@@ -163,6 +182,7 @@ export async function startOffice({
     address: { host, port },
     async stop() {
       relay?.stop();
+      life.stop();
       stopTicker();
       await app.close();
       projection.stop();
@@ -172,6 +192,14 @@ export async function startOffice({
       log.close();
     },
   };
+}
+
+/**
+ * What this office's days are seeded from: its install id when it has one (sharing), otherwise this computer's
+ * name. Either way it stays on this computer and only decides how the day plays out; it makes no install id.
+ */
+export function lifeSeedFrom(officeEnv: string, hostname: string): string {
+  return settingOf(officeEnv, "OFFICE_INSTALL_ID") ?? `computer:${hostname}`;
 }
 
 /** Only an exact `OFFICE_ANSWERS=on` line in office.env switches answering on. */
