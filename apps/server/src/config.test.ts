@@ -24,6 +24,7 @@ describe("loadConfig", () => {
       dbPath: "/home/owner/.parks-and-recs/data/office.db",
       tokenPath: "/home/owner/.parks-and-recs/office.env",
       dashboardTokenPath: "/home/owner/.parks-and-recs/dashboard.env",
+      claudeSettingsPath: "/home/owner/.claude/settings.json",
     });
   });
 

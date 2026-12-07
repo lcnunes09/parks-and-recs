@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { fakeSystem, type FakeOptions } from "../test-support/fake-setup-system.ts";
 import { renderLaunchdPlist, serviceFileFor } from "../service/service.ts";
-import { claudeHooksStep, officeInstalledStep, restartStep, serviceStep, wslStep } from "./office-steps.ts";
+import {
+  claudeHooksStep,
+  officeInstalledStep,
+  planMeterStep,
+  restartStep,
+  serviceStep,
+  wslStep,
+} from "./office-steps.ts";
 import type { SetupStep } from "./setup-system.ts";
 
 const ENTRY = "/home/me/.parks-and-recs/current/apps/server/src/main.ts";
@@ -196,5 +203,63 @@ describe("office restarted", () => {
   it("says how to restart by hand when it fails", async () => {
     const { results } = await run(restartStep, { commands: { npx: { code: 1 } } }, true);
     expect(results[0]).toMatchObject({ status: "needs_you", note: "run npm run office:restart" });
+  });
+});
+
+describe("Plan meter (spec: The office's status line)", () => {
+  const PLAN = "/usr/bin/node /home/me/dev/parks-and-recs/packages/hooks/src/plan-line-cli.ts";
+
+  it("leaves the office's status line alone when it is already on", async () => {
+    const { results, lines, questions } = await run(planMeterStep, {
+      commands: { [`${PLAN} status`]: { code: 0 } },
+    });
+    expect(results).toEqual([{ name: "Plan meter", status: "already", note: "on (status line)" }]);
+    expect(lines).toEqual([`${PLAN} status`]);
+    expect(questions).toEqual([]);
+  });
+
+  it("Saying yes: adds the status line", async () => {
+    const fake = fakeSystem({ answers: ["y"] });
+    let added = false;
+    fake.system.run = (command, args) => {
+      fake.commands.push([command, ...args]);
+      if (args[1] === "add") added = true;
+      return Promise.resolve({ code: args[1] === "status" && !added ? 1 : 0, output: "" });
+    };
+    const results = await planMeterStep.run({
+      system: fake.system,
+      askSkipped: false,
+      settingsChanged: false,
+    });
+    expect(fake.questions[0]).toContain("Show your plan limits");
+    expect(fake.commands.map((line) => line.at(-1))).toEqual(["status", "add", "status"]);
+    expect(results).toEqual([{ name: "Plan meter", status: "done", note: "on (status line)" }]);
+  });
+
+  it("says what to run when adding did not work", async () => {
+    const { results } = await run(planMeterStep, {
+      answers: ["yes"],
+      commands: { [`${PLAN} status`]: { code: 1 } },
+    });
+    expect(results[0]?.status).toBe("needs_you");
+  });
+
+  it("asks first, and changes nothing when you say no", async () => {
+    const { results, lines } = await run(planMeterStep, {
+      answers: [""],
+      commands: { [`${PLAN} status`]: { code: 1 } },
+    });
+    expect(results).toEqual([{ name: "Plan meter", status: "skipped", note: "off" }]);
+    expect(lines).toEqual([`${PLAN} status`]);
+  });
+
+  it("You already have one: leaves yours alone and does not ask", async () => {
+    const { results, lines, questions } = await run(planMeterStep, {
+      commands: { [`${PLAN} status`]: { code: 3 } },
+    });
+    expect(results[0]?.status).toBe("skipped");
+    expect(results[0]?.note).toContain("your own status line");
+    expect(lines).toEqual([`${PLAN} status`]);
+    expect(questions).toEqual([]);
   });
 });

@@ -22,7 +22,7 @@ interface MatcherGroup {
   [key: string]: unknown;
 }
 
-function quoted(value: string): string {
+export function quoted(value: string): string {
   if (/["\\\r\n$`]/.test(value))
     throw new Error(`A path for the hook contains a quote or special character: ${value}`);
   return `"${value}"`;
@@ -184,7 +184,7 @@ const isOurs = (handler: Handler): boolean =>
 const runs = (handler: Handler, script: string): boolean =>
   isOurs(handler) && typeof handler.command === "string" && handler.command.includes(`/${script}" `);
 
-function parseSettings(text: string | undefined, fileName = CLAUDE_CODE_TARGET.fileName): Json {
+export function parseSettings(text: string | undefined, fileName = CLAUDE_CODE_TARGET.fileName): Json {
   if (text === undefined || text.trim() === "") return {};
   let parsed: unknown;
   try {
@@ -209,7 +209,8 @@ function hooksOf(settings: Json): Map<string, MatcherGroup[]> {
   );
 }
 
-const serialize = (settings: Json): string => `${JSON.stringify(settings, null, 2)}\n`;
+export const serialize = (settings: Record<string, unknown>): string =>
+  `${JSON.stringify(settings, null, 2)}\n`;
 
 export interface ConnectPlan {
   readonly newText: string;

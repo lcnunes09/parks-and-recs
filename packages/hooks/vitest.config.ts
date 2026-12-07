@@ -7,7 +7,7 @@ export default defineConfig({
       provider: "v8",
       include: ["src/**/*.ts"],
       // The entry points (report.ts, codex-report.ts, answer.ts, model-gate-cli.ts, connect-cli.ts, codex-connect-cli.ts,
-      // cloud-hooks.ts) and stdin.ts only wire up stdin, files and the network; the logic they call is tested.
+      // cloud-hooks.ts, plan-line.ts, plan-line-cli.ts) and stdin.ts only wire up stdin, files and the network; the logic they call is tested.
       exclude: [
         "src/**/*.test.ts",
         "src/report.ts",
@@ -18,6 +18,8 @@ export default defineConfig({
         "src/connect-cli.ts",
         "src/cloud-hooks.ts",
         "src/model-gate-cli.ts",
+        "src/plan-line.ts",
+        "src/plan-line-cli.ts",
       ],
       thresholds: { lines: 90, functions: 90, branches: 90, statements: 90 },
     },

@@ -87,12 +87,21 @@ const work = {
   days: [6, 5, 4, 3, 2, 1, 0].map((offset) => ({ day: day(offset), work: 3_544_000 + offset * 210_000 })),
 };
 
+// The plan meter: a 5-hour reading from a few minutes ago, resetting in about two hours; no weekly figure yet.
+const plan = {
+  line: true,
+  reading: {
+    fiveHour: { usedPercent: 42, resetsAt: Math.floor(Date.now() / 1000) + 2 * 3600 },
+    at: new Date(Date.now() - 3 * 60_000).toISOString(),
+  },
+};
+
 test("Reading today: the Tokens tab shows the day's budgets, and the star's card its wallet and thought", async ({
   page,
 }) => {
   await page.routeWebSocket(/\/live$/, (socket) => {
     socket.onMessage(() => {
-      socket.send(JSON.stringify({ type: "snapshot", version: "dev", agents: [], team, budget, work }));
+      socket.send(JSON.stringify({ type: "snapshot", version: "dev", agents: [], team, budget, work, plan }));
     });
   });
   await page.goto(`${office.address}#key=${office.key}`);
@@ -106,7 +115,12 @@ test("Reading today: the Tokens tab shows the day's budgets, and the star's card
   const workTable = page.getByRole("region", { name: "Work tokens" });
   await expect(workTable.getByRole("row", { name: /Leo/ })).toContainText("1.2M");
   await expect(workTable.getByRole("row", { name: /Whole team/ })).toContainText("3.5M");
+  await expect(page.getByRole("meter", { name: "Plan: 5-hour limit" })).toBeVisible();
+  await expect(page.getByText("Plan: weekly limit").locator("..")).toContainText("unknown");
   await page.screenshot({ path: `${SHOTS}/desktop-tokens.png` });
+
+  await page.getByRole("tab", { name: "Control tower" }).click();
+  await expect(page.getByText("Plan meter: on (status line)")).toBeVisible();
 
   await page.getByRole("tab", { name: "Office" }).click();
   await page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Leo/ }).click();
