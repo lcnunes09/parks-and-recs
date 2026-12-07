@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyEvent, emptyEngineState } from "./engine.ts";
 import { PROJECT_MEMORY_MS, projectsHeard } from "./projects-heard.ts";
 import type { AgentEvent } from "../events/index.ts";
+import type { Roster } from "./ports.ts";
 
 const NOW = Date.UTC(2026, 11, 7, 12, 0);
 const HOUR = 3_600_000;
@@ -55,5 +56,15 @@ describe("projectsHeard", () => {
     const engine = engineOf(note("zoo", HOUR), note("apple", HOUR, "reviewer", "s2"));
 
     expect(projectsHeard(engine, NOW).map((p) => p.name)).toEqual(["apple", "zoo"]);
+  });
+
+  it("lists work with no project name under its agent's area", () => {
+    const roster: Roster = { agents: () => [{ id: "inbox-manager", scheduled: true, area: "Email" }] };
+    const engine = engineOf(
+      note("unknown", HOUR, "inbox-manager", "mail"),
+      note("unknown", 2 * HOUR, "builder", "b"),
+    );
+
+    expect(projectsHeard(engine, NOW, roster).map((p) => p.name)).toEqual(["Email", "unknown"]);
   });
 });

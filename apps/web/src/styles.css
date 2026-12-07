@@ -1803,6 +1803,36 @@ code {
   font-weight: 600;
 }
 
+/* Renaming a project from its card (tidy-office-panels). */
+.projects .rename,
+.projects .rename-form button {
+  font-size: 0.72rem;
+  padding: 0.1rem 0.45rem;
+  margin: 0.1rem 0.25rem 0.1rem 0;
+  border: 1px solid var(--line, #ccc);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.projects .rename-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+.projects .rename-form input {
+  min-width: 0;
+  flex: 1 1 8rem;
+  font: inherit;
+  padding: 0.15rem 0.4rem;
+}
+.projects [role="alert"] {
+  color: #9a3b00;
+  font-size: 0.78rem;
+  margin: 0.15rem 0;
+}
+
 /* Quiet work (tidy-office-panels): a working agent with no news for a while looks hollow and says how long. */
 .dot.stale {
   background: transparent !important;
