@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs";
 import { TEAM_DEFAULT_MODEL } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
+import { CODEX_HOOK_NAMES } from "./codex-mapping.ts";
 import { HOOK_NAMES } from "./hook-mapping.ts";
 import {
+  CODEX_TARGET,
+  codexReporterCommand,
   TEAM_MODEL,
   GATE_MATCHER,
   gateCommand,
@@ -289,6 +292,89 @@ describe("reportsItself (does a project's own settings already report to the rel
     expect(reportsItself('{"hooks":{"Stop":[{"hooks":[{"command":"echo parks"}]}]}}')).toBe(false);
     expect(reportsItself("not json")).toBe(false);
     expect(reportsItself(undefined)).toBe(false);
+  });
+});
+
+describe("Codex connects the same way (add-codex-agent)", () => {
+  const codexCommand = (hook: string) =>
+    codexReporterCommand("/usr/bin/node", "/home/owner/.parks-and-recs/current", hook);
+  const OWNERS_CODEX_HOOKS = `{
+  "description": "My own hooks",
+  "hooks": {
+    "PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "~/bin/guard.sh" }] }]
+  }
+}
+`;
+
+  it("runs the Codex reporter with node, quoted, with the tag that marks it as ours", () => {
+    expect(codexCommand("Stop")).toBe(
+      `"/usr/bin/node" "/home/owner/.parks-and-recs/current/packages/hooks/src/codex-report.ts" Stop ${REPORTER_TAG}`,
+    );
+  });
+
+  it("Connecting Codex shows the change: one background hook per Codex moment, after the owner's own", () => {
+    const plan = planConnect(OWNERS_CODEX_HOOKS, codexCommand, undefined, undefined, CODEX_TARGET);
+    const hooks = (JSON.parse(plan.newText) as { hooks: Record<string, unknown[]> }).hooks;
+
+    expect(plan.added.map((entry) => entry.hook)).toEqual(CODEX_HOOK_NAMES);
+    expect(Object.keys(hooks).sort()).toEqual([...CODEX_HOOK_NAMES].sort());
+    expect(hooks.PreToolUse).toHaveLength(2);
+    expect(JSON.stringify(hooks.PreToolUse?.[0])).toContain("~/bin/guard.sh");
+    expect(plan.newText).toContain('"description": "My own hooks"');
+    expect(plan.newText).not.toContain("Notification");
+  });
+
+  it("does nothing the second time", () => {
+    const once = planConnect(OWNERS_CODEX_HOOKS, codexCommand, undefined, undefined, CODEX_TARGET).newText;
+    expect(planConnect(once, codexCommand, undefined, undefined, CODEX_TARGET)).toEqual({
+      newText: once,
+      added: [],
+    });
+  });
+
+  it("Disconnecting Codex restores its hooks byte for byte", () => {
+    const connected = planConnect(
+      OWNERS_CODEX_HOOKS,
+      codexCommand,
+      undefined,
+      undefined,
+      CODEX_TARGET,
+    ).newText;
+    expect(
+      planDisconnect(connected, OWNERS_CODEX_HOOKS, codexCommand, undefined, undefined, CODEX_TARGET),
+    ).toBe(OWNERS_CODEX_HOOKS);
+  });
+
+  it("removes only ours when the owner changed something since connecting", () => {
+    const connected = planConnect(
+      OWNERS_CODEX_HOOKS,
+      codexCommand,
+      undefined,
+      undefined,
+      CODEX_TARGET,
+    ).newText;
+    const changed = connected.replace('"My own hooks"', '"My hooks, edited"');
+    const after = planDisconnect(
+      changed,
+      OWNERS_CODEX_HOOKS,
+      codexCommand,
+      undefined,
+      undefined,
+      CODEX_TARGET,
+    );
+    expect(after).not.toContain(REPORTER_TAG);
+    expect(after).toContain("~/bin/guard.sh");
+    expect(after).toContain("My hooks, edited");
+  });
+
+  it("refuses a Codex hooks file it cannot read, naming Codex, rather than overwrite it", () => {
+    expect(() => planConnect("{ not json", codexCommand, undefined, undefined, CODEX_TARGET)).toThrow(
+      /Codex/,
+    );
+  });
+
+  it("is independent of Claude Code: the Claude Code plan never adds the Codex reporter", () => {
+    expect(planConnect(undefined, command).newText).not.toContain("codex-report.ts");
   });
 });
 

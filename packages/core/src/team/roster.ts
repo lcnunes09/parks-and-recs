@@ -1,6 +1,7 @@
 import { parse } from "yaml";
 import { z } from "zod";
 import { TEAM_DEFAULT_MODEL } from "../models/index.ts";
+import { outsideToolOf } from "./outside-tools.ts";
 import type { AgentLook, ModelChoice, RosterAgent, Shift } from "../state/index.ts";
 import { definitionFile, harnessFor, MODEL_NAME, type Harness } from "./harness.ts";
 
@@ -99,7 +100,8 @@ function toAgent(entry: AgentEntry, teamDefault: string): RosterAgent & { readon
     ...(entry.title !== undefined ? { title: entry.title } : {}),
     ...(entry.role !== undefined ? { role: entry.role } : {}),
     ...(entry.look !== undefined ? { look: entry.look as AgentLook } : {}),
-    model: choose(entry.model, teamDefault),
+    // An outside tool reports its own model; the team default is the Claude team's.
+    ...(outsideToolOf(entry.kind) === undefined ? { model: choose(entry.model, teamDefault) } : {}),
     ...(shifts !== undefined ? { shifts } : {}),
   };
 }
