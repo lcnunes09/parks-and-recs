@@ -142,6 +142,21 @@ export function motionAt(motion: Pose["motion"], t: number, reducedMotion: boole
   }
 }
 
+/** The lantern's slowest and brightest glow (needs-you-alert): it never drops below this, so it never blinks. */
+const BREATH_LOW = 0.75;
+/** One slow breath every few seconds: calm, not urgent. */
+const BREATH_SECONDS = 3.2;
+
+/**
+ * How bright the lantern over a waiting desk is at time `t` (seconds): slowly brighter and dimmer between 0.75
+ * and 1, never off. With reduced motion it shines steadily at full brightness.
+ */
+export function breath(t: number, reducedMotion: boolean): number {
+  if (reducedMotion) return 1;
+  const wave = (1 - Math.cos((t / BREATH_SECONDS) * 2 * Math.PI)) / 2;
+  return BREATH_LOW + (1 - BREATH_LOW) * wave;
+}
+
 /** Where the legs join the body when standing, in character units. */
 export const HIP_HEIGHT = 0.62;
 

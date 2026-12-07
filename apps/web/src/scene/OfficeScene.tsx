@@ -21,6 +21,7 @@ import {
   placeOf,
   ROOM,
   runBadge,
+  showsLantern,
   STATUS,
   WING_WIDTH,
   wingsFor,
@@ -157,6 +158,7 @@ function Agent({
   reducedMotion,
   onSelect,
   titleOf,
+  lanternOn,
 }: {
   readonly row: AgentRow;
   /** Answers you marked "Got it", so a seen answer stops glowing. */
@@ -165,6 +167,8 @@ function Agent({
   readonly life: LifeStore;
   readonly reducedMotion: boolean;
   readonly onSelect: (id: string) => void;
+  /** "Lantern over the desk" is on (needs-you-alert). */
+  readonly lanternOn: boolean;
 }) {
   const place = placeOf(row);
   const lived: AgentLife | undefined = useStore(life, (s) => s.world.agents.get(row.agentId));
@@ -189,6 +193,8 @@ function Agent({
           light={lightFor(row.state)}
           locked={atGate(row)}
           screen={effect === "run" ? "terminal" : "normal"}
+          lantern={showsLantern(row, lanternOn)}
+          reducedMotion={reducedMotion}
         />
         <DeskEffects effect={effect} reducedMotion={reducedMotion} />
         {!drawn.pose.present && <Tag row={row} onSelect={onSelect} titleOf={titleOf} />}
@@ -384,6 +390,8 @@ export interface OfficeSceneProps {
   readonly life?: LifeStore;
   /** Answers you marked "Got it" (For you). Left out, every waiting answer glows. */
   readonly seen?: ReadonlySet<string>;
+  /** "Lantern over the desk" (needs-you-alert). On if left out. */
+  readonly lantern?: boolean;
 }
 
 const NOTHING_SEEN: ReadonlySet<string> = new Set();
@@ -396,6 +404,7 @@ export default function OfficeScene({
   ceoLook,
   life,
   seen = NOTHING_SEEN,
+  lantern = true,
 }: OfficeSceneProps) {
   const controls = useRef<Controls | null>(null);
   const still = useMemo(() => createLifeStore(), []);
@@ -451,6 +460,7 @@ export default function OfficeScene({
             reducedMotion={reducedMotion}
             onSelect={onSelect}
             titleOf={titleOf}
+            lanternOn={lantern}
           />
         ))}
         <HandOffLines rows={rows} />

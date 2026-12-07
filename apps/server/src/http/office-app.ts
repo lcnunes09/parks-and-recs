@@ -79,6 +79,8 @@ export interface OfficeAppDeps {
   readonly chat?: LiveWindowDeps["chat"];
   /** The model rule (approvals and alerts). Left out, the office shows no model rule. */
   readonly modelRules?: ModelRules;
+  /** Your "Needs you alerts" switches. Left out, windows get none and keep every part on. */
+  readonly alerts?: LiveWindowDeps["alerts"];
 }
 
 /** The only thing the office logs about an answer. */
@@ -296,6 +298,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         ...(deps.life !== undefined ? { life: deps.life } : {}),
         ...(deps.chat !== undefined ? { chat: deps.chat } : {}),
         ...(modelRules !== undefined ? { modelRules } : {}),
+        ...(deps.alerts !== undefined ? { alerts: deps.alerts } : {}),
         ...(questions !== undefined
           ? {
               questions,

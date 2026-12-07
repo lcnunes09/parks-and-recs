@@ -16,7 +16,10 @@ import { TeamList } from "./panels/TeamList.tsx";
 import { TokensTab } from "./panels/TokensTab.tsx";
 import { YouCard } from "./panels/YouCard.tsx";
 import type { AnswerWithAlways, ModelAction } from "./panels/ModelRule.tsx";
-import { ceoWords, nameOf, nameOrId, type FullLook } from "./office-model/index.ts";
+import { MODEL_TOOL, type NeedsYouAlerts } from "@parks-and-recs/core";
+import { useJumpKey } from "./alert/use-jump-key.ts";
+import { useTabAlert } from "./alert/use-tab-alert.ts";
+import { ceoWords, nameOf, nameOrId, needsYouQueue, type FullLook } from "./office-model/index.ts";
 import { createLifeStore, type LifeStore } from "./store/life-store.ts";
 import { rowsOf, type AgentRow, type OfficeStore } from "./store/office-store.ts";
 
@@ -31,6 +34,8 @@ export interface RoomProps {
   readonly life?: LifeStore;
   /** Answers you marked "Got it", so the room stops glowing for them (show-tool-effects). */
   readonly seen?: ReadonlySet<string>;
+  /** "Lantern over the desk" is on (needs-you-alert). */
+  readonly lantern?: boolean;
 }
 
 const TICK_MS = 15_000;
@@ -64,6 +69,10 @@ export interface AppProps {
   readonly onAnswer?: AnswerWithAlways;
   /** Approve on a model alert or Remove on a standing approval. Left out, those buttons are hidden. */
   readonly onModelAction?: ModelAction;
+  /** Sends your "Needs you alerts" switches to the office. Left out (as in tests), your card has no switches. */
+  readonly onAlerts?: (alerts: NeedsYouAlerts) => void;
+  /** The office icon's own drawing, for the tab's waiting badge. Left out, only the tab title counts. */
+  readonly iconSvg?: string;
 }
 
 /**
@@ -81,6 +90,8 @@ export function App({
   life,
   onAnswer,
   onModelAction,
+  onAlerts,
+  iconSvg,
 }: AppProps) {
   const status = useStore(store, (s) => s.status);
   const version = useStore(store, (s) => s.version);
@@ -101,6 +112,7 @@ export function App({
   const budget = useStore(store, (s) => s.budget);
   const cloudCrew = useStore(store, (s) => s.cloudCrew);
   const modelRules = useStore(store, (s) => s.modelRules);
+  const alerts = useStore(store, (s) => s.alerts);
   const work = useStore(store, (s) => s.work);
   const plan = useStore(store, (s) => s.plan);
   // Without office life (as in most tests) a still, empty life store stands in, so the hooks below always run.
@@ -120,6 +132,15 @@ export function App({
   const closeYou = useCallback(() => {
     openYou(false);
   }, [openYou]);
+
+  // Who waits, in the tray's order: the tab and the N key read the same queue as Needs you.
+  const queue = useMemo(() => {
+    const waitingRows = rowsOf({ team, agents, device, budget });
+    const modelQuestions = onAnswer === undefined ? [] : questions.filter((q) => q.tool === MODEL_TOOL);
+    return needsYouQueue(waitingRows, modelQuestions, modelRules.alerts);
+  }, [team, agents, device, budget, questions, modelRules, onAnswer]);
+  useTabAlert(queue.count, alerts.tabCount && status !== "no-key", iconSvg);
+  useJumpKey(queue.agents, selected, select, alerts.jumpKey && status !== "no-key");
 
   if (status === "no-key") return <KeyHelp />;
 
@@ -143,6 +164,7 @@ export function App({
             ceoLook={ceoLook}
             seen={seen}
             {...(life ? { life } : {})}
+            lantern={alerts.lantern}
           />
         </Suspense>
       ) : (
@@ -160,6 +182,7 @@ export function App({
           modelRules={modelRules}
           {...(onAnswer ? { onAnswer } : {})}
           {...(onModelAction ? { onModelAction } : {})}
+          jumpKey={alerts.jumpKey}
         />
         <ForYouTray rows={rows} now={now} seen={seen} onShow={select} onSeen={markSeen} />
         <section className="team-section">
@@ -256,6 +279,7 @@ export function App({
           onWalk={(place) => {
             lifeStore.getState().walkToPlace(place);
           }}
+          {...(onAlerts ? { alerts, onAlerts } : {})}
         />
       )}
     </div>

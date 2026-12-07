@@ -6,6 +6,8 @@ import {
   type Choice,
   type FullLook,
 } from "../office-model/index.ts";
+import type { NeedsYouAlerts } from "@parks-and-recs/core";
+import { AlertSwitches } from "./AlertSwitches.tsx";
 import { CeoAvatar } from "./Avatar.tsx";
 
 export interface YouCardProps {
@@ -16,6 +18,9 @@ export interface YouCardProps {
   readonly onWalk: (place: CeoPlace) => void;
   /** Where you are now, in words ("At your desk", "Walking to the café"). */
   readonly where: string;
+  /** Your "Needs you alerts" switches. Left out (as in older tests), the card has no switches. */
+  readonly alerts?: NeedsYouAlerts;
+  readonly onAlerts?: (alerts: NeedsYouAlerts) => void;
 }
 
 /** The "Walk to" buttons, in the order you meet them in the room. */
@@ -47,7 +52,7 @@ const PARTS: readonly {
  * a change shows at once in the room and your avatar, and the office remembers it in this browser.
  * Built like the agent card: focus moves to it, and Escape or the close button closes it.
  */
-export function YouCard({ look, onLook, onClose, onWalk, where }: YouCardProps) {
+export function YouCard({ look, onLook, onClose, onWalk, where, alerts, onAlerts }: YouCardProps) {
   const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeButton.current?.focus();
@@ -106,6 +111,9 @@ export function YouCard({ look, onLook, onClose, onWalk, where }: YouCardProps) 
           </label>
         ))}
       </fieldset>
+      {alerts !== undefined && onAlerts !== undefined && (
+        <AlertSwitches alerts={alerts} onChange={onAlerts} />
+      )}
     </div>
   );
 }

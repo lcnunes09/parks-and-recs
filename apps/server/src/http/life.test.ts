@@ -94,6 +94,8 @@ describe("office life in the windows", () => {
       ceo: START_CEO,
       chats: { running: new Map(), waits: new Map(), solos: new Map(), count: 0 },
       setOff: false,
+      waitingSince: new Map(),
+      pixelAlert: true,
     });
     expect(JSON.parse(JSON.stringify({ type: "life", life: view }))).toEqual({ type: "life", life: view });
   });
