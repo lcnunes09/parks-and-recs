@@ -81,6 +81,7 @@ export function TokensTab({
       <h2>Tokens today</h2>
       <WorkTable rows={rows} work={work} budget={budget} plan={plan} now={now} />
       <FunBudget budget={budget} starName={starName} />
+      <LastWeekContest budget={budget} rows={rows} />
       <DaysTable budget={budget} work={work} />
       <p className="lede">Times use this computer&apos;s time zone.</p>
       <ModelsTable rows={rows} rules={modelRules} />
@@ -248,6 +249,85 @@ function FunBudget({ budget, starName }: { readonly budget: Budget; readonly sta
           <p>Fun tokens used since the 1st.</p>
         </div>
       </div>
+    </section>
+  );
+}
+
+const NO_STAR_WORDS = {
+  "one-sided": "No Agent of the Week: one teammate did nearly all the work.",
+  "too-few": "No Agent of the Week: fewer than two teammates had a full week of work.",
+} as const;
+
+const hoursAndMinutes = (minutes: number) =>
+  minutes < 60
+    ? `${String(minutes)} min`
+    : `${String(Math.floor(minutes / 60))} h${minutes % 60 === 0 ? "" : ` ${String(minutes % 60)} min`}`;
+
+/**
+ * How last week's Agent of the Week was decided (fairer-agent-of-the-week): each teammate's working time, working
+ * turns and days, and work tokens when they were known; the ★ on the winner, or the reason nobody won.
+ */
+function LastWeekContest({ budget, rows }: { readonly budget: Budget; readonly rows: readonly AgentRow[] }) {
+  const { contest } = budget;
+  if (!budget.on || contest === undefined || contest.rows.length === 0) return null;
+  const nameFor = (agentId: string) => {
+    const found = rows.find((r) => r.agentId === agentId);
+    return found === undefined ? agentId : nameOf(found);
+  };
+  const headline =
+    contest.winner !== undefined
+      ? `${nameFor(contest.winner)} got the ★ for last week.`
+      : NO_STAR_WORDS[contest.reason ?? "too-few"];
+  return (
+    <section className="contest" aria-label="Last week's Agent of the Week">
+      <h3>Last week&apos;s Agent of the Week</h3>
+      <p className="lede">{headline}</p>
+      <div className="table-wrap">
+        <table className="board" aria-label="Last week's contest">
+          <thead>
+            <tr>
+              <th scope="col">Agent</th>
+              <th scope="col" className="num">
+                Working time
+              </th>
+              <th scope="col" className="num">
+                Working turns
+              </th>
+              <th scope="col" className="num">
+                Days
+              </th>
+              {contest.tokensKnown && (
+                <th scope="col" className="num">
+                  Work tokens
+                </th>
+              )}
+              <th scope="col" className="num">
+                Share
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {contest.rows.map((r) => (
+              <tr key={r.agentId}>
+                <th scope="row">
+                  {nameFor(r.agentId)}
+                  {r.agentId === contest.winner && " ★"}
+                </th>
+                <td className="num">{hoursAndMinutes(r.minutes)}</td>
+                <td className="num">{r.workingTurns}</td>
+                <td className="num">{r.days}</td>
+                {contest.tokensKnown && <td className="num">{k(r.tokens ?? 0)}</td>}
+                <td className="num">{r.percent}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="lede">
+        Each measure is a teammate&apos;s share of the team&apos;s week; the ★ goes to the highest average.
+        Turns count when a tool was used, and a turn counts at most 30 minutes.
+        {!contest.tokensKnown && " Work tokens were not known last week, so they were left out."}
+      </p>
     </section>
   );
 }

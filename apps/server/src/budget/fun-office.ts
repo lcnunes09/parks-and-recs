@@ -5,7 +5,7 @@ import type { EventLog } from "../event-log/event-log.ts";
 import { anthropicWriter } from "./anthropic-writer.ts";
 import { FunClock, currentStar } from "./fun-clock.ts";
 import { FunDesk, type Writer } from "./fun-desk.ts";
-import { budgetReport, type BudgetReport } from "./report.ts";
+import { budgetReport, contestView, type BudgetReport } from "./report.ts";
 import { SqliteSpendLedger } from "./sqlite-spend-ledger.ts";
 
 export interface FunOfficeDeps {
@@ -65,7 +65,8 @@ export function startFunOffice(deps: FunOfficeDeps): FunOffice {
   });
   return {
     desk,
-    report: () => budgetReport({ ledger, roster, now: deps.now, star }),
+    report: () =>
+      budgetReport({ ledger, roster, now: deps.now, star, contest: () => contestView(clock.contest()) }),
     tick: () => clock.tick(),
     stop: () => {
       ledger.close();
