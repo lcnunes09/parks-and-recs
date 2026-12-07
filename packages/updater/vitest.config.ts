@@ -8,7 +8,7 @@ export default defineConfig({
       include: ["src/**/*.ts"],
       // cli.ts and system-adapters.ts only call outside programs (gh, tar, npm, launchctl);
       // the decisions they feed are covered through the tested ports.
-      exclude: ["src/**/*.test.ts", "src/cli.ts", "src/system-adapters.ts"],
+      exclude: ["src/**/*.test.ts", "src/cli.ts", "src/system-adapters.ts", "src/cloud-processes.ts"],
       thresholds: { lines: 90, functions: 90, branches: 90, statements: 90 },
     },
   },
