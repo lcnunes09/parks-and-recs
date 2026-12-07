@@ -23,6 +23,17 @@ so a difference is always a decision and never an accident.
   (Approve once, Always for Iris, Deny) and the alert (Approve, Keep the rule). Built as drawn, except: the
   card keeps its "Started on" line at the top as well, and the Tokens tab's model column is its own small
   "Models" table under the budgets, so it also shows while the fun budget is off.
+  Version 6.7 (show-work-tokens, proposed 2026-12-07, approved with that change's pull request): a grey token
+  pill on each name tag ("◈ 1.2M", hidden at 0), "1.2M today" at the right of each Team row, a Tokens section on
+  the card (today, this week, one line per model with its chip, what the number is made of, the fun wallet on its
+  own line), and on the Tokens tab a Work tokens section first (5-hour and weekly plan meters, "unknown" without a
+  reading, one row per agent and a total) with the fun budget under its own heading; the Control tower says
+  "Plan meter: on (status line)". Pictures: [`tokens-work.png`](prototype-v6/tokens-work.png),
+  [`card-tokens.png`](prototype-v6/card-tokens.png).
+  Version 6.6 (show-tool-effects, 2026-12-07): a small effect at the desk for the kind of tool an agent uses,
+  from the tool's name only: a blue radar while it searches, yellow sparks while it edits, a dark terminal with a
+  blinking cursor while it runs a command, and a quiet teal glow under the chair while its answer waits for you
+  (until "Got it"). Remy (Codex) shows the terminal and the sparks. With reduced motion every effect is still.
 - Version 5, 2026-12-04: the compact left column with slim scrollbars, always in the lakeside park.
 - Reference screenshots (sample data), in [`prototype-v6/`](prototype-v6/):
 

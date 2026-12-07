@@ -29,6 +29,7 @@ import { postToRelay } from "./relay/relay-forwarder.ts";
 import { sharingSettings } from "./relay/sharing.ts";
 import { SqliteSeatBook } from "./seats/sqlite-seat-book.ts";
 import { startTicker } from "./ticker.ts";
+import { WorkTokens } from "./work/work-tokens.ts";
 
 /** The built office page, inside the same installed version as this server (`apps/web/dist`). */
 export const WEB_ROOT = fileURLToPath(new URL("../../web/dist", import.meta.url));
@@ -121,8 +122,24 @@ export async function startOffice({
         });
   if (fun !== undefined) say("The fun budget is on.");
 
+  // Work tokens per agent, from the counts on notes (show-work-tokens): rebuilt from the history, no table of its own.
+  const work = new WorkTokens({
+    log,
+    bus,
+    today: () => localDate(clock.now()),
+    later: (run, ms) => {
+      const timer = setTimeout(run, ms);
+      timer.unref();
+      return () => {
+        clearTimeout(timer);
+      };
+    },
+  });
+  work.start();
+
   const stopTicker = startTicker(() => {
     projection.refresh();
+    work.tick();
     void fun?.tick();
   });
 
@@ -197,6 +214,7 @@ export async function startOffice({
     ...(questions !== undefined ? { questions } : {}),
     ...(writeAnswer !== undefined ? { writeAnswer } : {}),
     ...(fun !== undefined ? { budget: fun.report } : {}),
+    work: () => work.view(),
     cloudCrew: relay !== undefined,
     ...(relay !== undefined ? { relayRefused: relay.refused } : {}),
     life,
@@ -219,6 +237,7 @@ export async function startOffice({
       stopTicker();
       await app.close();
       projection.stop();
+      work.stop();
       modelRules.stop();
       approvals.close();
       fun?.stop();
