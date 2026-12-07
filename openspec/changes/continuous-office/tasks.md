@@ -13,7 +13,7 @@
 ## 3. The page shows the office's life
 
 - [x] 3.1 Test first: the page draws frames from the office and smooths walking; reduced motion shows the newest frame; the page stops sending `banter` and shows the office's chat
-- [ ] 3.2 e2e: "A refresh" and "Two tabs"; design shots unchanged
+- [x] 3.2 e2e: "A refresh" and "Two tabs"; design shots unchanged
 
 ## 4. The same day on every computer
 
