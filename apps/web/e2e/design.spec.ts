@@ -29,14 +29,13 @@ test.beforeAll(async () => {
   // A hand-off: the Generalist has the UX designer working as its helper (dotted line, helper badge).
   await office.post("subagent_started", "generalist", { helper: "ux-designer" });
   await office.post("tool_started", "ux-designer", { tool: "Read" });
-  // Cloud work at the team's desks: a thread from your phone sits with the teammate its title fits (a spec, so Iris),
+  // Cloud work at the team's desks: a thread from your phone gets the next free teammate (one teammate per thread),
   // and a roster agent works in the cloud at her own desk.
   await office.post("tool_started", "generalist", {
     sessionId: "cloud-thread",
     tool: "Bash",
     runsIn: "cloud",
     cloudEnv: "Default",
-    sessionName: "Write a spec for the cloud card",
   });
   await office.post("prompt_received", "spec-writer", { runsIn: "cloud" });
   // Work pipeline: a spec thread that finished (waiting for your approval), and a build thread still going.
@@ -88,7 +87,7 @@ test.describe("desktop", () => {
     await page.screenshot({ path: `${SHOTS}/desktop-agent-card.png` });
     await page.keyboard.press("Escape");
 
-    // Cloud work at its own teammate's desk (Iris, the spec writer, from the title): her card says where it runs.
+    // Cloud work at its own teammate's desk (Iris, the next free teammate): her card says where it runs.
     await page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Iris/ }).click();
     await expect(page.getByRole("dialog", { name: "Iris" })).toContainText("Claude's cloud · Default");
     await page.screenshot({ path: `${SHOTS}/desktop-cloud-at-desk.png` });
@@ -271,7 +270,7 @@ test.describe("phone", () => {
 test.describe("extra teammates (one-teammate-per-thread)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("threads that fit nobody bring extra teammates to new-hires desks", async ({ page }) => {
+  test("an eighth thread brings Nova to a new-hires desk", async ({ page }) => {
     test.setTimeout(300_000);
     // More threads than teammates: every thread of the day so far plus new ones, until the team is full.
     for (let i = 0; i < 9; i += 1) {
@@ -279,7 +278,7 @@ test.describe("extra teammates (one-teammate-per-thread)", () => {
     }
     await open(page);
     await expect(
-      page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Nova/ }).first(),
+      page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Nova/ }),
     ).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/desktop-extra-teammate.png` });
   });
