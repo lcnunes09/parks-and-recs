@@ -12,6 +12,8 @@ import { funKeyFrom } from "./budget/anthropic-writer.ts";
 import type { Writer } from "./budget/fun-desk.ts";
 import { startFunOffice } from "./budget/fun-office.ts";
 import { buildOfficeApp, type AnswerLogLine, type RequestLogLine } from "./http/office-app.ts";
+import { localDate, ModelRules } from "./models/model-rules.ts";
+import { SqliteModelApprovals } from "./models/sqlite-model-approvals.ts";
 import { officeVersion } from "./office-version.ts";
 import { OfficeProjection } from "./projection/office-projection.ts";
 import { QuestionDesk } from "./questions/question-desk.ts";
@@ -78,6 +80,16 @@ export async function startOffice({
   const bus = new InProcessEventBus<OfficeMessage>();
   const projection = new OfficeProjection({ log, bus, clock, roster });
   projection.start();
+  // The model rule: the owner's standing approvals live in the same database; alerts are worked out live.
+  const approvals = SqliteModelApprovals.open(config.dbPath);
+  const modelRules = new ModelRules({
+    store: approvals,
+    team,
+    agents: () => projection.snapshot(),
+    bus,
+    today: () => localDate(clock.now()),
+  });
+  modelRules.start();
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
   const officeEnv = readFileSync(config.tokenPath, "utf8");
 
@@ -139,6 +151,7 @@ export async function startOffice({
     ...(fun !== undefined ? { fun: fun.desk, budget: fun.report } : {}),
     cloudCrew: relay !== undefined,
     ...(relay !== undefined ? { relayRefused: relay.refused } : {}),
+    modelRules,
   });
   await app.listen({ host: LOOPBACK, port: config.port });
 
@@ -153,6 +166,8 @@ export async function startOffice({
       stopTicker();
       await app.close();
       projection.stop();
+      modelRules.stop();
+      approvals.close();
       fun?.stop();
       log.close();
     },

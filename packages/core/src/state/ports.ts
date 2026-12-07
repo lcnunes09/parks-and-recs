@@ -25,6 +25,23 @@ export interface RosterAgent {
   readonly definition?: string;
   /** Steps that wait for the owner's sign-off, such as "merge-to-main". */
   readonly signOff?: readonly string[];
+  /** The model this agent is set to work on, and whether that is its own or the team default. */
+  readonly model?: ModelChoice;
+  /** A scheduled agent's shifts (each one cloud scheduled task), each with its own model. */
+  readonly shifts?: readonly Shift[];
+}
+
+/** A model id as the roster sets it: the agent's (or shift's) own, or the team default. */
+export interface ModelChoice {
+  readonly id: string;
+  readonly source: "agent" | "team-default";
+}
+
+/** One shift of a scheduled agent: its name in the office, the scheduled task it runs, and its model. */
+export interface Shift {
+  readonly name: string;
+  readonly task: string;
+  readonly model: ModelChoice;
 }
 
 /** How an agent's character looks. Colours are plain hex values; every field is optional. */

@@ -1,0 +1,27 @@
+## 1. Move life's code
+
+- [ ] 1.1 Move the life reducers and work-line rules from the web into core, tests moving with them, no behaviour change
+
+## 2. The office runs life (one computer)
+
+- [ ] 2.1 Test first: `LifeHost` ticks on wall-clock seconds, applies timestamped inputs in order, same seed gives the same world
+- [ ] 2.2 Test first: checkpoints and replay for a late input; replay from midnight on start ("After an update", "Away for an hour")
+- [ ] 2.3 Test first: snapshot and per-tick `life` messages; validated `walk` message ("You walk"); `banter` message removed ("The page cannot ask")
+- [ ] 2.4 Test first: the office keeps today's chat, makes work and life lines, sends the newest 100 on connect ("A reload keeps the chat")
+- [ ] 2.5 Test first: the office asks the fun desk for meeting and invite lines itself
+
+## 3. The page shows the office's life
+
+- [ ] 3.1 Test first: the page draws frames from the office and smooths walking; reduced motion shows the newest frame
+- [ ] 3.2 e2e: "A refresh" and "Two tabs"; design shots unchanged
+
+## 4. The same day on every computer
+
+- [ ] 4.1 Relay: shared seed (read key), `walk` and `said` notes (computer key), test first
+- [ ] 4.2 Test first: two hosts fed the same notes in different arrival orders end with the same world ("Two computers", "Back from sleep")
+- [ ] 4.3 Test first: only the office with the fun key asks; shared lines are re-checked and attach to the same meeting ("One key, two screens")
+- [ ] 4.4 Docs: what is shared, and keeping both computers on the same release
+
+## 5. Check
+
+- [ ] 5.1 (You) Refresh the office and open it on both computers: the same people at the same spots, and the chat stays
