@@ -52,6 +52,19 @@ describe("office store", () => {
     expect(store.getState().questions).toEqual([]);
   });
 
+  it("keeps the projects the office has heard of, none until it says, and follows its news", () => {
+    const store = createOfficeStore();
+    expect(store.getState().projects).toBeUndefined();
+
+    const heard = [{ name: "parks-and-recs", lastNoteAt: 1_700_000_000_000 }];
+    store.getState().apply({ type: "snapshot", team, agents: [], projects: heard });
+    expect(store.getState().projects).toEqual(heard);
+    store.getState().apply({ type: "projects", projects: [] });
+    expect(store.getState().projects).toEqual([]);
+    store.getState().apply({ type: "snapshot", team, agents: [] });
+    expect(store.getState().projects).toBeUndefined();
+  });
+
   it("knows whether the Cloud crew is set up, off until the office says", () => {
     const store = createOfficeStore();
     expect(store.getState().cloudCrew).toEqual({ on: false });
@@ -88,21 +101,28 @@ describe("office store", () => {
 
   it("keeps work tokens from the picture and each change, and puts each agent's on its row (show-work-tokens)", () => {
     const store = createOfficeStore();
-    expect(store.getState().work).toEqual({ agents: {}, days: [] });
+    expect(store.getState().work).toEqual({ agents: {}, threads: [], days: [] });
     const leo = {
       today: 1_200,
       week: 3_000,
       models: [{ model: "claude-sonnet-5-5", today: 1_200 }],
       parts: { input: 1_200, cacheWrite: 0, cacheRead: 0, output: 0 },
     };
-    store
-      .getState()
-      .apply({ type: "snapshot", team, agents: [], work: { agents: { builder: leo }, days: [] } });
+    store.getState().apply({
+      type: "snapshot",
+      team,
+      agents: [],
+      work: { agents: { builder: leo }, threads: [], days: [] },
+    });
     expect(store.getState().work.agents.builder).toEqual(leo);
-    store.getState().apply({ type: "work", work: { agents: {}, days: [] } });
+    store.getState().apply({ type: "work", work: { agents: {}, threads: [], days: [] } });
     expect(store.getState().work.agents).toEqual({});
 
-    const [row, quiet] = rowsOf({ team, agents: new Map(), work: { agents: { builder: leo }, days: [] } });
+    const [row, quiet] = rowsOf({
+      team,
+      agents: new Map(),
+      work: { agents: { builder: leo }, threads: [], days: [] },
+    });
     expect(row?.work).toEqual(leo);
     expect(quiet).not.toHaveProperty("work");
   });
@@ -347,5 +367,39 @@ describe("model rules", () => {
 
     store.getState().apply({ type: "snapshot", team: [], agents: [] });
     expect(store.getState().modelRules).toEqual({ approvals: [], alerts: [] });
+  });
+});
+
+describe("project names you gave (tidy-office-panels)", () => {
+  const team = [{ agentId: "inbox-manager", title: "Inbox Manager", seat: 0 }];
+  const agent = { agentId: "inbox-manager", state: "thinking" as const, project: "unknown" };
+
+  it("shows work with no name as Other work and keeps the office's own name for renaming", () => {
+    const [row] = rowsOf({ team: team as never, agents: new Map([["inbox-manager", agent]]) });
+
+    expect(row).toMatchObject({ project: "Other work", projectKey: "unknown" });
+  });
+
+  it("shows the name you gave on every row", () => {
+    const [row] = rowsOf({
+      team: team as never,
+      agents: new Map([["inbox-manager", agent]]),
+      projectNames: { unknown: "Taxes" },
+    });
+
+    expect(row).toMatchObject({ project: "Taxes", projectKey: "unknown" });
+  });
+
+  it("keeps the office's names from the snapshot and from news, and the office's refusal", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", agents: [], team: [], projectNames: { unknown: "Taxes" } });
+    expect(store.getState().projectNames).toEqual({ unknown: "Taxes" });
+
+    store.getState().apply({ type: "rename_refused", project: "unknown", reason: "taken" });
+    expect(store.getState().renameRefused).toEqual({ project: "unknown", reason: "taken" });
+
+    store.getState().apply({ type: "project_names", names: {} });
+    expect(store.getState().projectNames).toEqual({});
+    expect(store.getState().renameRefused).toBeUndefined();
   });
 });

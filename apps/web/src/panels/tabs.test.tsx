@@ -95,6 +95,16 @@ describe("ProjectsTab", () => {
     ]);
   });
 
+  it("Projects remembers: a project nobody is in right now shows 'Last work 2 h ago'", () => {
+    const heard = [{ name: "parks-and-recs", lastNoteAt: NOW - 2 * 60 * MIN }];
+
+    render(<ProjectsTab rows={[row("builder", "Builder", { state: "idle" })]} heard={heard} now={NOW} />);
+
+    const card = screen.getByRole("heading", { level: 3, name: "parks-and-recs" }).closest("li");
+    expect(card?.textContent).toContain("Last work 2 h ago");
+    expect(card?.textContent).toContain("Nobody working here right now");
+  });
+
   it("explains where projects come from before there are any", () => {
     render(<ProjectsTab rows={[row("builder", "Builder", { state: "idle" })]} />);
 
@@ -175,7 +185,7 @@ describe("ControlTowerTab", () => {
         "Your computer",
         "Default (set in Claude Code)",
         "Accept edits",
-        "Read, Bash",
+        "2 toolsRead, Bash",
         "Merge to main",
         "1 min ago",
       ],

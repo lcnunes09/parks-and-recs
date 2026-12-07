@@ -50,10 +50,43 @@ describe("modelChip (spec: Each agent's model is easy to see)", () => {
 });
 
 describe("modelLine (the card's Model line)", () => {
-  it("Missing model: says the team default", () => {
+  it("Missing model: says Not reported, and only then what the roster sets, never as the running model", () => {
     expect(modelLine({ agentId: "qa-tester", member: { model: sonnet } }, NO_MODEL_RULES)).toBe(
-      "Sonnet 5.5 (team default)",
+      "Not reported (set in the roster: Sonnet 5.5, team default)",
     );
+  });
+
+  describe("one true model (spec: tidy-office-panels, The model)", () => {
+    const cloudSam = {
+      agentId: "generalist",
+      member: { model: sonnet },
+      work: {
+        models: [
+          { model: "claude-sonnet-5-5", today: 10 },
+          { model: "claude-opus-5-5", today: 3_300_000 },
+        ],
+      },
+    };
+
+    it("takes the model from the session log when the hooks did not say, and says so", () => {
+      expect(modelLine(cloudSam, NO_MODEL_RULES)).toBe("Opus 5.5 (from the session log)");
+    });
+
+    it("the chip, the alert and the card agree: Opus 5.5, not approved, never Sonnet", () => {
+      expect(modelChip(cloudSam, rules)).toEqual({ words: "Not approved: Opus 5.5", state: "not-approved" });
+      expect(modelLine(cloudSam, rules)).not.toContain("Sonnet");
+    });
+
+    it("prefers what the session reported over the log", () => {
+      expect(modelLine({ ...cloudSam, model: "claude-haiku-5-5" }, NO_MODEL_RULES)).toMatch(/^Haiku 5\.5 \(/);
+    });
+
+    it("ignores log models that did no work today", () => {
+      const quiet = { ...cloudSam, work: { models: [{ model: "claude-opus-5-5", today: 0 }] } };
+      expect(modelLine(quiet, NO_MODEL_RULES)).toBe(
+        "Not reported (set in the roster: Sonnet 5.5, team default)",
+      );
+    });
   });
 
   it("Approved model: says when you approved it", () => {
@@ -68,7 +101,7 @@ describe("modelLine (the card's Model line)", () => {
         { agentId: "a", member: { model: { id: "claude-haiku-5-5", source: "agent" } } },
         NO_MODEL_RULES,
       ),
-    ).toBe("Haiku 5.5 (set for this agent)");
+    ).toBe("Not reported (set in the roster: Haiku 5.5, set for this agent)");
     expect(modelLine({ agentId: "generalist", model: "claude-opus-5-5", member: {} }, rules)).toBe(
       "Opus 5.5 (not approved)",
     );

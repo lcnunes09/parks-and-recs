@@ -2,16 +2,16 @@
 
 ## 1. Count work tokens per thread
 
-- [ ] 1.1 Failing tests in work-tally.test.ts: per-thread totals for today and this week, helpers counted for their
+- [x] 1.1 Failing tests in work-tally.test.ts: per-thread totals for today and this week, helpers counted for their
       thread, repeated notes counted once, latest title wins, "Untitled session" when there is none
-- [ ] 1.2 Add the per-session index and `threads(today, period)` to `WorkTally`; make 1.1 pass
-- [ ] 1.3 Failing test, then add shares (whole percent of the period total)
+- [x] 1.2 Add the per-session index and `threads(today, period)` to `WorkTally`; make 1.1 pass
+- [x] 1.3 Failing test, then add shares (whole percent of the period total)
 
 ## 2. Show the list on the Tokens tab
 
-- [ ] 2.1 Failing view tests: six rows, "Show all", Today/This week switch, agent portrait, click opens the card
-- [ ] 2.2 Build the "Threads using the most" section to match the prototype (UX designer; bump the prototype)
-- [ ] 2.3 Design check screenshots on the PR
+- [x] 2.1 Failing view tests: six rows, "Show all", Today/This week switch, agent portrait, click opens the card
+- [x] 2.2 Build the "Threads using the most" section to match the prototype (UX designer; bump the prototype)
+- [x] 2.3 Design check screenshots on the PR
 
 ## 3. Plan meter wording and the Fable row
 

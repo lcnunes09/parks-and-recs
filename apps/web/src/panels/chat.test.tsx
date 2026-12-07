@@ -111,4 +111,57 @@ describe("ChatSection", () => {
     rerender(<ChatSection rows={rows} chat={chat} open={false} onToggle={toggle} />);
     expect(screen.queryByRole("listitem")).toBeNull();
   });
+
+  describe("follows the newest line (tidy-office-panels)", () => {
+    /** jsdom has no layout: give the scrolling section a fixed size, a tall content and a scroll position. */
+    function sized(section: HTMLElement, scrollTop: number): void {
+      Object.defineProperty(section, "clientHeight", { configurable: true, value: 200 });
+      Object.defineProperty(section, "scrollHeight", { configurable: true, value: 1000 });
+      section.scrollTop = scrollTop;
+      fireEvent.scroll(section);
+    }
+    const more = (n: number): ChatLine[] =>
+      Array.from({ length: n }, (_, i) => ({
+        at: AT + i + 1,
+        from: "builder",
+        text: `Line ${String(i)}`,
+        kind: "work",
+      }));
+
+    it("Following along: at the bottom, a new line scrolls into view", () => {
+      const { rerender } = render(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} />);
+      const section = screen.getByRole("region", { name: "Office chat" });
+      sized(section, 800);
+
+      rerender(<ChatSection rows={rows} chat={[...chat, ...more(1)]} open onToggle={vi.fn()} />);
+
+      expect(section.scrollTop).toBe(1000);
+      expect(screen.queryByRole("button", { name: /new/ })).toBeNull();
+    });
+
+    it('Reading back: stays where you are and shows "↓ 3 new"; choosing it shows the newest line', () => {
+      const { rerender } = render(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} />);
+      const section = screen.getByRole("region", { name: "Office chat" });
+      sized(section, 100);
+
+      rerender(<ChatSection rows={rows} chat={[...chat, ...more(3)]} open onToggle={vi.fn()} />);
+
+      expect(section.scrollTop).toBe(100);
+      fireEvent.click(screen.getByRole("button", { name: "↓ 3 new" }));
+      expect(section.scrollTop).toBe(1000);
+      expect(screen.queryByRole("button", { name: /new/ })).toBeNull();
+    });
+
+    it("Scrolling back to the bottom clears the count", () => {
+      const { rerender } = render(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} />);
+      const section = screen.getByRole("region", { name: "Office chat" });
+      sized(section, 100);
+      rerender(<ChatSection rows={rows} chat={[...chat, ...more(2)]} open onToggle={vi.fn()} />);
+      expect(screen.getByRole("button", { name: "↓ 2 new" })).toBeTruthy();
+
+      sized(section, 800);
+
+      expect(screen.queryByRole("button", { name: /new/ })).toBeNull();
+    });
+  });
 });

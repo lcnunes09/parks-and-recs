@@ -9,3 +9,14 @@ export {
   type AgentPlace,
 } from "./derive-agent-states.ts";
 export { CLOUD_CREW_PREFIX, CLOUD_QUIET_MS, isCloudCrew, mainAgentOf } from "./cloud-crew.ts";
+export {
+  checkProjectName,
+  MAX_PROJECT_NAME,
+  OTHER_WORK,
+  projectBase,
+  projectLabel,
+  UNKNOWN_PROJECT,
+  type NameCheck,
+  type ProjectNames,
+} from "./project-label.ts";
+export { PROJECT_MEMORY_MS, projectsHeard, type HeardProject } from "./projects-heard.ts";

@@ -176,7 +176,7 @@ describe("App", () => {
     expect(within(column).getByRole("navigation", { name: "Team" })).toBeDefined();
   });
 
-  it("opens Projects and Board as full pages over the room, and keeps Needs you in view", () => {
+  it("opens Projects and Board as full pages over the room, with no Needs you button while nothing waits", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [] });
     const { container } = render(<App store={store} clock={() => NOW} />);
@@ -184,7 +184,32 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Board" }));
 
     expect(container.querySelector(".office")?.getAttribute("data-view")).toBe("board");
-    expect(screen.getByRole("complementary", { name: "Needs you" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: /^Needs you \d/ })).toBeNull();
+  });
+
+  it("On another page: a 'Needs you N' button takes you back to the office with Needs you unfolded", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "blocked" }] });
+    const { container } = render(<App store={store} clock={() => NOW} />);
+    const tray = screen.getByRole("complementary", { name: "Needs you" });
+    fireEvent.click(within(tray).getByRole("button", { name: /Needs you/ }));
+    expect(
+      within(tray)
+        .getByRole("button", { name: /Needs you/ })
+        .getAttribute("aria-expanded"),
+    ).toBe("false");
+    // No button on the office view itself: Needs you is right there.
+    expect(screen.queryByRole("button", { name: "Needs you 1" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Board" }));
+    fireEvent.click(screen.getByRole("button", { name: "Needs you 1" }));
+
+    expect(container.querySelector(".office")?.getAttribute("data-view")).toBe("office");
+    expect(
+      within(tray)
+        .getByRole("button", { name: /Needs you/ })
+        .getAttribute("aria-expanded"),
+    ).toBe("true");
   });
 
   it("keeps every panel working, with a note, when the browser cannot draw 3D", () => {
