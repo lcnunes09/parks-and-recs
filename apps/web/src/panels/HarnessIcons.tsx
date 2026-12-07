@@ -99,19 +99,27 @@ export function HowItRuns({
   row,
   titleOf,
   now,
+  model,
 }: {
   readonly row: HarnessRow;
   readonly titleOf: (agentId: string) => string;
   readonly now: number;
+  /** The Model line with where it came from, and one line per shift (spec: model-rules). Left out, the plain model. */
+  readonly model?: { readonly line: string; readonly shifts: readonly string[] };
 }) {
+  const facts = howItRuns(row, titleOf, now).flatMap(([label, words]): [string, string][] =>
+    label !== "Model" || model === undefined
+      ? [[label, words]]
+      : [[label, model.line], ...model.shifts.map((shift): [string, string] => ["Shift", shift])],
+  );
   const chips = permissionChips(row.member.harness);
   const levels = [...CHIP_WORDS.keys()].filter((level) => chips.some((c) => c.level === level));
   return (
     <section className="how-it-runs" aria-label="How it runs">
       <h3>How it runs</h3>
       <dl>
-        {howItRuns(row, titleOf, now).map(([label, words]) => (
-          <div key={label}>
+        {facts.map(([label, words]) => (
+          <div key={`${label}:${words}`}>
             <dt>{label}</dt>
             <dd>{words}</dd>
           </div>

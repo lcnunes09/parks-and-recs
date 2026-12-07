@@ -4,6 +4,8 @@ import {
   type FullLook,
   inTheCloud,
   nameOf,
+  NO_MODEL_RULES,
+  type ModelRules,
   sinceWords,
   STATUS,
 } from "../office-model/index.ts";
@@ -13,6 +15,7 @@ import { JobTag } from "./JobTag.tsx";
 import { Star } from "./Star.tsx";
 import { Avatar, CeoAvatar } from "./Avatar.tsx";
 import { StatusDot } from "./StatusDot.tsx";
+import { ModelChip, RuleLine } from "./ModelRule.tsx";
 
 export interface TeamListProps {
   readonly rows: readonly AgentRow[];
@@ -24,6 +27,8 @@ export interface TeamListProps {
   readonly onOpenYou: () => void;
   /** Whether the office hears cloud work (a relay is set up) and whether the relay refused its key. Left out, no line. */
   readonly cloudCrew?: CloudWork;
+  /** Your model approvals, for each row's model chip. */
+  readonly modelRules?: ModelRules;
 }
 
 type CloudWork = { readonly on: boolean; readonly refused?: boolean };
@@ -40,10 +45,12 @@ function AgentRowButton({
   row,
   now,
   onSelect,
+  modelRules,
 }: {
   readonly row: AgentRow;
   readonly now: number;
   readonly onSelect: (agentId: string) => void;
+  readonly modelRules: ModelRules;
 }) {
   const word = STATUS[row.state].word;
   const doing = doingNow(row);
@@ -62,6 +69,7 @@ function AgentRowButton({
         <JobTag row={row} />
         {inTheCloud(row) && <span className="chip chip-cloud">In the cloud</span>}
         <OutsideToolChip row={row} />
+        <ModelChip row={row} rules={modelRules} />
       </span>
       <span className="status">{word}</span>
       {/* "Free · Free" says nothing twice: doing-now only shows when it adds something. */}
@@ -76,9 +84,18 @@ function AgentRowButton({
  * own row with a small cloud chip, so nobody new appears. One line at the end says whether cloud work can reach
  * the office. Each row opens the agent's card.
  */
-export function TeamList({ rows, now, onSelect, ceoLook, onOpenYou, cloudCrew }: TeamListProps) {
+export function TeamList({
+  rows,
+  now,
+  onSelect,
+  ceoLook,
+  onOpenYou,
+  cloudCrew,
+  modelRules = NO_MODEL_RULES,
+}: TeamListProps) {
   return (
     <>
+      <RuleLine />
       <nav aria-label="Team">
         <ul className="team-list">
           <li>
@@ -90,7 +107,7 @@ export function TeamList({ rows, now, onSelect, ceoLook, onOpenYou, cloudCrew }:
           </li>
           {byUrgency(rows).map((row) => (
             <li key={row.agentId}>
-              <AgentRowButton row={row} now={now} onSelect={onSelect} />
+              <AgentRowButton row={row} now={now} onSelect={onSelect} modelRules={modelRules} />
             </li>
           ))}
         </ul>

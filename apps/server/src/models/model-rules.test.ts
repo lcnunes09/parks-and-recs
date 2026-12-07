@@ -88,6 +88,16 @@ describe("ModelRules", () => {
     expect(published).toHaveLength(1);
   });
 
+  it("Always: a yes on a model question becomes a standing approval", () => {
+    const { rules, published } = setup();
+    rules.approveAsked("builder", "claude-opus-5-5");
+    rules.approveAsked("builder", "<not a model>");
+    expect(rules.view().approvals).toEqual([
+      { agentId: "builder", model: "claude-opus-5-5", approvedOn: "2026-12-08" },
+    ]);
+    expect(published).toHaveLength(1);
+  });
+
   it("allows Sonnet and Haiku without any approval", () => {
     const { rules } = setup();
     expect(rules.isApproved("builder", "claude-sonnet-5-5")).toBe(true);
