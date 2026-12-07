@@ -12,7 +12,7 @@ const TOKEN = "test-token-that-is-long-enough-0123456789";
 const GOOD_HEADERS = { host: `127.0.0.1:${PORT}`, authorization: `Bearer ${TOKEN}` };
 
 const apps: OfficeApp[] = [];
-function setup() {
+function setup(options: { version?: string } = {}) {
   const log = SqliteEventLog.open(":memory:");
   const bus = new InProcessEventBus<OfficeMessage>();
   const clock = manualClock();
@@ -28,6 +28,7 @@ function setup() {
     bus,
     writeLog: (line) => logLines.push(line),
     team: [],
+    ...options,
   });
   apps.push(app);
   return { app, log, logLines };
@@ -143,7 +144,17 @@ describe("GET /health", () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ status: "ok" });
+    expect(response.json()).toEqual({ status: "ok", version: "dev" });
+  });
+
+  it("says which release is answering, so the updater can tell its own office from another one on the port", async () => {
+    const { app } = setup({ version: "v1.2.3" });
+    const response = await app.inject({
+      method: "GET",
+      url: "/health",
+      headers: { host: GOOD_HEADERS.host },
+    });
+    expect(response.json()).toEqual({ status: "ok", version: "v1.2.3" });
   });
 
   it("answers not OK when the history cannot be read", async () => {

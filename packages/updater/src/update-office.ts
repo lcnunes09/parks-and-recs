@@ -1,4 +1,4 @@
-import type { UpdaterPorts } from "./ports.ts";
+import type { HealthAnswer, UpdaterPorts } from "./ports.ts";
 
 export type { UpdaterPorts } from "./ports.ts";
 
@@ -9,10 +9,13 @@ export type UpdateResult =
   | { status: "installed_not_running"; version: string }
   | { status: "checksum_mismatch"; version: string }
   | { status: "rolled_back"; from: string; to: string }
+  /** Another office already holds the port, so the new version could not start (it stays the current one). */
+  | { status: "port_taken"; version: string; answering: string }
   | { status: "failed"; version: string };
 
 export type RestartResult =
   | { status: "restarted"; version: string | null }
+  | { status: "port_taken"; version: string; answering: string }
   | { status: "not_installed" }
   | { status: "failed"; version: string | null };
 
@@ -24,10 +27,19 @@ export type RollbackResult =
 /** How many versions stay on disk: the running one and the one before it. */
 export const VERSIONS_TO_KEEP = 2;
 
-async function switchTo(ports: UpdaterPorts, tag: string): Promise<boolean> {
+async function switchTo(ports: UpdaterPorts, tag: string): Promise<HealthAnswer> {
   await ports.versions.activate(tag);
   await ports.service.restart();
-  return ports.health.isHealthy();
+  return ports.health.check(tag);
+}
+
+/** Says plainly that another office holds the port, and how to free it. Never guesses which window it is. */
+function sayPortTaken(ports: UpdaterPorts, tag: string, answering: string): void {
+  ports.log(
+    `Another office (${answering}) is using the office's port, so ${tag} could not start. ` +
+      "Stop that office: press Ctrl+C in the terminal running it, or run: fuser -k 4317/tcp " +
+      "(use your OFFICE_PORT if you changed it). Then run: npm run office:restart",
+  );
 }
 
 /** Deletes every installed version except the running one and the one before it. */
@@ -82,7 +94,13 @@ export async function updateOffice(ports: UpdaterPorts): Promise<UpdateResult> {
   }
 
   ports.log(`Starting ${latest}...`);
-  if (await switchTo(ports, latest)) {
+  const answer = await switchTo(ports, latest);
+  if (answer.kind === "other") {
+    // Going back would meet the same office on the port, so stay on the new version and say how to free it.
+    sayPortTaken(ports, latest, answer.version);
+    return { status: "port_taken", version: latest, answering: answer.version };
+  }
+  if (answer.kind === "healthy") {
     await pruneOldVersions(ports, latest, previous);
     ports.log(`Updated to ${latest}.`);
     return { status: "updated", from: previous, to: latest };
@@ -110,7 +128,12 @@ export async function rollbackOffice(ports: UpdaterPorts): Promise<RollbackResul
   }
 
   ports.log(`Rolling back from ${running} to ${target}...`);
-  if (await switchTo(ports, target)) return { status: "rolled_back", from: running, to: target };
+  const answer = await switchTo(ports, target);
+  if (answer.kind === "healthy") return { status: "rolled_back", from: running, to: target };
+  if (answer.kind === "other") {
+    sayPortTaken(ports, target, answer.version);
+    return { status: "failed", version: target };
+  }
   ports.log(`${target} did not start correctly either. Check the office logs.`);
   return { status: "failed", version: target };
 }
@@ -132,7 +155,12 @@ export async function restartOffice(ports: UpdaterPorts): Promise<RestartResult>
   ports.log("Restarting the office...");
   await ports.service.restart();
   const named = version === null ? "" : ` (${version})`;
-  if (await ports.health.isHealthy()) {
+  const answer = await ports.health.check(version ?? "dev");
+  if (answer.kind === "other" && version !== null) {
+    sayPortTaken(ports, version, answer.version);
+    return { status: "port_taken", version, answering: answer.version };
+  }
+  if (answer.kind !== "down") {
     ports.log(`The office is running again${named}.`);
     return { status: "restarted", version };
   }
