@@ -89,6 +89,20 @@ const gateGroup = (command: string) => ({
 export const CLOUD_TAG = "parks-and-recs-cloud";
 
 /**
+ * The two moments a cloud session may be paused right after: the end of a turn (Replied) and the end of a session.
+ * Their notes are sent before the session moves on, so they are not lost (cloud-status-in-real-time). The reporter
+ * gives up after 2 seconds and never fails, so the wait is short and a down relay cannot stop the session.
+ */
+const FOREGROUND_HOOKS: ReadonlySet<string> = new Set(["Stop", "SessionEnd"]);
+
+/** One cloud reporter entry: a background send, except the end of a turn or session, which is waited for. */
+function cloudEntry(hook: string, command: string): Handler {
+  return FOREGROUND_HOOKS.has(hook)
+    ? { type: "command", command, timeout: 5 }
+    : { type: "command", command, async: true, timeout: 5 };
+}
+
+/**
  * The `.claude/settings.json` committed in a repository so its cloud sessions report to the Cloud crew relay.
  * Cloud sessions read only the repository's settings, not your computer's. The command uses Claude Code's
  * `$CLAUDE_PROJECT_DIR` (the repository's folder in that session) and the cloud-only tag, so on your own
@@ -101,12 +115,7 @@ export function projectSettings(): string {
       [
         {
           hooks: [
-            {
-              type: "command",
-              command: `node "$CLAUDE_PROJECT_DIR/packages/hooks/src/report.ts" ${hook} ${CLOUD_TAG}`,
-              async: true,
-              timeout: 5,
-            },
+            cloudEntry(hook, `node "$CLAUDE_PROJECT_DIR/packages/hooks/src/report.ts" ${hook} ${CLOUD_TAG}`),
           ],
         },
       ],
@@ -141,12 +150,7 @@ export function outsideSettings(existingText: string | undefined, repoDir: strin
         hooks: (group.hooks ?? []).filter((handler) => !hasTag(handler, OUTSIDE_TAG)),
       }))
       .filter((group) => group.hooks.length > 0);
-    const entry = {
-      type: "command",
-      command: `node ${reporter} ${hook} ${OUTSIDE_TAG}`,
-      async: true,
-      timeout: 5,
-    };
+    const entry = cloudEntry(hook, `node ${reporter} ${hook} ${OUTSIDE_TAG}`);
     hooks.set(hook, [...others, { hooks: [entry] }]);
   }
   const gate = `node ${quoted(`${repoDir}/packages/hooks/src/model-gate-cli.ts`)} PreToolUse ${OUTSIDE_TAG}`;

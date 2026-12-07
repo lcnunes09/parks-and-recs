@@ -113,7 +113,6 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/packages/hooks/src/report.ts\" Stop parks-and-recs-cloud",
-            "async": true,
             "timeout": 5
           }
         ]
@@ -125,7 +124,6 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/packages/hooks/src/report.ts\" SessionEnd parks-and-recs-cloud",
-            "async": true,
             "timeout": 5
           }
         ]

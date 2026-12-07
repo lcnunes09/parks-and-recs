@@ -2,7 +2,12 @@ import type { AgentEvent, PermissionMode, RunsIn } from "../events/index.ts";
 import { CLOUD_QUIET_MS, isCloudCrew, mainAgentOf } from "./cloud-crew.ts";
 import { applyEvent, emptyEngineState, type EngineState, type SessionState } from "./engine.ts";
 import type { Clock, Roster, RosterAgent } from "./ports.ts";
-import { QUIET_PERIODS_MS, WORK_STATE_PRIORITY, type WorkState } from "./work-states.ts";
+import {
+  CLOUD_QUIET_PERIODS_MS,
+  QUIET_PERIODS_MS,
+  WORK_STATE_PRIORITY,
+  type WorkState,
+} from "./work-states.ts";
 
 /** What the office shows for one agent. */
 export interface AgentDisplayState {
@@ -83,7 +88,7 @@ function placesOf(byPriority: readonly SessionState[]): AgentPlace[] | undefined
 
 /** Falls back to idle when a session has been quiet for longer than its state allows. */
 export function withQuietPeriod(session: SessionState, nowMs: number): SessionState {
-  const limit = QUIET_PERIODS_MS[session.state];
+  const limit = (session.runsIn === "cloud" ? CLOUD_QUIET_PERIODS_MS : QUIET_PERIODS_MS)[session.state];
   if (limit === undefined || nowMs - session.lastEventAt < limit) return session;
   // A session that went quiet has no tool in hand, and a hand-off it never closed is over.
   const { tool: _tool, statusLine: _statusLine, helpers: _helpers, ...rest } = session;
