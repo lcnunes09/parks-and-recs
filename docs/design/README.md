@@ -24,7 +24,7 @@ so a difference is always a decision and never an accident.
   card keeps its "Started on" line at the top as well, and the Tokens tab's model column is its own small
   "Models" table under the budgets, so it also shows while the fun budget is off.
   Version 6.8 (2026-12-07, owner's request): the house rule line is gone from the top of Team and of the
-  Control tower; she found it unnecessary. The model chips, alerts and approvals still show the rule.
+  Control tower, where it was not needed. The model chips, alerts and approvals still show the rule.
   Version 6.7 (show-work-tokens, proposed 2026-12-07, approved with that change's pull request): a grey token
   pill on each name tag ("◈ 1.2M", hidden at 0), "1.2M today" at the right of each Team row, a Tokens section on
   the card (today, this week, one line per model with its chip, what the number is made of, the fun wallet on its
