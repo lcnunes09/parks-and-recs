@@ -1926,3 +1926,40 @@ code {
 .kpi.line p {
   margin: 0;
 }
+
+/* Where the answer is: a link to the cloud thread, or plain words (tidy-office-panels). */
+.answer-place {
+  font-size: 0.75rem;
+}
+a.answer-place {
+  color: #0b6b63;
+  font-weight: 600;
+}
+
+/* A calm Control tower: chips for what an agent asks before, folded tool lists, one line per agent. */
+.tower td {
+  vertical-align: middle;
+}
+.tower .asks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tower .asks li {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: #f3e9c8;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.tower details.tools summary {
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tower details.tools[open] {
+  white-space: normal;
+  max-width: 14rem;
+}
