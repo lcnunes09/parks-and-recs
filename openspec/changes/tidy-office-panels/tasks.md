@@ -19,13 +19,13 @@
 
 ## 4. Control tower
 
-- [ ] 4.1 One facts line, "Asks you before" chips, folded tool lists, one-line rows, test first
+- [x] 4.1 One facts line, "Asks you before" chips, folded tool lists, one-line rows, test first
 
 ## 5. Answers and models
 
-- [ ] 5.1 Cloud threads send their thread id (checked shape only), test first
-- [ ] 5.2 "Open the thread" on For you and the card; words instead of a dead button when unknown, test first
-- [ ] 5.3 The card's model comes from the session, else the session log, never the roster as a guess, test first
+- [x] 5.1 Cloud threads send their thread id (checked shape only), test first
+- [x] 5.2 "Open the thread" on For you and the card; words instead of a dead button when unknown, test first
+- [x] 5.3 The card's model comes from the session, else the session log, never the roster as a guess, test first
 
 ## 6. Check
 
