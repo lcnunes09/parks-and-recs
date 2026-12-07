@@ -2049,6 +2049,8 @@ code {
 .needs-you .feature-asks .ask-words {
   flex: 1 1 12rem;
   color: var(--ink);
+}
+
 /* Renaming a project from its card (tidy-office-panels). */
 .projects .rename,
 .projects .rename-form button {
