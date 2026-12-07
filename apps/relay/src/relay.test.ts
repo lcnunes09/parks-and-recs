@@ -57,6 +57,18 @@ describe("relay", () => {
     expect(body).toContain("Fixing login");
   });
 
+  it("carries a cloud session's token totals, numbers only (show-work-tokens: Cloud work counts too)", async () => {
+    const { call } = relay();
+    const usage = {
+      part: "main",
+      models: { "claude-sonnet-5-5": { input: 1, cacheWrite: 2, cacheRead: 3, output: 4 } },
+    };
+    await call("/notes", post(note({ type: "reply_ready", usage })));
+
+    const body = (await (await call("/notes?after=0", read())).json()) as { notes: Array<{ note: object }> };
+    expect(body.notes[0]?.note).toMatchObject({ usage });
+  });
+
   it("never carries the topic, which stays on your own computer", async () => {
     const { call } = relay();
     await call("/notes", post(note({ topic: "Fix the sofa" })));

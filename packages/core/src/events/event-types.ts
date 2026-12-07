@@ -43,6 +43,13 @@ export const PERMISSION_MODES = [
 
 export type PermissionMode = (typeof PERMISSION_MODES)[number];
 
+/** The notes that may carry token totals: the end of a turn, a helper's finish and a session's end. */
+export const USAGE_TYPES: ReadonlySet<EventType> = new Set([
+  "reply_ready",
+  "subagent_finished",
+  "session_finished",
+]);
+
 /** The notes that are hand-offs, the only ones that may name a helper. */
 export const HANDOFF_TYPES: ReadonlySet<EventType> = new Set(["subagent_started", "subagent_finished"]);
 
