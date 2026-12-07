@@ -67,4 +67,25 @@ describe("modelAlerts (spec: Alert on a model you did not approve)", () => {
   it("does not alert when a session did not report its model", () => {
     expect(modelAlerts({ team, agents: [{ agentId: "builder" }], approvals: [] })).toEqual([]);
   });
+
+  it("Codex model on the card: a model Codex reported is never judged by the Claude team's rule", () => {
+    const withRemy: AlertTeamMember[] = [...team, { agentId: "codex", kind: "codex-session" }];
+    expect(
+      modelAlerts({ team: withRemy, agents: [{ agentId: "codex", model: "gpt-5.3-codex" }], approvals: [] }),
+    ).toEqual([]);
+  });
+
+  it("still alerts on a Claude agent next to the Codex teammate", () => {
+    const withRemy: AlertTeamMember[] = [...team, { agentId: "codex", kind: "codex-session" }];
+    expect(
+      modelAlerts({
+        team: withRemy,
+        agents: [
+          { agentId: "codex", model: "gpt-5.3-codex" },
+          { agentId: "builder", model: "claude-opus-5-5" },
+        ],
+        approvals: [],
+      }),
+    ).toEqual([{ agentId: "builder", model: "claude-opus-5-5", where: "session" }]);
+  });
 });

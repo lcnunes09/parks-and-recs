@@ -13,6 +13,11 @@ const SKIP_HINT = "or press Enter to skip.";
 interface Question {
   readonly setting: string;
   readonly label: string;
+  /**
+   * Shown just before the prompt, in plain words: what it is and what it's for, where to find it, and what
+   * happens if you skip it. Never shown when the setting is already saved.
+   */
+  readonly about: readonly string[];
   readonly prompt: string;
   readonly hidden: boolean;
   readonly valid: (value: string) => boolean;
@@ -31,6 +36,12 @@ const QUESTIONS: readonly Question[] = [
   {
     setting: "OFFICE_RELAY_URL",
     label: "Relay address",
+    about: [
+      "Relay address: where your relay runs, such as https://parks-and-recs-relay.<your-name>.workers.dev.",
+      "  Your cloud sessions and your other computers leave their activity notes there.",
+      "  Find it: in your password manager, or in office.env on a computer that already has it.",
+      "  Skip it: this office works on its own. Cloud work and your other computers won't show here.",
+    ],
     prompt: "Relay address (https://…), or Enter to skip: ",
     hidden: false,
     valid: (value) => /^https:\/\/[^\s/]+[^\s]*$/.test(value),
@@ -40,7 +51,13 @@ const QUESTIONS: readonly Question[] = [
   {
     setting: "OFFICE_RELAY_READ_KEY",
     label: "Read key",
-    prompt: "Read key (paste it; nothing will show), or Enter to skip: ",
+    about: [
+      "Read key: the relay's READ_KEY. It lets this office read the notes on the relay, so you see your",
+      "  cloud sessions and your other computers here.",
+      "  Find it: in your password manager, or in office.env on a computer that already has it.",
+      "  Skip it: the Cloud crew stays empty on this computer. Everything else works.",
+    ],
+    prompt: "Paste the read key (nothing will show), or Enter to skip: ",
     hidden: true,
     valid: looksLikeKey,
     retry: INCOMPLETE,
@@ -49,7 +66,13 @@ const QUESTIONS: readonly Question[] = [
   {
     setting: "OFFICE_RELAY_COMPUTER_KEY",
     label: "Computer key",
-    prompt: "Computer key, to share this computer's work (nothing will show), or Enter to skip: ",
+    about: [
+      "Computer key: the relay's COMPUTER_KEY. It lets this computer send its own activity to the relay, so",
+      "  your other computers show this computer's work too. Every computer uses the same one.",
+      "  Find it: in your password manager, or in office.env on a computer that already has it.",
+      "  Skip it: this computer's work shows only here. It still sees cloud work and your other computers.",
+    ],
+    prompt: "Paste the computer key (nothing will show), or Enter to skip: ",
     hidden: true,
     valid: looksLikeKey,
     retry: INCOMPLETE,
@@ -58,7 +81,15 @@ const QUESTIONS: readonly Question[] = [
   {
     setting: "ANTHROPIC_API_KEY",
     label: "Fun-budget key",
-    prompt: "Fun-budget key, only on ONE computer (nothing will show), or Enter to skip: ",
+    about: [
+      "Fun-budget key: an Anthropic API key (starts with sk-ant-) that pays for the agents' café chat lines.",
+      '  It comes from the Claude Console, workspace "Parks & Recs fun", and is not your Claude Max sign-in.',
+      "  Only ONE computer needs it: each office keeps its own daily budget, so two would spend twice as much.",
+      '  Find it: Claude Console > workspace "Parks & Recs fun" > API keys. The Console shows a key only once,',
+      "  so if you didn't save it, make a new one there.",
+      "  Skip it: the agents stay quiet at the café, and everything else works. Skip it on all but one computer.",
+    ],
+    prompt: "Paste the fun-budget key (nothing will show), or Enter to skip: ",
     hidden: true,
     valid: (value) => /^sk-ant-\S{20,}$/.test(value),
     retry: `That doesn't look like a Claude API key (it starts with sk-ant-). Paste it again, ${SKIP_HINT}`,
@@ -110,12 +141,18 @@ async function ask(
   { system, askSkipped }: SetupContext,
 ): Promise<{ result: StepResult; value?: string; skippedNow?: boolean }> {
   const name = question.label;
-  if (settingOf(env, question.setting) !== undefined) return { result: { name, status: "already" } };
-  if (isSkipped(env, question.setting) && !askSkipped)
-    return {
-      result: { name, status: "skipped", note: "skipped earlier (run with --ask-skipped to add it)" },
-    };
+  if (settingOf(env, question.setting) !== undefined) {
+    system.show(`${name}: saved, nothing to do`);
+    return { result: { name, status: "already" } };
+  }
+  if (isSkipped(env, question.setting) && !askSkipped) {
+    const note = "skipped earlier (run with --ask-skipped to add it)";
+    system.show(`${name}: ${note}`);
+    return { result: { name, status: "skipped", note } };
+  }
 
+  system.show("");
+  for (const line of question.about) system.show(line);
   for (;;) {
     const typed = (
       question.hidden ? await system.askHidden(question.prompt) : await system.ask(question.prompt)

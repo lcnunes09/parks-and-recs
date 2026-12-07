@@ -5,26 +5,13 @@ import { fileURLToPath } from "node:url";
 import { projectNameFor } from "./project-name.ts";
 import { runReporter } from "./reporter.ts";
 import { sendNote, sendToRelay } from "./send.ts";
+import { readStdin } from "./stdin.ts";
 import { CLOUD_TAG, OUTSIDE_TAG } from "./settings.ts";
 
 /*
  * Entry point Claude Code runs for each hook: `node report.ts <HookName> parks-and-recs-reporter`.
  * It prints nothing and always exits 0, so it can never block, approve or change anything.
  */
-
-/** Tool inputs can be large (whole files). We never need them, so stop reading past 5 MB. */
-const MAX_STDIN_BYTES = 5 * 1024 * 1024;
-
-async function readStdin(): Promise<string> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of process.stdin as AsyncIterable<Buffer>) {
-    size += chunk.length;
-    if (size > MAX_STDIN_BYTES) throw new Error("payload too large");
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks).toString("utf8");
-}
 
 const officeHome = process.env.OFFICE_HOME ?? join(homedir(), ".parks-and-recs");
 
