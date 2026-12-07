@@ -18,13 +18,13 @@ describe("planMeterCard (spec: Plan meter with real numbers only)", () => {
       label: "Plan: 5-hour limit",
       value: "42%",
       percent: 42.4,
-      note: "Resets 6:00 PM · as of 3:10 PM",
+      note: "From your terminal, as of 3:10 PM · resets 6:00 PM",
     });
   });
 
   it("names the day when the reset is more than a day away", () => {
     expect(planMeterCard({ line: true, reading }, "sevenDay", NOW).note).toBe(
-      "Resets Thu 9:00 AM · as of 3:10 PM",
+      "From your terminal, as of 3:10 PM · resets Thu 9:00 AM",
     );
   });
 
@@ -36,6 +36,18 @@ describe("planMeterCard (spec: Plan meter with real numbers only)", () => {
     });
   });
 
+  it("A cloud-only day: no percentage, and it says to open a terminal session", () => {
+    expect(planMeterCard(NO_PLAN, "fiveHour", NOW, true)).toEqual({
+      label: "Plan: 5-hour limit",
+      value: "unknown",
+      note: "Open a terminal session to read your plan limits",
+    });
+  });
+
+  it("a cloud-only day does not hide a real reading", () => {
+    expect(planMeterCard({ line: true, reading }, "fiveHour", NOW, true).value).toBe("42%");
+  });
+
   it("Only one limit reported: the other is unknown", () => {
     const { sevenDay: _gone, ...fiveOnly } = reading;
     expect(planMeterCard({ line: true, reading: fiveOnly }, "sevenDay", NOW).value).toBe("unknown");
@@ -43,6 +55,34 @@ describe("planMeterCard (spec: Plan meter with real numbers only)", () => {
 
   it("The limit has reset: unknown again", () => {
     expect(planMeterCard({ line: true, reading }, "fiveHour", at(18, 1)).value).toBe("unknown");
+  });
+});
+
+describe("the weekly Fable row (spec thread-usage)", () => {
+  it("Fable limit not reported: says so, with no percentage and no bar", () => {
+    expect(planMeterCard({ line: true, reading }, "sevenDayFable", NOW)).toEqual({
+      label: "Plan: Weekly · Fable",
+      value: "Not reported by Claude Code yet",
+      quiet: true,
+      note: "Claude Code does not hand this limit to the office yet.",
+    });
+    expect(planMeterCard(NO_PLAN, "sevenDayFable", NOW, true).value).toBe("Not reported by Claude Code yet");
+  });
+
+  it("Fable limit reported later: shows it like the other meters", () => {
+    const withFable = { ...reading, sevenDayFable: { usedPercent: 6, resetsAt: seconds(at(9, 0, 10)) } };
+    expect(planMeterCard({ line: true, reading: withFable }, "sevenDayFable", NOW)).toEqual({
+      label: "Plan: Weekly · Fable",
+      value: "6%",
+      percent: 6,
+      note: "From your terminal, as of 3:10 PM · resets Thu 9:00 AM",
+    });
+  });
+
+  it("refuses a malformed Fable reading", () => {
+    expect(
+      isPlanView({ line: true, reading: { ...reading, sevenDayFable: { usedPercent: 500, resetsAt: 1 } } }),
+    ).toBe(false);
   });
 });
 

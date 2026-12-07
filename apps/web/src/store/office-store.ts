@@ -1,4 +1,4 @@
-import type { SeatedMember } from "@parks-and-recs/core";
+import type { HeardProject, SeatedMember } from "@parks-and-recs/core";
 import { createStore } from "zustand/vanilla";
 import type { CloudCrewFlag, ConnectionEvent, ConnectionStatus } from "../live/office-connection.ts";
 import {
@@ -24,9 +24,11 @@ import {
   ALERTS_ON,
   FIRST_HIRE_SEAT,
   harnessFor,
+  projectLabel,
   type ChatLine,
   type FeatureView,
   type NeedsYouAlerts,
+  type ProjectNames,
 } from "@parks-and-recs/core";
 
 /** The chat shows the office's newest lines; the office keeps today's chat, so a reload shows the same ones. */
@@ -70,6 +72,12 @@ export interface OfficeState {
   readonly plan: PlanView;
   /** Every feature the office has seen, with its stage and what it waits for (work-pipeline). */
   readonly features: readonly FeatureView[];
+  /** Projects heard of in the last 30 days, kept by the office (Projects tab). Undefined until it says. */
+  readonly projects: readonly HeardProject[] | undefined;
+  /** The names you gave projects, kept by the office for every window (none until you rename one). */
+  readonly projectNames: ProjectNames;
+  /** The office's last "no" to a rename (name taken or not allowed), until the next rename or news. */
+  readonly renameRefused: { readonly project: string; readonly reason: string } | undefined;
 }
 
 export interface OfficeActions {
@@ -98,6 +106,8 @@ export type OfficeStore = ReturnType<typeof createOfficeStore>;
 /** One agent as the panels show it: roster details plus live state. */
 export interface AgentRow extends AgentView {
   readonly title: string;
+  /** The project as the office names it before you rename anything (what a rename is keyed by). `project` is the name shown. */
+  readonly projectKey?: string;
   readonly member: SeatedMember;
   /** Agent of the Week: a ★ by the name. */
   readonly star?: true;
@@ -139,6 +149,9 @@ export function createOfficeStore({
     work: NO_WORK,
     plan: NO_PLAN,
     features: [],
+    projects: undefined,
+    projectNames: {},
+    renameRefused: undefined,
     markSeen: (key) => {
       const next = new Set(get().seen).add(key);
       set({ seen: next });
@@ -165,7 +178,18 @@ export function createOfficeStore({
             work: event.work ?? NO_WORK,
             plan: event.plan ?? NO_PLAN,
             features: event.features ?? [],
+            projects: event.projects,
+            projectNames: event.projectNames ?? {},
           });
+          return;
+        case "projects":
+          set({ projects: event.projects });
+          return;
+        case "project_names":
+          set({ projectNames: event.names, renameRefused: undefined });
+          return;
+        case "rename_refused":
+          set({ renameRefused: { project: event.project, reason: event.reason } });
           return;
         case "alerts":
           // The office's echo of a change, from this window or another: the office stays the source of truth.
@@ -225,6 +249,7 @@ export function createOfficeStore({
  */
 export function rowsOf(
   state: Pick<OfficeState, "team" | "agents"> & {
+    readonly projectNames?: ProjectNames | undefined;
     readonly device?: string | undefined;
     readonly budget?: Budget | undefined;
     readonly work?: WorkView | undefined;
@@ -232,15 +257,21 @@ export function rowsOf(
 ): AgentRow[] {
   const budget = state.budget ?? BUDGET_OFF;
   const work = state.work ?? NO_WORK;
+  const names = state.projectNames ?? {};
   const team = state.team.map((member) => {
     const wallet = walletOf(budget, member.agentId);
     const thought = thoughtOf(budget, member.agentId);
     const used = workOf(work, member.agentId);
+    const placedAgent = placed(
+      state.agents.get(member.agentId) ?? { agentId: member.agentId, state: "idle" as const },
+      state.device,
+    );
     return {
-      ...placed(
-        state.agents.get(member.agentId) ?? { agentId: member.agentId, state: "idle" as const },
-        state.device,
-      ),
+      ...placedAgent,
+      // Every screen shows the project by the name you gave it; `projectKey` keeps the office's own for renaming.
+      ...(placedAgent.project !== undefined
+        ? { project: projectLabel(placedAgent.project, names), projectKey: placedAgent.project }
+        : {}),
       title: member.title,
       member,
       ...(starOf(budget) === member.agentId ? { star: true as const } : {}),

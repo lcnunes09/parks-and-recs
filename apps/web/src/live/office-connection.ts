@@ -5,8 +5,10 @@ import {
   parseAlerts,
   type ChatLine,
   type FeatureView,
+  type HeardProject,
   type LifeView,
   type NeedsYouAlerts,
+  type ProjectNames,
   type SeatedMember,
   type WalkTo,
 } from "@parks-and-recs/core";
@@ -65,6 +67,20 @@ export type ConnectionEvent =
       readonly plan?: PlanView;
       /** Every feature the office has seen, with its stage and what it waits for (work-pipeline). */
       readonly features?: readonly FeatureView[];
+      /** Projects heard of in the last 30 days, newest first (tidy-office-panels). Left out by an older office. */
+      readonly projects?: readonly HeardProject[];
+      /** The names you gave projects, by the office's name for each (tidy-office-panels). Left out by an older office. */
+      readonly projectNames?: ProjectNames;
+    }
+  /** The list of projects changed: a new project, a newer last note, or one aged out. */
+  | { readonly type: "projects"; readonly projects: readonly HeardProject[] }
+  /** You renamed a project (in this or another window), or went back to its own name. */
+  | { readonly type: "project_names"; readonly names: ProjectNames }
+  /** The office kept the old name for a project: yours was invalid or another project already has it. */
+  | {
+      readonly type: "rename_refused";
+      readonly project: string;
+      readonly reason: "invalid" | "taken" | "unknown-project";
     }
   /** The board of features changed (work-pipeline). */
   | { readonly type: "features"; readonly features: readonly FeatureView[] }
@@ -132,6 +148,26 @@ const isFeatureView = (value: unknown): value is FeatureView =>
   typeof value.name === "string" &&
   Array.isArray(value.steps) &&
   Array.isArray(value.working);
+const isHeardProject = (value: unknown): value is HeardProject =>
+  isObject(value) &&
+  typeof value.name === "string" &&
+  value.name.length > 0 &&
+  value.name.length <= 100 &&
+  typeof value.lastNoteAt === "number" &&
+  Number.isFinite(value.lastNoteAt);
+/** Names you gave projects: only plain short text, so nothing odd gets kept. */
+const projectNamesOf = (value: unknown): ProjectNames | undefined => {
+  if (!isObject(value)) return undefined;
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [string, string] =>
+        typeof entry[1] === "string" &&
+        entry[1].length > 0 &&
+        entry[1].length <= 40 &&
+        entry[0].length <= 200,
+    ),
+  );
+};
 const isAgent = (value: unknown): value is AgentView =>
   isObject(value) && typeof value.agentId === "string" && typeof value.state === "string";
 
@@ -150,6 +186,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
   if (message.type === "snapshot" && Array.isArray(message.agents) && Array.isArray(message.team)) {
     const cloudCrew = cloudCrewFlagOf(message.cloudCrew);
     const alerts = parseAlerts(message.alerts);
+    const projectNames = projectNamesOf(message.projectNames);
     return {
       type: "snapshot",
       ...(isVersion(message.version) ? { version: message.version } : {}),
@@ -170,10 +207,26 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(isWorkView(message.work) ? { work: message.work } : {}),
       ...(isPlanView(message.plan) ? { plan: message.plan } : {}),
       ...(Array.isArray(message.features) ? { features: message.features.filter(isFeatureView) } : {}),
+      ...(Array.isArray(message.projects) ? { projects: message.projects.filter(isHeardProject) } : {}),
+      ...(projectNames !== undefined ? { projectNames } : {}),
     };
   }
   if (message.type === "features" && Array.isArray(message.features))
     return { type: "features", features: message.features.filter(isFeatureView) };
+  if (message.type === "projects" && Array.isArray(message.projects)) {
+    return { type: "projects", projects: message.projects.filter(isHeardProject) };
+  }
+  if (message.type === "project_names") {
+    const names = projectNamesOf(message.names);
+    return names === undefined ? undefined : { type: "project_names", names };
+  }
+  if (
+    message.type === "rename_refused" &&
+    typeof message.project === "string" &&
+    (message.reason === "invalid" || message.reason === "taken" || message.reason === "unknown-project")
+  ) {
+    return { type: "rename_refused", project: message.project, reason: message.reason };
+  }
   if (message.type === "alerts") {
     const changed = parseAlerts(message.alerts);
     return changed === undefined ? undefined : { type: "alerts", alerts: changed };
@@ -321,6 +374,16 @@ export class OfficeConnection {
   nameFeature(agentId: string, feature: string): boolean {
     if (!this.live || this.socket === undefined) return false;
     this.socket.send(JSON.stringify({ type: "feature_name", agentId, feature }));
+    return true;
+  }
+
+  /**
+   * Sends your name for a project (empty to go back to the office's name) to the office, which keeps it and tells
+   * every window. Only on a live connection; returns whether it was sent.
+   */
+  renameProject(project: string, name: string): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "rename_project", project, name }));
     return true;
   }
 

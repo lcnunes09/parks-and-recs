@@ -275,6 +275,26 @@ describe("parseMessage", () => {
     expect(parseMessage(snapshot({ on: true, refused: "yes" }))).not.toHaveProperty("cloudCrew.refused");
   });
 
+  it("reads the projects heard of, from the snapshot and from news, and drops a shape it does not know (tidy-office-panels)", () => {
+    const heard = [{ name: "parks-and-recs", lastNoteAt: 1_700_000_000_000 }];
+    const snapshot = JSON.stringify({
+      type: "snapshot",
+      agents: [],
+      team: [],
+      projects: [...heard, { name: 3 }, "x"],
+    });
+
+    expect(parseMessage(snapshot)).toMatchObject({ type: "snapshot", projects: heard });
+    expect(parseMessage(JSON.stringify({ type: "projects", projects: heard }))).toEqual({
+      type: "projects",
+      projects: heard,
+    });
+    expect(parseMessage(JSON.stringify({ type: "projects", projects: "all" }))).toBeUndefined();
+    expect(parseMessage(JSON.stringify({ type: "snapshot", agents: [], team: [] }))).not.toHaveProperty(
+      "projects",
+    );
+  });
+
   it("reads the office's news that the relay started or stopped refusing", () => {
     expect(
       parseMessage(JSON.stringify({ type: "cloud_crew", cloudCrew: { on: true, refused: true } })),
@@ -387,7 +407,7 @@ describe("parseMessage", () => {
   });
 
   it("keeps work tokens from the picture and each change, and drops anything else (show-work-tokens)", () => {
-    const work = { agents: {}, days: [{ day: "2026-12-07", work: 5 }] };
+    const work = { agents: {}, threads: [], days: [{ day: "2026-12-07", work: 5 }] };
     expect(parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), work }))).toMatchObject({ work });
     expect(parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), work: { agents: 1 } }))).not.toHaveProperty(
       "work",
@@ -459,5 +479,26 @@ describe("parseMessage", () => {
     expect(parseMessage("42")).toBeUndefined();
     expect(parseMessage(JSON.stringify({ type: "agent", agent: { state: "idle" } }))).toBeUndefined();
     expect(parseMessage(JSON.stringify({ type: "snapshot", agents: [] }))).toBeUndefined();
+  });
+});
+
+describe("project names (tidy-office-panels)", () => {
+  it("reads the names you gave from the snapshot and from news, keeping only plain short text", () => {
+    const names = { unknown: "Taxes", Email: 3, long: "x".repeat(41) };
+    const snapshot = JSON.stringify({ type: "snapshot", agents: [], team: [], projectNames: names });
+
+    expect(parseMessage(snapshot)).toMatchObject({ projectNames: { unknown: "Taxes" } });
+    expect(parseMessage(JSON.stringify({ type: "project_names", names }))).toEqual({
+      type: "project_names",
+      names: { unknown: "Taxes" },
+    });
+    expect(parseMessage(JSON.stringify({ type: "project_names", names: "no" }))).toBeUndefined();
+  });
+
+  it("reads the office's refusal, only for reasons it knows", () => {
+    const refused = { type: "rename_refused", project: "unknown", reason: "taken" };
+
+    expect(parseMessage(JSON.stringify(refused))).toEqual(refused);
+    expect(parseMessage(JSON.stringify({ ...refused, reason: "because" }))).toBeUndefined();
   });
 });

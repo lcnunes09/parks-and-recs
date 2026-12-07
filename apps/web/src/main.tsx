@@ -101,6 +101,9 @@ const show = (iconSvg?: string) => {
         onNameFeature={(agentId, name) => {
           connection.nameFeature(agentId, name);
         }}
+        onRenameProject={(project, name) => {
+          connection.renameProject(project, name);
+        }}
         {...(iconSvg !== undefined ? { iconSvg } : {})}
       />
     </StrictMode>,

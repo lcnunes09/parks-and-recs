@@ -33,6 +33,11 @@ describe("k", () => {
     expect(k(999_999)).toBe("1M");
     expect(k(1_000_000)).toBe("1M");
     expect(k(15_208_153)).toBe("15.2M");
+    expect(k(91_000_000)).toBe("91M");
+    expect(k(550_000_000)).toBe("550M");
+    expect(k(999_400_000)).toBe("999.4M");
+    expect(k(1_100_000_000)).toBe("1.1B");
+    expect(k(1_700_000_000)).toBe("1.7B");
   });
 });
 

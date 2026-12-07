@@ -25,6 +25,12 @@ export interface NeedsYouTrayProps {
   readonly onShow: (agentId: string) => void;
   /** Whether the list starts unfolded. Phones start folded, as in the prototype. */
   readonly startOpen?: boolean;
+  /**
+   * Whether the list is unfolded, when the window decides (the tabs' "Needs you" button unfolds it). Left out, the
+   * tray keeps its own fold, starting from `startOpen`.
+   */
+  readonly open?: boolean;
+  readonly onToggle?: () => void;
   /** Open approvals you may answer here (answering from the office is on). */
   readonly questions?: readonly Question[];
   /** Sends your Approve or Deny to the office (with "Always" for a model question). */
@@ -119,8 +125,16 @@ export function NeedsYouTray({
   jumpKey = false,
   features = [],
   onApproveFeature,
+  open: openFromWindow,
+  onToggle,
 }: NeedsYouTrayProps) {
-  const [open, setOpen] = useState(startOpen);
+  const [ownOpen, setOwnOpen] = useState(startOpen);
+  const open = openFromWindow ?? ownOpen;
+  const toggle =
+    onToggle ??
+    (() => {
+      setOwnOpen(!ownOpen);
+    });
   const asks = needsYou(rows);
   const byId = new Map(rows.map((r) => [r.agentId, r]));
   // A model question has its own words and buttons (Approve once, Always, Deny), below the waiting agents.
@@ -138,9 +152,7 @@ export function NeedsYouTray({
       <FoldHeader
         title="Needs you"
         open={open}
-        onToggle={() => {
-          setOpen(!open);
-        }}
+        onToggle={toggle}
         {...(count > 0 ? { count, urgent: true } : {})}
       />
       {!open ? null : count === 0 ? (

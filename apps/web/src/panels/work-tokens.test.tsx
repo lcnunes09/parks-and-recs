@@ -1,5 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import type { AgentWork, WorkView } from "../office-model/index.ts";
 import { CEO_LOOK } from "../office-model/index.ts";
 import { named } from "../test-support/rows.ts";
@@ -34,6 +34,7 @@ const amara = { ...named("ux-designer", "Amara", "UX designer", { state: "idle" 
 const rosa = named("release-keeper", "Rosa", "Release keeper", { state: "idle" });
 const WORK: WorkView = {
   agents: { builder: LEO_WORK, "ux-designer": QUIET },
+  threads: [],
   days: [
     { day: "2026-12-06", work: 4_300_000 },
     { day: "2026-12-07", work: 1_234_000 },
@@ -196,7 +197,7 @@ describe("plan meters on the Tokens tab (spec: Plan meter with real numbers only
     const meter = screen.getByRole("meter", { name: "Plan: 5-hour limit" });
     expect(meter.getAttribute("aria-valuenow")).toBe("42");
     expect(meter.parentElement?.textContent).toContain("42%");
-    expect(meter.parentElement?.textContent).toContain("Resets 6:00 PM · as of 3:10 PM");
+    expect(meter.parentElement?.textContent).toContain("From your terminal, as of 3:10 PM · resets 6:00 PM");
   });
 
   it("Only one limit reported: the weekly meter says unknown and has no bar", () => {
@@ -211,9 +212,43 @@ describe("plan meters on the Tokens tab (spec: Plan meter with real numbers only
     render(<TokensTab budget={{ on: false }} rows={[]} />);
     const section = screen.getByRole("region", { name: "Work tokens" });
     expect(within(section).getAllByText("unknown")).toHaveLength(2);
+    expect(within(section).getByText("Not reported by Claude Code yet")).toBeDefined();
     expect(
       within(section).getAllByText("Fills in from a terminal session with the office's status line."),
     ).toHaveLength(2);
+  });
+});
+
+describe("a cloud-only day and the Fable row (spec thread-usage)", () => {
+  const cloudSam = { ...named("generalist", "Sam", "Generalist", { state: "thinking", runsIn: "cloud" }) };
+  const terminalLeo = { ...named("builder", "Leo", "Builder", { state: "thinking", runsIn: "terminal" }) };
+
+  it("A cloud-only day: both limits say to open a terminal session", () => {
+    render(<TokensTab budget={{ on: false }} rows={[cloudSam]} />);
+    const section = screen.getByRole("region", { name: "Work tokens" });
+    expect(within(section).getAllByText("Open a terminal session to read your plan limits")).toHaveLength(2);
+  });
+
+  it("a terminal session is open: the usual note, since a reading can still arrive", () => {
+    render(<TokensTab budget={{ on: false }} rows={[cloudSam, terminalLeo]} />);
+    const section = screen.getByRole("region", { name: "Work tokens" });
+    expect(within(section).queryByText("Open a terminal session to read your plan limits")).toBeNull();
+  });
+
+  it("Fable limit not reported: a row with no bar; reported later: a bar and its percentage", () => {
+    const { rerender } = render(<TokensTab budget={{ on: false }} rows={[]} />);
+    expect(screen.queryByRole("meter", { name: "Plan: Weekly · Fable" })).toBeNull();
+    const at = new Date(2026, 11, 7, 15, 10).getTime();
+    const reading = {
+      sevenDayFable: { usedPercent: 6, resetsAt: Math.floor(new Date(2026, 11, 10, 9).getTime() / 1000) },
+      at: new Date(at).toISOString(),
+    };
+    rerender(
+      <TokensTab budget={{ on: false }} rows={[]} plan={{ line: true, reading }} now={at + 3 * 60_000} />,
+    );
+    expect(screen.getByRole("meter", { name: "Plan: Weekly · Fable" }).getAttribute("aria-valuenow")).toBe(
+      "6",
+    );
   });
 });
 
@@ -226,5 +261,24 @@ describe("the Control tower says whether the plan meter is on (spec: The office'
   it("You already have one: Plan meter: off", () => {
     render(<ControlTowerTab rows={[]} now={0} onSelect={() => undefined} />);
     expect(screen.getByText("Plan meter: off")).toBeDefined();
+  });
+});
+
+describe("Threads using the most on the Tokens tab (spec thread-usage)", () => {
+  it("shows the list under the work tokens and opens an agent's card from a thread", () => {
+    const onSelect = vi.fn();
+    render(
+      <TokensTab
+        budget={{ on: false }}
+        rows={[leo]}
+        work={{
+          ...WORK,
+          threads: [{ sessionId: "s1", title: "Show tool effects", agentId: "builder", today: 5, week: 9 }],
+        }}
+        onSelect={onSelect}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Show tool effects/ }));
+    expect(onSelect).toHaveBeenCalledWith("builder");
   });
 });

@@ -151,6 +151,72 @@ describe("OfficeProjection", () => {
     expect(projection.snapshot().some((a) => a.extra !== undefined)).toBe(false);
     expect(changes).toContainEqual({ agentId: extra?.agentId, state: "idle" });
   });
+
+  describe("projects the office has heard of (tidy-office-panels)", () => {
+    const DAY = 24 * 60 * MINUTE;
+    const projectMessages = (bus: InProcessEventBus<OfficeMessage>) => {
+      const sent: (readonly { name: string; lastNoteAt: number }[])[] = [];
+      bus.subscribe((m) => {
+        if (m.kind === "projects_changed") sent.push(m.projects);
+      });
+      return sent;
+    };
+
+    it("lists a project after its first note, and again after a restart", () => {
+      const { log, record, projection, clock } = setup();
+      projection.start();
+      record(makeEvent("tool_started", { project: "parks-and-recs" }));
+
+      expect(projection.projects().map((p) => p.name)).toEqual(["parks-and-recs"]);
+
+      const restarted = new OfficeProjection({
+        log,
+        bus: new InProcessEventBus(),
+        clock,
+        roster: testRoster,
+      });
+      restarted.start();
+      expect(restarted.projects().map((p) => p.name)).toEqual(["parks-and-recs"]);
+    });
+
+    it("tells windows when a new project appears, not on every note in a project they already have", () => {
+      const { bus, record, projection, clock } = setup();
+      const sent = projectMessages(bus);
+      projection.start();
+
+      record(makeEvent("tool_started", { project: "website", at: clock.now().getTime() }));
+      record(makeEvent("tool_finished", { project: "website", at: clock.now().getTime() }));
+      record(makeEvent("tool_started", { project: "website", at: clock.now().getTime() }));
+
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.map((p) => p.name)).toEqual(["website"]);
+    });
+
+    it("tells windows when a project's last note is a minute newer than they were told", () => {
+      const { bus, record, projection, clock } = setup();
+      const sent = projectMessages(bus);
+      projection.start();
+      record(makeEvent("tool_started", { project: "website", at: clock.now().getTime() }));
+
+      clock.advance(2 * MINUTE);
+      record(makeEvent("tool_started", { project: "website", at: clock.now().getTime() }));
+
+      expect(sent).toHaveLength(2);
+    });
+
+    it("drops a project after 30 quiet days and tells windows", () => {
+      const { bus, record, projection, clock } = setup();
+      const sent = projectMessages(bus);
+      projection.start();
+      record(makeEvent("tool_started", { project: "budget-app", at: clock.now().getTime() }));
+
+      clock.advance(31 * DAY);
+      projection.refresh();
+
+      expect(projection.projects()).toEqual([]);
+      expect(sent.at(-1)).toEqual([]);
+    });
+  });
 });
 
 describe("OfficeProjection: features (work-pipeline)", () => {

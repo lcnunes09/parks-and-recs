@@ -1,5 +1,5 @@
 // The office model: everything the window shows, in plain TypeScript with no React or 3D, so it is all unit-tested.
-export { inTheCloud, placeOf, placesWords } from "./cloud-crew.ts";
+export { inTheCloud, onlyCloud, placeOf, placesWords } from "./cloud-crew.ts";
 export { deskEffect, effectMotionAt, GLOW, type DeskEffect } from "./desk-effect.ts";
 export { featureAsks, readyWords, stepWords, type FeatureAsk, type StepTone } from "./features.ts";
 export { doingNow } from "./doing-now.ts";
@@ -134,6 +134,7 @@ export {
   needsYou,
   PROJECT_COLOURS,
   projectColour,
+  lastWorkWords,
   projectsView,
   type Ask,
   type ProjectView,
@@ -146,6 +147,7 @@ export {
   isModelRules,
   modelChip,
   modelLine,
+  sessionModelLine,
   NO_MODEL_RULES,
   shiftLines,
   whereToChange,
@@ -166,5 +168,7 @@ export {
   tabTitle,
   type NeedsYouQueue,
 } from "./needs-you-alert.ts";
+export { QUIET_NEWS_MS, quietNews } from "./quiet.ts";
 export * from "./work.ts";
+export * from "./threads.ts";
 export * from "./plan.ts";

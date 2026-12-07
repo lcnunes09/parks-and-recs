@@ -83,6 +83,8 @@ export interface OfficeAppDeps {
   readonly features?: LiveWindowDeps["features"];
   /** Your "Needs you alerts" switches. Left out, windows get none and keep every part on. */
   readonly alerts?: LiveWindowDeps["alerts"];
+  /** The names you gave projects. Left out, windows keep the office's names. */
+  readonly projectNames?: LiveWindowDeps["projectNames"];
 }
 
 /** The only thing the office logs about an answer. */
@@ -303,6 +305,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         ...(modelRules !== undefined ? { modelRules } : {}),
         ...(deps.alerts !== undefined ? { alerts: deps.alerts } : {}),
         ...(deps.features !== undefined ? { features: deps.features } : {}),
+        ...(deps.projectNames !== undefined ? { projectNames: deps.projectNames } : {}),
         ...(questions !== undefined
           ? {
               questions,

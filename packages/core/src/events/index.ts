@@ -17,6 +17,7 @@ export {
   isDeviceName,
   isFeatureName,
   isStartCode,
+  isThreadId,
   isModelId,
   type AgentEvent,
   type ModelUsage,

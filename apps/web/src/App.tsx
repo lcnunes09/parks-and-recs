@@ -82,6 +82,8 @@ export interface AppProps {
   readonly onApproveFeature?: (project: string, feature: string, stage: string) => void;
   /** Names the feature of the thread a card is about. Left out, cards cannot name one. */
   readonly onNameFeature?: (agentId: string, name: string) => void;
+  /** Sends your name for a project to the office (empty clears it). Left out (as in tests), cards have no Rename. */
+  readonly onRenameProject?: (project: string, name: string) => void;
   /** The office icon's own drawing, for the tab's waiting badge. Left out, only the tab title counts. */
   readonly iconSvg?: string;
 }
@@ -90,7 +92,8 @@ export interface AppProps {
  * Composition root for the window. With the 3D room, the room fills the window and the panels float over
  * it, as in prototype v4: one connected column on the left (summary, Needs you, Team, Chat), each
  * section folding on its header, so the office stays clear; views top right; camera and agent card bottom
- * right. Without the room (no 3D, or in tests), the same panels stack on a plain page.
+ * right. Needs you lives only there: the other pages hide the column and show a "Needs you N" button while
+ * something waits (prototype v6.9). Without the room (no 3D, or in tests), the same panels stack on a plain page.
  */
 export function App({
   store,
@@ -104,6 +107,7 @@ export function App({
   onAlerts,
   onApproveFeature,
   onNameFeature,
+  onRenameProject,
   iconSvg,
 }: AppProps) {
   const status = useStore(store, (s) => s.status);
@@ -129,6 +133,9 @@ export function App({
   const work = useStore(store, (s) => s.work);
   const plan = useStore(store, (s) => s.plan);
   const features = useStore(store, (s) => s.features);
+  const heardProjects = useStore(store, (s) => s.projects);
+  const projectNames = useStore(store, (s) => s.projectNames);
+  const refusedRename = useStore(store, (s) => s.renameRefused);
   // Without office life (as in most tests) a still, empty life store stands in, so the hooks below always run.
   const still = useMemo(() => createLifeStore(), []);
   const lifeStore = life ?? still;
@@ -140,6 +147,7 @@ export function App({
   const [view, setView] = useState("office");
   const [teamOpen, setTeamOpen] = useState(!narrow);
   const [chatOpen, setChatOpen] = useState(!narrow);
+  const [needsOpen, setNeedsOpen] = useState(true);
   const closeCard = useCallback(() => {
     select(undefined);
   }, [select]);
@@ -149,16 +157,16 @@ export function App({
 
   // Who waits, in the tray's order: the tab and the N key read the same queue as Needs you.
   const queue = useMemo(() => {
-    const waitingRows = rowsOf({ team, agents, device, budget });
+    const waitingRows = rowsOf({ team, agents, device, budget, projectNames });
     const modelQuestions = onAnswer === undefined ? [] : questions.filter((q) => q.tool === MODEL_TOOL);
     return needsYouQueue(waitingRows, modelQuestions, modelRules.alerts, featureAsks(features, waitingRows));
-  }, [team, agents, device, budget, questions, modelRules, onAnswer, features]);
+  }, [team, agents, device, budget, projectNames, questions, modelRules, onAnswer, features]);
   useTabAlert(queue.count, alerts.tabCount && status !== "no-key", iconSvg);
   useJumpKey(queue.agents, selected, select, alerts.jumpKey && status !== "no-key");
 
   if (status === "no-key") return <KeyHelp />;
 
-  const rows = rowsOf({ team, agents, device, budget, work });
+  const rows = rowsOf({ team, agents, device, budget, work, projectNames });
   const star = rows.find((r) => r.star === true);
   const card = rows.find((r) => r.agentId === selected);
   const titleOf = (agentId: string) =>
@@ -199,6 +207,10 @@ export function App({
           jumpKey={alerts.jumpKey}
           features={features}
           {...(onApproveFeature ? { onApproveFeature } : {})}
+          open={needsOpen}
+          onToggle={() => {
+            setNeedsOpen(!needsOpen);
+          }}
         />
         <ForYouTray rows={rows} now={now} seen={seen} onShow={select} onSeen={markSeen} />
         <section className="team-section">
@@ -238,7 +250,21 @@ export function App({
         onSelect={setView}
         tabs={[
           { id: "office", label: "Office", panel: null },
-          { id: "projects", label: "Projects", panel: <ProjectsTab rows={rows} features={features} /> },
+          {
+            id: "projects",
+            label: "Projects",
+            panel: (
+              <ProjectsTab
+                rows={rows}
+                now={now}
+                features={features}
+                names={projectNames}
+                {...(refusedRename ? { refused: refusedRename } : {})}
+                {...(onRenameProject ? { onRename: onRenameProject } : {})}
+                {...(heardProjects ? { heard: heardProjects } : {})}
+              />
+            ),
+          },
           {
             id: "board",
             label: "Board",
@@ -257,6 +283,7 @@ export function App({
                 now={now}
                 rows={rows}
                 modelRules={modelRules}
+                onSelect={select}
                 {...(star ? { starName: nameOf(star) } : {})}
               />
             ),
@@ -277,6 +304,19 @@ export function App({
           },
         ]}
       />
+      {view !== "office" && queue.count > 0 && (
+        // Needs you lives in the office's left column; on the other pages this takes you back to it.
+        <button
+          type="button"
+          className="needs-you-button"
+          onClick={() => {
+            setView("office");
+            setNeedsOpen(true);
+          }}
+        >
+          Needs you {queue.count}
+        </button>
+      )}
       <OfflineBanner status={status} />
       {card && (
         <AgentCard
