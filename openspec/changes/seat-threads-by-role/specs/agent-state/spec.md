@@ -2,102 +2,134 @@
 
 ## ADDED Requirements
 
-### Requirement: A thread's kind of work comes from its branch or its title
-The office SHALL work out what a thread is for from the kind its branch names, and otherwise from the first
-verb of its title. A title with no listed first verb SHALL say nothing about the kind. Nothing beyond the title
-and branch the office already receives SHALL be used.
+### Requirement: Every thread names the teammate role that does it
+Every thread SHALL state the role of the teammate who does its work when it starts, whoever starts it: the
+coordinator, another thread, a helper or any other tool. The role SHALL be one of a fixed list: Spec writer, UX
+designer, Builder, Quick fix, Reviewer, QA tester, Release keeper and Generalist. A thread SHALL keep that role
+for its whole life, and the office SHALL use only that role to choose the teammate.
 
-#### Scenario: A title says investigating
-- **WHEN** a new thread titled "Find why a teammate shows the wrong model" is on a branch that names no kind
-- **THEN** the office treats it as an investigation
+#### Scenario: A thread states its role
+- **WHEN** a thread starts with the role Reviewer
+- **THEN** the office seats it on the reviewer, and on nobody else
 
-#### Scenario: The branch is stronger than the title
-- **WHEN** a thread titled "Find why exports fail" moves to a branch that names a fix
-- **THEN** the office treats it as building
+#### Scenario: Any starter
+- **WHEN** a thread is started by another thread or by a helper, and states the role Builder
+- **THEN** the office treats it exactly like a thread the coordinator started with that role
 
-#### Scenario: A title the office cannot read
-- **WHEN** a thread's title starts with a word that is not on the list
-- **THEN** the office does not guess a kind
+#### Scenario: Any project
+- **WHEN** two threads in two unrelated projects state the roles Builder and Spec writer, with no repository and no branch
+- **THEN** the office seats them on the builder and the spec writer, and the project names make no difference
 
-### Requirement: Title verbs map to kinds
-The first verb of a title SHALL map to a kind: Fix, Build, Add, Implement, Refactor to building; Find,
-Investigate, Debug to investigating; Research, Compare, Explore to research; Spec, Plan, Propose to a proposal;
-Document to documentation; Review, Audit to review; Test, Check, Verify to testing; Release, Ship, Publish to
-releasing; Design, UI to design.
+### Requirement: Starters follow a written rule
+The project docs and the instructions of every agent that can start a thread SHALL say that a thread starts with
+its role, and what to write when a phase ends.
 
-#### Scenario: A colon and capital letters do not matter
-- **WHEN** a thread is titled "Investigate: slow start-up"
-- **THEN** the office treats it as an investigation
+#### Scenario: The rule is where starters read it
+- **WHEN** an agent that can start threads is given its instructions
+- **THEN** they say to start every thread with its role
+
+### Requirement: A request that is not specific goes to the Generalist
+When a request is not specific enough to name one role, the starter SHALL give it the Generalist role. The
+Generalist SHALL work out what the work is and which chain it needs, and SHALL hand it on with a note naming the
+role that goes next, the feature and what has been found. The Generalist SHALL NOT do the later phases itself.
+This replaces the earlier rule of giving unknown work to the first free teammate.
+
+#### Scenario: A vague request
+- **WHEN** the owner asks for something that does not say what kind of work it is
+- **THEN** a Generalist thread starts, works out the job, and hands on to the matching specialist with a note
+
+#### Scenario: The Generalist does not build
+- **WHEN** the Generalist finds that the work is a quick fix
+- **THEN** it hands on to a Quick fix thread and does not make the change itself
+
+#### Scenario: The Generalist is busy
+- **WHEN** a second vague request arrives while Sam has a thread
+- **THEN** an extra generalist is hired for it
 
 ### Requirement: A thread only goes to a teammate whose role fits
-The office SHALL seat a thread on the teammate for its kind of work: proposals and documentation on the spec
-writer; building and investigating on the builder; research on the generalist; review on the reviewer; testing
-on the QA tester; releasing, tooling and build changes on the release keeper; design on the UX designer. The
-office SHALL NOT place a thread on a teammate only because they are free.
+The office SHALL seat a thread on a teammate whose role is the one the thread named, and SHALL NOT place it on
+anyone else only because they are free. Quick fix is the Builder's role, so it takes a builder.
 
-#### Scenario: An investigation does not go to the spec writer
-- **WHEN** a thread titled "Investigate why exports fail" starts and Sam is busy
-- **THEN** the office shows it on Leo, never on Iris
+#### Scenario: A quick fix takes a builder
+- **WHEN** a thread states the role Quick fix
+- **THEN** the office seats it on a builder, and its card shows it is a quick fix
 
-#### Scenario: Research goes to the generalist
-- **WHEN** a thread titled "Compare two chart libraries" starts and Sam is free
-- **THEN** the office shows it on Sam
+#### Scenario: The right teammate is busy
+- **WHEN** a thread states the role Reviewer and the reviewer already has a thread
+- **THEN** the office does not give it to the spec writer, the builder or anyone else
 
-#### Scenario: A spec thread goes to Iris
-- **WHEN** a new thread works on a spec branch and Iris is free
-- **THEN** the office shows the thread on Iris
+### Requirement: One thread keeps one specialist
+The office SHALL keep a thread on the same teammate until it ends. It SHALL NOT hand a thread from one teammate to
+another. Another phase of the same feature is another thread.
 
-### Requirement: Every thread states the skill it needs
-The office SHALL give every thread a skill: the role of the teammate its kind of work fits, or the generalist
-when the kind is unknown. A thread's skill SHALL follow its phase, so a thread handed on needs the next phase's
-skill.
+#### Scenario: The branch changes
+- **WHEN** a Builder thread starts working on a spec branch
+- **THEN** the thread stays with the builder, and nothing is shown as handed over
 
-#### Scenario: A fix needs a builder
-- **WHEN** a thread's branch names a fix
-- **THEN** the thread needs the builder skill
+### Requirement: A thread with no role waits for one
+When a thread arrives with no role, or with a word that is not on the list, the office SHALL NOT guess one from
+its branch, its title or its project. It SHALL keep the thread at a reception desk marked "no role yet", still
+shown as working, and SHALL ask in Needs you who should have it, with one choice for each role.
 
-#### Scenario: Unknown work needs a generalist
-- **WHEN** a thread's branch and title say nothing about its kind
-- **THEN** the thread needs the generalist skill
+#### Scenario: No role stated
+- **WHEN** a thread starts with a title that names no role
+- **THEN** the office shows it at the reception desk as "no role yet" and asks in Needs you who should have it
 
-### Requirement: When nobody with the skill is free, the office hires an extra with that skill
-When every teammate with the skill a thread needs already has a thread, the office SHALL hire an extra teammate
-with the same skill for that thread, instead of using someone whose role does not fit. This replaces the earlier
-rule of giving such a thread the next free teammate in a fixed order.
+#### Scenario: A word that is not a role
+- **WHEN** a thread's title starts with a word that is not on the list
+- **THEN** the office treats it as having no role, and does not pick a teammate
+
+#### Scenario: The owner chooses a role
+- **WHEN** the owner chooses Reviewer for a thread at the reception desk
+- **THEN** the thread is seated on the reviewer and the question leaves Needs you
+
+#### Scenario: Waiting is honest
+- **WHEN** a thread sits at the reception desk
+- **THEN** the office shows that it is working and waiting for a role, never that it is paused
+
+### Requirement: When nobody with the role is free, the office hires an extra with that role
+When every teammate with the role a thread needs already has a thread, the office SHALL hire an extra teammate
+with the same role for that thread, instead of using someone whose role does not fit. This replaces the earlier
+rule of giving such a thread the next free teammate in a fixed order. The regular teammates and the hires are one
+pool for each role, shared by every project.
 
 #### Scenario: The fitting teammate is busy
-- **WHEN** a second fix thread starts while Leo already has a thread
+- **WHEN** a second Builder thread starts while Leo already has a thread
 - **THEN** an extra builder is hired for the second thread, and nobody else takes it
 
-#### Scenario: Unknown work goes to the generalist
-- **WHEN** a thread whose kind the office cannot tell starts and Sam is free
-- **THEN** the office shows it on Sam, and on an extra generalist if Sam is busy
+#### Scenario: Two projects at once
+- **WHEN** a Builder thread in one project starts while Leo has a thread from another project
+- **THEN** an extra builder is hired for it, and the project makes no difference to who is chosen
 
 #### Scenario: The same choice on every computer
 - **WHEN** the owner opens the office on two computers that receive the same notes
 - **THEN** each thread shows on the same teammate on both
 
-### Requirement: A hired extra shows its skill
-A hired extra SHALL show the skill they were hired for ("Builder, extra"), sit at a new-hires desk, use no
-tokens, and leave when their thread ends. The owner MAY name more teammates for unknown work in the team list.
+### Requirement: A hired extra shows its role
+A hired extra SHALL show the role they were hired for ("Builder, extra"), sit at a new-hires desk, use no tokens,
+and leave when their thread ends.
 
 #### Scenario: An extra builder
-- **WHEN** an extra is hired for a fix thread
+- **WHEN** an extra is hired for a Builder thread
 - **THEN** their card says Builder and extra, and they leave when the thread ends
 
-### Requirement: Hires are limited
-The office SHALL hire at most four extra teammates at a time, or the number the owner sets in the team list
-(zero means never hire).
+### Requirement: Hires are limited, across all projects
+The office SHALL hire at most four extra teammates at a time in total, across every role and every project, or the
+number the owner sets in the team list (zero means never hire).
 
 #### Scenario: The limit is reached
 - **WHEN** four extras are working and a new thread needs a builder while Leo has a thread
 - **THEN** the office does not hire a fifth extra, and the thread is shown waiting for a builder
 
+#### Scenario: The limit is shared
+- **WHEN** two projects have two extras each and a third thread in either project needs one
+- **THEN** it waits, whichever project it belongs to
+
 ### Requirement: Work beyond the limit waits in view, first come first served
-When the limit is reached, a thread that needs a skill nobody has free SHALL wait in a queue the owner can see,
-shown as "waiting for a builder". It SHALL take the first teammate with that skill who frees up, or the first hire
-slot that opens, in the order the threads arrived. A waiting thread SHALL still show as running, because the
-office only follows work and cannot hold it back.
+When the limit is reached, a thread that needs a role nobody has free SHALL wait in a queue the owner can see,
+shown as "waiting for a builder" with its project. It SHALL take the first teammate with that role who frees up,
+or the first hire slot that opens, in the order the threads arrived, whichever project they belong to. A waiting
+thread SHALL still show as working, because the office only follows work and cannot hold it back.
 
 #### Scenario: A teammate frees up
 - **WHEN** Leo's thread ends while two threads wait for a builder
@@ -105,72 +137,45 @@ office only follows work and cannot hold it back.
 
 #### Scenario: A hire slot opens
 - **WHEN** an extra's thread ends while a thread waits for a builder
-- **THEN** the waiting thread is given a hire with the builder skill
+- **THEN** the waiting thread is given a hire with the builder role
+
+#### Scenario: Two projects compete
+- **WHEN** a thread from one project and a thread from another both wait for a builder, and the first one arrived earlier
+- **THEN** the earlier one is seated first, and the queue names each thread's project
 
 #### Scenario: Never hire
-- **WHEN** the owner sets the limit to zero and a fix thread starts while Leo has a thread
+- **WHEN** the owner sets the limit to zero and a Builder thread starts while Leo has a thread
 - **THEN** the second thread is shown waiting for a builder
 
 #### Scenario: The wait is honest
 - **WHEN** a thread is waiting for a teammate
 - **THEN** the office shows that it is working and waiting for a teammate to free up, never that it is paused
 
-### Requirement: One thread can pass through several teammates, one at a time
-When a thread's work moves to a new phase whose teammate is a different person, the office SHALL hand the thread
-to that teammate, free the earlier teammate straight away, and keep it one thread: one row, one title, one
-feature.
+### Requirement: Each role has a model, and some run on the cheapest
+The team list SHALL set the model each role runs on, with Sonnet 5.5 as the default. The Release keeper and Quick
+fix threads SHALL run on the cheapest model. A stronger model for any role SHALL still need the owner's approval.
+The office SHALL show the model a thread is actually using, as it does today.
 
-#### Scenario: From proposal to build
-- **WHEN** a thread on Iris moves from a spec branch to a feature branch while Leo is free
-- **THEN** the thread is now with Leo and Iris is free
+#### Scenario: The release keeper
+- **WHEN** the owner looks at the team list
+- **THEN** the Release keeper is set to the cheapest model and every other role to Sonnet 5.5
 
-#### Scenario: The next phase's teammate is busy
-- **WHEN** a thread on Iris moves to a feature branch while Leo already has a thread
-- **THEN** an extra builder takes the thread and Iris is free
+#### Scenario: A quick fix
+- **WHEN** a Quick fix thread is started
+- **THEN** it is meant to run on the cheapest model, and the team list says so
 
-#### Scenario: A review request is not a hand-over
-- **WHEN** a thread asks the reviewer for a review
-- **THEN** the reviewer shows working on it, as today, and the thread's own teammate keeps it
-
-### Requirement: The office hands a thread on only when it can tell
-The office SHALL NOT hand a thread over when nothing says the phase changed, when the new kind fits the same
-teammate, or because a teammate became free. While a thread has shown no kind at all, the first kind the office
-learns SHALL seat the thread as if it had started there, not as a hand-over.
-
-#### Scenario: The office cannot tell
-- **WHEN** a thread's branch and title say nothing new
-- **THEN** the thread stays with its teammate
-
-#### Scenario: The same teammate for both phases
-- **WHEN** a thread moves from a feature branch to a fix branch
-- **THEN** the thread stays with Leo and nothing is shown as handed over
-
-#### Scenario: The first kind is not a hand-over
-- **WHEN** a thread starts as unknown work on Sam and its title, a moment later, says it is a fix
-- **THEN** the thread is shown on Leo from the start, and Sam is not listed as an earlier teammate
-
-### Requirement: The card says who has the thread now and who had it before
-A thread's card SHALL show the teammate who has it now and, when it has been handed over, the teammates who had
-it before, in order, each once. A teammate who handed a thread on SHALL show as free.
-
-#### Scenario: Who had it before
-- **WHEN** a thread went from Leo to Iris to Leo
-- **THEN** its card shows it is with Leo now, with Iris listed as an earlier teammate
+#### Scenario: A stronger model
+- **WHEN** a role is set to a model stronger than Sonnet 5.5 without the owner's approval
+- **THEN** the office shows it needs approval, as it does today
 
 ### Requirement: Seating works for any project
-The office SHALL seat and hand over threads the same way for every project, on every computer and cloud
-environment, with one team list serving all of them. It SHALL NOT depend on a project's name, a repository, a
-folder path or a branch: a thread with no repository, no branch or no code (such as email work) is seated from
-its title alone, and from the generalist when the title says nothing.
+The office SHALL seat threads the same way for every project, on every computer and cloud environment, with one
+team list serving all of them. It SHALL NOT depend on a project's name, a repository, a folder path or a branch.
 
 #### Scenario: Work with no repository
-- **WHEN** a thread in a project with no repository is titled "Research newsletter tools"
+- **WHEN** a thread in a project with no repository states the role Generalist
 - **THEN** the office shows it on Sam
 
-#### Scenario: Any project name
-- **WHEN** two threads in two different projects are titled "Fix a typo" and "Fix a layout bug"
-- **THEN** both are building work, and they take different teammates because Leo can hold one thread at a time
-
-#### Scenario: A cloud thread on a generic branch
-- **WHEN** a cloud thread on a generic branch is titled "Write a spec for refunds" in a project the office has never heard of
+#### Scenario: A project the office has never heard of
+- **WHEN** a cloud thread in a new project states the role Spec writer
 - **THEN** the office shows it on Iris

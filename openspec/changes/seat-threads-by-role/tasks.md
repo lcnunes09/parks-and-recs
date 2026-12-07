@@ -1,29 +1,33 @@
 # Tasks
 
-## 1. Kind of work (core, pure)
+## 1. The role of a thread (core, pure)
 
-- [x] 1.1 Failing tests: title verbs → kinds (each listed verb, colon, case, unknown first word → nothing); branch beats title
-- [x] 1.2 Add `ThreadKind`, `TITLE_VERB_TO_KIND`, `kindOfTitle`; add investigate/research/review/design rows to the teammate table
-- [x] 1.3 Engine: record a kind history (branch kind when it changes, title kind only before a branch kind)
+- [ ] 1.1 Failing tests: each role tag → its teammate; colon and capitals do not matter; no tag, or an unknown word → no role; Quick fix is a builder and quick; a verb such as "Fix" is not a role
+- [ ] 1.2 Add `ROLE_TAGS` and `roleOfTitle`; the engine records the thread's role from its title
 
-## 2. Seating by role and phase (core, pure)
+## 2. Seating by role (core, pure)
 
-- [x] 2.1 Failing tests for every `agent-state` scenario: investigation never on Iris; research on Sam; fitting busy → extra; unknown → Sam, else extra; hand-over frees the earlier teammate; same-teammate neighbours merge; the same results for different project names, with no branch, and on a generic cloud branch; first kind is not a hand-over; no hand-over when nothing new; any arrival order gives the same seats
-- [x] 2.2 Segments in `seatThreads` and `before` in its result; `thread_order` default `[generalist]`; update the older seating tests that assumed "next free teammate"
-- [x] 2.2b Failing tests, then code: an extra carries its skill; four extras then a queue; first come first served when a teammate frees; a freed hire slot goes to the first waiter; limit 0 never hires; waiting is recomputed identically in any thread order; `max_extras` read from the team list
-- [x] 2.3 Failing test, then code: the thread's card state lists earlier teammates (core and server data only; the screen is 4.1)
+- [ ] 2.1 Failing tests for every `agent-state` scenario: a role seats its teammate and no one else; one specialist per thread (a branch change moves nothing); a thread with no role or an unknown word is flagged and not guessed; the same results for different project names, with no branch and on a generic cloud branch; any arrival order gives the same seats
+- [ ] 2.2 One seat per thread: remove phases, segments and earlier teammates; `thread_order` default `[generalist]`; update the older seating tests that assumed the branch or the "next free teammate" chose the person
+- [ ] 2.3 Hire, limit and queue across projects: an extra carries its role; four extras then a queue; two projects share one limit; first come first served across projects; a freed hire slot goes to the first waiter; limit 0 never hires; the queue carries each thread's project; recomputed identically in any thread order; `max_extras` read from the team list
 
 ## 3. Pipeline
 
-- [x] 3.1 Failing tests for every `work-pipeline` scenario: one feature across Iris and Leo; a hand-over leaves the approval waiting; an investigation makes no feature
-- [x] 3.2 Feature sightings use the teammate of the segment the note belongs to
+- [ ] 3.1 Failing tests for every `work-pipeline` scenario: one feature across Iris and Leo; a reviewer thread on the builder's branch is a review stage; a hand-over leaves the approval waiting; a Builder investigation with no feature branch makes no feature
+- [ ] 3.2 A thread's stage comes from its role; a thread with no role keeps its branch stage
 
-## 4. Screens and docs
+## 4. Screens
 
-- [ ] 4.1 Owner approves the card line, the "Builder, extra" label and the waiting list (Board) on the prototype; then send the waiting list to the window on the prototype ("Now with Leo · earlier: Iris"); then build it with a design check
-- [x] 4.2 `docs/`: how titles and branches seat a thread, and what the coordinator does when it starts a thread
-- [x] 4.3 Update the roster comment on `thread_order` (closing PR #239 is the owner's call once the spec is approved)
+- [ ] 4.1 Owner approves, on the prototype, the reception desk, the "no role yet" mark, the Needs-you question with one choice per role, and the "waiting for a builder (project)" line; then build them with a design check, and store the owner's choice as an allow-listed override
+- [ ] 4.2 Owner approves separate stage chips for the prototype and QA; until then they show under Spec and Review
 
-## 5. Check
+## 5. Models, docs and rules
 
-- [x] 5.1 `npm test`, `npm run typecheck`, `npm run spec:validate`, `npm run lint`
+- [ ] 5.1 Failing test, then team list: a model per role; the Release keeper on the cheapest model; `quick_fix_model`; the helper definitions match
+- [ ] 5.2 `docs/thread-seating.md`: the roles, both chains, the hand-off note and the starter's rule; the same line in the instructions of every agent that can start a thread and in `CLAUDE.md`; update the roster comments
+- [ ] 5.3 Write the Generalist's rule in the docs and the agents' instructions: work out the job, name the chain, hand on, never do the later phases
+- [ ] 5.4 Close PR #239 once this is approved
+
+## 6. Check
+
+- [ ] 6.1 `npm test`, `npm run typecheck`, `npm run spec:validate`, `npm run lint`
