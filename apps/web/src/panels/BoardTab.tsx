@@ -1,18 +1,30 @@
-import { byUrgency, doingNow, nameOf, projectColour, sinceWords, STATUS } from "../office-model/index.ts";
+import {
+  byUrgency,
+  doingNow,
+  nameOf,
+  NO_MODEL_RULES,
+  projectColour,
+  sinceWords,
+  STATUS,
+  type ModelRules,
+} from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { JobTag } from "./JobTag.tsx";
 import { Star } from "./Star.tsx";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
 import { StatusDot } from "./StatusDot.tsx";
+import { ModelChip } from "./ModelRule.tsx";
 
 export interface BoardTabProps {
   readonly rows: readonly AgentRow[];
   readonly now: number;
   readonly onSelect: (agentId: string) => void;
+  /** Your model approvals, for each agent's model chip. */
+  readonly modelRules?: ModelRules;
 }
 
 /** One row per agent: status, doing now, project and how long, in the same order as the team list. */
-export function BoardTab({ rows, now, onSelect }: BoardTabProps) {
+export function BoardTab({ rows, now, onSelect, modelRules = NO_MODEL_RULES }: BoardTabProps) {
   return (
     <section className="page">
       <h2>Who is working on what</h2>
@@ -44,6 +56,7 @@ export function BoardTab({ rows, now, onSelect }: BoardTabProps) {
                     </button>
                     <Star row={row} />
                     <JobTag row={row} />
+                    <ModelChip row={row} rules={modelRules} />
                   </span>
                 </th>
                 <td>

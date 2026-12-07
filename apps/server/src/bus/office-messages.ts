@@ -10,4 +10,6 @@ export type OfficeMessage =
   /** Tokens were spent or a thought was kept: windows fetch the new budget report. */
   | { readonly kind: "budget_changed" }
   /** What the Cloud crew panel should say changed (the relay started or stopped refusing the read key). */
-  | { readonly kind: "cloud_crew_changed" };
+  | { readonly kind: "cloud_crew_changed" }
+  /** The model rule's alerts or the owner's standing approvals changed: windows get the new view. */
+  | { readonly kind: "model_rules_changed" };

@@ -5,6 +5,9 @@ import { looksLikeSecret } from "../events/secret-detector.ts";
  * entry while it is open. Shared by the hook (which builds it) and the office (which checks it again).
  */
 
+/** The tool name a model question carries (Ask before a bigger model); its preview is the model id. */
+export const MODEL_TOOL = "UseModel";
+
 /** The longest preview shown in Needs you. */
 export const PREVIEW_LIMIT = 300;
 /** Shown instead of a preview that looks like it contains a key or password. */
