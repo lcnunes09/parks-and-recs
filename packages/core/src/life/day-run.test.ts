@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import { daySeed, nextFrame, startFrame, tickOf, type DaySettings, type LifeInput } from "./day-run.ts";
+
+// 10:00:00 local time on a fixed day, so tests never land in the lunch rush by accident.
+const TEN_AM = new Date(2026, 11, 7, 10, 0, 0).getTime();
+const START = tickOf(TEN_AM);
+const settings: DaySettings = {
+  seats: new Map([
+    ["builder", 4],
+    ["reviewer", 5],
+  ]),
+  canTalk: false,
+};
+
+/** Runs `ticks` seconds of the day from START, feeding each tick the inputs that fall inside it. */
+function run(seed: string, ticks: number, inputs: readonly LifeInput[] = []) {
+  let frame = startFrame(START, seed, settings);
+  for (let i = 0; i < ticks; i += 1) frame = nextFrame(frame, inputs, settings).frame;
+  return frame;
+}
+
+const status = (at: number, id: string, agentId: string, state: "idle" | "thinking"): LifeInput => ({
+  at,
+  id,
+  kind: "status",
+  agentId,
+  state,
+});
+
+describe("one second of the office day", () => {
+  it("numbers every second of real time the same way on every computer", () => {
+    expect(tickOf(TEN_AM)).toBe(TEN_AM / 1000);
+    expect(tickOf(TEN_AM + 999)).toBe(TEN_AM / 1000);
+    expect(tickOf(TEN_AM + 1000)).toBe(TEN_AM / 1000 + 1);
+  });
+
+  it("puts the whole team in the room from the first second, at their desks", () => {
+    const frame = startFrame(START, "office", settings);
+
+    expect([...frame.world.agents.keys()]).toEqual(["builder", "reviewer"]);
+    expect(frame.tick).toBe(START);
+  });
+
+  it("Same seed: two offices with the same seed and the same inputs live exactly the same day", () => {
+    const inputs = [status(TEN_AM + 2_500, "a", "builder", "thinking")];
+
+    expect(run("office", 120, inputs)).toEqual(run("office", 120, inputs));
+  });
+
+  it("a different seed gives a different day", () => {
+    expect(run("office", 300)).not.toEqual(run("another office", 300));
+  });
+
+  it("a new day gets a new seed, from the computer's local date", () => {
+    const today = daySeed(new Date(2026, 11, 7, 23, 59, 59), "office");
+
+    expect(daySeed(new Date(2026, 11, 7, 0, 0, 1), "office")).toBe(today);
+    expect(daySeed(new Date(2026, 11, 8, 0, 0, 0), "office")).not.toBe(today);
+  });
+
+  it("re-seeds at local midnight, so the new day plays out the same everywhere", () => {
+    const beforeMidnight = tickOf(new Date(2026, 11, 7, 23, 59, 58).getTime());
+    const frame = startFrame(beforeMidnight, "office", settings);
+    const after = nextFrame(nextFrame(frame, [], settings).frame, [], settings).frame;
+
+    expect(frame.seed).toBe(daySeed(new Date(2026, 11, 7), "office"));
+    expect(after.seed).toBe(daySeed(new Date(2026, 11, 8), "office"));
+  });
+
+  it("applies an input in the second it happened, not before", () => {
+    const at = TEN_AM + 1_500; // half way through the second tick
+    const inputs = [status(at, "a", "builder", "thinking")];
+    let frame = startFrame(START, "office", settings);
+
+    frame = nextFrame(frame, inputs, settings).frame;
+    expect(frame.states.get("builder")).toBe("idle");
+    frame = nextFrame(frame, inputs, settings).frame;
+    expect(frame.states.get("builder")).toBe("thinking");
+  });
+
+  it("applies inputs in the order they happened, whatever order they arrived in", () => {
+    const first = status(TEN_AM + 200, "a", "builder", "thinking");
+    const second = status(TEN_AM + 700, "b", "builder", "idle");
+    const frame = startFrame(START, "office", settings);
+
+    expect(nextFrame(frame, [second, first], settings).frame.states.get("builder")).toBe("idle");
+    expect(nextFrame(frame, [first, second], settings).frame.states.get("builder")).toBe("idle");
+  });
+
+  it("breaks a tie at the same millisecond by the input's id, so every computer picks the same order", () => {
+    const a = status(TEN_AM + 200, "a", "builder", "thinking");
+    const b = status(TEN_AM + 200, "b", "builder", "idle");
+    const frame = startFrame(START, "office", settings);
+
+    expect(nextFrame(frame, [b, a], settings).frame.states.get("builder")).toBe("idle");
+  });
+
+  it("ignores a status for someone who is not on the team", () => {
+    const frame = startFrame(START, "office", settings);
+    const next = nextFrame(frame, [status(TEN_AM + 100, "a", "stranger", "thinking")], settings).frame;
+
+    expect(next.states.has("stranger")).toBe(false);
+  });
+
+  it("You walk: your walk starts in the second you clicked, to a spot or to a place", () => {
+    const frame = startFrame(START, "office", settings);
+    const toSpot = nextFrame(
+      frame,
+      [{ at: TEN_AM + 10, id: "w", kind: "walk", to: { x: 2, z: 3 } }],
+      settings,
+    );
+    const toCafe = nextFrame(frame, [{ at: TEN_AM + 10, id: "w", kind: "walk", place: "cafe" }], settings);
+
+    expect(toSpot.frame.ceo.plan.kind).toBe("walk");
+    expect(toCafe.frame.ceo.plan).toMatchObject({ kind: "walk", place: "cafe" });
+  });
+
+  it("says what really happened in the second, for the chat", () => {
+    // Free agents get up now and then: over ten minutes somebody moves.
+    let frame = startFrame(START, "office", settings);
+    const moves = [];
+    for (let i = 0; i < 600; i += 1) {
+      const next = nextFrame(frame, [], settings);
+      moves.push(...next.moves);
+      frame = next.frame;
+    }
+
+    expect(moves.length).toBeGreaterThan(0);
+  });
+});
