@@ -296,7 +296,7 @@ test.describe("show me (show-me-opens-pr-or-thread)", () => {
       threadId: thread("11"),
       pullRequest: "lcnunes09/parks-and-recs#246",
     });
-    await office.post("reply_ready", "release-keeper", {
+    await office.post("reply_ready", "codex", {
       runsIn: "cloud",
       threadId: thread("22"),
     });
