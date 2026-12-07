@@ -24,6 +24,24 @@ export interface ChatLine {
   readonly place?: string;
 }
 
+const CHAT_KINDS: ReadonlySet<unknown> = new Set(["work", "life", "social"]);
+const textOrNothing = (value: unknown) => value === undefined || typeof value === "string";
+
+/** Whether a line from the office has what the chat shows; it is only ever shown as text (React escapes it). */
+export function isChatLine(value: unknown): value is ChatLine {
+  if (typeof value !== "object" || value === null) return false;
+  const line = value as Record<string, unknown>;
+  return (
+    typeof line.at === "number" &&
+    typeof line.from === "string" &&
+    typeof line.text === "string" &&
+    CHAT_KINDS.has(line.kind) &&
+    [line.to, line.project, line.conversation, line.place].every(textOrNothing) &&
+    (line.fun === undefined || typeof line.fun === "boolean") &&
+    (line.cloud === undefined || line.cloud === true)
+  );
+}
+
 type NameOf = (agentId: string) => string;
 
 /** One rule: does it fit this change, and if so what is said. A table of rules (Open/Closed), checked in order. */

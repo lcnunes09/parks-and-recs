@@ -25,7 +25,16 @@ export interface OfficeConfig {
   readonly port: number;
   readonly dbPath: string;
   readonly tokenPath: string;
+  /**
+   * Only for the browser tests and design screenshots: the time of day office life starts at ("10:00") and the text
+   * its days are seeded from, so the same scene shows on every run. Never set in a real office.
+   */
+  readonly lifeTime?: string;
+  readonly lifeSeed?: string;
 }
+
+/** A life seed is a short plain word, so nothing odd ever reaches the logs. */
+const LIFE_SEED = /^[\w-]{1,64}$/;
 
 /** Reads settings from the environment. Pure: the caller passes env and the home folder (testable). */
 export function loadConfig(env: NodeJS.ProcessEnv, homeDir: string): OfficeConfig {
@@ -36,6 +45,10 @@ export function loadConfig(env: NodeJS.ProcessEnv, homeDir: string): OfficeConfi
     // Outside the version folders, so updates and rollbacks never touch the history.
     dbPath: join(home, "data", "office.db"),
     tokenPath: join(home, "office.env"),
+    ...(env.OFFICE_LIFE_TIME ? { lifeTime: env.OFFICE_LIFE_TIME } : {}),
+    ...(env.OFFICE_LIFE_SEED !== undefined && LIFE_SEED.test(env.OFFICE_LIFE_SEED)
+      ? { lifeSeed: env.OFFICE_LIFE_SEED }
+      : {}),
   };
 }
 

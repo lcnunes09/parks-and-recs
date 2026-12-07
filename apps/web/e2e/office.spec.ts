@@ -113,7 +113,7 @@ test("A thread on your phone: Sam works it at his own desk, thinking, then using
   page,
 }) => {
   // Office life at a fixed 10:00, so Sam is at work (not gone home) and his card shows need bars at any hour.
-  await page.goto(`${office.address}?life-seed=1&life-time=10:00#key=${office.key}`);
+  await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
   // The 3D room loads first: on a machine without a graphics card (CI) it keeps the page busy for seconds,
   // and office life only starts ticking (and fills the card's need bars) once it is done.
@@ -169,7 +169,8 @@ test("Dark mode: work lines in the chat are light text on a dark bubble", async 
   const line = page
     .getByRole("region", { name: "Office chat" })
     .locator(".work", { hasText: "Reading files" })
-    .first();
+    // The newest: the office keeps today's chat, so earlier tests' lines are still there.
+    .last();
   await expect(line).toBeVisible();
   const { ink, bubble } = await line.evaluate((el) => {
     const style = getComputedStyle(el);

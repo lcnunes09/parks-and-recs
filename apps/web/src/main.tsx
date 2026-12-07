@@ -13,8 +13,7 @@ import { KeyStore } from "./key/key-store.ts";
 import { CeoLookStore } from "./look/ceo-look-store.ts";
 import { browserSocket, liveUrl } from "./live/browser-socket.ts";
 import { OfficeConnection } from "./live/office-connection.ts";
-import { lifeClock, lifeSeed, seededRandom } from "./office-model/index.ts";
-import { createLifeStore, meetTeam, startLifeClock, tickLife } from "./store/life-store.ts";
+import { createLifeStore, showLifeFrom } from "./store/life-store.ts";
 import { createOfficeStore } from "./store/office-store.ts";
 
 // Composition root: the only place that touches the real browser. Everything it wires is tested on its own.
@@ -51,6 +50,9 @@ const store = createOfficeStore({
 });
 // Loaded only when the browser can draw 3D, so the panels appear first and three.js loads after.
 const Room = lazy(() => import("./scene/OfficeScene.tsx"));
+// Office life runs in the office, so a refresh, a second tab and the next start all show the same day. This window
+// only draws the office's latest second and sends your walks; it costs no tokens and asks for no lines.
+const life = createLifeStore({ walk: (to) => connection.walk(to) });
 const connection = new OfficeConnection({
   url: liveUrl(window.location),
   keys,
@@ -64,35 +66,10 @@ const connection = new OfficeConnection({
   random: Math.random,
   onEvent: (event) => {
     store.getState().apply(event);
+    showLifeFrom(event, life);
   },
 });
 connection.start();
-
-// Office life: seeded with the page-load time, so each visit plays out differently (a `?life-seed=7` in the
-// address fixes the day for screenshots and browser tests, and `?life-time=10:00` the time of day). Ticked once a
-// second; it reads status from the store but never writes it, sends nothing and costs no tokens.
-const life = createLifeStore({
-  random: seededRandom(lifeSeed(window.location.search, Date.now())),
-  now: lifeClock(window.location.search, Date.now),
-});
-// Everyone joins life as soon as the office sends the team, not at the first tick (see `meetTeam`).
-meetTeam(store.getState(), life);
-store.subscribe((state) => {
-  meetTeam(state, life);
-});
-startLifeClock({
-  every: (run, ms) => {
-    const timer = window.setInterval(run, ms);
-    return () => {
-      window.clearInterval(timer);
-    };
-  },
-  now: Date.now,
-  tick: (seconds) => {
-    // With the fun budget on, a new café chat asks the office for model-written lines (written lines otherwise).
-    tickLife(store.getState(), life, seconds, (ask) => connection.banter(ask));
-  },
-});
 
 watchReducedMotion(window.matchMedia.bind(window), (reduced) => {
   store.getState().setReducedMotion(reduced);

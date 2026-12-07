@@ -12,9 +12,9 @@ import {
   walletOf,
   type Budget,
 } from "../office-model/index.ts";
-import { echoes, workLine, type ChatLine } from "@parks-and-recs/core";
+import type { ChatLine } from "@parks-and-recs/core";
 
-/** The chat keeps the newest lines of this window only; it is never saved. */
+/** The chat shows the office's newest lines; the office keeps today's chat, so a reload shows the same ones. */
 export const CHAT_LIMIT = 100;
 
 export interface OfficeState {
@@ -39,7 +39,7 @@ export interface OfficeState {
   readonly seen: ReadonlySet<string>;
   /** Open approvals you may answer from Needs you (answering from the office is on). Never saved. */
   readonly questions: readonly Question[];
-  /** The office chat (newest last): work lines from real work and social lines from free time. */
+  /** The office's chat (newest last): work lines, life lines and fun-token talk, all said by the office. */
   readonly chat: readonly ChatLine[];
   /** The office's own token budget: the Tokens tab, wallets, thoughts and the star. Off until the office says. */
   readonly budget: Budget;
@@ -58,8 +58,6 @@ export interface OfficeActions {
   readonly openYou: (open: boolean) => void;
   /** "Got it" on a For you entry: hides that reply and saves the choice in this browser. */
   readonly markSeen: (key: string) => void;
-  /** Adds a line to the chat, dropping the oldest past the limit. */
-  readonly say: (line: ChatLine) => void;
 }
 
 /** What the store gets from the composition root: your saved look, and how to save a new one. */
@@ -68,8 +66,6 @@ export interface OfficeStoreDeps {
   readonly saveCeoLook?: (look: FullLook) => void;
   readonly seen?: ReadonlySet<string>;
   readonly saveSeen?: (seen: ReadonlySet<string>) => void;
-  /** The clock for chat times; `Date.now` unless a test picks one. */
-  readonly now?: () => number;
 }
 
 export type OfficeStore = ReturnType<typeof createOfficeStore>;
@@ -95,11 +91,7 @@ export function createOfficeStore({
   saveCeoLook,
   seen = new Set(),
   saveSeen,
-  now = Date.now,
 }: OfficeStoreDeps = {}) {
-  // A work line the same agent said word for word in the last 10 minutes is an echo, and is left out.
-  const added = (chat: readonly ChatLine[], line: ChatLine | undefined) =>
-    line === undefined || echoes(chat, line) ? chat : [...chat, line].slice(-CHAT_LIMIT);
   return createStore<OfficeState & OfficeActions>()((set, get) => ({
     status: "connecting",
     version: undefined,
@@ -115,9 +107,6 @@ export function createOfficeStore({
     chat: [],
     budget: BUDGET_OFF,
     cloudCrew: { on: false },
-    say: (line) => {
-      set((state) => ({ chat: added(state.chat, line) }));
-    },
     markSeen: (key) => {
       const next = new Set(get().seen).add(key);
       set({ seen: next });
@@ -137,6 +126,8 @@ export function createOfficeStore({
             questions: event.questions ?? [],
             budget: event.budget ?? BUDGET_OFF,
             cloudCrew: event.cloudCrew ?? { on: false },
+            // The office's own chat: the same lines in every tab and after every reload.
+            chat: (event.chat ?? []).slice(-CHAT_LIMIT),
           });
           return;
         case "budget":
@@ -145,34 +136,17 @@ export function createOfficeStore({
         case "cloud_crew":
           set({ cloudCrew: event.cloudCrew });
           return;
-        case "say":
-          // Evening thoughts and the star's thank-you: written from the budget, so marked "fun tokens".
-          set((state) => ({
-            chat: added(state.chat, {
-              at: now(),
-              from: event.line.from,
-              text: event.line.text,
-              kind: "social",
-              fun: true,
-            }),
-          }));
+        case "chat":
+          set((state) => ({ chat: [...state.chat, event.line].slice(-CHAT_LIMIT) }));
+          return;
+        case "life":
+          // Drawn by the life store, not kept here: status and panels never wait for life.
           return;
         case "questions":
           set({ questions: event.questions });
           return;
         case "agent":
-          set((state) => {
-            // Only changes say something, so the first picture never fills the log with old news.
-            const nameOf = (agentId: string) => {
-              const member = state.team.find((m) => m.agentId === agentId);
-              return member?.name ?? member?.title ?? agentId;
-            };
-            const line = workLine(state.agents.get(event.agent.agentId), event.agent, nameOf, now());
-            return {
-              agents: new Map(state.agents).set(event.agent.agentId, event.agent),
-              chat: added(state.chat, line),
-            };
-          });
+          set((state) => ({ agents: new Map(state.agents).set(event.agent.agentId, event.agent) }));
           return;
       }
     },

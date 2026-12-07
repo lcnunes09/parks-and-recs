@@ -32,6 +32,19 @@ describe("loadConfig", () => {
     expect(config.port).toBe(5000);
   });
 
+  it("pins office life's day for the browser tests: OFFICE_LIFE_TIME and OFFICE_LIFE_SEED", () => {
+    const config = loadConfig({ OFFICE_LIFE_TIME: "10:00", OFFICE_LIFE_SEED: "e2e-1" }, "/home/owner");
+    expect(config.lifeTime).toBe("10:00");
+    expect(config.lifeSeed).toBe("e2e-1");
+  });
+
+  it.each(["", "a seed with spaces", "x".repeat(65), "seed\n"])(
+    "ignores a life seed it cannot use (%j)",
+    (seed) => {
+      expect(loadConfig({ OFFICE_LIFE_SEED: seed }, "/home/owner").lifeSeed).toBeUndefined();
+    },
+  );
+
   it.each(["0", "80", "70000", "4317abc", ""])("refuses the port %j", (port) => {
     expect(() => loadConfig({ OFFICE_PORT: port }, "/home/owner")).toThrow(/OFFICE_PORT/);
   });

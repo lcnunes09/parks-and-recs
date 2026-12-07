@@ -1,23 +1,29 @@
-import { isDeviceName, type SeatedMember } from "@parks-and-recs/core";
+import {
+  isChatLine,
+  isDeviceName,
+  isLifeView,
+  type CeoPlace,
+  type ChatLine,
+  type LifeView,
+  type Point,
+  type SeatedMember,
+} from "@parks-and-recs/core";
 import {
   isBudget,
-  isOfficeLine,
   isQuestion,
   type AgentView,
   type Behavior,
   type Budget,
-  type OfficeLine,
   type Question,
-  type Said,
 } from "../office-model/index.ts";
-import type { BanterAsk } from "../store/life-store.ts";
 
 /** WebSocket close code the office uses when the key is wrong (see the server's live window). */
 export const KEY_REFUSED = 1008;
 const FIRST_RETRY_MS = 500;
 const MAX_RETRY_MS = 10_000;
-/** The office gives the model 10 s; the page waits a little longer, then the meeting ends quietly. */
-export const BANTER_WAIT_MS = 12_000;
+
+/** Where you asked to walk: a point on the floor, or one of your places. The office checks both. */
+export type WalkTo = { readonly to: Point } | { readonly place: CeoPlace };
 
 export type ConnectionStatus = "connecting" | "live" | "offline" | "no-key";
 
@@ -37,15 +43,20 @@ export type ConnectionEvent =
       readonly budget?: Budget;
       /** Whether this office is set up to hear the Cloud crew; never the relay's address or keys. */
       readonly cloudCrew?: CloudCrewFlag;
+      /** The office's life as of the last second. Left out by an older office. */
+      readonly life?: LifeView;
+      /** Today's chat, kept by the office (the newest lines). Left out by an older office. */
+      readonly chat?: readonly ChatLine[];
     }
   | { readonly type: "agent"; readonly agent: AgentView }
   | { readonly type: "questions"; readonly questions: readonly Question[] }
   | { readonly type: "budget"; readonly budget: Budget }
   /** The relay started or stopped refusing the office's read key. */
   | { readonly type: "cloud_crew"; readonly cloudCrew: CloudCrewFlag }
-  | { readonly type: "say"; readonly line: OfficeLine }
-  /** The office's answer to a request for model-written lines; no `lines` means none came. */
-  | { readonly type: "banter"; readonly id: string; readonly lines?: readonly Said[] };
+  /** One more second of the office's life. */
+  | { readonly type: "life"; readonly life: LifeView }
+  /** A new line in the office's chat. */
+  | { readonly type: "chat"; readonly line: ChatLine };
 
 /** Whether the office listens for the Cloud crew. Only yes or no reaches the page. */
 export interface CloudCrewFlag {
@@ -88,8 +99,6 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 /** Only a release tag or "dev" is shown, so the title can never carry anything else. */
 const isVersion = (value: unknown): value is string =>
   typeof value === "string" && /^(v\d{1,4}\.\d{1,4}\.\d{1,4}|dev)$/.test(value);
-const isSaid = (value: unknown): value is Said =>
-  isObject(value) && typeof value.speaker === "string" && typeof value.text === "string";
 const isAgent = (value: unknown): value is AgentView =>
   isObject(value) && typeof value.agentId === "string" && typeof value.state === "string";
 
@@ -120,6 +129,8 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(Array.isArray(message.questions) ? { questions: message.questions.filter(isQuestion) } : {}),
       ...(isBudget(message.budget) ? { budget: message.budget } : {}),
       ...(cloudCrew !== undefined ? { cloudCrew } : {}),
+      ...(isLifeView(message.life) ? { life: message.life } : {}),
+      ...(Array.isArray(message.chat) ? { chat: message.chat.filter(isChatLine) } : {}),
     };
   }
   if (message.type === "cloud_crew") {
@@ -128,18 +139,8 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
   }
   if (message.type === "budget" && isBudget(message.budget))
     return { type: "budget", budget: message.budget };
-  if (message.type === "banter" && typeof message.id === "string") {
-    const lines = Array.isArray(message.lines)
-      ? message.lines.filter(isSaid).map(({ speaker, text }) => ({ speaker, text }))
-      : [];
-    return lines.length === 0
-      ? { type: "banter", id: message.id }
-      : { type: "banter", id: message.id, lines };
-  }
-  if (message.type === "say") {
-    const line = { from: message.from, text: message.text, kind: message.kind };
-    return isOfficeLine(line) ? { type: "say", line } : undefined;
-  }
+  if (message.type === "life" && isLifeView(message.life)) return { type: "life", life: message.life };
+  if (message.type === "chat" && isChatLine(message.line)) return { type: "chat", line: message.line };
   if (message.type === "questions" && Array.isArray(message.questions)) {
     return { type: "questions", questions: message.questions.filter(isQuestion) };
   }
@@ -158,9 +159,6 @@ export class OfficeConnection {
   private failures = 0;
   private stopped = false;
   private live = false;
-  private asked = 0;
-  /** Requests for lines still waiting for the office, by id. */
-  private readonly waiting = new Map<string, (lines: readonly Said[] | undefined) => void>();
 
   constructor(deps: OfficeConnectionDeps) {
     this.deps = deps;
@@ -193,11 +191,6 @@ export class OfficeConnection {
       onMessage: (text) => {
         const event = parseMessage(text);
         if (event === undefined) return;
-        if (event.type === "banter") {
-          // An answer for this window's own request, not news for the store.
-          this.waiting.get(event.id)?.(event.lines);
-          return;
-        }
         if (event.type === "snapshot") {
           this.failures = 0;
           this.live = true;
@@ -208,8 +201,6 @@ export class OfficeConnection {
       onClose: (code) => {
         this.socket = undefined;
         this.live = false;
-        // Nobody will answer the requests still waiting, so their meetings end quietly.
-        for (const finish of [...this.waiting.values()]) finish(undefined);
         if (this.stopped) return;
         if (code === KEY_REFUSED) {
           this.deps.keys.forget();
@@ -237,26 +228,13 @@ export class OfficeConnection {
   }
 
   /**
-   * Asks the office for model-written lines for a meeting that just started, or for an invite. Resolves with the lines, or with
-   * undefined (the meeting ends quietly) when the window is not live, the office says no, or no answer comes in time.
+   * Sends your click on the floor, or the place you picked, to the office, which moves you in everyone's office.
+   * Only on a live connection; returns whether it was sent. Life, and any talk, only ever comes back from the office.
    */
-  banter(ask: BanterAsk): Promise<readonly Said[] | undefined> {
-    const socket = this.socket;
-    if (!this.live || socket === undefined) return Promise.resolve(undefined);
-    this.asked += 1;
-    const id = `b${String(this.asked)}`;
-    return new Promise((resolve) => {
-      const finish = (lines: readonly Said[] | undefined) => {
-        if (!this.waiting.delete(id)) return;
-        cancel();
-        resolve(lines);
-      };
-      this.waiting.set(id, finish);
-      const cancel = this.deps.schedule(() => {
-        finish(undefined);
-      }, BANTER_WAIT_MS);
-      socket.send(JSON.stringify({ type: "banter", id, ...ask }));
-    });
+  walk(to: WalkTo): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "walk", ...to }));
+    return true;
   }
 
   /** 0.5 s, 1 s, 2 s … up to 10 s, each shortened by up to half at random so many windows do not retry together. */

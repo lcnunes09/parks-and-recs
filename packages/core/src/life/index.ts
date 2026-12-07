@@ -45,7 +45,7 @@ export {
   type Plan,
   type World,
 } from "./step.ts";
-export { isClick, lifeClock, lifeSeed } from "./input.ts";
+export { isClick, lifeClock } from "./input.ts";
 export { PLANTERS, PLANTS, wingPlants } from "./obstacles.ts";
 export { MOODS, moodOf, moodWord, type Mood } from "./mood.ts";
 export {
@@ -59,4 +59,4 @@ export {
   type Lived,
 } from "./day-run.ts";
 export { QUIET_LOOK_MS, statusInputs } from "./status-inputs.ts";
-export { lifeView, type LifeView } from "./life-view.ts";
+export { isLifeView, lifeView, type LifeView } from "./life-view.ts";

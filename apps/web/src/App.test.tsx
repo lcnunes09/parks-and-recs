@@ -1,12 +1,26 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { App, type RoomProps } from "./App.tsx";
-import { seededRandom } from "./office-model/index.ts";
-import { createLifeStore, tickLife } from "./store/life-store.ts";
+import {
+  lifeView,
+  nextFrame,
+  startFrame,
+  tickOf,
+  type DaySettings,
+  type LifeInput,
+} from "@parks-and-recs/core";
+import type { WalkTo } from "./live/office-connection.ts";
+import { createLifeStore } from "./store/life-store.ts";
 import { createOfficeStore } from "./store/office-store.ts";
 
 const team = [{ agentId: "builder", title: "Builder", kind: "claude-code-subagent", desk: [], seat: 4 }];
 const NOW = Date.UTC(2026, 11, 4, 17, 30);
+
+// Office life as the office sends it: real frames from the shared rules, for the builder at seat 4.
+const lifeSettings: DaySettings = { seats: new Map([["builder", 4]]), canTalk: false };
+const officeDay = startFrame(tickOf(NOW), "office", lifeSettings);
+const frameAfter = (inputs: readonly LifeInput[] = []) =>
+  lifeView(nextFrame(officeDay, inputs, lifeSettings).frame);
 
 describe("App", () => {
   it("shows how to get the private link, and no activity, when there is no key", () => {
@@ -34,7 +48,12 @@ describe("App", () => {
     expect(screen.getByRole("status").textContent).toBe("1 working · 0 need you · 0 free");
     const teamList = screen.getByRole("navigation", { name: "Team" });
     expect(within(teamList).getByText("Editing a file")).toBeDefined();
-    // The chat says it too, in the same words: what the agent starts doing.
+    // The chat says it too, in the same words, once the office says the line.
+    act(() => {
+      store
+        .getState()
+        .apply({ type: "chat", line: { at: NOW, from: "builder", text: "Editing a file", kind: "work" } });
+    });
     expect(
       within(screen.getByRole("region", { name: "Office chat" })).getByText("Editing a file"),
     ).toBeDefined();
@@ -209,8 +228,8 @@ describe("App", () => {
       ],
       cloudCrew: { on: true },
     });
-    const life = createLifeStore({ random: seededRandom(1) });
-    tickLife(store.getState(), life, 1);
+    const life = createLifeStore();
+    life.getState().show(frameAfter());
     render(<App store={store} clock={() => NOW} life={life} />);
 
     fireEvent.click(
@@ -247,10 +266,12 @@ describe("App", () => {
     expect([...you.querySelectorAll("[fill]")].map((e) => e.getAttribute("fill"))).toContain("#b4472d");
   });
 
-  it("Walk without a mouse: Walk to: Café from your card starts your walk there", () => {
+  it("Walk without a mouse: Walk to: Café from your card asks the office, and you walk when it says so", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [] });
-    const life = createLifeStore({ random: seededRandom(1) });
+    const sent: WalkTo[] = [];
+    const life = createLifeStore({ walk: (to) => sent.push(to) > 0 });
+    life.getState().show(lifeView(officeDay));
     render(<App store={store} clock={() => NOW} life={life} />);
 
     fireEvent.click(screen.getByRole("button", { name: /You/ }));
@@ -258,17 +279,20 @@ describe("App", () => {
     fireEvent.click(
       within(screen.getByRole("group", { name: "Walk to" })).getByRole("button", { name: "Café" }),
     );
+    expect(sent).toEqual([{ place: "cafe" }]);
 
+    act(() => {
+      life.getState().show(frameAfter([{ at: NOW, id: "walk:1", kind: "walk", place: "cafe" }]));
+    });
     expect(screen.getByText("Walking to the café")).toBeDefined();
-    expect(life.getState().ceo.plan).toMatchObject({ kind: "walk", place: "cafe" });
   });
 
   it("shows where an agent is and its needs on its card when office life runs", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "idle" }] });
-    const life = createLifeStore({ random: seededRandom(1) });
+    const life = createLifeStore();
     act(() => {
-      life.getState().tick([{ id: "builder", desk: { x: -11, z: 5 }, group: "free" }], 0, 1, false);
+      life.getState().show(frameAfter());
     });
     render(<App store={store} clock={() => NOW} life={life} />);
 

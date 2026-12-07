@@ -105,8 +105,6 @@ export {
   type Plan,
   type World,
   isClick,
-  lifeClock,
-  lifeSeed,
   PLANTERS,
   PLANTS,
   wingPlants,
