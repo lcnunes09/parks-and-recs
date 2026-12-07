@@ -71,7 +71,7 @@ function helpersAfter(previous: readonly string[] = [], event: AgentEvent): read
 function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
   const model = event.model ?? previous?.model;
   const runsIn = event.runsIn ?? previous?.runsIn;
-  const kind = previous?.kind ?? event.kind;
+  const kind = previous?.kind ?? event.workKind;
   const sessionName = event.sessionName ?? previous?.sessionName;
   const device = event.device ?? previous?.device;
   const cloudEnv = event.cloudEnv ?? previous?.cloudEnv;

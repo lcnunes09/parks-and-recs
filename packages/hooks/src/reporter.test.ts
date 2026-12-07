@@ -345,14 +345,14 @@ describe("runReporter: the kind of work (one-teammate-per-thread)", () => {
   it("sends the kind the branch names, and nothing else about the branch", async () => {
     const d = deps({ readKind: () => "fix" });
     await runReporter(d);
-    expect(d.send).toHaveBeenCalledWith(expect.objectContaining({ kind: "fix" }), expect.anything());
+    expect(d.send).toHaveBeenCalledWith(expect.objectContaining({ workKind: "fix" }), expect.anything());
     expect(JSON.stringify(d.send.mock.calls)).not.toContain("branch");
   });
 
   it("sends no kind when none is read, or reading fails", async () => {
     const none = deps({ readKind: () => undefined });
     await runReporter(none);
-    expect(none.send.mock.calls[0]?.[0]).not.toHaveProperty("kind");
+    expect(none.send.mock.calls[0]?.[0]).not.toHaveProperty("workKind");
 
     const broken = deps({
       readKind: () => {
@@ -361,6 +361,6 @@ describe("runReporter: the kind of work (one-teammate-per-thread)", () => {
     });
     await runReporter(broken);
     expect(broken.send).toHaveBeenCalled();
-    expect(broken.send.mock.calls[0]?.[0]).not.toHaveProperty("kind");
+    expect(broken.send.mock.calls[0]?.[0]).not.toHaveProperty("workKind");
   });
 });

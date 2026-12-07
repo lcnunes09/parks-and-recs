@@ -182,7 +182,26 @@ The second line sets the reporter up in the folder above the repository too, kee
 that opens inside the repository still reports only once: the extra hooks notice the repository's own hooks and
 stay quiet. Like the first line, it does nothing in your other repositories.
 
-**Other repositories** come in a later update, once one real cloud session here has shown the setup works.
+**Other repositories, and every Claude project (one line for all of them).** One setup line in the **Default**
+environment covers every repository and project that uses it, with nothing checked out. It downloads a single
+reporter file from your own relay, checks it against a checksum written in the line itself, and sets up the
+hooks and the team's helpers for the whole cloud computer (in its `~/.claude`, which every project there reads).
+If anything fails (the relay is down, the checksum differs), it installs nothing and the session just works as
+normal.
+
+1. On your computer, in the office folder: `npm run office:publish-reporter`. It builds the file, puts it on your
+   relay (with the computer key already in `office.env`; the key is never printed) and prints the setup line.
+2. Paste that line into the environment's **Setup script**, in place of the `cloud-hooks.ts` line.
+3. When you update the office, run step 1 again and paste the new line. The checksum changes with the file, so
+   an old line keeps using the file it was checked against, and a file that was changed on the way is refused.
+
+Each cloud thread then shows on its own teammate, as everywhere else. A cloud thread whose branch starts with a
+kind of work (`spec/`, `fix/`, `feat/`, `docs/`, `test/`, `build/`, `ci/`, `chore/`, `release/`, `refactor/`,
+`perf/`) sits with the matching teammate; Claude project threads usually work on `claude/...` branches, so they
+get the next free teammate instead. What is not possible: there is no single
+Claude setting that adds hooks to every project, computer and cloud environment at once. This is once per
+cloud environment (and once per computer: `npm run office:connect-claude` also offers the team's helpers to every
+project there).
 
 ## 6. Check it works
 

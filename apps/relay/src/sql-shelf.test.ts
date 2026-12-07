@@ -84,4 +84,15 @@ describe("SqlShelf (the deployed relay's storage)", () => {
     expect(shelf.keepSeed("seed-b")).toBe("seed-a");
     expect(new SqlShelf(sql).seed()).toBe("seed-a");
   });
+
+  it("keeps cloud reporter files by checksum, newest few only, over a restart", () => {
+    const sql = nodeSql();
+    const shelf = new SqlShelf(sql);
+    for (const name of ["a", "b", "c", "d"]) shelf.keepReporter(name.repeat(64), `// ${name}`);
+
+    const restarted = new SqlShelf(sql);
+    expect(restarted.reporter("a".repeat(64))).toBeUndefined();
+    expect(restarted.reporter("d".repeat(64))).toBe("// d");
+    expect(restarted.reporter("b".repeat(64))).toBe("// b");
+  });
 });

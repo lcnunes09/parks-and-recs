@@ -104,7 +104,7 @@ export function toEvent(
     sessionName: textField(fields, "session_title"),
     runsIn: context.runsIn,
     // Only a main session's work is seated by kind; a helper on the roster already is a teammate.
-    kind: helperOnRoster === undefined ? context.kind : undefined,
+    workKind: helperOnRoster === undefined ? context.kind : undefined,
     topic:
       table.topics && context.shareTopic === true && hookName === "UserPromptSubmit"
         ? topicOf(textField(fields, "prompt"))

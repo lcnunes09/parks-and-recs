@@ -37,7 +37,8 @@ type Sender = "cloud" | "computer";
  * `GET /notes?after=N` (read key), `GET /listen` (read key in the header, a WebSocket upgrade: the line that says
  * "there is news"), `GET /seed` (read key: the seed today's office life is played from, the same
  * for all your computers), `GET /health`. Everything else is 404. Answers never repeat what was sent,
- * so they are always safe to show or log.
+ * so they are always safe to show or log. `PUT`/`GET /reporter/<checksum>` keeps and serves the single-file cloud
+ * reporter (computer key to put, cloud or office key to get).
  */
 export async function handle(request: Request, deps: RelayDeps): Promise<Response> {
   const url = new URL(request.url);
@@ -54,6 +55,8 @@ export async function handle(request: Request, deps: RelayDeps): Promise<Respons
     if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return text(426, "upgrade required");
     return deps.listen(request);
   }
+  const wanted = /^\/reporter\/([0-9a-f]{64})$/.exec(url.pathname)?.[1];
+  if (wanted !== undefined) return reporterRoute(request, wanted, key, deps);
   if (url.pathname !== "/notes") return text(404, "not found");
 
   if (request.method === "POST") {
@@ -66,6 +69,45 @@ export async function handle(request: Request, deps: RelayDeps): Promise<Respons
     const after = url.searchParams.get("after") ?? "";
     if (!CURSOR.test(after)) return text(400, "after: must be a whole number");
     return json(200, { notes: deps.mailbox.after(Number(after)).map(({ seq, note }) => ({ seq, note })) });
+  }
+  return text(404, "not found");
+}
+
+/** The cloud reporter is one file, a little over half a megabyte; this leaves room to grow. */
+const MAX_REPORTER_BYTES = 1_500_000;
+
+const sha256Hex = async (body: string): Promise<string> =>
+  [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)))]
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+
+/**
+ * The single-file cloud reporter, kept under its own checksum (one-teammate-per-thread). Your office's computer key
+ * puts one in (the relay checks the file really has that checksum); a cloud environment's key reads it, so a cloud
+ * computer in any repository can fetch it and check it against the checksum pinned in its setup line.
+ */
+async function reporterRoute(
+  request: Request,
+  hash: string,
+  key: string,
+  deps: RelayDeps,
+): Promise<Response> {
+  if (request.method === "PUT") {
+    if (!(await keyMatches(key, deps.computerKey))) return NOT_ALLOWED();
+    const body = await request.text();
+    if (new TextEncoder().encode(body).length > MAX_REPORTER_BYTES) return text(413, "too big");
+    // A checksum is not a secret, so an ordinary comparison is right here.
+    // eslint-disable-next-line security/detect-possible-timing-attacks
+    if ((await sha256Hex(body)) !== hash) return text(400, "the file does not have that checksum");
+    deps.mailbox.keepReporter(hash, body);
+    return text(201, "");
+  }
+  if (request.method === "GET") {
+    const sender =
+      (await senderOf(key, deps)) ?? ((await keyMatches(key, deps.readKey)) ? "computer" : undefined);
+    if (sender === undefined) return NOT_ALLOWED();
+    const body = deps.mailbox.reporter(hash);
+    return body === undefined ? text(404, "not found") : text(200, body);
   }
   return text(404, "not found");
 }

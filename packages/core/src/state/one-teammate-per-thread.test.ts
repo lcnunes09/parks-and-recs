@@ -83,14 +83,14 @@ describe("one teammate per thread", () => {
   });
 
   it("puts a spec thread on the spec writer", () => {
-    const events = [note("a", "prompt_received", T0, { kind: "spec" })];
+    const events = [note("a", "prompt_received", T0, { workKind: "spec" })];
     expect(working(events, T0 + 1_000).map((a) => a.agentId)).toEqual(["spec-writer"]);
   });
 
   it("moves a thread once, when its branch kind first becomes known", () => {
     const events = [
       note("a", "prompt_received", T0),
-      note("a", "tool_started", T0 + 1_000, { tool: "Edit", kind: "fix" }),
+      note("a", "tool_started", T0 + 1_000, { tool: "Edit", workKind: "fix" }),
       note("a", "tool_started", T0 + 2_000, { tool: "Edit" }),
     ];
     expect(working(events, T0 + 3_000).map((a) => a.agentId)).toEqual(["builder"]);

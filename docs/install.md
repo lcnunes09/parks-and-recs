@@ -117,6 +117,15 @@ npm run office:connect-claude      # shows the hooks it will add, backs up your 
 npm run office:disconnect-claude   # takes them out again; your own hooks stay
 ```
 
+It then offers (and asks first) to link the team's helpers into `~/.claude/agents/`, so every project on this
+computer can hand work to them. It never replaces a file you already have, and `office:disconnect-claude` removes
+only those links.
+
+Every thread you run at once shows on its own teammate. A thread on a branch such as `spec/...`, `fix/...` or
+`feat/...` goes to the matching teammate; any other thread takes the next free one (the order is in
+`team/roster.yaml`, `thread_order`). When all are busy, an extra teammate joins for that thread and leaves when it
+ends. The only thing the office learns about a branch is that one word.
+
 This adds background hooks to `~/.claude/settings.json`. For each moment (a session starts, a tool
 starts, Claude asks for approval, and so on) they send the office only the moment, the tool's name, the
 project folder's name and the session id. Prompts, commands, file contents, replies and paths never leave
