@@ -186,7 +186,7 @@ export function NeedsYouTray({
                   {ask.agentId !== undefined && byId.has(ask.agentId) && (
                     <Avatar row={byId.get(ask.agentId) as AgentRow} />
                   )}
-                  <span className="name">{ask.words}</span>
+                  <span className="ask-words">{ask.words}</span>
                   <ProjectChip name={ask.project} colour={projectColour(ask.project)} />
                   {onApproveFeature !== undefined && (
                     <button
@@ -197,16 +197,6 @@ export function NeedsYouTray({
                       }}
                     >
                       {ask.button}
-                    </button>
-                  )}
-                  {ask.agentId !== undefined && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onShow(ask.agentId as string);
-                      }}
-                    >
-                      Show me
                     </button>
                   )}
                 </li>

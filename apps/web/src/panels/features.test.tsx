@@ -122,6 +122,6 @@ describe("The card: the feature and naming one", () => {
   it("will not save a name with other characters", () => {
     render(<AgentCard row={{ ...leo, state: "thinking" }} now={NOW} onClose={noop} onNameFeature={noop} />);
     fireEvent.change(screen.getByLabelText("Name its feature"), { target: { value: "a/b!" } });
-    expect(screen.getByRole("button", { name: "Save name" }).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Save name" }).hasAttribute("disabled")).toBe(true);
   });
 });

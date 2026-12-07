@@ -1879,3 +1879,8 @@ code {
   border-radius: 8px;
   font: inherit;
 }
+
+.needs-you .feature-asks .ask-words {
+  flex: 1 1 12rem;
+  color: var(--ink);
+}
