@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MODEL_TOOL } from "@parks-and-recs/core";
 import {
   denyQuestion,
   gateWords,
@@ -6,12 +7,15 @@ import {
   needsYou,
   projectColour,
   sinceWords,
+  NO_MODEL_RULES,
   type Behavior,
+  type ModelRules,
   type Question,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
+import { ModelNeeds, type AnswerWithAlways, type ModelAction } from "./ModelRule.tsx";
 
 export interface NeedsYouTrayProps {
   readonly rows: readonly AgentRow[];
@@ -21,8 +25,12 @@ export interface NeedsYouTrayProps {
   readonly startOpen?: boolean;
   /** Open approvals you may answer here (answering from the office is on). */
   readonly questions?: readonly Question[];
-  /** Sends your Approve or Deny to the office. */
-  readonly onAnswer?: (id: string, behavior: Behavior) => void;
+  /** Sends your Approve or Deny to the office (with "Always" for a model question). */
+  readonly onAnswer?: AnswerWithAlways;
+  /** Open model alerts (spec: model-rules). */
+  readonly modelRules?: ModelRules;
+  /** Approve on a model alert. */
+  readonly onModelAction?: ModelAction;
 }
 
 /** What the agent asks to do, Approve, and Deny with one check first. */
@@ -98,57 +106,73 @@ export function NeedsYouTray({
   startOpen = true,
   questions = [],
   onAnswer,
+  modelRules = NO_MODEL_RULES,
+  onModelAction,
 }: NeedsYouTrayProps) {
   const [open, setOpen] = useState(startOpen);
   const asks = needsYou(rows);
   const byId = new Map(rows.map((r) => [r.agentId, r]));
+  // A model question has its own words and buttons (Approve once, Always, Deny), below the waiting agents.
+  const modelQuestions = onAnswer === undefined ? [] : questions.filter((q) => q.tool === MODEL_TOOL);
   const questionOf = (agentId: string) =>
-    onAnswer === undefined ? undefined : questions.find((q) => q.agentId === agentId);
+    onAnswer === undefined
+      ? undefined
+      : questions.find((q) => q.agentId === agentId && q.tool !== MODEL_TOOL);
   const answerable = asks.some((ask) => questionOf(ask.agentId) !== undefined);
+  const count = asks.length + modelQuestions.length + modelRules.alerts.length;
   return (
-    <aside className={asks.length > 0 ? "needs-you waiting" : "needs-you calm"} aria-label="Needs you">
+    <aside className={count > 0 ? "needs-you waiting" : "needs-you calm"} aria-label="Needs you">
       <FoldHeader
         title="Needs you"
         open={open}
         onToggle={() => {
           setOpen(!open);
         }}
-        {...(asks.length > 0 ? { count: asks.length, urgent: true } : {})}
+        {...(count > 0 ? { count, urgent: true } : {})}
       />
-      {!open ? null : asks.length === 0 ? (
+      {!open ? null : count === 0 ? (
         <p>Nothing needs you right now</p>
       ) : (
         <>
-          <ul>
-            {asks.map((ask) => (
-              <li key={ask.agentId}>
-                {byId.has(ask.agentId) && <Avatar row={byId.get(ask.agentId) as AgentRow} />}
-                <span className="name">{nameOrId(byId.get(ask.agentId), ask.agentId)}</span>
-                {byId.get(ask.agentId)?.tool !== undefined && (
-                  <span className="gate">{gateWords(byId.get(ask.agentId)?.tool)}</span>
-                )}
-                {ask.project !== undefined && (
-                  <ProjectChip name={ask.project} colour={projectColour(ask.project)} />
-                )}
-                <span className="since">{sinceWords(ask.since, now)}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onShow(ask.agentId);
-                  }}
-                >
-                  Show me
-                </button>
-                {questionOf(ask.agentId) !== undefined && onAnswer !== undefined && (
-                  <Answer
-                    question={questionOf(ask.agentId) as Question}
-                    name={nameOrId(byId.get(ask.agentId), ask.agentId)}
-                    onAnswer={onAnswer}
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
+          {asks.length > 0 && (
+            <ul>
+              {asks.map((ask) => (
+                <li key={ask.agentId}>
+                  {byId.has(ask.agentId) && <Avatar row={byId.get(ask.agentId) as AgentRow} />}
+                  <span className="name">{nameOrId(byId.get(ask.agentId), ask.agentId)}</span>
+                  {byId.get(ask.agentId)?.tool !== undefined && (
+                    <span className="gate">{gateWords(byId.get(ask.agentId)?.tool)}</span>
+                  )}
+                  {ask.project !== undefined && (
+                    <ProjectChip name={ask.project} colour={projectColour(ask.project)} />
+                  )}
+                  <span className="since">{sinceWords(ask.since, now)}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onShow(ask.agentId);
+                    }}
+                  >
+                    Show me
+                  </button>
+                  {questionOf(ask.agentId) !== undefined && onAnswer !== undefined && (
+                    <Answer
+                      question={questionOf(ask.agentId) as Question}
+                      name={nameOrId(byId.get(ask.agentId), ask.agentId)}
+                      onAnswer={onAnswer}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          <ModelNeeds
+            rows={rows}
+            questions={modelQuestions}
+            alerts={modelRules.alerts}
+            onAnswer={onAnswer}
+            onModelAction={onModelAction}
+          />
           <p className="hint">
             {answerable
               ? "Approve or Deny here, or answer in Claude Code."

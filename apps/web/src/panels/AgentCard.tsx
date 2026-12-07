@@ -14,6 +14,10 @@ import {
   sinceWords,
   STATUS,
   where,
+  modelLine,
+  shiftLines,
+  NO_MODEL_RULES,
+  type ModelRules,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
@@ -24,6 +28,8 @@ import { StatusDot } from "./StatusDot.tsx";
 
 export interface AgentCardProps {
   readonly row: AgentRow;
+  /** Your model approvals, for the Model line (spec: model-rules). */
+  readonly modelRules?: ModelRules;
   readonly now: number;
   readonly onClose: () => void;
   /** Where office life has the agent and how its needs are; left out when life is not running. */
@@ -35,7 +41,14 @@ export interface AgentCardProps {
 const asIs = (agentId: string) => agentId;
 
 /** One agent up close. Escape or the close button closes it; focus moves to the card so keyboards can too. */
-export function AgentCard({ row, now, onClose, life, titleOf = asIs }: AgentCardProps) {
+export function AgentCard({
+  row,
+  now,
+  onClose,
+  life,
+  titleOf = asIs,
+  modelRules = NO_MODEL_RULES,
+}: AgentCardProps) {
   const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeButton.current?.focus();
@@ -138,7 +151,14 @@ export function AgentCard({ row, now, onClose, life, titleOf = asIs }: AgentCard
         )}
       </dl>
       {life && life.plan.kind !== "away" && <NeedBars needs={life.needs} />}
-      <HowItRuns row={row} titleOf={titleOf} now={now} />
+      <HowItRuns
+        row={row}
+        titleOf={titleOf}
+        now={now}
+        {...((row.model ?? row.member.model) === undefined
+          ? {}
+          : { model: { line: modelLine(row, modelRules), shifts: shiftLines(row, modelRules) } })}
+      />
     </div>
   );
 }

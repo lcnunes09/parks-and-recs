@@ -1,4 +1,4 @@
-import { MODEL_NAME, type SaidLine, type SeatedMember } from "@parks-and-recs/core";
+import { MODEL_NAME, MODEL_TOOL, type SaidLine, type SeatedMember } from "@parks-and-recs/core";
 import type { BanterRequest } from "../budget/fun-desk.ts";
 import { OFF, type BudgetReport } from "../budget/report.ts";
 import type { EventBus } from "../bus/event-bus.ts";
@@ -48,7 +48,7 @@ export interface LiveWindowDeps {
   /** Whether the relay refuses the office's read key right now. Only this yes/no reaches the page. */
   readonly relayRefused?: () => boolean;
   /** The model rule: approvals and alerts, and the owner's Approve and Remove. */
-  readonly modelRules?: Pick<ModelRules, "view" | "approveAlert" | "remove">;
+  readonly modelRules?: Pick<ModelRules, "view" | "approveAlert" | "approveAsked" | "remove">;
 }
 
 /** What the Cloud crew panel needs: on or off, and `refused: true` only while the relay refuses the read key. */
@@ -60,13 +60,17 @@ function cloudCrewFlag(deps: Pick<LiveWindowDeps, "cloudCrew" | "relayRefused">)
 }
 
 /** Your answer to an open question, one of the few messages a window may send after the key. */
-export function parseAnswer(text: string): { readonly id: string; readonly behavior: Behavior } | undefined {
+export function parseAnswer(
+  text: string,
+): { readonly id: string; readonly behavior: Behavior; readonly always?: true } | undefined {
   const message = parseJson(text);
   if (message === undefined) return undefined;
-  const { type, id, behavior } = message;
+  const { type, id, behavior, always } = message;
   if (type !== "answer" || typeof id !== "string" || id.length > 64) return undefined;
   if (behavior !== "allow" && behavior !== "deny") return undefined;
-  return { id, behavior };
+  // "Always for <name>" is an Approve that also keeps a standing approval; it never goes with Deny.
+  if (always !== undefined && (always !== true || behavior !== "allow")) return undefined;
+  return { id, behavior, ...(always === true ? { always } : {}) };
 }
 
 function parseJson(text: string): Record<string, unknown> | undefined {
@@ -200,9 +204,13 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       const text = asText(data);
       const answer = questions === undefined ? undefined : parseAnswer(text);
       if (answer !== undefined && questions !== undefined) {
-        const agentId = questions.questions().find((q) => q.id === answer.id)?.agentId;
-        if (agentId !== undefined && questions.answer(answer.id, answer.behavior)) {
-          deps.onAnswer?.({ answered: answer.behavior, agentId });
+        const asked = questions.questions().find((q) => q.id === answer.id);
+        if (asked !== undefined && questions.answer(answer.id, answer.behavior)) {
+          // "Always for <name>" on a model question: the agent may use that model from now on.
+          if (answer.always === true && asked.tool === MODEL_TOOL) {
+            deps.modelRules?.approveAsked(asked.agentId, asked.preview);
+          }
+          deps.onAnswer?.({ answered: answer.behavior, agentId: asked.agentId });
         }
         return;
       }
