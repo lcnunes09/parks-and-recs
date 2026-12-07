@@ -67,6 +67,33 @@ describe("one second of the office day", () => {
     expect(after.seed).toBe(daySeed(new Date(2026, 11, 8), "office"));
   });
 
+  it("starts each new day fresh at local midnight, keeping what everyone is doing", () => {
+    const beforeMidnight = tickOf(new Date(2026, 11, 7, 23, 59, 58).getTime());
+    const midnight = tickOf(new Date(2026, 11, 8).getTime());
+    let frame = startFrame(beforeMidnight, "office", settings);
+    frame = nextFrame(
+      frame,
+      [status(beforeMidnight * 1000 + 10, "a", "builder", "thinking")],
+      settings,
+    ).frame;
+    for (let i = 0; i < 5; i += 1) frame = nextFrame(frame, [], settings).frame;
+    frame = nextFrame(frame, [], settings).frame;
+
+    // The office that ran through midnight is in the same place as one that started at midnight.
+    const atMidnight = startFrame(midnight, "office", settings);
+    const ranThrough = (() => {
+      let f = startFrame(beforeMidnight, "office", settings);
+      f = nextFrame(f, [status(beforeMidnight * 1000 + 10, "a", "builder", "thinking")], settings).frame;
+      return nextFrame(f, [], settings).frame;
+    })();
+    expect(ranThrough.tick).toBe(midnight);
+    expect(ranThrough).toEqual({
+      ...atMidnight,
+      states: new Map(atMidnight.states).set("builder", "thinking"),
+    });
+    expect(frame.tick).toBe(midnight + 5);
+  });
+
   it("applies an input in the second it happened, not before", () => {
     const at = TEN_AM + 1_500; // half way through the second tick
     const inputs = [status(at, "a", "builder", "thinking")];

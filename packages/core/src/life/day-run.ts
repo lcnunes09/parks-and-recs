@@ -119,7 +119,8 @@ function applyInput(frame: LifeFrame, input: LifeInput, settings: DaySettings): 
 
 /**
  * Lives the next second. Inputs that happened during the second just gone are applied first, in time order, then
- * everyone moves on by one second. `inputs` may hold others; only those inside that second are used.
+ * everyone moves on by one second. `inputs` may hold others; only those inside that second are used. The first
+ * second of a new local day is a fresh start instead (see below).
  */
 export function nextFrame(frame: LifeFrame, inputs: readonly LifeInput[], settings: DaySettings): Lived {
   const tick = frame.tick + 1;
@@ -128,9 +129,13 @@ export function nextFrame(frame: LifeFrame, inputs: readonly LifeInput[], settin
   const ready = due.reduce((current, input) => applyInput(current, input, settings), frame);
 
   const now = new Date(tick * 1000);
-  // A new local day: new numbers, the same on every computer sharing this office.
-  const seed = localDate(now) === localDate(new Date(from)) ? ready.seed : daySeed(now, ready.officeSeed);
-  const cursor = randomFrom(seed === ready.seed ? ready.random : seed);
+  // A new local day starts fresh, the same on every computer: everyone at their desk, new numbers for the day.
+  // Only what everyone is doing carries over. An office started after midnight therefore matches one that ran.
+  if (localDate(now) !== localDate(new Date(from))) {
+    const fresh = startFrame(tick, ready.officeSeed, settings);
+    return { frame: { ...fresh, states: ready.states }, moves: [], said: [], started: [] };
+  }
+  const cursor = randomFrom(ready.random);
   const random = cursor.next;
 
   const wings = wingsOf(settings);
@@ -150,7 +155,6 @@ export function nextFrame(frame: LifeFrame, inputs: readonly LifeInput[], settin
     frame: {
       ...ready,
       tick,
-      seed,
       random: cursor.position(),
       world,
       ceo,
