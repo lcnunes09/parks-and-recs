@@ -12,13 +12,8 @@ pre-commit:
       glob: "*.{ts,js}"
       run: npx eslint --max-warnings 0 {staged_files}
     - name: secrets
-      # Uses gitleaks if it is installed (macOS: brew install gitleaks). CI always runs it.
-      run: |
-        if command -v gitleaks >/dev/null 2>&1; then
-          gitleaks git --staged --redact --no-banner
-        else
-          echo "gitleaks not installed: skipping local secret scan (CI will still run it). Install: brew install gitleaks"
-        fi
+      # gitleaks, which `bash scripts/setup.sh` installs. Without it this skips; CI always runs it.
+      run: sh scripts/scan-staged-secrets.sh
 
 pre-push:
   parallel: true
