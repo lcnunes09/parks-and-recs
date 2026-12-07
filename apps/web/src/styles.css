@@ -1008,6 +1008,54 @@ code {
     left: 12px;
   }
 
+  /* polish-office-ux: all five views on one line, and Needs you leaves room for the office. */
+  .floating [role="tablist"] button {
+    padding: 6px 8px;
+  }
+
+  .floating .side > .needs-you {
+    max-height: 40vh;
+  }
+
+  /* Board as one card per agent: nothing scrolls sideways. */
+  .board-page .board thead {
+    display: none;
+  }
+
+  .board-page .board,
+  .board-page .board tbody,
+  .board-page .board tr,
+  .board-page .board th,
+  .board-page .board td {
+    display: block;
+  }
+
+  .board-page .board td:empty {
+    display: none;
+  }
+
+  .board-page .board td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+
+  .board-page .board tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .board-page .board td,
+  .board-page .board th {
+    padding: 2px 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .board-page .board td.num {
+    text-align: left;
+  }
+
   .floating [role="tabpanel"] {
     padding: 16px 16px 80px;
   }

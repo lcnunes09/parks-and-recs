@@ -165,6 +165,18 @@ describe("App", () => {
     expect(screen.getByRole("button", { name: "Show me" })).toBeDefined();
   });
 
+  it("names the Control tower tab 'Tower' on a phone so all five views fit on one line (polish-office-ux)", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [] });
+    const { unmount } = render(<App store={store} clock={() => NOW} narrow />);
+    expect(screen.getByRole("tab", { name: "Tower" })).toBeDefined();
+    expect(screen.queryByRole("tab", { name: "Control tower" })).toBeNull();
+    unmount();
+
+    render(<App store={store} clock={() => NOW} />);
+    expect(screen.getByRole("tab", { name: "Control tower" })).toBeDefined();
+  });
+
   it("keeps the summary, Needs you and the team together in one column on the left (prototype v4)", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "blocked" }] });

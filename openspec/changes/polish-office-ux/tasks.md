@@ -5,8 +5,8 @@
 
 ## 2. Phone
 
-- [ ] 2.1 Column folded to its summary on a narrow screen; five tabs on one line ("Tower"); the Needs you button off the tabs, browser test at 390px, test first
-- [ ] 2.2 Board as one card per agent on a narrow screen, test first
+- [x] 2.1 Column folded to its summary on a narrow screen; five tabs on one line ("Tower"); the Needs you button off the tabs, browser test at 390px, test first
+- [x] 2.2 Board as one card per agent on a narrow screen, test first
 
 ## 3. Quiet pages and Tokens
 
