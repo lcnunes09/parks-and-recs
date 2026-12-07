@@ -17,6 +17,7 @@ import {
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { ModelChip } from "./ModelRule.tsx";
+import { ThreadsUsingMost } from "./ThreadsUsingMost.tsx";
 
 interface KpiProps {
   readonly label: string;
@@ -63,6 +64,7 @@ export function TokensTab({
   work = NO_WORK,
   plan = NO_PLAN,
   now = Date.now(),
+  onSelect = () => undefined,
 }: {
   readonly budget: Budget;
   readonly starName?: string;
@@ -75,11 +77,14 @@ export function TokensTab({
   readonly plan?: PlanView;
   /** The page's clock, so a reading whose window has reset reads "unknown". */
   readonly now?: number;
+  /** Opens an agent's card, from a thread in "Threads using the most". */
+  readonly onSelect?: (agentId: string) => void;
 }) {
   return (
     <section className="page tokens">
       <h2>Tokens today</h2>
       <WorkTable rows={rows} work={work} budget={budget} plan={plan} now={now} />
+      <ThreadsUsingMost work={work} rows={rows} onSelect={onSelect} />
       <FunBudget budget={budget} starName={starName} />
       <LastWeekContest budget={budget} rows={rows} />
       <DaysTable budget={budget} work={work} />

@@ -2,9 +2,11 @@ import type {
   AgentDisplayState,
   AgentEvent,
   ChatLine,
+  HeardProject,
   LifeView,
   Move,
   NeedsYouAlerts,
+  ProjectNames,
   SaidAt,
 } from "@parks-and-recs/core";
 import type { SaidByOffice } from "../budget/fun-clock.ts";
@@ -19,6 +21,8 @@ export type OfficeMessage =
   | { readonly kind: "budget_changed" }
   /** What the Cloud crew panel should say changed (the relay started or stopped refusing the read key). */
   | { readonly kind: "cloud_crew_changed" }
+  /** The list of projects heard of in the last 30 days changed (a new project, a newer last note, or one aged out). */
+  | { readonly kind: "projects_changed"; readonly projects: readonly HeardProject[] }
   /** The office lived another second of office life: every window draws it, and the chat tells its moves. */
   | {
       readonly kind: "life_lived";
@@ -40,4 +44,6 @@ export type OfficeMessage =
   /** The model rule's alerts or the owner's standing approvals changed: windows get the new view. */
   | { readonly kind: "model_rules_changed" }
   /** You changed a "Needs you alerts" switch: every window and office life (for Pixel) follow it. */
-  | { readonly kind: "alerts_changed"; readonly alerts: NeedsYouAlerts };
+  | { readonly kind: "alerts_changed"; readonly alerts: NeedsYouAlerts }
+  /** You renamed a project, or went back to its own name: every window shows the new names. */
+  | { readonly kind: "project_names_changed"; readonly names: ProjectNames };

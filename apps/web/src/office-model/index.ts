@@ -133,6 +133,7 @@ export {
   needsYou,
   PROJECT_COLOURS,
   projectColour,
+  lastWorkWords,
   projectsView,
   type Ask,
   type ProjectView,
@@ -145,6 +146,7 @@ export {
   isModelRules,
   modelChip,
   modelLine,
+  sessionModelLine,
   NO_MODEL_RULES,
   shiftLines,
   whereToChange,
@@ -165,5 +167,7 @@ export {
   tabTitle,
   type NeedsYouQueue,
 } from "./needs-you-alert.ts";
+export { QUIET_NEWS_MS, quietNews } from "./quiet.ts";
 export * from "./work.ts";
+export * from "./threads.ts";
 export * from "./plan.ts";

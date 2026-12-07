@@ -1,6 +1,7 @@
 import {
   byUrgency,
   doingNow,
+  quietNews,
   type FullLook,
   inTheCloud,
   nameOf,
@@ -56,6 +57,7 @@ function AgentRowButton({
   const word = STATUS[row.state].word;
   const doing = doingNow(row);
   const tokens = todayWords(row.work);
+  const quiet = quietNews(row, now);
   return (
     <button
       type="button"
@@ -64,7 +66,7 @@ function AgentRowButton({
       }}
     >
       <Avatar row={row} />
-      <StatusDot agent={row} />
+      <StatusDot agent={row} quiet={quiet !== undefined} />
       <span className="name">
         {nameOf(row)}
         <Star row={row} />
@@ -75,7 +77,15 @@ function AgentRowButton({
       </span>
       <span className="status">{word}</span>
       {/* "Free · Free" says nothing twice: doing-now only shows when it adds something. */}
-      <span className="doing">{doing !== word ? doing : ""}</span>
+      <span className="doing">
+        {doing !== word ? doing : ""}
+        {quiet !== undefined && (
+          <span className="quiet-news">
+            {doing !== word ? " · " : ""}
+            {quiet.words}
+          </span>
+        )}
+      </span>
       <span className="since">
         {sinceWords(row.since, now)}
         {tokens !== undefined && <span className="tk"> · {tokens} today</span>}

@@ -111,9 +111,10 @@ export function isOfficeLine(value: unknown): value is OfficeLine {
   );
 }
 
-/** "12.4k", "80k", "950", "1.2M": tokens the way the prototype writes them. */
+/** "12.4k", "80k", "950", "1.2M", "1.1B": tokens the way the prototype writes them. */
 export function k(tokens: number): string {
   if (tokens < 1_000) return String(tokens);
+  if (tokens >= 999_500_000) return `${(tokens / 1_000_000_000).toFixed(1).replace(/\.0$/, "")}B`;
   if (tokens >= 999_500) return `${(tokens / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
   const thousands = tokens / 1_000;
   return `${(tokens >= 100_000 ? thousands.toFixed(0) : thousands.toFixed(1)).replace(/\.0$/, "")}k`;
