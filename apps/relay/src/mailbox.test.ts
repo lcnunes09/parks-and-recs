@@ -77,4 +77,23 @@ describe("Mailbox", () => {
     advance(1_000);
     expect(box.add(note(99))).toBe("added");
   });
+
+  it("makes the shared seed once and then always hands out the same one", () => {
+    let made = 0;
+    const mailbox = new Mailbox({
+      shelf: new MemoryShelf(),
+      now: () => 0,
+      newSeed: () => `seed-${String((made += 1))}`,
+    });
+
+    expect(mailbox.seed()).toBe("seed-1");
+    expect(mailbox.seed()).toBe("seed-1");
+    expect(made).toBe(1);
+  });
+
+  it("makes a random seed of plain characters when none is given", () => {
+    const mailbox = new Mailbox({ shelf: new MemoryShelf(), now: () => 0 });
+
+    expect(mailbox.seed()).toMatch(/^[\w-]{1,64}$/);
+  });
 });

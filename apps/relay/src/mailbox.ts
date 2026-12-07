@@ -27,11 +27,25 @@ export interface Shelf {
   /** Drops entries taken before `at`, and then the oldest until at most `keep` remain. */
   trim(at: number, keep: number): void;
   size(): number;
+  /** The seed every office plays the day from, or undefined before the first office asked. */
+  seed(): string | undefined;
+  /** Keeps `seed` unless one is already kept, and returns the one kept, so two first asks agree. */
+  keepSeed(seed: string): string;
 }
 
 export class MemoryShelf implements Shelf {
   private entries: Entry[] = [];
   private last = 0;
+  private kept: string | undefined;
+
+  seed(): string | undefined {
+    return this.kept;
+  }
+
+  keepSeed(seed: string): string {
+    this.kept ??= seed;
+    return this.kept;
+  }
 
   lastSeq(): number {
     return this.last;
@@ -58,6 +72,8 @@ export class MemoryShelf implements Shelf {
 export interface MailboxDeps {
   readonly shelf: Shelf;
   readonly now: () => number;
+  /** Makes the shared seed the first time an office asks. Left out, a random one. */
+  readonly newSeed?: () => string;
 }
 
 export type AddResult = "added" | "too-fast";
@@ -94,5 +110,14 @@ export class Mailbox {
 
   size(): number {
     return this.deps.shelf.size();
+  }
+
+  /**
+   * The seed every one of your offices plays today's life from (continuous-office), made once and kept. It is
+   * random and says nothing about your work; it only makes every computer's day the same.
+   */
+  seed(): string {
+    const { shelf, newSeed = () => crypto.randomUUID() } = this.deps;
+    return shelf.seed() ?? shelf.keepSeed(newSeed());
   }
 }

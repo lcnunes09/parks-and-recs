@@ -31,6 +31,8 @@ const MAX_LABEL_LENGTH = 80;
 const MAX_TOPIC_LENGTH = 60;
 /** A model id such as "claude-opus-5" or "claude-fable-5-2". */
 const MODEL_PATTERN = /^[a-z0-9][a-z0-9.-]{0,63}$/;
+/** True for a model id the office accepts, such as "claude-sonnet-5-5". */
+export const isModelId = (model: string): boolean => MODEL_PATTERN.test(model);
 /** A computer's name, such as "Home-PC" or "DESKTOP-7Q2": letters, numbers, spaces and dashes, 1-24 long. */
 const DEVICE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 -]{0,23}$/;
 /** …and it ends on a letter or number, so "Laptop " and "Laptop" are not two computers. */
@@ -63,6 +65,32 @@ const plainLine = (max: number) =>
 
 const label = plainLine(MAX_LABEL_LENGTH);
 
+/** A token count: a whole number from 0 to a million million (far above any real session). */
+const tokenCount = z.number().int().min(0).max(1e12);
+/** The most models one log may name; more than this is not a real session. */
+const MAX_USAGE_MODELS = 8;
+/** One model's counts, as Claude Code writes them in its session log. Other keys are stripped. */
+const modelUsage = z.object({
+  input: tokenCount,
+  cacheWrite: tokenCount,
+  cacheRead: tokenCount,
+  output: tokenCount,
+});
+/**
+ * A log's token totals so far (show-work-tokens): numbers per model only. `part` names the log: "main" for the
+ * session's own, or the helper's id. Anything else is dropped as a whole.
+ */
+const usage = z.object({
+  part: id.max(64),
+  models: z.record(z.string().regex(MODEL_PATTERN), modelUsage).refine((models) => {
+    const count = Object.keys(models).length;
+    return count >= 1 && count <= MAX_USAGE_MODELS;
+  }),
+});
+
+export type ModelUsage = z.infer<typeof modelUsage>;
+export type WorkUsage = z.infer<typeof usage>;
+
 /**
  * The allow-list of fields. `z.object` strips any key not named here, so new or
  * sensitive fields (prompt, file contents, ...) can never pass through by accident.
@@ -91,6 +119,8 @@ export const agentEventSchema = z.object(
     // Where a cloud request came from: the name you gave the environment, and how the session was started.
     cloudEnv: z.string().refine(isDeviceName).optional().catch(undefined),
     startedFrom: z.string().regex(START_CODE_PATTERN).optional().catch(undefined),
+    // Token totals from the session's own log, at the end of a turn, a helper or a session (show-work-tokens).
+    usage: usage.optional().catch(undefined),
   },
   { error: RULES.object },
 );
@@ -109,6 +139,7 @@ export const SOFT_FACTS = [
   "installId",
   "cloudEnv",
   "startedFrom",
+  "usage",
 ] as const;
 
 /**
@@ -133,4 +164,6 @@ export type AgentEvent = Omit<ParsedEvent, (typeof SOFT_FACTS)[number]> & {
   readonly cloudEnv?: string;
   /** Claude Code's start code for a cloud session, such as "remote_projects". */
   readonly startedFrom?: string;
+  /** The log's token totals so far, per model: numbers only (show-work-tokens). */
+  readonly usage?: WorkUsage;
 };

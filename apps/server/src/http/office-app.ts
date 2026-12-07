@@ -3,7 +3,10 @@ import {
   MODEL_NAME,
   parseAgentEvent,
   parseQuestionAsk,
+  planLimitsSchema,
   type AgentEvent,
+  type PlanLimits,
+  type PlanView,
   type SeatedMember,
 } from "@parks-and-recs/core";
 import { existsSync } from "node:fs";
@@ -55,6 +58,13 @@ export interface OfficeAppDeps {
   readonly questions?: QuestionDesk;
   /** The Tokens tab's numbers, when the fun budget is on. */
   readonly budget?: LiveWindowDeps["budget"];
+  /** Work tokens per agent (show-work-tokens). */
+  readonly work?: LiveWindowDeps["work"];
+  /** The plan meter (show-work-tokens): `POST /plan` keeps a reading; windows get the view. */
+  readonly plan?: {
+    readonly view: () => PlanView;
+    readonly save: (limits: PlanLimits) => void;
+  };
   /** Whether a Cloud crew relay is set up (yes/no only). */
   readonly cloudCrew?: boolean;
   /** Whether the relay refuses the office's read key right now (yes/no only). */
@@ -204,6 +214,18 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
     return reply.code(202).send({ status: "accepted" });
   });
 
+  const plan = deps.plan;
+  if (plan !== undefined) {
+    // The office's status line sends two percentages and their reset times; the schema drops anything else.
+    app.post("/plan", withKey, async (request, reply) => {
+      const parsed = planLimitsSchema.safeParse(request.body);
+      if (!parsed.success) return reply.code(400).send({ error: "not a plan reading" });
+      plan.save(parsed.data);
+      deps.bus.publish({ kind: "plan_changed" });
+      return reply.code(204).send();
+    });
+  }
+
   const questions = deps.questions;
   if (questions !== undefined) {
     // The waiting hook asks here. Only office windows can answer (see live-window.ts): there is no route for it.
@@ -267,6 +289,8 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         authTimeoutMs: deps.liveAuthTimeoutMs ?? LIVE_AUTH_TIMEOUT_MS,
         version: deps.version ?? "dev",
         ...(deps.budget !== undefined ? { budget: deps.budget } : {}),
+        ...(deps.work !== undefined ? { work: deps.work } : {}),
+        ...(deps.plan !== undefined ? { plan: deps.plan.view } : {}),
         ...(deps.cloudCrew !== undefined ? { cloudCrew: deps.cloudCrew } : {}),
         ...(deps.relayRefused !== undefined ? { relayRefused: deps.relayRefused } : {}),
         ...(deps.life !== undefined ? { life: deps.life } : {}),

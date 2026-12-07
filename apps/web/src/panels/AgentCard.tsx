@@ -24,6 +24,7 @@ import { Avatar, ProjectChip } from "./Avatar.tsx";
 import { HowItRuns, OutsideToolChip } from "./HarnessIcons.tsx";
 import { Star } from "./Star.tsx";
 import { NeedBars } from "./NeedBars.tsx";
+import { TokensSection } from "./TokensSection.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 
 export interface AgentCardProps {
@@ -130,12 +131,6 @@ export function AgentCard({
             <dd>{row.topic}</dd>
           </>
         )}
-        {row.wallet !== undefined && (
-          <>
-            <dt>Fun wallet</dt>
-            <dd>{row.wallet}</dd>
-          </>
-        )}
         {row.thought !== undefined && (
           <>
             <dt>Today's thought</dt>
@@ -152,6 +147,7 @@ export function AgentCard({
         )}
       </dl>
       {life && life.plan.kind !== "away" && <NeedBars needs={life.needs} />}
+      <TokensSection row={row} rules={modelRules} />
       <HowItRuns
         row={row}
         titleOf={titleOf}

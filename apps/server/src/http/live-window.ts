@@ -1,16 +1,17 @@
 import {
-  CEO_VISITS,
+  checkWalk,
   MODEL_NAME,
   MODEL_TOOL,
-  type CeoPlace,
   type ChatLine,
   type LifeView,
   type SeatedMember,
+  type PlanView,
+  type WalkTo,
+  type WorkView,
 } from "@parks-and-recs/core";
 import { OFF, type BudgetReport } from "../budget/report.ts";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
-import type { WalkTo } from "../life/office-life.ts";
 import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
 import type { Behavior, QuestionDesk } from "../questions/question-desk.ts";
@@ -57,17 +58,16 @@ export interface LiveWindowDeps {
   readonly life?: { view(): LifeView; walk(to: WalkTo): void };
   /** Today's chat, kept by the office: the newest lines for a window that just opened. */
   readonly chat?: { newest(): readonly ChatLine[] };
+  /** Work tokens per agent, today and this week (show-work-tokens). Left out, the page shows none. */
+  readonly work?: () => WorkView;
+  /** The plan meter: whether the office's status line is on here, and its last reading (show-work-tokens). */
+  readonly plan?: () => PlanView;
   /** The model rule: approvals and alerts, and the owner's Approve and Remove. */
   readonly modelRules?: Pick<ModelRules, "view" | "approveAlert" | "approveAsked" | "remove">;
 }
 
-/** How far from the middle of the office a walk may aim: the grounds, with room to spare. Further is ignored. */
-const FARTHEST = 100;
 /** One walk per window per quarter second at most: nobody clicks faster, so more is noise. */
 const WALK_EVERY_MS = 250;
-
-const onTheGrounds = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= FARTHEST;
 
 /**
  * Your click on the floor or on one of your places: the one thing about life a window may send. Only two plain
@@ -76,12 +76,7 @@ const onTheGrounds = (value: unknown): value is number =>
 export function parseWalk(text: string): WalkTo | undefined {
   const message = parseJson(text);
   if (message?.type !== "walk") return undefined;
-  const { to, place } = message;
-  if (typeof place === "string")
-    return Object.hasOwn(CEO_VISITS, place) ? { place: place as CeoPlace } : undefined;
-  if (typeof to !== "object" || to === null) return undefined;
-  const { x, z } = to as Record<string, unknown>;
-  return onTheGrounds(x) && onTheGrounds(z) ? { to: { x, z } } : undefined;
+  return checkWalk(message);
 }
 
 /** What the Cloud crew panel needs: on or off, and `refused: true` only while the relay refuses the read key. */
@@ -168,6 +163,8 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       ...(deps.life !== undefined ? { life: deps.life.view() } : {}),
       ...(deps.chat !== undefined ? { chat: deps.chat.newest() } : {}),
       ...(deps.modelRules !== undefined ? { modelRules: deps.modelRules.view() } : {}),
+      ...(deps.work !== undefined ? { work: deps.work() } : {}),
+      ...(deps.plan !== undefined ? { plan: deps.plan() } : {}),
     });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
@@ -175,6 +172,10 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (message.kind === "cloud_crew_changed") send({ type: "cloud_crew", cloudCrew: cloudCrewFlag(deps) });
       if (message.kind === "life_lived") send({ type: "life", life: message.life });
       if (message.kind === "chat_said") send({ type: "chat", line: message.line });
+      if (message.kind === "work_changed" && deps.work !== undefined)
+        send({ type: "work", work: deps.work() });
+      if (message.kind === "plan_changed" && deps.plan !== undefined)
+        send({ type: "plan", plan: deps.plan() });
       if (message.kind === "model_rules_changed" && deps.modelRules !== undefined) {
         send({ type: "model_rules", ...deps.modelRules.view() });
       }

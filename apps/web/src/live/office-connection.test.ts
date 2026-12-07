@@ -329,6 +329,29 @@ describe("parseMessage", () => {
     expect(extra && "cloudCrew" in extra ? extra.cloudCrew : undefined).toEqual({ on: false });
   });
 
+  it("keeps the plan meter from the picture and each reading, and drops anything else (show-work-tokens)", () => {
+    const plan = {
+      line: true,
+      reading: { fiveHour: { usedPercent: 42, resetsAt: 1_800_000_000 }, at: "2026-12-07T15:10:00.000Z" },
+    };
+    expect(parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), plan }))).toMatchObject({ plan });
+    expect(
+      parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), plan: { line: "yes" } })),
+    ).not.toHaveProperty("plan");
+    expect(parseMessage(JSON.stringify({ type: "plan", plan }))).toEqual({ type: "plan", plan });
+    expect(parseMessage(JSON.stringify({ type: "plan", plan: 42 }))).toBeUndefined();
+  });
+
+  it("keeps work tokens from the picture and each change, and drops anything else (show-work-tokens)", () => {
+    const work = { agents: {}, days: [{ day: "2026-12-07", work: 5 }] };
+    expect(parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), work }))).toMatchObject({ work });
+    expect(parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), work: { agents: 1 } }))).not.toHaveProperty(
+      "work",
+    );
+    expect(parseMessage(JSON.stringify({ type: "work", work }))).toEqual({ type: "work", work });
+    expect(parseMessage(JSON.stringify({ type: "work", work: "lots" }))).toBeUndefined();
+  });
+
   it("keeps the budget from the picture and each change", () => {
     const budget = { on: true, star: "builder" };
     expect(parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), budget }))).toMatchObject({ budget });

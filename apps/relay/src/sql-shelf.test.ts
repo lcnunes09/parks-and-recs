@@ -74,4 +74,14 @@ describe("SqlShelf (the deployed relay's storage)", () => {
     expect(shelf.size()).toBe(0);
     expect(shelf.after(0, 10)).toEqual([{ seq: 8, at: 5, note: {} }]);
   });
+
+  it("keeps the shared seed across a restart, and the first one kept wins", () => {
+    const sql = nodeSql();
+    const shelf = new SqlShelf(sql);
+    expect(shelf.seed()).toBeUndefined();
+
+    expect(shelf.keepSeed("seed-a")).toBe("seed-a");
+    expect(shelf.keepSeed("seed-b")).toBe("seed-a");
+    expect(new SqlShelf(sql).seed()).toBe("seed-a");
+  });
 });

@@ -8,7 +8,11 @@ const COMPUTER = "c".repeat(43);
 const BASE = "https://relay.example";
 
 function relay() {
-  const mailbox = new Mailbox({ shelf: new MemoryShelf(), now: () => Date.parse("2026-12-05T10:00:00Z") });
+  const mailbox = new Mailbox({
+    shelf: new MemoryShelf(),
+    now: () => Date.parse("2026-12-05T10:00:00Z"),
+    newSeed: () => "seed-1",
+  });
   const call = (path: string, init: RequestInit = {}) =>
     handle(new Request(`${BASE}${path}`, init), {
       mailbox,
@@ -55,6 +59,18 @@ describe("relay", () => {
     const body = JSON.stringify(await (await call("/notes?after=0", read())).json());
     expect(body).not.toContain("secret plans");
     expect(body).toContain("Fixing login");
+  });
+
+  it("carries a cloud session's token totals, numbers only (show-work-tokens: Cloud work counts too)", async () => {
+    const { call } = relay();
+    const usage = {
+      part: "main",
+      models: { "claude-sonnet-5-5": { input: 1, cacheWrite: 2, cacheRead: 3, output: 4 } },
+    };
+    await call("/notes", post(note({ type: "reply_ready", usage })));
+
+    const body = (await (await call("/notes?after=0", read())).json()) as { notes: Array<{ note: object }> };
+    expect(body.notes[0]?.note).toMatchObject({ usage });
   });
 
   it("never carries the topic, which stays on your own computer", async () => {
@@ -211,5 +227,83 @@ describe("relay, shared between your computers (one-office)", () => {
       computerKey: "",
     });
     expect(noComputerKey.status).toBe(401);
+  });
+});
+
+describe("relay, one day of office life on every computer (continuous-office)", () => {
+  const AT = Date.parse("2026-12-05T10:00:00Z");
+  const walk = { kind: "walk", at: AT, id: "walk:Home-PC:1", place: "cafe" };
+  const lines = {
+    kind: "lines",
+    at: AT,
+    id: "lines:cafe:1",
+    spot: "cafe",
+    lines: [
+      { speaker: "iris", text: "Coffee first?" },
+      { speaker: "sam", text: "Always." },
+    ],
+  };
+  const invite = { kind: "invite", at: AT, id: "invite:1", speaker: "leo", text: "Ping-pong?" };
+  const outNotes = async (call: ReturnType<typeof relay>["call"]) =>
+    ((await (await call("/notes?after=0", read())).json()) as { notes: { note: unknown }[] }).notes.map(
+      (n) => n.note,
+    );
+
+  it("Two computers: every office reads the same seed for the day with the read key, made once", async () => {
+    const { call } = relay();
+    const first = await call("/seed", read());
+
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ seed: "seed-1" });
+    expect(await (await call("/seed", read())).json()).toEqual({ seed: "seed-1" });
+  });
+
+  it("the seed is only for your offices: no other key reads it, and nothing can set it", async () => {
+    const { call } = relay();
+    expect((await call("/seed", read(WRITE))).status).toBe(401);
+    expect((await call("/seed", read(COMPUTER))).status).toBe(401);
+    expect((await call("/seed", read(""))).status).toBe(401);
+    expect((await call("/seed", post({ seed: "mine" }, READ))).status).toBe(404);
+  });
+
+  it("You walk, and fun-token lines: a computer shares them with its work notes, checked and in order", async () => {
+    const { call } = relay();
+    const work = note({ device: "Home-PC", installId: "inst_a" });
+
+    expect((await call("/notes", post([walk, work, lines, invite], COMPUTER))).status).toBe(202);
+    expect(await outNotes(call)).toEqual([walk, work, lines, invite]);
+  });
+
+  it("keeps only what a life note may say", async () => {
+    const { call } = relay();
+    await call("/notes", post([{ ...walk, topic: "Fix the sofa", device: "Home-PC" }], COMPUTER));
+
+    expect(await outNotes(call)).toEqual([walk]);
+  });
+
+  it.each([
+    [
+      "a line that looks like a secret",
+      { ...invite, text: "sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789" },
+    ],
+    ["a line that is too long", { ...invite, text: "x".repeat(81) }],
+    ["a walk off the grounds", { ...walk, place: undefined, to: { x: 1_000, z: 0 } }],
+    [
+      "a kind of life note that is not shared",
+      { kind: "status", at: AT, id: "s", agentId: "leo", state: "idle" },
+    ],
+  ])("refuses a computer's batch with %s, and keeps none of it", async (_why, bad) => {
+    const { call, mailbox } = relay();
+
+    expect((await call("/notes", post([walk, bad], COMPUTER))).status).toBe(400);
+    expect(mailbox.size()).toBe(0);
+  });
+
+  it("the cloud cannot move you or put words in anyone's mouth", async () => {
+    const { call, mailbox } = relay();
+
+    expect((await call("/notes", post(walk))).status).toBe(400);
+    expect((await call("/notes", post(lines))).status).toBe(400);
+    expect(mailbox.size()).toBe(0);
   });
 });

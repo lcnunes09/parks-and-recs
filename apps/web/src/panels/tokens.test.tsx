@@ -41,7 +41,7 @@ describe("TokensTab", () => {
     );
     expect(screen.getByText("Leo ★, one time only.")).toBeDefined();
     expect(screen.getByText("41k")).toBeDefined();
-    const rows = screen.getAllByRole("row");
+    const rows = within(screen.getByRole("table", { name: "Last seven days" })).getAllByRole("row");
     expect(rows[1]?.textContent).toContain("12.4k");
     expect(rows[2]?.textContent).toContain("9k");
   });

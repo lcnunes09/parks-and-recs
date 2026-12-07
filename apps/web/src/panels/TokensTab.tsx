@@ -4,9 +4,16 @@ import {
   modelLine,
   nameOf,
   NO_MODEL_RULES,
+  NO_PLAN,
+  NO_WORK,
+  planMeterCard,
   shiftLines,
+  walletOf,
   type Budget,
   type ModelRules,
+  type PlanMeterCard,
+  type PlanView,
+  type WorkView,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { ModelChip } from "./ModelRule.tsx";
@@ -44,40 +51,180 @@ function Kpi({ label, used, total, colour, note }: KpiProps) {
 }
 
 /**
- * The Tokens tab (prototype v9): today's fun wallets, growth pool and bonus with bars, this month's fun use and the
- * last seven days. Numbers only, sent by the office. Work tokens from your Claude plan are not counted here.
+ * The Tokens tab (prototype v6.7): first the work tokens your agents used on your Claude plan, counted from Claude
+ * Code's session logs; then the office's own fun budget, under its own heading, with its own bars. The two are never
+ * added together (spec: Work and fun are never mixed). Then the last seven days and the Models table.
  */
 export function TokensTab({
   budget,
   starName,
   rows = [],
   modelRules = NO_MODEL_RULES,
+  work = NO_WORK,
+  plan = NO_PLAN,
+  now = Date.now(),
 }: {
   readonly budget: Budget;
   readonly starName?: string;
-  /** The team, for the Models table (spec: model-rules). Left out, no table. */
+  /** The team, for the Work and Models tables. Left out, no tables. */
   readonly rows?: readonly AgentRow[];
   readonly modelRules?: ModelRules;
+  /** Work tokens per agent and per day, sent by the office. */
+  readonly work?: WorkView;
+  /** The plan meter's last reading (show-work-tokens). */
+  readonly plan?: PlanView;
+  /** The page's clock, so a reading whose window has reset reads "unknown". */
+  readonly now?: number;
 }) {
-  const models = <ModelsTable rows={rows} rules={modelRules} />;
+  return (
+    <section className="page tokens">
+      <h2>Tokens today</h2>
+      <WorkTable rows={rows} work={work} budget={budget} plan={plan} now={now} />
+      <FunBudget budget={budget} starName={starName} />
+      <DaysTable budget={budget} work={work} />
+      <p className="lede">Times use this computer&apos;s time zone.</p>
+      <ModelsTable rows={rows} rules={modelRules} />
+    </section>
+  );
+}
+
+/** One row per agent: work today and this week, and its fun wallet beside it (never added in). */
+function WorkTable({
+  rows,
+  work,
+  budget,
+  plan,
+  now,
+}: {
+  readonly rows: readonly AgentRow[];
+  readonly work: WorkView;
+  readonly budget: Budget;
+  readonly plan: PlanView;
+  readonly now: number;
+}) {
+  const workOf = (row: AgentRow) => work.agents[row.agentId] ?? row.work;
+  const total = rows.reduce(
+    (sum, row) => ({
+      today: sum.today + (workOf(row)?.today ?? 0),
+      week: sum.week + (workOf(row)?.week ?? 0),
+    }),
+    { today: 0, week: 0 },
+  );
+  return (
+    <section className="work" aria-label="Work tokens">
+      <h3>Work tokens</h3>
+      <p className="lede">
+        What each agent used on your Claude plan, read from Claude Code&apos;s own session log on this
+        computer. Counts only: no prompts, replies or code.
+      </p>
+      <div className="kpis">
+        <PlanMeter card={planMeterCard(plan, "fiveHour", now)} />
+        <PlanMeter card={planMeterCard(plan, "sevenDay", now)} />
+      </div>
+      {rows.length > 0 && (
+        <div className="table-wrap">
+          <table className="board">
+            <thead>
+              <tr>
+                <th scope="col">Agent</th>
+                <th scope="col" className="num">
+                  Today
+                </th>
+                <th scope="col" className="num">
+                  This week
+                </th>
+                <th scope="col" className="num">
+                  Fun today
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const used = workOf(row);
+                return (
+                  <tr key={row.agentId}>
+                    <th scope="row">{nameOf(row)}</th>
+                    {used === undefined ? (
+                      <td className="num" colSpan={2}>
+                        Not reported
+                      </td>
+                    ) : (
+                      <>
+                        <td className="num">{k(used.today)}</td>
+                        <td className="num">{k(used.week)}</td>
+                      </>
+                    )}
+                    <td className="num">{walletOf(budget, row.agentId) ?? "Off"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">Whole team</th>
+                <td className="num">{k(total.today)}</td>
+                <td className="num">{k(total.week)}</td>
+                <td />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+      <p className="lede">
+        Tokens, not dollars: on a Max plan a token has no fixed price. A few background calls Claude Code does
+        not log are not included.
+      </p>
+    </section>
+  );
+}
+
+/** One plan limit as Claude Code last reported it: "42%" with a bar, or "unknown" and how it fills in. */
+function PlanMeter({ card }: { readonly card: PlanMeterCard }) {
+  return (
+    <div className="kpi">
+      <small>{card.label}</small>
+      <strong>{card.value === "unknown" ? <span className="unk">unknown</span> : card.value}</strong>
+      {card.percent !== undefined && (
+        <span
+          className="bar"
+          role="meter"
+          aria-label={card.label}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={card.percent}
+        >
+          <i
+            style={{
+              width: `${String(card.percent)}%`,
+              background: card.percent > 80 ? "#e8541a" : "#2f6f4f",
+            }}
+          />
+        </span>
+      )}
+      <p>{card.note}</p>
+    </div>
+  );
+}
+
+/** The office's own fun budget: three bars and this month, or how to turn it on. */
+function FunBudget({ budget, starName }: { readonly budget: Budget; readonly starName: string | undefined }) {
   if (!budget.on || budget.today === undefined) {
     return (
-      <section className="page tokens">
-        <h2>Tokens today</h2>
+      <section className="fun" aria-label="Fun budget">
+        <h3>Fun budget</h3>
         <p className="lede">The fun budget is off.</p>
         <p>
           Office life (needs, walking, chat) costs nothing and keeps working. To let agents write their own
           lines, evening thoughts and the Agent of the Week&apos;s thank-you, add a fun key to the
           office&apos;s settings file. The install guide shows how, with a monthly limit.
         </p>
-        {models}
       </section>
     );
   }
   const { today } = budget;
   return (
-    <section className="page tokens">
-      <h2>Tokens today</h2>
+    <section className="fun" aria-label="Fun budget">
+      <h3>Fun budget</h3>
       <p className="lede">
         Office life (needs, walking, animations) costs nothing. Only these three budgets use the fun key.
       </p>
@@ -109,43 +256,72 @@ export function TokensTab({
           <p>Fun tokens used since the 1st.</p>
         </div>
       </div>
-      <div className="table-wrap">
-        <table className="board">
-          <thead>
-            <tr>
-              <th>Day</th>
-              <th className="num">Fun wallet</th>
-              <th className="num">Growth pool</th>
-              <th className="num">Bonus</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(budget.days ?? []).length === 0 ? (
-              <tr>
-                <td colSpan={4}>Nothing used yet.</td>
-              </tr>
-            ) : (
-              [...(budget.days ?? [])].reverse().map((day) => (
-                <tr key={day.day}>
-                  <td>{dayWords(day.day)}</td>
-                  <td className="num">{k(day.fun)}</td>
-                  <td className="num">{k(day.growth)}</td>
-                  <td className="num">{k(day.bonus)}</td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-      <p className="lede">Times use this computer&apos;s time zone.</p>
-      {models}
     </section>
   );
 }
 
+/** The last seven days, newest first: work tokens, and the fun columns while the fun budget is on. */
+function DaysTable({ budget, work }: { readonly budget: Budget; readonly work: WorkView }) {
+  const fun = budget.on ? (budget.days ?? []) : [];
+  const days = [...new Set([...work.days.map((d) => d.day), ...fun.map((d) => d.day)])].sort().reverse();
+  const workOn = new Map(work.days.map((d) => [d.day, d.work]));
+  const funOn = new Map(fun.map((d) => [d.day, d]));
+  return (
+    <div className="table-wrap">
+      <table className="board" aria-label="Last seven days">
+        <thead>
+          <tr>
+            <th scope="col">Day</th>
+            <th scope="col" className="num">
+              Work tokens
+            </th>
+            {budget.on && (
+              <>
+                <th scope="col" className="num">
+                  Fun wallet
+                </th>
+                <th scope="col" className="num">
+                  Growth pool
+                </th>
+                <th scope="col" className="num">
+                  Bonus
+                </th>
+              </>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {days.length === 0 ? (
+            <tr>
+              <td colSpan={budget.on ? 5 : 2}>Nothing used yet.</td>
+            </tr>
+          ) : (
+            days.map((day) => {
+              const f = funOn.get(day);
+              return (
+                <tr key={day}>
+                  <td>{dayWords(day)}</td>
+                  <td className="num">{k(workOn.get(day) ?? 0)}</td>
+                  {budget.on && (
+                    <>
+                      <td className="num">{k(f?.fun ?? 0)}</td>
+                      <td className="num">{k(f?.growth ?? 0)}</td>
+                      <td className="num">{k(f?.bonus ?? 0)}</td>
+                    </>
+                  )}
+                </tr>
+              );
+            })
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /**
- * Which model each agent works on, and where that came from (spec: model-rules). Work tokens are counted by your
- * Claude plan, not here; the office's own fun lines use the small model on the separate fun key.
+ * Which model each agent works on, and where that came from (spec: model-rules). Work tokens are in the Work table
+ * above; the office's own fun lines use the small model on the separate fun key.
  */
 function ModelsTable({ rows, rules }: { readonly rows: readonly AgentRow[]; readonly rules: ModelRules }) {
   if (rows.length === 0) return null;
