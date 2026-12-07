@@ -1,0 +1,87 @@
+# Design: Tidy the office panels
+
+## Context
+
+- Left column (`apps/web/src/App.tsx`, `styles.css`): `.side` is a flex column. Needs you is `flex: 0 1 auto;
+  max-height: 40%` and shrinks first, so a long Team and Chat squeeze it to `min-height: 2.4rem`. Team and Chat are
+  both `flex: 1 1 auto` and the whole section scrolls (the chat's `<ol class="log">` is not the scroller).
+- Chat never sets `scrollTop`.
+- Team row "for 12 min" is `since` (state start). `AgentDisplayState.lastHeardAt` already says when any note
+  arrived.
+- `projectNameFor(cwd)` (`packages/hooks/src/project-name.ts`) walks up to the folder holding `.git` and returns
+  its basename, else the start folder's name. Cloud threads start in `/home/user` with the repo at
+  `/home/user/<repo>`, so they report `user`.
+- `projectsView(rows)` (web) builds cards only from each agent's deciding session, so a project with no current
+  agent disappears.
+
+## Decisions
+
+### 1. Left column: Needs you never shrinks
+
+- Needs you: `flex: 0 0 auto; max-height: 45%`, its list scrolls inside. Empty: one line "Nothing needs you right
+  now" (already the words).
+- Team and Chat open: `flex: 1 1 0; min-height: 7.5rem` so they split what is left evenly and each scrolls inside
+  (Team list and chat log are the scrollers; fold headers stay sticky). Folded: `flex: none`.
+- For you keeps `max-height: 30%`.
+- Off the Office view the column is hidden (`display: none`) and pages are centred (no 380 px left padding).
+  `Tabs` gets an optional trailing button "Needs you N" (orange, `aria-label="Needs you: N waiting"`) shown when
+  `queue.count > 0` and the view is not Office; it switches to Office and unfolds Needs you. Count comes from
+  `needsYouQueue`, the same as the tab title.
+
+### 2. Chat follows the newest line
+
+A small hook `useStickToBottom(ref, deps)`: before each update, the log is "at bottom" when
+`scrollHeight - scrollTop - clientHeight < 30`. After the update, at bottom → scroll to bottom; otherwise count new
+lines and show "↓ N new" (a button over the log's bottom edge). Scrolling to the bottom or pressing the button
+clears the count. Filter changes scroll to the bottom. Reduced motion: no smooth scroll.
+
+### 3. Quiet work
+
+`QUIET_NEWS_MS = 3 min` in `office-model`. `quietFor(row, now)` returns minutes when the row's group is working
+(not needs-you) and `now - lastHeardAt >= 3 min`, else undefined. Team row small print appends "· no news for
+N min", dot gets class `stale` (hollow ring in the state colour, plus "no news lately" in its title for screen
+readers). Agent card adds "Last news N min ago". Board and Projects reuse the same words. Pure function, tested
+with a fixed clock.
+
+### 4. Project names from the repository
+
+`projectNameFor(cwd)`:
+1. Walk up for `.git`. If `.git` is a folder, read `.git/config`, find `[remote "origin"]` `url`, take the last
+   path segment without `.git` (works for `https://github.com/o/r.git` and `git@github.com:o/r.git`). If there is
+   no origin, or the name fails the existing `toId` check, use the folder's name. A `.git` file (worktree) uses the
+   folder's name, as today.
+2. No repository above the start folder: if exactly one direct child folder holds `.git`, use step 1 on it (cloud
+   threads in `/home/user`). Zero or several: the start folder's name, as today.
+Reads are bounded: at most one directory listing and one small file (config capped at 64 KB). Only the name leaves,
+as today; the remote's owner and host never do.
+
+### 5. Projects remembers
+
+Core: `projectsHeard(engine)` returns `{ name, lastNoteAt }[]` from the sessions the engine already rebuilds from
+the history. The server sends it with the snapshot and on change (a `projects` window message, same shape) so windows can
+list idle projects. Web `projectsView(rows, heard, now)` merges current agents with heard projects, drops those
+older than 30 days, sorts by "has someone now", then newest note. Cards without agents say "Last work 2 h ago".
+No new storage: it comes from the history the office already keeps (the 30-day window bounds the list).
+
+### 6. Control tower
+
+- Replace the house rule and plan meter banners with one `.facts` line of quiet pills.
+- Column "Needs your OK" → "Asks you before", values as small chips; "Nothing" muted. Lede states these are
+  standing rules and that current asks are in Needs you.
+- "Can use" → "Tools": a single entry shows as text; several show as `<details><summary>6 tools</summary>`. Rows
+  `white-space: nowrap` except the chips cell.
+
+## Risks
+
+- Old notes keep project "user": it shows as a past project until 30 days pass. Accepted (no data rewrite).
+- `projects` is a new window message: older windows ignore it (checked: `office-connection.ts` only accepts the
+  message types it knows).
+- Overlap: #193 touches `TeamList.tsx` (rule line); #195 adds Needs you items. Layout work is CSS and `App.tsx`,
+  so conflicts are small; whichever merges second merges main in.
+
+## Build order (small PRs)
+
+1. Left column + chat follows + Needs you on the tabs (web only).
+2. Quiet work (web only).
+3. Project names from the repository (hooks) + Projects remembers (core, server, web).
+4. Control tower (web only).

@@ -1,0 +1,24 @@
+## 1. Left column and chat
+
+- [ ] 1.1 Needs you pinned and never squeezed; Team and Chat share the rest and scroll on their own (browser test measures heights with a long team and chat), test first
+- [ ] 1.2 Chat follows the newest line; "↓ N new" when scrolled up, test first
+- [ ] 1.3 Off the Office view the column steps aside and the tabs show "Needs you N" while something waits, test first
+
+## 2. Quiet work
+
+- [ ] 2.1 "no news for N min" and a hollow dot after 3 quiet minutes; "Last news" on the card, test first
+
+## 3. Projects
+
+- [ ] 3.1 Project name from the repository's origin, and from the single repository under a home start folder, test first
+- [ ] 3.2 The office remembers each project's last note and sends it to windows, test first
+- [ ] 3.3 Projects lists projects from the last 30 days, newest work first, with "Last work", test first
+
+## 4. Control tower
+
+- [ ] 4.1 One facts line, "Asks you before" chips, folded tool lists, one-line rows, test first
+
+## 5. Check
+
+- [ ] 5.1 Design check screenshots (office with a long team and chat, Projects, Control tower, phone) match prototype v6.9
+- [ ] 5.2 (You) After `parks-update`, Needs you stays visible and Projects shows parks-and-recs
