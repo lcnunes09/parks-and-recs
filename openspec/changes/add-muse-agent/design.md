@@ -43,12 +43,15 @@ github.com/Dicklesworthstone/destructive_command_guard/issues/572.
    No content scripts, no `webRequest`, no `scripting`, no `cookies`.
 3. **Signals, as a pure state machine** (`muse-signals.ts`, unit-tested with fake tab snapshots; SRP: the
    browser adapter only collects snapshots, the machine decides):
-   - `session_started` when the first muse.ai tab appears (`url` visible only because of host permission).
-   - `tool_started` / `tool_finished` with `tool_name: "browser"` when a tab group whose title matches Muse's
-     task group appears / empties. **Unverified:** the group's exact title. Task 2.1 checks it on her Edge; if Muse
+   - Mira's own session (`session_id = "muse-open"`): `session_started` when a muse.ai tab is the active tab of
+     the focused window (`url` visible only because of host permission); `session_finished` when it closes or has
+     not been in front for 10 minutes.
+   - One session per Muse task: each Muse task tab group gets `session_id = crypto.randomUUID()` (kept in
+     `chrome.storage.session`, never Chrome's group id or title). `session_started` + `tool_started`
+     (`tool_name: "browser"`) when the group appears or a tab in it starts loading; `tool_finished` when loading
+     ends; `session_finished` when the group closes or empties. How a group is recognised as Muse's: **Unverified:** the group's exact title. Task 2.1 checks it on her Edge; if Muse
      names groups per task, we match on "the group a muse.ai tab opened" (tab `openerTabId`), which needs no title.
-   - `session_finished` when the last muse.ai tab and Muse group close, or after 10 minutes with no muse.ai tab
-     active and no Muse group (checked with `chrome.alarms` every minute, since MV3 workers sleep).
+   - Time-based checks run on `chrome.alarms` every minute, since MV3 workers sleep.
    Side-panel-only chats with no Muse tab are invisible; the proposal says so.
 4. **New source `muse_browser` in `EVENT_SOURCES`.** The core schema additionally refuses, for this source, any
    type other than `session_started`, `tool_started`, `tool_finished`, `session_finished`, and any `project`,
@@ -64,11 +67,18 @@ github.com/Dicklesworthstone/destructive_command_guard/issues/572.
    helper's manifest, prints the key, the folder to load, and the Edge steps. `office:disconnect-muse` deletes
    `muse.env` and makes a new one on next connect, so a leaked key dies at once. The helper keeps the key in
    `chrome.storage.local` (not `sync`, so it never leaves the computer).
-7. **Roster and UI.** `id: muse`, `kind: muse-browser`, `name: Mira`, `title: Muse`, `tool: meta-muse`.
+7. **One teammate per task.** Extra Muse teammates reuse the extra-teammate pool and the 30-minute release
+   from `connect-codex-windows-app` / `one-teammate-per-thread` (whichever merges first builds the pool; this
+   change adds a `muse-browser` row to it, Open/Closed). The pool keys on `(source, session_id)`; Mira takes the
+   oldest live Muse task session, and the `muse-open` session only seats her (state "Muse is open", not working)
+   when no task is live. If neither of those changes has merged when this is built, the pool is built here with
+   the same rule and they reuse it.
+8. **Free, not away.** No live Muse session → Mira follows normal office life (0 tokens), with the card line
+   "The office only sees Muse working in Edge". Extra Muse teammates leave instead.
+9. **Roster and UI.** `id: muse`, `kind: muse-browser`, `name: Mira`, `title: Muse`, `tool: meta-muse`.
    `OUTSIDE_TOOLS` gets `["muse-browser", "Meta Muse"]` (one row, Open/Closed). Card: "Runs in: Meta Muse (Edge)",
-   "Model: not shared by Muse". No session for this agent → "away" pose instead of idle-at-desk. Neutral text chip,
-   not Meta's logo.
-8. **Speed.** The helper posts with a 500 ms `AbortController` timeout and drops failures silently.
+   "Model: not shared by Muse". Neutral text chip, not Meta's logo.
+10. **Speed.** The helper posts with a 500 ms `AbortController` timeout and drops failures silently.
 
 ## Security
 
@@ -82,7 +92,7 @@ github.com/Dicklesworthstone/destructive_command_guard/issues/572.
 ## Risks / Trade-offs
 
 - [Muse changes its domain or tab-group behaviour] → the signal machine has one table of Muse hosts and one group
-  matcher; fixture tests fail loudly; worst case Mira shows "away".
+  matcher; fixture tests fail loudly; worst case Mira stays free.
 - [Edge isn't officially supported by Muse] → the helper doesn't depend on the Muse extension at all, only on
   muse.ai tabs, so it works whether the Muse extension does or not.
 - [Coarse signal disappoints] → the proposal sets expectations; a manual "Muse is on it" button is a cheap follow-up.
