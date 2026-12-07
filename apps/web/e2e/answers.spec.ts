@@ -86,8 +86,11 @@ test("A session on a model you did not approve: red chip, banner and alert, unti
   await expect(page.getByRole("alert")).toContainText("not approved");
   await page.screenshot({ path: `${SHOTS}/desktop-model-alert.png` });
 
+  // Needs you lives in the office: the button by the tabs takes you back to it (tidy-office-panels).
+  await page.getByRole("button", { name: /^Needs you \d/ }).click();
   await tray.getByRole("button", { name: "Approve" }).click();
   await expect(tray).not.toContainText("Leo is running on Opus 5.5");
+  await page.getByRole("tab", { name: "Control tower" }).click();
   await expect(page.getByRole("region", { name: "Your model approvals" })).toContainText(
     "Leo may use Opus 5.5, approved",
   );

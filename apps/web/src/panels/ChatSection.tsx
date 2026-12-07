@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { nameOrId, projectColour } from "../office-model/index.ts";
 import { groupChat } from "../office-model/chat/conversations.ts";
 import type { ChatLine } from "@parks-and-recs/core";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar } from "./Avatar.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
+import { useFollowNewest } from "./use-follow-newest.ts";
 
 const FILTERS = [
   { id: "all", label: "All" },
@@ -74,7 +75,7 @@ function Message({
 
 /**
  * The office chat (prototype v4): the latest lines, newest at the bottom, with who said them, to whom, when, and
- * the project when there is one. A conversation's lines show together under its place ("at the café"), even
+ * the project when there is one. It follows the newest line unless you scrolled up to read (then "↓ N new"). A conversation's lines show together under its place ("at the café"), even
  * while another spot talks. All / Work / Social filter the log; the choice lives only in this component.
  */
 export function ChatSection({ rows, chat, open, onToggle }: ChatSectionProps) {
@@ -85,8 +86,11 @@ export function ChatSection({ rows, chat, open, onToggle }: ChatSectionProps) {
       ? chat
       : chat.filter((line) => (filter === "work" ? line.kind === "work" : line.kind !== "work"));
   const rowOf = (agentId: string) => rows.find((row) => row.agentId === agentId);
+  // The section is what scrolls (its header stays on top), so it is what follows the newest line.
+  const scroller = useRef<HTMLElement>(null);
+  const { unread, jump } = useFollowNewest(scroller, shown, `${filter}-${String(open)}`);
   return (
-    <section className="team-section chat" aria-label="Office chat">
+    <section ref={scroller} className="team-section chat" aria-label="Office chat">
       <FoldHeader title="Chat" open={open} onToggle={onToggle} />
       {open && (
         <>
@@ -126,6 +130,11 @@ export function ChatSection({ rows, chat, open, onToggle }: ChatSectionProps) {
                 ),
               )}
             </ol>
+          )}
+          {unread > 0 && (
+            <button type="button" className="jump" onClick={jump}>
+              ↓ {unread} new
+            </button>
           )}
         </>
       )}

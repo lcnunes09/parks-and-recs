@@ -79,7 +79,8 @@ export interface AppProps {
  * Composition root for the window. With the 3D room, the room fills the window and the panels float over
  * it, as in prototype v4: one connected column on the left (summary, Needs you, Team, Chat), each
  * section folding on its header, so the office stays clear; views top right; camera and agent card bottom
- * right. Without the room (no 3D, or in tests), the same panels stack on a plain page.
+ * right. Needs you lives only there: the other pages hide the column and show a "Needs you N" button while
+ * something waits (prototype v6.9). Without the room (no 3D, or in tests), the same panels stack on a plain page.
  */
 export function App({
   store,
@@ -126,6 +127,7 @@ export function App({
   const [view, setView] = useState("office");
   const [teamOpen, setTeamOpen] = useState(!narrow);
   const [chatOpen, setChatOpen] = useState(!narrow);
+  const [needsOpen, setNeedsOpen] = useState(true);
   const closeCard = useCallback(() => {
     select(undefined);
   }, [select]);
@@ -183,6 +185,10 @@ export function App({
           {...(onAnswer ? { onAnswer } : {})}
           {...(onModelAction ? { onModelAction } : {})}
           jumpKey={alerts.jumpKey}
+          open={needsOpen}
+          onToggle={() => {
+            setNeedsOpen(!needsOpen);
+          }}
         />
         <ForYouTray rows={rows} now={now} seen={seen} onShow={select} onSeen={markSeen} />
         <section className="team-section">
@@ -259,6 +265,19 @@ export function App({
           },
         ]}
       />
+      {view !== "office" && queue.count > 0 && (
+        // Needs you lives in the office's left column; on the other pages this takes you back to it.
+        <button
+          type="button"
+          className="needs-you-button"
+          onClick={() => {
+            setView("office");
+            setNeedsOpen(true);
+          }}
+        >
+          Needs you {queue.count}
+        </button>
+      )}
       <OfflineBanner status={status} />
       {card && (
         <AgentCard
