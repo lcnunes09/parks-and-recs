@@ -87,6 +87,7 @@ agents:
     look: { skin: "#d9a27a", hair: "#3a2a20", style: long, accessory: headphones, shirt: "#b84a78" }
     desk: [plant, mug, flag]
     kind: scheduled-task-group # one character, three cloud scheduled tasks ("shifts")
+    area: Email # its work is not code: this is its project name when it reports none
     scope: shared
     shifts:
       - name: Calendly check
