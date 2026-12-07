@@ -24,6 +24,8 @@ export interface AgentView {
   readonly startedFrom?: string;
   /** The Claude cloud thread the session runs in, for "Open the thread" (only cloud sessions). */
   readonly threadId?: string;
+  /** The pull request the session opened, as owner/repo#number, for "Show me" (show-me-opens-pr-or-thread). */
+  readonly pullRequest?: string;
   /** Each busy session with its computer, when the agent works on more than one (one-office). */
   readonly places?: readonly AgentPlace[];
   /** Harness facts (harness in the office): when the office last heard from the agent, its permission mode… */

@@ -391,3 +391,40 @@ describe("runReporter: the feature (work-pipeline)", () => {
     expect(broken.send.mock.calls[0]?.[0]).not.toHaveProperty("feature");
   });
 });
+
+describe("runReporter: the pull request a session opened (show-me-opens-pr-or-thread)", () => {
+  const OPENED = {
+    session_id: "abc123",
+    cwd: "/work/parks-and-recs",
+    tool_name: "Bash",
+    tool_input: { command: "gh pr create --fill" },
+    tool_response: { stdout: "https://github.com/lcnunes09/parks-and-recs/pull/246\n" },
+  };
+  const opened = (overrides: Partial<ReporterDeps> = {}) =>
+    deps({ hookName: "PostToolUse", readStdin: () => Promise.resolve(JSON.stringify(OPENED)), ...overrides });
+
+  it("sends only owner/repo#number from your computer, and nothing else of the output", async () => {
+    const d = opened();
+    await runReporter(d);
+    const note = d.send.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(note.pullRequest).toBe("lcnunes09/parks-and-recs#246");
+    expect(JSON.stringify(note)).not.toContain("github.com");
+    expect(JSON.stringify(note)).not.toContain("gh pr create");
+  });
+
+  it("sends it from a cloud session too", async () => {
+    const sendToRelay = vi.fn((_note: object, _url: string) => Promise.resolve("sent" as const));
+    const d = opened({
+      env: { CLAUDE_CODE_REMOTE: "true", OFFICE_RELAY_URL: "https://relay.example.workers.dev" },
+      sendToRelay,
+    });
+    await runReporter(d);
+    expect(sendToRelay.mock.calls[0]?.[0]).toMatchObject({ pullRequest: "lcnunes09/parks-and-recs#246" });
+  });
+
+  it("sends no pull request for an ordinary tool note", async () => {
+    const d = deps();
+    await runReporter(d);
+    expect(d.send.mock.calls[0]?.[0]).not.toHaveProperty("pullRequest");
+  });
+});

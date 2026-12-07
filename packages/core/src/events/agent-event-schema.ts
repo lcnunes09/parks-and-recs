@@ -52,6 +52,11 @@ const START_CODE_PATTERN = /^[a-z0-9_-]{1,32}$/;
 export const isStartCode = (code: string): boolean => START_CODE_PATTERN.test(code);
 /** True for the id of a Claude cloud thread, such as "cse_01AB…" (letters and digits only after the prefix). */
 export const isThreadId = (id: string): boolean => THREAD_ID_PATTERN.test(id);
+/** A GitHub pull request as "owner/repo#number" (show-me-opens-pr-or-thread): names and a whole number, nothing else. */
+const PULL_REQUEST_PATTERN =
+  /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/(?!\.{1,2}#)[A-Za-z0-9_.-]{1,100}#[1-9][0-9]{0,6}$/;
+/** True for a pull request reference the office accepts, such as "lcnunes09/parks-and-recs#246". */
+export const isPullRequestRef = (ref: string): boolean => PULL_REQUEST_PATTERN.test(ref);
 const MAX_INSTALL_ID_LENGTH = 64;
 const ID_PATTERN = /^[A-Za-z0-9._:-]+$/;
 // Control characters (including line breaks) are not allowed in a one-line label.
@@ -134,6 +139,8 @@ export const agentEventSchema = z.object(
     startedFrom: z.string().regex(START_CODE_PATTERN).optional().catch(undefined),
     // Which Claude cloud thread the work is in, so the office can link to it: only the id, in exactly this shape.
     threadId: z.string().regex(THREAD_ID_PATTERN).optional().catch(undefined),
+    // The pull request the session opened, only as owner/repo#number; the office builds the address itself.
+    pullRequest: z.string().regex(PULL_REQUEST_PATTERN).optional().catch(undefined),
     // Token totals from the session's own log, at the end of a turn, a helper or a session (show-work-tokens).
     usage: usage.optional().catch(undefined),
   },
@@ -157,6 +164,7 @@ export const SOFT_FACTS = [
   "cloudEnv",
   "startedFrom",
   "threadId",
+  "pullRequest",
   "usage",
 ] as const;
 
@@ -188,6 +196,8 @@ export type AgentEvent = Omit<ParsedEvent, (typeof SOFT_FACTS)[number]> & {
   readonly startedFrom?: string;
   /** The id of the Claude cloud thread the session runs in, such as "cse_01AB…"; only for cloud sessions. */
   readonly threadId?: string;
+  /** The pull request the session opened, such as "lcnunes09/parks-and-recs#246" (show-me-opens-pr-or-thread). */
+  readonly pullRequest?: string;
   /** The log's token totals so far, per model: numbers only (show-work-tokens). */
   readonly usage?: WorkUsage;
 };

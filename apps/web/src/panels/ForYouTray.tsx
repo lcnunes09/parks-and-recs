@@ -1,6 +1,7 @@
 import { agoWords, forYou, nameOf, projectColour, runsInWords, seenKey } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
-import { AnswerPlace } from "./AnswerPlace.tsx";
+import { answerPlace, showMeTarget } from "@parks-and-recs/core";
+import { ShowMe } from "./ShowMe.tsx";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
 
 export interface ForYouTrayProps {
@@ -36,15 +37,10 @@ export function ForYouTray({ rows, now, seen, onShow, onSeen }: ForYouTrayProps)
             )}
             {reply.runsIn !== undefined && <span className="runs-in">{runsInWords(reply.runsIn)}</span>}
             <span className="since">{agoWords(reply.since, now)}</span>
-            <AnswerPlace row={reply} />
-            <button
-              type="button"
-              onClick={() => {
-                onShow(reply.agentId);
-              }}
-            >
-              Show me
-            </button>
+            {showMeTarget(reply).kind === "office" && (
+              <span className="answer-place">{answerPlace(reply).words}</span>
+            )}
+            <ShowMe row={reply} onShow={onShow} />
             <button
               type="button"
               onClick={() => {

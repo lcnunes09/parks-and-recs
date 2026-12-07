@@ -331,7 +331,7 @@ describe("NeedsYouTray", () => {
     );
 
     const item = within(screen.getByRole("complementary", { name: "Needs you" })).getByRole("listitem");
-    expect(item.textContent).toBe("QA testerShow me");
+    expect(item.textContent).toBe("QA testerNo link yetShow me");
   });
 });
 
