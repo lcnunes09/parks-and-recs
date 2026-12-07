@@ -163,8 +163,22 @@ describe("OfficeConnection", () => {
     expect(h.connection.answer("q1", "allow")).toBe(true);
     expect(h.last().sent.at(-1)).toBe(JSON.stringify({ type: "answer", id: "q1", behavior: "allow" }));
 
+    expect(h.connection.answer("q2", "allow", true)).toBe(true);
+    expect(h.last().sent.at(-1)).toBe(
+      JSON.stringify({ type: "answer", id: "q2", behavior: "allow", always: true }),
+    );
+    expect(h.connection.modelAction("approve", "builder", "claude-opus-5-5")).toBe(true);
+    expect(h.last().sent.at(-1)).toBe(
+      JSON.stringify({ type: "model_approve", agentId: "builder", model: "claude-opus-5-5" }),
+    );
+    expect(h.connection.modelAction("remove", "builder", "claude-opus-5-5")).toBe(true);
+    expect(h.last().sent.at(-1)).toBe(
+      JSON.stringify({ type: "model_remove", agentId: "builder", model: "claude-opus-5-5" }),
+    );
+
     h.last().handlers.onClose(1006);
     expect(h.connection.answer("q1", "deny")).toBe(false);
+    expect(h.connection.modelAction("approve", "builder", "claude-opus-5-5")).toBe(false);
   });
 
   it("ignores messages it does not understand", () => {
@@ -278,6 +292,32 @@ describe("parseMessage", () => {
       cloudCrew: { on: true },
     });
     expect(parseMessage(JSON.stringify({ type: "cloud_crew", cloudCrew: "on" }))).toBeUndefined();
+  });
+
+  it("reads the model rules from the snapshot and from news, and drops a shape it does not know", () => {
+    const rules = {
+      approvals: [{ agentId: "builder", model: "claude-opus-5-5", approvedOn: "2026-12-08" }],
+      alerts: [{ agentId: "generalist", model: "claude-fable-5-2", where: "session" }],
+    };
+    expect(
+      parseMessage(JSON.stringify({ type: "snapshot", agents: [], team: [], modelRules: rules })),
+    ).toMatchObject({ modelRules: rules });
+    expect(
+      parseMessage(JSON.stringify({ type: "snapshot", agents: [], team: [], modelRules: { approvals: 1 } })),
+    ).not.toHaveProperty("modelRules");
+    expect(parseMessage(JSON.stringify({ type: "model_rules", ...rules }))).toEqual({
+      type: "model_rules",
+      modelRules: rules,
+    });
+    expect(
+      parseMessage(
+        JSON.stringify({
+          type: "model_rules",
+          approvals: [],
+          alerts: [{ agentId: "x", model: "m", where: "moon" }],
+        }),
+      ),
+    ).toBeUndefined();
   });
 
   it("keeps this computer's name when the office shares, and drops a name that is not one", () => {

@@ -12,4 +12,6 @@ export type OfficeMessage =
   /** What the Cloud crew panel should say changed (the relay started or stopped refusing the read key). */
   | { readonly kind: "cloud_crew_changed" }
   /** The office lived another second of office life: every window draws it. */
-  | { readonly kind: "life_lived"; readonly life: LifeView };
+  | { readonly kind: "life_lived"; readonly life: LifeView }
+  /** The model rule's alerts or the owner's standing approvals changed: windows get the new view. */
+  | { readonly kind: "model_rules_changed" };

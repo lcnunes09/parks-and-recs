@@ -1,4 +1,15 @@
-import { dayWords, k, type Budget } from "../office-model/index.ts";
+import {
+  dayWords,
+  k,
+  modelLine,
+  nameOf,
+  NO_MODEL_RULES,
+  shiftLines,
+  type Budget,
+  type ModelRules,
+} from "../office-model/index.ts";
+import type { AgentRow } from "../store/office-store.ts";
+import { ModelChip } from "./ModelRule.tsx";
 
 interface KpiProps {
   readonly label: string;
@@ -36,7 +47,19 @@ function Kpi({ label, used, total, colour, note }: KpiProps) {
  * The Tokens tab (prototype v9): today's fun wallets, growth pool and bonus with bars, this month's fun use and the
  * last seven days. Numbers only, sent by the office. Work tokens from your Claude plan are not counted here.
  */
-export function TokensTab({ budget, starName }: { readonly budget: Budget; readonly starName?: string }) {
+export function TokensTab({
+  budget,
+  starName,
+  rows = [],
+  modelRules = NO_MODEL_RULES,
+}: {
+  readonly budget: Budget;
+  readonly starName?: string;
+  /** The team, for the Models table (spec: model-rules). Left out, no table. */
+  readonly rows?: readonly AgentRow[];
+  readonly modelRules?: ModelRules;
+}) {
+  const models = <ModelsTable rows={rows} rules={modelRules} />;
   if (!budget.on || budget.today === undefined) {
     return (
       <section className="page tokens">
@@ -47,6 +70,7 @@ export function TokensTab({ budget, starName }: { readonly budget: Budget; reado
           lines, evening thoughts and the Agent of the Week&apos;s thank-you, add a fun key to the
           office&apos;s settings file. The install guide shows how, with a monthly limit.
         </p>
+        {models}
       </section>
     );
   }
@@ -114,6 +138,43 @@ export function TokensTab({ budget, starName }: { readonly budget: Budget; reado
         </table>
       </div>
       <p className="lede">Times use this computer&apos;s time zone.</p>
+      {models}
+    </section>
+  );
+}
+
+/**
+ * Which model each agent works on, and where that came from (spec: model-rules). Work tokens are counted by your
+ * Claude plan, not here; the office's own fun lines use the small model on the separate fun key.
+ */
+function ModelsTable({ rows, rules }: { readonly rows: readonly AgentRow[]; readonly rules: ModelRules }) {
+  if (rows.length === 0) return null;
+  return (
+    <section className="models" aria-label="Models">
+      <h3>Models</h3>
+      <div className="table-wrap">
+        <table className="board">
+          <thead>
+            <tr>
+              <th scope="col">Agent</th>
+              <th scope="col">Model</th>
+              <th scope="col">Where it comes from</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.agentId}>
+                <th scope="row">{nameOf(row)}</th>
+                <td>
+                  <ModelChip row={row} rules={rules} fallback="Not reported" />
+                </td>
+                <td>{[modelLine(row, rules), ...shiftLines(row, rules)].join(" · ")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="lede">Fun lines: Haiku 5.5, on the office&apos;s own key.</p>
     </section>
   );
 }

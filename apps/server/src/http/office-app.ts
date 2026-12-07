@@ -1,4 +1,11 @@
-import { parseAgentEvent, parseQuestionAsk, type AgentEvent, type SeatedMember } from "@parks-and-recs/core";
+import type { Socket } from "node:net";
+import {
+  MODEL_NAME,
+  parseAgentEvent,
+  parseQuestionAsk,
+  type AgentEvent,
+  type SeatedMember,
+} from "@parks-and-recs/core";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import fastifyStatic from "@fastify/static";
@@ -7,9 +14,10 @@ import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { AppendResult, EventLog } from "../event-log/event-log.ts";
+import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
 import type { Behavior, QuestionDesk } from "../questions/question-desk.ts";
-import { handleLiveWindow, type LiveSocket, type LiveWindowDeps } from "./live-window.ts";
+import { AGENT_ID, handleLiveWindow, type LiveSocket, type LiveWindowDeps } from "./live-window.ts";
 import { bearerToken, tokenMatches } from "./token-check.ts";
 
 /** A real note is a few hundred bytes; anything over 4 KB is refused before it is read. */
@@ -56,6 +64,8 @@ export interface OfficeAppDeps {
   readonly answerWaitMs?: number;
   /** The office's own life, for every window. Left out, windows get no life and walks are ignored. */
   readonly life?: LiveWindowDeps["life"];
+  /** The model rule (approvals and alerts). Left out, the office shows no model rule. */
+  readonly modelRules?: ModelRules;
 }
 
 /** The only thing the office logs about an answer. */
@@ -81,6 +91,38 @@ export const PAGE_HEADERS = {
 const LIVE_AUTH_TIMEOUT_MS = 2_000;
 /** The only message a window sends is the key, so 1 KB is plenty. */
 const LIVE_MAX_MESSAGE_BYTES = 1024;
+
+/**
+ * How long a window gets to answer the office's goodbye when the office stops. The WebSocket library waits up to
+ * 30 s by default, so one busy browser tab could hold up a restart or an update; after this the line is cut.
+ */
+export const GOODBYE_WAIT_MS = 1_000;
+/** The WebSocket close code for "going away": the page shows it is offline and reconnects. */
+const GOING_AWAY = 1001;
+
+/**
+ * Lets the office stop quickly. Every connection is tracked from the moment it opens (live windows included, even
+ * one still being set up), each open window gets a goodbye, and a second later whatever is still open is cut.
+ */
+export function quickStop(
+  app: FastifyInstance,
+  windows: () => Iterable<Pick<LiveSocket, "close">>,
+  waitMs = GOODBYE_WAIT_MS,
+): void {
+  const connections = new Set<Socket>();
+  app.server.on("connection", (socket: Socket) => {
+    connections.add(socket);
+    socket.once("close", () => connections.delete(socket));
+  });
+  app.addHook("preClose", (done) => {
+    for (const window of windows()) window.close(GOING_AWAY, "office stopping");
+    // Do not hold the stop: Node waits for these connections anyway, and the timer cuts them.
+    setTimeout(() => {
+      for (const socket of connections) socket.destroy();
+    }, waitMs).unref();
+    done();
+  });
+}
 
 export type OfficeApp = FastifyInstance;
 
@@ -158,9 +200,44 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
     });
   }
 
-  void app.register(websocket, { options: { maxPayload: LIVE_MAX_MESSAGE_BYTES } });
+  const modelRules = deps.modelRules;
+  if (modelRules !== undefined) {
+    // The hook that asks before a bigger model checks here first. It only says yes or no; nothing is changed.
+    app.get<{ Querystring: { agent?: string; model?: string } }>(
+      "/model-approvals",
+      withKey,
+      async (request, reply) => {
+        const { agent, model } = request.query;
+        if (
+          typeof agent !== "string" ||
+          !AGENT_ID.test(agent) ||
+          typeof model !== "string" ||
+          !MODEL_NAME.test(model)
+        ) {
+          return reply.code(400).send({ error: "not a plain agent and model" });
+        }
+        return reply.code(200).send({ approved: modelRules.isApproved(agent, model) });
+      },
+    );
+  }
+
+  void app.register(websocket, {
+    options: { maxPayload: LIVE_MAX_MESSAGE_BYTES },
+    // quickStop says goodbye instead, and does not wait for answers.
+    preClose: (done) => {
+      done();
+    },
+  });
+  // The live windows that reached the office, for their goodbye.
+  const windows = new Set<LiveSocket>();
+  quickStop(app, () => windows);
   void app.register((instance, _options, done) => {
     instance.get("/live", { websocket: true }, (socket) => {
+      const live = socket as LiveSocket;
+      windows.add(live);
+      live.on("close", () => {
+        windows.delete(live);
+      });
       handleLiveWindow(socket as LiveSocket, {
         token: deps.token,
         projection: deps.projection,
@@ -173,6 +250,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         ...(deps.cloudCrew !== undefined ? { cloudCrew: deps.cloudCrew } : {}),
         ...(deps.relayRefused !== undefined ? { relayRefused: deps.relayRefused } : {}),
         ...(deps.life !== undefined ? { life: deps.life } : {}),
+        ...(modelRules !== undefined ? { modelRules } : {}),
         ...(questions !== undefined
           ? {
               questions,
