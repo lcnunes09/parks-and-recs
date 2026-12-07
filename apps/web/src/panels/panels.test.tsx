@@ -204,6 +204,16 @@ describe("NeedsYouTray", () => {
     expect(onShow).toHaveBeenCalledWith("reviewer");
   });
 
+  it("says N jumps to the next one while the key is on (spec: needs-you-alert)", () => {
+    const rows = [row("reviewer", "Reviewer", { state: "blocked" })];
+    const { rerender } = render(<NeedsYouTray rows={rows} now={NOW} onShow={() => undefined} jumpKey />);
+    const tray = screen.getByRole("complementary", { name: "Needs you" });
+    expect(tray.textContent).toContain("Press N to jump to the next one.");
+
+    rerender(<NeedsYouTray rows={rows} now={NOW} onShow={() => undefined} jumpKey={false} />);
+    expect(tray.textContent).not.toContain("Press N");
+  });
+
   it("shows how many wait in a badge, and folds the list away when its header is clicked", () => {
     render(
       <NeedsYouTray

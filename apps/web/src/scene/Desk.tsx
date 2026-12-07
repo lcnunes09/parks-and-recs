@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import type { Light } from "../office-model/index.ts";
+import { Lantern } from "./Lantern.tsx";
 import { Ball, Box, Cone, Cylinder } from "./parts.tsx";
 
 const TOP = 0.86;
@@ -154,12 +155,17 @@ export interface DeskProps {
   readonly light?: Light;
   /** True while the agent waits at a gate: a padlock sits on the screen. */
   readonly locked?: boolean;
+  /** The lantern over the desk while its agent waits for you (needs-you-alert). */
+  readonly lantern?: boolean;
+  /** Reduced motion: the lantern shines steadily. */
+  readonly reducedMotion?: boolean;
 }
 
 /** One desk with a screen, keyboard, chair and the agent's own items. Drawn in the desk's own frame. */
-export function Desk({ items, light, locked = false }: DeskProps) {
+export function Desk({ items, light, locked = false, lantern = false, reducedMotion = false }: DeskProps) {
   return (
     <group>
+      {lantern && <Lantern reducedMotion={reducedMotion} />}
       {light !== undefined && <TrafficLight light={light} />}
       {locked && <Padlock />}
       <Box size={[1.5, 0.08, 0.85]} at={[0, 0.78, -0.75]} color="#efe4d0" />

@@ -209,6 +209,14 @@ describe("your walks", () => {
     ]);
   });
 
+  it("Turn each part off: sends your four alert switches to the office, only while live", () => {
+    const h = liveHarness();
+    const switches = { lantern: false, pixel: true, jumpKey: true, tabCount: true };
+
+    expect(h.connection.setAlerts(switches)).toBe(true);
+    expect(h.last().sent.at(-1)).toBe(JSON.stringify({ type: "alerts", alerts: switches }));
+  });
+
   it("Not live: sends nothing, so you stay where the office last showed you", () => {
     const h = harness();
     h.connection.start();
@@ -395,6 +403,19 @@ describe("parseMessage", () => {
     expect(
       parseMessage(JSON.stringify({ type: "say", from: "builder", text: "A good day.", kind: "growth" })),
     ).toBeUndefined();
+  });
+
+  it("keeps the alert switches from the picture and each change, and drops a broken set", () => {
+    const on = { lantern: true, pixel: true, jumpKey: true, tabCount: true };
+    const snapshot = parseMessage(JSON.stringify({ type: "snapshot", agents: [], team: [], alerts: on }));
+    expect(snapshot).toMatchObject({ type: "snapshot", alerts: on });
+    expect(parseMessage(JSON.stringify({ type: "alerts", alerts: { ...on, pixel: false } }))).toEqual({
+      type: "alerts",
+      alerts: { ...on, pixel: false },
+    });
+    expect(parseMessage(JSON.stringify({ type: "alerts", alerts: { pixel: false } }))).toBeUndefined();
+    const broken = parseMessage(JSON.stringify({ type: "snapshot", agents: [], team: [], alerts: "off" }));
+    expect(broken).not.toHaveProperty("alerts");
   });
 
   it("ignores unknown types, non-objects and broken changes", () => {

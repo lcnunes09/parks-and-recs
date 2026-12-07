@@ -7,4 +7,5 @@ export * from "./models/index.ts";
 export * from "./life/index.ts";
 export * from "./chat/index.ts";
 export * from "./view/index.ts";
+export * from "./alerts/alerts.ts";
 export * from "./tokens/index.ts";

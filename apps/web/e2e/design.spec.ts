@@ -104,6 +104,59 @@ test.describe("desktop", () => {
 });
 
 /**
+ * The louder "needs you" alert (needs-you-alert): the Reviewer has waited since the start, so her desk has the
+ * lantern and Pixel sits beside it. The tab counts what waits and its icon has a badge; N opens her card; your card has the
+ * four switches, and turning "Count in the tab" off reaches the office and back.
+ */
+test.describe("needs you alert", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("lantern, Pixel, tab count, N key and switches", async ({ page }) => {
+    await open(page);
+    // The count is whatever Needs you shows (earlier tests in this file add a gate).
+    const counted = /^\(\d+\) Parks & Recs office$/;
+    await expect(page).toHaveTitle(counted);
+    // Turn the room so the Reviewer's desk (behind the side panel at the start) faces you, then come closer.
+    const camera = page.getByRole("group", { name: "Camera" });
+    await camera.getByRole("button", { name: "Turn left" }).click();
+    await camera.getByRole("button", { name: "Zoom in" }).click();
+    await camera.getByRole("button", { name: "Zoom in" }).click();
+    await page.waitForTimeout(1_500);
+    await page.screenshot({ path: `${SHOTS}/desktop-needs-you-alert.png` });
+
+    // The tab: the page's own (badged) icon and title, drawn into a mock tab bar as for the office icon.
+    const icon = await page.locator('link[rel="icon"][type="image/svg+xml"]').getAttribute("href");
+    const title = await page.title();
+    expect(decodeURIComponent(icon ?? "")).toContain(`>${title.slice(1, title.indexOf(")"))}</text>`);
+    const shot = await page.context().newPage();
+    await shot.setViewportSize({ width: 520, height: 120 });
+    const tab = (bar: string, active: string, ink: string): string =>
+      `<div style="background:${bar};padding:8px 8px 0;display:flex;gap:2px;font:12px system-ui">
+         <div style="background:${active};color:${ink};border-radius:8px 8px 0 0;padding:8px 12px;display:flex;gap:8px;align-items:center;width:220px">
+           <img src="${icon ?? ""}" width="16" height="16" alt=""> ${title.replace("&", "&amp;")}</div>
+         <div style="color:${ink};opacity:.6;padding:8px 12px">Other tab</div></div>`;
+    await shot.setContent(
+      `<body style="margin:0">${tab("#202124", "#35363a", "#e8eaed")}${tab("#dee1e6", "#ffffff", "#1f1f1f")}</body>`,
+    );
+    await shot.screenshot({ path: `${SHOTS}/needs-you-tab.png` });
+    await shot.close();
+
+    await page.keyboard.press("n");
+    await expect(page.getByRole("dialog", { name: "Priya" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /You/ }).click();
+    const switches = page.getByRole("group", { name: "Needs you alerts" });
+    await expect(switches.getByRole("switch")).toHaveCount(4);
+    await page.screenshot({ path: `${SHOTS}/desktop-alert-switches.png` });
+    await switches.getByLabel("Count in the tab").click();
+    await expect(page).toHaveTitle("Parks & Recs office");
+    await switches.getByLabel("Count in the tab").click();
+    await expect(page).toHaveTitle(counted);
+  });
+});
+
+/**
  * The office's icon (add-office-icon), drawn into two mock browser tabs, dark and light, at the size a tab uses,
  * plus the bookmark and home-screen sizes. A test browser has no tab bar of its own to photograph.
  */

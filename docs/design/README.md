@@ -56,6 +56,27 @@ apart. The design check photographs it in a mock tab bar (`icon-tab.png`).
 
 ![The icon in a dark and a light tab, and at bookmark and home-screen sizes](icon/icon-tab.png)
 
+## The louder "needs you" alert
+
+When an agent waits for your OK (needs-you-alert, 2026-12-07), four calm cues join the Needs you tray, each with
+its own switch under **Needs you alerts** on your card (kept by the office, so every screen follows it):
+
+- **Lantern over the desk:** a warm lantern with a soft beam onto the desk and a raised-hand sign (✋ on a cream
+  disc), glowing slowly; steady with reduced motion.
+- **Pixel comes to tell you:** Pixel the dog sits beside the desk that has waited longest (asleep there with
+  reduced motion). Mochi the cat carries on.
+- **N jumps to the next:** opens the next waiting agent's card; Needs you says "Press N to jump to the next one."
+- **Count in the tab:** "(2) Parks & Recs office" and an amber badge with a dark ring and the number on the icon
+  ("9+" above nine). Numbers only, never names.
+
+These are additions to prototype v6, built as designed in the change; the design check photographs them:
+
+| View                                | File                                                                         |
+| ----------------------------------- | ---------------------------------------------------------------------------- |
+| Lantern and Pixel at a waiting desk | [`desktop-needs-you-alert.png`](needs-you-alert/desktop-needs-you-alert.png) |
+| The tab with its count              | [`needs-you-tab.png`](needs-you-alert/needs-you-tab.png)                     |
+| The switches on your card           | [`desktop-alert-switches.png`](needs-you-alert/desktop-alert-switches.png)   |
+
 ## How a screen change is checked (the design check)
 
 1. Every pull request runs the browser tests, which also take the same five screenshots of a real

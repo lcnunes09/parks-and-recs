@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { placeForSeat } from "../view/places.ts";
 import { seededRandom } from "../view/random.ts";
 import { DOOR, type Point } from "./paths.ts";
-import { PET_SPOTS, startPets, stepPets, type PetLife } from "./pets.ts";
+import { PET_SPOTS, startPets, stepPets, tellSpot, type PetLife } from "./pets.ts";
 
 const away = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 const DESKS = Array.from({ length: 12 }, (_, seat) => placeForSeat(seat));
@@ -115,5 +115,66 @@ describe("personal space for pets", () => {
 
     expect(closest).toBeGreaterThanOrEqual(0.3);
     expect(pets[0]?.at).toEqual(to);
+  });
+});
+
+describe("Pixel comes to tell you (spec: needs-you-alert)", () => {
+  const reviewerDesk = tellSpot(placeForSeat(6));
+  const builderDesk = tellSpot(placeForSeat(4));
+  const live = (pets: readonly PetLife[], seconds: number, waiting: readonly Point[], you = STILL) => {
+    const random = seededRandom(7);
+    let now = pets;
+    for (let i = 0; i < seconds; i += 1) now = stepPets(now, you, 1, random, 0, false, [], waiting);
+    return now;
+  };
+  const pixel = (pets: readonly PetLife[]) => pets.find((pet) => pet.id === "pixel");
+  const mochi = (pets: readonly PetLife[]) => pets.find((pet) => pet.id === "mochi");
+
+  it("Pixel runs over: sits beside the waiting desk, and Mochi keeps doing what she was doing", () => {
+    const pets = live(startPets(), 60, [reviewerDesk]);
+    expect(pixel(pets)?.at).toEqual(reviewerDesk);
+    expect(pixel(pets)?.plan.kind).toBe("tell");
+    expect(mochi(pets)?.plan.kind).not.toBe("tell");
+    expect(mochi(pets)).toEqual(live(startPets(), 60, [])[1]);
+  });
+
+  it("trots there instead of jumping", () => {
+    const start = pixel(startPets())?.at ?? DOOR;
+    const after = pixel(live(startPets(), 1, [reviewerDesk]))?.at ?? DOOR;
+    expect(away(start, after)).toBeGreaterThan(0);
+    expect(away(start, after)).toBeLessThanOrEqual(2.3);
+  });
+
+  it("The longest wait first: goes to the first desk in the list", () => {
+    expect(pixel(live(startPets(), 60, [builderDesk, reviewerDesk]))?.at).toEqual(builderDesk);
+  });
+
+  it("moves on to the next waiting desk when the first is answered", () => {
+    const atBuilder = live(startPets(), 60, [builderDesk, reviewerDesk]);
+    expect(pixel(live(atBuilder, 60, [reviewerDesk]))?.at).toEqual(reviewerDesk);
+  });
+
+  it("Back to his naps when nobody waits", () => {
+    const atDesk = live(startPets(), 60, [reviewerDesk]);
+    const later = live(atDesk, 60, []);
+    expect(pixel(later)?.plan.kind).toBe("nap");
+    expect(PET_SPOTS).toContainEqual(pixel(later)?.at);
+  });
+
+  it("Waiting beats following: Pixel leaves you for the waiting desk", () => {
+    const walking = { at: { x: -6, z: 9 }, startedWalk: true };
+    const always = () => 0;
+    let pets = startPets();
+    for (let i = 0; i < 60; i += 1) pets = stepPets(pets, walking, 1, always, 0, false, [], [reviewerDesk]);
+    expect(pixel(pets)?.at).toEqual(reviewerDesk);
+  });
+
+  it("sits clear of every chair, every desk and the front door, whichever desk waits", () => {
+    const seats = Array.from({ length: 12 + 16 }, (_, seat) => placeForSeat(seat));
+    for (const seat of seats) {
+      const spot = tellSpot(seat);
+      expect(away(spot, DOOR)).toBeGreaterThan(1);
+      for (const other of seats) expect(away(spot, other)).toBeGreaterThanOrEqual(1);
+    }
   });
 });

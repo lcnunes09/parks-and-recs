@@ -29,6 +29,9 @@ async function openOffice(page: Page) {
 
 /** Where a teammate's card says they are, such as "At the café". */
 async function placeOf(page: Page, name: string) {
+  // Only the tab in front gets animation frames; a tab behind it shows where people were when it lost the front,
+  // so two windows read from behind can disagree for as long as you look.
+  await page.bringToFront();
   await page.getByRole("navigation", { name: "Team" }).getByRole("button", { name }).click();
   const card = page.getByRole("dialog", { name });
   // The card's "Where" line.
@@ -42,7 +45,8 @@ async function placeOf(page: Page, name: string) {
 /**
  * Where a teammate is, once two windows agree. Each window's card is read in turn, a few seconds apart on a busy
  * test machine, and the teammate may move on in between, so the look is repeated until both say the same; two
- * windows of different offices would keep disagreeing. Each look opens two cards, so it gets room for a few.
+ * windows of different offices would keep disagreeing. Each look opens two cards, and right after a reload one
+ * look can take over 10 s with software graphics (CI), so it gets room for a few looks.
  */
 async function agreedPlace(one: Page, other: Page, name: string) {
   let agreed = "";
@@ -53,7 +57,7 @@ async function agreedPlace(one: Page, other: Page, name: string) {
         agreed = here === (await placeOf(other, name)) ? here : "";
         return agreed;
       },
-      { timeout: 20_000 },
+      { timeout: 45_000 },
     )
     .not.toBe("");
   return agreed;

@@ -29,7 +29,7 @@ export { chooseSpot } from "./choose.ts";
 export { lunchRush, minuteOfDay } from "./day.ts";
 export { FULL, level, NEED_IDS, needWord, type NeedId, type Needs } from "./needs.ts";
 export { DOOR, pathBetween, pointAlong, WALK_SPEED, type Point } from "./paths.ts";
-export { PET_SPOTS, startPets, stepPets, type PetLife } from "./pets.ts";
+export { PET_SPOTS, startPets, stepPets, tellSpot, type PetLife } from "./pets.ts";
 export { LUNCH_TABLE, placeWords, SPOTS, spotById, type PlaceId, type SpotId } from "./spots.ts";
 export {
   arriveNow,
