@@ -6,15 +6,15 @@ you did not approve.
 
 ## ADDED Requirements
 
-### Requirement: The house rule is written in the office
-The Control tower SHALL open with the rule in words: "House rule: everyone works on
-Sonnet 5.5. Opus or Fable needs your OK." Models are grouped as allowed (Sonnet 5.5 and the smaller Haiku) and
-needing your OK (Opus and Fable, any version). A model the office does not recognise SHALL count as needing your
-OK.
+### Requirement: The house rule groups the models
+The house rule is that everyone works on Sonnet 5.5 and Opus or Fable needs your OK. Models are grouped as allowed
+(Sonnet 5.5 and the smaller Haiku) and needing your OK (Opus and Fable, any version). A model the office does not
+recognise SHALL count as needing your OK. The office SHALL show the rule through each agent's model chip, alerts
+and questions, not as a line of its own: neither Team nor the Control tower opens with a "House rule" banner.
 
-#### Scenario: Reading the rule
-- **WHEN** you open the Control tower
-- **THEN** the first line says "House rule: everyone works on Sonnet 5.5. Opus or Fable needs your OK."
+#### Scenario: No rule banner
+- **WHEN** you open Team or the Control tower
+- **THEN** no line spells out the house rule, and each agent's model chip says whether it follows it
 
 #### Scenario: Unknown model name
 - **WHEN** a session reports a model the office has never heard of

@@ -146,7 +146,6 @@ export {
   modelChip,
   modelLine,
   NO_MODEL_RULES,
-  RULE_WORDS,
   shiftLines,
   whereToChange,
   type ChipState,

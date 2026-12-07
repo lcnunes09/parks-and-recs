@@ -12,7 +12,7 @@ import { JobTag } from "./JobTag.tsx";
 import { Avatar } from "./Avatar.tsx";
 import { BadgeIcon, OutsideToolChip } from "./HarnessIcons.tsx";
 import { runBadge } from "../office-model/index.ts";
-import { ModelChip, ModelRulesPanel, RuleLine, type ModelAction } from "./ModelRule.tsx";
+import { ModelChip, ModelRulesPanel, type ModelAction } from "./ModelRule.tsx";
 
 export interface ControlTowerTabProps {
   readonly rows: readonly AgentRow[];
@@ -42,7 +42,6 @@ export function ControlTowerTab({
   return (
     <section className="page">
       <h2>Control tower</h2>
-      <RuleLine />
       <p className="rule plan-line">{planLineWords(plan)}</p>
       <ModelRulesPanel rows={rows} rules={modelRules} onModelAction={onModelAction} />
       <p className="lede">
