@@ -22,7 +22,7 @@ import { OfficeProjection } from "./projection/office-projection.ts";
 import { QuestionDesk } from "./questions/question-desk.ts";
 import { recordActivity } from "./record-activity.ts";
 import { connectRelay, type ConnectRelayDeps } from "./relay/connect-relay.ts";
-import { fetchFromRelay, relaySettings, settingOf } from "./relay/relay-collector.ts";
+import { fetchFromRelay, relaySettings, repeatedSettings, settingOf } from "./relay/relay-collector.ts";
 import { postToRelay } from "./relay/relay-forwarder.ts";
 import { sharingSettings } from "./relay/sharing.ts";
 import { SqliteSeatBook } from "./seats/sqlite-seat-book.ts";
@@ -97,6 +97,11 @@ export async function startOffice({
   modelRules.start();
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
   const officeEnv = readFileSync(config.tokenPath, "utf8");
+  // A setting on two lines is how a replaced key can linger. Say so (names only), so it is easy to tidy up.
+  for (const name of repeatedSettings(officeEnv))
+    say(
+      `office.env sets ${name} on more than one line. The office uses the last one, as your shell does; delete the others so there is only one.`,
+    );
 
   // The fun budget: only with a fun key in office.env. Without it the office never calls a model.
   const funKey = funKeyFrom(officeEnv);

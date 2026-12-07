@@ -190,6 +190,15 @@ set up · see docs/cloud-crew.md**. If Sam doesn't go to work:
   The office's log says so once too. This computer's read key must be the same value as the relay's
   `READ_KEY`. Copy it from your password manager (or rotate it), then replace it on this computer with the
   block in [Change the keys](#change-the-keys-rotate). The message goes away at the next good read.
+  If a check by hand works but the office still says "refused", look for the key on more than one line (this
+  prints only line numbers, never the key):
+
+  ```bash
+  grep -n 'OFFICE_RELAY_READ_KEY' ~/.parks-and-recs/office.env | cut -d= -f1
+  ```
+
+  More than one line? Run the [read key block](#change-the-keys-rotate) again: it keeps exactly one. The office
+  uses the last line, the same as your shell, and its log names any setting written twice.
 
 - `curl <relay>/health` should answer `{"status":"ok"}`.
 - The office keeps working whether or not the relay answers, so cloud work that never shows is always a setup step.
@@ -296,13 +305,13 @@ changes nothing.
 **New read key:**
 
 ```bash
-F=~/.parks-and-recs/office.env; printf 'New read key: '; read -rs KEY; echo; [ -n "$KEY" ] && ( umask 077; grep -v '^OFFICE_RELAY_READ_KEY=' "$F" > "$F.new"; printf 'OFFICE_RELAY_READ_KEY=%s\n' "$KEY" >> "$F.new" ) && mv "$F.new" "$F" && echo Saved.; unset KEY
+F=~/.parks-and-recs/office.env; printf 'New read key: '; read -rs KEY; echo; [ -n "$KEY" ] && ( umask 077; grep -vE '^[[:space:]]*(export[[:space:]]+)?OFFICE_RELAY_READ_KEY=' "$F" > "$F.new"; printf 'OFFICE_RELAY_READ_KEY=%s\n' "$KEY" >> "$F.new" ) && mv "$F.new" "$F" && echo Saved.; unset KEY
 ```
 
 **New computer key:**
 
 ```bash
-F=~/.parks-and-recs/office.env; printf 'New computer key: '; read -rs KEY; echo; [ -n "$KEY" ] && ( umask 077; grep -v '^OFFICE_RELAY_COMPUTER_KEY=' "$F" > "$F.new"; printf 'OFFICE_RELAY_COMPUTER_KEY=%s\n' "$KEY" >> "$F.new" ) && mv "$F.new" "$F" && echo Saved.; unset KEY
+F=~/.parks-and-recs/office.env; printf 'New computer key: '; read -rs KEY; echo; [ -n "$KEY" ] && ( umask 077; grep -vE '^[[:space:]]*(export[[:space:]]+)?OFFICE_RELAY_COMPUTER_KEY=' "$F" > "$F.new"; printf 'OFFICE_RELAY_COMPUTER_KEY=%s\n' "$KEY" >> "$F.new" ) && mv "$F.new" "$F" && echo Saved.; unset KEY
 ```
 
 **Then restart the office** so it reads the new key:
@@ -318,7 +327,7 @@ cd ~/dev/parks-and-recs && npm run office:restart
 
   ```bash
   F=~/.parks-and-recs/office.env
-  ( umask 077; grep -v '^OFFICE_RELAY_COMPUTER_KEY=' "$F" > "$F.new" ) && mv "$F.new" "$F"
+  ( umask 077; grep -vE '^[[:space:]]*(export[[:space:]]+)?OFFICE_RELAY_COMPUTER_KEY=' "$F" > "$F.new" ) && mv "$F.new" "$F"
   cd ~/dev/parks-and-recs && npm run office:restart
   ```
 
