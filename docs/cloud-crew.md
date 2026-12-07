@@ -192,6 +192,14 @@ normal.
 1. On your computer, in the office folder: `npm run office:publish-reporter`. It builds the file, puts it on your
    relay (with the computer key already in `office.env`; the key is never printed) and prints the setup line.
 2. Paste that line into the environment's **Setup script**, in place of the `cloud-hooks.ts` line.
+
+   **The line must contain your relay's address itself** (`https://parks-and-recs-relay.<your-name>.workers.dev`),
+   never `$OFFICE_RELAY_URL`. The environment variables from step 4 exist only inside sessions, not while the
+   setup script runs, so a line that uses the variable sees an empty address. The download then fails quietly
+   (the log says `No host part in the URL`), the reporter is never installed, and cloud threads never show.
+   The address is not a secret, so it is fine in the line; the keys stay out of it. Paste the line exactly as
+   `npm run office:publish-reporter` prints it, and if you wrote the line by hand, replace the variable with the address.
+
 3. When you update the office, run step 1 again and paste the new line. The checksum changes with the file, so
    an old line keeps using the file it was checked against, and a file that was changed on the way is refused.
 
@@ -249,6 +257,9 @@ set up · see docs/cloud-crew.md**. If Sam doesn't go to work:
 - Check that the relay host is in **Allowed domains** and that the Network secret is on the same host.
 - Check that the environment has both `OFFICE_RELAY_URL` and `NODE_USE_ENV_PROXY=1`, and a setup script.
 - Only threads from a Claude project are missing? Check the setup script has the `cloud-hooks.ts` line.
+- Cloud threads never show, even with the one-line setup? In a cloud thread, run
+  `grep curl ~/.claude/environment-manager/setup-script-output`. If it mentions `No host part in the URL`, the
+  setup line uses `$OFFICE_RELAY_URL` instead of the real address; replace it (see step 2 of "one line for all of them"), then start a new thread.
 
 ## Add another computer
 
