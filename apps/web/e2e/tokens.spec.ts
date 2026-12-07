@@ -55,6 +55,15 @@ const budget = {
   })),
   agents: [{ agentId: "builder", fun: 7_400, bonus: 800 }],
   star: "builder",
+  contest: {
+    winner: "builder",
+    tokensKnown: true,
+    rows: [
+      { agentId: "builder", minutes: 660, workingTurns: 63, days: 4, tokens: 4_800_000, percent: 56 },
+      { agentId: "generalist", minutes: 420, workingTurns: 41, days: 5, tokens: 3_100_000, percent: 36 },
+      { agentId: "reviewer", minutes: 95, workingTurns: 9, days: 2, tokens: 400_000, percent: 8 },
+    ],
+  },
   thoughts: [{ agentId: "builder", text: "Two projects and a green test run. Good day." }],
 };
 
@@ -131,6 +140,12 @@ test("Reading today: the Tokens tab shows the day's budgets, and the star's card
   const workTable = page.getByRole("region", { name: "Work tokens" });
   await expect(workTable.getByRole("row", { name: /Leo/ })).toContainText("1.2M");
   await expect(workTable.getByRole("row", { name: /Whole team/ })).toContainText("3.5M");
+  const contest = page.getByRole("table", { name: "Last week's contest" });
+  await expect(page.getByText("Leo got the ★ for last week.")).toBeVisible();
+  await expect(contest.getByRole("row", { name: /Leo ★/ })).toContainText("11 h");
+  await expect(contest.getByRole("row", { name: /Sam/ })).toContainText("36%");
+  await contest.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}/desktop-tokens-contest.png` });
   await expect(page.getByRole("meter", { name: "Plan: 5-hour limit" })).toBeVisible();
   await expect(page.getByText("Plan: weekly limit").locator("..")).toContainText("unknown");
   await expect(page.getByText("Plan: Weekly · Fable").locator("..")).toContainText(
