@@ -255,8 +255,27 @@ describe("teamFrom", () => {
         title: "QA tester",
         kind: "claude-code-subagent",
         desk: ["cactus"],
+        model: { id: "claude-sonnet-5-5", source: "team-default" },
       },
-      { agentId: "builder", title: "Builder", kind: "claude-code-subagent", desk: [] },
+      {
+        agentId: "builder",
+        title: "Builder",
+        kind: "claude-code-subagent",
+        desk: [],
+        model: { id: "claude-sonnet-5-5", source: "team-default" },
+      },
+    ]);
+  });
+
+  it("passes each agent's model and shifts through, for the model rule", () => {
+    const [otto] = teamFrom(
+      parseRoster(
+        "agents:\n  - id: inbox-manager\n    shifts:\n      - { name: A, task: B, model: claude-haiku-5-5 }\n",
+      ),
+    );
+    expect(otto?.model).toEqual({ id: "claude-sonnet-5-5", source: "team-default" });
+    expect(otto?.shifts).toEqual([
+      { name: "A", task: "B", model: { id: "claude-haiku-5-5", source: "agent" } },
     ]);
   });
 

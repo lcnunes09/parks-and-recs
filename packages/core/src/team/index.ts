@@ -9,4 +9,11 @@ export {
 } from "./roster.ts";
 export { assignSeats, FIRST_HIRE_SEAT, seatTeam, type SeatedMember } from "./seats.ts";
 export { formatOfficeEnv, parseOfficeToken } from "./office-env.ts";
-export { definitionFile, frontMatter, harnessFor, type Harness, type HarnessEntry } from "./harness.ts";
+export {
+  definitionFile,
+  frontMatter,
+  harnessFor,
+  MODEL_NAME,
+  type Harness,
+  type HarnessEntry,
+} from "./harness.ts";

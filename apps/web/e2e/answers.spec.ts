@@ -53,3 +53,42 @@ test("Deny a change: asks once more, then the hook gets your Deny", async ({ pag
   await tray.getByRole("button", { name: "Yes, deny" }).click();
   expect(await answer).toBe("deny");
 });
+
+test("Ask before a bigger model: Always for Iris keeps a standing approval you can remove", async ({
+  page,
+}) => {
+  await page.goto(`${office.address}#key=${office.key}`);
+  const id = await office.ask("spec-writer", "UseModel", "claude-fable-5-2");
+  const tray = page.getByRole("complementary", { name: "Needs you" });
+  await expect(tray).toContainText("Iris wants to use Fable 5.2 for a helper");
+  await page.screenshot({ path: `${SHOTS}/desktop-model-question.png` });
+
+  const answer = office.answerOf(id);
+  await tray.getByRole("button", { name: "Always for Iris" }).click();
+  expect(await answer).toBe("allow");
+
+  await page.getByRole("tab", { name: "Control tower" }).click();
+  const approvals = page.getByRole("region", { name: "Your model approvals" });
+  await expect(approvals).toContainText("Iris may use Fable 5.2, approved");
+  await approvals.getByRole("button", { name: "Remove" }).click();
+  await expect(approvals).toContainText("None. Everyone follows the house rule.");
+});
+
+test("A session on a model you did not approve: red chip, banner and alert, until you approve it", async ({
+  page,
+}) => {
+  await page.goto(`${office.address}#key=${office.key}`);
+  await office.post("session_started", "builder", { model: "claude-opus-5-5" });
+  const tray = page.getByRole("complementary", { name: "Needs you" });
+  await expect(tray).toContainText("Leo is running on Opus 5.5, which you have not approved");
+  await expect(page.getByRole("navigation", { name: "Team" })).toContainText("Not approved: Opus 5.5");
+  await page.getByRole("tab", { name: "Control tower" }).click();
+  await expect(page.getByRole("alert")).toContainText("not approved");
+  await page.screenshot({ path: `${SHOTS}/desktop-model-alert.png` });
+
+  await tray.getByRole("button", { name: "Approve" }).click();
+  await expect(tray).not.toContainText("Leo is running on Opus 5.5");
+  await expect(page.getByRole("region", { name: "Your model approvals" })).toContainText(
+    "Leo may use Opus 5.5, approved",
+  );
+});
