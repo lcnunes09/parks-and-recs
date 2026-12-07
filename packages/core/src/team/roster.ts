@@ -157,6 +157,10 @@ export interface TeamMember {
   readonly desk: readonly string[];
   /** How the agent runs, as declared (harness in the office); only when the office could read definitions. */
   readonly harness?: Harness;
+  /** The model the roster sets for this agent (its own or the team default). */
+  readonly model?: ModelChoice;
+  /** A scheduled agent's shifts, each with its model. */
+  readonly shifts?: readonly Shift[];
 }
 
 /** "qa-tester" becomes "Qa tester": a readable name until the roster gives a real title. */
@@ -188,5 +192,7 @@ export function teamFrom(
     desk: agent.desk ?? [],
     ...(agent.role !== undefined ? { role: agent.role } : {}),
     ...(agent.look !== undefined ? { look: agent.look } : {}),
+    ...(agent.model !== undefined ? { model: agent.model } : {}),
+    ...(agent.shifts !== undefined ? { shifts: agent.shifts } : {}),
   }));
 }

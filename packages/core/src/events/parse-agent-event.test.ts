@@ -51,6 +51,15 @@ describe("parseAgentEvent: types and sources", () => {
     expect(rejectionReasons(validRawEvent({ source: "email_body" }))).toMatch(/^source:/);
   });
 
+  it("accepts a note from a Codex session on your computer (add-codex-agent)", () => {
+    const result = parseAgentEvent(validRawEvent({ source: "codex_hook" }));
+    expect(result).toEqual({ ok: true, event: validRawEvent({ source: "codex_hook" }) });
+  });
+
+  it("refuses Gemini CLI, which is not a sender yet, and names the source field", () => {
+    expect(rejectionReasons(validRawEvent({ source: "gemini_hook" }))).toMatch(/^source:/);
+  });
+
   it("rejects a missing required field", () => {
     const { agentId: _agentId, ...rest } = validRawEvent();
     expect(rejectionReasons(rest)).toMatch(/^agentId:/);

@@ -11,3 +11,4 @@ export {
   type ModelTier,
   type Verdict,
 } from "./model-policy.ts";
+export { modelAlerts, type AlertTeamMember, type ModelAlert, type ModelAlertInput } from "./model-alerts.ts";

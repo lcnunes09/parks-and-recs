@@ -35,6 +35,16 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/packages/hooks/src/model-gate-cli.ts\" PreToolUse parks-and-recs-cloud",
+            "timeout": 610
+          }
+        ]
       }
     ],
     "PostToolUse": [
