@@ -9,7 +9,6 @@
 - [ ] 2.3 Hooks: `CODEX_HOOK_TO_EVENT` table and fixtures from the documented payloads; prompt and tool input never sent, test first
 - [ ] 2.4 Hooks: make the connect plan tool-agnostic (refactor, existing tests stay green)
 - [ ] 2.5 Hooks: `office:connect-codex` / `office:disconnect-codex` with backup and exact restore, test first
-- [x] 2.6 Core: an outside tool's agent carries its tool in the harness, gets no roster model, and is never judged by the team model rule, test first
 
 ## 3. Show it
 
