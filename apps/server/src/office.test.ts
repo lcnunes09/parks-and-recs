@@ -93,6 +93,15 @@ describe("startOffice", () => {
     expect(readFileSync(config.tokenPath, "utf8")).not.toContain("OFFICE_INSTALL_ID");
   });
 
+  it("A setting written twice: says which one, once, uses the last line, and never shows a value", async () => {
+    const { said } = await start(`${TOKEN}${RELAY}OFFICE_RELAY_READ_KEY=${"n".repeat(43)}\n`);
+    expect(said).toEqual([
+      "office.env sets OFFICE_RELAY_READ_KEY on more than one line. The office uses the last one, as your shell does; delete the others so there is only one.",
+    ]);
+    expect(said.join("")).not.toContain("r".repeat(43));
+    expect(said.join("")).not.toContain("n".repeat(43));
+  });
+
   it("stops at once, even while a window is still in the middle of a request", async () => {
     const { office } = await start();
     // A window still loading the page when you stop the office: its request has started but not finished.
