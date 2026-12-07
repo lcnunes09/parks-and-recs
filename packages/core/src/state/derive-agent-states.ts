@@ -3,7 +3,13 @@ import { projectBase } from "./project-label.ts";
 import { CLOUD_QUIET_MS, isCloudCrew, mainAgentOf } from "./cloud-crew.ts";
 import { applyEvent, emptyEngineState, sessionKey, type EngineState, type SessionState } from "./engine.ts";
 import { outsideToolOf } from "../team/outside-tools.ts";
-import { seatThreads, type ExtraTeammate, type Seat, type SeatingInput } from "./thread-seating.ts";
+import {
+  seatThreads,
+  type ExtraTeammate,
+  type Seat,
+  type SeatingInput,
+  type SeatSegment,
+} from "./thread-seating.ts";
 import type { Clock, Roster, RosterAgent } from "./ports.ts";
 import {
   CLOUD_QUIET_PERIODS_MS,
@@ -32,6 +38,8 @@ export interface AgentDisplayState {
   readonly sessionName?: string;
   /** The feature (branch topic) the deciding session works on (work-pipeline). */
   readonly feature?: string;
+  /** The teammates who had the deciding thread before this one, in order (seat-threads-by-role). */
+  readonly earlierTeammates?: readonly string[];
   readonly topic?: string;
   /** The computer the deciding session runs on; absent for this computer and the cloud (one-office). */
   readonly device?: string;
@@ -172,6 +180,7 @@ function displayFor(
     ...(winner.runsIn !== undefined ? { runsIn: winner.runsIn } : {}),
     ...(winner.sessionName !== undefined ? { sessionName: winner.sessionName } : {}),
     ...(winner.feature !== undefined ? { feature: winner.feature } : {}),
+    ...(winner.earlierTeammates !== undefined ? { earlierTeammates: winner.earlierTeammates } : {}),
     ...(winner.topic !== undefined ? { topic: winner.topic } : {}),
     ...(winner.device !== undefined ? { device: winner.device } : {}),
     ...cloudFacts(winner),
@@ -261,6 +270,8 @@ export interface SeatedSession {
   readonly agentId: string;
   readonly session: { readonly state: SessionState; readonly endsAt: number };
   readonly extra?: ExtraTeammate;
+  /** Where each phase of the thread sat, oldest first (the feature board credits each stage to who held it). */
+  readonly segments?: readonly SeatSegment[];
 }
 
 /**
@@ -289,8 +300,15 @@ export function seatedSessionsFrom(
     if (agentId === undefined) continue;
     out.push({
       agentId,
-      session: { state: withQuietPeriod({ ...raw, agentId }, nowMs), endsAt: seatEnd(raw) },
+      session: {
+        state: {
+          ...withQuietPeriod({ ...raw, agentId }, nowMs),
+          ...(seat?.before !== undefined ? { earlierTeammates: seat.before } : {}),
+        },
+        endsAt: seatEnd(raw),
+      },
       ...(seat?.extra !== undefined ? { extra: seat.extra } : {}),
+      ...(seat?.segments !== undefined ? { segments: seat.segments } : {}),
     });
   }
   return out;
@@ -316,6 +334,21 @@ export function claudePool(agents: readonly RosterAgent[], order?: readonly stri
   return [...wanted, ...ids.filter((id) => !wanted.includes(id))];
 }
 
+/**
+ * Who takes work whose kind nobody can tell (seat-threads-by-role): the main session's teammate (Sam), plus
+ * whoever the owner lists in `thread_order`, in her order. Anyone else is never given work that does not fit.
+ */
+export function unknownWorkPool(
+  agents: readonly RosterAgent[],
+  order: readonly string[] | undefined,
+  main: string | undefined,
+): string[] {
+  const regular = new Set(claudePool(agents));
+  const named = (order ?? []).filter((id) => regular.has(id));
+  if (named.length > 0) return named;
+  return main !== undefined && regular.has(main) ? [main] : [];
+}
+
 /** Every main-session thread's teammate, worked out from all the sessions (see `seatThreads`). */
 function seatsOf(
   engine: EngineState,
@@ -326,6 +359,7 @@ function seatsOf(
   if (main === undefined && !agents.some((agent) => outsideToolOf(agent.kind) !== undefined))
     return new Map();
   const pool = claudePool(agents, order);
+  const unknown = unknownWorkPool(agents, order, main);
   // Each outside tool (Codex) seats its own sessions from its own regular teammate, by the same rule.
   const tools = new Map(
     agents
@@ -341,8 +375,10 @@ function seatsOf(
       sessionId: raw.sessionId,
       start: raw.sessionSince,
       end: seatEnd(raw),
-      kind: raw.kind,
+      kind: raw.phases?.[raw.phases.length - 1]?.kind,
+      ...(raw.phases !== undefined ? { phases: raw.phases } : {}),
       pool: toolKind === undefined ? pool : [raw.agentId],
+      unknown: toolKind === undefined ? unknown : [raw.agentId],
       ...(toolKind !== undefined ? { memberKind: toolKind } : {}),
     });
   }

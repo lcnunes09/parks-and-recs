@@ -30,13 +30,22 @@ function note(sessionId: string, type: EventType, at: number, extra: Partial<Age
     ...extra,
   };
 }
+/** Four threads that each fit a different teammate: Sam (unknown), the spec writer, the builder, the reviewer. */
+const FOUR: Partial<AgentEvent>[] = [
+  {},
+  { workKind: "docs" },
+  { workKind: "feat" },
+  { sessionName: "Review it" },
+];
+const fourThreads = () =>
+  ["a", "b", "c", "d"].map((id, i) => note(id, "prompt_received", T0 + i * 1_000, FOUR.at(i) ?? {}));
 const shown = (events: AgentEvent[], now: number) => deriveAgentStates(events, clock(now), roster);
 const working = (events: AgentEvent[], now: number) =>
   shown(events, now).filter((a) => a.state === "thinking" || a.state === "calling_tool");
 
 describe("one teammate per thread", () => {
   it("shows four threads on four different teammates, one thread each", () => {
-    const events = ["a", "b", "c", "d"].map((id, i) => note(id, "prompt_received", T0 + i * 1_000));
+    const events = fourThreads();
     const people = working(events, T0 + 10_000);
     expect(people.map((p) => p.agentId)).toEqual(["generalist", "spec-writer", "builder", "reviewer"]);
   });
@@ -44,7 +53,7 @@ describe("one teammate per thread", () => {
   it("keeps a thread on its teammate across turns", () => {
     const events = [
       note("a", "prompt_received", T0),
-      note("b", "prompt_received", T0 + 1_000),
+      note("b", "prompt_received", T0 + 1_000, { workKind: "docs" }),
       note("b", "reply_ready", T0 + 2_000),
       note("b", "prompt_received", T0 + 5 * MINUTE),
     ];
@@ -79,7 +88,7 @@ describe("one teammate per thread", () => {
     ];
     const everyone = shown(events, T0 + 601 * MINUTE);
     expect(everyone.find((a) => a.agentId === "generalist")?.state).toBe("blocked");
-    expect(everyone.find((a) => a.agentId === "spec-writer")?.state).toBe("thinking");
+    expect(everyone.find((a) => a.agentId === "extra:nova")?.state).toBe("thinking");
   });
 
   it("puts a spec thread on the spec writer", () => {
@@ -97,10 +106,7 @@ describe("one teammate per thread", () => {
   });
 
   it("describes an extra teammate and drops them when their thread ends", () => {
-    const events = [
-      ...["a", "b", "c", "d"].map((id, i) => note(id, "prompt_received", T0 + i * 1_000)),
-      note("e", "prompt_received", T0 + 4_000),
-    ];
+    const events = [...fourThreads(), note("e", "prompt_received", T0 + 4_000)];
     const extra = shown(events, T0 + 5_000).find((a) => a.agentId === "extra:nova");
     expect(extra?.extra?.name).toBe("Nova");
     expect(extra?.state).toBe("thinking");
@@ -119,7 +125,7 @@ describe("one teammate per thread", () => {
   it("shows a hand-off on the seated teammate, and the helper working at their own desk", () => {
     const events = [
       note("a", "prompt_received", T0),
-      note("b", "prompt_received", T0 + 1_000),
+      note("b", "prompt_received", T0 + 1_000, { workKind: "docs" }),
       note("b", "subagent_started", T0 + 2_000, { helper: "reviewer" }),
       note("b", "tool_started", T0 + 3_000, { agentId: "reviewer", tool: "Read" }),
     ];
@@ -180,7 +186,7 @@ describe("one teammate per Codex session (connect-codex-windows-app)", () => {
 
   it("shares extra names across tools, so two extras never have the same name", () => {
     const events = [
-      ...["a", "b", "c", "d"].map((id, i) => note(id, "prompt_received", T0 + i * 1_000)),
+      ...fourThreads(),
       note("e", "prompt_received", T0 + 4_000),
       codex("c1", "prompt_received", T0 + 5_000),
       codex("c2", "prompt_received", T0 + 6_000),

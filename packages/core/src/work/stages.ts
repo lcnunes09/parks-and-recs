@@ -1,4 +1,4 @@
-import type { WorkKind } from "../events/index.ts";
+import type { ThreadKind } from "./thread-kind.ts";
 
 /** The four stages of a feature, in order (work-pipeline). */
 export const STAGES = ["spec", "build", "review", "ship"] as const;
@@ -19,7 +19,7 @@ export const stageWord = (stage: Stage): string => STAGE_NAMES.get(stage) ?? sta
  * Which stage each kind of branch is. Data, not branches (Open/Closed): a new kind is one new row. Review is not
  * here: it is seen from the reviewer's own work, not from a branch.
  */
-export const KIND_TO_STAGE: ReadonlyMap<WorkKind, Stage> = new Map<WorkKind, Stage>([
+export const KIND_TO_STAGE: ReadonlyMap<ThreadKind, Stage> = new Map<ThreadKind, Stage>([
   ["spec", "spec"],
   ["docs", "spec"],
   ["feat", "build"],

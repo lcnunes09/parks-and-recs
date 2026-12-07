@@ -1,4 +1,4 @@
-import type { WorkKind } from "../events/index.ts";
+import type { ThreadKind } from "../work/thread-kind.ts";
 import type { AgentLook } from "./ports.ts";
 
 /**
@@ -8,7 +8,11 @@ import type { AgentLook } from "./ports.ts";
  */
 
 /** The teammate who fits each kind of work. Data, not branches (Open/Closed): a new kind is one new row. */
-export const KIND_TO_TEAMMATE: ReadonlyMap<WorkKind, string> = new Map<WorkKind, string>([
+export const KIND_TO_TEAMMATE: ReadonlyMap<ThreadKind, string> = new Map<ThreadKind, string>([
+  ["investigate", "builder"],
+  ["research", "generalist"],
+  ["review", "reviewer"],
+  ["design", "ux-designer"],
   ["spec", "spec-writer"],
   ["docs", "spec-writer"],
   ["feat", "builder"],
@@ -37,9 +41,16 @@ export interface SeatingInput {
   readonly start: number;
   /** When it stops holding a teammate; `Infinity` while it waits for the owner. */
   readonly end: number;
-  readonly kind?: WorkKind | undefined;
-  /** The regular team for this session's tool, in the order to try them (Claude: the build team; Codex: Codex). */
+  readonly kind?: ThreadKind | undefined;
+  /**
+   * The phases the thread has been through, when it has had more than one (seat-threads-by-role). Each phase holds
+   * a teammate from its `at` until the next phase starts. Absent or empty: one phase from the start, with `kind`.
+   */
+  readonly phases?: readonly { readonly at: number; readonly kind?: ThreadKind | undefined }[];
+  /** The regular team for this session's tool: who may take work that fits them (Claude: the build team; Codex: Codex). */
   readonly pool: readonly string[];
+  /** Who takes work whose kind is unknown, in the owner's order (Claude: Sam by default; Codex: Codex). */
+  readonly unknown: readonly string[];
   /** The roster kind an extra teammate for this session takes, such as "codex-session" (so it gets that tool's chip). */
   readonly memberKind?: string;
 }
@@ -53,9 +64,21 @@ export interface ExtraTeammate {
   readonly kind?: string;
 }
 
+/** Where one phase of a thread sat, from `from` until the next phase starts. */
+export interface SeatSegment {
+  readonly agentId: string;
+  readonly from: number;
+  readonly extra?: ExtraTeammate;
+}
+
 export interface Seat {
+  /** The teammate who has the thread now (its latest phase). */
   readonly agentId: string;
   readonly extra?: ExtraTeammate;
+  /** The teammates who had the thread before, in order, each once, never the current one. */
+  readonly before?: readonly string[];
+  /** Every phase's teammate, in order (the feature board attributes each stage's work to the one who held it). */
+  readonly segments: readonly SeatSegment[];
 }
 
 const SKINS = ["#f1c9a5", "#c68b5e", "#8d5a3b", "#e8b48a", "#a8714a", "#f6d2b5"];
@@ -116,47 +139,91 @@ const extraName = (index: number): string => {
 
 const extraId = (name: string): string => `${EXTRA_PREFIX}${name.toLowerCase().replaceAll(" ", "-")}`;
 
+/** One phase of one thread, to be seated. */
+interface Segment {
+  readonly input: SeatingInput;
+  readonly index: number;
+  readonly start: number;
+  /** When this phase lets go: the next phase's start, or the thread's end. */
+  readonly end: number;
+  readonly kind: ThreadKind | undefined;
+}
+
+/** A thread's phases as segments; a thread with no phase list is one phase from its start. */
+function segmentsOf(input: SeatingInput): Segment[] {
+  const phases = [...(input.phases ?? [])].sort((a, b) => a.at - b.at);
+  if (phases.length === 0) return [{ input, index: 0, start: input.start, end: input.end, kind: input.kind }];
+  return phases.map((phase, index) => ({
+    input,
+    index,
+    start: index === 0 ? input.start : phase.at,
+    end: phases[index + 1]?.at ?? input.end,
+    kind: phase.kind,
+  }));
+}
+
 /**
- * Seats every session. Sessions are taken in the order they started (ties by session id, then key); each one
- * takes, among the teammates not held by an earlier session that is still running when it starts:
- * 1. the teammate for its kind of work, 2. the first free teammate of its pool, 3. an extra teammate.
+ * Seats every thread, phase by phase. Phases are taken in the order they start (ties by session id, key, phase);
+ * each one takes, among the teammates not held by an earlier phase still running when it starts:
+ * 1. the teammate whose role fits its kind, if they are in this tool's team and free;
+ * 2. for a kind with no fitting teammate in the team, the first free one of the owner's unknown-work list;
+ * 3. otherwise an extra teammate. Never a teammate whose role does not fit just because they are free.
+ * A thread's earlier phase lets go the moment the next one starts, so a hand-over frees the earlier teammate.
  */
 export function seatThreads(inputs: readonly SeatingInput[]): Map<string, Seat> {
-  const ordered = [...inputs].sort(
-    (a, b) => a.start - b.start || a.sessionId.localeCompare(b.sessionId) || a.key.localeCompare(b.key),
-  );
-  const seats = new Map<string, Seat>();
+  const ordered = inputs
+    .flatMap(segmentsOf)
+    .sort(
+      (a, b) =>
+        a.start - b.start ||
+        a.input.sessionId.localeCompare(b.input.sessionId) ||
+        a.input.key.localeCompare(b.input.key) ||
+        a.index - b.index,
+    );
+  const placed = new Map<string, SeatSegment[]>();
   let holding: { readonly agentId: string; readonly end: number }[] = [];
 
-  for (const session of ordered) {
-    // An earlier session that has ended by now no longer holds anyone, now or for any later session.
-    holding = holding.filter((held) => held.end > session.start);
+  for (const segment of ordered) {
+    const { input } = segment;
+    // An earlier phase that has ended by now no longer holds anyone, now or for any later phase.
+    holding = holding.filter((held) => held.end > segment.start);
     const taken = new Set(holding.map((held) => held.agentId));
-    const fitting = session.kind === undefined ? undefined : KIND_TO_TEAMMATE.get(session.kind);
+    const fitting = segment.kind === undefined ? undefined : KIND_TO_TEAMMATE.get(segment.kind);
 
-    let seat: Seat;
-    if (fitting !== undefined && session.pool.includes(fitting) && !taken.has(fitting)) {
-      seat = { agentId: fitting };
+    let seat: SeatSegment;
+    const known = fitting !== undefined && input.pool.includes(fitting);
+    const candidates = known ? [fitting] : input.unknown;
+    const free = candidates.find((id) => !taken.has(id));
+    if (free !== undefined) {
+      seat = { agentId: free, from: segment.start };
     } else {
-      const free = session.pool.find((id) => !taken.has(id));
-      if (free !== undefined) {
-        seat = { agentId: free };
-      } else {
-        let index = 0;
-        while (taken.has(extraId(extraName(index)))) index += 1;
-        const name = extraName(index);
-        seat = {
-          agentId: extraId(name),
-          extra: {
-            name,
-            ...extraLook(session.sessionId),
-            ...(session.memberKind !== undefined ? { kind: session.memberKind } : {}),
-          },
-        };
-      }
+      let index = 0;
+      while (taken.has(extraId(extraName(index)))) index += 1;
+      const name = extraName(index);
+      seat = {
+        agentId: extraId(name),
+        from: segment.start,
+        extra: {
+          name,
+          ...extraLook(input.sessionId),
+          ...(input.memberKind !== undefined ? { kind: input.memberKind } : {}),
+        },
+      };
     }
-    seats.set(session.key, seat);
-    holding.push({ agentId: seat.agentId, end: session.end });
+    placed.set(input.key, [...(placed.get(input.key) ?? []), seat]);
+    holding.push({ agentId: seat.agentId, end: segment.end });
+  }
+
+  const seats = new Map<string, Seat>();
+  for (const [key, segments] of placed) {
+    const current = segments[segments.length - 1] as SeatSegment;
+    const before = [...new Set(segments.map((s) => s.agentId))].filter((id) => id !== current.agentId);
+    seats.set(key, {
+      agentId: current.agentId,
+      ...(current.extra !== undefined ? { extra: current.extra } : {}),
+      ...(before.length > 0 ? { before } : {}),
+      segments,
+    });
   }
   return seats;
 }

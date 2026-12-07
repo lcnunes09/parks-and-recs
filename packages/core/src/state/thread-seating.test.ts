@@ -21,6 +21,7 @@ function thread(start: number, overrides: Partial<SeatingInput> = {}): SeatingIn
     start,
     end: start + 30 * MINUTE,
     pool: POOL,
+    unknown: POOL,
     ...overrides,
   };
 }
@@ -68,12 +69,12 @@ describe("seatThreads", () => {
     expect(agentOf(seats, fix)).toBe("builder");
   });
 
-  it("falls to the fixed order when the matching teammate is busy", () => {
+  it("brings an extra when the matching teammate is busy, never someone with another role", () => {
     const one = thread(0, { kind: "fix" });
     const two = thread(1 * MINUTE, { kind: "fix" });
     const seats = seatThreads([one, two]);
     expect(agentOf(seats, one)).toBe("builder");
-    expect(agentOf(seats, two)).toBe("generalist");
+    expect(agentOf(seats, two)).toBe("extra:nova");
   });
 
   it("brings extra Nova for an eighth thread, with no extra while someone is free", () => {
@@ -115,10 +116,10 @@ describe("seatThreads", () => {
   });
 
   it("seats another tool's threads from its own pool, and shares extra names across pools", () => {
-    const codexPool = ["codex"];
-    const one = thread(0, { pool: codexPool });
-    const two = thread(1 * MINUTE, { pool: codexPool });
-    const three = thread(2 * MINUTE, { pool: codexPool });
+    const own = { pool: ["codex"], unknown: ["codex"] };
+    const one = thread(0, own);
+    const two = thread(1 * MINUTE, own);
+    const three = thread(2 * MINUTE, own);
     const seats = seatThreads([one, two, three]);
     expect(agentOf(seats, one)).toBe("codex");
     expect(agentOf(seats, two)).toBe("extra:nova");

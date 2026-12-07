@@ -14,3 +14,4 @@ export {
   type FeatureStep,
   type FeatureView,
 } from "./features.ts";
+export { kindOfTitle, TITLE_VERB_TO_KIND, type ThreadKind } from "./thread-kind.ts";

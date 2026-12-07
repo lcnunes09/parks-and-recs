@@ -204,8 +204,8 @@ normal.
 
 Each cloud thread then shows on its own teammate, as everywhere else. A cloud thread whose branch starts with a
 kind of work (`spec/`, `fix/`, `feat/`, `docs/`, `test/`, `build/`, `ci/`, `chore/`, `release/`, `refactor/`,
-`perf/`) sits with the matching teammate; Claude project threads usually work on `claude/...` branches, so they
-get the next free teammate instead. The same branch also names the **feature** (the part after the slash, such as
+`perf/`) sits with the matching teammate; Claude project threads usually work on `claude/...` branches, so they are seated by
+the first verb of their title instead (see [Seating threads](thread-seating.md)). The same branch also names the **feature** (the part after the slash, such as
 `show-questions-in-needs-you`), which the Board and Projects follow through Spec, Build, Review and Ship; only the
 topic leaves the session, and only if it is letters, numbers and dashes. After you update the office, run
 `npm run office:publish-reporter` again and paste the new line, so cloud threads send it too. What is not possible: there is no single
