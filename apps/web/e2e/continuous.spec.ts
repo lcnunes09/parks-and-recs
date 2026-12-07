@@ -91,7 +91,17 @@ test("Two tabs: both show the same day, and you walk in both when you click in o
   await openOffice(first);
   await openOffice(second);
 
-  expect(await placeOf(second, "Rosa")).toBe(await placeOf(first, "Rosa"));
+  // Each look at a card takes a few seconds in CI's software-drawn browser, so Rosa may arrive somewhere between
+  // the two looks ("Walking to the sofa corner", then "At the sofa corner"). The same day means the two tabs agree
+  // once she is settled, so look again until they do, rather than expecting both looks to land in one moment.
+  await expect
+    .poll(
+      async () => ((await placeOf(second, "Rosa")) === (await placeOf(first, "Rosa")) ? "same" : "differs"),
+      {
+        timeout: 45_000,
+      },
+    )
+    .toBe("same");
 
   // You walk: Walk to: Café in the first tab…
   await first.getByRole("button", { name: /^You/ }).click();
