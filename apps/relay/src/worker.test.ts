@@ -1,5 +1,5 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Sql } from "./sql-shelf.ts";
 import worker, { RelayMailbox, type Env } from "./worker.ts";
 
@@ -166,5 +166,87 @@ describe("the line an office listens on (cloud-status-in-real-time)", () => {
       env,
     );
     expect(response.status).toBe(404);
+  });
+
+  describe("on Cloudflare (its WebSocket parts, pretended)", () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    /** Cloudflare's two ends of a socket, and the response it understands (Node cannot make a 101). */
+    function cloudflareSockets() {
+      const ends = { client: { end: "client" }, server: { end: "server" } };
+      vi.stubGlobal(
+        "WebSocketPair",
+        class {
+          0 = ends.client;
+          1 = ends.server;
+        },
+      );
+      vi.stubGlobal(
+        "WebSocketRequestResponsePair",
+        class {
+          constructor(
+            readonly request: string,
+            readonly response: string,
+          ) {}
+        },
+      );
+      return ends;
+    }
+
+    it("answers an upgrade by keeping one end here, asleep-able, and handing the other to the office", async () => {
+      const ends = cloudflareSockets();
+      const accepted: unknown[] = [];
+      vi.stubGlobal(
+        "Response",
+        class {
+          constructor(
+            readonly body: unknown,
+            readonly init: { status: number; webSocket?: unknown },
+          ) {}
+        },
+      );
+      const box = new RelayMailbox(
+        { storage: { sql: nodeSql() }, acceptWebSocket: (socket) => accepted.push(socket) },
+        { READ_KEY: READ } as Env,
+      );
+      const request = new Request("https://relay.example/listen", {
+        headers: { upgrade: "websocket", authorization: `Bearer ${READ}` },
+      });
+      const response = (await box.fetch(request)) as unknown as {
+        init: { status: number; webSocket: unknown };
+      };
+      expect(response.init.status).toBe(101);
+      expect(response.init.webSocket).toBe(ends.client);
+      expect(accepted).toEqual([ends.server]);
+    });
+
+    it("has the relay answer a ping with a pong by itself, so a quiet line never wakes it", () => {
+      cloudflareSockets();
+      const answers: { request: string; response: string }[] = [];
+      new RelayMailbox(
+        {
+          storage: { sql: nodeSql() },
+          setWebSocketAutoResponse: (pair) => answers.push(pair as { request: string; response: string }),
+        },
+        {} as Env,
+      );
+      expect(answers).toMatchObject([{ request: "ping", response: "pong" }]);
+    });
+
+    it("ignores what an office says on the line, and closes its end when the office closes", () => {
+      const box = new RelayMailbox({ storage: { sql: nodeSql() } }, {} as Env);
+      const closed: (number | undefined)[] = [];
+      expect(() => {
+        box.webSocketMessage();
+      }).not.toThrow();
+      box.webSocketClose({
+        close: (code) => {
+          closed.push(code);
+        },
+      });
+      expect(closed).toEqual([1000]);
+    });
   });
 });
