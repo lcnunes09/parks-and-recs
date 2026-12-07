@@ -20,6 +20,8 @@ export function fakeSystem(options: FakeOptions = {}) {
   const files = new Map<string, string>(Object.entries(options.files ?? {}));
   const modes = new Map<string, number>([...files.keys()].map((path) => [path, 0o600]));
   const commands: string[][] = [];
+  /** What each command was given on its standard input, by position in `commands`. */
+  const inputs: (string | undefined)[] = [];
   const shown: string[] = [];
   const questions: string[] = [];
   const answers = [...(options.answers ?? [])];
@@ -50,9 +52,10 @@ export function fakeSystem(options: FakeOptions = {}) {
     chmod: (path, mode) => {
       modes.set(path, mode);
     },
-    run: (command, args) => {
+    run: (command, args, runOptions) => {
       const line = [command, ...args];
       commands.push(line);
+      inputs.push(runOptions?.input);
       const key = [...results.keys()].find((prefix) => line.join(" ").startsWith(prefix));
       const result = key === undefined ? undefined : results.get(key);
       return Promise.resolve({ code: result?.code ?? 0, output: result?.output ?? "" });
@@ -70,5 +73,5 @@ export function fakeSystem(options: FakeOptions = {}) {
     },
     randomKey: () => "k".repeat(43),
   };
-  return { system, files, modes, commands, shown, questions };
+  return { system, files, modes, commands, inputs, shown, questions };
 }

@@ -87,7 +87,7 @@ describe("office settings", () => {
     expect(run.questions).toEqual([
       "Relay address (https://…), or Enter to skip: ",
       "Paste the read key (nothing will show), or Enter to skip: ",
-      "Paste the computer key (nothing will show), or Enter to skip: ",
+      "Paste the computer key, type new to make one (nothing will show), or Enter to skip: ",
       "Paste the fun-budget key (nothing will show), or Enter to skip: ",
       "Computer name [home-pc]: ",
     ]);
@@ -182,5 +182,80 @@ describe("office settings", () => {
     );
     expect(run.env()).toContain("OFFICE_DEVICE=Desk PC");
     expect(run.env()).not.toContain("http://");
+  });
+
+  describe("making the computer key on the first computer to share", () => {
+    const RELAY_ONLY = `OFFICE_TOKEN=${"t".repeat(43)}\nOFFICE_RELAY_URL=https://relay.example.dev\nOFFICE_RELAY_READ_KEY=${READ_KEY}\nOFFICE_DEVICE=Home-PC\n# setup: skipped ANTHROPIC_API_KEY\n`;
+    const NEW_KEY = "k".repeat(43);
+    const PUT = "npx wrangler secret put COMPUTER_KEY";
+
+    it("offers it at the computer key prompt", async () => {
+      const run = await setUp({ files: { [ENV]: RELAY_ONLY }, hidden: [""] });
+      expect(run.questions).toEqual([
+        "Paste the computer key, type new to make one (nothing will show), or Enter to skip: ",
+      ]);
+    });
+
+    it("after you confirm: gives the key to the relay on stdin, shows it once, then saves it", async () => {
+      const run = await setUp({ files: { [ENV]: RELAY_ONLY }, hidden: ["new"], answers: ["y"] });
+
+      const put = run.commands.findIndex((line) => line.join(" ") === PUT);
+      expect(put).toBeGreaterThan(-1);
+      expect(run.inputs.at(put)).toBe(NEW_KEY);
+      expect(run.commands.flat().join(" ")).not.toContain(NEW_KEY);
+      expect(run.shown.filter((line) => line.includes(NEW_KEY))).toHaveLength(1);
+      expect(run.shown.join("\n")).toContain('"Parks & Recs relay computer key"');
+      expect(run.env()).toContain(`OFFICE_RELAY_COMPUTER_KEY=${NEW_KEY}`);
+      expect(run.results).toContainEqual({
+        name: "Computer key",
+        status: "done",
+        note: "made here and given to the relay",
+      });
+      expect(JSON.stringify(run.results)).not.toContain(NEW_KEY);
+    });
+
+    it("signs in to Cloudflare first when wrangler isn't signed in", async () => {
+      const run = await setUp({
+        files: { [ENV]: RELAY_ONLY },
+        hidden: ["new"],
+        answers: ["y"],
+        commands: {
+          "npx wrangler whoami": {
+            code: 0,
+            output: "You are not authenticated. Please run `wrangler login`.",
+          },
+        },
+      });
+      const lines = run.commands.map((line) => line.join(" "));
+      expect(lines.indexOf("npx wrangler login")).toBeGreaterThan(-1);
+      expect(lines.indexOf("npx wrangler login")).toBeLessThan(lines.indexOf(PUT));
+    });
+
+    it("changing your mind changes nothing and asks again", async () => {
+      const run = await setUp({ files: { [ENV]: RELAY_ONLY }, hidden: ["new", ""], answers: ["n"] });
+
+      expect(run.commands.map((line) => line.join(" "))).not.toContain(PUT);
+      expect(run.questions.filter((question) => question.startsWith("Paste the computer key"))).toHaveLength(
+        2,
+      );
+      expect(run.status("Computer key")).toBe("skipped");
+    });
+
+    it("when the relay doesn't take it: saves nothing and says it needs you", async () => {
+      const run = await setUp({
+        files: { [ENV]: RELAY_ONLY },
+        hidden: ["new"],
+        answers: ["y"],
+        commands: { [PUT]: { code: 1 } },
+      });
+
+      expect(run.env()).not.toContain("OFFICE_RELAY_COMPUTER_KEY");
+      expect(run.shown.join("\n")).not.toContain(NEW_KEY);
+      expect(run.results).toContainEqual({
+        name: "Computer key",
+        status: "needs_you",
+        note: "the relay didn't take a new key; see docs/cloud-crew.md, Share between your computers",
+      });
+    });
   });
 });
