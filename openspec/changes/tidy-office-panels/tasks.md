@@ -19,7 +19,7 @@
 
 ## 4. Control tower
 
-- [ ] 4.1 One facts line, "Asks you before" chips, folded tool lists, one-line rows, test first
+- [x] 4.1 One facts line, "Asks you before" chips, folded tool lists, one-line rows, test first
 
 ## 5. Answers and models
 
