@@ -5,7 +5,7 @@ import {
   type PermissionMode,
   type RunsIn,
 } from "@parks-and-recs/core";
-import { HANDOFF_HOOKS, HOOK_TO_EVENT, isHookName } from "./hook-mapping.ts";
+import { CLAUDE_CODE, type HookTable } from "./hook-mapping.ts";
 
 export interface ReporterContext {
   /** The character for main sessions and for helpers that are not on the roster. */
@@ -65,8 +65,14 @@ const textField = (payload: Record<string, unknown>, key: string): string | unde
  * Commands, file contents, replies and paths are never touched (allow-list, not pass-through).
  * Returns null when there is nothing safe and valid to send.
  */
-export function toEvent(hookName: string, payload: unknown, context: ReporterContext): AgentEvent | null {
-  if (!isHookName(hookName) || typeof payload !== "object" || payload === null) return null;
+export function toEvent(
+  hookName: string,
+  payload: unknown,
+  context: ReporterContext,
+  table: HookTable = CLAUDE_CODE,
+): AgentEvent | null {
+  const type = new Map(Object.entries(table.events)).get(hookName);
+  if (type === undefined || typeof payload !== "object" || payload === null) return null;
   const fields = payload as Record<string, unknown>;
 
   const sessionId = toId(textField(fields, "session_id") ?? "");
@@ -76,8 +82,9 @@ export function toEvent(hookName: string, payload: unknown, context: ReporterCon
   // A roster helper's own work shows as that character; a hand-off shows on the one who handed off and
   // names the helper instead.
   const helper = textField(fields, "agent_type");
-  const helperOnRoster = helper !== undefined && context.rosterIds.has(helper) ? helper : undefined;
-  const isHandoff = HANDOFF_HOOKS.has(hookName);
+  const helperOnRoster =
+    table.rosterHelpers && helper !== undefined && context.rosterIds.has(helper) ? helper : undefined;
+  const isHandoff = table.handoffs.has(hookName);
   const tool = toId(textField(fields, "tool_name") ?? "");
   const permissionMode = toPermissionMode(textField(fields, "permission_mode"));
   const toolIsPlainName = tool !== undefined && tool === textField(fields, "tool_name");
@@ -87,7 +94,7 @@ export function toEvent(hookName: string, payload: unknown, context: ReporterCon
     sessionName: textField(fields, "session_title"),
     runsIn: context.runsIn,
     topic:
-      context.shareTopic === true && hookName === "UserPromptSubmit"
+      table.topics && context.shareTopic === true && hookName === "UserPromptSubmit"
         ? topicOf(textField(fields, "prompt"))
         : undefined,
   };
@@ -97,10 +104,9 @@ export function toEvent(hookName: string, payload: unknown, context: ReporterCon
     agentId: !isHandoff && helperOnRoster !== undefined ? helperOnRoster : context.defaultAgent,
     sessionId,
     project: toId(context.projectFor(cwd)) ?? "unknown",
-    // eslint-disable-next-line security/detect-object-injection -- hookName was checked by isHookName
-    type: HOOK_TO_EVENT[hookName],
+    type,
     occurredAt: localIsoWithOffset(context.now),
-    source: "claude_code_hook",
+    source: table.source,
     ...(toolIsPlainName ? { tool } : {}),
     ...(permissionMode === undefined ? {} : { permissionMode }),
     ...(isHandoff && helperOnRoster !== undefined ? { helper: helperOnRoster } : {}),
