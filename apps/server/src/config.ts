@@ -25,6 +25,8 @@ export interface OfficeConfig {
   readonly port: number;
   readonly dbPath: string;
   readonly tokenPath: string;
+  /** The dashboard's read-only key, kept apart from the office key so a widget can only look (read-only-dashboard). */
+  readonly dashboardTokenPath: string;
   /** Claude Code's settings on this computer: read only, to say whether the office's status line is on. */
   readonly claudeSettingsPath: string;
   /**
@@ -47,6 +49,7 @@ export function loadConfig(env: NodeJS.ProcessEnv, homeDir: string): OfficeConfi
     // Outside the version folders, so updates and rollbacks never touch the history.
     dbPath: join(home, "data", "office.db"),
     tokenPath: join(home, "office.env"),
+    dashboardTokenPath: join(home, "dashboard.env"),
     claudeSettingsPath: join(homeDir, ".claude", "settings.json"),
     ...(env.OFFICE_LIFE_TIME ? { lifeTime: env.OFFICE_LIFE_TIME } : {}),
     ...(env.OFFICE_LIFE_SEED !== undefined && LIFE_SEED.test(env.OFFICE_LIFE_SEED)
