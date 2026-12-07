@@ -6,8 +6,6 @@ import { modelWords, outsideToolOf, verdict, type ModelChoice, type Shift } from
  * Control tower, Needs you and the Tokens tab. Words always go with colour.
  */
 
-export const RULE_WORDS = "House rule: everyone works on Sonnet 5.5. Opus or Fable needs your OK.";
-
 export interface ModelApprovalView {
   readonly agentId: string;
   readonly model: string;
