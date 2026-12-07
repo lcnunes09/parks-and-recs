@@ -56,6 +56,10 @@ ago"). A project the office has not heard of for more than 30 days SHALL leave t
 - **WHEN** the office last heard from "budget-app" 31 days ago
 - **THEN** Projects does not list "budget-app"
 
+#### Scenario: Work that is not code
+- **WHEN** Otto works on your email and the team names his area "Email"
+- **THEN** Projects has an "Email" card showing Otto and what he is doing, the same as any repository
+
 ## ADDED Requirements
 
 ### Requirement: Needs you stays in sight
@@ -98,3 +102,22 @@ is what it is doing.
 #### Scenario: Waiting is not quiet
 - **WHEN** the Reviewer has waited for your OK for 20 minutes
 - **THEN** the Reviewer's row is not marked quiet
+
+### Requirement: Rename a project
+Each project card SHALL let you give the project a name of your own, and let you clear it to go back to the
+office's name. The name SHALL be kept by the office and show everywhere the project's name shows (cards, Needs
+you, Team, Board, Chat, the agent card) in every window and on every computer that shares the office. You SHALL be
+able to rename "Other work" the same way. A name you gave SHALL win over the office's, and SHALL NOT change what
+the agents report.
+
+#### Scenario: Naming what the office can't tell
+- **WHEN** work shows under "Other work" and you rename it "Taxes"
+- **THEN** Projects, Needs you, Team and Chat say "Taxes" for it, in every open window
+
+#### Scenario: Going back
+- **WHEN** you clear the name you gave "Taxes"
+- **THEN** it shows as "Other work" again
+
+#### Scenario: Two projects, one name
+- **WHEN** you try to give a project the name of another project
+- **THEN** the office says that name is taken and keeps the old one

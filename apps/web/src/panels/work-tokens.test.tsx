@@ -152,10 +152,20 @@ describe("work tokens on the Tokens tab (spec: Work tokens on the Tokens tab)", 
     expect(leoRow.textContent).toContain("1.2M");
     expect(leoRow.textContent).toContain("4.8M");
     expect(leoRow.textContent).toContain("1.9k / 10k");
-    expect(within(table).getByRole("row", { name: /Rosa/ }).textContent).toContain("Not reported");
+    // Both columns say so, as the prototype draws it: one cell over both read as an empty "Today".
+    expect(
+      within(within(table).getByRole("row", { name: /Rosa/ })).getAllByText("Not reported"),
+    ).toHaveLength(2);
     const total = within(table).getByRole("row", { name: /Whole team/ });
     expect(total.textContent).toContain("1.2M");
     expect(total.textContent).toContain("5.4M");
+  });
+
+  it("Cloud work counts too: the section says the logs come from your computers and the cloud", () => {
+    render(<TokensTab budget={FUN_ON} work={WORK} rows={[leo]} />);
+    const section = screen.getByRole("region", { name: "Work tokens" });
+    expect(section.textContent).toContain("on your computers and in the cloud");
+    expect(section.textContent).not.toContain("on this computer");
   });
 
   it("Fun budget off: work tokens still show, and the fun section says it is off", () => {

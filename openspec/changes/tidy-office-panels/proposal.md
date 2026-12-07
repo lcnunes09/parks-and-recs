@@ -32,9 +32,13 @@ On 2026-12-07 you looked at v0.13.0 and found five problems:
 - **Quiet work says so.** When a working agent has sent no news for 3 minutes, its row says "no news for 12 min"
   and its dot turns hollow, so it no longer looks busy. The agent card shows "Last news 12 min ago". (When the
   office stops showing the agent as working at all is the separate cloud-status change, PR #194.)
-- **Projects are named after their repository.** The name comes from the repository's GitHub name, so a folder
-  named differently on one computer still counts as the same project. A cloud thread that starts in its home
-  folder uses the one repository it finds there. Only the name leaves the session, as today.
+- **Every piece of work gets a sensible project name.** A repository is named after its GitHub name, so a folder
+  named differently on one computer still counts as the same project, and a cloud thread that starts in its home
+  folder uses the one repository it finds there. Work that is not code (your email, a tool's own area) takes the
+  area the team gives its agent ("Email" for Otto); a plain folder keeps its name; and home or system folders such
+  as "user" are never a name: that work goes under "Other work". Only the name leaves the session, as today.
+- **You can rename any project.** If the office can't tell what something is, rename it on its card ("Other work"
+  → "Taxes"). The office keeps your name for every window and computer; the agents' reports don't change.
 - **Projects remembers your projects.** The Projects tab lists every project heard of in the last 30 days, newest
   work first, with who is in it now or "Last work 2 h ago". The "user" card from before this fix fades out after
   30 days.
@@ -58,12 +62,12 @@ None.
 
 ### Modified Capabilities
 
-- `office-view`: Needs you pinned and in one place; Team and Chat share the column; quiet work; Projects remembers
+- `office-view`: rename a project; Needs you pinned and in one place; Team and Chat share the column; quiet work; Projects remembers
   projects.
 - `office-chat`: the chat follows the newest line.
 - `for-you`: answers say where they are; one true model on the card.
 - `agent-harness`: a calmer Control tower.
-- `activity-reporter`: projects are named after their repository.
+- `activity-reporter`: every piece of work gets a sensible project name (repository, area, folder, or "Other work").
 
 ## Impact
 
