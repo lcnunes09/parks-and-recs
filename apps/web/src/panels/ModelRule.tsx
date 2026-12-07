@@ -4,6 +4,7 @@ import {
   approvalWords,
   modelChip,
   nameOrId,
+  projectColour,
   whereToChange,
   type Behavior,
   type ModelAlertView,
@@ -12,6 +13,7 @@ import {
   type Question,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
+import { Avatar, ProjectChip } from "./Avatar.tsx";
 
 /**
  * The model rule on screen (spec: model-rules), shared by Team, the Board, the Control tower, Tokens and Needs you,
@@ -60,15 +62,23 @@ function alertWords(alert: ModelAlertView, name: string): string {
 function AlertEntry({
   alert,
   name,
+  row,
   onModelAction,
 }: {
   readonly alert: ModelAlertView;
   readonly name: string;
+  /** The agent's row, for its face and project, so an alert looks like every other item in Needs you. */
+  readonly row: AgentRow | undefined;
   readonly onModelAction: ModelAction | undefined;
 }) {
   const [kept, setKept] = useState(false);
   return (
     <li className="malert">
+      <span className="who">
+        {row !== undefined && <Avatar row={row} />}
+        <span className="name">{name}</span>
+        {row?.project !== undefined && <ProjectChip name={row.project} colour={projectColour(row.project)} />}
+      </span>
       <span className="what">{alertWords(alert, name)}</span>
       {kept ? (
         <span className="where">{whereToChange(alert, name)}</span>
@@ -183,6 +193,7 @@ export function ModelNeeds({
           key={alertKey(alert)}
           alert={alert}
           name={nameFor(alert.agentId)}
+          row={rows.find((r) => r.agentId === alert.agentId)}
           onModelAction={onModelAction}
         />
       ))}

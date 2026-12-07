@@ -144,6 +144,38 @@ describe("work tokens on the Board (spec: Work tokens on the Board)", () => {
   });
 });
 
+describe("quiet pages say so once (spec: polish-office-ux)", () => {
+  it("Board: when nothing reports tokens, one note and a dash in each row, never 'Not reported' nine times", () => {
+    const otto = named("inbox", "Otto", "Inbox manager", { state: "idle" });
+    render(<BoardTab rows={[rosa, otto]} now={0} onSelect={() => undefined} />);
+    expect(screen.getByText("Nothing has reported tokens yet.")).toBeDefined();
+    expect(screen.queryByText("Not reported")).toBeNull();
+  });
+
+  it("Board: a free agent shows Free once, with a dash under Doing now", () => {
+    render(<BoardTab rows={[rosa]} now={0} onSelect={() => undefined} />);
+    const cells = within(screen.getByRole("row", { name: /Rosa/ })).getAllByRole("cell");
+    expect(cells.filter((c) => c.textContent.includes("Free"))).toHaveLength(1);
+    expect(cells[1]?.textContent).toBe("—");
+  });
+
+  it("Board: once someone reports, the agents who have not still say so", () => {
+    render(<BoardTab rows={[leo, rosa]} now={0} onSelect={() => undefined} />);
+    expect(screen.queryByText("Nothing has reported tokens yet.")).toBeNull();
+    expect(screen.getByRole("row", { name: /Rosa/ }).textContent).toContain("Not reported");
+  });
+
+  it("Tokens: nothing reported and the fun budget off give one note each and dashes in the rows", () => {
+    render(<TokensTab budget={{ on: false }} rows={[rosa]} />);
+    expect(screen.getByRole("heading", { level: 2, name: "Tokens" })).toBeDefined();
+    const work = screen.getByRole("region", { name: "Work tokens" });
+    expect(within(work).getByText("Nothing has reported tokens yet.")).toBeDefined();
+    expect(within(work).queryByText("Not reported")).toBeNull();
+    expect(within(work).queryByText("Off")).toBeNull();
+    expect(within(work).getByRole("row", { name: /Rosa/ }).textContent).toBe("Rosa———");
+  });
+});
+
 describe("work tokens on the Tokens tab (spec: Work tokens on the Tokens tab)", () => {
   it("The whole team at once: a row per agent with today, this week and fun today, and a total", () => {
     render(<TokensTab budget={FUN_ON} work={WORK} rows={[leo, amara, rosa]} />);
