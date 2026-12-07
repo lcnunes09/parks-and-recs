@@ -1857,6 +1857,7 @@ code {
 a.answer-place {
   color: #0b6b63;
   font-weight: 600;
+}
 
 /* A calm Control tower: chips for what an agent asks before, folded tool lists, one line per agent. */
 .tower td {
