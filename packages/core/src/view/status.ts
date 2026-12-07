@@ -14,6 +14,8 @@ export interface AgentView {
   readonly model?: string;
   readonly runsIn?: RunsIn;
   readonly sessionName?: string;
+  /** The feature (branch topic) the session works on (work-pipeline). */
+  readonly feature?: string;
   readonly topic?: string;
   /** Which of your computers the deciding session runs on, such as "Laptop" (one-office). */
   readonly device?: string;

@@ -198,7 +198,10 @@ normal.
 Each cloud thread then shows on its own teammate, as everywhere else. A cloud thread whose branch starts with a
 kind of work (`spec/`, `fix/`, `feat/`, `docs/`, `test/`, `build/`, `ci/`, `chore/`, `release/`, `refactor/`,
 `perf/`) sits with the matching teammate; Claude project threads usually work on `claude/...` branches, so they
-get the next free teammate instead. What is not possible: there is no single
+get the next free teammate instead. The same branch also names the **feature** (the part after the slash, such as
+`show-questions-in-needs-you`), which the Board and Projects follow through Spec, Build, Review and Ship; only the
+topic leaves the session, and only if it is letters, numbers and dashes. After you update the office, run
+`npm run office:publish-reporter` again and paste the new line, so cloud threads send it too. What is not possible: there is no single
 Claude setting that adds hooks to every project, computer and cloud environment at once. This is once per
 cloud environment (and once per computer: `npm run office:connect-claude` also offers the team's helpers to every
 project there).

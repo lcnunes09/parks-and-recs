@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { kindFor, realBranchReader } from "./branch-kind.ts";
+import { featureFor, kindFor, realBranchReader } from "./branch-kind.ts";
 import { installInCloud, type TeamAssets } from "./cloud-install.ts";
 import { projectNameFor } from "./project-name.ts";
 import { runReporter } from "./reporter.ts";
@@ -48,6 +48,7 @@ if (process.argv[2] === "install") {
     send: sendNote,
     sendToRelay,
     readKind: (cwd) => kindFor(cwd, realBranchReader),
+    readFeature: (cwd) => featureFor(cwd, realBranchReader),
     readUsage: (target) => readUsage(target, realUsageOptions(process.env, officeHome)),
     cloudOnly: true,
     // Stays quiet when the session's own folder already reports (the repository's committed hooks), so nothing is sent twice.

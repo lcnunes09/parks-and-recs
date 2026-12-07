@@ -39,6 +39,8 @@ import { openLineTo } from "./relay/relay-listener.ts";
 import { fetchFromRelay, relaySettings, repeatedSettings, settingOf } from "./relay/relay-collector.ts";
 import { postToRelay } from "./relay/relay-forwarder.ts";
 import { sharingSettings } from "./relay/sharing.ts";
+import { FeatureDesk } from "./work/feature-desk.ts";
+import { SqliteFeatureBook } from "./work/sqlite-feature-book.ts";
 import { SqliteSeatBook } from "./seats/sqlite-seat-book.ts";
 import { startTicker } from "./ticker.ts";
 import { SqlitePlanBook } from "./work/sqlite-plan-book.ts";
@@ -109,7 +111,23 @@ export async function startOffice({
   seatBook.save(seats);
   seatBook.close();
   const bus = new InProcessEventBus<OfficeMessage>();
-  const projection = new OfficeProjection({ log, bus, clock, roster });
+  // Your feature approvals and thread names (work-pipeline), kept with the history; the desk works out the board again after each.
+  const featureBook = SqliteFeatureBook.open(config.dbPath);
+  const featureDesk: FeatureDesk = new FeatureDesk({
+    book: featureBook,
+    view: () => projection.features(),
+    now: () => clock.now().getTime(),
+    changed: () => {
+      projection.refresh();
+    },
+  });
+  const projection = new OfficeProjection({
+    log,
+    bus,
+    clock,
+    roster,
+    featureNotes: { approvals: () => featureDesk.approvals(), names: () => featureDesk.names() },
+  });
   projection.start();
   // The model rule: the owner's standing approvals live in the same database; alerts are worked out live.
   const approvals = SqliteModelApprovals.open(config.dbPath);
@@ -277,6 +295,7 @@ export async function startOffice({
     chat,
     modelRules,
     alerts,
+    features: featureDesk,
     projectNames,
   });
   await app.listen({ host: LOOPBACK, port: config.port });
@@ -301,6 +320,7 @@ export async function startOffice({
       fun?.stop();
       chatBook.close();
       alertBook.close();
+      featureBook.close();
       projectNameBook.close();
       log.close();
     },

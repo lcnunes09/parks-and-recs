@@ -95,6 +95,12 @@ const show = (iconSvg?: string) => {
         onAlerts={(alerts) => {
           connection.setAlerts(alerts);
         }}
+        onApproveFeature={(project, feature, stage) => {
+          connection.approveFeature(project, feature, stage);
+        }}
+        onNameFeature={(agentId, name) => {
+          connection.nameFeature(agentId, name);
+        }}
         onRenameProject={(project, name) => {
           connection.renameProject(project, name);
         }}

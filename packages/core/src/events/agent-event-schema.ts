@@ -31,6 +31,10 @@ const MAX_ID_LENGTH = 128;
 const MAX_LABEL_LENGTH = 80;
 /** The topic is the first words of your prompt, so it is kept shorter than a label. */
 const MAX_TOPIC_LENGTH = 60;
+/** A feature's name: the topic of a branch, such as "show-questions-in-needs-you" (work-pipeline). */
+const FEATURE_PATTERN = /^[a-z0-9-]{1,60}$/;
+/** True for a feature name the office accepts. */
+export const isFeatureName = (name: string): boolean => FEATURE_PATTERN.test(name);
 /** A model id such as "claude-opus-5" or "claude-fable-5-2". */
 const MODEL_PATTERN = /^[a-z0-9][a-z0-9.-]{0,63}$/;
 /** True for a model id the office accepts, such as "claude-sonnet-5-5". */
@@ -118,6 +122,8 @@ export const agentEventSchema = z.object(
     runsIn: z.enum(RUNS_IN).optional().catch(undefined),
     // The kind of work the branch name says, one word from a fixed list; anything else is dropped.
     workKind: z.enum(WORK_KINDS).optional().catch(undefined),
+    // The feature: the topic after the kind in the branch name, letters, numbers and dashes only.
+    feature: z.string().regex(FEATURE_PATTERN).optional().catch(undefined),
     sessionName: label.optional().catch(undefined),
     topic: plainLine(MAX_TOPIC_LENGTH).optional().catch(undefined),
     // Which of your computers a shared note came from, and that office's random install id (one-office).
@@ -143,6 +149,7 @@ export const SOFT_FACTS = [
   "model",
   "runsIn",
   "workKind",
+  "feature",
   "sessionName",
   "topic",
   "device",
@@ -165,6 +172,8 @@ export type AgentEvent = Omit<ParsedEvent, (typeof SOFT_FACTS)[number]> & {
   readonly runsIn?: RunsIn;
   /** The kind of work the session's branch names, such as "fix". */
   readonly workKind?: WorkKind;
+  /** The topic of the session's branch, such as "show-questions-in-needs-you": the feature it works on. */
+  readonly feature?: string;
   /** The name you gave the session, if any. */
   readonly sessionName?: string;
   /** The first words of your prompt; only when you switched the topic setting on. */

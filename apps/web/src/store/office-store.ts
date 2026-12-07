@@ -26,6 +26,7 @@ import {
   harnessFor,
   projectLabel,
   type ChatLine,
+  type FeatureView,
   type NeedsYouAlerts,
   type ProjectNames,
 } from "@parks-and-recs/core";
@@ -69,6 +70,8 @@ export interface OfficeState {
   readonly work: WorkView;
   /** The plan meter: whether the office's status line is on, and its last reading (show-work-tokens). */
   readonly plan: PlanView;
+  /** Every feature the office has seen, with its stage and what it waits for (work-pipeline). */
+  readonly features: readonly FeatureView[];
   /** Projects heard of in the last 30 days, kept by the office (Projects tab). Undefined until it says. */
   readonly projects: readonly HeardProject[] | undefined;
   /** The names you gave projects, kept by the office for every window (none until you rename one). */
@@ -145,6 +148,7 @@ export function createOfficeStore({
     alerts: ALERTS_ON,
     work: NO_WORK,
     plan: NO_PLAN,
+    features: [],
     projects: undefined,
     projectNames: {},
     renameRefused: undefined,
@@ -173,6 +177,7 @@ export function createOfficeStore({
             alerts: event.alerts ?? ALERTS_ON,
             work: event.work ?? NO_WORK,
             plan: event.plan ?? NO_PLAN,
+            features: event.features ?? [],
             projects: event.projects,
             projectNames: event.projectNames ?? {},
           });
@@ -189,6 +194,9 @@ export function createOfficeStore({
         case "alerts":
           // The office's echo of a change, from this window or another: the office stays the source of truth.
           set({ alerts: event.alerts });
+          return;
+        case "features":
+          set({ features: event.features });
           return;
         case "work":
           set({ work: event.work });

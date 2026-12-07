@@ -161,6 +161,17 @@ describe("relay, shared between your computers (one-office)", () => {
     expect((await outNotes(call)).map((n) => n.workKind)).toEqual(["fix", "spec"]);
   });
 
+  it("carries the feature a session's branch names, and drops one that is not a plain topic (work-pipeline)", async () => {
+    const { call } = relay();
+
+    expect((await call("/notes", post([fromHomePc({ feature: "show-questions" })], COMPUTER))).status).toBe(
+      202,
+    );
+    expect((await call("/notes", post(note({ feature: "Not A Topic/../x" })))).status).toBe(202);
+
+    expect((await outNotes(call)).map((n) => n.feature)).toEqual(["show-questions", undefined]);
+  });
+
   it("A cloud note pretends to be your laptop: it is kept as cloud work, without the computer's name", async () => {
     const { call } = relay();
     await call("/notes", post(fromHomePc()));

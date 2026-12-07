@@ -3,7 +3,10 @@ import {
   MODEL_NAME,
   MODEL_TOOL,
   parseAlerts,
+  isFeatureName,
+  STAGES,
   type ChatLine,
+  type Stage,
   type LifeView,
   type NeedsYouAlerts,
   type SeatedMember,
@@ -15,6 +18,7 @@ import { OFF, type BudgetReport } from "../budget/report.ts";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { AlertSettings } from "../alerts/alert-settings.ts";
+import type { FeatureDesk } from "../work/feature-desk.ts";
 import type { ProjectNameSettings } from "../project-names/project-names.ts";
 import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
@@ -68,6 +72,8 @@ export interface LiveWindowDeps {
   readonly plan?: () => PlanView;
   /** The model rule: approvals and alerts, and the owner's Approve and Remove. */
   readonly modelRules?: Pick<ModelRules, "view" | "approveAlert" | "approveAsked" | "remove">;
+  /** Your feature approvals and thread names (work-pipeline). Left out, windows get no features and cannot approve. */
+  readonly features?: Pick<FeatureDesk, "approve" | "name">;
   /** Your "Needs you alerts" switches, kept by the office for every window (spec: needs-you-alert). */
   readonly alerts?: Pick<AlertSettings, "view" | "set">;
   /** The names you gave projects, kept by the office for every window (spec: tidy-office-panels). */
@@ -140,6 +146,34 @@ export function parseAlertsMessage(text: string): NeedsYouAlerts | undefined {
   return message?.type === "alerts" ? parseAlerts(message.alerts) : undefined;
 }
 
+/** A project or thread id as notes write it. */
+const NOTE_ID = /^[A-Za-z0-9._:-]{1,128}$/;
+
+/** Your tap on "approve" for a feature's finished stage. The last stage has nothing to approve. */
+export function parseFeatureApproval(
+  text: string,
+): { readonly project: string; readonly feature: string; readonly stage: Stage } | undefined {
+  const message = parseJson(text);
+  if (message?.type !== "feature_approve") return undefined;
+  const { project, feature, stage } = message;
+  if (typeof project !== "string" || !NOTE_ID.test(project)) return undefined;
+  if (typeof feature !== "string" || !isFeatureName(feature)) return undefined;
+  const known = STAGES.find((s) => s === stage);
+  return known === undefined || known === "ship" ? undefined : { project, feature, stage: known };
+}
+
+/** Your name for the feature of the thread a teammate's card is about; an empty name takes the name away. */
+export function parseFeatureName(
+  text: string,
+): { readonly agentId: string; readonly feature: string | undefined } | undefined {
+  const message = parseJson(text);
+  if (message?.type !== "feature_name") return undefined;
+  const { agentId, feature } = message;
+  if (typeof agentId !== "string" || !NOTE_ID.test(agentId)) return undefined;
+  if (feature === "") return { agentId, feature: undefined };
+  return typeof feature === "string" && isFeatureName(feature) ? { agentId, feature } : undefined;
+}
+
 /** Your new name for a project (empty clears it). Anything but two plain strings is ignored. */
 export function parseRenameMessage(text: string): { project: string; name: string } | undefined {
   const message = parseJson(text);
@@ -189,6 +223,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       ...(deps.chat !== undefined ? { chat: deps.chat.newest() } : {}),
       ...(deps.modelRules !== undefined ? { modelRules: deps.modelRules.view() } : {}),
       ...(deps.alerts !== undefined ? { alerts: deps.alerts.view() } : {}),
+      features: deps.projection.features(),
       ...(deps.projectNames !== undefined ? { projectNames: deps.projectNames.view() } : {}),
       ...(deps.work !== undefined ? { work: deps.work() } : {}),
       ...(deps.plan !== undefined ? { plan: deps.plan() } : {}),
@@ -207,6 +242,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (message.kind === "model_rules_changed" && deps.modelRules !== undefined) {
         send({ type: "model_rules", ...deps.modelRules.view() });
       }
+      if (message.kind === "features_changed") send({ type: "features", features: message.features });
       if (message.kind === "alerts_changed") send({ type: "alerts", alerts: message.alerts });
       if (message.kind === "project_names_changed") send({ type: "project_names", names: message.names });
     });
@@ -222,7 +258,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       );
     }
 
-    // After the key, a window may send only an answer, a model action, your alert switches or a walk; anything else (such as an old page asking for
+    // After the key, a window may send only an answer, a model action, your alert switches, a feature approval or name, or a walk; anything else (such as an old page asking for
     // model-written lines) is ignored. Only the office itself asks the fun desk (office-life).
     let lastWalk = -Infinity;
     socket.on("message", (data) => {
@@ -251,6 +287,18 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (alerts !== undefined) {
         // Saved and told to every window (this one too) through the bus.
         deps.alerts?.set(alerts);
+        return;
+      }
+      const approval = deps.features === undefined ? undefined : parseFeatureApproval(text);
+      if (approval !== undefined) {
+        deps.features?.approve(approval.project, approval.feature, approval.stage);
+        return;
+      }
+      const naming = deps.features === undefined ? undefined : parseFeatureName(text);
+      if (naming !== undefined) {
+        // The thread the card is about, found by the office: a window never names a session id.
+        const sessionId = deps.projection.sessionOf(naming.agentId);
+        if (sessionId !== undefined) deps.features?.name(sessionId, naming.feature);
         return;
       }
       const rename = deps.projectNames === undefined ? undefined : parseRenameMessage(text);

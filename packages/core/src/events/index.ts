@@ -15,6 +15,7 @@ export {
 export {
   agentEventSchema,
   isDeviceName,
+  isFeatureName,
   isStartCode,
   isThreadId,
   isModelId,

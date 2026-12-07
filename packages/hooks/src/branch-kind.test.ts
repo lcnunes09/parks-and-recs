@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kindFor, kindOfBranch, type BranchReader } from "./branch-kind.ts";
+import { featureFor, featureOfBranch, kindFor, kindOfBranch, type BranchReader } from "./branch-kind.ts";
 
 describe("kindOfBranch", () => {
   it.each([
@@ -52,5 +52,39 @@ describe("kindFor", () => {
   it("sends nothing when there is no git, or the branch has another name", () => {
     expect(kindFor("/nowhere", reader({}))).toBeUndefined();
     expect(kindFor("/work/app", reader({ "/work/app": "claude/abc" }))).toBeUndefined();
+  });
+});
+
+describe("featureOfBranch (work-pipeline)", () => {
+  it.each([
+    ["spec/show-questions-in-needs-you", "show-questions-in-needs-you"],
+    ["feat/show-questions-in-needs-you", "show-questions-in-needs-you"],
+    ["fix/safari-export", "safari-export"],
+  ])("reads the topic of %s", (branch, feature) => {
+    expect(featureOfBranch(branch)).toBe(feature);
+  });
+
+  it.each([
+    "claude/project-thread-2myk4g",
+    "main",
+    "fix/has space",
+    "fix/Upper",
+    "fix/a/b",
+    "release/v0.8.0",
+    `fix/${"x".repeat(61)}`,
+    "fix/",
+    "fix",
+    undefined,
+  ])("sends nothing for %s", (branch) => {
+    expect(featureOfBranch(branch)).toBeUndefined();
+  });
+
+  it("is found where the kind is found", () => {
+    const reader: BranchReader = {
+      branchAt: (folder) => (folder === "/work/app" ? "spec/new-thing" : undefined),
+      reposInside: (folder) => (folder === "/work" ? ["/work/app"] : []),
+    };
+    expect(featureFor("/work", reader)).toBe("new-thing");
+    expect(featureFor("/nowhere", reader)).toBeUndefined();
   });
 });
