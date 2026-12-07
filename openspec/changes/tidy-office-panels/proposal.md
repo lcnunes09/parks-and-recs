@@ -35,8 +35,8 @@ On 2026-12-07 you looked at v0.13.0 and found five problems:
   30 days.
 - **Needs you lives in one place.** On Projects, Board, Tokens and Control tower the left column steps aside. While
   something waits, an orange "Needs you 2" button sits with the tabs and takes you back to it.
-- **A calmer Control tower.** One quiet facts line ("Model rule: Sonnet 5.5 · Plan meter: off") replaces the two
-  banners. "Needs your OK" becomes "Asks you before", with a line saying these are standing rules and that what
+- **A calmer Control tower.** The house rule banner is gone (PR #193), and the plan meter becomes one quiet line
+  instead of a banner. "Needs your OK" becomes "Asks you before", with a line saying these are standing rules and that what
   waits right now is in Needs you. Tool lists fold to "6 tools" (click to see them), so each agent is one line.
 
 The prototype shows all of this (v6.9): https://claude.ai/artifact/XzR2Ue1ipkGVCMiBd5E2aq
@@ -61,5 +61,4 @@ None.
 - Office: remembers each project's last note (rebuilt from the history it already keeps).
 - Window: left column layout, chat, quiet rows, Projects, Control tower, the tabs' Needs you button.
 - No new dependency. 0 tokens. Nothing new leaves your computer or a session.
-- Works with the other open changes: the house rule line leaves Team in PR #193 (this change removes the Control
-  tower banners); Needs you items for cloud questions (PR #195) appear in the same pinned Needs you.
+- Works with the other open changes: the house rule line leaves Team in PR #193 (and from the Control tower); Needs you items for cloud questions (PR #195) appear in the same pinned Needs you.

@@ -17,8 +17,8 @@ a name SHALL open the agent card. Agents not heard from for over an hour SHALL b
 
 ### Requirement: A calm Control tower
 The Control tower SHALL say that its rules are standing rules and that what waits for you right now is in Needs
-you, and SHALL call that column "Asks you before", never "Needs your OK". Office-wide facts (the model rule, the
-plan meter) SHALL show as one quiet line, not as banners. Each agent SHALL take one line: several tools SHALL fold
+you, and SHALL call that column "Asks you before", never "Needs your OK". Office-wide facts (such as the plan meter)
+SHALL show as one quiet line, not as banners. Each agent SHALL take one line: several tools SHALL fold
 to their count ("6 tools") and open on request.
 
 #### Scenario: Standing rules, not asks

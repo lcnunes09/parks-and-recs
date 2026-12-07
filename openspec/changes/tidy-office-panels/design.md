@@ -65,7 +65,7 @@ No new storage: it comes from the history the office already keeps (the 30-day w
 
 ### 6. Control tower
 
-- Replace the house rule and plan meter banners with one `.facts` line of quiet pills.
+- The house rule line is removed by #193. The plan meter banner becomes one `.facts` line of quiet pills.
 - Column "Needs your OK" → "Asks you before", values as small chips; "Nothing" muted. Lede states these are
   standing rules and that current asks are in Needs you.
 - "Can use" → "Tools": a single entry shows as text; several show as `<details><summary>6 tools</summary>`. Rows
