@@ -127,6 +127,39 @@ describe("projectNameFor", () => {
   });
 });
 
+describe("projectNameFor never names a project after a home or system folder (tidy-office-panels)", () => {
+  it.each(["user", "root", "home", "tmp", "temp"])("reports unknown for a plain folder called %s", (name) => {
+    const root = mkdtempSync(join(tmpdir(), "generic-"));
+    dirs.push(root);
+    const folder = join(root, name);
+    mkdirSync(folder);
+
+    expect(projectNameFor(folder)).toBe("unknown");
+  });
+
+  it("reports unknown for the system temporary folder", () => {
+    expect(projectNameFor(tmpdir())).toBe("unknown");
+  });
+
+  it("still uses the one repository inside a generic folder", () => {
+    const root = mkdtempSync(join(tmpdir(), "generic-"));
+    dirs.push(root);
+    const home = join(root, "user");
+    mkdirSync(join(home, "parks-and-recs", ".git"), { recursive: true });
+
+    expect(projectNameFor(home)).toBe("parks-and-recs");
+  });
+
+  it("keeps an ordinary folder's name", () => {
+    const root = mkdtempSync(join(tmpdir(), "generic-"));
+    dirs.push(root);
+    const folder = join(root, "taxes");
+    mkdirSync(folder);
+
+    expect(projectNameFor(folder)).toBe("taxes");
+  });
+});
+
 describe("projectNameFor a Windows folder (connect-codex-windows-app)", () => {
   it("names only the folder when the Windows Codex app reports a Windows path, never the path", () => {
     expect(projectNameFor("C:\\Users\\owner\\dev\\mobile-app")).toBe("mobile-app");

@@ -1,4 +1,5 @@
 import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
 /** Git's config is a few hundred bytes; a bigger file is not one we trust, so it is never read. */
@@ -84,7 +85,7 @@ function onlyRepositoryIn(dir: string): string | undefined {
  *    "parks-and-recs"; else the folder's own name.
  * 2. No repository above, but exactly one repository directly inside the start folder (a Claude cloud thread starts
  *    in its home folder, with the repository one level down): that repository's name.
- * 3. Otherwise the start folder's own name, as before.
+ * 3. Otherwise the start folder's own name, unless it is a home or system folder: then the reserved `unknown`.
  */
 export function projectNameFor(cwd: string): string {
   const start = fromWindowsPath(cwd);
@@ -97,7 +98,25 @@ export function projectNameFor(cwd: string): string {
     dir = parent;
   }
   const inside = onlyRepositoryIn(cwd);
-  return inside === undefined ? basename(cwd) : nameOf(inside);
+  return inside === undefined ? folderName(start) : nameOf(inside);
+}
+
+/** The reserved name for work that has no sensible project name; the office shows it as "Other work". */
+export const UNKNOWN_PROJECT = "unknown";
+
+const GENERIC_FOLDERS = new Set(["user", "root", "home", "tmp", "temp", "var", "usr", "opt"]);
+
+/**
+ * A plain folder's name, unless it is a home or system folder (the person's home, the temporary folder, "user",
+ * "root"...): those say nothing about the work, so they report the reserved name instead.
+ */
+function folderName(folder: string): string {
+  const name = basename(folder);
+  const generic =
+    name === "" ||
+    GENERIC_FOLDERS.has(name.toLowerCase()) ||
+    [homedir(), tmpdir()].some((known) => fromWindowsPath(known) === folder);
+  return generic ? UNKNOWN_PROJECT : name;
 }
 
 /**
