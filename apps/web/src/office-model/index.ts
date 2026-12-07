@@ -136,7 +136,7 @@ export {
   type Ask,
   type ProjectView,
 } from "./projects.ts";
-export { HIP_HEIGHT, LIFE_POSES, motionAt, POSES, SEATED, type Pose } from "./poses.ts";
+export { breath, HIP_HEIGHT, LIFE_POSES, motionAt, POSES, SEATED, type Pose } from "./poses.ts";
 export { denyQuestion, isQuestion, type Behavior, type Question } from "./questions.ts";
 export * from "./budget.ts";
 export {
@@ -154,3 +154,14 @@ export {
   type ModelRow,
   type ModelRules,
 } from "./model-rule.ts";
+export {
+  badgedIcon,
+  BASE_TITLE,
+  needsYouQueue,
+  nextToShow,
+  petLiesDown,
+  petSits,
+  showsLantern,
+  tabTitle,
+  type NeedsYouQueue,
+} from "./needs-you-alert.ts";

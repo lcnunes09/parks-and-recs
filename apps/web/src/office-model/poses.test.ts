@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LIFE_POSES, motionAt, POSES, HIP_HEIGHT, SEATED } from "./poses.ts";
+import { breath, LIFE_POSES, motionAt, POSES, HIP_HEIGHT, SEATED } from "./poses.ts";
 
 describe("POSES", () => {
   it("raises a hand with an orange ring when waiting for you", () => {
@@ -70,5 +70,22 @@ describe("sitting", () => {
   it("sits on a seat about half a unit high, like the desk chairs and the sofa", () => {
     expect(HIP_HEIGHT + SEATED.drop).toBeGreaterThan(0.45);
     expect(HIP_HEIGHT + SEATED.drop).toBeLessThan(0.55);
+  });
+});
+
+describe("breath: the lantern over a waiting desk (spec: needs-you-alert)", () => {
+  it("glows slowly brighter and dimmer, never below three quarters, so it never blinks", () => {
+    const glows = Array.from({ length: 64 }, (_, i) => breath(i * 0.1, false));
+    expect(Math.min(...glows)).toBeGreaterThanOrEqual(0.75);
+    expect(Math.max(...glows)).toBeLessThanOrEqual(1);
+    expect(Math.max(...glows) - Math.min(...glows)).toBeGreaterThan(0.2);
+    // Slow: a tenth of a second changes it only a little.
+    for (let i = 1; i < glows.length; i += 1) {
+      expect(Math.abs((glows.at(i) ?? 0) - (glows.at(i - 1) ?? 0))).toBeLessThan(0.05);
+    }
+  });
+
+  it("Reduced motion: shines steadily", () => {
+    expect(new Set([0, 0.7, 1.6, 2.9].map((t) => breath(t, true)))).toEqual(new Set([1]));
   });
 });

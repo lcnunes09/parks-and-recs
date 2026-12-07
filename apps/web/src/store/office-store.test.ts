@@ -27,6 +27,16 @@ describe("office store", () => {
     ]);
   });
 
+  it("keeps the office's alert switches, all on until the office says otherwise", () => {
+    const store = createOfficeStore();
+    expect(store.getState().alerts).toEqual({ lantern: true, pixel: true, jumpKey: true, tabCount: true });
+    const off = { lantern: true, pixel: true, jumpKey: true, tabCount: false };
+    store.getState().apply({ type: "snapshot", team, agents: [], alerts: off });
+    expect(store.getState().alerts).toEqual(off);
+    store.getState().apply({ type: "alerts", alerts: { ...off, lantern: false } });
+    expect(store.getState().alerts.lantern).toBe(false);
+  });
+
   it("keeps the open questions from the picture and replaces them on each change", () => {
     const store = createOfficeStore();
     expect(store.getState().questions).toEqual([]);

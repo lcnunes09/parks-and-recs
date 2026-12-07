@@ -14,7 +14,7 @@ import {
   walletOf,
   type Budget,
 } from "../office-model/index.ts";
-import type { ChatLine } from "@parks-and-recs/core";
+import { ALERTS_ON, type ChatLine, type NeedsYouAlerts } from "@parks-and-recs/core";
 
 /** The chat shows the office's newest lines; the office keeps today's chat, so a reload shows the same ones. */
 export const CHAT_LIMIT = 100;
@@ -49,6 +49,8 @@ export interface OfficeState {
   readonly cloudCrew: CloudCrewFlag;
   /** The model rule: your standing approvals and open alerts (none until the office says). */
   readonly modelRules: ModelRules;
+  /** Your "Needs you alerts" switches, as the office keeps them for every window (all on until it says). */
+  readonly alerts: NeedsYouAlerts;
 }
 
 export interface OfficeActions {
@@ -112,6 +114,7 @@ export function createOfficeStore({
     budget: BUDGET_OFF,
     cloudCrew: { on: false },
     modelRules: NO_MODEL_RULES,
+    alerts: ALERTS_ON,
     markSeen: (key) => {
       const next = new Set(get().seen).add(key);
       set({ seen: next });
@@ -134,7 +137,12 @@ export function createOfficeStore({
             // The office's own chat: the same lines in every tab and after every reload.
             chat: (event.chat ?? []).slice(-CHAT_LIMIT),
             modelRules: event.modelRules ?? NO_MODEL_RULES,
+            alerts: event.alerts ?? ALERTS_ON,
           });
+          return;
+        case "alerts":
+          // The office's echo of a change, from this window or another: the office stays the source of truth.
+          set({ alerts: event.alerts });
           return;
         case "model_rules":
           set({ modelRules: event.modelRules });
