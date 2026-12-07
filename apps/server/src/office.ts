@@ -171,6 +171,7 @@ export async function startOffice({
     now: () => clock.now().getTime(),
   });
 
+  const lifeNow = lifeClock(config.lifeTime, () => clock.now().getTime());
   // Office life runs here, not in each page, so a refresh, a second tab and the next start all see one office.
   const life = startOfficeLife({
     log,
@@ -178,7 +179,10 @@ export async function startOffice({
     team,
     bus,
     // The real clock, unless the browser tests hold the time of day (OFFICE_LIFE_TIME).
-    now: lifeClock(config.lifeTime, () => clock.now().getTime()),
+    now: lifeNow,
+    // Exactly 0 in a real office, so every computer reads the same moments from the same notes.
+    shiftMs: config.lifeTime === undefined ? 0 : lifeNow() - clock.now().getTime(),
+    computer: relay?.device ?? hostname,
     later: (run, ms) => {
       const timer = setTimeout(run, ms);
       timer.unref();

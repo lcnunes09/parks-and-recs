@@ -14,7 +14,12 @@ const settings: DaySettings = {
   canTalk: false,
 };
 
-function hostAt(start: number, officeSeed = "office", history: readonly LifeInput[] = []) {
+function hostAt(
+  start: number,
+  officeSeed = "office",
+  history: readonly LifeInput[] = [],
+  beforeSecond?: () => void,
+) {
   const time = fakeTime(start);
   const lived: Lived[] = [];
   const host = new LifeHost({
@@ -24,6 +29,7 @@ function hostAt(start: number, officeSeed = "office", history: readonly LifeInpu
     settings,
     history,
     onSecond: (second) => lived.push(second),
+    ...(beforeSecond !== undefined ? { beforeSecond } : {}),
   });
   host.start();
   return { host, time, lived };
@@ -129,6 +135,67 @@ describe("LifeHost", () => {
     late.host.add(thinking(TEN_AM + 2_500));
 
     expect(late.host.frame()).toEqual(onTime.host.frame());
+  });
+
+  it("the same input heard twice (an office's own note back from the relay) is lived once", () => {
+    const once = hostAt(TEN_AM);
+    const twice = hostAt(TEN_AM);
+    const walk: LifeInput = { at: TEN_AM + 200, id: "walk:Ahsoka:1", kind: "walk", place: "cafe" };
+    once.host.add(walk);
+    twice.host.add(walk);
+    once.time.moveTo(TEN_AM + 5_000);
+    twice.time.moveTo(TEN_AM + 5_000);
+    twice.host.add(walk);
+
+    expect(twice.host.keptInputs()).toBe(1);
+    expect(twice.host.frame()).toEqual(once.host.frame());
+  });
+
+  it("Back from sleep: a corrected list of statuses replaces the old one, ending where an office that knew all along is", () => {
+    const knew = hostAt(TEN_AM);
+    const corrected = hostAt(TEN_AM);
+    const truth = [thinking(TEN_AM + 2_500, "t"), builderIs("idle", TEN_AM + 9_000, "i")];
+    knew.host.setStatus(truth);
+    corrected.host.setStatus([thinking(TEN_AM + 2_500, "t"), builderIs("idle", TEN_AM + 4_000, "early")]);
+    for (let s = 1; s <= 30; s += 1) {
+      knew.time.moveTo(TEN_AM + s * 1_000);
+      corrected.time.moveTo(TEN_AM + s * 1_000);
+    }
+    corrected.host.setStatus(truth);
+
+    expect(corrected.host.keptInputs()).toBe(2);
+    expect(corrected.host.frame()).toEqual(knew.host.frame());
+  });
+
+  it("the same list of statuses again changes nothing and replays nothing", () => {
+    const { host, time } = hostAt(TEN_AM);
+    host.setStatus([thinking(TEN_AM + 500, "t")]);
+    time.moveTo(TEN_AM + 3_000);
+    const frame = host.frame();
+    host.setStatus([thinking(TEN_AM + 500, "t")]);
+
+    expect(host.frame()).toBe(frame);
+  });
+
+  it("statuses from before today are left out, as with any input", () => {
+    const { host, time } = hostAt(TEN_AM);
+    time.moveTo(TEN_AM + 3_000);
+    const frame = host.frame();
+    host.setStatus([thinking(MIDNIGHT - 60_000, "yesterday")]);
+
+    expect(host.keptInputs()).toBe(0);
+    expect(host.frame()).toBe(frame);
+  });
+
+  it("asks for news just before each second, so news can be applied without replaying", () => {
+    let asked = 0;
+    const { time } = hostAt(TEN_AM, "office", [], () => {
+      asked += 1;
+    });
+    time.moveTo(TEN_AM + 1_000);
+    time.moveTo(TEN_AM + 2_000);
+
+    expect(asked).toBe(2);
   });
 
   it("After an update: a restarted office replays today so far and lives the same moment", () => {
