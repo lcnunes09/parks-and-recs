@@ -2,7 +2,9 @@ import { useEffect, useRef } from "react";
 import {
   type AgentLife,
   cardRoleOf,
+  agoWords,
   doingNow,
+  quietNews,
   modelWords,
   moodOf,
   moodWord,
@@ -79,7 +81,7 @@ export function AgentCard({
       <dl>
         <dt>Status</dt>
         <dd>
-          <StatusDot agent={row} /> {STATUS[row.state].word}
+          <StatusDot agent={row} quiet={quietNews(row, now) !== undefined} /> {STATUS[row.state].word}
         </dd>
         <dt>Feeling</dt>
         <dd>{moodWord(moodOf(row.state, life))}</dd>
@@ -95,6 +97,12 @@ export function AgentCard({
         </dd>
         <dt>How long</dt>
         <dd>{sinceWords(row.since, now) || "—"}</dd>
+        {quietNews(row, now) !== undefined && (
+          <>
+            <dt>Last news</dt>
+            <dd>{agoWords(row.lastHeardAt, now)}</dd>
+          </>
+        )}
         {row.sessionName !== undefined && (
           <>
             <dt>Session</dt>

@@ -1802,3 +1802,20 @@ code {
   font-size: 11px;
   font-weight: 600;
 }
+
+/* Quiet work (tidy-office-panels): a working agent with no news for a while looks hollow and says how long. */
+.dot.stale {
+  background: transparent !important;
+  box-shadow: inset 0 0 0 2px currentcolor;
+}
+
+.quiet-news {
+  color: #8a6100;
+  font-style: italic;
+}
+
+@media (prefers-color-scheme: dark) {
+  .quiet-news {
+    color: #e3b341;
+  }
+}
