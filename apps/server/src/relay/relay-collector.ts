@@ -1,11 +1,13 @@
 import { parseAgentEvent, type AgentEvent } from "@parks-and-recs/core";
-import { repeat } from "./repeat.ts";
+import { repeat, type Repeating } from "./repeat.ts";
 
 /** How often the office asks the relay for new cloud notes while sessions are active. */
 export const POLL_DELAY_MS = 5_000;
 /** After this long with nothing new, the office asks less often, to stay well inside the free plan. */
 export const QUIET_AFTER_MS = 10 * 60_000;
 export const IDLE_DELAY_MS = 15_000;
+/** With a line open to the relay, the office hears about news there and only asks now and then as a safety net. */
+export const LISTENING_DELAY_MS = 5 * 60_000;
 /** When the relay cannot be reached, wait longer before trying again. */
 export const ERROR_DELAY_MS = 30_000;
 /** The relay hands out at most this many notes per page; a full page means there are more waiting. */
@@ -27,6 +29,8 @@ export interface RelayCollectorDeps {
   readonly onCaughtUp?: () => void;
   /** Called once, when another computer's office shares under this computer's name. */
   readonly onSameName?: () => void;
+  /** True while a line to the relay is open: news arrives on it, so asking can be rare (cloud-status-in-real-time). */
+  readonly listening?: () => boolean;
   /** Called when the relay starts refusing the read key (true) or lets the office in again (false); only on a change. */
   readonly onRefusedChange?: (refused: boolean) => void;
 }
@@ -101,8 +105,9 @@ export class RelayCollector {
     }
 
     if (page.notes.length >= PAGE_SIZE) return 0;
+    if (page.notes.length > 0) this.lastNewAt = this.deps.now();
+    if (this.deps.listening?.() === true) return LISTENING_DELAY_MS;
     if (page.notes.length > 0) {
-      this.lastNewAt = this.deps.now();
       return POLL_DELAY_MS;
     }
     return this.deps.now() - this.lastNewAt >= QUIET_AFTER_MS ? IDLE_DELAY_MS : POLL_DELAY_MS;
@@ -219,6 +224,6 @@ export function fetchFromRelay(
 }
 
 /** Keeps asking until stopped, waiting as long as each ask says. */
-export function startCollecting(collector: RelayCollector): { stop(): void } {
+export function startCollecting(collector: RelayCollector): Repeating {
   return repeat(() => collector.pollOnce());
 }

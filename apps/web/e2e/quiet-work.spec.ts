@@ -1,0 +1,38 @@
+import { expect, test } from "@playwright/test";
+import { TestOffice } from "./office.ts";
+
+/** Its own office, so Sam has no earlier notes: a note dated 12 minutes ago is then his newest (tidy-office-panels). */
+const office = new TestOffice();
+
+test.beforeAll(async () => {
+  await office.start();
+});
+
+test.afterAll(async () => {
+  await office.remove();
+});
+
+test.use({ viewport: { width: 1440, height: 800 } });
+
+test("Quiet work: Sam running a command for 12 minutes with no news says so, and looks hollow", async ({
+  page,
+}) => {
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+  const twelveMinutesAgo = new Date(Date.now() - 12 * 60_000).toISOString();
+  await office.post("tool_started", "generalist", { tool: "Bash", occurredAt: twelveMinutesAgo });
+
+  const row = page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Sam/ });
+  await expect(row).toContainText("Running a command");
+  await expect(row).toContainText(/no news for 1[12] min/);
+  await expect(row.locator(".dot")).toHaveClass(/stale/);
+  await page.screenshot({ path: "design-shots/desktop-quiet-work.png" });
+
+  await row.click();
+  await expect(page.getByRole("dialog", { name: "Sam" })).toContainText(/Last news\s*1[12] min ago/);
+  await page.screenshot({ path: "design-shots/desktop-quiet-work-card.png" });
+
+  // News arrives again: the words go away.
+  await office.post("tool_started", "generalist", { tool: "Edit" });
+  await expect(row).not.toContainText("no news");
+});

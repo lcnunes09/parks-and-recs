@@ -5,6 +5,7 @@ import {
   ERROR_DELAY_MS,
   fetchFromRelay,
   IDLE_DELAY_MS,
+  LISTENING_DELAY_MS,
   POLL_DELAY_MS,
   RelayCollector,
   RelayRefusedError,
@@ -26,7 +27,7 @@ const note = (eventId: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
-function collector(pages: (NotesPage | Error)[]) {
+function collector(pages: (NotesPage | Error)[], listening?: () => boolean) {
   let now = T0;
   const asked: number[] = [];
   const recorded: AgentEvent[] = [];
@@ -42,6 +43,7 @@ function collector(pages: (NotesPage | Error)[]) {
       recorded.push(event);
     },
     now: () => now,
+    ...(listening ? { listening } : {}),
   });
   return { c, asked, recorded, flips, advance: (ms: number) => (now += ms) };
 }
@@ -346,6 +348,35 @@ describe("fetchFromRelay", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("RelayCollector with a line open (cloud-status-in-real-time)", () => {
+  it("while the line is up, only asks again as a safety net, every 5 minutes", async () => {
+    const { c } = collector([{ notes: [{ seq: 1, note: note("e1") }] }, { notes: [] }], () => true);
+    expect(await c.pollOnce()).toBe(LISTENING_DELAY_MS);
+    expect(await c.pollOnce()).toBe(LISTENING_DELAY_MS);
+    expect(LISTENING_DELAY_MS).toBe(5 * MINUTE);
+  });
+
+  it("still asks again at once when a full page says there is more", async () => {
+    const full = {
+      notes: Array.from({ length: 500 }, (_, n) => ({ seq: n + 1, note: note(`e${String(n)}`) })),
+    };
+    const { c } = collector([full], () => true);
+    expect(await c.pollOnce()).toBe(0);
+  });
+
+  it("when the line is down, asks every 5 s then every 15 s, as before", async () => {
+    const { c, advance } = collector([{ notes: [{ seq: 1, note: note("e1") }] }, { notes: [] }], () => false);
+    expect(await c.pollOnce()).toBe(POLL_DELAY_MS);
+    advance(11 * MINUTE);
+    expect(await c.pollOnce()).toBe(IDLE_DELAY_MS);
+  });
+
+  it("a relay that cannot be reached is still asked again in 30 s, line or not", async () => {
+    const { c } = collector([new Error("down")], () => true);
+    expect(await c.pollOnce()).toBe(ERROR_DELAY_MS);
   });
 });
 
