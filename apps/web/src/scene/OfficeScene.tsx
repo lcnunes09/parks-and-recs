@@ -6,6 +6,7 @@ import { useStore } from "zustand";
 import {
   atGate,
   ceoDrawn,
+  deskEffect,
   doingNow,
   drawnAgent,
   foodBubble,
@@ -25,6 +26,7 @@ import {
   WING_WIDTH,
   wingsFor,
   type AgentLife,
+  type DeskEffect,
   type FullLook,
 } from "../office-model/index.ts";
 import { createLifeStore, type LifeStore } from "../store/life-store.ts";
@@ -34,6 +36,7 @@ import { TokenPill } from "../panels/TokenPill.tsx";
 import { Building } from "./Building.tsx";
 import { Character } from "./Character.tsx";
 import { Desk } from "./Desk.tsx";
+import { DeskEffects } from "./DeskEffects.tsx";
 import { Lot } from "./Lot.tsx";
 import { Mover } from "./Mover.tsx";
 import { Pet } from "./Pet.tsx";
@@ -93,10 +96,13 @@ function Tag({
   row,
   food,
   said,
+  effect = "none",
   onSelect,
   titleOf,
 }: {
   readonly row: AgentRow;
+  /** The desk's effect, named on the tag so tests can see it; the effect itself is drawn in 3D. */
+  readonly effect?: DeskEffect;
   /** What the agent is saying in a conversation with other free agents (office chat). */
   readonly said?: string | undefined;
   /** What the agent is eating at the lunch table; work always comes first in the bubble. */
@@ -112,7 +118,7 @@ function Tag({
   const chatting = !working && said !== undefined;
   return (
     <Html position={[0, 2.5, 0]} center zIndexRange={[20, 0]}>
-      <div className={`tag ${row.state === "blocked" ? "tag-waiting" : ""}`}>
+      <div className={`tag ${row.state === "blocked" ? "tag-waiting" : ""}`} data-effect={effect}>
         {bubble !== undefined && <div className={chatting ? "bubble said" : "bubble"}>{bubble}</div>}
         <button
           type="button"
@@ -148,12 +154,15 @@ function Tag({
 function Agent({
   row,
   life,
+  seen,
   reducedMotion,
   onSelect,
   titleOf,
   lanternOn,
 }: {
   readonly row: AgentRow;
+  /** Answers you marked "Got it", so a seen answer stops glowing. */
+  readonly seen: ReadonlySet<string>;
   readonly titleOf: (agentId: string) => string;
   readonly life: LifeStore;
   readonly reducedMotion: boolean;
@@ -165,6 +174,7 @@ function Agent({
   const lived: AgentLife | undefined = useStore(life, (s) => s.world.agents.get(row.agentId));
   const said = useStore(life, (s) => s.speaking.get(row.agentId));
   const drawn = drawnAgent(row.state, lived, place.facing);
+  const effect = deskEffect(row, seen, drawn.atDesk && drawn.pose.present);
   const select = () => {
     onSelect(row.agentId);
   };
@@ -182,9 +192,11 @@ function Agent({
           items={row.member.desk}
           light={lightFor(row.state)}
           locked={atGate(row)}
+          screen={effect === "run" ? "terminal" : "normal"}
           lantern={showsLantern(row, lanternOn)}
           reducedMotion={reducedMotion}
         />
+        <DeskEffects effect={effect} reducedMotion={reducedMotion} />
         {!drawn.pose.present && <Tag row={row} onSelect={onSelect} titleOf={titleOf} />}
       </group>
       {drawn.pose.present && (
@@ -198,7 +210,14 @@ function Agent({
               mood={moodOf(row.state, lived)}
             />
           </group>
-          <Tag row={row} food={foodBubble(lived)} said={said} onSelect={onSelect} titleOf={titleOf} />
+          <Tag
+            row={row}
+            food={foodBubble(lived)}
+            said={said}
+            effect={effect}
+            onSelect={onSelect}
+            titleOf={titleOf}
+          />
         </Mover>
       )}
     </>
@@ -369,9 +388,13 @@ export interface OfficeSceneProps {
   readonly ceoLook: FullLook;
   /** Office life: where everyone is. Left out, everyone stays at their desks (as before office life). */
   readonly life?: LifeStore;
+  /** Answers you marked "Got it" (For you). Left out, every waiting answer glows. */
+  readonly seen?: ReadonlySet<string>;
   /** "Lantern over the desk" (needs-you-alert). On if left out. */
   readonly lantern?: boolean;
 }
+
+const NOTHING_SEEN: ReadonlySet<string> = new Set();
 
 /** The 3D office. Reads only what it is given and draws it; all decisions live in the office model. */
 export default function OfficeScene({
@@ -380,6 +403,7 @@ export default function OfficeScene({
   onSelect,
   ceoLook,
   life,
+  seen = NOTHING_SEEN,
   lantern = true,
 }: OfficeSceneProps) {
   const controls = useRef<Controls | null>(null);
@@ -432,6 +456,7 @@ export default function OfficeScene({
             key={row.agentId}
             row={row}
             life={lifeStore}
+            seen={seen}
             reducedMotion={reducedMotion}
             onSelect={onSelect}
             titleOf={titleOf}

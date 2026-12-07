@@ -1,5 +1,6 @@
 // The office model: everything the window shows, in plain TypeScript with no React or 3D, so it is all unit-tested.
 export { inTheCloud, placeOf, placesWords } from "./cloud-crew.ts";
+export { deskEffect, effectMotionAt, GLOW, type DeskEffect } from "./desk-effect.ts";
 export { doingNow } from "./doing-now.ts";
 export { cardRoleOf, nameOf, nameOrId, roleOf, type Named } from "./names.ts";
 export { forYou, seenKey } from "./for-you.ts";

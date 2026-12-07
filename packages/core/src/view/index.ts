@@ -38,4 +38,5 @@ export {
 export { hashText, randomFrom, seededRandom, type RandomCursor } from "./random.ts";
 export { agoWords, sinceWords } from "./since.ts";
 export { byUrgency, STATUS, summaryLine, type AgentView, type StatusGroup } from "./status.ts";
+export { toolEffect, type ToolEffect } from "./tool-effects.ts";
 export { toolWords } from "./tool-words.ts";

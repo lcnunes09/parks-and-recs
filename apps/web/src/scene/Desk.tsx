@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import type { Light } from "../office-model/index.ts";
+import { TERMINAL_SCREEN } from "./DeskEffects.tsx";
 import { Lantern } from "./Lantern.tsx";
 import { Ball, Box, Cone, Cylinder } from "./parts.tsx";
 
@@ -155,6 +156,8 @@ export interface DeskProps {
   readonly light?: Light;
   /** True while the agent waits at a gate: a padlock sits on the screen. */
   readonly locked?: boolean;
+  /** "terminal" while the agent runs a command: the screen turns dark for the terminal effect (show-tool-effects). */
+  readonly screen?: "normal" | "terminal";
   /** The lantern over the desk while its agent waits for you (needs-you-alert). */
   readonly lantern?: boolean;
   /** Reduced motion: the lantern shines steadily. */
@@ -162,7 +165,14 @@ export interface DeskProps {
 }
 
 /** One desk with a screen, keyboard, chair and the agent's own items. Drawn in the desk's own frame. */
-export function Desk({ items, light, locked = false, lantern = false, reducedMotion = false }: DeskProps) {
+export function Desk({
+  items,
+  light,
+  locked = false,
+  screen = "normal",
+  lantern = false,
+  reducedMotion = false,
+}: DeskProps) {
   return (
     <group>
       {lantern && <Lantern reducedMotion={reducedMotion} />}
@@ -172,7 +182,11 @@ export function Desk({ items, light, locked = false, lantern = false, reducedMot
       <Box size={[0.07, 0.76, 0.75]} at={[-0.67, 0.38, -0.75]} color="#b99a77" />
       <Box size={[0.07, 0.76, 0.75]} at={[0.67, 0.38, -0.75]} color="#b99a77" />
       <Box size={[0.75, 0.48, 0.05]} at={[0, 1.12, -1.02]} color="#2a2e33" />
-      <Box size={[0.68, 0.4, 0.02]} at={[0, 1.12, -0.995]} color="#8fc0e6" />
+      <Box
+        size={[0.68, 0.4, 0.02]}
+        at={[0, 1.12, -0.995]}
+        color={screen === "terminal" ? TERMINAL_SCREEN : "#8fc0e6"}
+      />
       <Box size={[0.08, 0.24, 0.08]} at={[0, 0.9, -1.04]} color="#2a2e33" />
       <Box size={[0.55, 0.03, 0.2]} at={[0, 0.83, -0.55]} color="#d9d4ca" />
       <Box size={[0.6, 0.09, 0.6]} at={[0, 0.48, 0.05]} color="#33393f" />
