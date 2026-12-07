@@ -83,7 +83,7 @@ export function TokensTab({
 }) {
   return (
     <section className="page tokens">
-      <h2>Tokens today</h2>
+      <h2>Tokens</h2>
       <WorkTable rows={rows} work={work} budget={budget} plan={plan} now={now} />
       <ThreadsUsingMost work={work} rows={rows} onSelect={onSelect} />
       <FunBudget budget={budget} starName={starName} />
@@ -110,6 +110,9 @@ function WorkTable({
   readonly now: number;
 }) {
   const workOf = (row: AgentRow) => work.agents[row.agentId] ?? row.work;
+  const nobodyReported = rows.every((row) => workOf(row) === undefined);
+  const missing = nobodyReported ? "—" : "Not reported";
+  const funOff = rows.every((row) => walletOf(budget, row.agentId) === undefined);
   const cloudOnly = onlyCloud(rows);
   const total = rows.reduce(
     (sum, row) => ({
@@ -125,6 +128,7 @@ function WorkTable({
         What each agent used on your Claude plan, read from Claude Code&apos;s session logs on your computers
         and in the cloud. Counts only: no prompts, replies or code.
       </p>
+      {nobodyReported && rows.length > 0 && <p className="nonote">Nothing has reported tokens yet.</p>}
       <div className="kpis">
         <PlanMeter card={planMeterCard(plan, "fiveHour", now, cloudOnly)} />
         <PlanMeter card={planMeterCard(plan, "sevenDay", now, cloudOnly)} />
@@ -153,9 +157,9 @@ function WorkTable({
                 return (
                   <tr key={row.agentId}>
                     <th scope="row">{nameOf(row)}</th>
-                    <td className="num">{used === undefined ? "Not reported" : k(used.today)}</td>
-                    <td className="num">{used === undefined ? "Not reported" : k(used.week)}</td>
-                    <td className="num">{walletOf(budget, row.agentId) ?? "Off"}</td>
+                    <td className="num">{used === undefined ? missing : k(used.today)}</td>
+                    <td className="num">{used === undefined ? missing : k(used.week)}</td>
+                    <td className="num">{walletOf(budget, row.agentId) ?? (funOff ? "—" : "Off")}</td>
                   </tr>
                 );
               })}
@@ -182,7 +186,7 @@ function WorkTable({
 /** One plan limit as Claude Code last reported it: "42%" with a bar, or "unknown" and how it fills in. */
 function PlanMeter({ card }: { readonly card: PlanMeterCard }) {
   return (
-    <div className="kpi">
+    <div className={card.value === "unknown" ? "kpi line" : "kpi"}>
       <small>{card.label}</small>
       <strong className={card.quiet === true ? "quiet" : undefined}>
         {card.value === "unknown" ? <span className="unk">unknown</span> : card.value}
