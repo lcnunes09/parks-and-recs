@@ -17,3 +17,4 @@ export {
   type Harness,
   type HarnessEntry,
 } from "./harness.ts";
+export { outsideToolOf } from "./outside-tools.ts";
