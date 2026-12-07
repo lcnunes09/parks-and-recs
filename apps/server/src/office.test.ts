@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
@@ -50,6 +50,45 @@ describe("startOffice", () => {
   it("creates the secret key file, readable only by the owner, on first start", async () => {
     const { config } = await start();
     expect(statSync(config.tokenPath).mode & 0o777).toBe(0o600);
+  });
+
+  it("makes a separate dashboard key, readable only by the owner, that opens the dashboard", async () => {
+    const { office, config } = await start();
+    expect(statSync(config.dashboardTokenPath).mode & 0o777).toBe(0o600);
+    const dashboardKey = readFileSync(config.dashboardTokenPath, "utf8");
+    expect(dashboardKey).not.toBe(readFileSync(config.tokenPath, "utf8"));
+    const key = /=(\S+)/.exec(dashboardKey)?.[1] ?? "";
+    const response = await fetch(`http://127.0.0.1:${String(office.address.port)}/dashboard`, {
+      headers: { authorization: `Bearer ${key}` },
+    });
+    expect(response.status).toBe(200);
+  });
+
+  it("makes a new dashboard key when its file is deleted, and keeps the office key", async () => {
+    const { office, config } = await start();
+    const officeKey = readFileSync(config.tokenPath, "utf8");
+    const oldDashboardKey = readFileSync(config.dashboardTokenPath, "utf8");
+    await office.stop();
+    running.splice(running.indexOf(office), 1);
+    unlinkSync(config.dashboardTokenPath);
+
+    running.push(
+      await startOffice({ config, clock: manualClock(), roster: testRoster, writeLog: () => undefined }),
+    );
+
+    expect(readFileSync(config.dashboardTokenPath, "utf8")).not.toBe(oldDashboardKey);
+    expect(readFileSync(config.tokenPath, "utf8")).toBe(officeKey);
+  });
+
+  it("refuses to start when the dashboard key file can be read by others", async () => {
+    const { office, config } = await start();
+    await office.stop();
+    running.splice(running.indexOf(office), 1);
+    chmodSync(config.dashboardTokenPath, 0o644);
+
+    await expect(
+      startOffice({ config, clock: manualClock(), roster: testRoster, writeLog: () => undefined }),
+    ).rejects.toThrow(/chmod 600/);
   });
 
   it("answers the health check once running", async () => {

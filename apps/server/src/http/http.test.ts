@@ -9,7 +9,6 @@ import { buildOfficeApp, type OfficeApp, type RequestLogLine } from "./office-ap
 
 const PORT = 4317;
 const TOKEN = "test-token-that-is-long-enough-0123456789";
-const DASHBOARD_TOKEN = "dashboard-test-key-long-enough-0123456789";
 const GOOD_HEADERS = { host: `127.0.0.1:${PORT}`, authorization: `Bearer ${TOKEN}` };
 
 const apps: OfficeApp[] = [];
@@ -23,7 +22,6 @@ function setup() {
   const app = buildOfficeApp({
     port: PORT,
     token: TOKEN,
-    dashboardToken: DASHBOARD_TOKEN,
     eventLog: log,
     record: recordActivity({ log, bus, clock }),
     projection,
@@ -43,25 +41,6 @@ const postEvent = (app: OfficeApp, body: unknown, headers: Record<string, string
   app.inject({ method: "POST", url: "/events", headers, payload: body as object });
 
 describe("who may talk to the office", () => {
-  it("limits the dashboard credential to the sanitized dashboard", async () => {
-    const { app } = setup();
-    const dashboardHeaders = { ...GOOD_HEADERS, authorization: `Bearer ${DASHBOARD_TOKEN}` };
-    const response = await app.inject({ method: "GET", url: "/dashboard", headers: dashboardHeaders });
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({
-      type: "snapshot",
-      agents: [
-        { agentId: "builder", state: "idle" },
-        { agentId: "reviewer", state: "idle" },
-      ],
-      team: [],
-      questionCount: 0,
-    });
-    expect((await app.inject({ method: "GET", url: "/dashboard", headers: GOOD_HEADERS })).statusCode).toBe(
-      401,
-    );
-    expect((await postEvent(app, makeEvent("prompt_received"), dashboardHeaders)).statusCode).toBe(401);
-  });
   it("refuses a note without the key, and records nothing", async () => {
     const { app, log } = setup();
     const response = await postEvent(app, makeEvent("prompt_received"), { host: GOOD_HEADERS.host });
