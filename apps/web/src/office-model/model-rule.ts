@@ -57,6 +57,9 @@ export function isModelRules(value: unknown): value is ModelRules {
 export interface ModelRow {
   readonly agentId: string;
   readonly model?: string | undefined;
+  /** What the office counted from the session logs today, per model (used when the session did not report). */
+  readonly work?:
+    { readonly models: readonly { readonly model: string; readonly today: number }[] } | undefined;
   readonly member: {
     /** The roster kind: an outside tool's agent (such as the Codex teammate) is not judged by the house rule. */
     readonly kind?: string | undefined;
@@ -67,8 +70,26 @@ export interface ModelRow {
 
 export type ChipState = "ok" | "approved" | "not-approved";
 
-/** The model the agent uses now: what its session reported, else what the roster sets. */
-const modelOf = (row: ModelRow): string | undefined => row.model ?? row.member.model?.id;
+/**
+ * The one model the agent runs on, and where we know it from: what its session reported, else the model that did
+ * most of today's work in the session log, else (only as a fact about set-up, never as the running model) the roster's.
+ */
+function modelFacts(
+  row: ModelRow,
+): { readonly id: string; readonly from: "reported" | "log" | "roster" } | undefined {
+  if (row.model !== undefined) return { id: row.model, from: "reported" };
+  const logged = (row.work?.models ?? [])
+    .filter((m) => m.today > 0)
+    .reduce<{ model: string; today: number } | undefined>(
+      (best, m) => (best === undefined || m.today > best.today ? m : best),
+      undefined,
+    );
+  if (logged !== undefined) return { id: logged.model, from: "log" };
+  const roster = row.member.model?.id;
+  return roster === undefined ? undefined : { id: roster, from: "roster" };
+}
+
+const modelOf = (row: ModelRow): string | undefined => modelFacts(row)?.id;
 
 /** "2026-12-08" → "Dec 8", in this computer's language. */
 function shortDay(day: string): string {
@@ -109,14 +130,28 @@ function sourceWords(
   return "follows the house rule";
 }
 
+/** The card's own Model line: what the session reported or, failing that, what its log shows; never the roster's. */
+export function sessionModelLine(row: ModelRow): string {
+  const facts = modelFacts(row);
+  if (facts?.from === "reported") return `Started on ${modelWords(facts.id)}`;
+  if (facts?.from === "log") return `${modelWords(facts.id)} (from the session log)`;
+  return "Not reported";
+}
+
 /** The card's Model line (spec: How it runs, on the agent card). */
 export function modelLine(row: ModelRow, rules: ModelRules): string {
-  const model = modelOf(row);
-  if (model === undefined) return "Not reported";
+  const facts = modelFacts(row);
+  if (facts === undefined) return "Not reported";
+  const model = facts.id;
   const tool = outsideToolOf(row.member.kind);
   if (tool !== undefined)
     return `${modelWords(model)} (reported by ${tool}; the Sonnet 5.5 rule is for the Claude team)`;
-  return `${modelWords(model)} (${sourceWords(row.agentId, model, row.member.model, rules, "set for this agent")})`;
+  if (facts.from === "log") return `${modelWords(model)} (from the session log)`;
+  const source = sourceWords(row.agentId, model, row.member.model, rules, "set for this agent");
+  // Only the roster knows: say so, and that the session itself has not said which model it runs on.
+  return facts.from === "roster"
+    ? `Not reported (set in the roster: ${modelWords(model)}, ${source})`
+    : `${modelWords(model)} (${source})`;
 }
 
 /** One line per shift for a scheduled agent, such as "Promo sweep: Haiku 5.5 (set for this shift)". */

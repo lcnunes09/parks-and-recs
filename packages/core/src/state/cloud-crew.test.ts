@@ -112,6 +112,24 @@ describe("where a cloud request came from", () => {
     expect([member?.cloudEnv, member?.startedFrom]).toEqual(["Locked", "remote_projects"]);
   });
 
+  it("keeps the cloud thread's id, from any note of the session, for the card and For you", () => {
+    const events = [
+      note("generalist", "session_started", T0, { threadId: "cse_01ABCDEFGHJKMNPQRSTVWXYZ12" }),
+      note("generalist", "tool_started", T0 + MINUTE),
+    ];
+    expect(sam(events, T0 + MINUTE)?.threadId).toBe("cse_01ABCDEFGHJKMNPQRSTVWXYZ12");
+  });
+
+  it("ignores a thread id on work that does not run in the cloud", () => {
+    const events = [
+      note("reviewer", "tool_started", T0, {
+        runsIn: "terminal",
+        threadId: "cse_01ABCDEFGHJKMNPQRSTVWXYZ12",
+      }),
+    ];
+    expect(shown(events, T0).find((a) => a.agentId === "reviewer")?.threadId).toBeUndefined();
+  });
+
   it("ignores them on work that does not run in the cloud", () => {
     const events = [
       note("reviewer", "tool_started", T0, { runsIn: "terminal", cloudEnv: "Default", startedFrom: "cli" }),
