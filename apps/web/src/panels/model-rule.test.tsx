@@ -120,6 +120,23 @@ describe("Needs you", () => {
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });
 
+  it("shows a model alert in the same shape as a gate: face, name and project (spec: polish-office-ux)", () => {
+    const working = [{ ...sam, project: "parks-and-recs" }, leo, iris, otto];
+    render(
+      <NeedsYouTray
+        rows={working}
+        now={NOW}
+        onShow={() => undefined}
+        modelRules={RULES}
+        onModelAction={vi.fn()}
+      />,
+    );
+
+    const alert = screen.getByRole("list", { name: "Models" }).querySelector(".malert") as HTMLElement;
+    expect(alert.querySelector(".avatar")).not.toBeNull();
+    expect(within(alert).getByText("parks-and-recs")).toBeDefined();
+  });
+
   it("words roster and shift alerts, and hides Approve when the office cannot take it", () => {
     render(
       <NeedsYouTray

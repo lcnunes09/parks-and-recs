@@ -643,9 +643,18 @@ code {
 }
 
 .floating .side > .team-section {
-  flex: 1 1 0;
+  flex: 3 1 0;
   min-height: 7.5rem;
   overflow-y: auto;
+}
+
+/* polish-office-ux: Chat gives way before Team, so four people always show (Team 3 parts, Chat 2). */
+.floating .side > .team-section:not(.chat) {
+  min-height: min(15rem, 32vh);
+}
+
+.floating .side > .team-section.chat {
+  flex-grow: 2;
 }
 
 .floating .side > .team-section:has([aria-expanded="false"]) {
@@ -1618,6 +1627,14 @@ code {
 
 .model-needs .what {
   flex: 1 1 100%;
+}
+
+.model-needs .who {
+  display: flex;
+  flex: 1 1 100%;
+  gap: 8px;
+  align-items: center;
+  font-weight: 600;
 }
 
 .malert .what {

@@ -197,7 +197,7 @@ export function NeedsYouTray({
             {jumpKey && (
               <>
                 {" "}
-                Press <kbd>N</kbd> to jump to the next one.
+                <kbd>N</kbd> jumps to the next one.
               </>
             )}
           </p>

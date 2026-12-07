@@ -200,6 +200,8 @@ describe("NeedsYouTray", () => {
     expect(within(tray).getByText("parks-and-recs")).toBeDefined();
     expect(within(tray).getByText("for 4 min")).toBeDefined();
     expect(within(tray).getByText(/Answer in Claude Code/)).toBeDefined();
+    // One short line of help, shown once (spec: polish-office-ux).
+    expect(tray.querySelectorAll(".hint")).toHaveLength(1);
     expect(within(tray).queryByRole("button", { name: /approve|deny/i })).toBeNull();
     expect(onShow).toHaveBeenCalledWith("reviewer");
   });
@@ -208,7 +210,7 @@ describe("NeedsYouTray", () => {
     const rows = [row("reviewer", "Reviewer", { state: "blocked" })];
     const { rerender } = render(<NeedsYouTray rows={rows} now={NOW} onShow={() => undefined} jumpKey />);
     const tray = screen.getByRole("complementary", { name: "Needs you" });
-    expect(tray.textContent).toContain("Press N to jump to the next one.");
+    expect(tray.textContent).toContain("N jumps to the next one");
 
     rerender(<NeedsYouTray rows={rows} now={NOW} onShow={() => undefined} jumpKey={false} />);
     expect(tray.textContent).not.toContain("Press N");
