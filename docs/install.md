@@ -227,8 +227,10 @@ The office keeps its own count as well, so it stops long before the Console limi
 
 - **Fun wallet:** up to 10k tokens per agent per day, for café chat.
 - **Growth pool:** 5k tokens a day shared by the team, for evening thoughts and the Monday thank-you.
-- **Agent of the Week:** whoever finished the most work last week gets a ★ and a one-time 2k bonus, which it
-  can spend on more café chat once its own wallet runs out.
+- **Agent of the Week:** the teammate who really worked the most last week (time spent working, turns that used
+  tools, and work tokens, each as a share of the team's week) gets a ★ and a one-time 2k bonus, which it can
+  spend on more café chat once its own wallet runs out. If one teammate did nearly all the work, or fewer than
+  two teammates had a full week, nobody gets a star and the chat says so. Choosing costs 0 tokens.
 
 When a wallet or the pool runs out, those agents simply stay quiet until the next day (days
 follow your computer's clock). The new **Tokens** tab shows each wallet, the pool and the star, and each

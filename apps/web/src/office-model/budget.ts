@@ -33,7 +33,7 @@ export interface Budget {
 export interface OfficeLine {
   readonly from: string;
   readonly text: string;
-  readonly kind: "growth" | "star";
+  readonly kind: "growth" | "star" | "notice";
 }
 
 export const BUDGET_OFF: Budget = { on: false };
@@ -73,7 +73,7 @@ export function isOfficeLine(value: unknown): value is OfficeLine {
     isObject(value) &&
     typeof value.from === "string" &&
     typeof value.text === "string" &&
-    (value.kind === "growth" || value.kind === "star")
+    (value.kind === "growth" || value.kind === "star" || value.kind === "notice")
   );
 }
 

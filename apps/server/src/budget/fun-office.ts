@@ -1,4 +1,4 @@
-import type { Persona, SeatedMember } from "@parks-and-recs/core";
+import { WorkTally, type Persona, type SeatedMember } from "@parks-and-recs/core";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { EventLog } from "../event-log/event-log.ts";
@@ -55,6 +55,12 @@ export function startFunOffice(deps: FunOfficeDeps): FunOffice {
     say: (line) => {
       deps.bus.publish({ kind: "office_said", line });
       changed();
+    },
+    // Work tokens for a past week, replayed from the notes; the clock asks once per Monday, so this is cheap.
+    weekTokens: (monday) => {
+      const tally = new WorkTally();
+      for (const event of deps.log.replay()) tally.add(event);
+      return tally.weekTotals(monday);
     },
   });
   return {
