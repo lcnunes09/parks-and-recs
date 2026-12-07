@@ -1818,6 +1818,7 @@ code {
   .quiet-news {
     color: #e3b341;
   }
+}
 
 /* A calm Control tower: chips for what an agent asks before, folded tool lists, one line per agent. */
 .tower td {
