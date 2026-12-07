@@ -56,7 +56,9 @@ jobs:
   browser:
     name: Browser smoke test
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The 3D room is drawn in software on CI, so the design-check scenes are slow: the run takes about 12 minutes
+    # and more with each new scene. 25 leaves room to grow without a slow run being cut off and shown as failing.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

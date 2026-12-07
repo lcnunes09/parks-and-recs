@@ -23,7 +23,23 @@ const turns = (agentId: string, count: number, day: Date) =>
 const SATURDAY = (hour: number) => new Date(2026, 11, 5, hour, 0);
 const MONDAY = (hour: number) => new Date(2026, 11, 7, hour, 0);
 
-function clock(now: Date, events: AgentEvent[], options: { reflection?: string | undefined } = {}) {
+/** `count` working turns of `minutes` each (a request, a tool, a reply), one after another from `day`. */
+function work(agentId: string, count: number, day: Date, minutes = 20): AgentEvent[] {
+  return Array.from({ length: count }, (_, i) => {
+    const start = new Date(day.getTime() + i * 60 * 60_000);
+    return [
+      note("prompt_received", agentId, start),
+      { ...note("tool_started", agentId, new Date(start.getTime() + 60_000)), tool: "Edit" },
+      note("reply_ready", agentId, new Date(start.getTime() + minutes * 60_000)),
+    ];
+  }).flat();
+}
+
+function clock(
+  now: Date,
+  events: AgentEvent[],
+  options: { reflection?: string | undefined; tokens?: Map<string, number> } = {},
+) {
   const ledger = new MemorySpendLedger();
   const said: SaidByOffice[] = [];
   const reflection = vi.fn((_agent: string, _day: DayCount) =>
@@ -38,6 +54,7 @@ function clock(now: Date, events: AgentEvent[], options: { reflection?: string |
     roster: ["builder", "reviewer", "release-keeper"],
     now: () => time,
     say: (line) => said.push(line),
+    ...(options.tokens !== undefined ? { weekTokens: () => options.tokens as Map<string, number> } : {}),
   });
   return { fun, ledger, said, reflection, speech, set: (d: Date) => (time = d.getTime()) };
 }
@@ -95,11 +112,11 @@ describe("FunClock evening thoughts", () => {
 });
 
 describe("FunClock Agent of the Week", () => {
-  it("Picking the star: on Monday, Leo with 41 turns last week gets the star and says thank you", async () => {
-    const events = [
-      ...turns("builder", 41, new Date(2026, 11, 1, 9)),
-      ...turns("reviewer", 37, new Date(2026, 11, 2, 9)),
-    ];
+  const TUESDAY = (hour: number) => new Date(2026, 11, 1, hour);
+  const WEDNESDAY = (hour: number) => new Date(2026, 11, 2, hour);
+
+  it("Picking the star: on Monday, the teammate who really worked most gets the star and says thank you", async () => {
+    const events = [...work("builder", 12, TUESDAY(8)), ...work("reviewer", 10, WEDNESDAY(8))];
     const c = clock(MONDAY(8), events);
 
     await c.fun.tick();
@@ -107,16 +124,60 @@ describe("FunClock Agent of the Week", () => {
 
     expect(c.ledger.starOf("2026-12-07")).toBe("builder");
     expect(c.speech).toHaveBeenCalledTimes(1);
-    expect(c.speech).toHaveBeenCalledWith("builder", 41);
+    expect(c.speech).toHaveBeenCalledWith("builder", { workingTurns: 12, days: 1, minutesWorked: 240 });
     expect(c.said).toEqual([{ from: "builder", text: "Thank you, team!", kind: "star" }]);
     expect(c.fun.star()).toEqual({ agent: "builder", since: "2026-12-07" });
   });
 
-  it("picks nobody after an empty week, and does not pick again", async () => {
+  it("Everything was on one teammate: no star, one calm line, no model call, and no repeat after a restart", async () => {
+    const c = clock(MONDAY(8), [...work("builder", 30, TUESDAY(8)), ...work("reviewer", 5, WEDNESDAY(8))]);
+    await c.fun.tick();
+    await c.fun.tick();
+
+    expect(c.ledger.starOf("2026-12-07")).toBeNull();
+    expect(c.fun.star()).toBeUndefined();
+    expect(c.speech).not.toHaveBeenCalled();
+    expect(c.said).toEqual([
+      { from: "Office", text: "No Agent of the Week: one teammate did nearly all the work.", kind: "notice" },
+    ]);
+  });
+
+  it("Too few teammates worked: no star and says so", async () => {
+    const c = clock(MONDAY(8), [...work("builder", 12, TUESDAY(8)), ...work("reviewer", 2, WEDNESDAY(8))]);
+    await c.fun.tick();
+    expect(c.ledger.starOf("2026-12-07")).toBeNull();
+    expect(c.said).toEqual([
+      {
+        from: "Office",
+        text: "No Agent of the Week: fewer than two teammates had a full week of work.",
+        kind: "notice",
+      },
+    ]);
+  });
+
+  it("picks nobody after an empty week, quietly, and does not pick again", async () => {
     const c = clock(MONDAY(8), []);
+    await c.fun.tick();
     await c.fun.tick();
     expect(c.ledger.starOf("2026-12-07")).toBeNull();
     expect(c.fun.star()).toBeUndefined();
     expect(c.speech).not.toHaveBeenCalled();
+    expect(c.said).toEqual([]);
+  });
+
+  it("uses last week's work tokens when the office knows them, and shows the contest it used", async () => {
+    const events = [...work("builder", 10, TUESDAY(8)), ...work("reviewer", 10, WEDNESDAY(8))];
+    const c = clock(MONDAY(8), events, {
+      tokens: new Map([
+        ["reviewer", 9_000_000],
+        ["builder", 1_000_000],
+      ]),
+    });
+    await c.fun.tick();
+    expect(c.ledger.starOf("2026-12-07")).toBe("reviewer");
+    const contest = c.fun.contest();
+    expect(contest.winner).toBe("reviewer");
+    expect(contest.tokensKnown).toBe(true);
+    expect(contest.rows.map((r) => r.agentId)).toEqual(["reviewer", "builder"]);
   });
 });

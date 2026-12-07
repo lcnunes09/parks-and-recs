@@ -538,3 +538,86 @@ describe("gates", () => {
     expect(stateOf("builder", passed, T0 + SECOND).tool).toBeUndefined();
   });
 });
+
+// ---------- show-questions-in-needs-you ----------
+
+describe("asking the owner a question", () => {
+  const CARD = "mcp__hearthbot__request_decision";
+  const end = (events: AgentEvent[], now = T0 + 60 * SECOND) => stateOf("builder", events, now);
+
+  it("shows Needs you when a turn used a decision card, then a reply tool, then ended", () => {
+    const state = end([
+      event("prompt_received", { at: T0 }),
+      event("tool_started", { at: T0 + 1 * SECOND, tool: CARD }),
+      event("tool_finished", { at: T0 + 2 * SECOND, tool: CARD }),
+      event("tool_started", { at: T0 + 3 * SECOND, tool: "mcp__hearthbot__post_message" }),
+      event("tool_finished", { at: T0 + 4 * SECOND, tool: "mcp__hearthbot__post_message" }),
+      event("reply_ready", { at: T0 + 5 * SECOND }),
+    ]);
+    expect(state.state).toBe("blocked");
+    expect(state.statusLine).toBe("Asked you a question");
+  });
+
+  it("counts Claude's question tool too", () => {
+    const state = end([
+      event("tool_started", { at: T0 + 1 * SECOND, tool: "AskUserQuestion" }),
+      event("reply_ready", { at: T0 + 2 * SECOND }),
+    ]);
+    expect(state.state).toBe("blocked");
+  });
+
+  it("clears when her answer arrives as a new prompt", () => {
+    const state = end([
+      event("tool_started", { at: T0 + 1 * SECOND, tool: CARD }),
+      event("reply_ready", { at: T0 + 2 * SECOND }),
+      event("prompt_received", { at: T0 + 3 * SECOND }),
+    ]);
+    expect(state.state).toBe("thinking");
+  });
+
+  it("keeps an ordinary turn as replied", () => {
+    const state = end([
+      event("tool_started", { at: T0 + 1 * SECOND, tool: "Bash" }),
+      event("reply_ready", { at: T0 + 2 * SECOND }),
+    ]);
+    expect(state.state).toBe("replied");
+  });
+
+  it("remembers the question for one turn only", () => {
+    const state = end([
+      event("tool_started", { at: T0 + 1 * SECOND, tool: CARD }),
+      event("reply_ready", { at: T0 + 2 * SECOND }),
+      event("prompt_received", { at: T0 + 3 * SECOND }),
+      event("reply_ready", { at: T0 + 4 * SECOND }),
+    ]);
+    expect(state.state).toBe("replied");
+  });
+
+  it("does not count until the turn ends", () => {
+    const state = end([
+      event("tool_started", { at: T0 + 1 * SECOND, tool: CARD }),
+      event("tool_started", { at: T0 + 2 * SECOND, tool: "Bash" }),
+    ]);
+    expect(state.state).toBe("calling_tool");
+  });
+
+  it("keeps waiting when a late middle note carries the same moment as the end", () => {
+    const state = end([
+      event("tool_started", { at: T0 + 1 * SECOND, tool: CARD }),
+      event("reply_ready", { at: T0 + 2 * SECOND }),
+      event("tool_finished", { at: T0 + 2 * SECOND, tool: CARD }),
+    ]);
+    expect(state.state).toBe("blocked");
+  });
+
+  it("still waits for you 10 hours later", () => {
+    const state = end(
+      [
+        event("tool_started", { at: T0 + 1 * SECOND, tool: CARD }),
+        event("reply_ready", { at: T0 + 2 * SECOND }),
+      ],
+      T0 + 10 * 60 * MINUTE,
+    );
+    expect(state.state).toBe("blocked");
+  });
+});

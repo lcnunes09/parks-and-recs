@@ -129,6 +129,8 @@ describe("GET /live", () => {
           budget: { on: false },
           // No relay in this office's settings, so the Cloud crew group says it is not set up.
           cloudCrew: { on: false },
+          // Nothing has been seen on a branch yet, so no features (work-pipeline).
+          features: [],
         },
       ]);
     });
@@ -179,6 +181,7 @@ describe("GET /live", () => {
           parts: { input: today, cacheWrite: 0, cacheRead: 0, output: 0 },
         },
       },
+      threads: [],
       days: [],
     });
     const { port, bus } = await setup({ work });

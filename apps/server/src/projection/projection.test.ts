@@ -135,6 +135,23 @@ describe("OfficeProjection", () => {
     expect(changes).toEqual([]);
   });
 
+  it("tells windows when an extra teammate leaves", () => {
+    const { record, projection, changes, clock } = setup(withMainSession);
+    projection.start();
+    // The test team has few Claude teammates, so keep adding threads until one needs an extra.
+    for (let i = 0; i < 6; i += 1) {
+      record(makeEvent("prompt_received", { agentId: "builder", sessionId: `thread-${String(i)}` }));
+    }
+    const extra = projection.snapshot().find((a) => a.extra !== undefined);
+    expect(extra).toBeDefined();
+
+    clock.advance(31 * MINUTE);
+    projection.refresh();
+
+    expect(projection.snapshot().some((a) => a.extra !== undefined)).toBe(false);
+    expect(changes).toContainEqual({ agentId: extra?.agentId, state: "idle" });
+  });
+
   describe("projects the office has heard of (tidy-office-panels)", () => {
     const DAY = 24 * 60 * MINUTE;
     const projectMessages = (bus: InProcessEventBus<OfficeMessage>) => {
@@ -199,5 +216,68 @@ describe("OfficeProjection", () => {
       expect(projection.projects()).toEqual([]);
       expect(sent.at(-1)).toEqual([]);
     });
+  });
+});
+
+describe("OfficeProjection: features (work-pipeline)", () => {
+  const spec = { workKind: "spec" as const, feature: "x" };
+
+  it("keeps the board and tells windows when a feature moves or waits", () => {
+    const { record, projection, bus, clock } = setup();
+    const boards: unknown[] = [];
+    bus.subscribe((m) => {
+      if (m.kind === "features_changed") boards.push(m.features);
+    });
+    projection.start();
+
+    record(makeEvent("prompt_received", spec));
+    expect(projection.features()[0]).toMatchObject({ name: "x", stage: "spec", working: ["builder"] });
+
+    record(makeEvent("session_finished", { ...spec, at: T0 + MINUTE }));
+    clock.advance(2 * MINUTE);
+    projection.refresh();
+    expect(projection.features()[0]).toMatchObject({ waiting: "spec" });
+    expect(boards.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("does not repeat a board that did not change", () => {
+    const { record, projection, bus } = setup();
+    let count = 0;
+    bus.subscribe((m) => {
+      if (m.kind === "features_changed") count += 1;
+    });
+    projection.start();
+    record(makeEvent("prompt_received", spec));
+    const after = count;
+    projection.refresh();
+    projection.refresh();
+    expect(count).toBe(after);
+  });
+
+  it("follows the owner's approvals and thread names", () => {
+    const approvals: { project: string; feature: string; stage: "spec"; at: number }[] = [];
+    const names = new Map<string, string>();
+    const { log, bus, clock, record } = setup();
+    const projection = new OfficeProjection({
+      log,
+      bus,
+      clock,
+      roster: testRoster,
+      featureNotes: { approvals: () => approvals, names: () => names },
+    });
+    projection.start();
+    record(makeEvent("session_finished", { ...spec, at: T0 }));
+    clock.advance(MINUTE);
+    projection.refresh();
+    expect(projection.features()[0]?.waiting).toBe("spec");
+
+    approvals.push({ project: "parks-and-recs", feature: "x", stage: "spec", at: T0 + MINUTE });
+    projection.refresh();
+    expect(projection.features()[0]).toMatchObject({ readyFor: "build" });
+
+    record(makeEvent("prompt_received", { sessionId: "mail", agentId: "reviewer", project: "inbox" }));
+    names.set("mail", "inbox-zero");
+    projection.refresh();
+    expect(stateOf(projection.snapshot(), "reviewer")?.feature).toBe("inbox-zero");
   });
 });

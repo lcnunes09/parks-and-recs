@@ -141,6 +141,20 @@ export const OUTSIDE_TAG = "parks-and-recs-outside";
  */
 export function outsideSettings(existingText: string | undefined, repoDir: string): string {
   const reporter = quoted(`${repoDir}/packages/hooks/src/report.ts`);
+  const gate = `node ${quoted(`${repoDir}/packages/hooks/src/model-gate-cli.ts`)} PreToolUse ${OUTSIDE_TAG}`;
+  return reporterSettings(existingText, (hook) => `node ${reporter} ${hook} ${OUTSIDE_TAG}`, gate);
+}
+
+/**
+ * The cloud reporter's entries in a settings file, whatever command runs it: one entry per hook (ours replaced,
+ * everything else kept), the team's model, and optionally one more command run before each tool (the model gate).
+ * Running it again gives the same file.
+ */
+export function reporterSettings(
+  existingText: string | undefined,
+  commandFor: (hook: string) => string,
+  gate?: string,
+): string {
   const settings = parseSettings(existingText);
   const hooks = hooksOf(settings);
   for (const hook of HOOK_NAMES) {
@@ -150,11 +164,9 @@ export function outsideSettings(existingText: string | undefined, repoDir: strin
         hooks: (group.hooks ?? []).filter((handler) => !hasTag(handler, OUTSIDE_TAG)),
       }))
       .filter((group) => group.hooks.length > 0);
-    const entry = cloudEntry(hook, `node ${reporter} ${hook} ${OUTSIDE_TAG}`);
-    hooks.set(hook, [...others, { hooks: [entry] }]);
+    hooks.set(hook, [...others, { hooks: [cloudEntry(hook, commandFor(hook))] }]);
   }
-  const gate = `node ${quoted(`${repoDir}/packages/hooks/src/model-gate-cli.ts`)} PreToolUse ${OUTSIDE_TAG}`;
-  hooks.set("PreToolUse", [...(hooks.get("PreToolUse") ?? []), gateGroup(gate)]);
+  if (gate !== undefined) hooks.set("PreToolUse", [...(hooks.get("PreToolUse") ?? []), gateGroup(gate)]);
   return serialize({ ...settings, model: TEAM_MODEL, hooks: Object.fromEntries(hooks) });
 }
 

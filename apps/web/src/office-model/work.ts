@@ -1,7 +1,7 @@
-import type { AgentWork, ModelUsage, WorkView } from "@parks-and-recs/core";
+import type { AgentWork, ModelUsage, ThreadWork, WorkView } from "@parks-and-recs/core";
 import { k } from "./budget.ts";
 
-export type { AgentWork, WorkView } from "@parks-and-recs/core";
+export type { AgentWork, ThreadWork, WorkView } from "@parks-and-recs/core";
 
 /**
  * Work tokens on the page (show-work-tokens): what your agents used on your Claude plan, counted by the office from
@@ -9,7 +9,7 @@ export type { AgentWork, WorkView } from "@parks-and-recs/core";
  * never added together.
  */
 
-export const NO_WORK: WorkView = { agents: {}, days: [] };
+export const NO_WORK: WorkView = { agents: {}, threads: [], days: [] };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -29,12 +29,25 @@ function isAgentWork(value: unknown): value is AgentWork {
   );
 }
 
+function isThread(value: unknown): value is ThreadWork {
+  return (
+    isObject(value) &&
+    typeof value.sessionId === "string" &&
+    typeof value.agentId === "string" &&
+    (value.title === undefined || typeof value.title === "string") &&
+    isCount(value.today) &&
+    isCount(value.week)
+  );
+}
+
 /** True for the office's work figures: the page never draws anything else. */
 export function isWorkView(value: unknown): value is WorkView {
   return (
     isObject(value) &&
     isObject(value.agents) &&
     Object.values(value.agents).every(isAgentWork) &&
+    Array.isArray(value.threads) &&
+    value.threads.every(isThread) &&
     Array.isArray(value.days) &&
     value.days.every((d) => isObject(d) && typeof d.day === "string" && isCount(d.work))
   );

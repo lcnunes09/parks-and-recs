@@ -1,6 +1,5 @@
 import type { AgentEvent } from "../events/index.ts";
 import { localDay } from "./rules.ts";
-import type { FinishedTurn } from "./star.ts";
 
 /** One agent's day, from its activity notes: the only work facts a reflection may use (as counts). */
 export interface DayCount {
@@ -15,15 +14,6 @@ export interface DayCount {
 }
 
 const FINISHED = "reply_ready";
-
-/** Every finished turn, for the Agent of the Week. */
-export function finishedTurns(events: Iterable<AgentEvent>): FinishedTurn[] {
-  const turns: FinishedTurn[] = [];
-  for (const event of events) {
-    if (event.type === FINISHED) turns.push({ agentId: event.agentId, at: Date.parse(event.occurredAt) });
-  }
-  return turns;
-}
 
 /** Each agent's counts for one local day. Agents that finished no turn that day are left out (a quiet agent). */
 export function dayCounts(events: Iterable<AgentEvent>, day: string): Map<string, DayCount> {
