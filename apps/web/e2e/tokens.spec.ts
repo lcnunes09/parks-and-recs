@@ -133,6 +133,12 @@ test("Reading today: the Tokens tab shows the day's budgets, and the star's card
   await expect(workTable.getByRole("row", { name: /Whole team/ })).toContainText("3.5M");
   await expect(page.getByRole("meter", { name: "Plan: 5-hour limit" })).toBeVisible();
   await expect(page.getByText("Plan: weekly limit").locator("..")).toContainText("unknown");
+  await expect(page.getByText("Plan: Weekly · Fable").locator("..")).toContainText(
+    "Not reported by Claude Code yet",
+  );
+  await expect(page.getByRole("meter", { name: "Plan: 5-hour limit" }).locator("..")).toContainText(
+    "From your terminal, as of",
+  );
   await page.screenshot({ path: `${SHOTS}/desktop-tokens.png` });
 
   // Threads using the most: six rows, "Show all" for the seventh, Today narrows the list, a click opens the card.

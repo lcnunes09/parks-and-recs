@@ -6,6 +6,7 @@ import {
   NO_MODEL_RULES,
   NO_PLAN,
   NO_WORK,
+  onlyCloud,
   planMeterCard,
   shiftLines,
   walletOf,
@@ -108,6 +109,7 @@ function WorkTable({
   readonly now: number;
 }) {
   const workOf = (row: AgentRow) => work.agents[row.agentId] ?? row.work;
+  const cloudOnly = onlyCloud(rows);
   const total = rows.reduce(
     (sum, row) => ({
       today: sum.today + (workOf(row)?.today ?? 0),
@@ -123,8 +125,9 @@ function WorkTable({
         and in the cloud. Counts only: no prompts, replies or code.
       </p>
       <div className="kpis">
-        <PlanMeter card={planMeterCard(plan, "fiveHour", now)} />
-        <PlanMeter card={planMeterCard(plan, "sevenDay", now)} />
+        <PlanMeter card={planMeterCard(plan, "fiveHour", now, cloudOnly)} />
+        <PlanMeter card={planMeterCard(plan, "sevenDay", now, cloudOnly)} />
+        <PlanMeter card={planMeterCard(plan, "sevenDayFable", now, cloudOnly)} />
       </div>
       {rows.length > 0 && (
         <div className="table-wrap">
@@ -180,7 +183,9 @@ function PlanMeter({ card }: { readonly card: PlanMeterCard }) {
   return (
     <div className="kpi">
       <small>{card.label}</small>
-      <strong>{card.value === "unknown" ? <span className="unk">unknown</span> : card.value}</strong>
+      <strong className={card.quiet === true ? "quiet" : undefined}>
+        {card.value === "unknown" ? <span className="unk">unknown</span> : card.value}
+      </strong>
       {card.percent !== undefined && (
         <span
           className="bar"
