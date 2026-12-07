@@ -1,31 +1,7 @@
 import type { AgentEvent, PermissionMode, RunsIn, WorkKind } from "../events/index.ts";
-import { kindOfTitle, type ThreadKind } from "../work/thread-kind.ts";
+import { roleOfTitle, type ThreadRole } from "../work/thread-role.ts";
 import { isAskingTool } from "./asking-tools.ts";
 import { isOvertakenByEnd, TRANSITIONS, type WorkState } from "./work-states.ts";
-
-/** One phase of a thread: from `at` until the next phase, it is this kind of work. */
-export interface ThreadPhase {
-  readonly at: number;
-  readonly kind: ThreadKind;
-}
-
-/**
- * The phases after one note. The kind a thread shows is its latest branch kind, else what its title says. The first
- * kind the office learns seats the thread from its start (not a hand-over); a later change starts a new phase.
- */
-function phasesAfter(
-  previous: SessionState | undefined,
-  branchKind: WorkKind | undefined,
-  sessionName: string | undefined,
-  at: number,
-  sessionSince: number,
-): readonly ThreadPhase[] | undefined {
-  const kind: ThreadKind | undefined = branchKind ?? kindOfTitle(sessionName);
-  const phases = previous?.phases;
-  if (kind === undefined) return phases;
-  if (phases === undefined || phases.length === 0) return [{ at: sessionSince, kind }];
-  return phases[phases.length - 1]?.kind === kind ? phases : [...phases, { at, kind }];
-}
 
 export interface SessionState {
   readonly agentId: string;
@@ -47,15 +23,10 @@ export interface SessionState {
   readonly runsIn?: RunsIn;
   /** The first kind of work the session's branch named (one-teammate-per-thread); it never changes after that. */
   readonly kind?: WorkKind;
-  /** The kind the session's branch named most recently (seat-threads-by-role); a later branch replaces it. */
-  readonly branchKind?: WorkKind;
-  /**
-   * The phases the thread has been through, oldest first: the first starts when the thread did, and a new one is
-   * added only when what the branch (or, before any branch kind, the title) says changes. Absent until a kind is known.
-   */
-  readonly phases?: readonly ThreadPhase[];
-  /** Set by seating only, never by a note: the teammates who had this thread before its current one, in order. */
-  readonly earlierTeammates?: readonly string[];
+  /** The role the thread named in its title (seat-threads-by-role); the first one it names sticks for its whole life. */
+  readonly role?: ThreadRole;
+  /** Set by seating only, never by a note: the thread is seated and named no role, so it sits at a holding place. */
+  readonly roleMissing?: true;
   /** The feature (branch topic) the session works on (work-pipeline); like the kind, the first one sticks. */
   readonly feature?: string;
   /** When this session last handed work to the reviewer, and when that hand-off last ended (work-pipeline). */
@@ -121,7 +92,7 @@ function reviewTimes(previous: SessionState | undefined, event: AgentEvent) {
 }
 
 /** The session facts after one note: a fact the note does not mention keeps its earlier value. */
-function factsAfter(previous: SessionState | undefined, event: AgentEvent, sessionSince: number) {
+function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
   const model = event.model ?? previous?.model;
   const runsIn = event.runsIn ?? previous?.runsIn;
   const kind = previous?.kind ?? event.workKind;
@@ -129,8 +100,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent, sessi
   const reviewStartedAt = reviewTimes(previous, event).startedAt;
   const reviewEndedAt = reviewTimes(previous, event).endedAt;
   const sessionName = event.sessionName ?? previous?.sessionName;
-  const branchKind = event.workKind ?? previous?.branchKind;
-  const phases = phasesAfter(previous, branchKind, sessionName, Date.parse(event.occurredAt), sessionSince);
+  const role = previous?.role ?? roleOfTitle(sessionName);
   const device = event.device ?? previous?.device;
   const cloudEnv = event.cloudEnv ?? previous?.cloudEnv;
   const startedFrom = event.startedFrom ?? previous?.startedFrom;
@@ -145,8 +115,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent, sessi
     ...(model !== undefined ? { model } : {}),
     ...(runsIn !== undefined ? { runsIn } : {}),
     ...(kind !== undefined ? { kind } : {}),
-    ...(branchKind !== undefined ? { branchKind } : {}),
-    ...(phases !== undefined ? { phases } : {}),
+    ...(role !== undefined ? { role } : {}),
     ...(feature !== undefined ? { feature } : {}),
     ...(reviewStartedAt !== undefined ? { reviewStartedAt } : {}),
     ...(reviewEndedAt !== undefined ? { reviewEndedAt } : {}),
@@ -221,7 +190,7 @@ export function applyEvent(current: EngineState, event: AgentEvent): EngineState
     lastEventAt: occurredAt,
     stateSince: sameState ? previous.stateSince : occurredAt,
     sessionSince: previous?.sessionSince ?? occurredAt,
-    ...factsAfter(previous, event, previous?.sessionSince ?? occurredAt),
+    ...factsAfter(previous, event),
     ...(askedAfter(previous, event) ? { askedThisTurn: true as const } : {}),
     ...(holdsTool(state) && event.tool !== undefined ? { tool: event.tool } : {}),
     ...(statusLine !== undefined ? { statusLine } : {}),

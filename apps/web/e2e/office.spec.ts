@@ -53,12 +53,12 @@ test("A reply waits for you under For you, and leaves when you write to that ses
   await office.post("session_started", "generalist", {
     ...mine,
     runsIn: "terminal",
-    sessionName: "Design login",
+    sessionName: "UX designer: Design login",
   });
   await office.post("reply_ready", "generalist", mine);
 
   const forYou = page.getByRole("complementary", { name: "For you" });
-  // A thread titled "Design ..." is design work, so it sits with Amara, the UX designer (free at this point).
+  // A thread that names the UX designer sits with Amara (free at this point).
   await expect(forYou).toContainText("Amara");
   await expect(forYou).toContainText("Design login");
   await expect(forYou).toContainText("In your terminal");

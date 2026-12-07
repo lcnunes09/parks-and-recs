@@ -2,7 +2,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { frontMatter } from "./harness.ts";
 import { outsideToolOf } from "./outside-tools.ts";
-import { DESK_ITEMS, parseMaxExtras, parseRoster, parseThreadOrder, teamFrom } from "./roster.ts";
+import {
+  DESK_ITEMS,
+  parseMaxExtras,
+  parseQuickFixModel,
+  parseRoster,
+  parseThreadOrder,
+  teamFrom,
+} from "./roster.ts";
 
 const minimal = ["version: 1", "agents:", "  - id: builder", "    kind: claude-code-subagent"].join("\n");
 
@@ -217,6 +224,24 @@ describe("parseRoster", () => {
         for (const shift of agent.shifts ?? [])
           expect(shift.model.id, shift.name).toMatch(/^claude-(sonnet|haiku)-/);
       }
+    });
+  });
+
+  describe("a model per role (seat-threads-by-role)", () => {
+    const real = readFileSync(new URL("../../../../team/roster.yaml", import.meta.url), "utf8");
+
+    it("puts the Release keeper and quick fixes on the cheapest model, and everyone else on Sonnet 5.5", () => {
+      const agents = parseRoster(real);
+      expect(agents.find((a) => a.id === "release-keeper")?.model?.id).toBe("claude-haiku-5-5");
+      expect(parseQuickFixModel(real)).toBe("claude-haiku-5-5");
+      for (const id of ["spec-writer", "ux-designer", "builder", "reviewer", "qa-tester", "generalist"])
+        expect(agents.find((a) => a.id === id)?.model?.id, id).toBe("claude-sonnet-5-5");
+    });
+
+    it("reads the quick fix model only when it is a plain model name", () => {
+      expect(parseQuickFixModel("quick_fix_model: claude-haiku-5-5")).toBe("claude-haiku-5-5");
+      for (const text of ["", "quick_fix_model: '<x>'", "quick_fix_model: 5", ": :"])
+        expect(parseQuickFixModel(text)).toBeUndefined();
     });
   });
 

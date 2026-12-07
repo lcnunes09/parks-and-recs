@@ -39,177 +39,175 @@ function note(
     ...extra,
   };
 }
-const shown = (events: AgentEvent[], now: number) => deriveAgentStates(events, clock(now), roster);
-const working = (events: AgentEvent[], now: number) =>
-  shown(events, now)
+const shown = (events: AgentEvent[], now: number, r: Roster = roster) =>
+  deriveAgentStates(events, clock(now), r);
+const working = (events: AgentEvent[], now: number, r: Roster = roster) =>
+  shown(events, now, r)
     .filter((a) => a.state === "thinking" || a.state === "calling_tool")
     .map((a) => a.agentId);
+const start = (id: string, title: string, at = T0, extra: Partial<AgentEvent> = {}, project?: string) =>
+  note(id, "prompt_received", at, { sessionName: title, ...extra }, project);
 
-describe("a thread's kind comes from its title", () => {
-  it("puts an investigation on the builder, never the spec writer", () => {
+describe("a thread is seated by the role its title names", () => {
+  it("seats each role on its teammate, with nobody else", () => {
     const events = [
-      note("busy", "prompt_received", T0, { sessionName: "Research chart tools" }),
-      note("probe", "prompt_received", T0 + 1_000, { sessionName: "Find why Sam shows Opus" }),
+      start("a", "Reviewer: Review the board", T0),
+      start("b", "Spec writer: Plan refunds", T0 + 1_000),
+      start("c", "QA tester: Check the card", T0 + 2_000),
     ];
-    expect(working(events, T0 + 5_000)).toEqual(["generalist", "builder"]);
+    expect(working(events, T0 + 5_000)).toEqual(["spec-writer", "reviewer", "qa-tester"]);
   });
 
-  it("shows a thread whose title arrives a moment later on that teammate from the start", () => {
-    const events = [
-      note("a", "prompt_received", T0),
-      note("a", "tool_started", T0 + 2_000, { tool: "Read", sessionName: "Fix the layout bug" }),
-    ];
-    const states = shown(events, T0 + 5_000);
-    expect(working(events, T0 + 5_000)).toEqual(["builder"]);
-    expect(states.find((a) => a.agentId === "builder")?.earlierTeammates).toBeUndefined();
+  it("seats a Quick fix on the builder and says it is quick", () => {
+    const events = [start("a", "Quick fix: typo on the Team panel")];
+    const states = shown(events, T0 + 1_000);
+    expect(working(events, T0 + 1_000)).toEqual(["builder"]);
+    expect(states.find((s) => s.agentId === "builder")?.quick).toBe(true);
   });
 
-  it("leaves a thread with an unreadable title on Sam", () => {
-    const events = [note("a", "prompt_received", T0, { sessionName: "Sam and the model" })];
+  it("keeps a thread on its role when its branch changes", () => {
+    const events = [
+      start("a", "Builder: Prepare the spec", T0, { workKind: "feat" }),
+      note("a", "tool_started", T0 + 20 * MINUTE, { tool: "Write", workKind: "spec" }),
+    ];
+    expect(working(events, T0 + 21 * MINUTE)).toEqual(["builder"]);
+  });
+
+  it("keeps the role the thread started with, even if the title later says another", () => {
+    const events = [
+      start("a", "Builder: Fix export"),
+      note("a", "tool_started", T0 + MINUTE, { tool: "Edit", sessionName: "Reviewer: Fix export" }),
+    ];
+    expect(working(events, T0 + 2 * MINUTE)).toEqual(["builder"]);
+  });
+
+  it("does not guess a role from a verb, a branch or a project", () => {
+    const events = [start("a", "Find why Sam shows Opus", T0, { workKind: "spec" })];
+    const states = shown(events, T0 + 1_000);
     expect(working(events, T0 + 1_000)).toEqual(["generalist"]);
+    expect(states.find((s) => s.agentId === "generalist")?.roleMissing).toBe(true);
   });
 
-  it("brings an extra for a second fix, not a teammate with another role", () => {
+  it("treats a word that is not a role as no role", () => {
+    const events = [start("a", "Plumber: Fix the pipes")];
+    expect(shown(events, T0 + 1_000).find((s) => s.agentId === "generalist")?.roleMissing).toBe(true);
+  });
+
+  it("does not flag a thread that named a role", () => {
+    const events = [start("a", "Generalist: Look into the slow start")];
+    expect(shown(events, T0 + 1_000).find((s) => s.agentId === "generalist")?.roleMissing).toBeUndefined();
+  });
+
+  it("is the same picture in any arrival order of threads", () => {
     const events = [
-      note("a", "prompt_received", T0, { sessionName: "Fix one" }),
-      note("b", "prompt_received", T0 + 1_000, { sessionName: "Fix two" }),
+      start("a", "Builder: One", T0),
+      start("b", "Builder: Two", T0 + 1_000),
+      start("c", "Reviewer: Three", T0 + 2_000),
     ];
-    expect(working(events, T0 + 5_000)).toEqual(["builder", "extra:nova"]);
+    const swapped = [events[2] as AgentEvent, events[0] as AgentEvent, events[1] as AgentEvent];
+    expect(shown(swapped, T0 + 5_000)).toEqual(shown(events, T0 + 5_000));
   });
 });
 
-describe("a thread handed from teammate to teammate", () => {
-  const spec = (at: number, extra: Partial<AgentEvent> = {}) =>
-    note("t", "tool_started", at, {
-      tool: "Write",
-      workKind: "spec",
-      sessionName: "Find why exports fail",
-      ...extra,
-    });
-
-  it("moves from the spec writer to the builder and frees the spec writer", () => {
-    const events = [
-      note("t", "prompt_received", T0, { workKind: "spec" }),
-      note("t", "tool_started", T0 + 20 * MINUTE, { tool: "Edit", workKind: "feat" }),
-    ];
-    const now = T0 + 21 * MINUTE;
-    expect(working(events.slice(0, 1), T0 + MINUTE)).toEqual(["spec-writer"]);
-    expect(working(events, now)).toEqual(["builder"]);
-    const states = shown(events, now);
-    expect(states.find((a) => a.agentId === "builder")?.earlierTeammates).toEqual(["spec-writer"]);
-    expect(states.find((a) => a.agentId === "spec-writer")?.state).toBe("idle");
+describe("hiring and waiting", () => {
+  it("hires an extra with the same role when the right teammate is busy", () => {
+    const events = [start("a", "Builder: One"), start("b", "Builder: Two", T0 + 1_000)];
+    const states = shown(events, T0 + 5_000);
+    expect(working(events, T0 + 5_000)).toEqual(["builder", "extra:nova"]);
+    expect(states.find((s) => s.agentId === "extra:nova")?.extra?.skill).toBe("builder");
   });
 
-  it("lets the freed teammate take the next thread", () => {
+  it("lists a thread waiting for a builder with its project, still running, and keeps it off every desk", () => {
+    const limited: Roster = { ...roster, maxExtras: () => 0 };
     const events = [
-      note("t", "prompt_received", T0, { workKind: "spec" }),
-      note("t", "tool_started", T0 + 20 * MINUTE, { tool: "Edit", workKind: "feat" }),
-      note("u", "prompt_received", T0 + 21 * MINUTE, { workKind: "docs" }),
+      start("a", "Builder: One", T0, {}, "project-one"),
+      start("b", "Builder: Two", T0 + 1_000, {}, "project-two"),
     ];
-    expect(working(events, T0 + 22 * MINUTE)).toEqual(["spec-writer", "builder"]);
-  });
-
-  it("keeps the thread where it is when nothing new says the phase changed", () => {
-    const events = [
-      note("t", "prompt_received", T0, { workKind: "spec" }),
-      note("t", "tool_started", T0 + 5 * MINUTE, { tool: "Edit" }),
-      note("t", "tool_started", T0 + 6 * MINUTE, { tool: "Edit", workKind: "spec" }),
-    ];
-    expect(working(events, T0 + 7 * MINUTE)).toEqual(["spec-writer"]);
-  });
-
-  it("does not let a later title override the branch", () => {
-    const events = [
-      note("t", "prompt_received", T0, { workKind: "spec" }),
-      note("t", "tool_started", T0 + MINUTE, { tool: "Edit", sessionName: "Fix everything" }),
-    ];
-    expect(working(events, T0 + 2 * MINUTE)).toEqual(["spec-writer"]);
-  });
-
-  it("shows no hand-over from one building kind to another", () => {
-    const events = [
-      note("t", "prompt_received", T0, { workKind: "feat" }),
-      note("t", "tool_started", T0 + MINUTE, { tool: "Edit", workKind: "fix" }),
-    ];
-    const states = shown(events, T0 + 2 * MINUTE);
-    expect(states.find((a) => a.agentId === "builder")?.state).not.toBe("idle");
-    expect(states.find((a) => a.agentId === "builder")?.earlierTeammates).toBeUndefined();
-  });
-
-  it("is the same picture in any arrival order", () => {
-    const events = [
-      note("t", "prompt_received", T0, { workKind: "spec" }),
-      note("t", "tool_started", T0 + 20 * MINUTE, { tool: "Edit", workKind: "feat" }),
-      note("u", "prompt_received", T0 + 21 * MINUTE, { workKind: "docs" }),
-    ];
-    // Each thread's own notes stay in order (a late note never rewinds a thread); threads can arrive in any order.
-    const swapped = [events[2] as AgentEvent, events[0] as AgentEvent, events[1] as AgentEvent];
-    expect(shown(swapped, T0 + 22 * MINUTE)).toEqual(shown(events, T0 + 22 * MINUTE));
-  });
-
-  it("keeps the thread as one feature, with each stage's work on its own teammate and no approval", () => {
-    const events = [
-      note("t", "prompt_received", T0, { workKind: "spec", feature: "refunds" }),
-      note("t", "tool_started", T0 + 20 * MINUTE, { tool: "Edit", workKind: "feat", feature: "refunds" }),
-    ];
-    const features = deriveFeatures(events, clock(T0 + 21 * MINUTE), roster);
-    expect(features).toHaveLength(1);
-    const steps = features[0]?.steps ?? [];
-    expect(steps.find((s) => s.stage === "spec")?.teammate).toBe("spec-writer");
-    expect(steps.find((s) => s.stage === "build")?.teammate).toBe("builder");
-    expect(features[0]?.waiting).toBeUndefined();
-  });
-
-  it("makes no feature for an investigation without a feature branch", () => {
-    const events = [note("t", "prompt_received", T0, { sessionName: "Find why exports fail" })];
-    expect(deriveFeatures(events, clock(T0 + MINUTE), roster)).toEqual([]);
-    expect(spec(T0)).toBeDefined();
+    const now = clock(T0 + 5_000);
+    expect(working(events, T0 + 5_000, limited)).toEqual(["builder"]);
+    expect(waitingThreads(events, now, limited)).toEqual([
+      expect.objectContaining({
+        sessionName: "Builder: Two",
+        project: "project-two",
+        skill: "builder",
+        since: T0 + 1_000,
+      }),
+    ]);
   });
 });
 
 describe("any project", () => {
-  it("seats by title alone with no branch, in a project with no repository", () => {
-    const events = [
-      note("a", "prompt_received", T0, { sessionName: "Research newsletter tools" }, "email-helper"),
-    ];
+  it("seats by role alone, with no branch, in a project with no repository", () => {
+    const events = [start("a", "Generalist: Research newsletter tools", T0, {}, "email-helper")];
     expect(working(events, T0 + 1_000)).toEqual(["generalist"]);
   });
 
-  it("treats the same kind of work the same in unrelated projects", () => {
+  it("seats a cloud thread on a generic branch in a project nobody configured", () => {
+    const events = [start("a", "Spec writer: Plan refunds", T0, { runsIn: "cloud" }, "brand-new")];
+    expect(working(events, T0 + 1_000)).toEqual(["spec-writer"]);
+  });
+
+  it("treats the same role the same in unrelated projects", () => {
     const events = [
-      note("a", "prompt_received", T0, { sessionName: "Fix a typo" }, "project-one"),
-      note("b", "prompt_received", T0 + 1_000, { sessionName: "Fix a layout bug" }, "project-two"),
+      start("a", "Builder: Fix a typo", T0, {}, "project-one"),
+      start("b", "Builder: Fix a layout bug", T0 + 1_000, {}, "project-two"),
     ];
     expect(working(events, T0 + 5_000)).toEqual(["builder", "extra:nova"]);
   });
-
-  it("seats a cloud thread on a generic branch by its title, in a project nobody configured", () => {
-    const events = [
-      note(
-        "a",
-        "prompt_received",
-        T0,
-        { sessionName: "Write a spec for refunds", runsIn: "cloud" },
-        "brand-new",
-      ),
-    ];
-    expect(working(events, T0 + 1_000)).toEqual(["spec-writer"]);
-  });
 });
 
-describe("work that waits for a skill", () => {
-  it("lists a thread waiting for a builder, still running, and keeps it off every desk", () => {
-    const limited: Roster = { ...roster, maxExtras: () => 0 };
+describe("a feature as a chain of threads", () => {
+  const feature = "refunds";
+  const spec = { feature, workKind: "spec" } as const;
+  const build = { feature, workKind: "feat" } as const;
+
+  it("shows one row, with each stage credited to the teammate who did it", () => {
     const events = [
-      note("a", "prompt_received", T0, { sessionName: "Fix one" }),
-      note("b", "prompt_received", T0 + 1_000, { sessionName: "Fix two", project: "other" }),
+      start("s", "Spec writer: Plan refunds", T0, spec),
+      note("s", "session_finished", T0 + 5 * MINUTE),
+      start("b", "Builder: Build refunds", T0 + 10 * MINUTE, build),
     ];
-    const now = clock(T0 + 5_000);
-    const states = deriveAgentStates(events, now, limited);
-    expect(states.filter((s) => s.state === "thinking").map((s) => s.agentId)).toEqual(["builder"]);
-    const waiting = waitingThreads(events, now, limited);
-    expect(waiting).toEqual([
-      expect.objectContaining({ sessionName: "Fix two", skill: "builder", since: T0 + 1_000 }),
-    ]);
+    const features = deriveFeatures(events, clock(T0 + 11 * MINUTE), roster);
+    expect(features).toHaveLength(1);
+    const steps = features[0]?.steps ?? [];
+    expect(steps.find((s) => s.stage === "spec")?.teammate).toBe("spec-writer");
+    expect(steps.find((s) => s.stage === "build")?.teammate).toBe("builder");
+  });
+
+  it("counts a reviewer's thread on the builder's branch as review, and leaves build to the builder", () => {
+    const events = [
+      start("b", "Builder: Build refunds", T0, build),
+      start("r", "Reviewer: Review refunds", T0 + MINUTE, build),
+    ];
+    const steps = deriveFeatures(events, clock(T0 + 2 * MINUTE), roster)[0]?.steps ?? [];
+    expect(steps.find((s) => s.stage === "build")?.teammate).toBe("builder");
+    expect(steps.find((s) => s.stage === "review")?.teammate).toBe("reviewer");
+  });
+
+  it("does not approve a stage when the next phase starts", () => {
+    const events = [
+      start("s", "Spec writer: Plan refunds", T0, spec),
+      note("s", "session_finished", T0 + 5 * MINUTE),
+      start("b", "Builder: Build refunds", T0 + 10 * MINUTE, build),
+    ];
+    const feature = deriveFeatures(events, clock(T0 + 11 * MINUTE), roster)[0];
+    expect(feature?.waiting).toBe("spec");
+  });
+
+  it("makes no feature for an investigation without a feature branch", () => {
+    const events = [start("t", "Builder: Find why exports fail")];
+    expect(deriveFeatures(events, clock(T0 + MINUTE), roster)).toEqual([]);
+  });
+
+  it("gives a generalist thread no stage", () => {
+    const events = [start("g", "Generalist: Look into refunds", T0, build)];
+    const steps = deriveFeatures(events, clock(T0 + MINUTE), roster)[0]?.steps ?? [];
+    expect(steps.every((s) => !s.seen)).toBe(true);
+  });
+
+  it("keeps the old branch stage for a thread with no role", () => {
+    const events = [note("a", "prompt_received", T0, build)];
+    const steps = deriveFeatures(events, clock(T0 + MINUTE), roster)[0]?.steps ?? [];
+    expect(steps.find((s) => s.stage === "build")?.seen).toBe(true);
   });
 });

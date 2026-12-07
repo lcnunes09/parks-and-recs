@@ -15,11 +15,9 @@ export { CLOUD_CREW_PREFIX, CLOUD_QUIET_MS, isCloudCrew, mainAgentOf } from "./c
 export {
   EXTRA_NAMES,
   EXTRA_PREFIX,
-  KIND_TO_TEAMMATE,
   seatThreads,
   type ExtraTeammate,
   type Seat,
-  type SeatSegment,
   type SeatingInput,
 } from "./thread-seating.ts";
 export {

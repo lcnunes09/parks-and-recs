@@ -36,17 +36,23 @@ test.beforeAll(async () => {
     tool: "Bash",
     runsIn: "cloud",
     cloudEnv: "Default",
-    sessionName: "Write a spec for the cloud card",
+    sessionName: "Spec writer: Plan the cloud card",
   });
   await office.post("prompt_received", "spec-writer", { runsIn: "cloud" });
   // Work pipeline: a spec thread that finished (waiting for your approval), and a build thread still going.
-  const spec = { project: "parks-and-recs", workKind: "spec", feature: "show-questions-in-needs-you" };
+  const spec = {
+    project: "parks-and-recs",
+    workKind: "spec",
+    feature: "show-questions-in-needs-you",
+    sessionName: "Spec writer: Show questions in Needs you",
+  };
   await office.post("session_started", "generalist", { ...spec, sessionId: "spec-thread" });
   await office.post("session_finished", "generalist", { ...spec, sessionId: "spec-thread" });
   await office.post("prompt_received", "generalist", {
     project: "parks-and-recs",
     workKind: "feat",
     feature: "work-pipeline",
+    sessionName: "Builder: Build the work pipeline",
     sessionId: "build-thread",
   });
   // The office's morning was already running, so the agents just called to work walk back to their desks from

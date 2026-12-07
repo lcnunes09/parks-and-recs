@@ -1,52 +1,54 @@
 # Seating threads
 
-The office puts every running thread on one teammate, by the role that fits the work. It works the same in every
+The office puts every running thread on one teammate, by the **role the thread names**. It works the same in every
 project, with or without a repository or a branch (email work included), on every computer and cloud environment.
 One team list serves them all.
 
-## How the office decides what a thread is for
+## Start every thread with its role
 
-1. **The branch.** A branch that starts with `spec/`, `docs/`, `feat/`, `fix/`, `refactor/`, `perf/`, `test/`,
-   `build/`, `ci/`, `chore/` or `release/` names the kind of work. The latest branch wins.
-2. **The title.** When no branch says, the first verb of the thread's title does:
+The first words of a thread's title are its role and a colon, for example `Builder: Fix export`. The roles are a
+fixed list:
 
-| First word of the title              | Kind          | Teammate              |
-| ------------------------------------ | ------------- | --------------------- |
-| Fix, Build, Add, Implement, Refactor | building      | Leo (builder)         |
-| Find, Investigate, Debug             | investigating | Leo (builder)         |
-| Research, Compare, Explore           | research      | Sam (generalist)      |
-| Spec, Plan, Propose, Write (a spec)  | a proposal    | Iris (spec writer)    |
-| Document                             | documentation | Iris (spec writer)    |
-| Review, Audit                        | review        | Priya (reviewer)      |
-| Test, Check, Verify                  | testing       | Kenji (QA tester)     |
-| Release, Ship, Publish               | releasing     | Rosa (release keeper) |
-| Design, UI                           | design        | Amara (UX designer)   |
+| Tag in the title  | Teammate                          |
+| ----------------- | --------------------------------- |
+| `Spec writer:`    | Iris                              |
+| `UX designer:`    | Amara                             |
+| `Builder:`        | Leo                               |
+| `Quick fix:`      | Leo (short chain, cheapest model) |
+| `Reviewer:`       | Priya                             |
+| `QA tester:`      | Kenji                             |
+| `Release keeper:` | Rosa (cheapest model)             |
+| `Generalist:`     | Sam                               |
 
-A title that starts with any other word says nothing, and the thread goes to Sam. Nobody is given a thread that
-does not fit their role.
+Whoever starts a thread (the coordinator, another thread, a helper, any other tool) writes the role. A request that
+is not specific enough to name one goes to the **Generalist**, who works out the job and the chain, hands on to the
+right specialist with a note, and does not do the later phases. The thread keeps its role for its whole life, and
+the office never guesses one from the branch, a verb in the title or the project. A title without a role keeps the
+thread at a holding place (Sam, or an extra generalist), marked "no role yet".
 
-## When nobody with the skill is free
+## A feature is a chain of threads
 
-Every thread needs a skill (the role that fits it; Sam's "anything" when unknown). The office gives it a free
-teammate with that skill. If none is free it **hires** an extra teammate with the same skill ("Builder, extra"),
-who has a new-hires desk, costs no tokens and leaves when the thread ends.
+Each phase is its own thread held by its own specialist. A real feature runs prototype (only with screens), spec,
+build, review, QA. A quick fix runs build, then review. Either ends with the Release keeper once the owner merges.
+Name the branch `<type>/<topic>` for every thread of the feature so the office shows them as one feature, each
+stage credited to the teammate who did it.
 
-The office hires at most `max_extras` extras at once (default 4; `0` never hires). Past that, the thread waits in a
-queue, first come first served, and takes the first teammate with that skill who frees up, or the first hire slot
-that opens. The office can only follow work, not start or hold it, so a waiting thread is still running: it is shown
-as working and waiting for a teammate to free up, never as paused. How long it has waited and the cloud or session
-limits are not used, because the office cannot see them.
+When a phase ends, write a short hand-off note: the role that goes next, the feature, and where the result is. The
+next thread starts from that note, and waits for the owner's approval of the prototype, the spec and the merge.
+Starting the next phase never approves the one before. Findings from a review go to a new Builder thread, then a
+new Reviewer thread.
 
-## One thread, several teammates
+## When nobody with the role is free
 
-When a thread's branch changes to a different kind of work (a `spec/` branch, then a `feat/` branch), the thread is
-handed to the teammate for the new phase and the earlier teammate is free at once. It stays one thread and one
-feature. Handing a thread on never approves a stage: the approval waits in Needs you. When nothing says the phase
-changed, the thread stays where it is.
+The office gives the thread a free teammate with that role. If none is free it **hires** an extra teammate with
+the same role ("Builder, extra"), who has a new-hires desk, costs no tokens and leaves when the thread ends.
 
-## When you start a thread
+The office hires at most `max_extras` extras at once, in total for every project and role (default 4, `0` never
+hires). Past that, the thread waits in a queue, first come first served across all projects, and takes the first
+teammate with that role who frees up, or the first hire slot that opens. The office only follows work, so a waiting
+thread is still running: it is shown as working and waiting for a teammate to free up, never as paused.
 
-Start it with a title that begins with the verb of the goal ("Find why...", "Write a spec for...", "Fix..."), and
-keep that title for the whole thread. Name the branch `<type>/<topic>` as soon as the thread has one.
+## Models
 
-`thread_order` in `team/roster.yaml` lists who else may take work whose kind nobody can tell. Left out, that is Sam alone.
+Every role runs on Sonnet 5.5 except the Release keeper and Quick fix threads, which run on the cheapest model
+(`quick_fix_model` in `team/roster.yaml`). A stronger model needs the owner's approval.

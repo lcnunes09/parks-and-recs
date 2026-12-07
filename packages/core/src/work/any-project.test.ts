@@ -32,17 +32,33 @@ const on = (events: AgentEvent[], now: number, id: string) =>
 describe("the same teammates in every project (work-pipeline)", () => {
   it("uses a free teammate for work in a second project, showing that project", () => {
     const events = [
-      note("parks-and-recs", "a", "prompt_received", T0, { workKind: "feat", feature: "x" }),
+      note("parks-and-recs", "a", "prompt_received", T0, {
+        workKind: "feat",
+        feature: "x",
+        sessionName: "Builder: x",
+      }),
       note("parks-and-recs", "a", "session_finished", T0 + 60_000),
-      note("mobile-app", "b", "prompt_received", T0 + 120_000, { workKind: "feat", feature: "y" }),
+      note("mobile-app", "b", "prompt_received", T0 + 120_000, {
+        workKind: "feat",
+        feature: "y",
+        sessionName: "Builder: y",
+      }),
     ];
     expect(on(events, T0 + 130_000, "builder")).toMatchObject({ project: "mobile-app", feature: "y" });
   });
 
   it("brings an extra when the fitting teammate is busy in another project", () => {
     const events = [
-      note("parks-and-recs", "a", "prompt_received", T0, { workKind: "feat", feature: "x" }),
-      note("mobile-app", "b", "prompt_received", T0 + 1_000, { workKind: "feat", feature: "y" }),
+      note("parks-and-recs", "a", "prompt_received", T0, {
+        workKind: "feat",
+        feature: "x",
+        sessionName: "Builder: x",
+      }),
+      note("mobile-app", "b", "prompt_received", T0 + 1_000, {
+        workKind: "feat",
+        feature: "y",
+        sessionName: "Builder: y",
+      }),
     ];
     expect(on(events, T0 + 5_000, "builder")?.project).toBe("parks-and-recs");
     expect(on(events, T0 + 5_000, "extra:nova")?.project).toBe("mobile-app");

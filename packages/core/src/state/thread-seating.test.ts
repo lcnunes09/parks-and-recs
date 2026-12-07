@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXTRA_NAMES, KIND_TO_TEAMMATE, seatThreads, type SeatingInput } from "./thread-seating.ts";
+import { EXTRA_NAMES, seatThreads, type SeatingInput } from "./thread-seating.ts";
 
 const MINUTE = 60_000;
 const POOL = [
@@ -61,17 +61,17 @@ describe("seatThreads", () => {
     expect(agentOf(seats, second)).toBe("generalist");
   });
 
-  it("gives a spec thread to the spec writer and a fix thread to the builder when free", () => {
-    const spec = thread(0, { kind: "spec" });
-    const fix = thread(1 * MINUTE, { kind: "fix" });
+  it("gives the spec writer role to the spec writer and the builder role to the builder when free", () => {
+    const spec = thread(0, { skill: "spec-writer" });
+    const fix = thread(1 * MINUTE, { skill: "builder" });
     const seats = seatThreads([spec, fix]);
     expect(agentOf(seats, spec)).toBe("spec-writer");
     expect(agentOf(seats, fix)).toBe("builder");
   });
 
   it("brings an extra when the matching teammate is busy, never someone with another role", () => {
-    const one = thread(0, { kind: "fix" });
-    const two = thread(1 * MINUTE, { kind: "fix" });
+    const one = thread(0, { skill: "builder" });
+    const two = thread(1 * MINUTE, { skill: "builder" });
     const seats = seatThreads([one, two]);
     expect(agentOf(seats, one)).toBe("builder");
     expect(agentOf(seats, two)).toBe("extra:nova");
@@ -124,13 +124,5 @@ describe("seatThreads", () => {
     expect(agentOf(seats, one)).toBe("codex");
     expect(agentOf(seats, two)).toBe("extra:nova");
     expect(agentOf(seats, three)).toBe("extra:juno");
-  });
-
-  it("maps every kind to a teammate", () => {
-    expect(KIND_TO_TEAMMATE.get("spec")).toBe("spec-writer");
-    expect(KIND_TO_TEAMMATE.get("docs")).toBe("spec-writer");
-    expect(KIND_TO_TEAMMATE.get("refactor")).toBe("builder");
-    expect(KIND_TO_TEAMMATE.get("test")).toBe("qa-tester");
-    expect(KIND_TO_TEAMMATE.get("release")).toBe("release-keeper");
   });
 });

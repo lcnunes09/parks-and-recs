@@ -1,6 +1,7 @@
 export {
   approvalWords,
   KIND_TO_STAGE,
+  ROLE_TO_STAGE,
   nextStage,
   STAGES,
   stageTeammates,
@@ -14,4 +15,4 @@ export {
   type FeatureStep,
   type FeatureView,
 } from "./features.ts";
-export { kindOfTitle, TITLE_VERB_TO_KIND, type ThreadKind } from "./thread-kind.ts";
+export { roleOfTitle, ROLE_TAGS, type ThreadRole } from "./thread-role.ts";

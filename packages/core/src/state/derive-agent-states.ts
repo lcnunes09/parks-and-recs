@@ -3,13 +3,7 @@ import { projectBase } from "./project-label.ts";
 import { CLOUD_QUIET_MS, isCloudCrew, mainAgentOf } from "./cloud-crew.ts";
 import { applyEvent, emptyEngineState, sessionKey, type EngineState, type SessionState } from "./engine.ts";
 import { outsideToolOf } from "../team/outside-tools.ts";
-import {
-  seatThreads,
-  type ExtraTeammate,
-  type Seat,
-  type SeatingInput,
-  type SeatSegment,
-} from "./thread-seating.ts";
+import { seatThreads, type ExtraTeammate, type Seat, type SeatingInput } from "./thread-seating.ts";
 import type { Clock, Roster, RosterAgent } from "./ports.ts";
 import {
   CLOUD_QUIET_PERIODS_MS,
@@ -38,8 +32,10 @@ export interface AgentDisplayState {
   readonly sessionName?: string;
   /** The feature (branch topic) the deciding session works on (work-pipeline). */
   readonly feature?: string;
-  /** The teammates who had the deciding thread before this one, in order (seat-threads-by-role). */
-  readonly earlierTeammates?: readonly string[];
+  /** True when the deciding thread named no role and sits at a holding place until one is chosen (seat-threads-by-role). */
+  readonly roleMissing?: true;
+  /** True when the deciding thread is a quick fix (the Builder's short chain). */
+  readonly quick?: true;
   readonly topic?: string;
   /** The computer the deciding session runs on; absent for this computer and the cloud (one-office). */
   readonly device?: string;
@@ -180,7 +176,8 @@ function displayFor(
     ...(winner.runsIn !== undefined ? { runsIn: winner.runsIn } : {}),
     ...(winner.sessionName !== undefined ? { sessionName: winner.sessionName } : {}),
     ...(winner.feature !== undefined ? { feature: winner.feature } : {}),
-    ...(winner.earlierTeammates !== undefined ? { earlierTeammates: winner.earlierTeammates } : {}),
+    ...(winner.roleMissing === true ? { roleMissing: true as const } : {}),
+    ...(winner.role?.quick === true ? { quick: true as const } : {}),
     ...(winner.topic !== undefined ? { topic: winner.topic } : {}),
     ...(winner.device !== undefined ? { device: winner.device } : {}),
     ...cloudFacts(winner),
@@ -270,8 +267,6 @@ export interface SeatedSession {
   readonly agentId: string;
   readonly session: { readonly state: SessionState; readonly endsAt: number };
   readonly extra?: ExtraTeammate;
-  /** Where each phase of the thread sat, oldest first (the feature board credits each stage to who held it). */
-  readonly segments?: readonly SeatSegment[];
 }
 
 /**
@@ -305,12 +300,11 @@ export function seatedSessionsFrom(
       session: {
         state: {
           ...withQuietPeriod({ ...raw, agentId }, nowMs),
-          ...(seat?.before !== undefined ? { earlierTeammates: seat.before } : {}),
+          ...(seat !== undefined && raw.role === undefined ? { roleMissing: true as const } : {}),
         },
         endsAt: seatEnd(raw),
       },
       ...(seat?.extra !== undefined ? { extra: seat.extra } : {}),
-      ...(seat?.segments !== undefined ? { segments: seat.segments } : {}),
     });
   }
   return out;
@@ -318,8 +312,7 @@ export function seatedSessionsFrom(
 
 /** True while a thread's latest phase has not yet sat down (it started waiting and the seat opens later). */
 function isWaiting(seat: Seat, nowMs: number): boolean {
-  const last = seat.segments[seat.segments.length - 1];
-  return last !== undefined && last.from > nowMs;
+  return seat.from > nowMs;
 }
 
 /** A thread waiting for a skill nobody has free, still running (seat-threads-by-role). */
@@ -344,13 +337,12 @@ export function waitingFrom(engine: EngineState, clock: Clock, roster: Roster): 
   for (const [key, session] of engine.sessions.entries()) {
     const seat = seats.get(key);
     if (seat === undefined || !isWaiting(seat, nowMs) || seatEnd(session) <= nowMs) continue;
-    const last = seat.segments[seat.segments.length - 1];
     out.push({
       sessionId: session.sessionId,
       project: session.project,
       ...(session.sessionName !== undefined ? { sessionName: session.sessionName } : {}),
-      skill: last?.skill ?? "",
-      since: last?.waitedSince ?? session.sessionSince,
+      skill: seat.skill ?? "",
+      since: seat.waitedSince ?? session.sessionSince,
       ...(session.runsIn !== undefined ? { runsIn: session.runsIn } : {}),
     });
   }
@@ -426,8 +418,7 @@ function seatsOf(
       sessionId: raw.sessionId,
       start: raw.sessionSince,
       end: seatEnd(raw),
-      kind: raw.phases?.[raw.phases.length - 1]?.kind,
-      ...(raw.phases !== undefined ? { phases: raw.phases } : {}),
+      skill: raw.role?.skill,
       pool: toolKind === undefined ? pool : [raw.agentId],
       unknown: toolKind === undefined ? unknown : [raw.agentId],
       ...(toolKind !== undefined ? { memberKind: toolKind } : {}),

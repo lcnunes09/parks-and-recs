@@ -1,4 +1,4 @@
-import type { ThreadKind } from "./thread-kind.ts";
+import type { WorkKind } from "../events/index.ts";
 
 /** The four stages of a feature, in order (work-pipeline). */
 export const STAGES = ["spec", "build", "review", "ship"] as const;
@@ -19,7 +19,7 @@ export const stageWord = (stage: Stage): string => STAGE_NAMES.get(stage) ?? sta
  * Which stage each kind of branch is. Data, not branches (Open/Closed): a new kind is one new row. Review is not
  * here: it is seen from the reviewer's own work, not from a branch.
  */
-export const KIND_TO_STAGE: ReadonlyMap<ThreadKind, Stage> = new Map<ThreadKind, Stage>([
+export const KIND_TO_STAGE: ReadonlyMap<WorkKind, Stage> = new Map<WorkKind, Stage>([
   ["spec", "spec"],
   ["docs", "spec"],
   ["feat", "build"],
@@ -31,6 +31,19 @@ export const KIND_TO_STAGE: ReadonlyMap<ThreadKind, Stage> = new Map<ThreadKind,
   ["ci", "ship"],
   ["chore", "ship"],
   ["build", "ship"],
+]);
+
+/**
+ * Which stage each role works in (seat-threads-by-role). A role that is named decides the stage, so a reviewer's
+ * thread on the builder's branch is review work, not build work. The generalist has no stage: it finds things out.
+ */
+export const ROLE_TO_STAGE: ReadonlyMap<string, Stage> = new Map<string, Stage>([
+  ["spec-writer", "spec"],
+  ["ux-designer", "spec"],
+  ["builder", "build"],
+  ["reviewer", "review"],
+  ["qa-tester", "review"],
+  ["release-keeper", "ship"],
 ]);
 
 const TEAMMATES: ReadonlyMap<Stage, readonly string[]> = new Map<Stage, readonly string[]>([

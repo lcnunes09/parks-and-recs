@@ -6,10 +6,9 @@ import {
   type Clock,
   type EngineState,
   type Roster,
-  type SeatSegment,
   type SessionState,
 } from "../state/index.ts";
-import { KIND_TO_STAGE, nextStage, STAGES, type Stage } from "./stages.ts";
+import { KIND_TO_STAGE, nextStage, ROLE_TO_STAGE, STAGES, type Stage } from "./stages.ts";
 
 /** The owner's tap that a stage of a feature is approved. Recorded by the office, never inferred from a note. */
 export interface FeatureApproval {
@@ -57,33 +56,28 @@ interface Sighting {
 }
 
 /**
- * What a session shows about its feature: the stage of each phase its thread went through, each credited to the
- * teammate who held the thread then (seat-threads-by-role), and the review it asked for, if any.
+ * What a session shows about its feature: the stage of its role (or, with no role, of its branch), and the review it
+ * asked for, if any.
  */
 function sightingsOf(
   session: SessionState,
   teammate: string,
-  segments: readonly SeatSegment[],
   endsAt: number,
   nowMs: number,
 ): readonly Sighting[] {
   const out: Sighting[] = [];
-  const phases = session.phases ?? [];
+  const stage =
+    session.role !== undefined
+      ? ROLE_TO_STAGE.get(session.role.skill)
+      : session.kind === undefined
+        ? undefined
+        : KIND_TO_STAGE.get(session.kind);
   const reviewed = session.reviewStartedAt;
-  phases.forEach((phase, index) => {
-    const stage = KIND_TO_STAGE.get(phase.kind);
-    if (stage === undefined) return;
-    const last = index === phases.length - 1;
-    const next = phases[index + 1];
+  if (stage !== undefined) {
     // Once the thread hands work to the reviewer, its later notes are the review's, not more of the branch's stage.
-    const lastAt = reviewed === undefined ? session.lastEventAt : reviewed - 1;
-    out.push({
-      stage,
-      at: next === undefined ? lastAt : next.at - 1,
-      teammate: segments.at(index)?.agentId ?? teammate,
-      active: last && reviewed === undefined && endsAt > nowMs,
-    });
-  });
+    const at = reviewed === undefined ? session.lastEventAt : reviewed - 1;
+    out.push({ stage, at, teammate, active: reviewed === undefined && endsAt > nowMs });
+  }
   if (reviewed !== undefined) {
     const open = (session.helpers ?? []).includes("reviewer");
     out.push({
@@ -131,18 +125,30 @@ function viewOf(
   const base = { project, name, steps, working: workers, lastSeenAt };
   if (current === undefined) return base;
 
-  const finished = !inStage(current).some((s) => s.active);
-  const stageAt = latest(inStage(current))?.at ?? 0;
+  const finished = (stage: Stage) => !inStage(stage).some((s) => s.active);
   // A tap counts only if no work came back to the stage after it.
-  const approved = approvals.some(
-    (a) => a.project === project && a.feature === name && a.stage === current && a.at >= stageAt,
-  );
+  const approved = (stage: Stage) =>
+    approvals.some(
+      (a) =>
+        a.project === project &&
+        a.feature === name &&
+        a.stage === stage &&
+        a.at >= (latest(inStage(stage))?.at ?? 0),
+    );
   const next = nextStage(current);
+  // Moving on is not approving: an earlier finished stage the owner has not approved keeps asking, even once the
+  // next phase has started (seat-threads-by-role).
+  const earlierWaiting = STAGES.slice(0, STAGES.indexOf(current)).find(
+    (stage) =>
+      nextStage(stage) !== undefined && inStage(stage).length > 0 && finished(stage) && !approved(stage),
+  );
+  const waiting =
+    earlierWaiting ?? (finished(current) && next !== undefined && !approved(current) ? current : undefined);
   return {
     ...base,
     stage: current,
-    ...(finished && next !== undefined && !approved ? { waiting: current } : {}),
-    ...(finished && next !== undefined && approved ? { readyFor: next } : {}),
+    ...(waiting !== undefined ? { waiting } : {}),
+    ...(finished(current) && next !== undefined && approved(current) ? { readyFor: next } : {}),
   };
 }
 
@@ -162,7 +168,7 @@ export function featuresFrom(
     string,
     { project: string; name: string; sightings: Sighting[]; workers: Set<string> }
   >();
-  for (const { agentId, session, segments } of seatedSessionsFrom(engine, clock, roster, names)) {
+  for (const { agentId, session } of seatedSessionsFrom(engine, clock, roster, names)) {
     const { state } = session;
     if (state.feature === undefined) continue;
     const key = JSON.stringify([state.project, state.feature]);
@@ -172,7 +178,7 @@ export function featuresFrom(
       sightings: [],
       workers: new Set<string>(),
     };
-    const sightings = sightingsOf(state, agentId, segments ?? [], session.endsAt, nowMs);
+    const sightings = sightingsOf(state, agentId, session.endsAt, nowMs);
     group.sightings.push(...sightings);
     // Working now: the thread's own teammate while it is live, and the reviewer while a hand-off is open.
     const live = session.endsAt > nowMs && state.state !== "idle" && state.state !== "done";

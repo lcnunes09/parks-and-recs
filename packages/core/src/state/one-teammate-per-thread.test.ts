@@ -32,10 +32,10 @@ function note(sessionId: string, type: EventType, at: number, extra: Partial<Age
 }
 /** Four threads that each fit a different teammate: Sam (unknown), the spec writer, the builder, the reviewer. */
 const FOUR: Partial<AgentEvent>[] = [
-  {},
-  { workKind: "docs" },
-  { workKind: "feat" },
-  { sessionName: "Review it" },
+  { sessionName: "Generalist: look into it" },
+  { sessionName: "Spec writer: plan it" },
+  { sessionName: "Builder: build it" },
+  { sessionName: "Reviewer: review it" },
 ];
 const fourThreads = () =>
   ["a", "b", "c", "d"].map((id, i) => note(id, "prompt_received", T0 + i * 1_000, FOUR.at(i) ?? {}));
@@ -53,7 +53,7 @@ describe("one teammate per thread", () => {
   it("keeps a thread on its teammate across turns", () => {
     const events = [
       note("a", "prompt_received", T0),
-      note("b", "prompt_received", T0 + 1_000, { workKind: "docs" }),
+      note("b", "prompt_received", T0 + 1_000, { sessionName: "Spec writer: plan it" }),
       note("b", "reply_ready", T0 + 2_000),
       note("b", "prompt_received", T0 + 5 * MINUTE),
     ];
@@ -91,18 +91,9 @@ describe("one teammate per thread", () => {
     expect(everyone.find((a) => a.agentId === "extra:nova")?.state).toBe("thinking");
   });
 
-  it("puts a spec thread on the spec writer", () => {
-    const events = [note("a", "prompt_received", T0, { workKind: "spec" })];
+  it("puts a thread that names the spec writer on the spec writer", () => {
+    const events = [note("a", "prompt_received", T0, { sessionName: "Spec writer: plan it" })];
     expect(working(events, T0 + 1_000).map((a) => a.agentId)).toEqual(["spec-writer"]);
-  });
-
-  it("moves a thread once, when its branch kind first becomes known", () => {
-    const events = [
-      note("a", "prompt_received", T0),
-      note("a", "tool_started", T0 + 1_000, { tool: "Edit", workKind: "fix" }),
-      note("a", "tool_started", T0 + 2_000, { tool: "Edit" }),
-    ];
-    expect(working(events, T0 + 3_000).map((a) => a.agentId)).toEqual(["builder"]);
   });
 
   it("describes an extra teammate and drops them when their thread ends", () => {
@@ -125,7 +116,7 @@ describe("one teammate per thread", () => {
   it("shows a hand-off on the seated teammate, and the helper working at their own desk", () => {
     const events = [
       note("a", "prompt_received", T0),
-      note("b", "prompt_received", T0 + 1_000, { workKind: "docs" }),
+      note("b", "prompt_received", T0 + 1_000, { sessionName: "Spec writer: plan it" }),
       note("b", "subagent_started", T0 + 2_000, { helper: "reviewer" }),
       note("b", "tool_started", T0 + 3_000, { agentId: "reviewer", tool: "Read" }),
     ];

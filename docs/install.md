@@ -121,11 +121,10 @@ It then offers (and asks first) to link the team's helpers into `~/.claude/agent
 computer can hand work to them. It never replaces a file you already have, and `office:disconnect-claude` removes
 only those links.
 
-Every thread you run at once shows on its own teammate, chosen by the role that fits the work, in any project
-(with or without a repository). The office reads two things: the kind of work a branch names (`spec/...`,
-`fix/...`, `feat/...`) and the first verb of the thread's title (Fix, Find, Research, Write a spec, Review, Test,
-Release, Design). See [Seating threads](thread-seating.md). The only thing the office learns about a branch is
-that one word.
+Every thread you run at once shows on its own teammate, chosen by the role the thread names at the start of its
+title (`Builder: ...`, `Reviewer: ...`), in any project, with or without a repository. See
+[Seating threads](thread-seating.md). The only thing the office learns about a branch is one word, for the stage of
+a feature.
 
 This adds background hooks to `~/.claude/settings.json`. For each moment (a session starts, a tool
 starts, Claude asks for approval, and so on) they send the office only the moment, the tool's name, the

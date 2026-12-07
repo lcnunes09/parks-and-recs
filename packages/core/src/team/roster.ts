@@ -179,6 +179,18 @@ export function parseMaxExtras(text: string): number | undefined {
   return typeof raw === "number" && Number.isInteger(raw) && raw >= 0 && raw <= 20 ? raw : undefined;
 }
 
+/** The model Quick fix threads run on (`quick_fix_model`), when it is a plain model name; the starter reads it. */
+export function parseQuickFixModel(text: string): string | undefined {
+  let document: unknown;
+  try {
+    document = parse(text);
+  } catch {
+    return undefined;
+  }
+  const raw: unknown = (document as { quick_fix_model?: unknown } | null)?.quick_fix_model;
+  return typeof raw === "string" && MODEL_NAME.test(raw) ? raw : undefined;
+}
+
 /** What the office window needs to know about each agent, in roster order (which also sets the seats). */
 export interface TeamMember {
   readonly agentId: string;

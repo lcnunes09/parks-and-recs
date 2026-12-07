@@ -1,0 +1,28 @@
+/** The role a thread names for itself (seat-threads-by-role): which teammate does it, and whether it is a quick fix. */
+export interface ThreadRole {
+  /** The teammate id whose role this is, used as the skill a thread needs. */
+  readonly skill: string;
+  /** Set only for a quick fix, which is the builder's role on the short chain and the cheapest model. */
+  readonly quick?: true;
+}
+
+/**
+ * The closed list of role tags (data, not branches: Open/Closed). A thread starts its title with one, such as
+ * "Builder: Fix export". Lowercase keys; anything not here is no role.
+ */
+export const ROLE_TAGS: ReadonlyMap<string, ThreadRole> = new Map<string, ThreadRole>([
+  ["spec writer", { skill: "spec-writer" }],
+  ["ux designer", { skill: "ux-designer" }],
+  ["builder", { skill: "builder" }],
+  ["quick fix", { skill: "builder", quick: true }],
+  ["reviewer", { skill: "reviewer" }],
+  ["qa tester", { skill: "qa-tester" }],
+  ["release keeper", { skill: "release-keeper" }],
+  ["generalist", { skill: "generalist" }],
+]);
+
+/** The role a title starts with ("Builder: ..."), or nothing. Never guessed from other words in the title. */
+export function roleOfTitle(title: string | undefined): ThreadRole | undefined {
+  const tag = /^\s*([A-Za-z ]{1,20}?)\s*:/.exec(title ?? "")?.[1];
+  return tag === undefined ? undefined : ROLE_TAGS.get(tag.trim().replace(/\s+/g, " ").toLowerCase());
+}
