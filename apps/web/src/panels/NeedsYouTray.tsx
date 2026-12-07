@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { MODEL_TOOL } from "@parks-and-recs/core";
+import { MODEL_TOOL, type FeatureView } from "@parks-and-recs/core";
 import {
+  featureAsks,
   denyQuestion,
   gateWords,
   nameOrId,
@@ -32,6 +33,10 @@ export interface NeedsYouTrayProps {
   readonly modelRules?: ModelRules;
   /** Approve on a model alert. */
   readonly onModelAction?: ModelAction;
+  /** Every feature the office has seen: the ones whose stage waits for your tap are listed here (work-pipeline). */
+  readonly features?: readonly FeatureView[];
+  /** Sends your tap on "Approve the proposal" (and the build, and the review). Left out, the ask has no button. */
+  readonly onApproveFeature?: (project: string, feature: string, stage: string) => void;
   /** "N jumps to the next" is on: the hint says so while anyone waits (needs-you-alert). */
   readonly jumpKey?: boolean;
 }
@@ -112,6 +117,8 @@ export function NeedsYouTray({
   modelRules = NO_MODEL_RULES,
   onModelAction,
   jumpKey = false,
+  features = [],
+  onApproveFeature,
 }: NeedsYouTrayProps) {
   const [open, setOpen] = useState(startOpen);
   const asks = needsYou(rows);
@@ -124,7 +131,8 @@ export function NeedsYouTray({
       : questions.find((q) => q.agentId === agentId && q.tool !== MODEL_TOOL);
   const answerable = asks.some((ask) => questionOf(ask.agentId) !== undefined);
   // The same count the tab shows (needsYouQueue), so the two never disagree.
-  const { count } = needsYouQueue(rows, modelQuestions, modelRules.alerts);
+  const stageAsks = featureAsks(features, rows);
+  const { count } = needsYouQueue(rows, modelQuestions, modelRules.alerts, stageAsks);
   return (
     <aside className={count > 0 ? "needs-you waiting" : "needs-you calm"} aria-label="Needs you">
       <FoldHeader
@@ -166,6 +174,40 @@ export function NeedsYouTray({
                       name={nameOrId(byId.get(ask.agentId), ask.agentId)}
                       onAnswer={onAnswer}
                     />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {stageAsks.length > 0 && (
+            <ul className="feature-asks" aria-label="Stages waiting for your approval">
+              {stageAsks.map((ask) => (
+                <li key={`${ask.project}/${ask.feature}/${ask.stage}`}>
+                  {ask.agentId !== undefined && byId.has(ask.agentId) && (
+                    <Avatar row={byId.get(ask.agentId) as AgentRow} />
+                  )}
+                  <span className="name">{ask.words}</span>
+                  <ProjectChip name={ask.project} colour={projectColour(ask.project)} />
+                  {onApproveFeature !== undefined && (
+                    <button
+                      type="button"
+                      className="approve"
+                      onClick={() => {
+                        onApproveFeature(ask.project, ask.feature, ask.stage);
+                      }}
+                    >
+                      {ask.button}
+                    </button>
+                  )}
+                  {ask.agentId !== undefined && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onShow(ask.agentId as string);
+                      }}
+                    >
+                      Show me
+                    </button>
                   )}
                 </li>
               ))}

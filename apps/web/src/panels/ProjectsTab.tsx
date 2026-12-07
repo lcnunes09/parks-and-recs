@@ -1,9 +1,18 @@
-import { nameOf, projectColour, projectsView } from "../office-model/index.ts";
+import type { FeatureView } from "@parks-and-recs/core";
+import { nameOf, projectColour, projectsView, readyWords } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar } from "./Avatar.tsx";
+import { Steps } from "./FeatureSteps.tsx";
 
 /** Every project the office has heard of, as cards: who is in it right now, and how many asks wait there. */
-export function ProjectsTab({ rows }: { readonly rows: readonly AgentRow[] }) {
+export function ProjectsTab({
+  rows,
+  features = [],
+}: {
+  readonly rows: readonly AgentRow[];
+  /** Every feature the office has seen (work-pipeline), listed under its project. */
+  readonly features?: readonly FeatureView[];
+}) {
   const projects = projectsView(rows);
   const byId = new Map(rows.map((r) => [r.agentId, r]));
   return (
@@ -36,10 +45,36 @@ export function ProjectsTab({ rows }: { readonly rows: readonly AgentRow[] }) {
                   })}
                 </ul>
               )}
+              <FeatureList features={features.filter((f) => f.project === project.name)} rows={rows} />
             </li>
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+/** A project's features, each with its four steps and what it waits for. */
+function FeatureList({
+  features,
+  rows,
+}: {
+  readonly features: readonly FeatureView[];
+  readonly rows: readonly AgentRow[];
+}) {
+  if (features.length === 0) return null;
+  return (
+    <ul className="feats" aria-label="Features">
+      {features.map((feature) => (
+        <li key={feature.name}>
+          <b>{feature.name}</b>{" "}
+          {feature.waiting !== undefined && <span className="waitfor">Waiting for your OK</span>}
+          {feature.readyFor !== undefined && (
+            <span className="readyfor">{readyWords(feature.readyFor, rows)}</span>
+          )}
+          <Steps feature={feature} rows={rows} />
+        </li>
+      ))}
+    </ul>
   );
 }

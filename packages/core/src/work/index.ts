@@ -1,10 +1,10 @@
 export {
-  APPROVAL_WORDS,
+  approvalWords,
   KIND_TO_STAGE,
   nextStage,
   STAGES,
-  STAGE_TEAMMATES,
-  STAGE_WORDS,
+  stageTeammates,
+  stageWord,
   type Stage,
 } from "./stages.ts";
 export {

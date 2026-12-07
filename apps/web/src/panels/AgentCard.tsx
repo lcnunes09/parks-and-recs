@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   type AgentLife,
   cardRoleOf,
@@ -37,9 +37,43 @@ export interface AgentCardProps {
   readonly life?: AgentLife | undefined;
   /** Names another agent (for "Started by"); left out, the id is shown. */
   readonly titleOf?: (agentId: string) => string;
+  /** Names the feature of the thread this card is about, when its branch gave none (work-pipeline). */
+  readonly onNameFeature?: (agentId: string, name: string) => void;
 }
 
 const asIs = (agentId: string) => agentId;
+
+/** A feature names itself from the branch; a thread with none can be named here: letters, numbers and dashes. */
+function NameFeature({ onName }: { readonly onName: (name: string) => void }) {
+  const [text, setText] = useState("");
+  const name = text.trim().toLowerCase().replaceAll(/\s+/g, "-");
+  const ok = /^[a-z0-9-]{1,60}$/.test(name);
+  return (
+    <form
+      className="name-feature"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (ok) onName(name);
+      }}
+    >
+      <label>
+        <span className="quiet">None yet</span>
+        <input
+          value={text}
+          maxLength={60}
+          placeholder="Name its feature"
+          aria-label="Name its feature"
+          onChange={(event) => {
+            setText(event.target.value);
+          }}
+        />
+      </label>
+      <button type="submit" disabled={!ok}>
+        Save name
+      </button>
+    </form>
+  );
+}
 
 /** One agent up close. Escape or the close button closes it; focus moves to the card so keyboards can too. */
 export function AgentCard({
@@ -49,6 +83,7 @@ export function AgentCard({
   life,
   titleOf = asIs,
   modelRules = NO_MODEL_RULES,
+  onNameFeature,
 }: AgentCardProps) {
   const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -93,6 +128,24 @@ export function AgentCard({
             <ProjectChip name={row.project} colour={projectColour(row.project)} />
           )}
         </dd>
+        {row.feature !== undefined && (
+          <>
+            <dt>Feature</dt>
+            <dd>{row.feature}</dd>
+          </>
+        )}
+        {row.feature === undefined && onNameFeature !== undefined && row.project !== undefined && (
+          <>
+            <dt>Feature</dt>
+            <dd>
+              <NameFeature
+                onName={(name) => {
+                  onNameFeature(row.agentId, name);
+                }}
+              />
+            </dd>
+          </>
+        )}
         <dt>How long</dt>
         <dd>{sinceWords(row.since, now) || "—"}</dd>
         {row.sessionName !== undefined && (

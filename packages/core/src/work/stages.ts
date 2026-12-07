@@ -5,12 +5,15 @@ export const STAGES = ["spec", "build", "review", "ship"] as const;
 export type Stage = (typeof STAGES)[number];
 
 /** The words the office uses for each stage. */
-export const STAGE_WORDS: Readonly<Record<Stage, string>> = {
-  spec: "Spec",
-  build: "Build",
-  review: "Review",
-  ship: "Ship",
-};
+const STAGE_NAMES: ReadonlyMap<Stage, string> = new Map<Stage, string>([
+  ["spec", "Spec"],
+  ["build", "Build"],
+  ["review", "Review"],
+  ["ship", "Ship"],
+]);
+
+/** "Spec", "Build", "Review" or "Ship". */
+export const stageWord = (stage: Stage): string => STAGE_NAMES.get(stage) ?? stage;
 
 /**
  * Which stage each kind of branch is. Data, not branches (Open/Closed): a new kind is one new row. Review is not
@@ -30,20 +33,25 @@ export const KIND_TO_STAGE: ReadonlyMap<WorkKind, Stage> = new Map<WorkKind, Sta
   ["build", "ship"],
 ]);
 
-/** The roster teammates who normally do each stage, first choice first. Only used to say who a feature is "ready for". */
-export const STAGE_TEAMMATES: Readonly<Record<Stage, readonly string[]>> = {
-  spec: ["spec-writer", "ux-designer"],
-  build: ["builder", "qa-tester"],
-  review: ["reviewer"],
-  ship: ["release-keeper"],
-};
+const TEAMMATES: ReadonlyMap<Stage, readonly string[]> = new Map<Stage, readonly string[]>([
+  ["spec", ["spec-writer", "ux-designer"]],
+  ["build", ["builder", "qa-tester"]],
+  ["review", ["reviewer"]],
+  ["ship", ["release-keeper"]],
+]);
+
+/** The teammates who normally do a stage, first choice first. */
+export const stageTeammates = (stage: Stage): readonly string[] => TEAMMATES.get(stage) ?? [];
 
 /** What the owner is asked to approve at the end of each stage (the last stage has nothing to approve). */
-export const APPROVAL_WORDS: Readonly<Record<Exclude<Stage, "ship">, string>> = {
-  spec: "approve the proposal",
-  build: "approve the build",
-  review: "approve the review",
-};
+const APPROVALS: ReadonlyMap<Stage, string> = new Map<Stage, string>([
+  ["spec", "approve the proposal"],
+  ["build", "approve the build"],
+  ["review", "approve the review"],
+]);
+
+/** What you tap for a finished stage, such as "approve the proposal". */
+export const approvalWords = (stage: Stage): string => APPROVALS.get(stage) ?? "approve";
 
 /** The stage after this one, or undefined at the end. */
 export function nextStage(stage: Stage): Stage | undefined {

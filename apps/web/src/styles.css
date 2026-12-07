@@ -1772,3 +1772,110 @@ code {
   font-size: 11px;
   font-weight: 600;
 }
+
+/* work-pipeline (prototype v7.2): features with four steps, what waits for you, and what is ready for the next teammate. Words and marks carry the meaning, never colour alone. */
+.steps {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 3px 0 0;
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.step.done {
+  background: #eef3ef;
+  color: #2f4f3a;
+}
+
+.step.now {
+  border-color: #2f7de1;
+  color: #1d4f9a;
+  font-weight: 600;
+}
+
+.step.ready {
+  border-style: dashed;
+  border-color: #2f6f4f;
+  color: #2f6f4f;
+  font-weight: 600;
+}
+
+.step.todo {
+  color: var(--muted);
+}
+
+.waitfor,
+.readyfor {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.waitfor {
+  background: #fdece4;
+  color: #b23c0c;
+}
+
+.readyfor {
+  background: #e6f2ea;
+  color: #2f6f4f;
+}
+
+.projects > li ul.feats {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.projects ul.feats > li {
+  display: block;
+  padding: 0;
+}
+
+.board.features td,
+.board.features th {
+  white-space: nowrap;
+}
+
+.page h3 {
+  margin: 18px 0 0;
+  font:
+    600 18px Outfit,
+    Inter,
+    sans-serif;
+}
+
+.needs-you .feature-asks li {
+  gap: 4px 8px;
+}
+
+.name-feature {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.name-feature input {
+  min-width: 0;
+  width: 9rem;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}

@@ -75,6 +75,16 @@ describe("office store", () => {
     expect(store.getState().alerts.lantern).toBe(false);
   });
 
+  it("keeps the feature board from the picture and replaces it on each change (work-pipeline)", () => {
+    const store = createOfficeStore();
+    expect(store.getState().features).toEqual([]);
+    const one = { project: "p", name: "x", steps: [], working: [], lastSeenAt: 0 };
+    store.getState().apply({ type: "snapshot", team, agents: [], features: [one] });
+    expect(store.getState().features).toEqual([one]);
+    store.getState().apply({ type: "features", features: [] });
+    expect(store.getState().features).toEqual([]);
+  });
+
   it("keeps the open questions from the picture and replaces them on each change", () => {
     const store = createOfficeStore();
     expect(store.getState().questions).toEqual([]);

@@ -21,10 +21,16 @@ export function needsYouQueue(
   team: readonly AgentView[],
   modelQuestions: readonly { readonly agentId: string }[],
   modelAlerts: readonly { readonly agentId: string }[],
+  /** Stages that wait for your approval (work-pipeline): each counts, and "Show me" opens who did it. */
+  featureAsks: readonly { readonly agentId?: string }[] = [],
 ): NeedsYouQueue {
   const asks: Ask[] = needsYou(team);
-  const order = [...asks, ...modelQuestions, ...modelAlerts].map((ask) => ask.agentId);
-  return { agents: [...new Set(order)], count: asks.length + modelQuestions.length + modelAlerts.length };
+  const featureAgents = featureAsks.flatMap((ask) => (ask.agentId === undefined ? [] : [ask.agentId]));
+  const order = [...asks, ...modelQuestions, ...modelAlerts].map((ask) => ask.agentId).concat(featureAgents);
+  return {
+    agents: [...new Set(order)],
+    count: asks.length + modelQuestions.length + modelAlerts.length + featureAsks.length,
+  };
 }
 
 /** The agent after the open card, starting again after the last; the first when the card is someone else's. */

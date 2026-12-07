@@ -217,6 +217,28 @@ describe("your walks", () => {
     expect(h.last().sent.at(-1)).toBe(JSON.stringify({ type: "alerts", alerts: switches }));
   });
 
+  it("Approving and naming (work-pipeline): sends your tap and your name, only while live", () => {
+    const h = liveHarness();
+
+    expect(h.connection.approveFeature("parks-and-recs", "show-questions", "spec")).toBe(true);
+    expect(h.connection.nameFeature("builder", "inbox-zero")).toBe(true);
+    expect(h.last().sent.slice(-2)).toEqual([
+      JSON.stringify({
+        type: "feature_approve",
+        project: "parks-and-recs",
+        feature: "show-questions",
+        stage: "spec",
+      }),
+      JSON.stringify({ type: "feature_name", agentId: "builder", feature: "inbox-zero" }),
+    ]);
+
+    const idle = harness();
+    idle.connection.start();
+    idle.last().handlers.onOpen();
+    expect(idle.connection.approveFeature("p", "f", "spec")).toBe(false);
+    expect(idle.connection.nameFeature("builder", "f")).toBe(false);
+  });
+
   it("Not live: sends nothing, so you stay where the office last showed you", () => {
     const h = harness();
     h.connection.start();
@@ -224,6 +246,20 @@ describe("your walks", () => {
 
     expect(h.connection.walk({ place: "cafe" })).toBe(false);
     expect(h.last().sent).toEqual([KEY]);
+  });
+});
+
+describe("parseMessage: features (work-pipeline)", () => {
+  const feature = { project: "p", name: "x", steps: [], working: [] };
+
+  it("reads the board from the snapshot and from news, and drops what is not a feature", () => {
+    const snapshot = JSON.stringify({ type: "snapshot", agents: [], team: [], features: [feature, 7] });
+    expect(parseMessage(snapshot)).toMatchObject({ features: [feature] });
+    expect(parseMessage(JSON.stringify({ type: "features", features: [feature, { name: 1 }] }))).toEqual({
+      type: "features",
+      features: [feature],
+    });
+    expect(parseMessage(JSON.stringify({ type: "features", features: "x" }))).toBeUndefined();
   });
 });
 
