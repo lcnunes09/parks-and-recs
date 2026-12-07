@@ -23,6 +23,8 @@ export interface ReporterContext {
   readonly shareTopic?: boolean;
   /** The kind of work the session's branch names, when the reporter could read it (one-teammate-per-thread). */
   readonly kind?: WorkKind | undefined;
+  /** The feature (branch topic) the session works on, when the reporter could read it (work-pipeline). */
+  readonly feature?: string | undefined;
   /** The log's token totals, numbers only, for the hooks that end a turn, a helper or a session (show-work-tokens). */
   readonly usage?: WorkUsage | undefined;
 }
@@ -105,6 +107,7 @@ export function toEvent(
     runsIn: context.runsIn,
     // Only a main session's work is seated by kind; a helper on the roster already is a teammate.
     workKind: helperOnRoster === undefined ? context.kind : undefined,
+    feature: helperOnRoster === undefined ? context.feature : undefined,
     topic:
       table.topics && context.shareTopic === true && hookName === "UserPromptSubmit"
         ? topicOf(textField(fields, "prompt"))

@@ -1,0 +1,188 @@
+import { describe, expect, it } from "vitest";
+import type { AgentEvent, EventType, WorkKind } from "../events/index.ts";
+import type { Clock, Roster, RosterAgent } from "../state/index.ts";
+import { deriveFeatures, type FeatureApproval } from "./features.ts";
+
+const T0 = Date.parse("2026-12-07T10:00:00-07:00");
+const MINUTE = 60_000;
+const clock = (ms: number): Clock => ({ now: () => new Date(ms) });
+
+const team: RosterAgent[] = [
+  { id: "generalist", scheduled: false, kind: "main-session" },
+  { id: "spec-writer", scheduled: false, kind: "claude-code-subagent" },
+  { id: "builder", scheduled: false, kind: "claude-code-subagent" },
+  { id: "reviewer", scheduled: false, kind: "claude-code-subagent" },
+  { id: "release-keeper", scheduled: false, kind: "claude-code-subagent" },
+];
+const roster: Roster = { agents: () => team };
+
+let counter = 0;
+function note(sessionId: string, type: EventType, at: number, extra: Partial<AgentEvent> = {}): AgentEvent {
+  counter += 1;
+  return {
+    eventId: `evt-${String(counter)}`,
+    agentId: "generalist",
+    sessionId,
+    project: "parks-and-recs",
+    type,
+    occurredAt: new Date(at).toISOString(),
+    source: "claude_code_hook",
+    ...extra,
+  };
+}
+
+/** A thread that works on a feature's branch for a while, then ends. */
+function thread(sessionId: string, workKind: WorkKind, feature: string, start: number, extra = {}) {
+  return [
+    note(sessionId, "session_started", start, { workKind, feature, ...extra }),
+    note(sessionId, "prompt_received", start + 1_000, { workKind, feature, ...extra }),
+    note(sessionId, "session_finished", start + 5 * MINUTE, { workKind, feature, ...extra }),
+  ];
+}
+
+const board = (
+  events: AgentEvent[],
+  now: number,
+  approvals: FeatureApproval[] = [],
+  names: ReadonlyMap<string, string> = new Map(),
+) => deriveFeatures(events, clock(now), roster, approvals, names);
+
+describe("features from the notes", () => {
+  it("names a feature after the branch topic and shows who works on it", () => {
+    const events = [
+      note("a", "session_started", T0, { workKind: "feat", feature: "show-questions" }),
+      note("a", "prompt_received", T0 + 1_000, { workKind: "feat", feature: "show-questions" }),
+    ];
+    const [feature] = board(events, T0 + 2_000);
+    expect(feature).toMatchObject({
+      project: "parks-and-recs",
+      name: "show-questions",
+      stage: "build",
+      working: ["builder"],
+    });
+  });
+
+  it("treats a spec branch and a feat branch with one topic as one feature at different stages", () => {
+    const events = [
+      ...thread("a", "spec", "show-questions", T0),
+      ...thread("b", "feat", "show-questions", T0 + 60 * MINUTE),
+    ];
+    const features = board(events, T0 + 120 * MINUTE);
+    expect(features).toHaveLength(1);
+    expect(features[0]?.stage).toBe("build");
+    expect(features[0]?.steps.map((s) => s.seen)).toEqual([true, true, false, false]);
+  });
+
+  it("keeps two projects' features with the same topic apart", () => {
+    const events = [
+      ...thread("a", "feat", "login", T0),
+      ...thread("b", "feat", "login", T0, { project: "mobile-app" }),
+    ];
+    expect(board(events, T0 + 10 * MINUTE).map((f) => f.project)).toEqual(["mobile-app", "parks-and-recs"]);
+  });
+
+  it("puts each kind of branch in its stage", () => {
+    const stageOf = (kind: WorkKind) => board(thread("s", kind, "x", T0), T0 + 40 * MINUTE)[0]?.stage;
+    expect(["spec", "docs"].map((k) => stageOf(k as WorkKind))).toEqual(["spec", "spec"]);
+    expect(["feat", "fix", "refactor", "perf", "test"].map((k) => stageOf(k as WorkKind))).toEqual(
+      Array<string>(5).fill("build"),
+    );
+    expect(["release", "ci", "chore", "build"].map((k) => stageOf(k as WorkKind))).toEqual(
+      Array<string>(4).fill("ship"),
+    );
+  });
+
+  it("shows Review when a thread on the feature hands work to the reviewer", () => {
+    const events = [
+      note("a", "session_started", T0, { workKind: "feat", feature: "x" }),
+      note("a", "subagent_started", T0 + 10 * MINUTE, { workKind: "feat", feature: "x", helper: "reviewer" }),
+    ];
+    const [feature] = board(events, T0 + 11 * MINUTE);
+    expect(feature?.stage).toBe("review");
+    expect(feature?.working).toContain("reviewer");
+  });
+
+  it("stays in Review after the reviewer finishes and the thread carries on", () => {
+    const events = [
+      note("a", "session_started", T0, { workKind: "feat", feature: "x" }),
+      note("a", "subagent_started", T0 + 10 * MINUTE, { workKind: "feat", feature: "x", helper: "reviewer" }),
+      note("a", "subagent_finished", T0 + 12 * MINUTE, {
+        workKind: "feat",
+        feature: "x",
+        helper: "reviewer",
+      }),
+      note("a", "reply_ready", T0 + 13 * MINUTE, { workKind: "feat", feature: "x" }),
+    ];
+    expect(board(events, T0 + 14 * MINUTE)[0]?.stage).toBe("review");
+  });
+
+  it("shows no feature for a thread with no branch topic", () => {
+    expect(board([note("a", "prompt_received", T0)], T0 + 1_000)).toEqual([]);
+  });
+
+  it("lets the owner name a thread that has no topic, with no stage seen", () => {
+    const events = [note("mail", "prompt_received", T0)];
+    const [feature] = board(events, T0 + 1_000, [], new Map([["mail", "inbox-zero"]]));
+    expect(feature).toMatchObject({ name: "inbox-zero", working: ["generalist"] });
+    expect(feature?.steps.every((s) => !s.seen)).toBe(true);
+    expect(feature?.stage).toBeUndefined();
+  });
+
+  it("gives the same board whatever order the notes arrive in", () => {
+    const events = [...thread("a", "spec", "x", T0), ...thread("b", "feat", "x", T0 + 60 * MINUTE)];
+    expect(board([...events].reverse(), T0 + 120 * MINUTE)).toEqual(board(events, T0 + 120 * MINUTE));
+  });
+});
+
+describe("the owner's approval moves a feature on", () => {
+  const finishedSpec = thread("a", "spec", "x", T0);
+  const later = T0 + 40 * MINUTE;
+
+  it("waits for approval once the spec work is finished", () => {
+    expect(board(finishedSpec, later)[0]).toMatchObject({ stage: "spec", waiting: "spec" });
+  });
+
+  it("does not ask while the spec work is still going", () => {
+    const events = [note("a", "prompt_received", T0, { workKind: "spec", feature: "x" })];
+    expect(board(events, T0 + 2_000)[0]?.waiting).toBeUndefined();
+  });
+
+  it("is ready for Build once the owner approves the proposal", () => {
+    const approvals = [{ project: "parks-and-recs", feature: "x", stage: "spec" as const, at: later }];
+    const [feature] = board(finishedSpec, later, approvals);
+    expect(feature?.waiting).toBeUndefined();
+    expect(feature?.readyFor).toBe("build");
+  });
+
+  it("stays ready for Build even when every teammate is busy", () => {
+    const busy = ["p", "q", "r", "s"].map((id) => note(id, "prompt_received", later - 1_000));
+    const approvals = [{ project: "parks-and-recs", feature: "x", stage: "spec" as const, at: later }];
+    expect(board([...finishedSpec, ...busy], later, approvals)[0]?.readyFor).toBe("build");
+  });
+
+  it("is no longer ready once the build thread starts", () => {
+    const approvals = [{ project: "parks-and-recs", feature: "x", stage: "spec" as const, at: later }];
+    const events = [
+      ...finishedSpec,
+      note("b", "prompt_received", later + MINUTE, { workKind: "feat", feature: "x" }),
+    ];
+    const [feature] = board(events, later + 2 * MINUTE, approvals);
+    expect(feature).toMatchObject({ stage: "build" });
+    expect(feature?.readyFor).toBeUndefined();
+  });
+
+  it("asks again when the stage's work comes back after an approval", () => {
+    const approvals = [
+      { project: "parks-and-recs", feature: "x", stage: "spec" as const, at: T0 + 10 * MINUTE },
+    ];
+    const events = [...finishedSpec, ...thread("c", "spec", "x", T0 + 60 * MINUTE)];
+    expect(board(events, T0 + 120 * MINUTE, approvals)[0]).toMatchObject({ waiting: "spec" });
+  });
+
+  it("ends at Ship with nothing left to approve", () => {
+    const [feature] = board(thread("a", "release", "x", T0), later);
+    expect(feature?.stage).toBe("ship");
+    expect(feature?.waiting).toBeUndefined();
+    expect(feature?.readyFor).toBeUndefined();
+  });
+});

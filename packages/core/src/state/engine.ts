@@ -22,6 +22,11 @@ export interface SessionState {
   readonly runsIn?: RunsIn;
   /** The first kind of work the session's branch named (one-teammate-per-thread); it never changes after that. */
   readonly kind?: WorkKind;
+  /** The feature (branch topic) the session works on (work-pipeline); like the kind, the first one sticks. */
+  readonly feature?: string;
+  /** When this session last handed work to the reviewer, and when that hand-off last ended (work-pipeline). */
+  readonly reviewStartedAt?: number;
+  readonly reviewEndedAt?: number;
   readonly sessionName?: string;
   /** Which of your computers the session runs on, when it came from another one (one-office). */
   readonly device?: string;
@@ -67,11 +72,27 @@ function helpersAfter(previous: readonly string[] = [], event: AgentEvent): read
   return previous;
 }
 
+/** The roster helper whose work makes a feature "in Review" (work-pipeline). */
+export const REVIEWER = "reviewer";
+
+/** When the reviewer was last handed work in this session, and when that hand-off last ended. */
+function reviewTimes(previous: SessionState | undefined, event: AgentEvent) {
+  const at = Date.parse(event.occurredAt);
+  const mine = event.helper === REVIEWER;
+  return {
+    startedAt: mine && event.type === "subagent_started" ? at : previous?.reviewStartedAt,
+    endedAt: mine && event.type === "subagent_finished" ? at : previous?.reviewEndedAt,
+  };
+}
+
 /** The session facts after one note: a fact the note does not mention keeps its earlier value. */
 function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
   const model = event.model ?? previous?.model;
   const runsIn = event.runsIn ?? previous?.runsIn;
   const kind = previous?.kind ?? event.workKind;
+  const feature = previous?.feature ?? event.feature;
+  const reviewStartedAt = reviewTimes(previous, event).startedAt;
+  const reviewEndedAt = reviewTimes(previous, event).endedAt;
   const sessionName = event.sessionName ?? previous?.sessionName;
   const device = event.device ?? previous?.device;
   const cloudEnv = event.cloudEnv ?? previous?.cloudEnv;
@@ -86,6 +107,9 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
     ...(model !== undefined ? { model } : {}),
     ...(runsIn !== undefined ? { runsIn } : {}),
     ...(kind !== undefined ? { kind } : {}),
+    ...(feature !== undefined ? { feature } : {}),
+    ...(reviewStartedAt !== undefined ? { reviewStartedAt } : {}),
+    ...(reviewEndedAt !== undefined ? { reviewEndedAt } : {}),
     ...(sessionName !== undefined ? { sessionName } : {}),
     ...(device !== undefined ? { device } : {}),
     ...(cloudEnv !== undefined ? { cloudEnv } : {}),

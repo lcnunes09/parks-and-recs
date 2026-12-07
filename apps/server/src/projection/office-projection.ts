@@ -1,7 +1,11 @@
 import {
   agentStatesFrom,
   applyEvent,
+  deciderSessions,
   emptyEngineState,
+  featuresFrom,
+  type FeatureApproval,
+  type FeatureView,
   type AgentDisplayState,
   type Clock,
   type EngineState,
@@ -16,6 +20,11 @@ export interface OfficeProjectionDeps {
   readonly bus: EventBus<OfficeMessage>;
   readonly clock: Clock;
   readonly roster: Roster;
+  /** The owner's feature approvals and thread names (work-pipeline). Left out, there are none. */
+  readonly featureNotes?: {
+    approvals(): readonly FeatureApproval[];
+    names(): ReadonlyMap<string, string>;
+  };
 }
 
 /**
@@ -27,6 +36,7 @@ export class OfficeProjection {
   private readonly deps: OfficeProjectionDeps;
   private engine: EngineState = emptyEngineState();
   private agents: readonly AgentDisplayState[] = [];
+  private featureBoard: readonly FeatureView[] = [];
   private unsubscribe: (() => void) | undefined;
 
   constructor(deps: OfficeProjectionDeps) {
@@ -37,7 +47,8 @@ export class OfficeProjection {
     let engine = emptyEngineState();
     for (const event of this.deps.log.replay()) engine = applyEvent(engine, event);
     this.engine = engine;
-    this.agents = agentStatesFrom(engine, this.deps.clock, this.deps.roster);
+    this.agents = this.agentStates();
+    this.featureBoard = this.featuresNow();
     this.unsubscribe = this.deps.bus.subscribe((message) => {
       if (message.kind !== "event_recorded") return;
       this.engine = applyEvent(this.engine, message.event);
@@ -55,10 +66,34 @@ export class OfficeProjection {
     return this.agents;
   }
 
+  /** Every feature the office has seen, with its stage and what it waits for (work-pipeline). */
+  features(): readonly FeatureView[] {
+    return this.featureBoard;
+  }
+
+  /** The session a teammate's card is about right now, so a feature name given on the card goes to the right thread. */
+  sessionOf(agentId: string): string | undefined {
+    return deciderSessions(this.engine, this.deps.clock, this.deps.roster).get(agentId);
+  }
+
+  private agentStates(): AgentDisplayState[] {
+    return agentStatesFrom(this.engine, this.deps.clock, this.deps.roster, this.deps.featureNotes?.names());
+  }
+
+  private featuresNow(): FeatureView[] {
+    const notes = this.deps.featureNotes;
+    return featuresFrom(this.engine, this.deps.clock, this.deps.roster, notes?.approvals(), notes?.names());
+  }
+
   /** Re-evaluates every agent at the current time and publishes the ones that changed. */
   refresh(): void {
     const before = new Map(this.agents.map((agent) => [agent.agentId, JSON.stringify(agent)]));
-    this.agents = agentStatesFrom(this.engine, this.deps.clock, this.deps.roster);
+    this.agents = this.agentStates();
+    const board = this.featuresNow();
+    if (JSON.stringify(board) !== JSON.stringify(this.featureBoard)) {
+      this.featureBoard = board;
+      this.deps.bus.publish({ kind: "features_changed", features: board });
+    }
     for (const agent of this.agents) {
       if (before.get(agent.agentId) !== JSON.stringify(agent)) {
         this.deps.bus.publish({ kind: "agent_changed", agent });

@@ -2,6 +2,7 @@ import type {
   AgentDisplayState,
   AgentEvent,
   ChatLine,
+  FeatureView,
   LifeView,
   Move,
   NeedsYouAlerts,
@@ -39,5 +40,7 @@ export type OfficeMessage =
   | { readonly kind: "plan_changed" }
   /** The model rule's alerts or the owner's standing approvals changed: windows get the new view. */
   | { readonly kind: "model_rules_changed" }
+  /** A feature moved, finished a stage, got approved or named: windows get the new board (work-pipeline). */
+  | { readonly kind: "features_changed"; readonly features: readonly FeatureView[] }
   /** You changed a "Needs you alerts" switch: every window and office life (for Pixel) follow it. */
   | { readonly kind: "alerts_changed"; readonly alerts: NeedsYouAlerts };

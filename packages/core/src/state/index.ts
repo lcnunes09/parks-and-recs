@@ -3,6 +3,9 @@ export type { AgentLook, Clock, ModelChoice, Roster, RosterAgent, Shift } from "
 export { applyEvent, emptyEngineState, type EngineState, type SessionState } from "./engine.ts";
 export {
   agentStatesFrom,
+  deciderSessions,
+  seatedSessionsFrom,
+  type SeatedSession,
   deriveAgentStates,
   withQuietPeriod,
   type AgentDisplayState,

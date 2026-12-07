@@ -79,6 +79,8 @@ export interface OfficeAppDeps {
   readonly chat?: LiveWindowDeps["chat"];
   /** The model rule (approvals and alerts). Left out, the office shows no model rule. */
   readonly modelRules?: ModelRules;
+  /** Your feature approvals and thread names (work-pipeline). Left out, windows cannot approve or name. */
+  readonly features?: LiveWindowDeps["features"];
   /** Your "Needs you alerts" switches. Left out, windows get none and keep every part on. */
   readonly alerts?: LiveWindowDeps["alerts"];
 }
@@ -300,6 +302,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         ...(deps.chat !== undefined ? { chat: deps.chat } : {}),
         ...(modelRules !== undefined ? { modelRules } : {}),
         ...(deps.alerts !== undefined ? { alerts: deps.alerts } : {}),
+        ...(deps.features !== undefined ? { features: deps.features } : {}),
         ...(questions !== undefined
           ? {
               questions,

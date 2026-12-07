@@ -261,3 +261,28 @@ describe("isDeviceName", () => {
     expect(isDeviceName(name)).toBe(ok);
   });
 });
+
+describe("the feature fact (work-pipeline)", () => {
+  const base = {
+    eventId: "e1",
+    agentId: "generalist",
+    sessionId: "s1",
+    project: "parks-and-recs",
+    type: "prompt_received",
+    occurredAt: "2026-12-07T10:00:00-07:00",
+    source: "claude_code_hook",
+  };
+  const featureOf = (feature: unknown) => {
+    const result = parseAgentEvent({ ...base, feature });
+    return result.ok ? result.event.feature : "refused";
+  };
+
+  it("keeps a branch topic of letters, numbers and dashes", () => {
+    expect(featureOf("show-questions-in-needs-you")).toBe("show-questions-in-needs-you");
+  });
+
+  it("drops anything else, and never refuses the note for it", () => {
+    for (const odd of ["Has Spaces", "a/b", "x".repeat(61), "", "UPPER", "tab\tbed"])
+      expect(featureOf(odd)).toBeUndefined();
+  });
+});
