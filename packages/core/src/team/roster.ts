@@ -70,6 +70,7 @@ const agentSchema = z.object({
     .default([]),
   model: modelName.optional(),
   shifts: z.array(shiftSchema).max(20).optional(),
+  area: oneLine(40).optional(),
 });
 type AgentEntry = z.infer<typeof agentSchema>;
 
@@ -103,6 +104,7 @@ function toAgent(entry: AgentEntry, teamDefault: string): RosterAgent & { readon
     // An outside tool reports its own model; the team default is the Claude team's.
     ...(outsideToolOf(entry.kind) === undefined ? { model: choose(entry.model, teamDefault) } : {}),
     ...(shifts !== undefined ? { shifts } : {}),
+    ...(entry.area !== undefined ? { area: entry.area } : {}),
   };
 }
 
