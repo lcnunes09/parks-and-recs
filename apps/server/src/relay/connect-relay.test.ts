@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { T0 } from "../test-support/events.ts";
 import { connectRelay } from "./connect-relay.ts";
 import { RelayRefusedError, type NotesPage } from "./relay-collector.ts";
+import type { LineHandlers, LineSocket } from "./relay-listener.ts";
 
 const sharing = { computerKey: "c".repeat(43), device: "Home-PC", installId: "inst_mine" };
 const event = (eventId: string, extra: Partial<AgentEvent> = {}): AgentEvent => ({
@@ -148,5 +149,98 @@ describe("connectRelay, when the relay refuses the read key", () => {
     relay.stop();
 
     expect(said.join(" ")).not.toContain("c".repeat(43));
+  });
+});
+
+describe("connectRelay with a line to the relay (cloud-status-in-real-time)", () => {
+  function wireLine(pages: (NotesPage | Error)[]) {
+    const opened: LineHandlers[] = [];
+    const asked: number[] = [];
+    const said: string[] = [];
+    const relay = connectRelay({
+      record: () => "recorded",
+      now: () => T0,
+      say: (message) => said.push(message),
+      fetchNotes: (after) => {
+        asked.push(after);
+        const next = pages.shift() ?? { notes: [] };
+        return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
+      },
+      send: () => Promise.resolve(),
+      openLine: (handlers): LineSocket => {
+        opened.push(handlers);
+        // a healthy relay answers every ping
+        return {
+          send: () => {
+            handlers.onMessage("pong");
+          },
+          close: () => undefined,
+        };
+      },
+    });
+    return { relay, opened, asked, said };
+  }
+  const cloudNote = { notes: [{ seq: 1, note: event("c1", { agentId: "generalist" }) }] };
+
+  it("News within a second: with the line up, a wake-up makes the office ask at once (after 250 ms to gather)", async () => {
+    vi.useFakeTimers();
+    const { relay, opened, asked } = wireLine([{ notes: [] }, cloudNote]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked).toHaveLength(1);
+
+    opened[0]?.onOpen();
+    await vi.advanceTimersByTimeAsync(0);
+    asked.length = 0;
+    opened[0]?.onMessage('{"seq":1}');
+    opened[0]?.onMessage('{"seq":2}');
+    await vi.advanceTimersByTimeAsync(249);
+    expect(asked).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(asked).toHaveLength(1);
+    relay.stop();
+  });
+
+  it("with the line up it does not ask every 5 s any more", async () => {
+    vi.useFakeTimers();
+    const { relay, opened, asked } = wireLine([]);
+    await vi.advanceTimersByTimeAsync(0);
+    opened[0]?.onOpen();
+    await vi.advanceTimersByTimeAsync(0);
+    asked.length = 0;
+    await vi.advanceTimersByTimeAsync(4 * 60_000);
+    expect(asked).toEqual([]);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(asked).toHaveLength(1);
+    relay.stop();
+  });
+
+  it("The line drops: asks straight away and goes back to asking every few seconds, and says so once", async () => {
+    vi.useFakeTimers();
+    const { relay, opened, asked, said } = wireLine([]);
+    await vi.advanceTimersByTimeAsync(0);
+    opened[0]?.onOpen();
+    await vi.advanceTimersByTimeAsync(0);
+    asked.length = 0;
+    opened[0]?.onClose();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(asked).toHaveLength(2);
+    expect(said.filter((line) => line.includes("Listening") || line.includes("line to the relay"))).toEqual([
+      "Listening to the relay for cloud news.",
+      "The line to the relay dropped. Asking every few seconds until it is back.",
+    ]);
+    relay.stop();
+  });
+
+  it("Relay not updated: a line that never opens changes nothing and says nothing", async () => {
+    vi.useFakeTimers();
+    const { relay, opened, asked, said } = wireLine([]);
+    await vi.advanceTimersByTimeAsync(0);
+    opened[0]?.onClose();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(asked.length).toBeGreaterThanOrEqual(2);
+    expect(said).toEqual([]);
+    relay.stop();
   });
 });

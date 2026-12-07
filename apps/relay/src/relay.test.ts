@@ -7,7 +7,7 @@ const READ = "r".repeat(43);
 const COMPUTER = "c".repeat(43);
 const BASE = "https://relay.example";
 
-function relay() {
+function relay(listen?: (request: Request) => Response) {
   const mailbox = new Mailbox({
     shelf: new MemoryShelf(),
     now: () => Date.parse("2026-12-05T10:00:00Z"),
@@ -19,6 +19,7 @@ function relay() {
       writeKey: WRITE,
       readKey: READ,
       computerKey: COMPUTER,
+      ...(listen ? { listen } : {}),
     });
   return { mailbox, call };
 }
@@ -305,5 +306,56 @@ describe("relay, one day of office life on every computer (continuous-office)", 
     expect((await call("/notes", post(walk))).status).toBe(400);
     expect((await call("/notes", post(lines))).status).toBe(400);
     expect(mailbox.size()).toBe(0);
+  });
+});
+
+describe("GET /listen (cloud-status-in-real-time)", () => {
+  const upgrade = (key: string | undefined) => ({
+    headers: { upgrade: "websocket", ...(key === undefined ? {} : { authorization: `Bearer ${key}` }) },
+  });
+
+  it("opens the line for a request that carries the read key and asks to upgrade", async () => {
+    const listened: string[] = [];
+    const { call } = relay((request) => {
+      listened.push(new URL(request.url).pathname);
+      return new Response("line", { status: 200 });
+    });
+    const response = await call("/listen", upgrade(READ));
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("line");
+    expect(listened).toEqual(["/listen"]);
+  });
+
+  it("turns away the write key, the computer key and no key, without opening anything", async () => {
+    let opened = 0;
+    const { call } = relay(() => {
+      opened += 1;
+      return new Response("line");
+    });
+    for (const key of [WRITE, COMPUTER, "x".repeat(43), undefined]) {
+      expect((await call("/listen", upgrade(key))).status).toBe(401);
+    }
+    expect(opened).toBe(0);
+  });
+
+  it("does not take the key from the address, which ends up in logs", async () => {
+    const { call } = relay(() => new Response("line"));
+    const response = await call(`/listen?key=${READ}`, { headers: { upgrade: "websocket" } });
+    expect(response.status).toBe(401);
+  });
+
+  it("asks for an upgrade when a plain request arrives", async () => {
+    const { call } = relay(() => new Response("line"));
+    expect((await call("/listen", { headers: { authorization: `Bearer ${READ}` } })).status).toBe(426);
+  });
+
+  it("is simply not there when the relay has no line to offer", async () => {
+    const { call } = relay();
+    expect((await call("/listen", upgrade(READ))).status).toBe(404);
+  });
+
+  it("only listens to GET", async () => {
+    const { call } = relay(() => new Response("line"));
+    expect((await call("/listen", { method: "POST", ...upgrade(READ) })).status).toBe(404);
   });
 });

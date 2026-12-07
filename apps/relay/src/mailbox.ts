@@ -74,6 +74,8 @@ export interface MailboxDeps {
   readonly now: () => number;
   /** Makes the shared seed the first time an office asks. Left out, a random one. */
   readonly newSeed?: () => string;
+  /** Called once after each accepted request, with the number of the newest note (cloud-status-in-real-time). */
+  readonly onAdded?: (seq: number) => void;
 }
 
 export type AddResult = "added" | "too-fast";
@@ -100,6 +102,7 @@ export class Mailbox {
     const { shelf } = this.deps;
     for (const note of notes) shelf.put({ seq: shelf.lastSeq() + 1, at: now, note });
     shelf.trim(now - MAX_AGE_MS + 1, MAX_NOTES);
+    this.deps.onAdded?.(shelf.lastSeq());
     return "added";
   }
 

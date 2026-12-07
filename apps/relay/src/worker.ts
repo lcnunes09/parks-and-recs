@@ -18,14 +18,49 @@ export interface Env {
   readonly COMPUTER_KEY?: string;
 }
 
-/** The single mailbox (a Durable Object), so notes have one order and the office's cursor always works. */
+/** An open line, as far as the relay needs to know it. */
+interface Line {
+  send(text: string): void;
+}
+
+/** The part of Cloudflare's Durable Object state the relay uses; the line parts only exist on Cloudflare. */
+interface MailboxState {
+  readonly storage: { readonly sql: Sql };
+  /** Hibernating WebSockets: the object can sleep while they stay open, and an idle line costs no duration. */
+  readonly acceptWebSocket?: (socket: unknown) => void;
+  readonly getWebSockets?: () => Line[];
+  readonly setWebSocketAutoResponse?: (pair: unknown) => void;
+}
+
+/** What Cloudflare's runtime provides to make a WebSocket; they are not there under Node, where the line is off. */
+interface CloudflareSockets {
+  readonly WebSocketPair?: new () => Record<"0" | "1", unknown>;
+  readonly WebSocketRequestResponsePair?: new (request: string, response: string) => unknown;
+}
+
+/**
+ * The single mailbox (a Durable Object), so notes have one order and the office's cursor always works. It also
+ * keeps the lines your offices listen on (cloud-status-in-real-time): whenever notes are stored, each open line is
+ * told the newest number, never a note, so the office still reads notes the one way, with its key and its cursor.
+ */
 export class RelayMailbox {
   private readonly mailbox: Mailbox;
   private readonly env: Env;
+  private readonly state: MailboxState;
 
-  constructor(state: { readonly storage: { readonly sql: Sql } }, env: Env) {
+  constructor(state: MailboxState, env: Env) {
     this.env = env;
-    this.mailbox = new Mailbox({ shelf: new SqlShelf(state.storage.sql), now: () => Date.now() });
+    this.state = state;
+    this.mailbox = new Mailbox({
+      shelf: new SqlShelf(state.storage.sql),
+      now: () => Date.now(),
+      onAdded: (seq) => {
+        this.tell(seq);
+      },
+    });
+    // A "ping" from an office is answered without waking this object, so keeping a line alive costs nothing.
+    const { WebSocketRequestResponsePair: Pair } = globalThis as CloudflareSockets;
+    if (Pair) state.setWebSocketAutoResponse?.(new Pair("ping", "pong"));
   }
 
   fetch(request: Request): Promise<Response> {
@@ -34,7 +69,43 @@ export class RelayMailbox {
       writeKey: this.env.WRITE_KEY ?? "",
       readKey: this.env.READ_KEY ?? "",
       computerKey: this.env.COMPUTER_KEY ?? "",
+      ...(this.canListen() ? { listen: () => this.openLine() } : {}),
     });
+  }
+
+  /** An office says nothing on its line but "ping"; whatever else arrives is ignored. */
+  webSocketMessage(): void {
+    // nothing to do: the line only carries news from the relay to the office
+  }
+
+  webSocketClose(socket: { close(code?: number): void }): void {
+    socket.close(1000);
+  }
+
+  private canListen(): boolean {
+    const { WebSocketPair } = globalThis as CloudflareSockets;
+    return WebSocketPair !== undefined && this.state.acceptWebSocket !== undefined;
+  }
+
+  /** Cloudflare's way to answer an upgrade: keep one end here (hibernating), hand the other to the office. */
+  private openLine(): Response {
+    const { WebSocketPair: Pair } = globalThis as CloudflareSockets;
+    if (!Pair || !this.state.acceptWebSocket) return new Response("not found", { status: 404 });
+    const pair = new Pair();
+    this.state.acceptWebSocket(pair[1]);
+    // `webSocket` is Cloudflare's own extension to the response; the Fetch types do not know it.
+    return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
+  }
+
+  private tell(seq: number): void {
+    const message = JSON.stringify({ seq });
+    for (const line of this.state.getWebSockets?.() ?? []) {
+      try {
+        line.send(message);
+      } catch {
+        // a line that has gone away must never stop a note from being kept
+      }
+    }
   }
 }
 

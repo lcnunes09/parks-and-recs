@@ -96,4 +96,19 @@ describe("Mailbox", () => {
 
     expect(mailbox.seed()).toMatch(/^[\w-]{1,64}$/);
   });
+
+  it("tells whoever listens, once per request, with the newest number (cloud-status-in-real-time)", () => {
+    const told: number[] = [];
+    const box = new Mailbox({ shelf: new MemoryShelf(), now: () => T0, onAdded: (seq) => told.push(seq) });
+    box.add(note(1));
+    box.add(note(2), note(3));
+    expect(told).toEqual([1, 3]);
+  });
+
+  it("tells nobody when a batch is refused for being too fast", () => {
+    const told: number[] = [];
+    const box = new Mailbox({ shelf: new MemoryShelf(), now: () => T0, onAdded: (seq) => told.push(seq) });
+    box.add(...Array.from({ length: 41 }, (_, n) => note(n)));
+    expect(told).toEqual([]);
+  });
 });
