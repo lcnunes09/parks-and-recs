@@ -353,6 +353,13 @@ describe("Outside tools are marked (add-codex-agent)", () => {
     expect(new Map(howItRuns(remy, titleOf, NOW)).get("Model")).toBe("Not reported");
   });
 
+  it("says its tools are set in Codex, never Claude Code's 'All tools', on the card and in the Control tower", () => {
+    expect(permissionChips(codexHarness)).toEqual([
+      { level: "can", words: "Set in OpenAI Codex (not reported)" },
+    ]);
+    expect(towerRow(remy, titleOf, NOW).canUse).toBe("Set in OpenAI Codex (not reported)");
+  });
+
   it("leaves a Claude Code agent's card without a Runs in line", () => {
     expect(new Map(howItRuns({ member: { harness: builderHarness } }, titleOf, NOW)).has("Runs in")).toBe(
       false,

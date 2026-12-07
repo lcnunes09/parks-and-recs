@@ -112,7 +112,7 @@ test("A Codex session shows on its teammate: Remy works at the Codex desk, marke
   await expect(card).toContainText("OpenAI Codex");
   await expect(card).toContainText("gpt-5.3-codex");
   // Your Sonnet 5.5 rule is for the Claude team: Codex's model raises nothing in Needs you.
-  await expect(page.getByRole("region", { name: "Needs you" })).not.toContainText("gpt-5.3-codex");
+  await expect(page.getByRole("complementary", { name: "Needs you" })).not.toContainText("gpt-5.3-codex");
 });
 
 test("A hand-off shows in the chat: the agent that starts a helper says so, by name", async ({ page }) => {

@@ -162,6 +162,8 @@ export interface PermissionChip {
 /** The card's chips: green "Can use", amber "Needs your OK", red "Can't use", each with words. */
 export function permissionChips(harness: Harness | undefined): PermissionChip[] {
   if (harness === undefined) return [];
+  // An outside tool keeps its own tool list; the office was not told it, so it never guesses "All tools".
+  if (harness.outsideTool !== undefined) return [{ level: "can", words: setIn(harness.outsideTool) }];
   const can: PermissionChip[] =
     harness.tools === "all"
       ? [{ level: "can", words: "All tools (no list set)" }]
@@ -179,6 +181,9 @@ export function permissionChips(harness: Harness | undefined): PermissionChip[] 
 }
 
 // ---------- outside tools ----------
+
+/** "Set in OpenAI Codex (not reported)": a fact the outside tool keeps to itself. */
+const setIn = (tool: string): string => `Set in ${tool} (not reported)`;
 
 /** The chip's short text for each outside tool (one row per tool); a tool missing here shows its full name. */
 const TOOL_CHIP_TEXT: ReadonlyMap<string, string> = new Map([["OpenAI Codex", "Codex"]]);
@@ -237,7 +242,7 @@ export function howItRuns(
     ...(row.helperOf === undefined ? [] : [["Started by", titleOf(row.helperOf)] as [string, string]]),
     ["Model", model],
     ["Permission mode", row.permissionMode === undefined ? gap : modeWords(row.permissionMode)],
-    ["Starts with", tool === undefined ? startsWith : `Set in ${tool} (not reported)`],
+    ["Starts with", tool === undefined ? startsWith : setIn(tool)],
     ["Last heard", row.lastHeardAt === undefined ? "Never" : agoWords(row.lastHeardAt, now)],
   ];
 }
@@ -297,9 +302,11 @@ export function towerRow(row: HarnessRow, titleOf: (agentId: string) => string, 
     canUse:
       harness === undefined
         ? UNKNOWN
-        : harness.tools === "all"
-          ? "All tools"
-          : harness.tools.map(toolName).join(", "),
+        : harness.outsideTool !== undefined
+          ? setIn(harness.outsideTool)
+          : harness.tools === "all"
+            ? "All tools"
+            : harness.tools.map(toolName).join(", "),
     needsOk:
       harness === undefined
         ? UNKNOWN
