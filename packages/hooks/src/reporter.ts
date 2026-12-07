@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import {
   parseOfficeToken,
   parseRoster,
-  type ModelUsage,
   type RunsIn,
   type WorkKind,
   type WorkUsage,
@@ -13,7 +12,7 @@ import { runsInFrom } from "./runs-in.ts";
 import { reportsItself } from "./settings.ts";
 import { CLAUDE_CODE, type HookTable } from "./hook-mapping.ts";
 import { toEvent } from "./to-event.ts";
-import type { UsageTarget } from "./usage/read-usage.ts";
+import type { UsageReading, UsageTarget } from "./usage/read-usage.ts";
 import { usageTarget } from "./usage/usage-target.ts";
 
 const readOrUndefined = (read: (() => string) | undefined): string | undefined => {
@@ -62,7 +61,7 @@ export interface ReporterDeps {
   /** The feature (branch topic) a folder's branch names (work-pipeline); left out, none is sent. */
   readonly readFeature?: (cwd: string) => string | undefined;
   /** A log's token totals so far, per model (show-work-tokens); left out, notes carry no totals. */
-  readonly readUsage?: (target: UsageTarget) => Readonly<Record<string, ModelUsage>> | undefined;
+  readonly readUsage?: (target: UsageTarget) => UsageReading | undefined;
 }
 
 /**
@@ -74,8 +73,13 @@ function usageFor(deps: ReporterDeps, tool: HookTable, payload: unknown): WorkUs
   const target = usageTarget(deps.hookName, payload);
   if (target === undefined) return undefined;
   try {
-    const models = deps.readUsage(target);
-    return models === undefined ? undefined : { part: target.part, models };
+    const reading = deps.readUsage(target);
+    if (reading === undefined) return undefined;
+    return {
+      part: target.part,
+      models: reading.models,
+      ...(reading.latest !== undefined ? { latest: reading.latest } : {}),
+    };
   } catch {
     return undefined;
   }

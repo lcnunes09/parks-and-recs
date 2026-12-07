@@ -21,7 +21,8 @@ describe("reading a real log from disk", () => {
       ...realUsageOptions({ CLAUDE_CONFIG_DIR: join(home, ".claude") }, join(home, ".parks-and-recs")),
     };
     expect(readUsage({ path: log, sessionId: "s1", part: "main", main: true }, options)).toEqual({
-      "claude-sonnet-5-5": { input: 3, cacheWrite: 0, cacheRead: 0, output: 4 },
+      models: { "claude-sonnet-5-5": { input: 3, cacheWrite: 0, cacheRead: 0, output: 4 } },
+      latest: "claude-sonnet-5-5",
     });
     expect(statSync(join(home, ".parks-and-recs", "usage")).mode & 0o777).toBe(0o700);
   });

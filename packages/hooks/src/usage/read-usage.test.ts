@@ -5,11 +5,11 @@ const SESSION = "6b1f0c2e-1111-2222-3333-444455556666";
 const ROOT = "/home/me/.claude/projects";
 const LOG = `${ROOT}/-home-me-dev/${SESSION}.jsonl`;
 
-const answer = (id: string, input = 10) =>
+const answer = (id: string, input = 10, model = "claude-sonnet-5-5") =>
   JSON.stringify({
     type: "assistant",
     sessionId: SESSION,
-    message: { id, model: "claude-sonnet-5-5", usage: { input_tokens: input, output_tokens: 1 } },
+    message: { id, model, usage: { input_tokens: input, output_tokens: 1 } },
   }) + "\n";
 
 /** An in-memory stand-in for the disk, so tests need no real files. */
@@ -53,7 +53,8 @@ describe("readUsage (spec: Token counts come from the session's own log)", () =>
   it("returns the log's totals per model", () => {
     const fake = fakeFiles({ [LOG]: answer("a") + answer("b") });
     expect(readUsage(main, options(fake.files))).toEqual({
-      "claude-sonnet-5-5": { input: 20, cacheWrite: 0, cacheRead: 0, output: 2 },
+      models: { "claude-sonnet-5-5": { input: 20, cacheWrite: 0, cacheRead: 0, output: 2 } },
+      latest: "claude-sonnet-5-5",
     });
   });
 
@@ -62,7 +63,7 @@ describe("readUsage (spec: Token counts come from the session's own log)", () =>
     readUsage(main, options(fake.files));
     fake.store.set(LOG, answer("a") + answer("b", 5));
     const totals = readUsage(main, options(fake.files));
-    expect(totals?.["claude-sonnet-5-5"]?.input).toBe(15);
+    expect(totals?.models["claude-sonnet-5-5"]?.input).toBe(15);
     expect(fake.reads.at(-1)?.start).toBe(Buffer.byteLength(answer("a")));
   });
 
@@ -79,30 +80,30 @@ describe("readUsage (spec: Token counts come from the session's own log)", () =>
     const log = answer("a") + answer("b") + answer("c");
     const fake = fakeFiles({ [LOG]: log });
     const limit = Buffer.byteLength(answer("a")) + 5;
-    expect(readUsage(main, options(fake.files, limit))?.["claude-sonnet-5-5"]?.input).toBe(10);
-    expect(readUsage(main, options(fake.files, limit))?.["claude-sonnet-5-5"]?.input).toBe(20);
-    expect(readUsage(main, options(fake.files, limit))?.["claude-sonnet-5-5"]?.input).toBe(30);
+    expect(readUsage(main, options(fake.files, limit))?.models["claude-sonnet-5-5"]?.input).toBe(10);
+    expect(readUsage(main, options(fake.files, limit))?.models["claude-sonnet-5-5"]?.input).toBe(20);
+    expect(readUsage(main, options(fake.files, limit))?.models["claude-sonnet-5-5"]?.input).toBe(30);
   });
 
   it("waits for a line that is still being written", () => {
     const fake = fakeFiles({ [LOG]: answer("a") + answer("b").slice(0, 20) });
-    expect(readUsage(main, options(fake.files))?.["claude-sonnet-5-5"]?.input).toBe(10);
+    expect(readUsage(main, options(fake.files))?.models["claude-sonnet-5-5"]?.input).toBe(10);
     fake.store.set(LOG, answer("a") + answer("b"));
-    expect(readUsage(main, options(fake.files))?.["claude-sonnet-5-5"]?.input).toBe(20);
+    expect(readUsage(main, options(fake.files))?.models["claude-sonnet-5-5"]?.input).toBe(20);
   });
 
   it("starts again when the log got shorter (a new log in the same place)", () => {
     const fake = fakeFiles({ [LOG]: answer("a") + answer("b") });
     readUsage(main, options(fake.files));
     fake.store.set(LOG, answer("c", 3));
-    expect(readUsage(main, options(fake.files))?.["claude-sonnet-5-5"]?.input).toBe(3);
+    expect(readUsage(main, options(fake.files))?.models["claude-sonnet-5-5"]?.input).toBe(3);
   });
 
   it("starts from 0 when its notes are damaged, and still gets the totals right", () => {
     const fake = fakeFiles({ [LOG]: answer("a") });
     readUsage(main, options(fake.files));
     for (const path of fake.modes.keys()) fake.store.set(path, "{broken");
-    expect(readUsage(main, options(fake.files))?.["claude-sonnet-5-5"]?.input).toBe(10);
+    expect(readUsage(main, options(fake.files))?.models["claude-sonnet-5-5"]?.input).toBe(10);
   });
 
   it("keeps a session's own count and a helper's count apart", () => {
@@ -113,7 +114,7 @@ describe("readUsage (spec: Token counts come from the session's own log)", () =>
       { path: helperLog, sessionId: SESSION, part: "x", main: false },
       options(fake.files),
     );
-    expect(helper?.["claude-sonnet-5-5"]?.input).toBe(7);
+    expect(helper?.models["claude-sonnet-5-5"]?.input).toBe(7);
   });
 
   it.each([
@@ -150,6 +151,26 @@ describe("readUsage (spec: Token counts come from the session's own log)", () =>
         throw new Error("EACCES");
       },
     };
-    expect(readUsage(main, options(files))?.["claude-sonnet-5-5"]?.input).toBe(10);
+    expect(readUsage(main, options(files))?.models["claude-sonnet-5-5"]?.input).toBe(10);
+  });
+
+  it("names the model of the latest answer, and keeps it between reads (The model follows the latest answer)", () => {
+    const fake = fakeFiles({ [LOG]: answer("a", 10, "claude-opus-5-5") });
+    expect(readUsage(main, options(fake.files))?.latest).toBe("claude-opus-5-5");
+    fake.store.set(LOG, answer("a", 10, "claude-opus-5-5") + answer("b", 10, "claude-sonnet-5-5"));
+    expect(readUsage(main, options(fake.files))?.latest).toBe("claude-sonnet-5-5");
+    // Nothing new in the log: the last known model stays.
+    expect(readUsage(main, options(fake.files))?.latest).toBe("claude-sonnet-5-5");
+  });
+
+  it("still reads notes written before the latest model was kept", () => {
+    const fake = fakeFiles({ [LOG]: answer("a") });
+    readUsage(main, options(fake.files));
+    const [notesPath] = [...fake.store.keys()].filter((path) => path.endsWith(".json"));
+    const old = JSON.parse(fake.store.get(notesPath ?? "") ?? "{}") as Record<string, unknown>;
+    delete old.latest;
+    fake.store.set(notesPath ?? "", JSON.stringify(old));
+    fake.store.set(LOG, answer("a") + answer("b"));
+    expect(readUsage(main, options(fake.files))?.models["claude-sonnet-5-5"]?.input).toBe(20);
   });
 });
