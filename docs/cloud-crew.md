@@ -21,7 +21,9 @@ runs on Anthropic's computers and not on yours. Your office only listens on your
 The **relay** fixes that. It's a small mailbox on Cloudflare's free plan:
 
 1. A cloud session drops a short activity note in the relay. It needs the **write key** to do that.
-2. Your office checks the relay every few seconds for new notes. It needs the **read key** for that.
+2. Your office keeps a line open to the relay, and the relay says "there is news" the moment a note arrives, so
+   the office reads it within about a second. If the line is down, it checks every few seconds instead. It needs
+   the **read key** for both.
 3. The office shows each note on the teammate who did the work, at their own desk. A cloud thread's main
    session is Sam (the Generalist); a helper from your roster is itself. Nobody new appears.
 
@@ -58,9 +60,18 @@ curl https://parks-and-recs-relay.<your-name>.workers.dev/health
 # {"status":"ok"}
 ```
 
-**Why Cloudflare:** the free plan has no server to patch. One "Durable Object" keeps the notes in order. The
-relay checks for new notes every 5 seconds, which uses about a sixth of the free daily limit even if the
-office is open all day.
+**Why Cloudflare:** the free plan has no server to patch. One "Durable Object" keeps the notes in order.
+
+**The line stays inside the free plan.** Asking every 5 seconds (the old way, still used when the line is down)
+costs about 17,000 of the free 100,000 daily requests per office left open all day. The open line costs one request
+to open, a safety check every 5 minutes (about 290 a day) and one check per burst of notes. The line is a
+"hibernating" WebSocket: while nothing is happening the relay sleeps, so it adds no duration charge. The relay
+only ever says "there is news up to number N". The notes themselves still come the usual way, with your read key,
+and your computer still accepts no connections: your office opens the line, not the other way round.
+
+**After you update the relay once** (`npx wrangler deploy` in `apps/relay`), restart the office
+(`npm run office:restart`) if it was running. The office's log then says "Listening to the relay for cloud news."
+Until the relay is updated, the office doesn't mind: it simply keeps checking every few seconds, as before.
 
 ## 2. Make the two keys
 

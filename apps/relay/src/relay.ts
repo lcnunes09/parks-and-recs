@@ -10,6 +10,11 @@ export interface RelayDeps {
   readonly readKey: string;
   /** Held only by your offices; lets each computer's own notes in, in batches (one-office). */
   readonly computerKey: string;
+  /**
+   * Opens the line an office listens on (cloud-status-in-real-time): the Cloudflare side of the upgrade, kept out of
+   * here so the rules (who may listen) are tested without Cloudflare. Left out, the relay has no line.
+   */
+  readonly listen?: (request: Request) => Response;
 }
 
 /** A note is a few hundred bytes; a full batch is far below this. */
@@ -29,7 +34,8 @@ type Sender = "cloud" | "computer";
 
 /**
  * The relay's whole surface: `POST /notes` (cloud key: one note; computer key: a list of up to 20),
- * `GET /notes?after=N` (read key), `GET /seed` (read key: the seed today's office life is played from, the same
+ * `GET /notes?after=N` (read key), `GET /listen` (read key in the header, a WebSocket upgrade: the line that says
+ * "there is news"), `GET /seed` (read key: the seed today's office life is played from, the same
  * for all your computers), `GET /health`. Everything else is 404. Answers never repeat what was sent,
  * so they are always safe to show or log.
  */
@@ -41,6 +47,12 @@ export async function handle(request: Request, deps: RelayDeps): Promise<Respons
   if (url.pathname === "/seed" && request.method === "GET") {
     if (!(await keyMatches(key, deps.readKey))) return NOT_ALLOWED();
     return json(200, { seed: deps.mailbox.seed() });
+  }
+  if (url.pathname === "/listen" && request.method === "GET" && deps.listen !== undefined) {
+    // The key only ever travels in the header: an address ends up in logs.
+    if (!(await keyMatches(key, deps.readKey))) return NOT_ALLOWED();
+    if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return text(426, "upgrade required");
+    return deps.listen(request);
   }
   if (url.pathname !== "/notes") return text(404, "not found");
 

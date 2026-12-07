@@ -75,6 +75,8 @@ What we found in the code on 2026-12-07 (main at 752ce00):
   caps the wrong status at 10 minutes, and we look again.
 - A foreground `Stop` adds up to 2 s at the end of a cloud turn when the relay is slow. You won't notice it in a
   thread; it never happens on your computers.
+- A line that dies without telling anyone (a lost network) is noticed by the ping within 30 seconds, not at once;
+  until then the office keeps trusting the line. A line that closes is noticed at once.
 - Part 2 needs `npm run deploy` in apps/relay. Until then the office finds no `/listen` (404) and keeps asking
   the old way, so nothing breaks if the deploy waits.
 - Cloudflare may close the line when the relay is redeployed; the reconnect and fallback cover that.
