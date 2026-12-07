@@ -56,7 +56,12 @@ export function startOfficeLife(deps: OfficeLifeDeps): OfficeLife {
     },
     history: statusInputs(deps.log.replay(), deps.roster, midnight, now),
     onSecond: (lived) => {
-      deps.bus.publish({ kind: "life_lived", life: lifeView(lived.frame) });
+      deps.bus.publish({
+        kind: "life_lived",
+        life: lifeView(lived.frame),
+        at: lived.frame.tick * 1000,
+        moves: lived.moves,
+      });
     },
   });
 

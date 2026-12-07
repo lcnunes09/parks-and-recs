@@ -1,6 +1,7 @@
 import {
   CEO_VISITS,
   type CeoPlace,
+  type ChatLine,
   type LifeView,
   type SaidLine,
   type SeatedMember,
@@ -55,6 +56,8 @@ export interface LiveWindowDeps {
   readonly relayRefused?: () => boolean;
   /** The office's own life: what a window that just opened draws, and where to send your walks. */
   readonly life?: { view(): LifeView; walk(to: WalkTo): void };
+  /** Today's chat, kept by the office: the newest lines for a window that just opened. */
+  readonly chat?: { newest(): readonly ChatLine[] };
 }
 
 /** How far from the middle of the office a walk may aim: the grounds, with room to spare. Further is ignored. */
@@ -170,6 +173,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       budget: deps.budget?.() ?? OFF,
       cloudCrew: cloudCrewFlag(deps),
       ...(deps.life !== undefined ? { life: deps.life.view() } : {}),
+      ...(deps.chat !== undefined ? { chat: deps.chat.newest() } : {}),
     });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
@@ -177,6 +181,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (message.kind === "budget_changed") send({ type: "budget", budget: deps.budget?.() ?? OFF });
       if (message.kind === "cloud_crew_changed") send({ type: "cloud_crew", cloudCrew: cloudCrewFlag(deps) });
       if (message.kind === "life_lived") send({ type: "life", life: message.life });
+      if (message.kind === "chat_said") send({ type: "chat", line: message.line });
     });
     socket.on("close", unsubscribe);
 

@@ -67,8 +67,8 @@ office already shows its version, and the docs say to update both.
 
 ### 5. The chat belongs to the office
 
-A `chat_lines` table (`at, from, to, text, kind, project, cloud, fun, conversation, place`). Lines from before
-local midnight are deleted at the first tick of a new day. Work lines are made in the server from projection
+A `chat_lines` table (`seq, at, body`), the line kept whole as JSON since only the office writes and reads it.
+Lines from before local midnight are deleted at start and when the first line of a new day is said. Work lines are made in the server from projection
 changes with the same `workLine` rules and echo check.
 
 ### 6. Talk is asked by the office
