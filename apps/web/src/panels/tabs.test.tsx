@@ -388,6 +388,30 @@ describe("AgentCard", () => {
     expect(screen.queryByText("Topic")).toBeNull();
   });
 
+  it("tells one story about the model: a team default is stated once, in How it runs (polish-office-ux)", () => {
+    const base = row("g", "Generalist", { state: "thinking" });
+    const withDefault = {
+      ...base,
+      member: { ...base.member, model: { id: "claude-sonnet-5-5", source: "agent" } },
+    };
+    render(<AgentCard row={withDefault as typeof base} now={NOW} onClose={() => undefined} />);
+    const card = screen.getByRole("dialog", { name: "Generalist" });
+    expect(within(card).queryByText("Not reported")).toBeNull();
+    expect(within(card).getAllByText("Model")).toHaveLength(1);
+    expect(card.textContent).toContain("Sonnet 5.5 (set for this agent)");
+  });
+
+  it("does not say 'how long' twice when the session has gone exactly as long as the state", () => {
+    const same = row("g", "Generalist", {
+      state: "thinking",
+      since: NOW - 3 * MIN,
+      sessionSince: NOW - 3 * MIN,
+    });
+    render(<AgentCard row={same} now={NOW} onClose={() => undefined} />);
+    expect(screen.queryByText("Session going")).toBeNull();
+    expect(screen.getAllByText("for 3 min")).toHaveLength(1);
+  });
+
   it("fills gaps plainly when the office knows little", () => {
     render(<AgentCard row={row("qa", "QA tester", { state: "idle" })} now={NOW} onClose={() => undefined} />);
 

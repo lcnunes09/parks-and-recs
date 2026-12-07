@@ -20,7 +20,7 @@
 
 ## 5. Card and Projects
 
-- [ ] 5.1 Card: one model line, one "how long", need bars only with data, test first
+- [x] 5.1 Card: one model line, one "how long", need bars only with data, test first
 - [ ] 5.2 Projects: "Last work" and the waiting agent on each card, test first
 
 ## 6. Check

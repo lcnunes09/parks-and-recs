@@ -125,14 +125,20 @@ export function AgentCard({
             <dd>{runsInWords(row.runsIn)}</dd>
           </>
         )}
-        {row.sessionSince !== undefined && (
+        {row.sessionSince !== undefined &&
+          sinceWords(row.sessionSince, now) !== sinceWords(row.since, now) && (
+            <>
+              <dt>Session going</dt>
+              <dd>{sinceWords(row.sessionSince, now)}</dd>
+            </>
+          )}
+        {/* One story: when only the team's default is known, How it runs says so (labelled) and this row steps aside. */}
+        {(row.model !== undefined || row.member.model === undefined) && (
           <>
-            <dt>Session going</dt>
-            <dd>{sinceWords(row.sessionSince, now)}</dd>
+            <dt>Model</dt>
+            <dd>{row.model === undefined ? "Not reported" : `Started on ${modelWords(row.model)}`}</dd>
           </>
         )}
-        <dt>Model</dt>
-        <dd>{row.model === undefined ? "Not reported" : `Started on ${modelWords(row.model)}`}</dd>
         {row.topic !== undefined && (
           <>
             <dt>Topic</dt>
