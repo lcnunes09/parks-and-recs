@@ -1,4 +1,5 @@
-import type { AgentEvent, PermissionMode, RunsIn } from "../events/index.ts";
+import type { AgentEvent, PermissionMode, RunsIn, WorkKind } from "../events/index.ts";
+import { isAskingTool } from "./asking-tools.ts";
 import { isOvertakenByEnd, TRANSITIONS, type WorkState } from "./work-states.ts";
 
 export interface SessionState {
@@ -19,6 +20,13 @@ export interface SessionState {
   /** Session facts (For you): the latest value each was given, kept for the whole session. */
   readonly model?: string;
   readonly runsIn?: RunsIn;
+  /** The first kind of work the session's branch named (one-teammate-per-thread); it never changes after that. */
+  readonly kind?: WorkKind;
+  /** The feature (branch topic) the session works on (work-pipeline); like the kind, the first one sticks. */
+  readonly feature?: string;
+  /** When this session last handed work to the reviewer, and when that hand-off last ended (work-pipeline). */
+  readonly reviewStartedAt?: number;
+  readonly reviewEndedAt?: number;
   readonly sessionName?: string;
   /** Which of your computers the session runs on, when it came from another one (one-office). */
   readonly device?: string;
@@ -32,6 +40,28 @@ export interface SessionState {
   readonly permissionMode?: PermissionMode;
   /** Roster helpers this session has started and not yet seen finish (open hand-offs). */
   readonly helpers?: readonly string[];
+  /** True once this turn used an asking tool (decision card, question tool); lasts until the turn ends. */
+  readonly askedThisTurn?: true;
+}
+
+/** The status line of a turn that ended on a question for the owner. */
+export const ASKED_LINE = "Asked you a question";
+
+/**
+ * The turn-end rule (show-questions-in-needs-you): a turn that asked the owner a question and then ended is
+ * waiting for her (blocked), not replied. Kept apart from `applyEvent` so the engine never names a tool.
+ */
+function afterTurnEnd(previous: SessionState | undefined, event: AgentEvent) {
+  if (event.type !== "reply_ready" || previous?.askedThisTurn !== true) return undefined;
+  return { state: "blocked" as const, statusLine: event.label ?? ASKED_LINE };
+}
+
+/** Whether the question flag is set after one note: set by an asking tool, cleared when a new turn or session starts. */
+function askedAfter(previous: SessionState | undefined, event: AgentEvent): boolean {
+  if (event.type === "tool_started" && isAskingTool(event.tool)) return true;
+  if (["prompt_received", "session_started", "session_finished", "reply_ready"].includes(event.type))
+    return false;
+  return previous?.askedThisTurn === true;
 }
 
 /** Open hand-offs after one note: a named helper joins on `subagent_started` and leaves on `subagent_finished`. */
@@ -43,10 +73,27 @@ function helpersAfter(previous: readonly string[] = [], event: AgentEvent): read
   return previous;
 }
 
+/** The roster helper whose work makes a feature "in Review" (work-pipeline). */
+export const REVIEWER = "reviewer";
+
+/** When the reviewer was last handed work in this session, and when that hand-off last ended. */
+function reviewTimes(previous: SessionState | undefined, event: AgentEvent) {
+  const at = Date.parse(event.occurredAt);
+  const mine = event.helper === REVIEWER;
+  return {
+    startedAt: mine && event.type === "subagent_started" ? at : previous?.reviewStartedAt,
+    endedAt: mine && event.type === "subagent_finished" ? at : previous?.reviewEndedAt,
+  };
+}
+
 /** The session facts after one note: a fact the note does not mention keeps its earlier value. */
 function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
   const model = event.model ?? previous?.model;
   const runsIn = event.runsIn ?? previous?.runsIn;
+  const kind = previous?.kind ?? event.workKind;
+  const feature = previous?.feature ?? event.feature;
+  const reviewStartedAt = reviewTimes(previous, event).startedAt;
+  const reviewEndedAt = reviewTimes(previous, event).endedAt;
   const sessionName = event.sessionName ?? previous?.sessionName;
   const device = event.device ?? previous?.device;
   const cloudEnv = event.cloudEnv ?? previous?.cloudEnv;
@@ -61,6 +108,10 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
     ...(helpers.length > 0 ? { helpers } : {}),
     ...(model !== undefined ? { model } : {}),
     ...(runsIn !== undefined ? { runsIn } : {}),
+    ...(kind !== undefined ? { kind } : {}),
+    ...(feature !== undefined ? { feature } : {}),
+    ...(reviewStartedAt !== undefined ? { reviewStartedAt } : {}),
+    ...(reviewEndedAt !== undefined ? { reviewEndedAt } : {}),
     ...(sessionName !== undefined ? { sessionName } : {}),
     ...(device !== undefined ? { device } : {}),
     ...(cloudEnv !== undefined ? { cloudEnv } : {}),
@@ -84,7 +135,7 @@ export function emptyEngineState(): EngineState {
 }
 
 /** Sessions are keyed per agent, so two agents can never clash on a session id. */
-function sessionKey(event: Pick<AgentEvent, "agentId" | "sessionId">): string {
+export function sessionKey(event: Pick<AgentEvent, "agentId" | "sessionId">): string {
   return JSON.stringify([event.agentId, event.sessionId]);
 }
 
@@ -106,14 +157,24 @@ export function applyEvent(current: EngineState, event: AgentEvent): EngineState
     return { sessions: current.sessions, seenEventIds };
   }
   // Notes sent together at the end of a turn can arrive in either order: the end keeps its place.
-  if (previous && isOvertakenByEnd(previous.state, previous.lastEventAt, event.type, occurredAt)) {
+  if (
+    previous &&
+    isOvertakenByEnd(
+      // A turn that ended on a question counts as ended too: a late middle note must not undo it.
+      previous.state === "blocked" && previous.statusLine === ASKED_LINE ? "replied" : previous.state,
+      previous.lastEventAt,
+      event.type,
+      occurredAt,
+    )
+  ) {
     return { sessions: current.sessions, seenEventIds };
   }
 
-  const state = TRANSITIONS[event.type];
+  const ended = afterTurnEnd(previous, event);
+  const state = ended?.state ?? TRANSITIONS[event.type];
   const sameState = previous?.state === state;
   // A new note's status line wins; otherwise the line lasts as long as the state does.
-  const statusLine = event.label ?? (sameState ? previous.statusLine : undefined);
+  const statusLine = ended?.statusLine ?? event.label ?? (sameState ? previous.statusLine : undefined);
   const next: SessionState = {
     agentId: event.agentId,
     sessionId: event.sessionId,
@@ -123,6 +184,7 @@ export function applyEvent(current: EngineState, event: AgentEvent): EngineState
     stateSince: sameState ? previous.stateSince : occurredAt,
     sessionSince: previous?.sessionSince ?? occurredAt,
     ...factsAfter(previous, event),
+    ...(askedAfter(previous, event) ? { askedThisTurn: true as const } : {}),
     ...(holdsTool(state) && event.tool !== undefined ? { tool: event.tool } : {}),
     ...(statusLine !== undefined ? { statusLine } : {}),
   };

@@ -1,3 +1,4 @@
+import { STAGES, stageWord, type FeatureView } from "@parks-and-recs/core";
 import {
   byUrgency,
   doingNow,
@@ -5,6 +6,7 @@ import {
   nameOf,
   NO_MODEL_RULES,
   projectColour,
+  readyWords,
   sinceWords,
   STATUS,
   type ModelRules,
@@ -13,6 +15,7 @@ import type { AgentRow } from "../store/office-store.ts";
 import { JobTag } from "./JobTag.tsx";
 import { Star } from "./Star.tsx";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
+import { StepChip } from "./FeatureSteps.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 import { ModelChip } from "./ModelRule.tsx";
 
@@ -22,6 +25,8 @@ export interface BoardTabProps {
   readonly onSelect: (agentId: string) => void;
   /** Your model approvals, for each agent's model chip. */
   readonly modelRules?: ModelRules;
+  /** Every feature the office has seen (work-pipeline), as a table under the agents. */
+  readonly features?: readonly FeatureView[];
 }
 
 /** What it is doing, or a dash when that would only repeat its status ("Free" and "Free"). */
@@ -31,7 +36,7 @@ function doingWords(row: AgentRow): string {
 }
 
 /** One row per agent: status, doing now, project and how long, in the same order as the team list. */
-export function BoardTab({ rows, now, onSelect, modelRules = NO_MODEL_RULES }: BoardTabProps) {
+export function BoardTab({ rows, now, onSelect, modelRules = NO_MODEL_RULES, features = [] }: BoardTabProps) {
   // When nobody has reported a number, say so once and show dashes (spec: polish-office-ux, Quiet pages say so once).
   const nobodyReported = rows.every((row) => row.work === undefined);
   return (
@@ -94,6 +99,57 @@ export function BoardTab({ rows, now, onSelect, modelRules = NO_MODEL_RULES }: B
           </tbody>
         </table>
       </div>
+      <h3>Features</h3>
+      <p className="lede">
+        Each feature is the topic of a branch. It moves Spec, Build, Review, Ship as work is seen; only your
+        taps approve a stage. The office never starts work for you.
+      </p>
+      {features.length === 0 ? (
+        <p className="quiet">
+          No features yet. One appears when a thread works on a branch named like spec/your-topic.
+        </p>
+      ) : (
+        <div className="table-wrap">
+          <table className="board features">
+            <thead>
+              <tr>
+                <th scope="col">Feature</th>
+                <th scope="col">Project</th>
+                {STAGES.map((stage) => (
+                  <th key={stage} scope="col">
+                    {stageWord(stage)}
+                  </th>
+                ))}
+                <th scope="col">Waiting on</th>
+              </tr>
+            </thead>
+            <tbody>
+              {features.map((feature) => (
+                <tr key={`${feature.project}/${feature.name}`}>
+                  <th scope="row">{feature.name}</th>
+                  <td>
+                    <ProjectChip name={feature.project} colour={projectColour(feature.project)} />
+                  </td>
+                  {STAGES.map((stage) => (
+                    <td key={stage}>
+                      <StepChip feature={feature} stage={stage} rows={rows} />
+                    </td>
+                  ))}
+                  <td>
+                    {feature.waiting !== undefined ? (
+                      <span className="waitfor">Waiting for your OK</span>
+                    ) : feature.readyFor !== undefined ? (
+                      <span className="readyfor">{readyWords(feature.readyFor, rows)}</span>
+                    ) : (
+                      <span className="quiet">Nothing</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }

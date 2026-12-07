@@ -121,7 +121,11 @@ describe("WorkTally (spec: Work tokens per agent, per day)", () => {
     const tally = new WorkTally();
     const { usage: _usage, ...plain } = note(local("2026-12-07", "10:00:00"), {});
     tally.add(plain);
-    expect(view(tally, "2026-12-07")).toEqual({ agents: {}, days: expect.any(Array) as unknown });
+    expect(view(tally, "2026-12-07")).toEqual({
+      agents: {},
+      days: expect.any(Array) as unknown,
+      threads: [],
+    });
   });
 
   it("lists the last seven days, oldest first, with 0 for quiet days", () => {
@@ -157,5 +161,104 @@ describe("mondayOf", () => {
     ["2027-01-01", "2026-12-28"],
   ])("the week of %s starts on %s", (day, monday) => {
     expect(mondayOf(day)).toBe(monday);
+  });
+});
+
+describe("WorkTally.weekTotals (spec: The star is earned by real working)", () => {
+  it("adds each agent's work tokens for the Monday-to-Sunday week that starts on that Monday", () => {
+    const tally = new WorkTally();
+    tally.add(note(local("2026-11-23", "09:00:00"), { [SONNET]: n(10_000) }));
+    tally.add(
+      note(
+        local("2026-11-29", "23:00:00"),
+        { [SONNET]: n(30_000) },
+        { agentId: "reviewer", sessionId: "s2" },
+      ),
+    );
+    tally.add(
+      note(local("2026-11-30", "09:00:00"), { [SONNET]: n(99_000) }, { agentId: "builder", sessionId: "s3" }),
+    );
+    const totals = tally.weekTotals("2026-11-23");
+    expect(totals.get("builder")).toBe(10_000);
+    expect(totals.get("reviewer")).toBe(30_000);
+  });
+
+  it("is empty when no note that week had token counts, and the same after a replay", () => {
+    expect(new WorkTally().weekTotals("2026-11-23").size).toBe(0);
+    const notes = [
+      note(local("2026-11-24", "09:00:00"), { [SONNET]: n(5_000) }),
+      note(local("2026-11-24", "10:00:00"), { [SONNET]: n(8_000) }),
+    ];
+    const first = new WorkTally();
+    const again = new WorkTally();
+    notes.forEach((e) => {
+      first.add(e);
+    });
+    notes.forEach((e) => {
+      again.add(e);
+    });
+    expect(again.weekTotals("2026-11-23")).toEqual(first.weekTotals("2026-11-23"));
+    expect(first.weekTotals("2026-11-23").get("builder")).toBe(8_000);
+  });
+});
+
+describe("WorkTally threads (spec thread-usage: Threads using the most)", () => {
+  const today = "2026-12-09";
+
+  it("adds up each session's tokens for today and this week", () => {
+    const tally = new WorkTally();
+    tally.add(note(local("2026-12-07", "10:00:00"), { [SONNET]: n(30) }, { sessionId: "a" }));
+    tally.add(note(local("2026-12-09", "10:00:00"), { [SONNET]: n(50) }, { sessionId: "a" }));
+    tally.add(note(local("2026-12-09", "11:00:00"), { [SONNET]: n(7) }, { sessionId: "b" }));
+    const { threads } = view(tally, today);
+    expect(threads.find((t) => t.sessionId === "a")).toMatchObject({ today: 20, week: 50 });
+    expect(threads.find((t) => t.sessionId === "b")).toMatchObject({ today: 7, week: 7 });
+  });
+
+  it("counts a helper's tokens for its thread, not for the helper (Helpers count for their thread)", () => {
+    const tally = new WorkTally();
+    const at = local("2026-12-09", "10:00:00");
+    tally.add(note(at, { [SONNET]: n(80) }, { sessionId: "a" }));
+    tally.add(
+      note(
+        at,
+        { [SONNET]: n(20) },
+        { sessionId: "a", type: "subagent_finished", part: "h1", helper: "reviewer" },
+      ),
+    );
+    expect(view(tally, today).threads).toEqual([
+      expect.objectContaining({ sessionId: "a", today: 100, week: 100 }),
+    ]);
+  });
+
+  it("counts a repeated note once", () => {
+    const tally = new WorkTally();
+    const same = note(local("2026-12-09", "10:00:00"), { [SONNET]: n(25) });
+    tally.add(same);
+    tally.add({ ...same, eventId: "again" });
+    expect(view(tally, today).threads[0]).toMatchObject({ today: 25 });
+  });
+
+  it("keeps the latest title and agent, and leaves the title out when there never was one", () => {
+    const tally = new WorkTally();
+    tally.add(note(local("2026-12-09", "10:00:00"), { [SONNET]: n(1) }, { sessionId: "a", agentId: "sam" }));
+    expect(view(tally, today).threads[0]).not.toHaveProperty("title");
+    tally.add(
+      note(
+        local("2026-12-09", "10:05:00"),
+        { [SONNET]: n(2) },
+        { sessionId: "a", agentId: "leo", sessionName: "Show tool effects" },
+      ),
+    );
+    tally.add(note(local("2026-12-09", "10:10:00"), { [SONNET]: n(3) }, { sessionId: "a", agentId: "leo" }));
+    expect(view(tally, today).threads[0]).toMatchObject({ title: "Show tool effects", agentId: "leo" });
+  });
+
+  it("lists the biggest week first and leaves out threads quiet this week", () => {
+    const tally = new WorkTally();
+    tally.add(note(local("2026-12-09", "10:00:00"), { [SONNET]: n(5) }, { sessionId: "small" }));
+    tally.add(note(local("2026-12-09", "10:00:00"), { [SONNET]: n(90) }, { sessionId: "big" }));
+    tally.add(note(local("2026-12-01", "10:00:00"), { [SONNET]: n(999) }, { sessionId: "last-week" }));
+    expect(view(tally, today).threads.map((t) => t.sessionId)).toEqual(["big", "small"]);
   });
 });

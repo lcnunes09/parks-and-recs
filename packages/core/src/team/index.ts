@@ -4,6 +4,7 @@ export {
   HAIR_STYLES,
   MAX_DESK_ITEMS,
   parseRoster,
+  parseThreadOrder,
   teamFrom,
   type TeamMember,
 } from "./roster.ts";

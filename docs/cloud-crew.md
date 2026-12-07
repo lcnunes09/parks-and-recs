@@ -182,7 +182,29 @@ The second line sets the reporter up in the folder above the repository too, kee
 that opens inside the repository still reports only once: the extra hooks notice the repository's own hooks and
 stay quiet. Like the first line, it does nothing in your other repositories.
 
-**Other repositories** come in a later update, once one real cloud session here has shown the setup works.
+**Other repositories, and every Claude project (one line for all of them).** One setup line in the **Default**
+environment covers every repository and project that uses it, with nothing checked out. It downloads a single
+reporter file from your own relay, checks it against a checksum written in the line itself, and sets up the
+hooks and the team's helpers for the whole cloud computer (in its `~/.claude`, which every project there reads).
+If anything fails (the relay is down, the checksum differs), it installs nothing and the session just works as
+normal.
+
+1. On your computer, in the office folder: `npm run office:publish-reporter`. It builds the file, puts it on your
+   relay (with the computer key already in `office.env`; the key is never printed) and prints the setup line.
+2. Paste that line into the environment's **Setup script**, in place of the `cloud-hooks.ts` line.
+3. When you update the office, run step 1 again and paste the new line. The checksum changes with the file, so
+   an old line keeps using the file it was checked against, and a file that was changed on the way is refused.
+
+Each cloud thread then shows on its own teammate, as everywhere else. A cloud thread whose branch starts with a
+kind of work (`spec/`, `fix/`, `feat/`, `docs/`, `test/`, `build/`, `ci/`, `chore/`, `release/`, `refactor/`,
+`perf/`) sits with the matching teammate; Claude project threads usually work on `claude/...` branches, so they
+get the next free teammate instead. The same branch also names the **feature** (the part after the slash, such as
+`show-questions-in-needs-you`), which the Board and Projects follow through Spec, Build, Review and Ship; only the
+topic leaves the session, and only if it is letters, numbers and dashes. After you update the office, run
+`npm run office:publish-reporter` again and paste the new line, so cloud threads send it too. What is not possible: there is no single
+Claude setting that adds hooks to every project, computer and cloud environment at once. This is once per
+cloud environment (and once per computer: `npm run office:connect-claude` also offers the team's helpers to every
+project there).
 
 ## 6. Check it works
 
@@ -194,6 +216,10 @@ laptop), Sam's status comes from the most urgent one, and his card lists each, o
 that sends nothing for 30 minutes stops counting. One that was **using a tool** and then goes silent shows as
 idle after 10 minutes (on your own computer a tool gets 30, because a long test run can be silent), and thinking
 goes idle after 5 minutes everywhere. The next note from that thread brings it back at once.
+
+If a thread stops to ask you something (a decision card, or Claude's question tool), the teammate shows in
+**Needs you** with the line "Asked you a question" instead of Replied, and stays there until you answer. A message
+that only ends with a question mark does not count: the office never reads message text.
 
 The end of every cloud turn ("Replied") and of every session is sent before the thread moves on, so the cloud
 can't pause the thread before that last note leaves. It adds at most 2 seconds to the end of a turn. Your cloud
