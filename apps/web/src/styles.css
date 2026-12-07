@@ -8,6 +8,10 @@
   --green: #2f8a5b;
   --orange: #f08a24;
   --orange-soft: #fff1e3;
+  /* Orange for words and for the fill behind white words, both at 4.5:1 or better (polish-office-ux). */
+  --orange-ink: #a8420a;
+  --need-fill: #c2410c;
+  --low-ink: #b3322e;
   --teal: #14a3a3;
   --teal-soft: #e3f6f5;
   /* Cloud work: the small cloud chip and the chat's work bubbles. */
@@ -25,6 +29,8 @@
     --muted: #9fb0a6;
     --line: #2c3a32;
     --orange-soft: #3a2a1a;
+    --orange-ink: #ffb27a;
+    --low-ink: #ff8f8a;
     --teal-soft: #15302f;
     --cloud-soft: #1b2b3b;
     --cloud-ink: #a9cdf0;
@@ -114,7 +120,7 @@ h3,
 .count {
   padding: 1px 8px;
   border-radius: 999px;
-  background: #e8541a;
+  background: var(--need-fill);
   color: #ffffff;
   font-size: 12px;
 }
@@ -458,7 +464,7 @@ button {
 
 .waiting {
   margin: 0 0 4px;
-  color: var(--orange);
+  color: var(--orange-ink);
   font-weight: 600;
 }
 
@@ -833,7 +839,7 @@ code {
   border: 1px solid #c2410c;
   border-radius: 999px;
   padding: 6px 14px;
-  background: #e8541a;
+  background: var(--need-fill);
   color: #fff;
   font-weight: 600;
   cursor: pointer;
@@ -1093,7 +1099,7 @@ code {
 }
 
 .need-row[data-level="low"] .need-word {
-  color: #d9534f;
+  color: var(--low-ink);
 }
 
 .need-row meter::-webkit-meter-bar {
@@ -1261,7 +1267,7 @@ code {
 }
 
 .tower tr.quiet td:last-child {
-  color: var(--orange);
+  color: var(--orange-ink);
   font-weight: 600;
 }
 
