@@ -43,17 +43,31 @@ N min", dot gets class `stale` (hollow ring in the state colour, plus "no news l
 readers). Agent card adds "Last news N min ago". Board and Projects reuse the same words. Pure function, tested
 with a fixed clock.
 
-### 4. Project names from the repository
+### 4. Project names
 
-`projectNameFor(cwd)`:
-1. Walk up for `.git`. If `.git` is a folder, read `.git/config`, find `[remote "origin"]` `url`, take the last
-   path segment without `.git` (works for `https://github.com/o/r.git` and `git@github.com:o/r.git`). If there is
-   no origin, or the name fails the existing `toId` check, use the folder's name. A `.git` file (worktree) uses the
-   folder's name, as today.
+Hook (`projectNameFor(cwd)`), first match wins:
+1. Walk up for `.git`. If `.git` is a folder, read `.git/config` (capped at 64 KB), find `[remote "origin"]` `url`,
+   take the last path segment without `.git` (works for `https://github.com/o/r.git` and `git@github.com:o/r.git`).
+   No origin, or a name that fails the safe-name check: the repository folder's name. A `.git` file (worktree)
+   uses the folder's name, as today.
 2. No repository above the start folder: if exactly one direct child folder holds `.git`, use step 1 on it (cloud
-   threads in `/home/user`). Zero or several: the start folder's name, as today.
-Reads are bounded: at most one directory listing and one small file (config capped at 64 KB). Only the name leaves,
-as today; the remote's owner and host never do.
+   threads in `/home/user`).
+3. The start folder's name, unless it is generic: `os.homedir()`, `/`, or a folder named `user`, `root`, `home`,
+   `tmp`, `temp`. Then the hook reports the reserved id `unknown` (the id the reporter already uses when it has no
+   usable name).
+Only the name ever leaves, never the path, owner or host.
+
+Office: the roster entry may carry `area: Email` (string, validated like a name). When a note's project is
+`unknown` (or equals the start-folder fallback for an agent with an `area`) and its agent has an area, the office
+shows the area. Resolution lives in one pure function, `projectLabel(raw, agent, renames)`, used by every screen,
+so names are the same everywhere. `unknown` with no area shows "Other work".
+
+Rename: a small table `project_names(raw TEXT PRIMARY KEY, name TEXT)` in the office's own SQLite (next to the
+alerts), keyed by the resolved name the office computed before renaming (so renaming "Other work" keys on
+`unknown`). The window sends `{ type: "rename_project", project, name }` after its key (name 1 to 40 characters,
+letters, digits, spaces and `. _ : -`, no two projects the same, empty clears); the office answers every window
+with `{ type: "project_names", names }`, also in the snapshot. The agents' notes are never changed. Display names
+are escaped as text like every other name.
 
 ### 5. Projects remembers
 
@@ -103,4 +117,5 @@ Chips, alerts and the card read the same function, so they agree.
 2. Quiet work (web only).
 3. Project names from the repository (hooks) + Projects remembers (core, server, web).
 4. Control tower (web only).
-5. Where the answer is (hooks, core, web) and one true model (web).
+5. Rename a project (office table, window message, card control) and the `area` roster field.
+6. Where the answer is (hooks, core, web) and one true model (web).
