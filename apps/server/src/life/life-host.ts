@@ -28,6 +28,8 @@ export interface LifeHostDeps {
   readonly history?: readonly LifeInput[];
   /** Hears each second as it is lived (for the page and the chat). */
   readonly onSecond?: (lived: Lived) => void;
+  /** Called just before the office lives the next second(s): the moment to bring news in (see `setStatus`). */
+  readonly beforeSecond?: () => void;
 }
 
 /** The second at which the local day containing `ms` began (CLAUDE.md: the computer's own time zone). */
@@ -47,6 +49,8 @@ export class LifeHost {
   private dayStart: number;
   /** Today's inputs, by the second whose frame first shows them: always kept, in case a replay needs them. */
   private inputs = new Map<number, LifeInput[]>();
+  /** The ids of today's inputs, so the same news heard twice (such as a note back from the relay) counts once. */
+  private ids = new Set<string>();
   /** Saved moments of today, by second. The day's first frame is always one of them. */
   private saved = new Map<number, LifeFrame>();
   private cancel: (() => void) | undefined;
@@ -89,17 +93,39 @@ export class LifeHost {
   /**
    * Something happened. It is applied in the second it happened. If that second was already lived, the office goes
    * back to the newest saved moment before it and lives the seconds since again, so it ends up exactly where it
-   * would be had the news come on time. News from before today is ignored.
+   * would be had the news come on time. News from before today, or already heard, is ignored.
    */
   add(input: LifeInput): void {
-    if (!this.keep(input)) return;
-    const shownAt = tickOf(input.at) + 1;
-    if (shownAt > this.current.tick) return;
-    const restart = Math.max(...[...this.saved.keys()].filter((tick) => tick < shownAt));
-    const target = this.current.tick;
-    this.current = this.saved.get(restart) ?? this.current;
-    for (const tick of this.saved.keys()) if (tick > restart) this.saved.delete(tick);
-    this.liveTo(target, false);
+    if (this.ids.has(input.id) || !this.keep(input)) return;
+    this.relive(tickOf(input.at) + 1);
+  }
+
+  /**
+   * Today's agent statuses, worked out again from every computer's work notes (see `statusInputs`). They replace
+   * the ones kept, and the office relives from the earliest one that changed. So a note that arrives late, or a
+   * computer back from sleep, ends up with the very same day as an office that knew all along.
+   */
+  setStatus(statuses: readonly LifeInput[]): void {
+    const kept = [...this.inputs.values()].flat().filter((input) => input.kind === "status");
+    const keyOf = (input: LifeInput) => JSON.stringify(input);
+    const before = new Set(kept.map(keyOf));
+    const today = statuses.filter((input) => tickOf(input.at) + 1 > this.dayStart);
+    const after = new Set(today.map(keyOf));
+    const changed = [
+      ...kept.filter((input) => !after.has(keyOf(input))),
+      ...today.filter((input) => !before.has(keyOf(input))),
+    ];
+    if (changed.length === 0) return;
+
+    for (const [shownAt, list] of this.inputs) {
+      this.inputs.set(
+        shownAt,
+        list.filter((input) => input.kind !== "status"),
+      );
+    }
+    for (const input of kept) this.ids.delete(input.id);
+    for (const input of today) if (!this.ids.has(input.id)) this.keep(input);
+    this.relive(Math.min(...changed.map((input) => tickOf(input.at) + 1)));
   }
 
   /** Files an input under the second that first shows it; false if it is from before today. */
@@ -107,7 +133,18 @@ export class LifeHost {
     const shownAt = tickOf(input.at) + 1;
     if (shownAt <= this.dayStart) return false;
     this.inputs.set(shownAt, [...(this.inputs.get(shownAt) ?? []), input]);
+    this.ids.add(input.id);
     return true;
+  }
+
+  /** Goes back to the newest saved moment before `shownAt`, if that second was already lived, and lives to now. */
+  private relive(shownAt: number): void {
+    if (shownAt > this.current.tick) return;
+    const restart = Math.max(...[...this.saved.keys()].filter((tick) => tick < shownAt));
+    const target = this.current.tick;
+    this.current = this.saved.get(restart) ?? this.current;
+    for (const tick of this.saved.keys()) if (tick > restart) this.saved.delete(tick);
+    this.liveTo(target, false);
   }
 
   private schedule(): void {
@@ -126,6 +163,7 @@ export class LifeHost {
    * gap only the latest second is told, so the chat does not fill with an hour of comings and goings at once.
    */
   private catchUp(): void {
+    this.deps.beforeSecond?.();
     const target = tickOf(this.deps.now());
     if (target - this.current.tick > TELL_AT_MOST) this.liveTo(target - 1, false);
     this.liveTo(target, true);
@@ -149,6 +187,7 @@ export class LifeHost {
       this.dayStart = dayStart;
       this.saved = new Map();
       this.inputs = new Map([...this.inputs].filter(([shownAt]) => shownAt > dayStart));
+      this.ids = new Set([...this.inputs.values()].flat().map((input) => input.id));
     }
     if (tick === this.dayStart || tick % SAVE_EVERY === 0) this.saved.set(tick, this.current);
     // The moment that just left the last ten minutes goes, unless it is one of the one-a-minute moments.

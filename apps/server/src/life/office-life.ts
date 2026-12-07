@@ -1,8 +1,12 @@
 import {
   lifeView,
   moodOf,
+  QUIET_LOOK_MS,
   spotWords,
   statusInputs,
+  workAt,
+  type AgentEvent,
+  type EngineState,
   type Lived,
   type SaidLine,
   type SpotId,
@@ -22,7 +26,7 @@ import { LifeHost } from "./life-host.ts";
 export type { WalkTo } from "@parks-and-recs/core";
 
 export interface OfficeLifeDeps {
-  /** The office's record of notes, read once at start to replay today so far. */
+  /** The office's record of notes (with sharing on, every computer's), read once at start; new ones come on the bus. */
   readonly log: Pick<EventLog, "replay">;
   readonly roster: Roster;
   readonly team: readonly SeatedMember[];
@@ -31,6 +35,13 @@ export interface OfficeLifeDeps {
   readonly later: (run: () => void, ms: number) => () => void;
   /** The text this office's days are seeded from: this install's id. */
   readonly officeSeed: string;
+  /** This computer's name, in the ids of the walks and lines made here, so no two computers' ids ever clash. */
+  readonly computer: string;
+  /**
+   * Only for the browser tests, which hold the time of day (OFFICE_LIFE_TIME): how far life's clock is from the
+   * real one, so work notes, stamped with real time, land in the held day. 0 in a real office.
+   */
+  readonly shiftMs?: number;
   /** The fun desk, when the fun budget is on. Without it nobody meets to talk and nothing is ever asked. */
   readonly fun?: { banter(request: BanterRequest): Promise<readonly SaidLine[] | undefined> };
   /** "Pixel comes to tell you" at start (needs-you-alert); later changes come on the bus. On if left out. */
@@ -53,12 +64,41 @@ export interface OfficeLife {
  */
 export function startOfficeLife(deps: OfficeLifeDeps): OfficeLife {
   const now = deps.now();
-  const midnight = new Date(now).setHours(0, 0, 0, 0);
-  // Unique ids for inputs made here, so two at the same millisecond are still told apart (and ordered) the same way.
+  const midnightOf = (ms: number) => new Date(ms).setHours(0, 0, 0, 0);
+  // Unique ids for inputs made here, the same on every computer that hears of them: this computer's name, the
+  // moment, and a count, so two at the same millisecond are still told apart (and ordered) the same way.
+  const computer = deps.computer.replace(/[^\w.-]/g, "_").slice(0, 40);
   let made = 0;
   const id = (kind: string, at: number) => {
     made += 1;
-    return `${kind}:${String(at)}:${String(made)}`;
+    return `${kind}:${computer}:${String(at)}:${String(made)}`;
+  };
+
+  // Agent statuses are worked out from the notes themselves, at the moments the notes say, never from when this
+  // office heard them. So every computer, however late its notes come, plays the same day (continuous-office).
+  const shift = deps.shiftMs ?? 0;
+  const held = (event: AgentEvent): AgentEvent =>
+    shift === 0
+      ? event
+      : { ...event, occurredAt: new Date(Date.parse(event.occurredAt) + shift).toISOString() };
+  const events: AgentEvent[] = [...deps.log.replay()].map(held);
+  // The work as it stood at the start of today, worked out once a day (again only if a note from before today
+  // turns up late), so working out today's statuses again stays quick even with a long history.
+  let start: { readonly day: number; readonly work: EngineState } | undefined;
+  const statusesAt = (to: number) => {
+    const day = midnightOf(to);
+    if (start?.day !== day) start = { day, work: workAt(events, day) };
+    return statusInputs(events, deps.roster, day, to, start.work);
+  };
+  let heardNew = false;
+  let lastLook = Math.floor(now / QUIET_LOOK_MS);
+  const bringNewsIn = () => {
+    const to = deps.now();
+    const look = Math.floor(to / QUIET_LOOK_MS);
+    if (!heardNew && look === lastLook) return;
+    heardNew = false;
+    lastLook = look;
+    host.setStatus(statusesAt(to));
   };
 
   const host: LifeHost = new LifeHost({
@@ -71,7 +111,10 @@ export function startOfficeLife(deps: OfficeLifeDeps): OfficeLife {
       canTalk: deps.fun !== undefined,
       pixelAlert: deps.pixelAlert ?? true,
     },
-    history: statusInputs(deps.log.replay(), deps.roster, midnight, now),
+    history: statusesAt(now),
+    beforeSecond: () => {
+      bringNewsIn();
+    },
     onSecond: (lived) => {
       deps.bus.publish({
         kind: "life_lived",
@@ -131,10 +174,11 @@ export function startOfficeLife(deps: OfficeLifeDeps): OfficeLife {
       host.add({ at, id: id("pixel_alert", at), kind: "pixel_alert", on: message.alerts.pixel });
       return;
     }
-    if (message.kind !== "agent_changed") return;
-    const at = deps.now();
-    const { agentId, state } = message.agent;
-    host.add({ at, id: id(`status:${agentId}`, at), kind: "status", agentId, state });
+    if (message.kind !== "event_recorded") return;
+    const event = held(message.event);
+    events.push(event);
+    if (start !== undefined && Date.parse(event.occurredAt) < start.day) start = undefined;
+    heardNew = true;
   });
   host.start();
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseAgentEvent, type AgentEvent } from "../events/index.ts";
 import { validRawEvent } from "../events/fixtures.ts";
 import type { Roster } from "../state/index.ts";
-import { statusInputs } from "./status-inputs.ts";
+import { statusInputs, workAt } from "./status-inputs.ts";
 
 const roster: Roster = {
   agents: () => [
@@ -94,5 +94,28 @@ describe("statusInputs", () => {
     expect(
       statusInputs([note("e1", "11:00:00", "tool_started")], roster, MIDNIGHT, at("10:00:00")),
     ).toHaveLength(2);
+  });
+
+  it("counts a note heard twice once, by its id", () => {
+    const started = note("e1", "09:00:05", "tool_started");
+    const again = { ...started, occurredAt: new Date(at("09:00:40")).toISOString() };
+
+    expect(statusInputs([started, again], roster, MIDNIGHT, at("09:05:00"))).toEqual(
+      statusInputs([started], roster, MIDNIGHT, at("09:05:00")),
+    );
+  });
+
+  it("given the work as it stood at the start (worked out once a day), gives the same day as the whole record", () => {
+    const record = [
+      note("y1", "23:59:00", "tool_started", { occurredAt: "2026-12-06T23:59:00-07:00" }),
+      note("e1", "09:00:05", "tool_finished"),
+      note("e2", "09:00:30", "prompt_received", { agentId: "reviewer" }),
+    ];
+    const start = workAt(record, MIDNIGHT);
+
+    expect(start.sessions.size).toBe(1);
+    expect(statusInputs(record, roster, MIDNIGHT, at("10:00:00"), start)).toEqual(
+      statusInputs(record, roster, MIDNIGHT, at("10:00:00")),
+    );
   });
 });

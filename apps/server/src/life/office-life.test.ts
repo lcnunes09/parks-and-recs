@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { seatTeam, teamFrom, tickOf, type LifeView, type SaidLine } from "@parks-and-recs/core";
+import {
+  seatTeam,
+  teamFrom,
+  tickOf,
+  type AgentEvent,
+  type LifeView,
+  type SaidLine,
+} from "@parks-and-recs/core";
 import type { BanterRequest } from "../budget/fun-desk.ts";
 import { InProcessEventBus } from "../bus/in-process-event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
@@ -24,6 +31,7 @@ function officeAt(
   start: number,
   events = [makeEvent("session_started", { at: start - 60_000 })],
   banter?: Banter,
+  officeSeed = "office",
 ) {
   const log = SqliteEventLog.open(":memory:");
   for (const event of events) log.append(event, new Date(start));
@@ -46,11 +54,17 @@ function officeAt(
     bus,
     now: time.now,
     later: time.later,
-    officeSeed: "office",
+    officeSeed,
+    computer: "Ahsoka",
     ...(banter !== undefined ? { fun: { banter } } : {}),
   });
   running.push(life);
-  return { life, bus, time, heard, said, invites };
+  /** A new work note, recorded the way the office records one (from this computer, or another through the relay). */
+  const hear = (event: AgentEvent) => {
+    log.append(event, new Date(time.now()));
+    bus.publish({ kind: "event_recorded", event });
+  };
+  return { life, bus, time, heard, said, invites, hear };
 }
 
 const builderOf = (view: LifeView) => view.agents.find((agent) => agent.id === "builder");
@@ -79,9 +93,9 @@ describe("startOfficeLife", () => {
     expect(builderOf(life.view())?.plan).toMatchObject({ kind: "desk", rest: undefined });
   });
 
-  it("hears an agent's status change and lives it from that second", () => {
-    const { life, bus, time } = officeAt(T0);
-    bus.publish({ kind: "agent_changed", agent: { agentId: "builder", state: "calling_tool" } });
+  it("hears a new work note and lives its status from the moment the note says it happened", () => {
+    const { life, time, hear } = officeAt(T0);
+    hear(makeEvent("tool_started", { at: T0 + 300 }));
     time.moveTo(T0 + 1_000);
 
     expect(life.frame().states.get("builder")).toBe("calling_tool");
@@ -108,9 +122,9 @@ describe("startOfficeLife", () => {
   });
 
   it("stops ticking and listening once stopped", () => {
-    const { life, bus, time, heard } = officeAt(T0);
+    const { life, time, heard, hear } = officeAt(T0);
     life.stop();
-    bus.publish({ kind: "agent_changed", agent: { agentId: "builder", state: "calling_tool" } });
+    hear(makeEvent("tool_started", { at: T0 + 300 }));
     time.moveTo(T0 + 5_000);
 
     expect(heard).toEqual([]);
@@ -177,4 +191,92 @@ describe("the office asks the fun desk itself", () => {
 
     expect(said).toEqual([]);
   }, 60_000);
+});
+
+describe("the browser tests' held time of day", () => {
+  it("moves work notes into the held day, so a note from the real now counts at the held now", () => {
+    const realNow = T0 + 5 * 3_600_000;
+    const log = SqliteEventLog.open(":memory:");
+    log.append(makeEvent("tool_started", { at: realNow - 1_000 }), new Date(realNow));
+    const time = fakeTime(T0);
+    const life = startOfficeLife({
+      log,
+      roster: testRoster,
+      team,
+      bus: new InProcessEventBus<OfficeMessage>(),
+      now: time.now,
+      later: time.later,
+      officeSeed: "office",
+      computer: "Ahsoka",
+      shiftMs: T0 - realNow,
+    });
+    running.push(life);
+
+    expect(life.frame().states.get("builder")).toBe("calling_tool");
+  });
+});
+
+describe("the same day on every computer (continuous-office)", () => {
+  const secondsLater = (office: ReturnType<typeof officeAt>, from: number, seconds: number) => {
+    for (let s = 1; s <= seconds; s += 1) office.time.moveTo(from + s * 1_000);
+  };
+
+  it("Two computers: the same notes, heard at different times and in a different order, give the same office", () => {
+    const work = [
+      makeEvent("prompt_received", { at: T0 + 2_000 }),
+      makeEvent("tool_started", { at: T0 + 3_000, agentId: "reviewer" }),
+      makeEvent("tool_finished", { at: T0 + 9_000, agentId: "reviewer" }),
+    ];
+    const ahsoka = officeAt(T0);
+    const beskar = officeAt(T0);
+    for (let s = 1; s <= 90; s += 1) {
+      const at = T0 + s * 1_000;
+      ahsoka.time.moveTo(at);
+      beskar.time.moveTo(at);
+      // Ahsoka hears each note as it happens; Beskar gets them all from the relay 20 seconds late, newest first.
+      for (const event of work) if (Date.parse(event.occurredAt) === at - 1_000) ahsoka.hear(event);
+      if (s === 30) for (const event of [...work].reverse()) beskar.hear(event);
+    }
+
+    expect(beskar.life.frame()).toEqual(ahsoka.life.frame());
+  });
+
+  it("Back from sleep: a computer that wakes later shows the same moment as one that ran all along", () => {
+    const awake = officeAt(T0);
+    const work = [
+      makeEvent("prompt_received", { at: T0 + 2_000 }),
+      makeEvent("tool_started", { at: T0 + 4_000 }),
+    ];
+    awake.time.moveTo(T0 + 1_000);
+    for (const event of work) awake.hear(event);
+    secondsLater(awake, T0 + 1_000, 179);
+
+    const woke = officeAt(T0 + 180_000, [makeEvent("session_started", { at: T0 - 60_000 }), ...work]);
+
+    expect(woke.life.frame()).toEqual(awake.life.frame());
+  });
+
+  it("a late note from before today still changes how today started", () => {
+    const lastNight = new Date(T0).setHours(0, 0, 0, 0) - 3_600_000;
+    const office = officeAt(T0, []);
+    office.time.moveTo(T0 + 1_000);
+    office.hear(makeEvent("tool_started", { at: lastNight }));
+    office.time.moveTo(T0 + 2_000);
+    const restarted = officeAt(T0 + 2_000, [makeEvent("tool_started", { at: lastNight })]);
+
+    expect(office.life.frame()).toEqual(restarted.life.frame());
+  });
+
+  it("a quiet spell ends on the same 15-second beat everywhere, without any new note", () => {
+    const office = officeAt(T0);
+    office.time.moveTo(T0 + 1_000);
+    office.hear(makeEvent("prompt_received", { at: T0 + 500 }));
+    secondsLater(office, T0 + 1_000, 299);
+    const restarted = officeAt(T0 + 300_000, [
+      makeEvent("session_started", { at: T0 - 60_000 }),
+      makeEvent("prompt_received", { at: T0 + 500 }),
+    ]);
+
+    expect(restarted.life.frame()).toEqual(office.life.frame());
+  });
 });

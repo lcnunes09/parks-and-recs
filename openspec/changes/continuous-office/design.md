@@ -51,6 +51,13 @@ already in the history table (`statusInputs`, which looks for quiet spells every
 with sharing on, that table holds every computer's notes. After sleep, the host lives the missed seconds and
 tells the page only the latest one. That is what makes "after an update" and "back from sleep" match.
 
+While running, the office works the statuses out the same way, never from when it heard a note: before each
+second, if a note came in or a 15 s look is due, it works out today's statuses again and hands the whole list to
+the host (`setStatus`), which relives from the earliest one that changed. The work as it stood at midnight is
+worked out once a day (`workAt`), so this stays quick with a long history (about 90 ms for 20,000 notes late in
+the day, measured). Inputs are kept by id, so the same note heard twice counts once, and the ids of walks and
+lines name the computer that made them.
+
 Determinism holds because every office runs the same code on Node's V8 (its `Math` functions are its own, not
 the OS's), with the same seed and the same ordered inputs. Two computers on different releases may drift; the
 office already shows its version, and the docs say to update both.

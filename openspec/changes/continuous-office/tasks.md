@@ -18,8 +18,8 @@
 ## 4. The same day on every computer
 
 - [x] 4.1 Relay: shared seed (read key), `walk` and `said` notes (computer key), test first
-- [ ] 4.2 Test first: two hosts fed the same notes in different arrival orders end with the same world ("Two computers", "Back from sleep")
-- [ ] 4.3 Test first: only the office with the fun key asks; shared lines are re-checked and attach to the same meeting ("One key, two screens")
+- [x] 4.2 Test first: two hosts fed the same notes in different arrival orders end with the same world ("Two computers", "Back from sleep")
+- [ ] 4.3 Test first: with sharing on, the office plays from the relay's seed, sends its walks and lines, and plays other computers' notes; only the office with the fun key asks; shared lines are re-checked and attach to the same meeting ("One key, two screens")
 - [ ] 4.4 Docs: what is shared, and keeping both computers on the same release
 
 ## 5. Check
