@@ -5,7 +5,6 @@ import {
   agoWords,
   doingNow,
   quietNews,
-  modelWords,
   moodOf,
   moodWord,
   nameOf,
@@ -17,11 +16,13 @@ import {
   STATUS,
   where,
   modelLine,
+  sessionModelLine,
   shiftLines,
   NO_MODEL_RULES,
   type ModelRules,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
+import { AnswerPlace } from "./AnswerPlace.tsx";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
 import { HowItRuns, OutsideToolChip } from "./HarnessIcons.tsx";
 import { Star } from "./Star.tsx";
@@ -131,8 +132,16 @@ export function AgentCard({
             <dd>{sinceWords(row.sessionSince, now)}</dd>
           </>
         )}
+        {STATUS[row.state].group === "for-you" && (
+          <>
+            <dt>Answer</dt>
+            <dd>
+              <AnswerPlace row={row} />
+            </dd>
+          </>
+        )}
         <dt>Model</dt>
-        <dd>{row.model === undefined ? "Not reported" : `Started on ${modelWords(row.model)}`}</dd>
+        <dd>{sessionModelLine(row)}</dd>
         {row.topic !== undefined && (
           <>
             <dt>Topic</dt>

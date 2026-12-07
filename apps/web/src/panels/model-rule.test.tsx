@@ -216,7 +216,7 @@ describe("Board, card and Tokens", () => {
     render(<AgentCard row={otto} now={NOW} onClose={() => undefined} modelRules={RULES} />);
 
     const how = screen.getByRole("region", { name: "How it runs" });
-    expect(within(how).getByText("Sonnet 5.5 (team default)")).toBeDefined();
+    expect(within(how).getByText("Not reported (set in the roster: Sonnet 5.5, team default)")).toBeDefined();
     expect(within(how).getByText("Promo sweep: Haiku 5.5 (set for this shift)")).toBeDefined();
   });
 
