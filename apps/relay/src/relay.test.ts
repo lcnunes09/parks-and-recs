@@ -423,14 +423,29 @@ describe("relay, the cloud reporter file (one-teammate-per-thread)", () => {
     expect((await call(`/reporter/${await sha("other")}`, put(FILE))).status).toBe(400);
   });
 
-  it("lets only your computers put a file, and only your keys read one", async () => {
+  it("lets only your computers put a file", async () => {
     const { call } = relay();
     const hash = await sha(FILE);
     expect((await call(`/reporter/${hash}`, put(FILE, WRITE))).status).toBe(401);
     expect((await call(`/reporter/${hash}`, put(FILE, "x".repeat(43)))).status).toBe(401);
+    expect((await call(`/reporter/${hash}`, { method: "PUT", body: FILE })).status).toBe(401);
+  });
+
+  it("serves a file to anyone who names its checksum, because a cloud setup script runs before the environment's key is added to requests", async () => {
+    const { call } = relay();
+    const hash = await sha(FILE);
     await call(`/reporter/${hash}`, put(FILE));
-    expect((await call(`/reporter/${hash}`, { method: "GET" })).status).toBe(401);
-    expect((await call(`/reporter/${hash}`, get("x".repeat(43)))).status).toBe(401);
+
+    const answer = await call(`/reporter/${hash}`, { method: "GET" });
+
+    expect([answer.status, await answer.text()]).toEqual([200, FILE]);
+    expect((await call(`/reporter/${hash}`, get("x".repeat(43)))).status).toBe(200);
+  });
+
+  it("still keeps notes behind their keys", async () => {
+    const { call } = relay();
+    expect((await call("/notes?after=0", { method: "GET" })).status).toBe(401);
+    expect((await call("/notes", { method: "POST", body: "{}" })).status).toBe(401);
   });
 
   it("says not found for a checksum it does not have, and for anything that is not a checksum", async () => {

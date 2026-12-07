@@ -38,7 +38,7 @@ type Sender = "cloud" | "computer";
  * "there is news"), `GET /seed` (read key: the seed today's office life is played from, the same
  * for all your computers), `GET /health`. Everything else is 404. Answers never repeat what was sent,
  * so they are always safe to show or log. `PUT`/`GET /reporter/<checksum>` keeps and serves the single-file cloud
- * reporter (computer key to put, cloud or office key to get).
+ * reporter (computer key to put; anyone who names the checksum may get it).
  */
 export async function handle(request: Request, deps: RelayDeps): Promise<Response> {
   const url = new URL(request.url);
@@ -83,8 +83,8 @@ const sha256Hex = async (body: string): Promise<string> =>
 
 /**
  * The single-file cloud reporter, kept under its own checksum (one-teammate-per-thread). Your office's computer key
- * puts one in (the relay checks the file really has that checksum); a cloud environment's key reads it, so a cloud
- * computer in any repository can fetch it and check it against the checksum pinned in its setup line.
+ * puts one in (the relay checks the file really has that checksum); anyone who names the checksum may read it, so a
+ * cloud computer in any repository can fetch it during setup and check it against the checksum pinned in its line.
  */
 async function reporterRoute(
   request: Request,
@@ -103,9 +103,8 @@ async function reporterRoute(
     return text(201, "");
   }
   if (request.method === "GET") {
-    const sender =
-      (await senderOf(key, deps)) ?? ((await keyMatches(key, deps.readKey)) ? "computer" : undefined);
-    if (sender === undefined) return NOT_ALLOWED();
+    // No key: the cloud computer's setup script runs before its environment's network secret is added to requests,
+    // so a key could never arrive. The 64-digit checksum is the address, and the file holds no secret.
     const body = deps.mailbox.reporter(hash);
     return body === undefined ? text(404, "not found") : text(200, body);
   }
