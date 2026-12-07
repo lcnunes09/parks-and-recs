@@ -29,8 +29,6 @@ async function openOffice(page: Page) {
 
 /** Where a teammate's card says they are, such as "At the café". */
 async function placeOf(page: Page, name: string) {
-  // Only the tab in front gets animation frames; a tab behind it shows where people were when it lost the front.
-  await page.bringToFront();
   await page.getByRole("navigation", { name: "Team" }).getByRole("button", { name }).click();
   const card = page.getByRole("dialog", { name });
   // The card's "Where" line.
@@ -39,6 +37,26 @@ async function placeOf(page: Page, name: string) {
   const words = await place.innerText();
   await page.keyboard.press("Escape");
   return words;
+}
+
+/**
+ * Where a teammate is, once two windows agree. Each window's card is read in turn, a few seconds apart on a busy
+ * test machine, and the teammate may move on in between, so the look is repeated until both say the same; two
+ * windows of different offices would keep disagreeing. Each look opens two cards, so it gets room for a few.
+ */
+async function agreedPlace(one: Page, other: Page, name: string) {
+  let agreed = "";
+  await expect
+    .poll(
+      async () => {
+        const here = await placeOf(one, name);
+        agreed = here === (await placeOf(other, name)) ? here : "";
+        return agreed;
+      },
+      { timeout: 20_000 },
+    )
+    .not.toBe("");
+  return agreed;
 }
 
 /** Free teammates in the test office (Leo is working). */
@@ -70,18 +88,7 @@ test("A refresh: someone out at a spot is shown there again after a reload, and 
   await expect(reloaded.getByRole("status")).toHaveText(/working/);
 
   // A fresh start would put everyone at their desks; the same office shows what the open window shows.
-  // One look takes two card openings on a page that has just drawn its first 3D frame, which can take over 10 s
-  // with software graphics (CI), so the poll gets far longer than its 5 s default to finish even one look.
-  const name = who ?? "";
-  await expect
-    .poll(
-      async () => {
-        const after = await placeOf(reloaded, name);
-        return after === (await placeOf(open, name)) ? after : `${after} (the open window differs)`;
-      },
-      { timeout: 45_000 },
-    )
-    .not.toMatch(/differs|^At the desk$/);
+  expect(await agreedPlace(reloaded, open, who ?? "")).not.toBe("At the desk");
   await expect(chat).toContainText("Editing a file");
 });
 
@@ -91,7 +98,7 @@ test("Two tabs: both show the same day, and you walk in both when you click in o
   await openOffice(first);
   await openOffice(second);
 
-  expect(await placeOf(second, "Rosa")).toBe(await placeOf(first, "Rosa"));
+  await agreedPlace(first, second, "Rosa");
 
   // You walk: Walk to: Café in the first tab…
   await first.getByRole("button", { name: /^You/ }).click();
