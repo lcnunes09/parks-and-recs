@@ -33,6 +33,7 @@ export interface RequestLogLine {
 export interface OfficeAppDeps {
   readonly port: number;
   readonly token: string;
+  readonly dashboardToken?: string;
   readonly eventLog: EventLog;
   readonly record: (event: AgentEvent) => AppendResult;
   readonly projection: OfficeProjection;
@@ -158,6 +159,24 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
       ? reply.code(200).send({ status: "ok" })
       : reply.code(503).send({ status: "unavailable" }),
   );
+
+  app.get("/dashboard", async (request, reply) => {
+    void reply.header("cache-control", "no-store");
+    if (
+      deps.dashboardToken === undefined ||
+      !tokenMatches(bearerToken(request.headers.authorization), deps.dashboardToken)
+    ) {
+      return reply.code(401).send(NOT_ALLOWED);
+    }
+    const budget = deps.budget?.();
+    return {
+      type: "snapshot",
+      agents: deps.projection.snapshot().map(({ agentId, state, project }) => ({ agentId, state, project })),
+      team: deps.team.map(({ agentId, name }) => ({ agentId, name })),
+      questionCount: deps.questions?.questions().length ?? 0,
+      ...(budget?.on ? { budget: { today: budget.today } } : {}),
+    };
+  });
 
   // Checked before the body is parsed, so strangers cannot make the office read their data.
   const withKey = {

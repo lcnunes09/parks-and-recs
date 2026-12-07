@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { hostname as machineHostname } from "node:os";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { seatTeam, teamFrom, type Clock, type Roster } from "@parks-and-recs/core";
 import { InProcessEventBus } from "./bus/in-process-event-bus.ts";
@@ -69,6 +69,7 @@ export async function startOffice({
   funWriter,
 }: OfficeDeps): Promise<RunningOffice> {
   const token = ensureToken(config.tokenPath);
+  const dashboardToken = ensureToken(join(config.home, "dashboard.env"));
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
   mkdirSync(dirname(config.dbPath), { recursive: true, mode: 0o700 });
   const log = SqliteEventLog.open(config.dbPath);
@@ -137,6 +138,7 @@ export async function startOffice({
   const app = buildOfficeApp({
     port: config.port,
     token,
+    dashboardToken,
     eventLog: log,
     record: relay?.record ?? record,
     projection,
