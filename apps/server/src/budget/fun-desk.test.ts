@@ -197,8 +197,10 @@ describe("FunDesk reflections and the speech", () => {
       write: () => Promise.resolve(answer([{ speaker: "Leo", text: "Thank you, team!" }], usage(60, 8))),
     });
 
-    expect(await fun.speech("builder", 41)).toBe("Thank you, team!");
-    expect(await fun.speech("nobody", 1)).toBeUndefined();
+    expect(await fun.speech("builder", { workingTurns: 41, days: 4, minutesWorked: 600 })).toBe(
+      "Thank you, team!",
+    );
+    expect(await fun.speech("nobody", { workingTurns: 1, days: 1, minutesWorked: 5 })).toBeUndefined();
     expect(ledger.spentOn("2026-12-05", "2026-11-30").growth).toBe(68);
   });
 });

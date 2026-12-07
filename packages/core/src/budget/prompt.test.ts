@@ -137,10 +137,13 @@ describe("invitePrompt", () => {
 });
 
 describe("speechPrompt", () => {
-  it("asks the star for one short thank-you line with its turn count", () => {
-    const prompt = speechPrompt({ agent: leo, turns: 41 });
+  it("The thank-you: asks for one short line with the real facts, and nothing about quality or merged work", () => {
+    const prompt = speechPrompt({ agent: leo, workingTurns: 63, days: 4, minutesWorked: 660 });
     expect(prompt.user).toContain("Leo");
-    expect(prompt.user).toContain("41 turns");
+    expect(prompt.user).toContain("63 working turns");
+    expect(prompt.user).toContain("4 days");
+    expect(prompt.user).toContain("11 h 0 min");
     expect(prompt.user).toMatch(/Agent of the Week/);
+    expect(prompt.user).toMatch(/nothing about quality, pull requests or finished work/);
   });
 });

@@ -13,6 +13,7 @@ import {
   reflectionPrompt,
   room,
   speechPrompt,
+  type StarFacts,
   split,
   usedTokens,
   type Charge,
@@ -161,10 +162,10 @@ export class FunDesk {
   }
 
   /** The Agent of the Week's thank-you, from the growth pool. */
-  async speech(agentId: string, turns: number): Promise<string | undefined> {
+  async speech(agentId: string, facts: StarFacts): Promise<string | undefined> {
     const persona = this.#deps.persona(agentId);
     if (persona === undefined) return undefined;
-    return this.#oneLine(agentId, persona.name, speechPrompt({ agent: persona, turns }), "speech");
+    return this.#oneLine(agentId, persona.name, speechPrompt({ agent: persona, ...facts }), "speech");
   }
 
   async #oneLine(
