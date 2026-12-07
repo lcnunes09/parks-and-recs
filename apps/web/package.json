@@ -14,14 +14,14 @@
     "icons": "node scripts/render-icons.ts"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@testing-library/react": "16.3.3",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@types/three": "0.187.0",
-    "@vitejs/plugin-react": "6.3.0",
+    "@vitejs/plugin-react": "6.3.1",
     "jsdom": "31.0.1",
-    "vite": "8.3.8"
+    "vite": "8.4.1"
   },
   "dependencies": {
     "@fontsource/inter": "5.3.0",
