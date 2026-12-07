@@ -71,6 +71,24 @@ No new storage: it comes from the history the office already keeps (the 30-day w
 - "Can use" → "Tools": a single entry shows as text; several show as `<details><summary>6 tools</summary>`. Rows
   `white-space: nowrap` except the chips cell.
 
+### 7. Where the answer is
+
+- Hook: in the cloud, `CLAUDE_CODE_REMOTE_SESSION_ID` (seen as `cse_` + 26 letters and digits; not documented, read
+  best effort like `CLAUDE_CODE_ENTRYPOINT`) becomes the allow-listed field `threadId` when it matches
+  `^cse_[A-Za-z0-9]{10,40}$`; otherwise it is left out.
+- Core keeps the latest `threadId` per session, exposed on `AgentDisplayState` for cloud sessions.
+- Web builds `https://claude.ai/code/session_<id without cse_>` itself (never a URL from a note), opened with
+  `rel="noopener noreferrer"`. For you and the card show "Open the thread" when known; otherwise the words of where
+  it runs ("In a Claude cloud thread"). "Show me" stays for selecting the agent in the room.
+
+### 8. One true model
+
+`modelOf(row)` today falls back to the roster's model when the session did not report one, which made the card say
+"Sonnet 5.5 (team default)" for a cloud thread on Opus. New order: the session's reported model, else the newest
+model in the agent's work tokens today (`work.byModel`, from the session log), marked "from the session log", else
+undefined ("Not reported"). The roster's model shows only as "Set in the roster: Sonnet 5.5" when it differs.
+Chips, alerts and the card read the same function, so they agree.
+
 ## Risks
 
 - Old notes keep project "user": it shows as a past project until 30 days pass. Accepted (no data rewrite).
@@ -85,3 +103,4 @@ No new storage: it comes from the history the office already keeps (the 30-day w
 2. Quiet work (web only).
 3. Project names from the repository (hooks) + Projects remembers (core, server, web).
 4. Control tower (web only).
+5. Where the answer is (hooks, core, web) and one true model (web).
