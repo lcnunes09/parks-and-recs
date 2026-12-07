@@ -23,6 +23,7 @@ import {
 import {
   ALERTS_ON,
   FIRST_HIRE_SEAT,
+  harnessFor,
   projectLabel,
   type ChatLine,
   type NeedsYouAlerts,
@@ -306,8 +307,10 @@ function extraRows(
     const member: SeatedMember = {
       agentId: agent.agentId,
       name: extra.name,
-      title: "Extra teammate",
-      kind: "extra",
+      title: extra.kind === undefined ? "Extra teammate" : "Codex",
+      kind: extra.kind ?? "extra",
+      // The same words as for any teammate: where it runs and, for Codex, the tool's chip.
+      harness: harnessFor({ kind: extra.kind ?? "claude-code-subagent", signOff: [] }, undefined),
       desk: extra.desk,
       look: extra.look,
       seat,

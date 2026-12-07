@@ -2,6 +2,7 @@ import type { AgentEvent, PermissionMode, RunsIn } from "../events/index.ts";
 import { projectBase } from "./project-label.ts";
 import { CLOUD_QUIET_MS, isCloudCrew, mainAgentOf } from "./cloud-crew.ts";
 import { applyEvent, emptyEngineState, sessionKey, type EngineState, type SessionState } from "./engine.ts";
+import { outsideToolOf } from "../team/outside-tools.ts";
 import { seatThreads, type ExtraTeammate, type Seat, type SeatingInput } from "./thread-seating.ts";
 import type { Clock, Roster, RosterAgent } from "./ports.ts";
 import {
@@ -257,18 +258,27 @@ function seatsOf(
   order: readonly string[] | undefined,
   main: string | undefined,
 ): Map<string, Seat> {
-  if (main === undefined) return new Map();
+  if (main === undefined && !agents.some((agent) => outsideToolOf(agent.kind) !== undefined))
+    return new Map();
   const pool = claudePool(agents, order);
+  // Each outside tool (Codex) seats its own sessions from its own regular teammate, by the same rule.
+  const tools = new Map(
+    agents
+      .filter((agent) => outsideToolOf(agent.kind) !== undefined)
+      .map((agent) => [agent.id, agent.kind] as const),
+  );
   const inputs: SeatingInput[] = [];
   for (const raw of engine.sessions.values()) {
-    if (raw.agentId !== main && !isCloudCrew(raw.agentId)) continue;
+    const toolKind = tools.get(raw.agentId);
+    if (toolKind === undefined && raw.agentId !== main && !isCloudCrew(raw.agentId)) continue;
     inputs.push({
       key: sessionKey(raw),
       sessionId: raw.sessionId,
       start: raw.sessionSince,
       end: seatEnd(raw),
       kind: raw.kind,
-      pool,
+      pool: toolKind === undefined ? pool : [raw.agentId],
+      ...(toolKind !== undefined ? { memberKind: toolKind } : {}),
     });
   }
   return seatThreads(inputs);

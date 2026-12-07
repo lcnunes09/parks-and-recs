@@ -138,3 +138,56 @@ describe("one teammate per thread", () => {
     expect(first?.agentId).toBe("builder");
   });
 });
+
+describe("one teammate per Codex session (connect-codex-windows-app)", () => {
+  const codex = (sessionId: string, type: EventType, at: number, extra: Partial<AgentEvent> = {}) =>
+    note(sessionId, type, at, { agentId: "codex", source: "codex_hook", ...extra });
+
+  it("shows the first Codex session on Remy and each further one on an extra with the Codex kind", () => {
+    const events = ["c1", "c2", "c3"].map((id, i) => codex(id, "prompt_received", T0 + i * 1_000));
+    const everyone = shown(events, T0 + 5_000);
+
+    expect(everyone.find((a) => a.agentId === "codex")?.state).toBe("thinking");
+    const extras = everyone.filter((a) => a.extra !== undefined);
+    expect(extras.map((a) => [a.agentId, a.extra?.name, a.extra?.kind])).toEqual([
+      ["extra:juno", "Juno", "codex-session"],
+      ["extra:nova", "Nova", "codex-session"],
+    ]);
+  });
+
+  it("keeps Remy on his session when another Codex session ends", () => {
+    const events = [
+      codex("c1", "prompt_received", T0),
+      codex("c2", "prompt_received", T0 + 1_000),
+      codex("c2", "session_finished", T0 + 2_000),
+    ];
+    const everyone = shown(events, T0 + 3_000);
+    expect(everyone.find((a) => a.agentId === "codex")?.state).toBe("thinking");
+  });
+
+  it("lets an extra Codex teammate leave after 30 quiet minutes", () => {
+    const events = [codex("c1", "prompt_received", T0), codex("c2", "prompt_received", T0 + 1_000)];
+    expect(shown(events, T0 + 5 * MINUTE).some((a) => a.extra !== undefined)).toBe(true);
+    expect(shown(events, T0 + 40 * MINUTE).some((a) => a.extra !== undefined)).toBe(false);
+  });
+
+  it("never mixes Claude threads and Codex sessions on one teammate", () => {
+    const events = [codex("c1", "prompt_received", T0), note("a", "prompt_received", T0 + 1_000)];
+    const everyone = shown(events, T0 + 2_000);
+    expect(everyone.find((a) => a.agentId === "generalist")?.state).toBe("thinking");
+    expect(everyone.some((a) => a.extra !== undefined)).toBe(false);
+  });
+
+  it("shares extra names across tools, so two extras never have the same name", () => {
+    const events = [
+      ...["a", "b", "c", "d"].map((id, i) => note(id, "prompt_received", T0 + i * 1_000)),
+      note("e", "prompt_received", T0 + 4_000),
+      codex("c1", "prompt_received", T0 + 5_000),
+      codex("c2", "prompt_received", T0 + 6_000),
+    ];
+    const names = shown(events, T0 + 10_000)
+      .filter((a) => a.extra !== undefined)
+      .map((a) => a.extra?.name);
+    expect(names.sort()).toEqual(["Juno", "Nova"]);
+  });
+});

@@ -48,6 +48,23 @@ describe("office store", () => {
     expect(rowsOf(store.getState()).map((r) => r.agentId)).toEqual(["builder", "reviewer", "codex"]);
   });
 
+  it("gives an extra Codex teammate the Codex kind, so it gets the Codex chip and no model rule", () => {
+    const store = createOfficeStore();
+    store.getState().apply({
+      type: "snapshot",
+      team,
+      agents: [
+        {
+          agentId: "extra:juno",
+          state: "thinking",
+          extra: { name: "Juno", look: {}, desk: [], kind: "codex-session" },
+        },
+      ],
+    });
+    const [, , extra] = rowsOf(store.getState());
+    expect(extra?.member).toMatchObject({ name: "Juno", title: "Codex", kind: "codex-session" });
+  });
+
   it("keeps the office's alert switches, all on until the office says otherwise", () => {
     const store = createOfficeStore();
     expect(store.getState().alerts).toEqual({ lantern: true, pixel: true, jumpKey: true, tabCount: true });
