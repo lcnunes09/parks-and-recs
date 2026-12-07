@@ -6,14 +6,19 @@ import type { OfficeMessage } from "../bus/office-messages.ts";
 import { SqliteEventLog } from "../event-log/sqlite-event-log.ts";
 import { OfficeProjection } from "../projection/office-projection.ts";
 import { recordActivity } from "../record-activity.ts";
-import { seatTeam, teamFrom } from "@parks-and-recs/core";
+import { seatTeam, teamFrom, type WorkView } from "@parks-and-recs/core";
 import { makeEvent, manualClock, testRoster } from "../test-support/events.ts";
 import { buildOfficeApp, type OfficeApp } from "./office-app.ts";
 
 const TOKEN = "test-token-that-is-long-enough-0123456789";
 
 const apps: OfficeApp[] = [];
-async function setup(device?: string, cloudCrew?: boolean, relayRefused?: () => boolean) {
+async function setup(
+  device?: string,
+  cloudCrew?: boolean,
+  relayRefused?: () => boolean,
+  work?: () => WorkView,
+) {
   const port = await freePort();
   const log = SqliteEventLog.open(":memory:");
   const bus = new InProcessEventBus<OfficeMessage>();
@@ -37,6 +42,7 @@ async function setup(device?: string, cloudCrew?: boolean, relayRefused?: () => 
     ...(device !== undefined ? { device } : {}),
     ...(cloudCrew !== undefined ? { cloudCrew } : {}),
     ...(relayRefused !== undefined ? { relayRefused } : {}),
+    ...(work !== undefined ? { work } : {}),
   });
   apps.push(app);
   await app.listen({ host: "127.0.0.1", port });
@@ -139,6 +145,39 @@ describe("GET /live", () => {
 
     await eventually(() => {
       expect(received[0]).toMatchObject({ type: "snapshot", device: "Home-PC" });
+    });
+  });
+
+  it("sends work tokens in the snapshot and again when they change (show-work-tokens)", async () => {
+    let today = 1_000;
+    const work = (): WorkView => ({
+      agents: {
+        builder: {
+          today,
+          week: today,
+          models: [{ model: "claude-sonnet-5-5", today }],
+          parts: { input: today, cacheWrite: 0, cacheRead: 0, output: 0 },
+        },
+      },
+      days: [],
+    });
+    const { port, bus } = await setup(undefined, undefined, undefined, work);
+    const { socket, received } = await openWindow(port);
+    socket.send(TOKEN);
+    await eventually(() => {
+      expect(received[0]).toMatchObject({
+        type: "snapshot",
+        work: { agents: { builder: { today: 1_000 } } },
+      });
+    });
+
+    today = 2_500;
+    bus.publish({ kind: "work_changed" });
+    await eventually(() => {
+      expect(received.at(-1)).toMatchObject({
+        type: "work",
+        work: { agents: { builder: { today: 2_500 } } },
+      });
     });
   });
 
