@@ -264,6 +264,7 @@ export function App({
                 now={now}
                 rows={rows}
                 modelRules={modelRules}
+                onSelect={select}
                 {...(star ? { starName: nameOf(star) } : {})}
               />
             ),

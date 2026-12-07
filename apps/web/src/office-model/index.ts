@@ -169,4 +169,5 @@ export {
 } from "./needs-you-alert.ts";
 export { QUIET_NEWS_MS, quietNews } from "./quiet.ts";
 export * from "./work.ts";
+export * from "./threads.ts";
 export * from "./plan.ts";

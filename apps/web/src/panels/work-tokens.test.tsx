@@ -1,5 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import type { AgentWork, WorkView } from "../office-model/index.ts";
 import { CEO_LOOK } from "../office-model/index.ts";
 import { named } from "../test-support/rows.ts";
@@ -227,5 +227,24 @@ describe("the Control tower says whether the plan meter is on (spec: The office'
   it("You already have one: Plan meter: off", () => {
     render(<ControlTowerTab rows={[]} now={0} onSelect={() => undefined} />);
     expect(screen.getByText("Plan meter: off")).toBeDefined();
+  });
+});
+
+describe("Threads using the most on the Tokens tab (spec thread-usage)", () => {
+  it("shows the list under the work tokens and opens an agent's card from a thread", () => {
+    const onSelect = vi.fn();
+    render(
+      <TokensTab
+        budget={{ on: false }}
+        rows={[leo]}
+        work={{
+          ...WORK,
+          threads: [{ sessionId: "s1", title: "Show tool effects", agentId: "builder", today: 5, week: 9 }],
+        }}
+        onSelect={onSelect}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Show tool effects/ }));
+    expect(onSelect).toHaveBeenCalledWith("builder");
   });
 });
