@@ -47,9 +47,7 @@ so a difference is always a decision and never an accident.
   no title reads "Untitled session". Picture: [`tokens-threads.png`](prototype-v6/tokens-threads.png). The plan meters now say where their number came
   from ("From your terminal, as of 3:10 PM · resets 6:00 PM"), say "Open a terminal session to read your plan limits" on
   a cloud-only day, and have a third card, "Plan: Weekly · Fable", that reads "Not reported by Claude Code yet"
-  until Claude Code reports that limit ([`tokens-plan-meters.png`](prototype-v6/tokens-plan-meters.png)). The thread
-  list
-  is drawn by the UX designer in the built page first; the prototype artifact itself is not edited by this change
+  until Claude Code reports that limit ([`tokens-plan-meters.png`](prototype-v6/tokens-plan-meters.png)). These sections are drawn by the UX designer in the built page first; the prototype artifact itself is not edited by this change
   (other changes are editing it), so it does not show the section yet.
 - Version 5, 2026-12-04: the compact left column with slim scrollbars, always in the lakeside park.
 - Reference screenshots (sample data), in [`prototype-v6/`](prototype-v6/):
