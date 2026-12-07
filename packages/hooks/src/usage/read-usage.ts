@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { ModelUsage } from "@parks-and-recs/core";
+import { isModelId, type ModelUsage } from "@parks-and-recs/core";
 import { EMPTY_TALLY, tallyLines, type Tally } from "./tally-log.ts";
 
 /**
@@ -45,6 +45,12 @@ interface Notes extends Tally {
   readonly offset: number;
 }
 
+/** A log's token totals so far, and the model that wrote its latest answer. */
+export interface UsageReading {
+  readonly models: Readonly<Record<string, ModelUsage>>;
+  readonly latest?: string;
+}
+
 /** Only a log file inside one of Claude Code's log folders, after following links. */
 function safeLogPath(path: string, options: UsageOptions): string | undefined {
   if (!path.startsWith("/") || !path.endsWith(".jsonl")) return undefined;
@@ -65,6 +71,7 @@ function readNotes(path: string, files: UsageFiles): Notes | undefined {
       isCount(raw.offset) &&
       Array.isArray(raw.seen) &&
       raw.seen.every((id) => typeof id === "string") &&
+      (raw.latest === undefined || (typeof raw.latest === "string" && isModelId(raw.latest))) &&
       typeof models === "object" &&
       Object.values(models).every(
         (m) => isCount(m.input) && isCount(m.cacheWrite) && isCount(m.cacheRead) && isCount(m.output),
@@ -75,11 +82,8 @@ function readNotes(path: string, files: UsageFiles): Notes | undefined {
   }
 }
 
-/** The log's token totals so far, per model, or nothing when there is no readable log or no answer in it yet. */
-export function readUsage(
-  target: UsageTarget,
-  options: UsageOptions,
-): Readonly<Record<string, ModelUsage>> | undefined {
+/** The log's token totals so far, per model, and its latest answer's model; nothing when there is no readable log or no answer yet. */
+export function readUsage(target: UsageTarget, options: UsageOptions): UsageReading | undefined {
   let log: string | undefined;
   try {
     log = safeLogPath(target.path, options);
@@ -103,13 +107,20 @@ export function readUsage(
     // Count whole lines only; a line still being written waits for the next run.
     const end = chunk.lastIndexOf(NEWLINE) + 1;
     const tally = tallyLines(chunk.subarray(0, end).toString("utf8"), target, notes);
-    const next: Notes = { offset: notes.offset + end, models: tally.models, seen: tally.seen };
+    const next: Notes = {
+      offset: notes.offset + end,
+      models: tally.models,
+      seen: tally.seen,
+      ...(tally.latest !== undefined ? { latest: tally.latest } : {}),
+    };
     try {
       files.writeCache(notesPath, JSON.stringify(next), 0o600);
     } catch {
       // No notes this time: the next run reads from the start and gets the same totals.
     }
-    return Object.keys(tally.models).length > 0 ? tally.models : undefined;
+    return Object.keys(tally.models).length > 0
+      ? { models: tally.models, ...(tally.latest !== undefined ? { latest: tally.latest } : {}) }
+      : undefined;
   } catch {
     return undefined;
   }

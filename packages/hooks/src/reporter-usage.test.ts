@@ -8,7 +8,7 @@ const SONNET = { "claude-sonnet-5-5": { input: 1_200, cacheWrite: 300, cacheRead
 
 function deps(hookName: string, payload: object, overrides: Partial<ReporterDeps> = {}) {
   const send = vi.fn((_note: object) => Promise.resolve("sent" as const));
-  const readUsage = vi.fn((_target: UsageTarget) => SONNET);
+  const readUsage = vi.fn((_target: UsageTarget) => ({ models: SONNET, latest: "claude-sonnet-5-5" }));
   const d: ReporterDeps = {
     hookName,
     readStdin: () => Promise.resolve(JSON.stringify(payload)),
@@ -39,7 +39,7 @@ describe("runReporter sends token totals (spec: Token counts come from the sessi
     });
     expect(send.mock.calls[0]?.[0]).toMatchObject({
       type: "reply_ready",
-      usage: { part: "main", models: SONNET },
+      usage: { part: "main", models: SONNET, latest: "claude-sonnet-5-5" },
     });
   });
 
@@ -91,7 +91,9 @@ describe("runReporter sends token totals (spec: Token counts come from the sessi
       sendToRelay,
     });
     await runReporter(d);
-    expect(sendToRelay.mock.calls[0]?.[0]).toMatchObject({ usage: { part: "main", models: SONNET } });
+    expect(sendToRelay.mock.calls[0]?.[0]).toMatchObject({
+      usage: { part: "main", models: SONNET, latest: "claude-sonnet-5-5" },
+    });
   });
 
   it("sends only numbers: no reply text, path or prompt reaches the note (Only numbers leave the log)", async () => {
