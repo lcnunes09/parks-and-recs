@@ -111,6 +111,7 @@ export function App({
   const cloudCrew = useStore(store, (s) => s.cloudCrew);
   const modelRules = useStore(store, (s) => s.modelRules);
   const alerts = useStore(store, (s) => s.alerts);
+  const work = useStore(store, (s) => s.work);
   // Without office life (as in most tests) a still, empty life store stands in, so the hooks below always run.
   const still = useMemo(() => createLifeStore(), []);
   const lifeStore = life ?? still;
@@ -140,7 +141,7 @@ export function App({
 
   if (status === "no-key") return <KeyHelp />;
 
-  const rows = rowsOf({ team, agents, device, budget });
+  const rows = rowsOf({ team, agents, device, budget, work });
   const star = rows.find((r) => r.star === true);
   const card = rows.find((r) => r.agentId === selected);
   const titleOf = (agentId: string) =>
@@ -229,6 +230,7 @@ export function App({
             panel: (
               <TokensTab
                 budget={budget}
+                work={work}
                 rows={rows}
                 modelRules={modelRules}
                 {...(star ? { starName: nameOf(star) } : {})}

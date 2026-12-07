@@ -1,6 +1,7 @@
 import {
   byUrgency,
   doingNow,
+  k,
   nameOf,
   NO_MODEL_RULES,
   projectColour,
@@ -28,7 +29,9 @@ export function BoardTab({ rows, now, onSelect, modelRules = NO_MODEL_RULES }: B
   return (
     <section className="page">
       <h2>Who is working on what</h2>
-      <p className="lede">Every agent, what it is doing now, and for how long. Click a name for its card.</p>
+      <p className="lede">
+        Every agent, what it is doing now, for how long, and its work tokens today. Click a name for its card.
+      </p>
       <div className="table-wrap">
         <table className="board">
           <thead>
@@ -38,6 +41,9 @@ export function BoardTab({ rows, now, onSelect, modelRules = NO_MODEL_RULES }: B
               <th scope="col">Doing now</th>
               <th scope="col">Project</th>
               <th scope="col">How long</th>
+              <th scope="col" className="num">
+                Work tokens today
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -71,6 +77,7 @@ export function BoardTab({ rows, now, onSelect, modelRules = NO_MODEL_RULES }: B
                   )}
                 </td>
                 <td>{sinceWords(row.since, now)}</td>
+                <td className="num">{row.work === undefined ? "Not reported" : k(row.work.today)}</td>
               </tr>
             ))}
           </tbody>

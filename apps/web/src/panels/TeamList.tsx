@@ -8,6 +8,7 @@ import {
   type ModelRules,
   sinceWords,
   STATUS,
+  todayWords,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { OutsideToolChip } from "./HarnessIcons.tsx";
@@ -54,6 +55,7 @@ function AgentRowButton({
 }) {
   const word = STATUS[row.state].word;
   const doing = doingNow(row);
+  const tokens = todayWords(row.work);
   return (
     <button
       type="button"
@@ -74,7 +76,10 @@ function AgentRowButton({
       <span className="status">{word}</span>
       {/* "Free · Free" says nothing twice: doing-now only shows when it adds something. */}
       <span className="doing">{doing !== word ? doing : ""}</span>
-      <span className="since">{sinceWords(row.since, now)}</span>
+      <span className="since">
+        {sinceWords(row.since, now)}
+        {tokens !== undefined && <span className="tk"> · {tokens} today</span>}
+      </span>
     </button>
   );
 }

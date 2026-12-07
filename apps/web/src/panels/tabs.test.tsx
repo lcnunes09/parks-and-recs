@@ -126,9 +126,9 @@ describe("BoardTab", () => {
         .getAllByRole("row")
         .map((r) => r.textContent),
     ).toEqual([
-      "Reviewer Waiting for youNeeds your OKparks-and-recsfor 5 min",
-      "Builder WorkingRunning a commandwebsitefor 2 min",
-      "QA tester FreeFree—",
+      "Reviewer Waiting for youNeeds your OKparks-and-recsfor 5 minNot reported",
+      "Builder WorkingRunning a commandwebsitefor 2 minNot reported",
+      "QA tester FreeFree—Not reported",
     ]);
     expect(onSelect).toHaveBeenCalledWith("qa");
     expect(screen.getByRole("heading", { level: 2, name: "Who is working on what" })).toBeDefined();

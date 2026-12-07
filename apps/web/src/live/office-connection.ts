@@ -14,11 +14,13 @@ import {
   isBudget,
   isModelRules,
   isQuestion,
+  isWorkView,
   type AgentView,
   type Behavior,
   type Budget,
   type ModelRules,
   type Question,
+  type WorkView,
 } from "../office-model/index.ts";
 
 /** WebSocket close code the office uses when the key is wrong (see the server's live window). */
@@ -55,6 +57,8 @@ export type ConnectionEvent =
       readonly modelRules?: ModelRules;
       /** Your "Needs you alerts" switches, kept by the office. Left out by an older office (all on). */
       readonly alerts?: NeedsYouAlerts;
+      /** Work tokens per agent, numbers only (show-work-tokens). Left out by an older office. */
+      readonly work?: WorkView;
     }
   /** You (in this or another window) changed a "Needs you alerts" switch. */
   | { readonly type: "alerts"; readonly alerts: NeedsYouAlerts }
@@ -62,6 +66,8 @@ export type ConnectionEvent =
   | { readonly type: "agent"; readonly agent: AgentView }
   | { readonly type: "questions"; readonly questions: readonly Question[] }
   | { readonly type: "budget"; readonly budget: Budget }
+  /** New work-token figures (show-work-tokens). */
+  | { readonly type: "work"; readonly work: WorkView }
   /** The relay started or stopped refusing the office's read key. */
   | { readonly type: "cloud_crew"; readonly cloudCrew: CloudCrewFlag }
   /** One more second of the office's life. */
@@ -145,6 +151,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(Array.isArray(message.chat) ? { chat: message.chat.filter(isChatLine) } : {}),
       ...(isModelRules(message.modelRules) ? { modelRules: message.modelRules } : {}),
       ...(alerts !== undefined ? { alerts } : {}),
+      ...(isWorkView(message.work) ? { work: message.work } : {}),
     };
   }
   if (message.type === "alerts") {
@@ -161,6 +168,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
   }
   if (message.type === "budget" && isBudget(message.budget))
     return { type: "budget", budget: message.budget };
+  if (message.type === "work" && isWorkView(message.work)) return { type: "work", work: message.work };
   if (message.type === "life" && isLifeView(message.life)) return { type: "life", life: message.life };
   if (message.type === "chat" && isChatLine(message.line)) return { type: "chat", line: message.line };
   if (message.type === "questions" && Array.isArray(message.questions)) {

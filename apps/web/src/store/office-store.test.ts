@@ -71,6 +71,27 @@ describe("office store", () => {
     expect(store.getState().cloudCrew).toEqual({ on: true });
   });
 
+  it("keeps work tokens from the picture and each change, and puts each agent's on its row (show-work-tokens)", () => {
+    const store = createOfficeStore();
+    expect(store.getState().work).toEqual({ agents: {}, days: [] });
+    const leo = {
+      today: 1_200,
+      week: 3_000,
+      models: [{ model: "claude-sonnet-5-5", today: 1_200 }],
+      parts: { input: 1_200, cacheWrite: 0, cacheRead: 0, output: 0 },
+    };
+    store
+      .getState()
+      .apply({ type: "snapshot", team, agents: [], work: { agents: { builder: leo }, days: [] } });
+    expect(store.getState().work.agents.builder).toEqual(leo);
+    store.getState().apply({ type: "work", work: { agents: {}, days: [] } });
+    expect(store.getState().work.agents).toEqual({});
+
+    const [row, quiet] = rowsOf({ team, agents: new Map(), work: { agents: { builder: leo }, days: [] } });
+    expect(row?.work).toEqual(leo);
+    expect(quiet).not.toHaveProperty("work");
+  });
+
   it("keeps the budget, off until the office says", () => {
     const store = createOfficeStore();
     expect(store.getState().budget).toEqual({ on: false });

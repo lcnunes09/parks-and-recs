@@ -58,12 +58,41 @@ const budget = {
   thoughts: [{ agentId: "builder", text: "Two projects and a green test run. Good day." }],
 };
 
+// Work tokens (show-work-tokens): what the office counted from the session logs. Sam and Leo worked today; Priya
+// has not reported any.
+const parts = (input: number, cacheWrite: number, cacheRead: number, output: number) => ({
+  input,
+  cacheWrite,
+  cacheRead,
+  output,
+});
+const work = {
+  agents: {
+    generalist: {
+      today: 2_310_000,
+      week: 9_800_000,
+      models: [{ model: "claude-sonnet-5-5", today: 2_310_000 }],
+      parts: parts(61_000, 190_000, 2_020_000, 39_000),
+    },
+    builder: {
+      today: 1_234_000,
+      week: 4_800_000,
+      models: [
+        { model: "claude-sonnet-5-5", today: 1_134_000 },
+        { model: "claude-haiku-5-5", today: 100_000 },
+      ],
+      parts: parts(49_000, 111_000, 1_050_000, 24_000),
+    },
+  },
+  days: [6, 5, 4, 3, 2, 1, 0].map((offset) => ({ day: day(offset), work: 3_544_000 + offset * 210_000 })),
+};
+
 test("Reading today: the Tokens tab shows the day's budgets, and the star's card its wallet and thought", async ({
   page,
 }) => {
   await page.routeWebSocket(/\/live$/, (socket) => {
     socket.onMessage(() => {
-      socket.send(JSON.stringify({ type: "snapshot", version: "dev", agents: [], team, budget }));
+      socket.send(JSON.stringify({ type: "snapshot", version: "dev", agents: [], team, budget, work }));
     });
   });
   await page.goto(`${office.address}#key=${office.key}`);
@@ -74,6 +103,9 @@ test("Reading today: the Tokens tab shows the day's budgets, and the star's card
   await page.getByRole("tab", { name: "Tokens" }).click();
   await expect(page.getByText("12.4k / 30k")).toBeVisible();
   await expect(page.getByText("3.1k / 5k")).toBeVisible();
+  const workTable = page.getByRole("region", { name: "Work tokens" });
+  await expect(workTable.getByRole("row", { name: /Leo/ })).toContainText("1.2M");
+  await expect(workTable.getByRole("row", { name: /Whole team/ })).toContainText("3.5M");
   await page.screenshot({ path: `${SHOTS}/desktop-tokens.png` });
 
   await page.getByRole("tab", { name: "Office" }).click();
@@ -82,6 +114,10 @@ test("Reading today: the Tokens tab shows the day's budgets, and the star's card
   await expect(card).toContainText("7.4k / 10k");
   await expect(card).toContainText("Two projects and a green test run. Good day.");
   await page.screenshot({ path: `${SHOTS}/desktop-thought.png` });
+  const tokens = card.getByRole("region", { name: "Tokens" });
+  await expect(tokens).toContainText("From the session log, counts only.");
+  await tokens.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}/desktop-card-tokens.png` });
 });
 
 test("No key: the Tokens tab says the fun budget is off", async ({ page }) => {

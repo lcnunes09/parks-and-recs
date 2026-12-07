@@ -27,6 +27,13 @@ describe("k", () => {
     expect(k(0)).toBe("0");
     expect(k(150_000)).toBe("150k");
   });
+
+  it("A busy agent: millions read as M (show-work-tokens)", () => {
+    expect(k(1_234_000)).toBe("1.2M");
+    expect(k(999_999)).toBe("1M");
+    expect(k(1_000_000)).toBe("1M");
+    expect(k(15_208_153)).toBe("15.2M");
+  });
 });
 
 describe("isBudget", () => {
