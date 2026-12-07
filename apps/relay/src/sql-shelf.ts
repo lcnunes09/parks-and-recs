@@ -11,8 +11,8 @@ export interface Sql {
 const num = (value: unknown): number => (typeof value === "number" ? value : Number(value ?? 0));
 
 /**
- * The mailbox's shelf on SQLite: one table of notes and one counter, so a number is never handed out twice,
- * even after old notes are trimmed or the relay restarts. Every value goes in as a bound parameter.
+ * The mailbox's shelf on SQLite: one table of notes, one counter, so a number is never handed out twice, even
+ * after old notes are trimmed or the relay restarts, and the shared seed. Every value goes in as a bound parameter.
  */
 export class SqlShelf implements Shelf {
   private readonly sql: Sql;
@@ -26,6 +26,17 @@ export class SqlShelf implements Shelf {
       "CREATE TABLE IF NOT EXISTS counter (id INTEGER PRIMARY KEY CHECK (id = 1), last INTEGER NOT NULL)",
     );
     sql.exec("INSERT OR IGNORE INTO counter (id, last) VALUES (1, 0)");
+    sql.exec("CREATE TABLE IF NOT EXISTS seed (id INTEGER PRIMARY KEY CHECK (id = 1), seed TEXT NOT NULL)");
+  }
+
+  seed(): string | undefined {
+    const row = this.sql.exec("SELECT seed FROM seed WHERE id = 1").toArray()[0];
+    return row === undefined ? undefined : String(row.seed);
+  }
+
+  keepSeed(seed: string): string {
+    this.sql.exec("INSERT OR IGNORE INTO seed (id, seed) VALUES (1, ?)", seed);
+    return this.seed() ?? seed;
   }
 
   lastSeq(): number {
