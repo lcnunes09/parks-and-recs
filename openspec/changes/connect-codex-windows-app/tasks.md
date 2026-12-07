@@ -9,11 +9,19 @@
 - [ ] 2.3 Hooks: `office:connect-codex` / `office:disconnect-codex` offer both files, each asked for separately, test first
 - [ ] 2.4 Reporter: notes from the Windows app carry `runsIn: "desktop"` and from Ubuntu `runsIn: "terminal"` (both already allowed), test first
 
-## 3. Show it
+## 3. One teammate per session
 
-- [ ] 3.1 Web: Remy's card shows where the session runs (desktop app or terminal), as for Claude sessions (UX designer, prototype first), test first
-- [ ] 3.2 docs/install.md: the Windows app step and "Review hooks"
+- [ ] 3.1 Core: `SessionSeats` gives the first Codex session Remy and each further concurrent one an extra teammate, the same on every computer, test first
+- [ ] 3.2 Core: extra teammates get a spare name, a look seeded by the session id, a free new-hires seat and the Codex chip; no fun wallet, test first
+- [ ] 3.3 Core: an extra teammate leaves on session end or after 30 quiet minutes (injected clock), test first
+- [ ] 3.4 Prototype: extra Codex teammates at new-hires desks (UX designer, design check)
 
-## 4. Check
+## 4. Show it
 
-- [ ] 4.1 (You) Connect, trust the hooks in the Windows app, ask Codex for something there, and watch Remy work
+- [ ] 4.1 Web: each Codex teammate's card shows where the session runs (desktop app or terminal), as for Claude sessions (UX designer, prototype first), test first
+- [ ] 4.2 Web: extra teammates appear and leave in the Team list and the room, e2e
+- [ ] 4.3 docs/install.md: the Windows app step and "Review hooks"
+
+## 5. Check
+
+- [ ] 5.1 (You) Connect, trust the hooks in the Windows app, run two Codex sessions at once, and watch two teammates work

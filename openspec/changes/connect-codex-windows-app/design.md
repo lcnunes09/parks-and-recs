@@ -1,4 +1,4 @@
-# Design: Codex in the Windows app
+# Design: Every Codex session, in the terminal and the Windows app
 
 ## Research (2026-12-07)
 
@@ -42,6 +42,28 @@ injected as a small "locate" function so tests never call Windows.
 ### Which side a note came from
 Reuse the existing allow-listed `runsIn` field: `desktop` for the Windows app, `terminal` for Codex in
 Ubuntu. No new event field, so `agent-events` does not change.
+
+### One teammate per Codex session (owner feedback, 2026-12-07)
+The reporter keeps naming every Codex note `codex` and sends the session id it already sends. The **office**
+decides who shows it, the same place that decides for Claude threads (`one-teammate-per-thread`), so one rule
+lives in one place (Single Responsibility; the reporter stays simple and needs no shared state between
+sessions). In core's projection:
+
+- A small `SessionSeats` table maps session id → teammate. The first Codex session takes `codex` (Remy). A
+  further concurrent one gets an extra teammate id such as `codex~2`, the lowest free number.
+- Names come from a fixed list of spare names; the look (skin, hair, shirt, accessory) is picked with the
+  seeded random generator, seeded by the session id, so every office draws the same person (CLAUDE.md: life
+  code takes an injected, seeded generator).
+- Seats: the next free new-hires seat (the same seat list Remy uses); extras free their seat when they leave.
+- Leaving: on `session_ended`, or 30 minutes after the session's last note (driven by the injected clock, so
+  it is tested without waiting).
+- Extras carry `harness.outsideTool = "OpenAI Codex"`, so the existing chip, "Runs in" line and model-rule
+  exemption apply with no new code paths (Open/Closed).
+- Extras are never written to `team/roster.yaml` and have no fun wallet; their need bars and moods run on
+  code only (0 tokens).
+
+The general "extra teammates" requirement belongs to `one-teammate-per-thread`; this change only says how Codex
+uses it (Remy first, then extras). If that change lands differently, this change is updated before it is built.
 
 ## Risks
 
