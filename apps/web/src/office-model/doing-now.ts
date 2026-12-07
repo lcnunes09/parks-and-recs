@@ -23,3 +23,11 @@ export function doingNow(agent: AgentView): string {
   }
   return STATUS[agent.state].word;
 }
+
+/**
+ * What an agent's speech bubble says while it works: only for the agent you picked and for one who needs you.
+ * Every other working agent keeps its tag, which already says what it does, so a busy room stays readable.
+ */
+export function workBubble(agent: AgentView, picked: boolean): string | undefined {
+  return picked || agent.state === "blocked" ? doingNow(agent) : undefined;
+}

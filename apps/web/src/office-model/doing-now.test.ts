@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { doingNow } from "./doing-now.ts";
+import { doingNow, workBubble } from "./doing-now.ts";
 
 describe("doingNow", () => {
   it.each([
@@ -53,5 +53,21 @@ describe("doingNow", () => {
     expect(doingNow({ agentId: "builder", state: "calling_tool", tool: "constructor" })).toBe(
       "Using constructor",
     );
+  });
+});
+
+describe("workBubble (spec: polish-office-ux, Name tags stay readable)", () => {
+  const working = { agentId: "builder", state: "calling_tool", tool: "Bash" } as const;
+
+  it("a working agent nobody picked has no speech bubble; its tag still says what it does", () => {
+    expect(workBubble(working, false)).toBeUndefined();
+  });
+
+  it("the agent you picked speaks", () => {
+    expect(workBubble(working, true)).toBe("Running a command");
+  });
+
+  it("an agent who needs you always speaks", () => {
+    expect(workBubble({ agentId: "reviewer", state: "blocked" }, false)).toBe("Needs your OK");
   });
 });

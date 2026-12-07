@@ -43,6 +43,8 @@ export interface RoomProps {
   readonly seen?: ReadonlySet<string>;
   /** "Lantern over the desk" is on (needs-you-alert). */
   readonly lantern?: boolean;
+  /** The agent whose card is open: only it, and anyone who needs you, has a speech bubble. */
+  readonly picked?: string | undefined;
 }
 
 const TICK_MS = 15_000;
@@ -187,6 +189,7 @@ export function App({
             seen={seen}
             {...(life ? { life } : {})}
             lantern={alerts.lantern}
+            picked={selected}
           />
         </Suspense>
       ) : (

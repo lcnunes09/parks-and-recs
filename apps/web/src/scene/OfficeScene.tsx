@@ -8,6 +8,7 @@ import {
   ceoDrawn,
   deskEffect,
   doingNow,
+  workBubble,
   drawnAgent,
   foodBubble,
   handOffs,
@@ -99,8 +100,11 @@ function Tag({
   effect = "none",
   onSelect,
   titleOf,
+  picked = false,
 }: {
   readonly row: AgentRow;
+  /** This agent's card is open: its speech bubble shows (the others only speak when they need you). */
+  readonly picked?: boolean;
   /** The desk's effect, named on the tag so tests can see it; the effect itself is drawn in 3D. */
   readonly effect?: DeskEffect;
   /** What the agent is saying in a conversation with other free agents (office chat). */
@@ -114,7 +118,7 @@ function Tag({
   const status = STATUS[row.state];
   const working = status.group === "working" || status.group === "needs-you";
   // Work always comes first in the bubble, then chat, then lunch.
-  const bubble = working ? doingNow(row) : (said ?? food);
+  const bubble = working ? workBubble(row, picked) : (said ?? food);
   const chatting = !working && said !== undefined;
   return (
     <Html position={[0, 2.5, 0]} center zIndexRange={[20, 0]}>
@@ -159,8 +163,10 @@ function Agent({
   onSelect,
   titleOf,
   lanternOn,
+  picked,
 }: {
   readonly row: AgentRow;
+  readonly picked: boolean;
   /** Answers you marked "Got it", so a seen answer stops glowing. */
   readonly seen: ReadonlySet<string>;
   readonly titleOf: (agentId: string) => string;
@@ -197,7 +203,7 @@ function Agent({
           reducedMotion={reducedMotion}
         />
         <DeskEffects effect={effect} reducedMotion={reducedMotion} />
-        {!drawn.pose.present && <Tag row={row} onSelect={onSelect} titleOf={titleOf} />}
+        {!drawn.pose.present && <Tag row={row} onSelect={onSelect} titleOf={titleOf} picked={picked} />}
       </group>
       {drawn.pose.present && (
         <Mover at={lived?.at ?? place} facing={drawn.facing} snap={reducedMotion} onClick={select}>
@@ -217,6 +223,7 @@ function Agent({
             effect={effect}
             onSelect={onSelect}
             titleOf={titleOf}
+            picked={picked}
           />
         </Mover>
       )}
@@ -392,6 +399,8 @@ export interface OfficeSceneProps {
   readonly seen?: ReadonlySet<string>;
   /** "Lantern over the desk" (needs-you-alert). On if left out. */
   readonly lantern?: boolean;
+  /** The agent whose card is open; only it (and anyone who needs you) has a speech bubble. */
+  readonly picked?: string | undefined;
 }
 
 const NOTHING_SEEN: ReadonlySet<string> = new Set();
@@ -405,6 +414,7 @@ export default function OfficeScene({
   life,
   seen = NOTHING_SEEN,
   lantern = true,
+  picked,
 }: OfficeSceneProps) {
   const controls = useRef<Controls | null>(null);
   const still = useMemo(() => createLifeStore(), []);
@@ -461,6 +471,7 @@ export default function OfficeScene({
             onSelect={onSelect}
             titleOf={titleOf}
             lanternOn={lantern}
+            picked={picked === row.agentId}
           />
         ))}
         <HandOffLines rows={rows} />
