@@ -1500,6 +1500,23 @@ code {
   font-size: 12px;
 }
 
+/* add-codex-agent: the chip naming an outside tool (prototype v6.5), words as well as colour */
+.chip-tool {
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line, #e4e1da);
+  background: #eef0f2;
+  color: #4a535b;
+  font-weight: 500;
+  font-size: 10px;
+}
+.tag .chip-tool {
+  background: #ffffff2e;
+  color: inherit;
+  border-color: transparent;
+}
+
 /* The model rule (spec: model-rules). Words always go with colour: a red chip also says "Not approved". */
 .rule {
   margin: 4px 0 8px;

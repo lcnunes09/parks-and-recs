@@ -115,6 +115,30 @@ Claude Code. The hooks give up after half a second, print nothing, and never ans
 Your main sessions show as **Sam, the Generalist**. Work by a helper on the team roster (such as Priya, the
 Reviewer) shows on that helper. Agents' names live in `team/roster.yaml` (see `team/README.md`).
 
+### Connect OpenAI Codex (optional)
+
+If you also use Codex, your Codex sessions can show up too, as **Remy**, at a desk in the new-hires
+area, with a small **Codex** chip on the name tag:
+
+```bash
+npm run office:connect-codex      # shows the hooks it will add to ~/.codex/hooks.json, backs it up, asks first
+npm run office:disconnect-codex   # puts the file back exactly as it was
+```
+
+Then trust the new hooks once: start Codex, type `/hooks` and trust the `parks-and-recs-reporter` hooks (in
+the Codex app: **Review hooks**). Codex skips hooks you have not trusted, so Remy stays idle until you do.
+
+The same privacy rules apply as for Claude Code: the office gets only the moment, the tool's name, the model
+Codex reports, the project folder's name and the session id. Never your prompts, Codex's replies, code,
+commands, file paths or keys, and the office never asks for an OpenAI key. Codex and Claude Code connect
+separately, so you can have either or both.
+
+- **The model rule.** Your "everyone on Sonnet 5.5" rule is for the Claude team. Remy's card shows the model
+  Codex reported (a GPT model) as a plain fact, and it never shows up in Needs you.
+- **Where Codex runs.** The reporter runs next to the office. Use Codex in the same place as the office (on
+  Windows, inside WSL). The Codex app running outside WSL is not connected yet.
+- **Helpers.** Helpers that Codex starts show on Remy, because they are not on the roster.
+
 ### Answer approvals from the office (off by default)
 
 Normally an agent that needs your OK waits in Claude Code, and the office only points there. To press

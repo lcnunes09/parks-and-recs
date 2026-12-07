@@ -2,7 +2,7 @@ import { nameOf, NO_MODEL_RULES, towerRow, type ModelRules } from "../office-mod
 import type { AgentRow } from "../store/office-store.ts";
 import { JobTag } from "./JobTag.tsx";
 import { Avatar } from "./Avatar.tsx";
-import { BadgeIcon } from "./HarnessIcons.tsx";
+import { BadgeIcon, OutsideToolChip } from "./HarnessIcons.tsx";
 import { runBadge } from "../office-model/index.ts";
 import { ModelChip, ModelRulesPanel, RuleLine, type ModelAction } from "./ModelRule.tsx";
 
@@ -66,6 +66,7 @@ export function ControlTowerTab({
                         {nameOf(row)}
                       </button>
                       <JobTag row={row} />
+                      <OutsideToolChip row={row} />
                     </span>
                   </th>
                   <td>

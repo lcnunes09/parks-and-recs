@@ -9,6 +9,7 @@ export {
   lightFor,
   modeWords,
   permissionChips,
+  outsideToolChip,
   runBadge,
   signOffWords,
   toolKind,
@@ -20,6 +21,7 @@ export {
   type Light,
   type PermissionChip,
   type RunBadge,
+  type ToolChip,
   type ToolKind,
   type TowerRow,
 } from "./harness-words.ts";

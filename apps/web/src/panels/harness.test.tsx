@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { BadgeIcon, HowItRuns, ToolIcon } from "./HarnessIcons.tsx";
+import { BadgeIcon, HowItRuns, OutsideToolChip, ToolIcon } from "./HarnessIcons.tsx";
 
 const NOW = Date.UTC(2026, 11, 5, 17, 0);
 const builder = {
@@ -29,6 +29,19 @@ describe("name tag icons", () => {
     expect(screen.getByRole("img", { name: "Editing a file" }).getAttribute("class")).toContain(
       "tool-editing",
     );
+  });
+});
+
+describe("Codex badge (add-codex-agent)", () => {
+  it("shows a short chip, read aloud as 'Runs in OpenAI Codex'", () => {
+    const codex = { runsOn: "computer", outsideTool: "OpenAI Codex", tools: "all", signOff: [] } as const;
+    render(<OutsideToolChip row={{ member: { harness: codex } }} />);
+    expect(screen.getByRole("img", { name: "Runs in OpenAI Codex" }).textContent).toBe("Codex");
+  });
+
+  it("shows nothing for a Claude Code agent", () => {
+    const { container } = render(<OutsideToolChip row={{ member: { harness: builder } }} />);
+    expect(container.textContent).toBe("");
   });
 });
 

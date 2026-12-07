@@ -99,3 +99,12 @@ agents:
         task: Promo filter daily report
         model: claude-sonnet-5-5
     sign_off: [] # its tasks may only label/archive and email the owner
+  - id: codex
+    name: Remy
+    title: Codex
+    role: Your OpenAI Codex sessions
+    look: { skin: "#e0ac85", hair: "#5a3a28", style: short, accessory: glasses, shirt: "#7d8b5a" }
+    desk: [books, mug, cactus]
+    kind: codex-session # shows your Codex sessions; connect with `npm run office:connect-codex` (add-codex-agent)
+    scope: shared
+    sign_off: [] # Codex asks you itself; the office never answers for it

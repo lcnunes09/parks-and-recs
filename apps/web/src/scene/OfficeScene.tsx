@@ -30,7 +30,7 @@ import {
 } from "../office-model/index.ts";
 import { createLifeStore, type LifeStore } from "../store/life-store.ts";
 import type { AgentRow } from "../store/office-store.ts";
-import { BadgeIcon, ToolIcon } from "../panels/HarnessIcons.tsx";
+import { BadgeIcon, OutsideToolChip, ToolIcon } from "../panels/HarnessIcons.tsx";
 import { Building } from "./Building.tsx";
 import { Character } from "./Character.tsx";
 import { Desk } from "./Desk.tsx";
@@ -132,6 +132,7 @@ function Tag({
             working && row.project !== undefined && <span className="chip">{row.project}</span>
           )}
           {inTheCloud(row) && <span className="chip chip-cloud">In the cloud</span>}
+          <OutsideToolChip row={row} />
         </button>
       </div>
     </Html>

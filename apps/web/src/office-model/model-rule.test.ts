@@ -131,3 +131,23 @@ describe("isModelRules", () => {
     expect(isModelRules(null)).toBe(false);
   });
 });
+
+describe("outside tools (spec: Codex model on the card)", () => {
+  const remy = { agentId: "codex", model: "gpt-5.3-codex", member: { kind: "codex-session" } };
+
+  it("shows Codex's model as a plain fact, never 'Not approved': the house rule is for the Claude team", () => {
+    expect(modelChip(remy, NO_MODEL_RULES)).toEqual({ words: "gpt-5.3-codex", state: "ok" });
+  });
+
+  it("says on the card who reported the model, and that the Sonnet 5.5 rule is for the Claude team", () => {
+    expect(modelLine(remy, NO_MODEL_RULES)).toBe(
+      "gpt-5.3-codex (reported by OpenAI Codex; the Sonnet 5.5 rule is for the Claude team)",
+    );
+  });
+
+  it("still judges a Claude agent by the rule", () => {
+    expect(
+      modelChip({ agentId: "generalist", model: "gpt-5.3-codex", member: {} }, NO_MODEL_RULES)?.state,
+    ).toBe("not-approved");
+  });
+});
