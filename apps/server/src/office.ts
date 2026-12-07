@@ -12,6 +12,8 @@ import { funKeyFrom } from "./budget/anthropic-writer.ts";
 import type { Writer } from "./budget/fun-desk.ts";
 import { startFunOffice } from "./budget/fun-office.ts";
 import { buildOfficeApp, type AnswerLogLine, type RequestLogLine } from "./http/office-app.ts";
+import { startOfficeChat } from "./chat/office-chat.ts";
+import { SqliteChatBook } from "./chat/sqlite-chat-book.ts";
 import { startOfficeLife } from "./life/office-life.ts";
 import { localDate, ModelRules } from "./models/model-rules.ts";
 import { SqliteModelApprovals } from "./models/sqlite-model-approvals.ts";
@@ -135,6 +137,16 @@ export async function startOffice({
     ? new QuestionDesk({ newId: () => randomBytes(16).toString("hex"), now: () => clock.now().getTime() })
     : undefined;
 
+  // Today's chat is kept here, so a reload, a second tab and the next start show the same lines.
+  const chatBook = SqliteChatBook.open(config.dbPath);
+  const chat = startOfficeChat({
+    book: chatBook,
+    bus,
+    team,
+    agents: projection.snapshot(),
+    now: () => clock.now().getTime(),
+  });
+
   // Office life runs here, not in each page, so a refresh, a second tab and the next start all see one office.
   const life = startOfficeLife({
     log,
@@ -170,6 +182,7 @@ export async function startOffice({
     cloudCrew: relay !== undefined,
     ...(relay !== undefined ? { relayRefused: relay.refused } : {}),
     life,
+    chat,
     modelRules,
   });
   await app.listen({ host: LOOPBACK, port: config.port });
@@ -183,12 +196,14 @@ export async function startOffice({
     async stop() {
       relay?.stop();
       life.stop();
+      chat.stop();
       stopTicker();
       await app.close();
       projection.stop();
       modelRules.stop();
       approvals.close();
       fun?.stop();
+      chatBook.close();
       log.close();
     },
   };

@@ -7,7 +7,7 @@
 - [x] 2.1 Test first: `LifeHost` ticks on wall-clock seconds, applies timestamped inputs in order, same seed gives the same world
 - [x] 2.2 Test first: checkpoints and replay for a late input; replay from midnight on start ("After an update", "Away for an hour")
 - [x] 2.3 Test first: snapshot and per-tick `life` messages; validated `walk` message ("You walk")
-- [ ] 2.4 Test first: the office keeps today's chat, makes work and life lines, sends the newest 100 on connect ("A reload keeps the chat")
+- [x] 2.4 Test first: the office keeps today's chat, makes work and life lines, sends the newest 100 on connect ("A reload keeps the chat")
 - [ ] 2.5 Test first: the office asks the fun desk for meeting and invite lines itself
 
 ## 3. The page shows the office's life

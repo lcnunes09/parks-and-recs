@@ -64,6 +64,8 @@ export interface OfficeAppDeps {
   readonly answerWaitMs?: number;
   /** The office's own life, for every window. Left out, windows get no life and walks are ignored. */
   readonly life?: LiveWindowDeps["life"];
+  /** Today's chat, kept by the office. Left out, windows get no chat in the snapshot. */
+  readonly chat?: LiveWindowDeps["chat"];
   /** The model rule (approvals and alerts). Left out, the office shows no model rule. */
   readonly modelRules?: ModelRules;
 }
@@ -250,6 +252,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         ...(deps.cloudCrew !== undefined ? { cloudCrew: deps.cloudCrew } : {}),
         ...(deps.relayRefused !== undefined ? { relayRefused: deps.relayRefused } : {}),
         ...(deps.life !== undefined ? { life: deps.life } : {}),
+        ...(deps.chat !== undefined ? { chat: deps.chat } : {}),
         ...(modelRules !== undefined ? { modelRules } : {}),
         ...(questions !== undefined
           ? {
