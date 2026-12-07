@@ -10,12 +10,11 @@ import {
   type Lived,
   type SaidLine,
   type SpotId,
-  type CeoPlace,
   type LifeFrame,
   type LifeView,
-  type Point,
   type Roster,
   type SeatedMember,
+  type WalkTo,
 } from "@parks-and-recs/core";
 import type { BanterRequest } from "../budget/fun-desk.ts";
 import type { EventBus } from "../bus/event-bus.ts";
@@ -24,7 +23,7 @@ import type { EventLog } from "../event-log/event-log.ts";
 import { LifeHost } from "./life-host.ts";
 
 /** Where you asked to walk: a point on the floor, or one of your places (checked by the live window). */
-export type WalkTo = { readonly to: Point } | { readonly place: CeoPlace };
+export type { WalkTo } from "@parks-and-recs/core";
 
 export interface OfficeLifeDeps {
   /** The office's record of notes (with sharing on, every computer's), read once at start; new ones come on the bus. */

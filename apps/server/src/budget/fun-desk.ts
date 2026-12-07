@@ -1,5 +1,6 @@
 import {
-  BANTER_CHARS,
+  BANTER_LINES,
+  INVITE_LINE,
   LIMITS,
   REFLECTION_CHARS,
   banterPrompt,
@@ -71,8 +72,6 @@ export interface FunDeskDeps {
 const BANTER_TOKENS = 120;
 const LONG_TOKENS = 200;
 const BANTER_EVERY_MS = 60_000;
-const BANTER_LINES: LineLimits = { min: 2, max: 4, chars: BANTER_CHARS };
-const INVITE_LINE: LineLimits = { min: 1, max: 1, chars: BANTER_CHARS };
 const ONE_LINE: LineLimits = { min: 1, max: 1, chars: REFLECTION_CHARS };
 
 /** A cautious guess at a prompt's input tokens: characters ÷ 3, which over-counts English. */

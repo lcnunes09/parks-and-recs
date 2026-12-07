@@ -60,3 +60,4 @@ export {
 } from "./day-run.ts";
 export { QUIET_LOOK_MS, statusInputs, workAt } from "./status-inputs.ts";
 export { isLifeView, lifeView, type LifeView } from "./life-view.ts";
+export { checkWalk, parseLifeNote, type SharedLifeInput, type WalkTo } from "./shared-note.ts";
