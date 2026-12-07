@@ -1,8 +1,15 @@
-import type { SaidLine, SeatedMember } from "@parks-and-recs/core";
+import {
+  CEO_VISITS,
+  type CeoPlace,
+  type LifeView,
+  type SaidLine,
+  type SeatedMember,
+} from "@parks-and-recs/core";
 import type { BanterRequest } from "../budget/fun-desk.ts";
 import { OFF, type BudgetReport } from "../budget/report.ts";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
+import type { WalkTo } from "../life/office-life.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
 import type { Behavior, QuestionDesk } from "../questions/question-desk.ts";
 import { tokenMatches } from "./token-check.ts";
@@ -46,6 +53,31 @@ export interface LiveWindowDeps {
   readonly cloudCrew?: boolean;
   /** Whether the relay refuses the office's read key right now. Only this yes/no reaches the page. */
   readonly relayRefused?: () => boolean;
+  /** The office's own life: what a window that just opened draws, and where to send your walks. */
+  readonly life?: { view(): LifeView; walk(to: WalkTo): void };
+}
+
+/** How far from the middle of the office a walk may aim: the grounds, with room to spare. Further is ignored. */
+const FARTHEST = 100;
+/** One walk per window per quarter second at most: nobody clicks faster, so more is noise. */
+const WALK_EVERY_MS = 250;
+
+const onTheGrounds = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= FARTHEST;
+
+/**
+ * Your click on the floor or on one of your places: the one thing about life a window may send. Only two plain
+ * numbers on the grounds, or a known place name, get through; anything else is ignored.
+ */
+export function parseWalk(text: string): WalkTo | undefined {
+  const message = parseJson(text);
+  if (message?.type !== "walk") return undefined;
+  const { to, place } = message;
+  if (typeof place === "string")
+    return Object.hasOwn(CEO_VISITS, place) ? { place: place as CeoPlace } : undefined;
+  if (typeof to !== "object" || to === null) return undefined;
+  const { x, z } = to as Record<string, unknown>;
+  return onTheGrounds(x) && onTheGrounds(z) ? { to: { x, z } } : undefined;
 }
 
 /** What the Cloud crew panel needs: on or off, and `refused: true` only while the relay refuses the read key. */
@@ -137,12 +169,14 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       ...(deps.questions !== undefined ? { questions: deps.questions.questions() } : {}),
       budget: deps.budget?.() ?? OFF,
       cloudCrew: cloudCrewFlag(deps),
+      ...(deps.life !== undefined ? { life: deps.life.view() } : {}),
     });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
       if (message.kind === "office_said") send({ type: "say", ...message.line });
       if (message.kind === "budget_changed") send({ type: "budget", budget: deps.budget?.() ?? OFF });
       if (message.kind === "cloud_crew_changed") send({ type: "cloud_crew", cloudCrew: cloudCrewFlag(deps) });
+      if (message.kind === "life_lived") send({ type: "life", life: message.life });
     });
     socket.on("close", unsubscribe);
 
@@ -173,6 +207,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
         asking = false;
       }
     };
+    let lastWalk = -Infinity;
     socket.on("message", (data) => {
       const text = asText(data);
       const answer = questions === undefined ? undefined : parseAnswer(text);
@@ -185,6 +220,11 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       }
       const asked = parseBanter(text);
       if (asked !== undefined) void banter(asked.id, asked.request);
+      const walk = deps.life === undefined ? undefined : parseWalk(text);
+      if (walk !== undefined && Date.now() - lastWalk >= WALK_EVERY_MS) {
+        lastWalk = Date.now();
+        deps.life?.walk(walk);
+      }
     });
   });
 }

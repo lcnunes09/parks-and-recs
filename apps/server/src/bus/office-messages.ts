@@ -1,4 +1,4 @@
-import type { AgentDisplayState, AgentEvent } from "@parks-and-recs/core";
+import type { AgentDisplayState, AgentEvent, LifeView } from "@parks-and-recs/core";
 import type { SaidByOffice } from "../budget/fun-clock.ts";
 
 /** Everything that travels on the office bus. */
@@ -10,4 +10,6 @@ export type OfficeMessage =
   /** Tokens were spent or a thought was kept: windows fetch the new budget report. */
   | { readonly kind: "budget_changed" }
   /** What the Cloud crew panel should say changed (the relay started or stopped refusing the read key). */
-  | { readonly kind: "cloud_crew_changed" };
+  | { readonly kind: "cloud_crew_changed" }
+  /** The office lived another second of office life: every window draws it. */
+  | { readonly kind: "life_lived"; readonly life: LifeView };

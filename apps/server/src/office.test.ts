@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { freePort } from "./test-support/net.ts";
 import { loadConfig } from "./config.ts";
-import { answersSwitchedOn, startOffice, WEB_ROOT, type RunningOffice } from "./office.ts";
+import { answersSwitchedOn, lifeSeedFrom, startOffice, WEB_ROOT, type RunningOffice } from "./office.ts";
 import { SqliteSeatBook } from "./seats/sqlite-seat-book.ts";
 import { manualClock, testRoster } from "./test-support/events.ts";
 import type { Writer } from "./budget/fun-desk.ts";
@@ -189,5 +189,16 @@ describe("answersSwitchedOn", () => {
     expect(answersSwitchedOn("OFFICE_ANSWERS=on")).toBe(true);
     expect(answersSwitchedOn("OFFICE_ANSWERS=yes\n")).toBe(false);
     expect(answersSwitchedOn("")).toBe(false);
+  });
+});
+
+describe("lifeSeedFrom", () => {
+  it("seeds office life from the install id when this office has one", () => {
+    expect(lifeSeedFrom("OFFICE_INSTALL_ID=inst_0123456789abcdef\n", "Ahsoka")).toBe("inst_0123456789abcdef");
+  });
+
+  it("otherwise from this computer's name, so two computers without sharing live different days", () => {
+    expect(lifeSeedFrom("", "Ahsoka")).toBe("computer:Ahsoka");
+    expect(lifeSeedFrom("", "Beskar")).not.toBe(lifeSeedFrom("", "Ahsoka"));
   });
 });

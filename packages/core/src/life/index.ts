@@ -59,3 +59,4 @@ export {
   type Lived,
 } from "./day-run.ts";
 export { QUIET_LOOK_MS, statusInputs } from "./status-inputs.ts";
+export { lifeView, type LifeView } from "./life-view.ts";
