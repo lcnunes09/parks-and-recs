@@ -7,6 +7,8 @@ import {
   CODEX_TARGET,
   codexReporterCommand,
   TEAM_MODEL,
+  GATE_MATCHER,
+  gateCommand,
   ANSWER_TIMEOUT_SECONDS,
   answerCommand,
   CLOUD_TAG,
@@ -160,18 +162,16 @@ describe("projectSettings (the hooks committed for cloud sessions)", () => {
 
   it("runs the reporter in the background on every reported moment, from this repository's own copy", () => {
     expect(Object.keys(settings.hooks)).toEqual(HOOK_NAMES);
-    expect(settings.hooks.PreToolUse).toEqual([
-      {
-        hooks: [
-          {
-            type: "command",
-            command: `node "$CLAUDE_PROJECT_DIR/packages/hooks/src/report.ts" PreToolUse ${CLOUD_TAG}`,
-            async: true,
-            timeout: 5,
-          },
-        ],
-      },
-    ]);
+    expect(settings.hooks.PreToolUse?.[0]).toEqual({
+      hooks: [
+        {
+          type: "command",
+          command: `node "$CLAUDE_PROJECT_DIR/packages/hooks/src/report.ts" PreToolUse ${CLOUD_TAG}`,
+          async: true,
+          timeout: 5,
+        },
+      ],
+    });
   });
 
   it("carries its own tag, so disconnecting your computer's reporter never touches it", () => {
@@ -182,6 +182,20 @@ describe("projectSettings (the hooks committed for cloud sessions)", () => {
   it("starts sessions in this repository on the team's model, Sonnet 5.5 (spec: Every agent has a model)", () => {
     expect(TEAM_MODEL).toBe(TEAM_DEFAULT_MODEL);
     expect((JSON.parse(projectSettings()) as { model?: string }).model).toBe("claude-sonnet-5-5");
+  });
+
+  it("asks before a helper starts on a bigger model (spec: Ask before a bigger model)", () => {
+    const settings = JSON.parse(projectSettings()) as { hooks: Record<string, unknown[]> };
+    expect(settings.hooks.PreToolUse?.[1]).toEqual({
+      matcher: GATE_MATCHER,
+      hooks: [
+        {
+          type: "command",
+          command: `node "$CLAUDE_PROJECT_DIR/packages/hooks/src/model-gate-cli.ts" PreToolUse ${CLOUD_TAG}`,
+          timeout: 610,
+        },
+      ],
+    });
   });
 
   it("is exactly what is committed in .claude/settings.json", () => {
@@ -217,6 +231,26 @@ describe("outsideSettings (the hooks for sessions that open above the repository
   it("starts project threads on the team's model, even if the file named another", () => {
     const settings = JSON.parse(outsideSettings('{ "model": "opus" }', repo)) as Settings;
     expect(settings.model).toBe(TEAM_DEFAULT_MODEL);
+  });
+
+  it("adds the model gate for helpers, once, even when run again", () => {
+    const once = outsideSettings(undefined, repo);
+    const settings = JSON.parse(outsideSettings(once, repo)) as {
+      hooks: Record<string, { matcher?: string; hooks: { command: string }[] }[]>;
+    };
+    const gates = (settings.hooks.PreToolUse ?? []).filter((group) => group.matcher === GATE_MATCHER);
+    expect(gates).toEqual([
+      {
+        matcher: GATE_MATCHER,
+        hooks: [
+          {
+            type: "command",
+            command: `node "/home/user/parks-and-recs/packages/hooks/src/model-gate-cli.ts" PreToolUse ${OUTSIDE_TAG}`,
+            timeout: 610,
+          },
+        ],
+      },
+    ]);
   });
 
   it("keeps settings and hooks that were already there", () => {
@@ -279,7 +313,7 @@ describe("Codex connects the same way (add-codex-agent)", () => {
   });
 
   it("Connecting Codex shows the change: one background hook per Codex moment, after the owner's own", () => {
-    const plan = planConnect(OWNERS_CODEX_HOOKS, codexCommand, undefined, CODEX_TARGET);
+    const plan = planConnect(OWNERS_CODEX_HOOKS, codexCommand, undefined, undefined, CODEX_TARGET);
     const hooks = (JSON.parse(plan.newText) as { hooks: Record<string, unknown[]> }).hooks;
 
     expect(plan.added.map((entry) => entry.hook)).toEqual(CODEX_HOOK_NAMES);
@@ -291,31 +325,74 @@ describe("Codex connects the same way (add-codex-agent)", () => {
   });
 
   it("does nothing the second time", () => {
-    const once = planConnect(OWNERS_CODEX_HOOKS, codexCommand, undefined, CODEX_TARGET).newText;
-    expect(planConnect(once, codexCommand, undefined, CODEX_TARGET)).toEqual({ newText: once, added: [] });
+    const once = planConnect(OWNERS_CODEX_HOOKS, codexCommand, undefined, undefined, CODEX_TARGET).newText;
+    expect(planConnect(once, codexCommand, undefined, undefined, CODEX_TARGET)).toEqual({
+      newText: once,
+      added: [],
+    });
   });
 
   it("Disconnecting Codex restores its hooks byte for byte", () => {
-    const connected = planConnect(OWNERS_CODEX_HOOKS, codexCommand, undefined, CODEX_TARGET).newText;
-    expect(planDisconnect(connected, OWNERS_CODEX_HOOKS, codexCommand, undefined, CODEX_TARGET)).toBe(
+    const connected = planConnect(
       OWNERS_CODEX_HOOKS,
-    );
+      codexCommand,
+      undefined,
+      undefined,
+      CODEX_TARGET,
+    ).newText;
+    expect(
+      planDisconnect(connected, OWNERS_CODEX_HOOKS, codexCommand, undefined, undefined, CODEX_TARGET),
+    ).toBe(OWNERS_CODEX_HOOKS);
   });
 
   it("removes only ours when the owner changed something since connecting", () => {
-    const connected = planConnect(OWNERS_CODEX_HOOKS, codexCommand, undefined, CODEX_TARGET).newText;
+    const connected = planConnect(
+      OWNERS_CODEX_HOOKS,
+      codexCommand,
+      undefined,
+      undefined,
+      CODEX_TARGET,
+    ).newText;
     const changed = connected.replace('"My own hooks"', '"My hooks, edited"');
-    const after = planDisconnect(changed, OWNERS_CODEX_HOOKS, codexCommand, undefined, CODEX_TARGET);
+    const after = planDisconnect(
+      changed,
+      OWNERS_CODEX_HOOKS,
+      codexCommand,
+      undefined,
+      undefined,
+      CODEX_TARGET,
+    );
     expect(after).not.toContain(REPORTER_TAG);
     expect(after).toContain("~/bin/guard.sh");
     expect(after).toContain("My hooks, edited");
   });
 
   it("refuses a Codex hooks file it cannot read, naming Codex, rather than overwrite it", () => {
-    expect(() => planConnect("{ not json", codexCommand, undefined, CODEX_TARGET)).toThrow(/Codex/);
+    expect(() => planConnect("{ not json", codexCommand, undefined, undefined, CODEX_TARGET)).toThrow(
+      /Codex/,
+    );
   });
 
   it("is independent of Claude Code: the Claude Code plan never adds the Codex reporter", () => {
     expect(planConnect(undefined, command).newText).not.toContain("codex-report.ts");
+  });
+});
+
+describe("the model gate on your computer", () => {
+  const gate = gateCommand("/usr/bin/node", "/home/owner/.parks-and-recs/current");
+
+  it("runs the gate script with your office's tag", () => {
+    expect(gate).toBe(
+      `"/usr/bin/node" "/home/owner/.parks-and-recs/current/packages/hooks/src/model-gate-cli.ts" PreToolUse ${REPORTER_TAG}`,
+    );
+  });
+
+  it("is added once for helpers, and taken out again on disconnect", () => {
+    const plan = planConnect(undefined, command, undefined, gate);
+    const settings = JSON.parse(plan.newText) as { hooks: Record<string, { matcher?: string }[]> };
+    expect(settings.hooks.PreToolUse?.filter((group) => group.matcher === GATE_MATCHER)).toHaveLength(1);
+    expect(plan.added).toContainEqual({ hook: "PreToolUse", command: gate });
+    expect(planConnect(plan.newText, command, undefined, gate).added).toEqual([]);
+    expect(planDisconnect(plan.newText, undefined, command, undefined, gate)).toBe("{}\n");
   });
 });

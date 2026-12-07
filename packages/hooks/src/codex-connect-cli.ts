@@ -28,7 +28,7 @@ async function connect(): Promise<number> {
     return 1;
   }
   const original = read(hooksPath);
-  const plan = planConnect(original, command, undefined, CODEX_TARGET);
+  const plan = planConnect(original, command, undefined, undefined, CODEX_TARGET);
   if (plan.added.length === 0) {
     console.log("Codex is already connected to the office. Nothing to change.");
     return 0;
@@ -59,7 +59,7 @@ function disconnect(): number {
     console.log("There is no Codex hooks file, so nothing to disconnect.");
     return 0;
   }
-  const restored = planDisconnect(current, read(backupPath), command, undefined, CODEX_TARGET);
+  const restored = planDisconnect(current, read(backupPath), command, undefined, undefined, CODEX_TARGET);
   // There was no hooks file before connecting: take ours away rather than leave an empty file Codex can't read.
   if (restored === "") rmSync(hooksPath);
   else writeAtomically(hooksPath, restored);
@@ -71,7 +71,7 @@ function disconnect(): number {
 
 /** `status`: exit code 0 when connected, 1 when hooks are missing. Changes nothing. */
 function status(): number {
-  return planConnect(read(hooksPath), command, undefined, CODEX_TARGET).added.length === 0 ? 0 : 1;
+  return planConnect(read(hooksPath), command, undefined, undefined, CODEX_TARGET).added.length === 0 ? 0 : 1;
 }
 
 const action = process.argv[2];

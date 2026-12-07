@@ -68,6 +68,23 @@ export function answerCommand(nodePath: string, officeCurrent: string): string {
   return `${quoted(nodePath)} ${quoted(`${officeCurrent}/packages/hooks/src/answer.ts`)} PermissionRequest ${REPORTER_TAG}`;
 }
 
+/** Which tools the model gate watches: starting a helper ("Agent", or "Task" in older Claude Code). */
+export const GATE_MATCHER = "Agent|Task";
+
+/**
+ * The model gate on your computer (spec: Ask before a bigger model). It waits for your answer like the answer
+ * hook, so it is not "async".
+ */
+export function gateCommand(nodePath: string, officeCurrent: string): string {
+  return `${quoted(nodePath)} ${quoted(`${officeCurrent}/packages/hooks/src/model-gate-cli.ts`)} PreToolUse ${REPORTER_TAG}`;
+}
+
+/** The gate's entry for one settings file: only for helpers, and with the same wait as the answer hook. */
+const gateGroup = (command: string) => ({
+  matcher: GATE_MATCHER,
+  hooks: [{ type: "command", command, timeout: ANSWER_TIMEOUT_SECONDS }],
+});
+
 /** Marks the hooks committed in a repository for cloud sessions (see `projectSettings`). */
 export const CLOUD_TAG = "parks-and-recs-cloud";
 
@@ -78,7 +95,7 @@ export const CLOUD_TAG = "parks-and-recs-cloud";
  * computer it does nothing and your own reporter stays the only one sending.
  */
 export function projectSettings(): string {
-  const hooks = new Map(
+  const hooks = new Map<string, MatcherGroup[]>(
     HOOK_NAMES.map((hook) => [
       hook,
       [
@@ -95,6 +112,8 @@ export function projectSettings(): string {
       ],
     ]),
   );
+  const gate = `node "$CLAUDE_PROJECT_DIR/packages/hooks/src/model-gate-cli.ts" PreToolUse ${CLOUD_TAG}`;
+  hooks.set("PreToolUse", [...(hooks.get("PreToolUse") ?? []), gateGroup(gate)]);
   return serialize({ model: TEAM_MODEL, hooks: Object.fromEntries(hooks) });
 }
 
@@ -130,6 +149,8 @@ export function outsideSettings(existingText: string | undefined, repoDir: strin
     };
     hooks.set(hook, [...others, { hooks: [entry] }]);
   }
+  const gate = `node ${quoted(`${repoDir}/packages/hooks/src/model-gate-cli.ts`)} PreToolUse ${OUTSIDE_TAG}`;
+  hooks.set("PreToolUse", [...(hooks.get("PreToolUse") ?? []), gateGroup(gate)]);
   return serialize({ ...settings, model: TEAM_MODEL, hooks: Object.fromEntries(hooks) });
 }
 
@@ -204,6 +225,7 @@ export function planConnect(
   originalText: string | undefined,
   command: (hook: string) => string,
   answer?: string,
+  gate?: string,
   target: ConnectTarget = CLAUDE_CODE_TARGET,
 ): ConnectPlan {
   const settings = parseSettings(originalText, target.fileName);
@@ -211,7 +233,7 @@ export function planConnect(
   const hooks = hooksOf(settings);
   const added: { hook: string; command: string }[] = [];
 
-  const wanted: { hook: string; script: string; entry: Handler & { command: string } }[] =
+  const wanted: { hook: string; script: string; entry: Handler & { command: string }; matcher?: string }[] =
     target.hookNames.map((hook) => ({
       hook,
       script: target.script,
@@ -224,10 +246,18 @@ export function planConnect(
       entry: { type: "command", command: answer, timeout: ANSWER_TIMEOUT_SECONDS },
     });
   }
-  for (const { hook, script, entry } of wanted) {
+  if (gate !== undefined) {
+    wanted.push({
+      hook: "PreToolUse",
+      script: "model-gate-cli.ts",
+      entry: { type: "command", command: gate, timeout: ANSWER_TIMEOUT_SECONDS },
+      matcher: GATE_MATCHER,
+    });
+  }
+  for (const { hook, script, entry, matcher } of wanted) {
     const groups = hooks.get(hook) ?? [];
     if (groups.some((group) => (group.hooks ?? []).some((handler) => runs(handler, script)))) continue;
-    hooks.set(hook, [...groups, { hooks: [entry] }]);
+    hooks.set(hook, [...groups, { ...(matcher !== undefined ? { matcher } : {}), hooks: [entry] }]);
     added.push({ hook, command: entry.command });
   }
 
@@ -244,9 +274,13 @@ export function planDisconnect(
   backupText: string | undefined,
   command: (hook: string) => string,
   answer?: string,
+  gate?: string,
   target: ConnectTarget = CLAUDE_CODE_TARGET,
 ): string {
-  if (backupText !== undefined && planConnect(backupText, command, answer, target).newText === currentText)
+  if (
+    backupText !== undefined &&
+    planConnect(backupText, command, answer, gate, target).newText === currentText
+  )
     return backupText;
 
   const settings = parseSettings(currentText, target.fileName);
