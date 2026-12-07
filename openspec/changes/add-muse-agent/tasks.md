@@ -4,7 +4,7 @@
 
 ## 2. Learn what Muse looks like in Edge
 
-- [ ] 2.1 (With you, 5 minutes) Run a Muse task in Edge and note the tab group's title and whether its tabs are opened from the muse.ai tab; record the answer in design.md
+- [ ] 2.1 (With you, 5 minutes) Click "Let Muse control this tab" in Edge and note what changes in the tab strip or window (tab group and title, tab mark, new tab, top bar); record the answer in design.md (side panel only: done 2026-12-07, not visible)
 
 ## 3. Hear Muse
 

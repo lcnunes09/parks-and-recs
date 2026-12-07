@@ -103,6 +103,31 @@ github.com/Dicklesworthstone/destructive_command_guard/issues/572.
 Two-way door: remove the helper from Edge and run `office:disconnect-muse`; reverting the PRs removes the source,
 route and roster entry. Stored `muse_browser` notes stay readable as history.
 
+## Evidence from her Edge (2026-12-07 07:37 UTC)
+
+Her screenshot of Muse working in Edge: the Muse **side panel** with "Muse can use this browser" (green dot) at the
+top, the status pill "Rebuilding shorts" under Muse's avatar, the chat, and above the message box the current tab
+with a "Let Muse control this tab" link (not clicked).
+
+What our helper can see in that state, without reading page content or the side panel:
+
+| Signal in the screenshot | Visible to another extension? | Why |
+| --- | --- | --- |
+| Status pill "Rebuilding shorts", the chat | No | Inside Muse's own side panel page; Chromium gives no extension access to another extension's pages or panels. |
+| "Muse can use this browser" | No | Also drawn inside the side panel; it is not a browser bar we can query. |
+| Muse's side panel being open | No | `chrome.sidePanel` only reports an extension's own panel. |
+| "Let Muse control this tab" (not clicked) | No | Nothing has happened to the tab yet. |
+| The task itself ("Rebuilding shorts") | No | It runs on Meta's computers; no tab in her Edge changes. |
+
+So **this exact situation does not show Mira as working**; she stays free, as the spec's "Muse working on its own
+on Meta's computers" row says. It is the side-panel case the proposal already lists as unseen.
+
+Rejected: the `debugger` permission (`chrome.debugger.getTargets()` shows when a tab has a debugger attached).
+Edge words it as "read and change all your data on all websites": far too much power for a presence signal.
+
 ## Open Questions
 
-- The exact Muse task tab-group title (task 2.1 settles it on her Edge before the matcher is written).
+- What changes in Edge when she clicks **"Let Muse control this tab"** (a tab group and its title, a mark on the
+  tab, a new tab, a bar at the top of the window). Task 2.1 checks this on her Edge; if nothing visible to a
+  normal extension changes, the "working in your browser" row of the proposal cannot be built and Muse shows
+  only as "Muse is open" for muse.ai tabs (spec change needed before building that row).
