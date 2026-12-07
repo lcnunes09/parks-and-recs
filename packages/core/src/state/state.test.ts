@@ -166,6 +166,27 @@ describe("quiet periods", () => {
     expect(stateOf("builder", events, T0 + 30 * MINUTE).state).toBe("idle");
   });
 
+  it("on your computer, a tool with no news for 20 minutes is still visible (cloud-status-in-real-time)", () => {
+    const events = [event("tool_started", { tool: "Bash", runsIn: "terminal" })];
+    expect(stateOf("builder", events, T0 + 20 * MINUTE).state).toBe("calling_tool");
+  });
+
+  it("in the cloud, a tool with no news goes idle after 10 minutes, thinking after 5 as everywhere", () => {
+    const tool = [event("tool_started", { tool: "Bash", runsIn: "cloud" })];
+    expect(stateOf("builder", tool, T0 + 10 * MINUTE - 1).state).toBe("calling_tool");
+    expect(stateOf("builder", tool, T0 + 10 * MINUTE).state).toBe("idle");
+    const thinking = [event("prompt_received", { runsIn: "cloud" })];
+    expect(stateOf("builder", thinking, T0 + 5 * MINUTE).state).toBe("idle");
+  });
+
+  it("a cloud session shown idle comes back at once with its next note", () => {
+    const events = [
+      event("tool_started", { tool: "Bash", runsIn: "cloud" }),
+      event("tool_finished", { runsIn: "cloud", at: T0 + 12 * MINUTE }),
+    ];
+    expect(stateOf("builder", events, T0 + 12 * MINUTE).state).toBe("thinking");
+  });
+
   it("done goes idle after 60 seconds", () => {
     const events = [event("session_finished")];
     expect(stateOf("builder", events, T0 + 59 * SECOND).state).toBe("done");
@@ -263,6 +284,26 @@ describe("duplicate and late events", () => {
   it("applies events with the same time in arrival order", () => {
     const events = [event("prompt_received"), event("tool_started", { tool: "Read" })];
     expect(stateOf("builder", events).state).toBe("calling_tool");
+  });
+
+  it("Same moment, the end wins: Replied is not undone by a 'tool finished' with the same time", () => {
+    const events = [event("reply_ready"), event("tool_finished")];
+    expect(stateOf("builder", events).state).toBe("replied");
+  });
+
+  it("Same moment, the end wins: a finished session stays done when a tool note with the same time arrives late", () => {
+    const events = [event("session_finished"), event("tool_started", { tool: "Bash" })];
+    expect(stateOf("builder", events).state).toBe("done");
+  });
+
+  it("the end does not block what truly comes next: your next prompt at the same moment still starts thinking", () => {
+    const events = [event("reply_ready"), event("prompt_received")];
+    expect(stateOf("builder", events).state).toBe("thinking");
+  });
+
+  it("a tool note a moment AFTER Replied still applies (only the same moment is protected)", () => {
+    const events = [event("reply_ready"), event("tool_finished", { at: T0 + 1 })];
+    expect(stateOf("builder", events, T0 + 1).state).toBe("thinking");
   });
 });
 

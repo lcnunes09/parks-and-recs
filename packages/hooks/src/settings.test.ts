@@ -155,9 +155,14 @@ describe("the waiting hook (answer from the office)", () => {
   });
 });
 
+/** The first handler of a moment's first group, looked up by name. */
+function firstHandler<T>(hooks: Record<string, { hooks: T[] }[]>, name: string): T | undefined {
+  return new Map(Object.entries(hooks)).get(name)?.[0]?.hooks[0];
+}
+
 describe("projectSettings (the hooks committed for cloud sessions)", () => {
   const settings = JSON.parse(projectSettings()) as {
-    hooks: Record<string, { hooks: { type: string; command: string; async: boolean; timeout: number }[] }[]>;
+    hooks: Record<string, { hooks: { type: string; command: string; async?: boolean; timeout: number }[] }[]>;
   };
 
   it("runs the reporter in the background on every reported moment, from this repository's own copy", () => {
@@ -172,6 +177,16 @@ describe("projectSettings (the hooks committed for cloud sessions)", () => {
         },
       ],
     });
+  });
+
+  it("sends the end of a turn and the end of a session before the session moves on (cloud-status-in-real-time)", () => {
+    for (const hook of ["Stop", "SessionEnd"]) {
+      expect(firstHandler(settings.hooks, hook)).not.toHaveProperty("async");
+      expect(firstHandler(settings.hooks, hook)?.timeout).toBe(5);
+    }
+    for (const hook of HOOK_NAMES.filter((name) => name !== "Stop" && name !== "SessionEnd")) {
+      expect(firstHandler(settings.hooks, hook)?.async).toBe(true);
+    }
   });
 
   it("carries its own tag, so disconnecting your computer's reporter never touches it", () => {
@@ -207,7 +222,7 @@ describe("projectSettings (the hooks committed for cloud sessions)", () => {
 describe("outsideSettings (the hooks for sessions that open above the repository)", () => {
   const repo = "/home/user/parks-and-recs";
   type Settings = {
-    hooks: Record<string, { hooks: { command: string; async: boolean }[] }[]>;
+    hooks: Record<string, { hooks: { command: string; async?: boolean }[] }[]>;
     model?: string;
   };
 
@@ -220,12 +235,22 @@ describe("outsideSettings (the hooks for sessions that open above the repository
           {
             type: "command",
             command: `node "/home/user/parks-and-recs/packages/hooks/src/report.ts" Stop ${OUTSIDE_TAG}`,
-            async: true,
             timeout: 5,
           },
         ],
       },
     ]);
+  });
+
+  it("sends the end of a turn and the end of a session before the session moves on (cloud-status-in-real-time)", () => {
+    const settings = JSON.parse(outsideSettings(undefined, repo)) as Settings;
+    for (const hook of ["Stop", "SessionEnd"]) {
+      expect(firstHandler(settings.hooks, hook)).not.toHaveProperty("async");
+    }
+    // every other moment stays a background send, so tool calls are never slowed
+    for (const hook of HOOK_NAMES.filter((name) => name !== "Stop" && name !== "SessionEnd")) {
+      expect(firstHandler(settings.hooks, hook)?.async).toBe(true);
+    }
   });
 
   it("starts project threads on the team's model, even if the file named another", () => {

@@ -186,7 +186,13 @@ describe("toId", () => {
 describe("localIsoWithOffset", () => {
   it("writes local time with its offset, which the activity rules accept", () => {
     expect(localIsoWithOffset(new Date("2026-12-04T15:00:00Z"))).toMatch(
-      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/,
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2}$/,
     );
+  });
+
+  it("keeps the thousandth of a second, so notes sent close together keep their order", () => {
+    const first = new Date("2026-12-04T15:00:00.100Z");
+    const second = new Date("2026-12-04T15:00:00.300Z");
+    expect(Date.parse(localIsoWithOffset(second)) - Date.parse(localIsoWithOffset(first))).toBe(200);
   });
 });
