@@ -1,4 +1,4 @@
-import { ROOM, WING_WIDTH } from "../places.ts";
+import { ROOM, WING_WIDTH } from "../view/places.ts";
 import { furnitureFor, insideAny, type Piece } from "./obstacles.ts";
 
 /**

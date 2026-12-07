@@ -1,5 +1,5 @@
 import { doingNow } from "./doing-now.ts";
-import { STATUS, type AgentView } from "./status.ts";
+import { STATUS, type AgentView } from "@parks-and-recs/core";
 
 export interface ProjectView {
   readonly name: string;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FACES, faceFor, faceParts } from "./faces.ts";
-import { MOODS } from "./life/mood.ts";
+import { MOODS } from "@parks-and-recs/core";
 
 describe("FACES", () => {
   it("has one face per mood", () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inTheCloud, placeOf, placesWords } from "./cloud-crew.ts";
-import { placeForSeat } from "./places.ts";
+import { placeForSeat } from "@parks-and-recs/core";
 
 describe("cloud work at the team's desks", () => {
   it("A thread on your phone: the teammate works at their own seat, wherever the work runs", () => {

@@ -1,6 +1,6 @@
 ## 1. Move life's code
 
-- [ ] 1.1 Move the life reducers and work-line rules from the web into core, tests moving with them, no behaviour change
+- [x] 1.1 Move the life reducers and work-line rules from the web into core, tests moving with them, no behaviour change
 
 ## 2. The office runs life (one computer)
 

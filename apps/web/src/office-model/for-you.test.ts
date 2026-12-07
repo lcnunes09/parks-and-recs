@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { forYou, seenKey } from "./for-you.ts";
-import type { AgentView } from "./status.ts";
+import type { AgentView } from "@parks-and-recs/core";
 
 const T = Date.UTC(2026, 11, 5, 18, 0);
 const agent = (agentId: string, state: AgentView["state"], since?: number): AgentView => ({

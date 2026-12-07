@@ -1,4 +1,4 @@
-import { DESKS_PER_WING, placeForSeat, ROOM, WING_WIDTH, type Place } from "../places.ts";
+import { DESKS_PER_WING, placeForSeat, ROOM, WING_WIDTH, type Place } from "../view/places.ts";
 import type { Point } from "./paths.ts";
 
 /**

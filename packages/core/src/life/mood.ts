@@ -1,5 +1,5 @@
-import type { WorkState } from "@parks-and-recs/core";
-import { STATUS } from "../status.ts";
+import type { WorkState } from "../state/index.ts";
+import { STATUS } from "../view/status.ts";
 import { level, needWord, type NeedId } from "./needs.ts";
 import type { AgentLife } from "./step.ts";
 
