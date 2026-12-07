@@ -6,19 +6,17 @@ import type { OfficeMessage } from "../bus/office-messages.ts";
 import { SqliteEventLog } from "../event-log/sqlite-event-log.ts";
 import { OfficeProjection } from "../projection/office-projection.ts";
 import { recordActivity } from "../record-activity.ts";
-import { seatTeam, teamFrom, type WorkView } from "@parks-and-recs/core";
+import { seatTeam, teamFrom, type PlanView, type WorkView } from "@parks-and-recs/core";
 import { makeEvent, manualClock, testRoster } from "../test-support/events.ts";
-import { buildOfficeApp, type OfficeApp } from "./office-app.ts";
+import { buildOfficeApp, type OfficeApp, type OfficeAppDeps } from "./office-app.ts";
 
 const TOKEN = "test-token-that-is-long-enough-0123456789";
 
 const apps: OfficeApp[] = [];
-async function setup(
-  device?: string,
-  cloudCrew?: boolean,
-  relayRefused?: () => boolean,
-  work?: () => WorkView,
-) {
+/** The optional parts of the office, named, so each test says only what it turns on. */
+type Extras = Partial<Pick<OfficeAppDeps, "device" | "cloudCrew" | "relayRefused" | "work" | "plan">>;
+
+async function setup(extras: Extras = {}) {
   const port = await freePort();
   const log = SqliteEventLog.open(":memory:");
   const bus = new InProcessEventBus<OfficeMessage>();
@@ -39,10 +37,7 @@ async function setup(
     ).team,
     liveAuthTimeoutMs: 50,
     version: "v0.7.0",
-    ...(device !== undefined ? { device } : {}),
-    ...(cloudCrew !== undefined ? { cloudCrew } : {}),
-    ...(relayRefused !== undefined ? { relayRefused } : {}),
-    ...(work !== undefined ? { work } : {}),
+    ...extras,
   });
   apps.push(app);
   await app.listen({ host: "127.0.0.1", port });
@@ -139,7 +134,7 @@ describe("GET /live", () => {
   });
 
   it("tells the window this computer's name when it shares with your other computers (one-office)", async () => {
-    const { port } = await setup("Home-PC");
+    const { port } = await setup({ device: "Home-PC" });
     const { socket, received } = await openWindow(port);
     socket.send(TOKEN);
 
@@ -161,7 +156,7 @@ describe("GET /live", () => {
       },
       days: [],
     });
-    const { port, bus } = await setup(undefined, undefined, undefined, work);
+    const { port, bus } = await setup({ work });
     const { socket, received } = await openWindow(port);
     socket.send(TOKEN);
     await eventually(() => {
@@ -181,8 +176,40 @@ describe("GET /live", () => {
     });
   });
 
+  it("sends the plan meter in the snapshot and again when a reading arrives (show-work-tokens)", async () => {
+    let percent = 10;
+    const plan = {
+      view: (): PlanView => ({
+        line: true,
+        reading: {
+          fiveHour: { usedPercent: percent, resetsAt: 1_800_000_000 },
+          at: "2026-12-07T15:10:00.000Z",
+        },
+      }),
+      save: () => undefined,
+    };
+    const { port, bus } = await setup({ plan });
+    const { socket, received } = await openWindow(port);
+    socket.send(TOKEN);
+    await eventually(() => {
+      expect(received[0]).toMatchObject({
+        type: "snapshot",
+        plan: { line: true, reading: { fiveHour: { usedPercent: 10 } } },
+      });
+    });
+
+    percent = 42;
+    bus.publish({ kind: "plan_changed" });
+    await eventually(() => {
+      expect(received.at(-1)).toMatchObject({
+        type: "plan",
+        plan: { reading: { fiveHour: { usedPercent: 42 } } },
+      });
+    });
+  });
+
   it("tells the window the Cloud crew relay is set up, and nothing more about it", async () => {
-    const { port } = await setup(undefined, true);
+    const { port } = await setup({ cloudCrew: true });
     const { socket, received } = await openWindow(port);
     socket.send(TOKEN);
 
@@ -193,7 +220,7 @@ describe("GET /live", () => {
   });
 
   it("A window opened later: the snapshot already says the relay refuses the read key", async () => {
-    const { port } = await setup(undefined, true, () => true);
+    const { port } = await setup({ cloudCrew: true, relayRefused: () => true });
     const { socket, received } = await openWindow(port);
     socket.send(TOKEN);
 
@@ -203,7 +230,7 @@ describe("GET /live", () => {
   });
 
   it("leaves refused out of the snapshot while the relay lets the office in", async () => {
-    const { port } = await setup(undefined, true, () => false);
+    const { port } = await setup({ cloudCrew: true, relayRefused: () => false });
     const { socket, received } = await openWindow(port);
     socket.send(TOKEN);
 
@@ -215,7 +242,7 @@ describe("GET /live", () => {
 
   it("tells open windows when the relay starts and stops refusing, with yes or no only", async () => {
     let refused = false;
-    const { port, bus } = await setup(undefined, true, () => refused);
+    const { port, bus } = await setup({ cloudCrew: true, relayRefused: () => refused });
     const { socket, received } = await openWindow(port);
     socket.send(TOKEN);
     await eventually(() => {

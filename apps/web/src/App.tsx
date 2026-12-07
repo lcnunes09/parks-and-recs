@@ -112,6 +112,7 @@ export function App({
   const modelRules = useStore(store, (s) => s.modelRules);
   const alerts = useStore(store, (s) => s.alerts);
   const work = useStore(store, (s) => s.work);
+  const plan = useStore(store, (s) => s.plan);
   // Without office life (as in most tests) a still, empty life store stands in, so the hooks below always run.
   const still = useMemo(() => createLifeStore(), []);
   const lifeStore = life ?? still;
@@ -231,6 +232,8 @@ export function App({
               <TokensTab
                 budget={budget}
                 work={work}
+                plan={plan}
+                now={now}
                 rows={rows}
                 modelRules={modelRules}
                 {...(star ? { starName: nameOf(star) } : {})}
@@ -246,6 +249,7 @@ export function App({
                 now={now}
                 onSelect={select}
                 modelRules={modelRules}
+                plan={plan}
                 {...(onModelAction ? { onModelAction } : {})}
               />
             ),

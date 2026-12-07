@@ -4,11 +4,15 @@ import {
   modelLine,
   nameOf,
   NO_MODEL_RULES,
+  NO_PLAN,
   NO_WORK,
+  planMeterCard,
   shiftLines,
   walletOf,
   type Budget,
   type ModelRules,
+  type PlanMeterCard,
+  type PlanView,
   type WorkView,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
@@ -57,6 +61,8 @@ export function TokensTab({
   rows = [],
   modelRules = NO_MODEL_RULES,
   work = NO_WORK,
+  plan = NO_PLAN,
+  now = Date.now(),
 }: {
   readonly budget: Budget;
   readonly starName?: string;
@@ -65,11 +71,15 @@ export function TokensTab({
   readonly modelRules?: ModelRules;
   /** Work tokens per agent and per day, sent by the office. */
   readonly work?: WorkView;
+  /** The plan meter's last reading (show-work-tokens). */
+  readonly plan?: PlanView;
+  /** The page's clock, so a reading whose window has reset reads "unknown". */
+  readonly now?: number;
 }) {
   return (
     <section className="page tokens">
       <h2>Tokens today</h2>
-      <WorkTable rows={rows} work={work} budget={budget} />
+      <WorkTable rows={rows} work={work} budget={budget} plan={plan} now={now} />
       <FunBudget budget={budget} starName={starName} />
       <DaysTable budget={budget} work={work} />
       <p className="lede">Times use this computer&apos;s time zone.</p>
@@ -83,12 +93,15 @@ function WorkTable({
   rows,
   work,
   budget,
+  plan,
+  now,
 }: {
   readonly rows: readonly AgentRow[];
   readonly work: WorkView;
   readonly budget: Budget;
+  readonly plan: PlanView;
+  readonly now: number;
 }) {
-  if (rows.length === 0) return null;
   const workOf = (row: AgentRow) => work.agents[row.agentId] ?? row.work;
   const total = rows.reduce(
     (sum, row) => ({
@@ -104,54 +117,92 @@ function WorkTable({
         What each agent used on your Claude plan, read from Claude Code&apos;s own session log on this
         computer. Counts only: no prompts, replies or code.
       </p>
-      <div className="table-wrap">
-        <table className="board">
-          <thead>
-            <tr>
-              <th scope="col">Agent</th>
-              <th scope="col" className="num">
-                Today
-              </th>
-              <th scope="col" className="num">
-                This week
-              </th>
-              <th scope="col" className="num">
-                Fun today
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const used = workOf(row);
-              return (
-                <tr key={row.agentId}>
-                  <th scope="row">{nameOf(row)}</th>
-                  {used === undefined ? (
-                    <td className="num" colSpan={2}>
-                      Not reported
-                    </td>
-                  ) : (
-                    <>
-                      <td className="num">{k(used.today)}</td>
-                      <td className="num">{k(used.week)}</td>
-                    </>
-                  )}
-                  <td className="num">{walletOf(budget, row.agentId) ?? "Off"}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row">Whole team</th>
-              <td className="num">{k(total.today)}</td>
-              <td className="num">{k(total.week)}</td>
-              <td />
-            </tr>
-          </tfoot>
-        </table>
+      <div className="kpis">
+        <PlanMeter card={planMeterCard(plan, "fiveHour", now)} />
+        <PlanMeter card={planMeterCard(plan, "sevenDay", now)} />
       </div>
+      {rows.length > 0 && (
+        <div className="table-wrap">
+          <table className="board">
+            <thead>
+              <tr>
+                <th scope="col">Agent</th>
+                <th scope="col" className="num">
+                  Today
+                </th>
+                <th scope="col" className="num">
+                  This week
+                </th>
+                <th scope="col" className="num">
+                  Fun today
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const used = workOf(row);
+                return (
+                  <tr key={row.agentId}>
+                    <th scope="row">{nameOf(row)}</th>
+                    {used === undefined ? (
+                      <td className="num" colSpan={2}>
+                        Not reported
+                      </td>
+                    ) : (
+                      <>
+                        <td className="num">{k(used.today)}</td>
+                        <td className="num">{k(used.week)}</td>
+                      </>
+                    )}
+                    <td className="num">{walletOf(budget, row.agentId) ?? "Off"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row">Whole team</th>
+                <td className="num">{k(total.today)}</td>
+                <td className="num">{k(total.week)}</td>
+                <td />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      )}
+      <p className="lede">
+        Tokens, not dollars: on a Max plan a token has no fixed price. A few background calls Claude Code does
+        not log are not included.
+      </p>
     </section>
+  );
+}
+
+/** One plan limit as Claude Code last reported it: "42%" with a bar, or "unknown" and how it fills in. */
+function PlanMeter({ card }: { readonly card: PlanMeterCard }) {
+  return (
+    <div className="kpi">
+      <small>{card.label}</small>
+      <strong>{card.value === "unknown" ? <span className="unk">unknown</span> : card.value}</strong>
+      {card.percent !== undefined && (
+        <span
+          className="bar"
+          role="meter"
+          aria-label={card.label}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={card.percent}
+        >
+          <i
+            style={{
+              width: `${String(card.percent)}%`,
+              background: card.percent > 80 ? "#e8541a" : "#2f6f4f",
+            }}
+          />
+        </span>
+      )}
+      <p>{card.note}</p>
+    </div>
   );
 }
 

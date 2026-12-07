@@ -1704,6 +1704,12 @@ code {
   font-weight: 600;
 }
 
+/* show-work-tokens: the plan meters say "unknown" in quiet grey, never a guessed number */
+.kpi .unk {
+  color: var(--muted);
+  font-weight: 500;
+}
+
 /* The louder "needs you" alert (needs-you-alert). */
 
 /* The raised-hand sign over a waiting desk's lantern: a cream disc with a dark ring, so it reads on any floor

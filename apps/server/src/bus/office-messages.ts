@@ -35,6 +35,8 @@ export type OfficeMessage =
   | { readonly kind: "chat_said"; readonly line: ChatLine }
   /** New work-token counts arrived, or a new day started: windows get the new figures (show-work-tokens). */
   | { readonly kind: "work_changed" }
+  /** A plan meter reading arrived: windows get the new meters (show-work-tokens). */
+  | { readonly kind: "plan_changed" }
   /** The model rule's alerts or the owner's standing approvals changed: windows get the new view. */
   | { readonly kind: "model_rules_changed" }
   /** You changed a "Needs you alerts" switch: every window and office life (for Pixel) follow it. */

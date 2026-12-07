@@ -120,6 +120,41 @@ export const claudeHooksStep: SetupStep = {
   },
 };
 
+/** The answers `plan-line-cli.ts status` gives (show-work-tokens). */
+const PLAN_LINE_ON = 0;
+const PLAN_LINE_YOURS = 3;
+
+/**
+ * The plan meter (show-work-tokens): offers to add the office's status line to Claude Code, which passes your plan's
+ * 5-hour and weekly percentages to the Tokens tab. Asked, never assumed; a status line of your own is never changed.
+ */
+export const planMeterStep: SetupStep = {
+  name: "Plan meter",
+  async run({ system }) {
+    const cli = join(system.repoDir, "packages", "hooks", "src", "plan-line-cli.ts");
+    const status = async () => (await system.run(system.nodePath, [cli, "status"])).code;
+    const now = await status();
+    if (now === PLAN_LINE_ON) return [{ name: this.name, status: "already", note: "on (status line)" }];
+    if (now === PLAN_LINE_YOURS) {
+      return [
+        {
+          name: this.name,
+          status: "skipped",
+          note: "you have your own status line; docs/work-tokens.md shows how to add ours",
+        },
+      ];
+    }
+    const answer = await system.ask(
+      "Show your plan limits (5-hour and weekly) in the office? This adds a status line to Claude Code. [y/N] ",
+    );
+    if (!/^y(es)?$/i.test(answer.trim())) return [{ name: this.name, status: "skipped", note: "off" }];
+    await system.run(system.nodePath, [cli, "add"], { cwd: system.repoDir });
+    return (await status()) === PLAN_LINE_ON
+      ? [{ name: this.name, status: "done", note: "on (status line)" }]
+      : [{ name: this.name, status: "needs_you", note: "run node packages/hooks/src/plan-line-cli.ts add" }];
+  },
+};
+
 /** The office reads office.env only when it starts, so new settings need a restart. */
 export const restartStep: SetupStep = {
   name: "Office restarted",

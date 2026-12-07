@@ -15,6 +15,8 @@ import {
   type Budget,
   NO_WORK,
   workOf,
+  NO_PLAN,
+  type PlanView,
   type AgentWork,
   type WorkView,
 } from "../office-model/index.ts";
@@ -57,6 +59,8 @@ export interface OfficeState {
   readonly alerts: NeedsYouAlerts;
   /** Work tokens per agent, counted by the office from the session logs (none until the office says). */
   readonly work: WorkView;
+  /** The plan meter: whether the office's status line is on, and its last reading (show-work-tokens). */
+  readonly plan: PlanView;
 }
 
 export interface OfficeActions {
@@ -124,6 +128,7 @@ export function createOfficeStore({
     modelRules: NO_MODEL_RULES,
     alerts: ALERTS_ON,
     work: NO_WORK,
+    plan: NO_PLAN,
     markSeen: (key) => {
       const next = new Set(get().seen).add(key);
       set({ seen: next });
@@ -148,6 +153,7 @@ export function createOfficeStore({
             modelRules: event.modelRules ?? NO_MODEL_RULES,
             alerts: event.alerts ?? ALERTS_ON,
             work: event.work ?? NO_WORK,
+            plan: event.plan ?? NO_PLAN,
           });
           return;
         case "alerts":
@@ -156,6 +162,9 @@ export function createOfficeStore({
           return;
         case "work":
           set({ work: event.work });
+          return;
+        case "plan":
+          set({ plan: event.plan });
           return;
         case "model_rules":
           set({ modelRules: event.modelRules });

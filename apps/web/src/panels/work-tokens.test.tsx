@@ -5,6 +5,7 @@ import { CEO_LOOK } from "../office-model/index.ts";
 import { named } from "../test-support/rows.ts";
 import { AgentCard } from "./AgentCard.tsx";
 import { BoardTab } from "./BoardTab.tsx";
+import { ControlTowerTab } from "./ControlTowerTab.tsx";
 import { TeamList } from "./TeamList.tsx";
 import { TokenPill } from "./TokenPill.tsx";
 import { TokensTab } from "./TokensTab.tsx";
@@ -168,5 +169,52 @@ describe("work tokens on the Tokens tab (spec: Work tokens on the Tokens tab)", 
     const days = screen.getByRole("table", { name: "Last seven days" });
     expect(within(days).getByRole("columnheader", { name: "Work tokens" })).toBeDefined();
     expect(within(days).getAllByRole("row")[1]?.textContent).toContain("1.2M");
+  });
+});
+
+describe("plan meters on the Tokens tab (spec: Plan meter with real numbers only)", () => {
+  const at = (hour: number, minute = 0) => new Date(2026, 11, 7, hour, minute).getTime();
+  const reading = {
+    fiveHour: { usedPercent: 42, resetsAt: Math.floor(at(18) / 1000) },
+    at: new Date(at(15, 10)).toISOString(),
+  };
+
+  it("A fresh reading: 42% with its bar, when it resets and how old it is", () => {
+    render(
+      <TokensTab budget={FUN_ON} work={WORK} rows={[leo]} plan={{ line: true, reading }} now={at(15, 13)} />,
+    );
+    const meter = screen.getByRole("meter", { name: "Plan: 5-hour limit" });
+    expect(meter.getAttribute("aria-valuenow")).toBe("42");
+    expect(meter.parentElement?.textContent).toContain("42%");
+    expect(meter.parentElement?.textContent).toContain("Resets 6:00 PM · as of 3:10 PM");
+  });
+
+  it("Only one limit reported: the weekly meter says unknown and has no bar", () => {
+    render(
+      <TokensTab budget={FUN_ON} work={WORK} rows={[leo]} plan={{ line: true, reading }} now={at(15, 13)} />,
+    );
+    expect(screen.queryByRole("meter", { name: "Plan: weekly limit" })).toBeNull();
+    expect(screen.getByText("Plan: weekly limit").parentElement?.textContent).toContain("unknown");
+  });
+
+  it("No reading yet: both unknown, and where they fill in from", () => {
+    render(<TokensTab budget={{ on: false }} rows={[]} />);
+    const section = screen.getByRole("region", { name: "Work tokens" });
+    expect(within(section).getAllByText("unknown")).toHaveLength(2);
+    expect(
+      within(section).getAllByText("Fills in from a terminal session with the office's status line."),
+    ).toHaveLength(2);
+  });
+});
+
+describe("the Control tower says whether the plan meter is on (spec: The office's status line)", () => {
+  it("Saying yes: Plan meter: on", () => {
+    render(<ControlTowerTab rows={[]} now={0} onSelect={() => undefined} plan={{ line: true }} />);
+    expect(screen.getByText("Plan meter: on (status line)")).toBeDefined();
+  });
+
+  it("You already have one: Plan meter: off", () => {
+    render(<ControlTowerTab rows={[]} now={0} onSelect={() => undefined} />);
+    expect(screen.getByText("Plan meter: off")).toBeDefined();
   });
 });

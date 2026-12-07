@@ -14,12 +14,14 @@ import {
   isBudget,
   isModelRules,
   isQuestion,
+  isPlanView,
   isWorkView,
   type AgentView,
   type Behavior,
   type Budget,
   type ModelRules,
   type Question,
+  type PlanView,
   type WorkView,
 } from "../office-model/index.ts";
 
@@ -59,6 +61,8 @@ export type ConnectionEvent =
       readonly alerts?: NeedsYouAlerts;
       /** Work tokens per agent, numbers only (show-work-tokens). Left out by an older office. */
       readonly work?: WorkView;
+      /** The plan meter: whether its status line is on, and the last reading (show-work-tokens). */
+      readonly plan?: PlanView;
     }
   /** You (in this or another window) changed a "Needs you alerts" switch. */
   | { readonly type: "alerts"; readonly alerts: NeedsYouAlerts }
@@ -68,6 +72,8 @@ export type ConnectionEvent =
   | { readonly type: "budget"; readonly budget: Budget }
   /** New work-token figures (show-work-tokens). */
   | { readonly type: "work"; readonly work: WorkView }
+  /** A new plan meter reading (show-work-tokens). */
+  | { readonly type: "plan"; readonly plan: PlanView }
   /** The relay started or stopped refusing the office's read key. */
   | { readonly type: "cloud_crew"; readonly cloudCrew: CloudCrewFlag }
   /** One more second of the office's life. */
@@ -152,6 +158,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(isModelRules(message.modelRules) ? { modelRules: message.modelRules } : {}),
       ...(alerts !== undefined ? { alerts } : {}),
       ...(isWorkView(message.work) ? { work: message.work } : {}),
+      ...(isPlanView(message.plan) ? { plan: message.plan } : {}),
     };
   }
   if (message.type === "alerts") {
@@ -169,6 +176,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
   if (message.type === "budget" && isBudget(message.budget))
     return { type: "budget", budget: message.budget };
   if (message.type === "work" && isWorkView(message.work)) return { type: "work", work: message.work };
+  if (message.type === "plan" && isPlanView(message.plan)) return { type: "plan", plan: message.plan };
   if (message.type === "life" && isLifeView(message.life)) return { type: "life", life: message.life };
   if (message.type === "chat" && isChatLine(message.line)) return { type: "chat", line: message.line };
   if (message.type === "questions" && Array.isArray(message.questions)) {
