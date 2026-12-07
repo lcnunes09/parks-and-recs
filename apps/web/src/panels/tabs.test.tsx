@@ -403,6 +403,17 @@ describe("AgentCard", () => {
     expect(screen.queryByText("Topic")).toBeNull();
   });
 
+  it("does not say 'how long' twice when the session has gone exactly as long as the state", () => {
+    const same = row("g", "Generalist", {
+      state: "thinking",
+      since: NOW - 3 * MIN,
+      sessionSince: NOW - 3 * MIN,
+    });
+    render(<AgentCard row={same} now={NOW} onClose={() => undefined} />);
+    expect(screen.queryByText("Session going")).toBeNull();
+    expect(screen.getAllByText("for 3 min")).toHaveLength(1);
+  });
+
   it("fills gaps plainly when the office knows little", () => {
     render(<AgentCard row={row("qa", "QA tester", { state: "idle" })} now={NOW} onClose={() => undefined} />);
 

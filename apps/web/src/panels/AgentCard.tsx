@@ -179,12 +179,13 @@ export function AgentCard({
             <dd>{runsInWords(row.runsIn)}</dd>
           </>
         )}
-        {row.sessionSince !== undefined && (
-          <>
-            <dt>Session going</dt>
-            <dd>{sinceWords(row.sessionSince, now)}</dd>
-          </>
-        )}
+        {row.sessionSince !== undefined &&
+          sinceWords(row.sessionSince, now) !== sinceWords(row.since, now) && (
+            <>
+              <dt>Session going</dt>
+              <dd>{sinceWords(row.sessionSince, now)}</dd>
+            </>
+          )}
         {STATUS[row.state].group === "for-you" && (
           <>
             <dt>Answer</dt>
