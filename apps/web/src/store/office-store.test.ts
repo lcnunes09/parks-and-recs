@@ -283,3 +283,23 @@ describe("office chat in the store (the office keeps it)", () => {
     expect(chat.at(-1)?.text).toBe("line 104");
   });
 });
+
+describe("model rules", () => {
+  it("start empty, come with the snapshot and change with the office's news", () => {
+    const store = createOfficeStore();
+    expect(store.getState().modelRules).toEqual({ approvals: [], alerts: [] });
+    const rules = {
+      approvals: [{ agentId: "builder", model: "claude-opus-5-5", approvedOn: "2026-12-08" }],
+      alerts: [],
+    };
+
+    store.getState().apply({ type: "snapshot", team: [], agents: [], modelRules: rules });
+    expect(store.getState().modelRules).toEqual(rules);
+
+    store.getState().apply({ type: "model_rules", modelRules: { approvals: [], alerts: [] } });
+    expect(store.getState().modelRules.approvals).toEqual([]);
+
+    store.getState().apply({ type: "snapshot", team: [], agents: [] });
+    expect(store.getState().modelRules).toEqual({ approvals: [], alerts: [] });
+  });
+});

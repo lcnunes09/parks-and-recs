@@ -10,10 +10,12 @@ import {
 } from "@parks-and-recs/core";
 import {
   isBudget,
+  isModelRules,
   isQuestion,
   type AgentView,
   type Behavior,
   type Budget,
+  type ModelRules,
   type Question,
 } from "../office-model/index.ts";
 
@@ -47,7 +49,10 @@ export type ConnectionEvent =
       readonly life?: LifeView;
       /** Today's chat, kept by the office (the newest lines). Left out by an older office. */
       readonly chat?: readonly ChatLine[];
+      /** The model rule: your standing approvals and open alerts. Left out by an older office. */
+      readonly modelRules?: ModelRules;
     }
+  | { readonly type: "model_rules"; readonly modelRules: ModelRules }
   | { readonly type: "agent"; readonly agent: AgentView }
   | { readonly type: "questions"; readonly questions: readonly Question[] }
   | { readonly type: "budget"; readonly budget: Budget }
@@ -131,7 +136,12 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(cloudCrew !== undefined ? { cloudCrew } : {}),
       ...(isLifeView(message.life) ? { life: message.life } : {}),
       ...(Array.isArray(message.chat) ? { chat: message.chat.filter(isChatLine) } : {}),
+      ...(isModelRules(message.modelRules) ? { modelRules: message.modelRules } : {}),
     };
+  }
+  if (message.type === "model_rules") {
+    const modelRules = { approvals: message.approvals, alerts: message.alerts };
+    return isModelRules(modelRules) ? { type: "model_rules", modelRules } : undefined;
   }
   if (message.type === "cloud_crew") {
     const cloudCrew = cloudCrewFlagOf(message.cloudCrew);
@@ -221,9 +231,21 @@ export class OfficeConnection {
    * Sends your Approve or Deny for an open question. Only on a live connection, which has already proved it has the
    * key; otherwise nothing is sent and Claude Code still asks you. Returns whether it was sent.
    */
-  answer(id: string, behavior: Behavior): boolean {
+  answer(id: string, behavior: Behavior, always = false): boolean {
     if (!this.live || this.socket === undefined) return false;
-    this.socket.send(JSON.stringify({ type: "answer", id, behavior }));
+    this.socket.send(JSON.stringify({ type: "answer", id, behavior, ...(always ? { always: true } : {}) }));
+    return true;
+  }
+
+  /**
+   * Approve on a model alert, or Remove on a standing approval (spec: model-rules). The office only accepts an
+   * Approve for an alert that is really open. Returns whether it was sent.
+   */
+  modelAction(action: "approve" | "remove", agentId: string, model: string): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(
+      JSON.stringify({ type: action === "approve" ? "model_approve" : "model_remove", agentId, model }),
+    );
     return true;
   }
 

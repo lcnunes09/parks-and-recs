@@ -6,6 +6,8 @@ import {
   type AgentView,
   type FullLook,
   type Question,
+  type ModelRules,
+  NO_MODEL_RULES,
   BUDGET_OFF,
   starOf,
   thoughtOf,
@@ -45,6 +47,8 @@ export interface OfficeState {
   readonly budget: Budget;
   /** Whether the office is set up to hear the Cloud crew, so Team can say "not set up" or "none right now". */
   readonly cloudCrew: CloudCrewFlag;
+  /** The model rule: your standing approvals and open alerts (none until the office says). */
+  readonly modelRules: ModelRules;
 }
 
 export interface OfficeActions {
@@ -107,6 +111,7 @@ export function createOfficeStore({
     chat: [],
     budget: BUDGET_OFF,
     cloudCrew: { on: false },
+    modelRules: NO_MODEL_RULES,
     markSeen: (key) => {
       const next = new Set(get().seen).add(key);
       set({ seen: next });
@@ -128,7 +133,11 @@ export function createOfficeStore({
             cloudCrew: event.cloudCrew ?? { on: false },
             // The office's own chat: the same lines in every tab and after every reload.
             chat: (event.chat ?? []).slice(-CHAT_LIMIT),
+            modelRules: event.modelRules ?? NO_MODEL_RULES,
           });
+          return;
+        case "model_rules":
+          set({ modelRules: event.modelRules });
           return;
         case "budget":
           set({ budget: event.budget });

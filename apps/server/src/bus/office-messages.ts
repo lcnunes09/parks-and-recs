@@ -24,4 +24,6 @@ export type OfficeMessage =
   /** The model wrote an invite: one line from the inviter to the invited, for the chat. */
   | { readonly kind: "invite_said"; readonly line: ChatLine }
   /** A new line in today's chat, for every window. */
-  | { readonly kind: "chat_said"; readonly line: ChatLine };
+  | { readonly kind: "chat_said"; readonly line: ChatLine }
+  /** The model rule's alerts or the owner's standing approvals changed: windows get the new view. */
+  | { readonly kind: "model_rules_changed" };
