@@ -35,6 +35,16 @@ so a difference is always a decision and never an accident.
 | Projects       | [`projects.png`](prototype-v6/projects.png)           |
 | Control tower  | [`control-tower.png`](prototype-v6/control-tower.png) |
 
+## The office's icon
+
+The browser tab, bookmarks and phone home screen show the office's own icon (add-office-icon, 2026-12-07): a
+cream office building with a red roof and lit windows, a low-poly tree and grass, on the office's green, in the
+3D office's own colours. The one drawing is [`apps/web/public/favicon.svg`](../../apps/web/public/favicon.svg);
+every PNG and the `.ico` are made from it with `npm run icons -w @parks-and-recs/web`, so they never drift
+apart. The design check photographs it in a mock tab bar (`icon-tab.png`).
+
+![The icon in a dark and a light tab, and at bookmark and home-screen sizes](icon/icon-tab.png)
+
 ## How a screen change is checked (the design check)
 
 1. Every pull request runs the browser tests, which also take the same five screenshots of a real

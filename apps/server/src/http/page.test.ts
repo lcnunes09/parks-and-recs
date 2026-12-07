@@ -28,6 +28,11 @@ function builtPage(): string {
   mkdirSync(join(dist, "assets"), { recursive: true });
   writeFileSync(join(dist, "index.html"), "<!doctype html><title>Parks &amp; Recs office</title>");
   writeFileSync(join(dist, "assets", "app.js"), "console.log('office')");
+  // The office's icon files (add-office-icon), as Vite copies them from apps/web/public.
+  writeFileSync(join(dist, "favicon.svg"), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"/>');
+  for (const icon of ["favicon.ico", "favicon-32.png", "apple-touch-icon.png"])
+    writeFileSync(join(dist, icon), "");
+  writeFileSync(join(dist, "site.webmanifest"), '{"name":"Parks & Recs office"}');
   writeFileSync(join(root, "office.env"), "OFFICE_TOKEN=secret");
   return dist;
 }
@@ -74,6 +79,21 @@ describe("the office page", () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.headers["content-type"]).toContain("javascript");
+  });
+
+  it.each([
+    ["/favicon.svg", "image/svg+xml"],
+    ["/favicon.ico", "image/"],
+    ["/favicon-32.png", "image/png"],
+    ["/apple-touch-icon.png", "image/png"],
+    ["/site.webmanifest", "application/manifest+json"],
+  ])("gives %s to a browser without the key, as %s", async (url, type) => {
+    const app = setup(builtPage());
+
+    const response = await app.inject({ method: "GET", url, headers: HOST });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers["content-type"]).toContain(type);
   });
 
   it("never serves anything outside the page's folder, and lists no folders", async () => {

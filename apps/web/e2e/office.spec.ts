@@ -211,3 +211,21 @@ test("the window says when the office is offline and recovers by itself", async 
   await expect(page.getByRole("alert")).toHaveCount(0, { timeout: 15_000 });
   await expect(page.getByRole("status")).toBeVisible();
 });
+
+test("the tab shows the office's own icon and name, without the key", async ({ page, request }) => {
+  await page.goto(office.address);
+
+  await expect(page).toHaveTitle("Parks & Recs office");
+  const icons = await page
+    .locator('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]')
+    .all();
+  expect(icons).toHaveLength(4);
+  // A fresh request carries no key and no remembered page: what a browser does when it fetches the tab icon.
+  for (const icon of icons) {
+    const href = await icon.getAttribute("href");
+    const response = await request.get(new URL(href ?? "", office.address).toString());
+    expect(response.status(), href ?? "").toBe(200);
+  }
+  const ico = await request.get(new URL("/favicon.ico", office.address).toString());
+  expect(ico.status()).toBe(200);
+});
