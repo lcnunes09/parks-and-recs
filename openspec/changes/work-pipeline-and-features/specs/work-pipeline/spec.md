@@ -61,6 +61,25 @@ that stage's teammate. The office SHALL never start the work itself.
 - **WHEN** a feature is ready for Build and every teammate is busy
 - **THEN** it stays listed as ready, and when its thread starts it gets an extra teammate like any other thread
 
+### Requirement: The same teammates in every project
+The teammates and the pipeline SHALL belong to the owner, not to any one project. A teammate who is free SHALL
+be used for work in any project, in any repository or in work that has no repository, such as email or
+documents. The office SHALL add an extra teammate only when every regular teammate is busy, whatever projects
+they are busy in. A teammate's card SHALL show the project of the work they are on, and a teammate SHALL never
+be tied to one project unless the owner hired them for it.
+
+#### Scenario: A second project reuses a free teammate
+- **WHEN** Leo is free and the owner starts build work in a different project
+- **THEN** the office shows Leo on it, with that project's name
+
+#### Scenario: Busy in another project
+- **WHEN** Leo is busy in one project and the owner starts build work in another
+- **THEN** the work goes to the next free teammate, or to an extra teammate if every one is busy
+
+#### Scenario: Work without a repository
+- **WHEN** a thread works on something with no branch, such as sorting email
+- **THEN** it still gets a teammate the same way, shows no feature until the owner names one, and needs no stage
+
 ### Requirement: Features on the Board and Projects
 The Board and the Projects tab SHALL list each project's features, with the four stages as steps, the teammate
 on each stage, and which are waiting for the owner.

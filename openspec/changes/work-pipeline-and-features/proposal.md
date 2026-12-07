@@ -41,6 +41,9 @@ the work**, not a conductor that sends it:
 - **Ready for the next stage.** When a stage is approved and nobody has started the next one, the feature shows
   under "Ready for Leo" (and so on) in a new Board column. Teammates with nothing to do are free; with all busy,
   starting the work brings an extra teammate, as in one-teammate-per-thread.
+- **The same teammates in every project.** The team and the pipeline belong to you, not to Parks & Recs. In
+  another project, or in work with no repository such as email, the same teammates are used when they are free,
+  and extra ones are added only when all are busy. Nothing in this change ties a teammate to one project.
 - **Features in the Board and Projects.** The Board lists each project's features as rows with the four stages
   as steps, the teammate on each, and who is waiting on you.
 
@@ -51,6 +54,8 @@ the work**, not a conductor that sends it:
 - Reading GitHub (pull request and review state). A later, separate proposal can add it; it would need a
   read-only key and your OK.
 - A queue that holds work nobody has begun.
+- A retrospective (looking back at finished features to learn from them). It would follow once the pipeline is
+  built, as its own proposal. Nothing about it exists yet.
 
 ## Capabilities
 

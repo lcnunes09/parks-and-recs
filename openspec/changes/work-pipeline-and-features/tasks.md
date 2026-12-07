@@ -3,6 +3,7 @@
 ## 1. Feature and stage rules (core, pure)
 
 - [ ] 1.1 Failing tests for every `work-pipeline` scenario: feature from branch topic; spec + feat branches are one feature; stage from kind; review from the reviewer helper; same notes → same board
+- [ ] 1.1b Failing tests: a free teammate is used in a second project; busy in project A means the next free or an extra for project B; a thread with no branch still gets a teammate
 - [ ] 1.2 Add `features.ts` and `KIND_TO_STAGE`; make the tests pass
 
 ## 2. Reporter
