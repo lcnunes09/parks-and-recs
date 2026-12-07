@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { freePort } from "./test-support/net.ts";
 import { loadConfig } from "./config.ts";
 import { answersSwitchedOn, lifeSeedFrom, startOffice, WEB_ROOT, type RunningOffice } from "./office.ts";
@@ -116,7 +116,41 @@ describe("startOffice", () => {
     const { config, said } = await start(`${TOKEN}${RELAY}OFFICE_RELAY_COMPUTER_KEY=${"c".repeat(43)}\n`);
 
     expect(readFileSync(config.tokenPath, "utf8")).toMatch(/^OFFICE_INSTALL_ID=inst_[0-9a-f]{16}$/m);
-    expect(said).toEqual(['Sharing with your other computers as "home-pc".']);
+    // The relay in this test cannot be reached, so the day is played from this computer's own seed, and it says so.
+    expect(said).toEqual([
+      'Sharing with your other computers as "home-pc".',
+      "Could not get the shared day from your relay, so this computer plays its own day until you restart the office.",
+    ]);
+  });
+
+  it("One key, one day: when sharing, asks the relay for the shared seed and says nothing more", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", (url: string) => {
+      asked.push(url);
+      const body = url.endsWith("/seed") ? { seed: "shared-day" } : { notes: [] };
+      return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+    });
+    try {
+      const { said } = await start(`${TOKEN}${RELAY}OFFICE_RELAY_COMPUTER_KEY=${"c".repeat(43)}\n`);
+      expect(said).toEqual(['Sharing with your other computers as "home-pc".']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(asked).toContain("https://127.0.0.1:9/seed");
+  });
+
+  it("Not sharing: never asks the relay for a seed", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", (url: string) => {
+      asked.push(url);
+      return Promise.resolve(new Response(JSON.stringify({ notes: [] }), { status: 200 }));
+    });
+    try {
+      await start(`${TOKEN}${RELAY}`);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(asked.filter((url) => url.endsWith("/seed"))).toEqual([]);
   });
 
   it("says which setting to fix when sharing cannot start", async () => {
