@@ -13,6 +13,10 @@ import {
   thoughtOf,
   walletOf,
   type Budget,
+  NO_WORK,
+  workOf,
+  type AgentWork,
+  type WorkView,
 } from "../office-model/index.ts";
 import type { ChatLine } from "@parks-and-recs/core";
 
@@ -49,6 +53,8 @@ export interface OfficeState {
   readonly cloudCrew: CloudCrewFlag;
   /** The model rule: your standing approvals and open alerts (none until the office says). */
   readonly modelRules: ModelRules;
+  /** Work tokens per agent, counted by the office from the session logs (none until the office says). */
+  readonly work: WorkView;
 }
 
 export interface OfficeActions {
@@ -84,6 +90,8 @@ export interface AgentRow extends AgentView {
   readonly wallet?: string;
   /** Its latest evening thought ("Today's thought"). */
   readonly thought?: string;
+  /** Its work tokens today and this week, once any were reported (show-work-tokens). */
+  readonly work?: AgentWork;
 }
 
 /**
@@ -112,6 +120,7 @@ export function createOfficeStore({
     budget: BUDGET_OFF,
     cloudCrew: { on: false },
     modelRules: NO_MODEL_RULES,
+    work: NO_WORK,
     markSeen: (key) => {
       const next = new Set(get().seen).add(key);
       set({ seen: next });
@@ -134,7 +143,11 @@ export function createOfficeStore({
             // The office's own chat: the same lines in every tab and after every reload.
             chat: (event.chat ?? []).slice(-CHAT_LIMIT),
             modelRules: event.modelRules ?? NO_MODEL_RULES,
+            work: event.work ?? NO_WORK,
           });
+          return;
+        case "work":
+          set({ work: event.work });
           return;
         case "model_rules":
           set({ modelRules: event.modelRules });
@@ -183,12 +196,15 @@ export function rowsOf(
   state: Pick<OfficeState, "team" | "agents"> & {
     readonly device?: string | undefined;
     readonly budget?: Budget | undefined;
+    readonly work?: WorkView | undefined;
   },
 ): AgentRow[] {
   const budget = state.budget ?? BUDGET_OFF;
+  const work = state.work ?? NO_WORK;
   const team = state.team.map((member) => {
     const wallet = walletOf(budget, member.agentId);
     const thought = thoughtOf(budget, member.agentId);
+    const used = workOf(work, member.agentId);
     return {
       ...placed(
         state.agents.get(member.agentId) ?? { agentId: member.agentId, state: "idle" as const },
@@ -199,6 +215,7 @@ export function rowsOf(
       ...(starOf(budget) === member.agentId ? { star: true as const } : {}),
       ...(wallet === undefined ? {} : { wallet }),
       ...(thought === undefined ? {} : { thought }),
+      ...(used === undefined ? {} : { work: used }),
     };
   });
   return team;

@@ -240,6 +240,22 @@ h3,
   color: #2f5f8a;
 }
 
+/* show-work-tokens (prototype v6.7): a quiet grey pill on the name tag (a number, not a colour) */
+.tag .tok {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #eceff1;
+  color: #3d4a43;
+  font-size: 10px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag .tok::before {
+  content: "◈ ";
+  opacity: 0.8;
+}
+
 .tag .bubble {
   max-width: 180px;
   overflow: hidden;
@@ -1628,4 +1644,62 @@ code {
   .malert .what {
     color: #ffb4ae;
   }
+}
+
+/* show-work-tokens: the card's Tokens section, the Team row's "N today", the Tokens tab's Work table */
+.toks {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.toks h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.toks .big {
+  display: flex;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.toks .big b {
+  display: block;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.toks .big small,
+.toks .from,
+.toks .parts {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.toks ul {
+  display: grid;
+  gap: 2px;
+  margin: 6px 0 0;
+  padding: 0;
+  font-size: 12px;
+  list-style: none;
+}
+
+.toks li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.team-list .tk {
+  font-variant-numeric: tabular-nums;
+}
+
+.tokens tfoot th,
+.tokens tfoot td {
+  font-weight: 600;
 }

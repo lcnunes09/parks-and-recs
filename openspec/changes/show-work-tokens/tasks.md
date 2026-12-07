@@ -16,10 +16,10 @@
 
 ## 3. The page (UX designer, prototype v6.7)
 
-- [ ] 3.1 Test then add the name-tag pill, the Team row number and "M" in `k()` (verify: "A busy agent", "A quiet agent", "Team row")
-- [ ] 3.2 Test then add the card's Tokens section with model chips and the fun wallet line (verify: "Both on one card", "Reading one agent", "Nothing reported", "Unapproved model in the numbers")
-- [ ] 3.3 Test then add the Work tokens section and Work column on the Tokens tab, and the Board's work column (verify: "The whole team at once", "Fun budget off", "Board row")
-- [ ] 3.4 Design check: screenshots of the card, Team list and Tokens tab against prototype v6.7; list differences in the PR
+- [x] 3.1 Test then add the name-tag pill, the Team row number and "M" in `k()` (verify: "A busy agent", "A quiet agent", "Team row")
+- [x] 3.2 Test then add the card's Tokens section with model chips and the fun wallet line (verify: "Both on one card", "Reading one agent", "Nothing reported", "Unapproved model in the numbers")
+- [x] 3.3 Test then add the Work tokens section and Work column on the Tokens tab, and the Board's work column (verify: "The whole team at once", "Fun budget off", "Board row")
+- [x] 3.4 Design check: screenshots of the card, Team list and Tokens tab against prototype v6.7; list differences in the PR
 
 ## 4. Plan meter
 
