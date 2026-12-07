@@ -52,7 +52,8 @@ test("A reply waits for you under For you, and leaves when you write to that ses
   await office.post("reply_ready", "generalist");
 
   const forYou = page.getByRole("complementary", { name: "For you" });
-  await expect(forYou).toContainText("Sam");
+  // A thread titled "Fix ..." is building work, so it sits with Leo, the builder.
+  await expect(forYou).toContainText("Leo");
   await expect(forYou).toContainText("Fix login");
   await expect(forYou).toContainText("In your terminal");
   await expect(page.getByRole("status")).toContainText("1 for you");

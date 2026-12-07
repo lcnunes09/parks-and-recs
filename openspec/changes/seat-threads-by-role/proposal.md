@@ -19,8 +19,19 @@ teammate for its whole life, so the office shows one person doing four different
   Explore means research; Write a spec, Plan or Propose means a proposal; Review or Audit means a review; Test,
   Check or Verify means testing; Release or Ship means releasing; Design or UI means design. The office already
   receives the title, so nothing new leaves anyone's computer.
-- **Roles are strict.** A thread goes to the teammate whose role fits its kind. If that teammate is busy, an
-  extra teammate appears for the thread (as when everyone is busy today). A thread of unknown kind goes to Sam,
+- **Every piece of work states the skill it needs.** The skill is a teammate's role: building, investigating,
+  proposals, review, testing, releasing, design, or "anything" (the generalist) when the office cannot tell.
+- **The office picks a free teammate with that skill.** If none is free, it **hires**: an extra teammate with
+  the same skill (an "extra builder") joins for that thread, sits at a new-hires desk, costs nothing in tokens
+  and leaves when the thread ends. Hires are limited (4 at a time unless the owner changes it). Past the limit
+  the work **waits in a visible queue**, shown as "waiting for a builder", and takes the first teammate with
+  that skill who frees up, or the first hire slot that opens, in the order it arrived.
+- **Hire first, wait only at the limit.** Hire is the default because the office only follows work, it cannot
+  start or hold it: a thread is already running when the office hears of it, so making it wait would hide real
+  work. A queued thread is shown honestly as "working, waiting for a teammate to free up". What decides is the
+  number of hires already in the office. How long the work has waited, and the cloud or session limits, are
+  not used: the office cannot see them.
+- **Roles are strict.** A thread is never placed on a teammate whose skill does not fit just because they are free. A thread of unknown kind goes to Sam,
   the generalist, and to an extra teammate when Sam is busy. No thread is placed on a teammate whose role does
   not fit just because they are free.
 - **Where investigations and research go (proposed, no new teammate).** Finding out why something happens
@@ -61,14 +72,18 @@ teammate for its whole life, so the office shows one person doing four different
 
 ## Impact
 
-- The seating rules, the kind table, the team list's order setting, and the thread card.
+- The seating rules, the kind table, the team list's order setting, the hire limit, a waiting list on the Board,
+  and the thread card.
 - No new fields leave a computer. No new screens: the card gains one line.
 
 ## Sign-off points
 
 - **Investigations to Leo and research to Sam.** Alternatives: Kenji (QA tester) for investigations, or a new
   Investigator hire. Recommended: Leo, who ends up fixing what was found.
-- **Strict roles.** Recommended: when the right teammate is busy, an extra appears, so the office never
-  misrepresents a role. The alternative keeps today's "next free teammate" and brings the wrong-role problem back.
+- **Hire first, wait at a limit of 4 hires.** Recommended. Alternatives: always wait (limit 0: never hire, the
+  office stays small but work queues), or never queue (no limit: the office can grow without bound on a busy
+  day). The limit is one line in the team list.
+- **Strict roles.** Recommended: when the right teammate is busy, an extra with the same skill appears, so the
+  office never misrepresents a role. The alternative keeps today's "next free teammate" and brings the wrong-role problem back.
 - **Dropping PR #239 (rotation).** Recommended; close it once this is approved.
 - **The card line** ("Now with Leo · earlier: Iris") needs her OK on the prototype before it is built.

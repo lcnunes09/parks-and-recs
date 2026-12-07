@@ -25,6 +25,17 @@
    makes a hand-over free the earlier teammate for the next seating at that instant. Same-teammate neighbours
    are merged. The first-kind rule: while no kind has been seen the session has one open phase; the first kind
    found rewrites that phase's kind (no new segment).
+4a. **Skill, hire, wait.** A thread's skill is the teammate id its kind maps to (`KIND_TO_TEAMMATE`), or the
+   first of the unknown-work list. Seating a phase: the free teammate with that skill, else a hire if fewer
+   than `max_extras` (default 4) extras are held at that moment, else the phase is queued. A queued phase is
+   re-tried when a holder with that skill, or any extra, releases (first come first served by arrival time,
+   then session id and key, so every computer agrees). It carries `waiting: { skill, since }` until it is seated;
+   a seat that begins after "now" is treated as still waiting. An extra has `skill` (the role id) so the card can
+   say "Builder, extra". The queue is not stored: it is recomputed from the notes like every other seat.
+   Why hire first: the office follows work, it cannot start or hold it, so the work is already running. A queued
+   thread is shown as running and waiting for a teammate, never as paused. The only input to the choice is the
+   number of hires; waiting time and cloud or session limits are not visible to the office. `max_extras` is a
+   top-level number in `team/roster.yaml`.
 4. **Strict roles.** `KIND_TO_TEAMMATE` gains investigate → builder, research → generalist, review → reviewer,
    design → ux-designer. The seat order is: the fitting teammate if free, else an extra. Unknown →
    `thread_order`, whose default becomes `[generalist]` (the owner may list more). The pool is still per tool

@@ -10,6 +10,7 @@
 
 - [ ] 2.1 Failing tests for every `agent-state` scenario: investigation never on Iris; research on Sam; fitting busy → extra; unknown → Sam, else extra; hand-over frees the earlier teammate; same-teammate neighbours merge; the same results for different project names, with no branch, and on a generic cloud branch; first kind is not a hand-over; no hand-over when nothing new; any arrival order gives the same seats
 - [ ] 2.2 Segments in `seatThreads` and `before` in its result; `thread_order` default `[generalist]`; update the older seating tests that assumed "next free teammate"
+- [x] 2.2b Failing tests, then code: an extra carries its skill; four extras then a queue; first come first served when a teammate frees; a freed hire slot goes to the first waiter; limit 0 never hires; waiting is recomputed identically in any thread order; `max_extras` read from the team list
 - [ ] 2.3 Failing test, then code: the thread's card state lists earlier teammates
 
 ## 3. Pipeline

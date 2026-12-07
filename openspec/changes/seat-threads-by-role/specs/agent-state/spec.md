@@ -47,24 +47,73 @@ office SHALL NOT place a thread on a teammate only because they are free.
 - **WHEN** a new thread works on a spec branch and Iris is free
 - **THEN** the office shows the thread on Iris
 
-### Requirement: When the fitting teammate is busy, an extra teammate appears
-When the teammate whose role fits a new thread already has a thread, the office SHALL add an extra teammate for
-the new thread instead of using someone whose role does not fit. A thread of unknown kind SHALL go to the
-generalist, or to an extra teammate when the generalist is busy. The owner MAY name more teammates for unknown
-work in the team list. This replaces the earlier rule of giving such a thread the next free teammate in a fixed
-order.
+### Requirement: Every thread states the skill it needs
+The office SHALL give every thread a skill: the role of the teammate its kind of work fits, or the generalist
+when the kind is unknown. A thread's skill SHALL follow its phase, so a thread handed on needs the next phase's
+skill.
+
+#### Scenario: A fix needs a builder
+- **WHEN** a thread's branch names a fix
+- **THEN** the thread needs the builder skill
+
+#### Scenario: Unknown work needs a generalist
+- **WHEN** a thread's branch and title say nothing about its kind
+- **THEN** the thread needs the generalist skill
+
+### Requirement: When nobody with the skill is free, the office hires an extra with that skill
+When every teammate with the skill a thread needs already has a thread, the office SHALL hire an extra teammate
+with the same skill for that thread, instead of using someone whose role does not fit. This replaces the earlier
+rule of giving such a thread the next free teammate in a fixed order.
 
 #### Scenario: The fitting teammate is busy
 - **WHEN** a second fix thread starts while Leo already has a thread
-- **THEN** an extra teammate appears for the second thread, and nobody else takes it
+- **THEN** an extra builder is hired for the second thread, and nobody else takes it
 
 #### Scenario: Unknown work goes to the generalist
 - **WHEN** a thread whose kind the office cannot tell starts and Sam is free
-- **THEN** the office shows it on Sam, and on an extra teammate if Sam is busy
+- **THEN** the office shows it on Sam, and on an extra generalist if Sam is busy
 
 #### Scenario: The same choice on every computer
 - **WHEN** the owner opens the office on two computers that receive the same notes
 - **THEN** each thread shows on the same teammate on both
+
+### Requirement: A hired extra shows its skill
+A hired extra SHALL show the skill they were hired for ("Builder, extra"), sit at a new-hires desk, use no
+tokens, and leave when their thread ends. The owner MAY name more teammates for unknown work in the team list.
+
+#### Scenario: An extra builder
+- **WHEN** an extra is hired for a fix thread
+- **THEN** their card says Builder and extra, and they leave when the thread ends
+
+### Requirement: Hires are limited
+The office SHALL hire at most four extra teammates at a time, or the number the owner sets in the team list
+(zero means never hire).
+
+#### Scenario: The limit is reached
+- **WHEN** four extras are working and a new thread needs a builder while Leo has a thread
+- **THEN** the office does not hire a fifth extra, and the thread is shown waiting for a builder
+
+### Requirement: Work beyond the limit waits in view, first come first served
+When the limit is reached, a thread that needs a skill nobody has free SHALL wait in a queue the owner can see,
+shown as "waiting for a builder". It SHALL take the first teammate with that skill who frees up, or the first hire
+slot that opens, in the order the threads arrived. A waiting thread SHALL still show as running, because the
+office only follows work and cannot hold it back.
+
+#### Scenario: A teammate frees up
+- **WHEN** Leo's thread ends while two threads wait for a builder
+- **THEN** the one that arrived first takes Leo and the other keeps waiting
+
+#### Scenario: A hire slot opens
+- **WHEN** an extra's thread ends while a thread waits for a builder
+- **THEN** the waiting thread is given a hire with the builder skill
+
+#### Scenario: Never hire
+- **WHEN** the owner sets the limit to zero and a fix thread starts while Leo has a thread
+- **THEN** the second thread is shown waiting for a builder
+
+#### Scenario: The wait is honest
+- **WHEN** a thread is waiting for a teammate
+- **THEN** the office shows that it is working and waiting for a teammate to free up, never that it is paused
 
 ### Requirement: One thread can pass through several teammates, one at a time
 When a thread's work moves to a new phase whose teammate is a different person, the office SHALL hand the thread
@@ -77,7 +126,7 @@ feature.
 
 #### Scenario: The next phase's teammate is busy
 - **WHEN** a thread on Iris moves to a feature branch while Leo already has a thread
-- **THEN** an extra teammate takes the thread and Iris is free
+- **THEN** an extra builder takes the thread and Iris is free
 
 #### Scenario: A review request is not a hand-over
 - **WHEN** a thread asks the reviewer for a review
