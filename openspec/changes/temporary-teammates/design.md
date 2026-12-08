@@ -8,7 +8,7 @@ For the developer. Product language is in `proposal.md` and the specs.
   Kai, Bea, then "Nova 2"), ids start with `extra:`, `extraLook(sessionId)` hashes the session id into look and
   desk, `DEFAULT_MAX_EXTRAS = 4`, a thread past the limit waits (`waitingFrom`, with its project).
 - `SeatingInput.end` is the session's end, or 30 quiet minutes after its last note, and `Infinity` while the thread
-  waits for the owner. That already gives the lay-off rule and the "blocked keeps its person" rule; this change
+  waits for the owner. That already gives the leaving rule and the "blocked keeps its person" rule; this change
   gives it a visible moment.
 - `office-projection.ts` tells windows that an extra whose thread is over is free ("leaves").
 - The web has `office-model/queue.ts` ("Builder, extra", the count line "9 teammates, 1 extra, 1 waiting in line") and
@@ -32,7 +32,7 @@ For the developer. Product language is in `proposal.md` and the specs.
 
 `office-model/queue.ts` builds the label ("Builder, extra") and falls back to "Extra teammate" when the extra has no
 `skill`. Make the label one function used by the card, the joined line, the roster rows, the chat and the queue rows,
-with "Name | Role, extra" as its only output, and no silent fallback (use "Role unknown, extra").
+returning only the role part ("Builder, extra", the output `teammateRole()` already gives), and no silent fallback (use "Role not known, extra" in the normal text colour). Each screen keeps its own arrangement of name and role; the pipe is the step trail's separator and is not used here.
 
 ## Joining and leaving
 
@@ -41,13 +41,14 @@ States for an extra's presence: `arriving` (walks from the door), `seated`, `lea
 - The seating function stays pure and returns who sits where. A small presence step, next to the projection, compares
   the previous and the new seating: a new extra id means an arrival event; an extra id that is no longer seated means
   a leaving event. Events carry the extra's id, role, trait and thread title.
-- Leaving: the extra stays visible for the length of the walk (a few seconds, fixed, not clock-driven in tests), says
+- Leaving: the extra stays visible for the length of the walk (a short fixed length, seconds set by the prototype, driven by the seeded office-life clock so screenshots repeat), says
   the leave line, walks to the door and is then removed from the roster the windows see. The desk frees at the
-  start of the walk so a waiting thread can be seated at once.
+  start of the walk so a waiting thread can be seated at once; a leaving extra holds no seat and drops out of the
+  count line when the walk starts.
 - Windows opened late, or on another computer, see the same result: the leave event is a one-off flourish, the seat
   is the truth. A window that never saw the event just shows the extra gone.
 - Restart: the identity depends only on the session id, so a returning session recomputes the same person. A
-  session seated again after a quiet lay-off gets the `return` line. A session that ended properly is not
+  session seated again after a quiet exit gets the `return` line. A session that ended properly is not
   remembered: its id would not come back.
 
 ## The queue
@@ -66,7 +67,7 @@ States for an extra's presence: `arriving` (walks from the door), `seated`, `lea
 - Separate pools: extras are `extra:*` ids, permanent hires get their own id prefix from that change. Two tables,
   two limits, never merged.
 - One shared **name check**: a permanent hire's name is reserved from the extras' name list; an extra skips any name
-  worn by a hire or a main teammate. A hire is never seated by role and never laid off by a thread ending.
+  worn by a hire or a main teammate. A hire is never seated by role and never made to leave by a thread ending.
 - Both use the same card and view components, so a person looks the same in the Teammates view, with a different
   tag ("extra" or "hired").
 

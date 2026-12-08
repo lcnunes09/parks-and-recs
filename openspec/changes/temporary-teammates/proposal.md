@@ -25,17 +25,17 @@ a second request did not simply wait behind the first.
   thread always gets the same name, look and trait, on every computer.
 - **The role is always said.** An extra's card, their "joined" line, their row in the roster and the Teammates
   view, and every queue row that names them SHALL show the role they cover next to their name, for example
-  "Nova | Spec writer, extra". The words "Extra teammate" alone are never enough: today the label can drop the
+  Nova with "Spec writer, extra" beside the name, in the arrangement each screen already uses for a teammate. The words "Extra teammate" alone are never enough: today the label can drop the
   role, and that is a fault this change fixes.
 - **A visible arrival.** When an extra joins, the card says **"Joined for <thread>"** and a chat line says so
-  ("Builder, extra: joined for <thread>"). The extra walks in from the door to the new-hires desk.
+  (Builder, extra: joined for <thread>). The extra walks in from the door to the new-hires desk (the walk itself is the prototype's decision).
 - **A clear leaving moment.** When their thread is finished, the extra says **"finished, leaving"** in the chat
   (in their own voice), picks up their things, and walks out of the door. Then the desk is free and they are gone
-  from the Teammates view. This is the lay-off: the office goes back to only its original team.
-- **The lay-off rule.** An extra leaves when their thread **ends**, or after **30 quiet minutes** with no news from
+  from the Teammates view. This is the exit: the office goes back to only its original team.
+- **When they leave.** An extra leaves when their thread **ends**, or after **30 quiet minutes** with no news from
   it (the rule the office already uses). A thread that is **waiting for the owner** (a question, an approval)
   **keeps its person**, however long it takes, because the thread is not finished.
-- **If the same thread starts again.** If a thread that was laid off after quiet minutes sends news again, the
+- **If the same thread starts again.** If a thread that left after quiet minutes sends news again, the
   **same extra comes back** (same name, look and trait), with a line "back for <thread>". If their seat has been
   taken in the meantime, the thread is seated like any new thread. A thread that ended properly and starts again
   is a new thread.
@@ -44,7 +44,7 @@ a second request did not simply wait behind the first.
 ### Part 2: Seeing the queue
 
 - **What the office can know.** The office follows **threads**. For every thread it can show whether it is
-  running on a main teammate, running on an extra, or **waiting in line** for a teammate or a hire slot. That
+  running on a main teammate, running on an extra, or **waiting in line** for a teammate or an extra seat. That
   covers "several things sent to the same role at once", **as long as each thing is its own thread**.
 - **What the office cannot know.** Follow-up messages that wait **inside one busy thread** are invisible. The
   office only receives short notes about what a thread is doing; a message typed into a thread that is mid-task
@@ -73,7 +73,7 @@ a second request did not simply wait behind the first.
 | Counts toward | The extras limit (default 4) | Their own cap (12 hires), never the extras limit |
 | Is a work role | Yes, same rules as the role's main person | No, never takes a work thread |
 
-The two never share a pool, a limit, a name list or a card. A permanent hire is never laid off by a thread ending,
+The two never share a pool, a limit, a name list or a card. A permanent hire is never made to leave by a thread ending,
 and an extra is never "hired" by a card. Names are checked against each other so the office never shows two people
 with one name. If the owner likes an extra, nothing here turns them into a permanent hire; that would be a separate
 choice on the hiring card of PR #259.
@@ -95,7 +95,7 @@ choice on the hiring card of PR #259.
 
 ### Modified Capabilities
 
-- `agent-state`: an extra's personality, the same role rules, arrival and leaving, the lay-off rule, restart.
+- `agent-state`: an extra's personality, the same role rules, arrival and leaving, the leaving rule, restart.
 - `office-chat`: arrival, leaving and trait-coloured lines for extras.
 - `office-life`: the leaving walk and the free desk.
 - `office-view`: "Joined for <thread>" on the card, and the per-role queue summary.
@@ -110,9 +110,9 @@ choice on the hiring card of PR #259.
 ## Sign-off points
 
 - **Role on every extra.** Recommended: name and role together everywhere an extra appears.
-- **Temporary by design.** Recommended: every extra is laid off when their thread ends; none stays. Alternative:
+- **Temporary by design.** Recommended: every extra leaves when their thread ends; none stays. Alternative:
   let the owner keep one as a permanent hire (a later choice on PR #259's card).
-- **Quiet time before the lay-off.** Recommended: keep 30 minutes. A thread waiting for the owner never times out.
+- **Quiet time before they leave.** Recommended: keep 30 minutes. A thread waiting for the owner never times out.
 - **Same person comes back.** Recommended: a thread that returns after going quiet gets the same extra back.
 - **The coordinator rule** (new work for a busy role starts a new thread). Recommended.
 - **Traits.** A small fixed set of eight, scripted. Recommended; names can still be changed in the team list for
