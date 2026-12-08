@@ -44,6 +44,8 @@ export interface AgentDisplayState {
   readonly startedFrom?: string;
   /** The Claude cloud thread the session runs in (only for cloud sessions), for "Open the thread". */
   readonly threadId?: string;
+  /** The pull request the deciding session opened, as owner/repo#number, for "Show me" (any session). */
+  readonly pullRequest?: string;
   /**
    * When the agent is busy on more than one of your computers: each busy session, most urgent first, with its
    * computer (absent for this one). Absent when all its work is in one place.
@@ -181,6 +183,7 @@ function displayFor(
     ...(winner.topic !== undefined ? { topic: winner.topic } : {}),
     ...(winner.device !== undefined ? { device: winner.device } : {}),
     ...cloudFacts(winner),
+    ...(winner.pullRequest !== undefined ? { pullRequest: winner.pullRequest } : {}),
     ...(places !== undefined ? { places } : {}),
   };
 }

@@ -18,6 +18,7 @@ export {
   isFeatureName,
   isStartCode,
   isThreadId,
+  isPullRequestRef,
   isModelId,
   type AgentEvent,
   type ModelUsage,

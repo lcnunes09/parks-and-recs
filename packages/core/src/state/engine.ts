@@ -39,6 +39,8 @@ export interface SessionState {
   readonly cloudEnv?: string;
   readonly startedFrom?: string;
   readonly threadId?: string;
+  /** The pull request the session opened, as owner/repo#number; the newest one wins (show-me-opens-pr-or-thread). */
+  readonly pullRequest?: string;
   /** The first words of the latest prompt, only when you switched the topic on. */
   readonly topic?: string;
   /** The permission mode from the latest note that had one (harness in the office). */
@@ -107,6 +109,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
   const cloudEnv = event.cloudEnv ?? previous?.cloudEnv;
   const startedFrom = event.startedFrom ?? previous?.startedFrom;
   const threadId = event.threadId ?? previous?.threadId;
+  const pullRequest = event.pullRequest ?? previous?.pullRequest;
   // The topic belongs to one prompt: a new prompt replaces it, even with nothing.
   const topic = event.type === "prompt_received" ? event.topic : (event.topic ?? previous?.topic);
   const permissionMode = event.permissionMode ?? previous?.permissionMode;
@@ -126,6 +129,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
     ...(cloudEnv !== undefined ? { cloudEnv } : {}),
     ...(startedFrom !== undefined ? { startedFrom } : {}),
     ...(threadId !== undefined ? { threadId } : {}),
+    ...(pullRequest !== undefined ? { pullRequest } : {}),
     ...(topic !== undefined ? { topic } : {}),
   };
 }

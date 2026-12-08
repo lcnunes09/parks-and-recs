@@ -11,6 +11,7 @@ import { cloudOriginFrom } from "./cloud-origin.ts";
 import { runsInFrom } from "./runs-in.ts";
 import { reportsItself } from "./settings.ts";
 import { CLAUDE_CODE, type HookTable } from "./hook-mapping.ts";
+import { pullRequestOpened } from "./pull-request.ts";
 import { toEvent } from "./to-event.ts";
 import type { UsageReading, UsageTarget } from "./usage/read-usage.ts";
 import { usageTarget } from "./usage/usage-target.ts";
@@ -187,6 +188,7 @@ export async function runReporter(deps: ReporterDeps): Promise<void> {
         shareTopic: sharesTopic(officeEnv),
         kind: tool === CLAUDE_CODE ? kindFrom(deps, payload) : undefined,
         feature: tool === CLAUDE_CODE ? featureFrom(deps, payload) : undefined,
+        pullRequest: tool === CLAUDE_CODE ? pullRequestOpened(deps.hookName, payload) : undefined,
         usage: usageFor(deps, tool, payload),
       },
       tool,
@@ -214,6 +216,7 @@ async function reportFromTheCloud(deps: ReporterDeps, payload: unknown): Promise
     shareTopic: false,
     kind: kindFrom(deps, payload),
     feature: featureFrom(deps, payload),
+    pullRequest: pullRequestOpened(deps.hookName, payload),
     usage: usageFor(deps, CLAUDE_CODE, payload),
   });
   if (event !== null) await deps.sendToRelay({ ...event, ...cloudOriginFrom(deps.env) }, target);
