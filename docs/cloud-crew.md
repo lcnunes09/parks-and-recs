@@ -69,6 +69,12 @@ to open, a safety check every 5 minutes (about 290 a day) and one check per burs
 only ever says "there is news up to number N". The notes themselves still come the usual way, with your read key,
 and your computer still accepts no connections: your office opens the line, not the other way round.
 
+**The free plan also counts rows read** (5 million a day). The relay used to look at every stored note each time it
+added one or answered an ask, to tidy old ones away, so a full mailbox cost about 15,000 rows per request and
+the day's allowance was gone within hours. It now tidies by note number and reads a handful of rows. If the day's
+allowance ever runs out, the relay answers with errors until 00:00 UTC; the office keeps working and tries again
+every 30 seconds.
+
 **After you update the relay once** (`npx wrangler deploy` in `apps/relay`), restart the office
 (`npm run office:restart`) if it was running. The office's log then says "Listening to the relay for cloud news."
 Until the relay is updated, the office doesn't mind: it simply keeps checking every few seconds, as before.

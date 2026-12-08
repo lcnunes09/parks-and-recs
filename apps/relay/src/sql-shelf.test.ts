@@ -17,7 +17,59 @@ function nodeSql(): Sql {
   };
 }
 
+/**
+ * Cloudflare's free plan counts every row SQLite looks at ("rows read"), 5 million a day. This SQL records how each
+ * statement is carried out, so a test can say "no statement looks at the whole table of notes".
+ */
+function watchedSql(): { sql: Sql; wholeTableScans: () => string[]; clear: () => void } {
+  const db = new DatabaseSync(":memory:");
+  const scans: string[] = [];
+  const sql: Sql = {
+    exec: (query: string, ...bindings: unknown[]) => {
+      const args = bindings as SQLInputValue[];
+      for (const step of db.prepare(`EXPLAIN QUERY PLAN ${query}`).all(...args) as { detail: string }[])
+        if (/^SCAN notes\b/.test(step.detail)) scans.push(query);
+      const statement = db.prepare(query);
+      const rows = /^\s*select/i.test(query)
+        ? (statement.all(...args) as Record<string, unknown>[])
+        : (statement.run(...args), []);
+      return { toArray: () => rows };
+    },
+  };
+  return { sql, wholeTableScans: () => scans, clear: () => (scans.length = 0) };
+}
+
 describe("SqlShelf (the deployed relay's storage)", () => {
+  it("never looks at the whole table of notes to add one or to answer an ask (the daily read limit)", () => {
+    const watched = watchedSql();
+    let now = 1_000_000;
+    const mailbox = new Mailbox({ shelf: new SqlShelf(watched.sql), now: () => now });
+    for (let i = 0; i < 20; i += 1) mailbox.add({ n: i });
+    watched.clear();
+
+    now += 1_000;
+    mailbox.add({ n: "one more" });
+    mailbox.after(5);
+
+    expect(watched.wholeTableScans()).toEqual([]);
+  });
+
+  it("still drops by age and by count without scanning, and keeps numbers going up", () => {
+    const watched = watchedSql();
+    const shelf = new SqlShelf(watched.sql);
+    for (let seq = 1; seq <= 6; seq += 1) shelf.put({ seq, at: seq * 10, note: { seq } });
+    watched.clear();
+
+    shelf.trim(30, 100);
+    expect(shelf.after(0, 10).map((e) => e.seq)).toEqual([3, 4, 5, 6]);
+    shelf.trim(0, 2);
+    expect(shelf.after(0, 10).map((e) => e.seq)).toEqual([5, 6]);
+    shelf.trim(1_000, 2);
+    expect(shelf.after(0, 10)).toEqual([]);
+    expect(shelf.lastSeq()).toBe(6);
+    expect(watched.wholeTableScans()).toEqual([]);
+  });
+
   it("keeps notes in order and answers after a cursor, in pages", () => {
     const shelf = new SqlShelf(nodeSql());
     shelf.put({ seq: 1, at: 10, note: { a: 1 } });
