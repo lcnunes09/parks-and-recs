@@ -31,9 +31,10 @@ next step: a model can only be chosen per role when the right role actually does
   only the ones the chain has. Each step is credited to the teammate whose thread did it, and the row shows the
   holder of the current step, so the holder changes from step to step. Threads join the same row through the same
   feature name the branches already carry. A thread with no feature is its own one-step row.
-- **One Threads panel replaces Team and Needs you** in the left column: projects as headers, rows that need the
-  owner first inside each, free teammates at the bottom, and a Teammates view on the Board. Only active threads are
-  listed. A pull request link replaces an Approve button, and the office only says what it knows.
+- **A Teammates view on the Board** lists every teammate with their thread, model and work tokens, and counts the
+  extras and the queue. The Threads panel itself (its places, wordings, order, folding and phone version) belongs
+  to `name-the-ask-in-needs-you`, and the links on its rows to `show-me-links`; this change only supplies the data
+  they show. No row has an Approve button: a merged pull request approves its step.
 - **The office seats each thread on a teammate with that role.** If nobody with the role is free, the office hires
   an extra teammate with the same role. Hires are shared by every project and limited (4 at a time unless the
   owner changes it). Past the limit the thread waits in a visible queue, first come first served across all
@@ -41,8 +42,8 @@ next step: a model can only be chosen per role when the right role actually does
 - **A request that is not specific goes to the Generalist.** The Generalist figures out what the work is and which
   chain it needs, then hands on to the matching specialist with a note, and does not do the later phases itself.
   This replaces "unknown work goes to the first free teammate".
-- **A thread that arrives with no role is not guessed.** The office keeps it at a reception desk, marked "no role
-  yet", and asks the owner in Needs you who should have it, with one tap per role. It never picks a teammate
+- **A thread that arrives with no role is not guessed.** The office keeps it on a holding place (Sam), shown as a
+  "no role yet" row in the Threads panel with one tap per role to choose. It never picks a teammate
   itself. This covers threads the owner starts by hand and threads other tools start.
 - **A model per role.** The team list sets a model for each role. The Release keeper and quick fixes run on the
   cheapest model. Every other role stays on Sonnet 5.5, and any stronger model still needs the owner's approval.
@@ -68,22 +69,27 @@ next step: a model can only be chosen per role when the right role actually does
 
 ### Modified Capabilities
 
-- `office-view`: the Threads panel, folding and filtering by project, free teammates, the Teammates view.
+- `office-view`: free teammates and the Teammates view (the panel is `name-the-ask-in-needs-you`).
 - `agent-state`: a mandatory role on every thread, strict seating by role, one specialist per thread, hiring,
-  the limit and the queue across projects, the reception desk, a model per role.
+  the limit and the queue across projects, the "no role yet" holding row, a model per role.
 - `work-pipeline`: a feature as a chain of threads sized by the change, a row with six steps, each credited to
-  its teammate, a link instead of an Approve button when a pull request exists, only what the office knows.
+  its teammate, a merged pull request approving its step, no Approve button on any row.
 
 ## Impact
 
 - The seating rules, the way a thread's role is read, the team list (a model per role, a quick-fix model, the hire
-  limit), the feature row, the Needs-you question for a thread with no role, and a short written rule for every
+  limit), the feature row, the "no role yet" row, and a short written rule for every
   starter.
 - No new fields leave a computer: the role is one of a fixed list of words, carried in the thread title the office
   already receives. Descriptions and any free text never reach the office.
 
 ## Sign-off points
 
+- **Two labelled lines (needs the owner's approval).** The office would read two labelled lines of a thread's first
+  message (`Role:` and `Feature:`), matched against a closed list and a topic pattern, and send only those values.
+  This replaces "never reads what a thread says". Without it, cloud threads cannot reliably carry a role or a feature.
+- **Approval with no pull request, and with no GitHub.** Open: how a prototype step, or any step while the office
+  cannot read pull request state, is approved. This change leaves today's tap alone.
 - **Mandatory role, no guessing.** Recommended. The cost is one tap for each thread that arrives without one.
 - **The chains.** Full: prototype if it has screens, spec, build, review, QA. Quick fix: build, review. Both end
   with the release keeper. Recommended.

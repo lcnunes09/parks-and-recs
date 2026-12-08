@@ -29,7 +29,7 @@
    extra, with the skill it was hired for).
 4. **No role.** `roleOfTitle` returns nothing; the thread is seated from the unknown-work list (Sam, then extras) as
    a holding place so real work is never hidden, and carries `roleMissing: true` into its display state. The
-   reception desk and the Needs-you question with one choice per role are screens, built after the owner approves
+   "no role yet" row and its role choice are a screen, built after the owner approves
    them on the prototype (task 4.1). The owner's choice is stored by the server as an override for that session id
    and read like a role from the title (the title wins when both exist, so a starter's word is never overridden by
    an old tap). Only the allow-listed role ids can be stored.
@@ -38,7 +38,7 @@
    held *in total*, else the thread is queued and re-tried when a holder with that skill, or any extra, releases,
    first come first served by arrival time, then session id and key, so every computer agrees. Nothing in the
    queue or the limit looks at the project, so two projects compete fairly by arrival. The waiting entry carries its
-   project, so the Board can print "waiting for a builder (Project X)". The queue is not stored; it is recomputed
+   project, so the row can print "Waiting N min for a Builder" with its project. The queue is not stored; it is recomputed
    from the notes like every other seat. Why hire first: the office follows work and cannot hold it, so the thread is
    already running; a queued thread is shown as running and waiting.
    - *Default limit with several projects:* the limit is one number shared by every project and role. Four fits one
@@ -72,16 +72,14 @@
   thread with no feature becomes a one-step row keyed on its session (never a feature, never later stages).
 - **Holder of the current step.** The row's face, role and model come from the active thread of the current stage.
   When no thread of the next stage is active (the earlier one closed), the row carries `waitingFor: <role>` and the
-  panel prints "Waiting for a <Role>". Closed threads leave the list; their steps stay on the row.
+  panel prints "Waiting N min for a <Role>". Closed threads leave the list; their steps stay on the row.
 - **Trail.** `steps[]` carries the stage, the teammate and the model of the thread that did it, newest model wins.
   The model of a finished thread comes from its last note (`model` on the session).
 - **Approval.** A step's approval is an owner tap (stored today) or its pull request's `merged` state once
-  `read-pr-state-for-phases` exists. A step with a pull request shows no Approve button.
-- **Only what the office knows.** A waiting row's wording comes from the note type: a permission request → "Allow
-  this action" plus the tool's name (Allow / Not now only for a thread on this computer, where an answer can be
-  sent); a question tool → "Asked you a question"; anything else → "Needs you". No text is read or shown.
-- **Panel order and filter** are view logic in the web client: projects sorted by rows needing the owner, rows
-  sorted needs-you, working, quiet, waiting-for-teammate; fold and the project filter are client state only.
+  `read-pr-state-for-phases` exists. No row shows an Approve button. How a step with no pull request is approved, and any step while the office cannot read pull request state, is an open question for the owner.
+- **The panel itself** (wordings, order, filter, folding, phone) is owned by `name-the-ask-in-needs-you`; the row
+  links by `show-me-links`. This change only supplies each row's data. The quick-fix track (build, review) shows
+  only its own steps here, while the panel change draws six when the stage is known: an open point to align.
 - **Free teammates** are roster members with no thread, shown with their portrait. The Teammates view is a second
   table on the Board from the same derived state; hired extras show their role ("Builder, extra").
 
@@ -110,3 +108,19 @@ stored only as an allow-listed id. No descriptions or free text reach the office
 - A thread started by hand has a platform-made title and always needs a tap. That is the intended trade.
 - More extras on busy days (strict roles). Extras cost no tokens.
 - The first release shows the prototype under Spec and QA under Review.
+
+## Where a cloud thread's role and feature come from
+
+The title of a cloud thread most likely does not reach the reporter, and its branch is `claude/project-thread-<id>`.
+The reporter already sees the first prompt, so every thread's first message starts with `Role:` and `Feature:`
+lines; the reporter matches those two lines only (role against the closed list, feature against a topic-name
+pattern) and sends the matched values, the same privacy class as the branch kind. The title tag is a second source.
+The first role found sticks. A waiting cloud thread stays listed, and a waiting thread frees its hire slot.
+
+## Open points to check before building
+
+- **Cloud thread titles.** It is not yet confirmed that a cloud thread's title reaches the office. Until it is
+  confirmed, a cloud thread's role and feature name cannot rely on the title alone; the hand-off note or a fact the
+  thread sends about itself must carry them. Task 1 is not ticked for cloud threads until this is checked.
+- **Allow / Not now** are shown only where the office holds the question (a local thread, answering on); elsewhere
+  the row says it is waiting and links to the thread (`name-the-ask-in-needs-you`).
