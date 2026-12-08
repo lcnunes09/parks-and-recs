@@ -97,6 +97,8 @@ export interface OfficeAppDeps {
   readonly projectNames?: LiveWindowDeps["projectNames"];
   /** Your hired agents (new-agents-join-office). Left out, the office has no hires routes. */
   readonly hires?: HiresPort;
+  /** The office code card and requests to join (join-with-office-code). Left out, windows get none. */
+  readonly officeCode?: LiveWindowDeps["officeCode"];
 }
 
 /** The only thing the office logs about an answer. */
@@ -341,6 +343,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         ...(deps.alerts !== undefined ? { alerts: deps.alerts } : {}),
         ...(deps.features !== undefined ? { features: deps.features } : {}),
         ...(deps.projectNames !== undefined ? { projectNames: deps.projectNames } : {}),
+        ...(deps.officeCode !== undefined ? { officeCode: deps.officeCode } : {}),
         ...(questions !== undefined
           ? {
               questions,

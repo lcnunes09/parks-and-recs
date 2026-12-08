@@ -107,6 +107,18 @@ const show = (iconSvg?: string) => {
         onRenameProject={(project, name) => {
           connection.renameProject(project, name);
         }}
+        officeCodeActions={{
+          reveal: async () => connection.revealCode(),
+          setApproval: (on) => {
+            connection.setJoinApproval(on);
+          },
+          answer: (id, answer) => {
+            connection.answerJoin(id, answer);
+          },
+          make: (what) => {
+            connection.makeCode(what);
+          },
+        }}
         {...(iconSvg !== undefined ? { iconSvg } : {})}
       />
     </StrictMode>,

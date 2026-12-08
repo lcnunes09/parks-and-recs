@@ -43,6 +43,19 @@ export interface SetupSystem {
   ask(question: string): Promise<string>;
   /** Asks with the terminal's echo off: nothing you type or paste shows on screen. */
   askHidden(question: string): Promise<string>;
+  /**
+   * One request to the relay (the office code's address). `key` goes in the Authorization header only, never in the
+   * address, so it is never logged. Rejects when the relay cannot be reached.
+   */
+  request(
+    method: "GET" | "POST",
+    url: string,
+    options?: { readonly key?: string; readonly body?: string },
+  ): Promise<{ readonly status: number; readonly text: string }>;
+  /** Waits (a pause between asking the relay again). */
+  sleep(ms: number): Promise<void>;
+  /** A new random id: 32 hex characters. */
+  randomId(): string;
   /** A new random key for this office (32 random bytes, base64url). */
   randomKey(): string;
 }

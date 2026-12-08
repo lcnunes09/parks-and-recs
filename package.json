@@ -34,6 +34,7 @@
     "office:start": "node apps/server/src/main.ts",
     "office:open": "node apps/server/src/open-cli.ts",
     "office:setup": "node apps/server/src/setup/cli.ts",
+    "office:code": "node apps/server/src/setup/code-cli.ts",
     "office:install-service": "node apps/server/src/service/service-cli.ts install",
     "office:uninstall-service": "node apps/server/src/service/service-cli.ts uninstall",
     "office:publish-reporter": "node scripts/publish-reporter.mjs",

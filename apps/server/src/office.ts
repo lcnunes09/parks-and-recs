@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   lifeClock,
+  parseOfficeCode,
   statusLineOwner,
   type AgentEvent,
   type Clock,
@@ -46,6 +47,10 @@ import { fetchFromRelay, relaySettings, repeatedSettings, settingOf } from "./re
 import { postToRelay } from "./relay/relay-forwarder.ts";
 import { fetchHiresFromRelay, HireSync, sendHireToRelay } from "./relay/relay-hires.ts";
 import { repeat, type Repeating } from "./relay/repeat.ts";
+import { ApprovalFile, runOfficeCodeCommand } from "./join/join-files.ts";
+import { JoinDesk } from "./join/join-desk.ts";
+import { OfficeCodeCard } from "./join/office-code-card.ts";
+import { answerJoinOnRelay, fetchJoinsFromRelay } from "./join/relay-joins.ts";
 import { fetchSeedFromRelay, sharedLifeSeed } from "./relay/relay-seed.ts";
 import { sharingSettings } from "./relay/sharing.ts";
 import { FeatureDesk } from "./work/feature-desk.ts";
@@ -332,6 +337,44 @@ export async function startOffice({
     hireSync = repeat(() => sync.pollOnce());
   }
 
+  // The office code (join-with-office-code): the owner's side. Only an office that made a code answers requests to
+  // join, and only with the working keys; a joined computer has no code, so it never does.
+  const readOfficeEnv = (): string => {
+    try {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- the owner's own office.env path
+      return readFileSync(config.tokenPath, "utf8");
+    } catch {
+      return "";
+    }
+  };
+  let joinDesk: JoinDesk | undefined;
+  let joinSync: Repeating | undefined;
+  const readKeyNow = settingOf(officeEnv, "OFFICE_RELAY_READ_KEY");
+  if (
+    relayLine !== undefined &&
+    computerKey !== undefined &&
+    readKeyNow !== undefined &&
+    parseOfficeCode(settingOf(officeEnv, "OFFICE_CODE") ?? "").ok
+  ) {
+    const desk = new JoinDesk({
+      now: () => clock.now().getTime(),
+      keys: () => ({ readKey: readKeyNow, computerKey }),
+      fetchJoins: fetchJoinsFromRelay(relayLine),
+      answer: answerJoinOnRelay(relayLine, computerKey),
+      approval: new ApprovalFile(config.home),
+      changed: () => {
+        bus.publish({ kind: "joins_changed" });
+      },
+    });
+    joinDesk = desk;
+    joinSync = repeat(() => desk.pollOnce());
+  }
+  const officeCode = new OfficeCodeCard({
+    officeEnv: readOfficeEnv,
+    desk: () => joinDesk,
+    run: runOfficeCodeCommand(config.home),
+  });
+
   // Answering approvals from the office: only when office.env says OFFICE_ANSWERS=on (off by default).
   const answersOn = answersSwitchedOn(officeEnv);
   if (answersOn) say("Answering approvals from the office is on.");
@@ -411,6 +454,7 @@ export async function startOffice({
     writeLog,
     team,
     hires,
+    officeCode,
     webRoot: WEB_ROOT,
     version: officeVersion(OFFICE_ROOT),
     ...(relay?.device !== undefined ? { device: relay.device } : {}),
@@ -462,6 +506,7 @@ export async function startOffice({
     async stop() {
       checks?.stop();
       relay?.stop();
+      joinSync?.stop();
       hireSync?.stop();
       stopTeamWatch();
       life.stop();

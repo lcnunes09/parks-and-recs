@@ -1,4 +1,4 @@
-import { KEPT_REPORTERS, type Entry, type HireRow, type Shelf } from "./mailbox.ts";
+import { KEPT_REPORTERS, type Entry, type HireRow, type JoinRow, type Shelf } from "./mailbox.ts";
 
 /**
  * The part of a Durable Object's SQLite storage (`ctx.storage.sql`) the relay uses. Written as a small
@@ -38,6 +38,12 @@ export class SqlShelf implements Shelf {
     );
     sql.exec("CREATE INDEX IF NOT EXISTS hires_seq ON hires (updated_seq)");
     sql.exec("CREATE INDEX IF NOT EXISTS hires_status ON hires (status)");
+    // Requests to join (join-with-office-code): at most a handful of rows, read by id, change number or status.
+    sql.exec(
+      "CREATE TABLE IF NOT EXISTS joins (id TEXT PRIMARY KEY, status TEXT NOT NULL, json TEXT NOT NULL, at INTEGER NOT NULL, updated_seq INTEGER NOT NULL)",
+    );
+    sql.exec("CREATE INDEX IF NOT EXISTS joins_seq ON joins (updated_seq)");
+    sql.exec("CREATE INDEX IF NOT EXISTS joins_status ON joins (status)");
     sql.exec("CREATE TABLE IF NOT EXISTS seed (id INTEGER PRIMARY KEY CHECK (id = 1), seed TEXT NOT NULL)");
   }
 
@@ -114,6 +120,45 @@ export class SqlShelf implements Shelf {
     return last + 1;
   }
 
+  join(id: string): JoinRow | undefined {
+    const row = this.sql
+      .exec("SELECT id, status, json, updated_seq FROM joins WHERE id = ?", id)
+      .toArray()[0];
+    return row === undefined ? undefined : joinRow(row);
+  }
+
+  joinsAfter(seq: number, limit: number): JoinRow[] {
+    return this.sql
+      .exec(
+        "SELECT id, status, json, updated_seq FROM joins WHERE updated_seq > ? ORDER BY updated_seq LIMIT ?",
+        seq,
+        limit,
+      )
+      .toArray()
+      .map(joinRow);
+  }
+
+  countJoins(status: string): number {
+    return num(this.sql.exec("SELECT COUNT(*) AS n FROM joins WHERE status = ?", status).toArray()[0]?.n);
+  }
+
+  putJoin(id: string, status: string, record: JoinRow["record"]): number {
+    const last = num(this.sql.exec("SELECT MAX(updated_seq) AS last FROM joins").toArray()[0]?.last);
+    this.sql.exec(
+      "INSERT OR REPLACE INTO joins (id, status, json, at, updated_seq) VALUES (?, ?, ?, ?, ?)",
+      id,
+      status,
+      JSON.stringify(record),
+      record.at,
+      last + 1,
+    );
+    return last + 1;
+  }
+
+  expireJoins(before: number): void {
+    this.sql.exec("UPDATE joins SET status = 'expired' WHERE status = 'waiting' AND at < ?", before);
+  }
+
   lastSeq(): number {
     return num(this.sql.exec("SELECT last FROM counter WHERE id = 1").toArray()[0]?.last);
   }
@@ -167,6 +212,15 @@ function hireRow(row: Record<string, unknown>): HireRow {
     agentId: String(row.agent_id),
     status: String(row.status),
     record: JSON.parse(String(row.json)) as object,
+    seq: num(row.updated_seq),
+  };
+}
+
+function joinRow(row: Record<string, unknown>): JoinRow {
+  return {
+    id: String(row.id),
+    status: String(row.status),
+    record: JSON.parse(String(row.json)) as JoinRow["record"],
     seq: num(row.updated_seq),
   };
 }
