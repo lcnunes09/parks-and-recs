@@ -2,6 +2,7 @@ import type { Socket } from "node:net";
 import {
   MODEL_NAME,
   parseAgentEvent,
+  parseHireAction,
   parseQuestionAsk,
   planLimitsSchema,
   type AgentEvent,
@@ -17,6 +18,7 @@ import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { AppendResult, EventLog } from "../event-log/event-log.ts";
+import { applyHireAction, type HiresPort } from "../hires/hire-action.ts";
 import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
 import type { Behavior, QuestionDesk } from "../questions/question-desk.ts";
@@ -93,6 +95,8 @@ export interface OfficeAppDeps {
   readonly alerts?: LiveWindowDeps["alerts"];
   /** The names you gave projects. Left out, windows keep the office's names. */
   readonly projectNames?: LiveWindowDeps["projectNames"];
+  /** Your hired agents (new-agents-join-office). Left out, the office has no hires routes. */
+  readonly hires?: HiresPort;
 }
 
 /** The only thing the office logs about an answer. */
@@ -246,6 +250,21 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
       plan.save(parsed.data);
       deps.bus.publish({ kind: "plan_changed" });
       return reply.code(204).send();
+    });
+  }
+
+  const { hires } = deps;
+  if (hires !== undefined) {
+    app.get("/hires", withKey, async (_request, reply) => reply.code(200).send(hires.view()));
+    app.post<{ Params: { id: string } }>("/hires/:id", withKey, async (request, reply) => {
+      const { id } = request.params;
+      const action = parseHireAction(request.body);
+      if (!AGENT_ID.test(id) || action === undefined)
+        return reply.code(400).send({ error: "not a hire answer" });
+      const outcome = applyHireAction(hires, id, action);
+      if (outcome === "ok") return reply.code(204).send();
+      if (outcome === "not-found") return reply.code(404).send({ error: "no such agent" });
+      return reply.code(409).send({ error: outcome });
     });
   }
 

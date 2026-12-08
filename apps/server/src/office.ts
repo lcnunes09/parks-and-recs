@@ -5,18 +5,20 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   lifeClock,
-  seatTeam,
   statusLineOwner,
-  teamFrom,
+  type AgentEvent,
   type Clock,
+  type HireRecord,
   type PlanLimits,
   type PlanView,
   type Roster,
+  type SeatedMember,
 } from "@parks-and-recs/core";
 import { startUpdateChecks } from "./updates/update-checks.ts";
 import { cloudSeenWriter, tapCloudSeen } from "./updates/cloud-seen.ts";
 import { InProcessEventBus } from "./bus/in-process-event-bus.ts";
 import type { OfficeMessage } from "./bus/office-messages.ts";
+import { GATHER_MS } from "./relay/connect-relay.ts";
 import { ensureInstallId, ensureToken, type OfficeConfig } from "./config.ts";
 import { SqliteEventLog } from "./event-log/sqlite-event-log.ts";
 import { funKeyFrom } from "./budget/anthropic-writer.ts";
@@ -25,6 +27,8 @@ import { startFunOffice } from "./budget/fun-office.ts";
 import { buildOfficeApp, type AnswerLogLine, type RequestLogLine } from "./http/office-app.ts";
 import { startOfficeChat } from "./chat/office-chat.ts";
 import { SqliteChatBook } from "./chat/sqlite-chat-book.ts";
+import { HireDesk } from "./hires/hire-desk.ts";
+import { SqliteHireBook } from "./hires/sqlite-hire-book.ts";
 import { startOfficeLife } from "./life/office-life.ts";
 import { AlertSettings } from "./alerts/alert-settings.ts";
 import { SqliteAlertBook } from "./alerts/sqlite-alert-book.ts";
@@ -40,6 +44,8 @@ import { connectRelay, type ConnectRelayDeps } from "./relay/connect-relay.ts";
 import { openLineTo } from "./relay/relay-listener.ts";
 import { fetchFromRelay, relaySettings, repeatedSettings, settingOf } from "./relay/relay-collector.ts";
 import { postToRelay } from "./relay/relay-forwarder.ts";
+import { fetchHiresFromRelay, HireSync, sendHireToRelay } from "./relay/relay-hires.ts";
+import { repeat, type Repeating } from "./relay/repeat.ts";
 import { fetchSeedFromRelay, sharedLifeSeed } from "./relay/relay-seed.ts";
 import { sharingSettings } from "./relay/sharing.ts";
 import { FeatureDesk } from "./work/feature-desk.ts";
@@ -125,11 +131,10 @@ export async function startOffice({
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
   mkdirSync(dirname(config.dbPath), { recursive: true, mode: 0o700 });
   const log = SqliteEventLog.open(config.dbPath);
-  // Seats are decided once at start-up (the roster is read once) and remembered for the next start.
-  const seatBook = SqliteSeatBook.open(config.dbPath);
-  const { team, seats } = seatTeam(teamFrom(roster.agents(), readDefinition), seatBook.load());
-  seatBook.save(seats);
-  seatBook.close();
+  // The team list is read in place by every part of the office, so a hire (or a let-go) changes it with no restart.
+  // Seats are decided here and remembered in the database, so nobody ever moves desk.
+  const team: SeatedMember[] = [];
+  const seats = new Map<string, number>();
   const bus = new InProcessEventBus<OfficeMessage>();
   // Your feature approvals and thread names (work-pipeline), kept with the history; the desk works out the board again after each.
   const featureBook = SqliteFeatureBook.open(config.dbPath);
@@ -142,11 +147,57 @@ export async function startOffice({
       projection.refresh();
     },
   });
+  // Your hired agents (new-agents-join-office): the file's team plus the hires, as one roster that follows changes.
+  const hireBook = SqliteHireBook.open(config.dbPath);
+  let sendHire: ((record: HireRecord, introduced: boolean) => Promise<void>) | undefined;
+  const hires = new HireDesk<AgentEvent>({
+    book: hireBook,
+    bus,
+    fileAgents: () => roster.agents(),
+    ...(readDefinition !== undefined ? { readDefinition } : {}),
+    loadSeats: () => {
+      const book = SqliteSeatBook.open(config.dbPath);
+      try {
+        return book.load();
+      } finally {
+        book.close();
+      }
+    },
+    saveSeats: (planned) => {
+      const book = SqliteSeatBook.open(config.dbPath);
+      try {
+        book.save(planned);
+      } finally {
+        book.close();
+      }
+    },
+    team,
+    seats,
+    now: () => clock.now().getTime(),
+    approveModel: (agentId, model) => {
+      modelRules.approveAsked(agentId, model);
+    },
+    publish: (record, introduced) => {
+      void sendHire?.(record, introduced).catch(() => {
+        say("A hire was kept here but the relay could not be told. Answer again when the relay is back.");
+      });
+    },
+    join: (note) => {
+      record(note);
+    },
+  });
+  for (const event of log.replay()) hires.markReported(event.agentId);
+  hires.rebuild();
+  const liveRoster: Roster = {
+    agents: () => hires.agents(),
+    ...(roster.threadOrder !== undefined ? { threadOrder: () => roster.threadOrder?.() ?? [] } : {}),
+    ...(roster.maxExtras !== undefined ? { maxExtras: () => roster.maxExtras?.() ?? 0 } : {}),
+  };
   const projection = new OfficeProjection({
     log,
     bus,
     clock,
-    roster,
+    roster: liveRoster,
     featureNotes: {
       approvals: () => featureDesk.approvals(),
       names: () => featureDesk.names(),
@@ -154,6 +205,10 @@ export async function startOffice({
     },
   });
   projection.start();
+  // A hire or let-go changes who is on the team, so what every window shows is worked out again.
+  const stopTeamWatch = bus.subscribe((message) => {
+    if (message.kind === "team_changed") projection.refresh();
+  });
   // The model rule: the owner's standing approvals live in the same database; alerts are worked out live.
   const approvals = SqliteModelApprovals.open(config.dbPath);
   const modelRules = new ModelRules({
@@ -228,7 +283,13 @@ export async function startOffice({
   // Every note goes through here (yours and the relay's): remember when the office was last busy, and which cloud
   // reporter build a cloud note came from (automatic-updates). Neither keeps anything a note said.
   let lastActivityAt: number | undefined;
-  const baseRecord = recordActivity({ log, bus, clock });
+  const baseRecord = recordActivity({
+    log,
+    bus,
+    clock,
+    // A note from a name the office does not know is held aside and asked about, never drawn (new-agents-join-office).
+    gate: (event) => hires.gate(event),
+  });
   const record = tapCloudSeen(
     (event: Parameters<typeof baseRecord>[0]) => {
       lastActivityAt = clock.now().getTime();
@@ -247,7 +308,29 @@ export async function startOffice({
     onCloudCrewChange: () => {
       bus.publish({ kind: "cloud_crew_changed" });
     },
+    onHiresNews: () => {
+      hireSync?.nudge(GATHER_MS);
+    },
   });
+  // The hired list follows the relay, so a hire made on one computer shows on the others within about a minute.
+  const relayLine = relaySettings(officeEnv);
+  const computerKey = settingOf(officeEnv, "OFFICE_RELAY_COMPUTER_KEY");
+  let hireSync: Repeating | undefined;
+  if (relayLine !== undefined) {
+    if (computerKey !== undefined) sendHire = sendHireToRelay(relayLine, computerKey);
+    const sync = new HireSync({
+      fetchHires: fetchHiresFromRelay(relayLine),
+      take: (records) => {
+        hires.takeFromRelay(records);
+      },
+      cursor: () => hireBook.cursor(),
+      setCursor: (seq) => {
+        hireBook.setCursor(seq);
+      },
+      listening: () => relay?.lineUp() === true,
+    });
+    hireSync = repeat(() => sync.pollOnce());
+  }
 
   // Answering approvals from the office: only when office.env says OFFICE_ANSWERS=on (off by default).
   const answersOn = answersSwitchedOn(officeEnv);
@@ -295,8 +378,9 @@ export async function startOffice({
   // Office life runs here, not in each page, so a refresh, a second tab and the next start all see one office.
   const life = startOfficeLife({
     log,
-    roster,
+    roster: liveRoster,
     team,
+    seats,
     bus,
     // The real clock, unless the browser tests hold the time of day (OFFICE_LIFE_TIME).
     now: lifeNow,
@@ -326,6 +410,7 @@ export async function startOffice({
     bus,
     writeLog,
     team,
+    hires,
     webRoot: WEB_ROOT,
     version: officeVersion(OFFICE_ROOT),
     ...(relay?.device !== undefined ? { device: relay.device } : {}),
@@ -377,6 +462,8 @@ export async function startOffice({
     async stop() {
       checks?.stop();
       relay?.stop();
+      hireSync?.stop();
+      stopTeamWatch();
       life.stop();
       chat.stop();
       stopTicker();
@@ -390,6 +477,7 @@ export async function startOffice({
       chatBook.close();
       alertBook.close();
       featureBook.close();
+      hireBook.close();
       projectNameBook.close();
       log.close();
     },
@@ -412,7 +500,7 @@ export function answersSwitchedOn(officeEnv: string): boolean {
 /** Reads the relay settings from office.env and connects, or returns undefined when there is no relay. */
 function connectRelayFrom(
   officeEnvPath: string,
-  deps: Pick<ConnectRelayDeps, "record" | "now" | "say" | "onCloudCrewChange"> & {
+  deps: Pick<ConnectRelayDeps, "record" | "now" | "say" | "onCloudCrewChange" | "onHiresNews"> & {
     readonly hostname: string;
   },
 ) {

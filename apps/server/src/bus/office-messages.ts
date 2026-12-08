@@ -52,4 +52,8 @@ export type OfficeMessage =
   /** You changed a "Needs you alerts" switch: every window and office life (for Pixel) follow it. */
   | { readonly kind: "alerts_changed"; readonly alerts: NeedsYouAlerts }
   /** You renamed a project, or went back to its own name: every window shows the new names. */
-  | { readonly kind: "project_names_changed"; readonly names: ProjectNames };
+  | { readonly kind: "project_names_changed"; readonly names: ProjectNames }
+  /** The team list changed (a hire, a let-go, a rename): windows read it again (new-agents-join-office). */
+  | { readonly kind: "team_changed" }
+  /** The waiting requests, strangers or still-reporting list changed (new-agents-join-office). */
+  | { readonly kind: "hires_changed" };

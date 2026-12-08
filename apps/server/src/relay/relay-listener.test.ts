@@ -40,6 +40,28 @@ function listener() {
   return { l, opened, news, changes };
 }
 
+describe("RelayListener hired-list news", () => {
+  it("says the hired list changed, and is not mistaken for a note", () => {
+    const { opened, open } = lines();
+    const news: number[] = [];
+    let hires = 0;
+    const l = new RelayListener({
+      open,
+      onNews: (seq) => news.push(seq),
+      onHiresNews: () => (hires += 1),
+      onChange: () => undefined,
+    });
+    l.start();
+    opened[0]?.handlers.onOpen();
+
+    opened[0]?.handlers.onMessage('{"hires": 4}');
+    opened[0]?.handlers.onMessage('{"hires": "x"}');
+
+    expect(hires).toBe(1);
+    expect(news).toEqual([]);
+  });
+});
+
 describe("RelayListener", () => {
   it("opens the line at once and says so when it is up", () => {
     const { l, opened, changes } = listener();

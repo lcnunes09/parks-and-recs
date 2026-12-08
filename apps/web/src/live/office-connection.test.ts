@@ -267,6 +267,16 @@ describe("parseMessage: features (work-pipeline)", () => {
     });
     expect(parseMessage(JSON.stringify({ type: "features", features: "x" }))).toBeUndefined();
   });
+
+  it("reads a changed team list and keeps only members with an id and a desk (new-agents-join-office)", () => {
+    const member = { agentId: "wren", seat: 9, title: "Watcher", kind: "hired-agent", desk: [] };
+
+    expect(parseMessage(JSON.stringify({ type: "team", team: [member, { agentId: "x" }, 4] }))).toEqual({
+      type: "team",
+      team: [member],
+    });
+    expect(parseMessage(JSON.stringify({ type: "team", team: "x" }))).toBeUndefined();
+  });
 });
 
 describe("parseMessage: threads (seat-threads-by-role)", () => {

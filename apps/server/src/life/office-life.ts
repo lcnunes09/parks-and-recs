@@ -30,6 +30,8 @@ export interface OfficeLifeDeps {
   readonly log: Pick<EventLog, "replay">;
   readonly roster: Roster;
   readonly team: readonly SeatedMember[];
+  /** Who sits where; when given, it is read in place so a hire gets a desk without a restart (new-agents-join-office). */
+  readonly seats?: Map<string, number>;
   readonly bus: EventBus<OfficeMessage>;
   readonly now: () => number;
   readonly later: (run: () => void, ms: number) => () => void;
@@ -106,7 +108,8 @@ export function startOfficeLife(deps: OfficeLifeDeps): OfficeLife {
     later: deps.later,
     officeSeed: deps.officeSeed,
     settings: {
-      seats: new Map(deps.team.map((member) => [member.agentId, member.seat])),
+      // Shared and changed in place when the team changes, so a hire sits at its desk with no restart.
+      seats: deps.seats ?? new Map(deps.team.map((member) => [member.agentId, member.seat])),
       // Meetings need the fun budget: without it nobody meets to talk.
       canTalk: deps.fun !== undefined,
       pixelAlert: deps.pixelAlert ?? true,

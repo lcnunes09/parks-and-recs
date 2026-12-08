@@ -57,7 +57,10 @@ export class RelayMailbox {
       shelf: new SqlShelf(state.storage.sql),
       now: () => Date.now(),
       onAdded: (seq) => {
-        this.tell(seq);
+        this.tell({ seq });
+      },
+      onHiresChanged: (hires) => {
+        this.tell({ hires });
       },
     });
     // A "ping" from an office is answered without waking this object, so keeping a line alive costs nothing.
@@ -100,8 +103,8 @@ export class RelayMailbox {
     return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
   }
 
-  private tell(seq: number): void {
-    const message = JSON.stringify({ seq });
+  private tell(news: { seq: number } | { hires: number }): void {
+    const message = JSON.stringify(news);
     for (const line of this.state.getWebSockets?.() ?? []) {
       try {
         line.send(message);
