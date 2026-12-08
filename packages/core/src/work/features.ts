@@ -31,6 +31,8 @@ export interface FeatureStep {
   readonly model?: string;
   /** The thread that did it, so the row can link to it. */
   readonly threadId?: string;
+  /** The pull request that thread opened ("owner/repo#12"), so the row can link to it. */
+  readonly pullRequest?: string;
   /** Whether someone is working here right now. */
   readonly working: boolean;
 }
@@ -48,6 +50,13 @@ export interface FeatureView {
   readonly holder?: string;
   /** The thread of the current step, for the row's link. */
   readonly threadId?: string;
+  /** The pull request of the current step, for the row's link. */
+  readonly pullRequest?: string;
+  /**
+   * Whether the owner may tap Approve on the step that waits for her. Only a step with no pull request (a prototype)
+   * can be approved by a tap; one with a pull request is approved by its merge. Absent when no step waits.
+   */
+  readonly canApprove?: boolean;
   /** Between two steps: the stage whose teammate the row waits for ("Waiting for a Reviewer"). */
   readonly waitingFor?: Stage;
   /** The stage whose work is finished and waits for the owner's approval. */
@@ -66,6 +75,7 @@ interface Sighting {
   readonly active: boolean;
   readonly model?: string;
   readonly threadId?: string;
+  readonly pullRequest?: string;
   /** Set for a quick fix's thread: it decides the row's chain. */
   readonly quick?: true;
 }
@@ -98,6 +108,7 @@ function sightingsOf(
       active: reviewed === undefined && endsAt > nowMs,
       ...(session.model !== undefined ? { model: session.model } : {}),
       ...(session.threadId !== undefined ? { threadId: session.threadId } : {}),
+      ...(session.pullRequest !== undefined ? { pullRequest: session.pullRequest } : {}),
       ...(session.role?.quick === true ? { quick: true as const } : {}),
     });
   }
@@ -146,6 +157,7 @@ function viewOf(
       ...(last !== undefined ? { teammate: last.teammate } : {}),
       ...(last?.model !== undefined ? { model: last.model } : {}),
       ...(last?.threadId !== undefined ? { threadId: last.threadId } : {}),
+      ...(last?.pullRequest !== undefined ? { pullRequest: last.pullRequest } : {}),
       working: here.some((s) => s.active),
     };
   });
@@ -185,9 +197,13 @@ function viewOf(
   const holder = latest(inStage(current).filter((s) => s.active));
   const waitingFor =
     holder === undefined && next !== undefined && !inStage(next).some((s) => s.active) ? next : undefined;
+  const currentStep = steps.find((step) => step.stage === current);
+  const waitingStep = steps.find((step) => step.stage === waiting);
   return {
     ...base,
     stage: current,
+    ...(currentStep?.pullRequest !== undefined ? { pullRequest: currentStep.pullRequest } : {}),
+    ...(waiting !== undefined ? { canApprove: waitingStep?.pullRequest === undefined } : {}),
     ...(holder !== undefined ? { holder: holder.teammate } : {}),
     ...(holder?.threadId !== undefined ? { threadId: holder.threadId } : {}),
     ...(waitingFor !== undefined ? { waitingFor } : {}),
