@@ -118,6 +118,7 @@ export async function startOffice({
     book: featureBook,
     view: () => projection.features(),
     now: () => clock.now().getTime(),
+    hasThread: (sessionId) => projection.hasThread(sessionId),
     changed: () => {
       projection.refresh();
     },
@@ -127,7 +128,11 @@ export async function startOffice({
     bus,
     clock,
     roster,
-    featureNotes: { approvals: () => featureDesk.approvals(), names: () => featureDesk.names() },
+    featureNotes: {
+      approvals: () => featureDesk.approvals(),
+      names: () => featureDesk.names(),
+      roles: () => featureDesk.roles(),
+    },
   });
   projection.start();
   // The model rule: the owner's standing approvals live in the same database; alerts are worked out live.

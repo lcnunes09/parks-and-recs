@@ -84,6 +84,8 @@ export interface AppProps {
   readonly onApproveFeature?: (project: string, feature: string, stage: string) => void;
   /** Names the feature of the thread a card is about. Left out, cards cannot name one. */
   readonly onNameFeature?: (agentId: string, name: string) => void;
+  /** Sends the role you chose for a thread that named none. Left out, the row has no role choice. */
+  readonly onChooseRole?: (sessionId: string, role: string) => void;
   /** Sends your name for a project to the office (empty clears it). Left out (as in tests), cards have no Rename. */
   readonly onRenameProject?: (project: string, name: string) => void;
   /** The office icon's own drawing, for the tab's waiting badge. Left out, only the tab title counts. */
@@ -109,6 +111,7 @@ export function App({
   onAlerts,
   onApproveFeature,
   onNameFeature,
+  onChooseRole,
   onRenameProject,
   iconSvg,
 }: AppProps) {
@@ -280,6 +283,7 @@ export function App({
                 modelRules={modelRules}
                 features={features}
                 threads={threads}
+                {...(onChooseRole ? { onChooseRole } : {})}
               />
             ),
           },

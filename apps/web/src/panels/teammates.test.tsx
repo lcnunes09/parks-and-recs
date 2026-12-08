@@ -148,6 +148,44 @@ describe("the rows for threads in line and with no role", () => {
     fireEvent.change(screen.getByLabelText("Choose a role"), { target: { value: "builder" } });
     expect(choose).toHaveBeenCalledWith("n", "builder");
   });
+
+  it("offers the closed list of roles by name and sends the role as the office keeps it", () => {
+    const thread = { project: "p", sessionId: "n", teammate: "generalist", working: true, since: 0 };
+    const choose = vi.fn();
+    render(<NoRoleRow thread={thread} onChooseRole={choose} />);
+    const options = [...screen.getByLabelText("Choose a role").querySelectorAll("option")].map(
+      (o) => o.textContent,
+    );
+    expect(options).toEqual([
+      "Choose a role…",
+      "Spec writer",
+      "UX designer",
+      "Builder",
+      "Quick fix",
+      "Reviewer",
+      "QA tester",
+      "Release keeper",
+      "Generalist",
+    ]);
+    fireEvent.change(screen.getByLabelText("Choose a role"), { target: { value: "spec writer" } });
+    expect(choose).toHaveBeenCalledWith("n", "spec writer");
+  });
+});
+
+describe("choosing a role from the Teammates view", () => {
+  it("lets you choose a role for a thread with no role yet, once the window can send it", () => {
+    const choose = vi.fn();
+    const lone: ThreadBoard = {
+      lone: [
+        { project: "p", sessionId: "n", teammate: "generalist", working: true, since: 0, roleMissing: true },
+      ],
+      waiting: [],
+    };
+    render(<BoardTab rows={rows} now={NOW} onSelect={noop} threads={lone} onChooseRole={choose} />);
+    fireEvent.click(screen.getByRole("button", { name: "Teammates", pressed: false }));
+    fireEvent.change(screen.getByLabelText("Choose a role"), { target: { value: "reviewer" } });
+    expect(choose).toHaveBeenCalledWith("n", "reviewer");
+  });
 });
 
 describe("the Board switch", () => {

@@ -31,6 +31,8 @@ export interface BoardTabProps {
   readonly features?: readonly FeatureView[];
   /** Threads in line and with no role, for the Teammates view (seat-threads-by-role). */
   readonly threads?: ThreadBoard;
+  /** Sends the role you chose for a thread with no role yet (seat-threads-by-role). */
+  readonly onChooseRole?: (sessionId: string, role: string) => void;
 }
 
 const NO_THREADS: ThreadBoard = { lone: [], waiting: [] };
@@ -49,6 +51,7 @@ export function BoardTab({
   modelRules = NO_MODEL_RULES,
   features = [],
   threads = NO_THREADS,
+  onChooseRole,
 }: BoardTabProps) {
   const [view, setView] = useState<"threads" | "teammates">("threads");
   // When nobody has reported a number, say so once and show dashes (spec: polish-office-ux, Quiet pages say so once).
@@ -74,7 +77,14 @@ export function BoardTab({
         {view === "teammates" && <TeammatesCount rows={rows} threads={threads} />}
       </div>
       {view === "teammates" ? (
-        <TeammatesView rows={rows} now={now} onSelect={onSelect} threads={threads} modelRules={modelRules} />
+        <TeammatesView
+          rows={rows}
+          now={now}
+          onSelect={onSelect}
+          threads={threads}
+          modelRules={modelRules}
+          {...(onChooseRole ? { onChooseRole } : {})}
+        />
       ) : (
         <>
           <p className="lede">

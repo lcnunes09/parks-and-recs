@@ -7,6 +7,10 @@ interface ApprovalRow {
   readonly stage: Stage;
   readonly approved_at: number;
 }
+interface RoleRow {
+  readonly session_id: string;
+  readonly role: string;
+}
 interface NameRow {
   readonly session_id: string;
   readonly feature: string;
@@ -24,6 +28,11 @@ const SCHEMA = `
     session_id TEXT PRIMARY KEY,
     feature    TEXT NOT NULL,
     named_at   INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS thread_roles (
+    session_id TEXT PRIMARY KEY,
+    role       TEXT NOT NULL,
+    chosen_at  INTEGER NOT NULL
   )`;
 
 /** The most names kept: the oldest are dropped first, so a table can never grow without end. */
@@ -82,6 +91,27 @@ export class SqliteFeatureBook {
       .prepare(
         `DELETE FROM feature_names WHERE session_id NOT IN
            (SELECT session_id FROM feature_names ORDER BY named_at DESC, session_id LIMIT ?)`,
+      )
+      .run(MAX_NAMES);
+  }
+
+  /** The roles you chose for threads that named none, by thread. */
+  roles(): Map<string, string> {
+    const rows = this.db.prepare("SELECT session_id, role FROM thread_roles").all() as RoleRow[];
+    return new Map(rows.map((r) => [r.session_id, r.role]));
+  }
+
+  chooseRole(sessionId: string, role: string, at: number): void {
+    this.db
+      .prepare(
+        `INSERT INTO thread_roles (session_id, role, chosen_at) VALUES (?, ?, ?)
+         ON CONFLICT (session_id) DO UPDATE SET role = excluded.role, chosen_at = excluded.chosen_at`,
+      )
+      .run(sessionId, role, at);
+    this.db
+      .prepare(
+        `DELETE FROM thread_roles WHERE session_id NOT IN
+           (SELECT session_id FROM thread_roles ORDER BY chosen_at DESC, session_id LIMIT ?)`,
       )
       .run(MAX_NAMES);
   }

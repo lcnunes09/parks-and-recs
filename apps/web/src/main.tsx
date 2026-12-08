@@ -101,6 +101,9 @@ const show = (iconSvg?: string) => {
         onNameFeature={(agentId, name) => {
           connection.nameFeature(agentId, name);
         }}
+        onChooseRole={(sessionId, role) => {
+          connection.chooseRole(sessionId, role);
+        }}
         onRenameProject={(project, name) => {
           connection.renameProject(project, name);
         }}

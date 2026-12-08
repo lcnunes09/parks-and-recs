@@ -232,9 +232,15 @@ describe("your walks", () => {
       JSON.stringify({ type: "feature_name", agentId: "builder", feature: "inbox-zero" }),
     ]);
 
+    expect(h.connection.chooseRole("thread-1", "reviewer")).toBe(true);
+    expect(h.last().sent.at(-1)).toBe(
+      JSON.stringify({ type: "role_choose", sessionId: "thread-1", role: "reviewer" }),
+    );
+
     const idle = harness();
     idle.connection.start();
     idle.last().handlers.onOpen();
+    expect(idle.connection.chooseRole("thread-1", "reviewer")).toBe(false);
     expect(idle.connection.approveFeature("p", "f", "spec")).toBe(false);
     expect(idle.connection.nameFeature("builder", "f")).toBe(false);
   });
