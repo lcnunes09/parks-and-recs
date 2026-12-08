@@ -4,7 +4,7 @@
 
 ### Requirement: An extra walks in and walks out
 An extra SHALL walk in from the door to the new-hires desk when they join, and walk back to the door and leave when
-their thread is done, each walk of a short fixed length. Their desk SHALL become free as the leaving walk starts. With reduced motion, they appear
+their thread is done, each walk of a short fixed length (2.4 seconds), carrying a small box on the way out. Their desk SHALL become free as the leaving walk starts. With reduced motion, they appear
 and disappear without a walk.
 
 #### Scenario: Leaving walk
