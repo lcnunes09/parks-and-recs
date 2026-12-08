@@ -22,5 +22,5 @@ export {
   type LoneRow,
 } from "./features.ts";
 export { waitingWords, type WaitingWords } from "./waiting-words.ts";
-export { roleOfTitle, ROLE_NAMES, ROLE_TAGS, type ThreadRole } from "./thread-role.ts";
+export { roleOfTitle, ROLE_NAMES, ROLE_TAGS, titleWithoutRole, type ThreadRole } from "./thread-role.ts";
 export { deriveThreadBoard, threadBoardFrom, type ThreadBoard } from "./thread-board.ts";

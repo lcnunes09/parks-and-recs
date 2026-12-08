@@ -55,7 +55,7 @@ export function BoardTab({
   const nobodyReported = rows.every((row) => row.work === undefined);
   return (
     <section className="page board-page">
-      <h2>Who is working on what</h2>
+      <h2>Board</h2>
       <div className="board-head">
         <div className="seg" role="group" aria-label="View">
           {(["threads", "teammates"] as const).map((choice) => (

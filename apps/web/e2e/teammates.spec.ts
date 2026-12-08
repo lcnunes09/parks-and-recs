@@ -24,19 +24,25 @@ test("the Board switches to a Teammates view with a count line, extras and a hel
   page,
 }) => {
   await open(page);
-  // Two builders: the second is a hired extra. One thread names no role.
+  // Builder threads: the first sits with Leo, the next four are hired extras, and the sixth waits in line (the
+  // limit is four extras). One more thread names no role.
   await thread("tm-build-1", "Builder: Teammates view one", { project: "teammates-demo" });
   await thread("tm-build-2", "Builder: Teammates view two", { project: "teammates-demo" });
   await thread("tm-none", "Untitled thread", { project: "teammates-demo" });
+  for (const n of [3, 4, 5, 6]) await thread(`tm-build-${String(n)}`, `Builder: Teammates view ${String(n)}`);
 
   await page.getByRole("tab", { name: "Board" }).click();
   await page.getByRole("button", { name: "Teammates", exact: true }).click();
 
   await expect(page.getByRole("button", { name: "Teammates", pressed: true })).toBeVisible();
-  await expect(page.locator(".teammate-count")).toContainText(/teammates · 1 extra/);
-  await expect(page.getByText("Builder, extra")).toBeVisible();
+  await expect(page.locator(".teammate-count")).toContainText(/teammates · 4 extras · 1 waiting in line/);
+  await expect(page.getByText(/^Waiting .* for a Builder · first in line$/)).toBeVisible();
+  await expect(page.getByText("Builder, extra").first()).toBeVisible();
   await expect(page.getByText("No role yet · held here")).toBeVisible();
+  // Tall enough to show the whole table and the rows for the thread in line and the one with no role.
+  await page.setViewportSize({ width: 1280, height: 1250 });
   await page.screenshot({ path: "design-shots/desktop-board-teammates.png" });
+  await page.setViewportSize({ width: 1280, height: 720 });
 
   // Every teammate shows a face, and a tap opens the card as in the office.
   await expect(page.locator("table.teammates .avatar").first()).toBeVisible();

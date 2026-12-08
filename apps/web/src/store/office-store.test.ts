@@ -48,6 +48,35 @@ describe("office store", () => {
     expect(rowsOf(store.getState()).map((r) => r.agentId)).toEqual(["builder", "reviewer", "codex"]);
   });
 
+  it("gives an extra hired for a role the roster's model for that role, until its own session says", () => {
+    const store = createOfficeStore();
+    const model = { id: "claude-sonnet-5-5", source: "team-default" as const };
+    store.getState().apply({
+      type: "snapshot",
+      team: [
+        {
+          ...team[0],
+          agentId: "builder",
+          title: "Builder",
+          kind: "claude-code-subagent",
+          desk: [],
+          seat: 4,
+          model,
+        },
+        ...team.slice(1),
+      ],
+      agents: [
+        {
+          agentId: "extra:nova",
+          state: "thinking",
+          extra: { name: "Nova", look: {}, desk: [], skill: "builder" },
+        },
+      ],
+    });
+    const nova = rowsOf(store.getState()).find((r) => r.agentId === "extra:nova");
+    expect(nova?.member.model).toEqual(model);
+  });
+
   it("gives an extra Codex teammate the Codex kind, so it gets the Codex chip and no model rule", () => {
     const store = createOfficeStore();
     store.getState().apply({

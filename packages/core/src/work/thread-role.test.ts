@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { roleOfTitle, ROLE_NAMES, ROLE_TAGS } from "./thread-role.ts";
+import { roleOfTitle, ROLE_NAMES, ROLE_TAGS, titleWithoutRole } from "./thread-role.ts";
 
 describe("roleOfTitle", () => {
   it.each([
@@ -63,5 +63,19 @@ describe("role names for screens", () => {
     for (const { skill } of ROLE_TAGS.values()) expect(ROLE_NAMES.get(skill)).toBeDefined();
     expect(ROLE_NAMES.get("qa-tester")).toBe("QA tester");
     expect(ROLE_NAMES.get("ux-designer")).toBe("UX designer");
+  });
+});
+
+describe("titleWithoutRole", () => {
+  it("drops a leading role tag and keeps the rest of the title", () => {
+    expect(titleWithoutRole("Builder: Fix export")).toBe("Fix export");
+    expect(titleWithoutRole("  quick fix :  typo ")).toBe("typo");
+    expect(titleWithoutRole("QA tester: Check the board")).toBe("Check the board");
+  });
+
+  it("leaves a title alone when its first word is not a role", () => {
+    expect(titleWithoutRole("Fix: export")).toBe("Fix: export");
+    expect(titleWithoutRole("Untitled thread")).toBe("Untitled thread");
+    expect(titleWithoutRole(undefined)).toBeUndefined();
   });
 });

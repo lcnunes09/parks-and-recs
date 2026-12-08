@@ -291,14 +291,12 @@ export function rowsOf(
       ...(used === undefined ? {} : { work: used }),
     };
   });
-  return [
-    ...team,
-    ...extraRows(
-      state,
-      team.map((row) => row.member.seat),
-    ),
-  ];
+  return [...team, ...extraRows(state, team)];
 }
+
+/** The model the roster sets for a role, found on the teammate who holds it. */
+const roleModel = (team: readonly AgentRow[], skill: string | undefined) =>
+  skill === undefined ? undefined : team.find((row) => row.agentId === skill)?.member.model;
 
 /**
  * Extra teammates (one-teammate-per-thread): people the team list does not have. Each takes the next free
@@ -311,10 +309,10 @@ function extraRows(
     readonly budget?: Budget | undefined;
     readonly work?: WorkView | undefined;
   },
-  taken: readonly number[],
+  team: readonly AgentRow[],
 ): AgentRow[] {
   const work = state.work ?? NO_WORK;
-  const used = new Set(taken);
+  const used = new Set(team.map((row) => row.member.seat));
   let seat = FIRST_HIRE_SEAT;
   const extras = [...state.agents.values()]
     .filter((agent) => agent.extra !== undefined)
@@ -323,6 +321,7 @@ function extraRows(
     while (used.has(seat)) seat += 1;
     used.add(seat);
     const extra = agent.extra as NonNullable<AgentView["extra"]>;
+    const modelFor = roleModel(team, extra.skill);
     const member: SeatedMember = {
       agentId: agent.agentId,
       name: extra.name,
@@ -333,6 +332,8 @@ function extraRows(
       desk: extra.desk,
       look: extra.look,
       seat,
+      // Hired for a role, they run on that role's model until their own thread says which one it is.
+      ...(modelFor === undefined ? {} : { model: modelFor }),
     };
     const worked = workOf(work, agent.agentId);
     return {

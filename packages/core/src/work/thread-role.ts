@@ -37,3 +37,9 @@ export function roleOfTitle(title: string | undefined): ThreadRole | undefined {
   const tag = /^\s*([A-Za-z ]{1,20}?)\s*:/.exec(title ?? "")?.[1];
   return tag === undefined ? undefined : ROLE_TAGS.get(tag.trim().replace(/\s+/g, " ").toLowerCase());
 }
+
+/** A title without its role tag ("Builder: Fix export" as "Fix export"), for screens that show the role elsewhere. */
+export function titleWithoutRole(title: string | undefined): string | undefined {
+  if (title === undefined || roleOfTitle(title) === undefined) return title;
+  return title.slice(title.indexOf(":") + 1).trim();
+}

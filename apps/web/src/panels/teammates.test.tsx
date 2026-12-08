@@ -61,6 +61,20 @@ describe("the Teammates view (seat-threads-by-role)", () => {
     expect(within(row).getByText("700k")).toBeDefined();
   });
 
+  it("shows the thread's title without its role tag, since the role is already beside the name", () => {
+    const titled = { ...leo, sessionName: "Builder: Fix the export button" };
+    render(<TeammatesView rows={[titled]} now={NOW} onSelect={noop} threads={empty} />);
+    expect(screen.getByText(/Thinking · Fix the export button/)).toBeDefined();
+    expect(screen.queryByText(/Builder: Fix/)).toBeNull();
+  });
+
+  it("heads the tokens column 'Work tokens' and right-aligns its numbers", () => {
+    render(<TeammatesView rows={[leo]} now={NOW} onSelect={noop} threads={empty} />);
+    const head = screen.getByRole("columnheader", { name: "Work tokens" });
+    expect(head.className).toContain("num");
+    expect(document.querySelector("table.teammates td.num")).not.toBeNull();
+  });
+
   it("marks a hired extra with its role", () => {
     render(<TeammatesView rows={rows} now={NOW} onSelect={noop} threads={empty} />);
     expect(screen.getByText("Builder, extra")).toBeDefined();
@@ -90,6 +104,10 @@ describe("the Teammates view (seat-threads-by-role)", () => {
     render(<TeammatesView rows={rows} now={NOW} onSelect={noop} threads={threads} />);
     const row = screen.getByRole("rowheader", { name: /Sam/ }).closest("tr") as HTMLElement;
     expect(within(row).getByText("No role yet · held here")).toBeDefined();
+    // The same thread also has its own row under the table, where a role can be chosen once windows can send it.
+    expect(screen.getByRole("list", { name: "Threads waiting in line" }).textContent).toContain(
+      "No role yet",
+    );
   });
 
   it("lists the threads in line under the table", () => {

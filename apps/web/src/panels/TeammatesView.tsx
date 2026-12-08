@@ -1,4 +1,4 @@
-import type { ThreadBoard } from "@parks-and-recs/core";
+import { titleWithoutRole, type ThreadBoard } from "@parks-and-recs/core";
 import {
   byUrgency,
   countLine,
@@ -14,7 +14,7 @@ import {
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
 import { ModelChip } from "./ModelRule.tsx";
-import { WaitingRow } from "./QueueRows.tsx";
+import { NoRoleRow, WaitingRow } from "./QueueRows.tsx";
 import { Star } from "./Star.tsx";
 
 export interface TeammatesViewProps {
@@ -25,6 +25,12 @@ export interface TeammatesViewProps {
   /** Threads in line, and the one with no role yet (seat-threads-by-role). */
   readonly threads: ThreadBoard;
   readonly modelRules?: ModelRules;
+}
+
+/** The row with its thread title minus the role tag, which the role beside the name already says. */
+function withPlainTitle(row: AgentRow): AgentRow {
+  const title = titleWithoutRole(row.sessionName);
+  return title === undefined || title === row.sessionName ? row : { ...row, sessionName: title };
 }
 
 /** The view lists everyone, but a teammate on a thread comes before one who is free. */
@@ -73,7 +79,7 @@ export function TeammatesView({
               <th scope="col">On now</th>
               <th scope="col">Model</th>
               <th scope="col" className="num">
-                Work tokens today
+                Work tokens
               </th>
             </tr>
           </thead>
@@ -107,14 +113,14 @@ export function TeammatesView({
                       {row.project !== undefined && (
                         <ProjectChip name={row.project} colour={projectColour(row.project)} />
                       )}{" "}
-                      {doingNow(row)}
+                      {doingNow(withPlainTitle(row))}
                     </>
                   )}
                 </td>
                 <td data-label="Model">
                   <ModelChip row={row} rules={modelRules} fallback="—" />
                 </td>
-                <td className="num" data-label="Work tokens today">
+                <td className="num" data-label="Work tokens">
                   {row.work === undefined ? "—" : k(row.work.today)}
                 </td>
               </tr>
@@ -122,8 +128,11 @@ export function TeammatesView({
           </tbody>
         </table>
       </div>
-      {inLine.length > 0 && (
+      {(inLine.length > 0 || noRole.size > 0) && (
         <ul className="queue" aria-label="Threads waiting in line">
+          {[...noRole.values()].map((thread) => (
+            <NoRoleRow key={thread.sessionId} thread={thread} />
+          ))}
           {inLine.map((thread, index) => (
             <WaitingRow key={thread.sessionId} thread={thread} position={index + 1} now={now} rows={rows} />
           ))}

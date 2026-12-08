@@ -2283,8 +2283,17 @@ a.answer-place {
 }
 
 .teammate-count {
-  margin: 0;
+  margin: 0 0 0 auto;
   color: var(--muted);
+}
+
+/* Numbers line up on the right where the table is a table; the phone's cards keep them with their label. */
+@media (min-width: 761px) {
+  .board.teammates th.num,
+  .board.teammates td.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
 }
 
 .board.teammates .who .job {

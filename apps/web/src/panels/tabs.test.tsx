@@ -156,7 +156,7 @@ describe("BoardTab", () => {
       "QA tester Free———",
     ]);
     expect(onSelect).toHaveBeenCalledWith("qa");
-    expect(screen.getByRole("heading", { level: 2, name: "Who is working on what" })).toBeDefined();
+    expect(screen.getByRole("heading", { level: 2, name: "Board" })).toBeDefined();
     expect(within(body).getAllByRole("row")[0]?.querySelector(".avatar")).not.toBeNull();
   });
 });
