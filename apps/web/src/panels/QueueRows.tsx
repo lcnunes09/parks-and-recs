@@ -1,4 +1,4 @@
-import { ROLE_NAMES, type LoneRow, type WaitingThread } from "@parks-and-recs/core";
+import { ROLE_NAMES, ROLE_TAGS, type LoneRow, type WaitingThread } from "@parks-and-recs/core";
 import { inLineWords, projectColour, type Named } from "../office-model/index.ts";
 import { ProjectChip } from "./Avatar.tsx";
 
@@ -32,7 +32,7 @@ export function NoRoleRow({
   onChooseRole,
 }: {
   readonly thread: LoneRow;
-  readonly onChooseRole?: (sessionId: string, skill: string) => void;
+  readonly onChooseRole?: (sessionId: string, role: string) => void;
 }) {
   return (
     <li className="noroleyet">
@@ -48,9 +48,9 @@ export function NoRoleRow({
           }}
         >
           <option value="">Choose a role…</option>
-          {[...ROLE_NAMES.entries()].map(([skill, name]) => (
-            <option key={skill} value={skill}>
-              {name}
+          {[...ROLE_TAGS.entries()].map(([key, role]) => (
+            <option key={key} value={key}>
+              {role.quick === true ? "Quick fix" : (ROLE_NAMES.get(role.skill) ?? key)}
             </option>
           ))}
         </select>

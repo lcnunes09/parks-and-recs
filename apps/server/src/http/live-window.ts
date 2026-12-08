@@ -4,6 +4,7 @@ import {
   MODEL_TOOL,
   parseAlerts,
   isFeatureName,
+  roleOfKey,
   STAGES,
   type ChatLine,
   type Stage,
@@ -73,7 +74,7 @@ export interface LiveWindowDeps {
   /** The model rule: approvals and alerts, and the owner's Approve and Remove. */
   readonly modelRules?: Pick<ModelRules, "view" | "approveAlert" | "approveAsked" | "remove">;
   /** Your feature approvals and thread names (work-pipeline). Left out, windows get no features and cannot approve. */
-  readonly features?: Pick<FeatureDesk, "approve" | "name">;
+  readonly features?: Pick<FeatureDesk, "approve" | "name" | "chooseRole">;
   /** Your "Needs you alerts" switches, kept by the office for every window (spec: needs-you-alert). */
   readonly alerts?: Pick<AlertSettings, "view" | "set">;
   /** The names you gave projects, kept by the office for every window (spec: tidy-office-panels). */
@@ -172,6 +173,17 @@ export function parseFeatureName(
   if (typeof agentId !== "string" || !NOTE_ID.test(agentId)) return undefined;
   if (feature === "") return { agentId, feature: undefined };
   return typeof feature === "string" && isFeatureName(feature) ? { agentId, feature } : undefined;
+}
+
+/** Your choice of a role for a thread that named none: a thread id as notes write it, and a role from the closed list. */
+export function parseRoleChoice(
+  text: string,
+): { readonly sessionId: string; readonly role: string } | undefined {
+  const message = parseJson(text);
+  if (message?.type !== "role_choose") return undefined;
+  const { sessionId, role } = message;
+  if (typeof sessionId !== "string" || !NOTE_ID.test(sessionId)) return undefined;
+  return typeof role === "string" && roleOfKey(role) !== undefined ? { sessionId, role } : undefined;
 }
 
 /** Your new name for a project (empty clears it). Anything but two plain strings is ignored. */
@@ -301,6 +313,11 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
         // The thread the card is about, found by the office: a window never names a session id.
         const sessionId = deps.projection.sessionOf(naming.agentId);
         if (sessionId !== undefined) deps.features?.name(sessionId, naming.feature);
+        return;
+      }
+      const roleChoice = deps.features === undefined ? undefined : parseRoleChoice(text);
+      if (roleChoice !== undefined) {
+        deps.features?.chooseRole(roleChoice.sessionId, roleChoice.role);
         return;
       }
       const rename = deps.projectNames === undefined ? undefined : parseRenameMessage(text);

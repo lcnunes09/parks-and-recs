@@ -1,4 +1,4 @@
-import { STAGES, type FeatureApproval, type FeatureView, type Stage } from "@parks-and-recs/core";
+import { roleOfKey, STAGES, type FeatureApproval, type FeatureView, type Stage } from "@parks-and-recs/core";
 
 export interface FeatureBook {
   approvals(): FeatureApproval[];
@@ -6,6 +6,8 @@ export interface FeatureBook {
   names(): Map<string, string>;
   name(sessionId: string, feature: string, at: number): void;
   unname(sessionId: string): void;
+  roles(): Map<string, string>;
+  chooseRole(sessionId: string, role: string, at: number): void;
 }
 
 export interface FeatureDeskDeps {
@@ -13,6 +15,8 @@ export interface FeatureDeskDeps {
   /** The board as it is right now, so only a real ask can be approved. */
   readonly view: () => readonly FeatureView[];
   readonly now: () => number;
+  /** Whether the office knows this thread, so a made-up id cannot be given a role. */
+  readonly hasThread: (sessionId: string) => boolean;
   /** Called after a change, so the office works out the board again and tells every window. */
   readonly changed: () => void;
 }
@@ -34,6 +38,19 @@ export class FeatureDesk {
 
   names(): ReadonlyMap<string, string> {
     return this.deps.book.names();
+  }
+
+  /** The roles you chose for threads that named none (seat-threads-by-role). */
+  roles(): ReadonlyMap<string, string> {
+    return this.deps.book.roles();
+  }
+
+  /** Keeps the role you chose for a thread, but only a role from the closed list and a thread the office knows. */
+  chooseRole(sessionId: string, role: string): boolean {
+    if (roleOfKey(role) === undefined || !this.deps.hasThread(sessionId)) return false;
+    this.deps.book.chooseRole(sessionId, role, this.deps.now());
+    this.deps.changed();
+    return true;
   }
 
   /** Records your approval, but only for a stage that really waits for it (a stale or made-up tap does nothing). */

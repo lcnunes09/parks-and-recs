@@ -16,13 +16,14 @@ const waitingSpec: FeatureView = {
   lastSeenAt: 0,
 };
 
-function setup(view: readonly FeatureView[] = [waitingSpec]) {
+function setup(view: readonly FeatureView[] = [waitingSpec], known: readonly string[] = ["thread-1"]) {
   const book = SqliteFeatureBook.open(":memory:");
   let changes = 0;
   const desk = new FeatureDesk({
     book,
     view: () => view,
     now: () => 1_000,
+    hasThread: (sessionId) => known.includes(sessionId),
     changed: () => {
       changes += 1;
     },
@@ -64,5 +65,28 @@ describe("FeatureDesk", () => {
     const again = SqliteFeatureBook.open(path);
     expect(again.approvals()).toHaveLength(1);
     expect(again.names().get("s1")).toBe("f");
+  });
+
+  it("keeps the role you chose for a thread that has none, and tells the office", () => {
+    const { desk, changes } = setup();
+    expect(desk.chooseRole("thread-1", "reviewer")).toBe(true);
+    expect(desk.roles().get("thread-1")).toBe("reviewer");
+    expect(changes()).toBe(1);
+  });
+
+  it("refuses a role that is not on the closed list, and a thread the office does not know", () => {
+    const { desk, changes } = setup();
+    expect(desk.chooseRole("thread-1", "plumber")).toBe(false);
+    expect(desk.chooseRole("other", "reviewer")).toBe(false);
+    expect(desk.roles().size).toBe(0);
+    expect(changes()).toBe(0);
+  });
+
+  it("remembers a chosen role across a restart (same database file)", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "roles-")), "office.db");
+    const first = SqliteFeatureBook.open(path);
+    first.chooseRole("s1", "builder", 5);
+    first.close();
+    expect(SqliteFeatureBook.open(path).roles().get("s1")).toBe("builder");
   });
 });

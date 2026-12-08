@@ -27,7 +27,7 @@
 
 ## 5. Screens (the owner approved the layout on the prototype)
 
-- [ ] 5.1 The "no role yet" row with a role choice stored as an allow-listed override, and the queued wording "Waiting N min for a <Role> · first in line" (the panel is `name-the-ask-in-needs-you`)
+- [x] 5.1 The "no role yet" row with a role choice stored as an allow-listed override, and the queued wording "Waiting N min for a <Role> · first in line" (the panel is `name-the-ask-in-needs-you`)
 - [x] 5.2 Free teammates with portraits; the Teammates view on the Board with its count line and tap-to-open card, and the phone version
 - [ ] 5.3 Design check with screenshots against the approved prototype
 

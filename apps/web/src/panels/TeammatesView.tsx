@@ -25,6 +25,8 @@ export interface TeammatesViewProps {
   /** Threads in line, and the one with no role yet (seat-threads-by-role). */
   readonly threads: ThreadBoard;
   readonly modelRules?: ModelRules;
+  /** Sends the role you chose for a thread with no role yet. Left out, the row only says it has none. */
+  readonly onChooseRole?: (sessionId: string, role: string) => void;
 }
 
 /** The row with its thread title minus the role tag, which the role beside the name already says. */
@@ -59,6 +61,7 @@ export function TeammatesView({
   onSelect,
   threads,
   modelRules = NO_MODEL_RULES,
+  onChooseRole,
 }: TeammatesViewProps) {
   // A thread with no role holds Sam, so Sam is not free while one waits for a role.
   const noRole = new Map(threads.lone.filter((t) => t.roleMissing === true).map((t) => [t.teammate, t]));
@@ -131,7 +134,11 @@ export function TeammatesView({
       {(inLine.length > 0 || noRole.size > 0) && (
         <ul className="queue" aria-label="Threads waiting in line">
           {[...noRole.values()].map((thread) => (
-            <NoRoleRow key={thread.sessionId} thread={thread} />
+            <NoRoleRow
+              key={thread.sessionId}
+              thread={thread}
+              {...(onChooseRole !== undefined ? { onChooseRole } : {})}
+            />
           ))}
           {inLine.map((thread, index) => (
             <WaitingRow key={thread.sessionId} thread={thread} position={index + 1} now={now} rows={rows} />

@@ -9,7 +9,7 @@ import { MINUTE, makeEvent, manualClock, testRoster } from "../test-support/even
 import { freePort } from "../test-support/net.ts";
 import { FeatureDesk } from "../work/feature-desk.ts";
 import { SqliteFeatureBook } from "../work/sqlite-feature-book.ts";
-import { parseFeatureApproval, parseFeatureName } from "./live-window.ts";
+import { parseFeatureApproval, parseFeatureName, parseRoleChoice } from "./live-window.ts";
 import { buildOfficeApp, type OfficeApp } from "./office-app.ts";
 
 const TOKEN = "test-token-that-is-long-enough-0123456789";
@@ -28,6 +28,7 @@ async function setup() {
     book,
     view: () => projection.features(),
     now: () => clock.now().getTime(),
+    hasThread: (sessionId) => projection.hasThread(sessionId),
     changed: () => {
       projection.refresh();
     },
@@ -154,5 +155,22 @@ describe("parseFeatureApproval and parseFeatureName", () => {
     expect(parseFeatureName(name(""))).toEqual({ agentId: "builder", feature: undefined });
     expect(parseFeatureName(name("Not A Name"))).toBeUndefined();
     expect(parseFeatureName(name(7))).toBeUndefined();
+  });
+});
+
+describe("parseRoleChoice", () => {
+  const choose = (o: object) =>
+    JSON.stringify({ type: "role_choose", sessionId: "thread-1", role: "reviewer", ...o });
+
+  it("reads a thread and a role from the closed list, and nothing else", () => {
+    expect(parseRoleChoice(choose({}))).toEqual({ sessionId: "thread-1", role: "reviewer" });
+    expect(parseRoleChoice(choose({ role: "quick fix" }))).toEqual({
+      sessionId: "thread-1",
+      role: "quick fix",
+    });
+    expect(parseRoleChoice(choose({ role: "plumber" }))).toBeUndefined();
+    expect(parseRoleChoice(choose({ role: 7 }))).toBeUndefined();
+    expect(parseRoleChoice(choose({ sessionId: "a/b" }))).toBeUndefined();
+    expect(parseRoleChoice("not json")).toBeUndefined();
   });
 });

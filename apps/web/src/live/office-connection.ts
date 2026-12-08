@@ -399,6 +399,13 @@ export class OfficeConnection {
     return true;
   }
 
+  /** Sends the role you chose for a thread that named none (a key from the closed list). Only on a live connection. */
+  chooseRole(sessionId: string, role: string): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "role_choose", sessionId, role }));
+    return true;
+  }
+
   /** Names the feature of the thread a teammate's card is about; an empty name takes it away. */
   nameFeature(agentId: string, feature: string): boolean {
     if (!this.live || this.socket === undefined) return false;

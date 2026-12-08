@@ -5,6 +5,7 @@ import {
   emptyEngineState,
   featuresFrom,
   threadBoardFrom,
+  withChosenRoles,
   type ThreadBoard,
   type FeatureApproval,
   type FeatureView,
@@ -28,6 +29,8 @@ export interface OfficeProjectionDeps {
   readonly featureNotes?: {
     approvals(): readonly FeatureApproval[];
     names(): ReadonlyMap<string, string>;
+    /** The roles the owner chose for threads that named none, by thread. */
+    roles?(): ReadonlyMap<string, string>;
   };
 }
 
@@ -90,20 +93,30 @@ export class OfficeProjection {
 
   /** The session a teammate's card is about right now, so a feature name given on the card goes to the right thread. */
   sessionOf(agentId: string): string | undefined {
-    return deciderSessions(this.engine, this.deps.clock, this.deps.roster).get(agentId);
+    return deciderSessions(this.seated(), this.deps.clock, this.deps.roster).get(agentId);
+  }
+
+  /** Whether the office has heard from this thread, so only a real thread can be given a role. */
+  hasThread(sessionId: string): boolean {
+    return [...this.engine.sessions.values()].some((session) => session.sessionId === sessionId);
+  }
+
+  /** The engine as the office shows it: the roles the owner chose are added to threads that named none. */
+  private seated(): EngineState {
+    return withChosenRoles(this.engine, this.deps.featureNotes?.roles?.() ?? new Map());
   }
 
   private agentStates(): AgentDisplayState[] {
-    return agentStatesFrom(this.engine, this.deps.clock, this.deps.roster, this.deps.featureNotes?.names());
+    return agentStatesFrom(this.seated(), this.deps.clock, this.deps.roster, this.deps.featureNotes?.names());
   }
 
   private featuresNow(): FeatureView[] {
     const notes = this.deps.featureNotes;
-    return featuresFrom(this.engine, this.deps.clock, this.deps.roster, notes?.approvals(), notes?.names());
+    return featuresFrom(this.seated(), this.deps.clock, this.deps.roster, notes?.approvals(), notes?.names());
   }
 
   private threadsNow(): ThreadBoard {
-    return threadBoardFrom(this.engine, this.deps.clock, this.deps.roster, this.deps.featureNotes?.names());
+    return threadBoardFrom(this.seated(), this.deps.clock, this.deps.roster, this.deps.featureNotes?.names());
   }
 
   /** Every project with a note in the last 30 days, newest first (Projects tab). */
