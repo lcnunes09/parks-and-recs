@@ -6,7 +6,7 @@
 - [ ] 1.2 Add `PullRequestFact`, the `PullRequestSource` port and `phaseOfFeature`
 - [ ] 1.3 Failing tests, then code: `nextNeeded` on a feature, shown as "Waiting N min for a <Role>"; it clears when a thread with the role appears; no wording from old or missing facts; an open spec pull request waits for the owner, not a Reviewer
 
-- [ ] 1.4 Failing tests, then code: a merged pull request approves its step; open or closed approves nothing; no facts means taps only
+- [ ] 1.4 Failing tests, then code: a merged pull request approves its step; open or closed approves nothing; no facts means a step with a pull request keeps only its link (no Approve, no extra text)
 
 ## 2. Reading GitHub (server)
 

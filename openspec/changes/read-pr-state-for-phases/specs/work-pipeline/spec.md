@@ -22,8 +22,8 @@ approval, because a pull request an agent opens carries the owner's own login.
 
 ### Requirement: A merged pull request approves its step
 When a step's pull request is merged, the office SHALL count that step as approved, with no tap from the owner. A row
-SHALL show an Approve button only on a step with no pull request (a prototype), and only where the office can act;
-a step with a pull request never has one and links to the pull request instead. Where the office cannot act, the row
+SHALL show an Approve button only on a step with no pull request (a prototype), where the office can record the owner's approval;
+a step with a pull request never has one and links to the pull request instead. Where it cannot, the row
 shows only the link to the thread.
 
 #### Scenario: The owner merges a spec pull request
@@ -72,8 +72,9 @@ mark on old facts, is a new screen element that needs the owner's approval on th
 
 #### Scenario: No access
 - **WHEN** no GitHub access is set up
-- **THEN** the rows show only what the threads say
+- **THEN** the rows show only what the threads say, and a step with a pull request keeps its pull request link and
+  nothing else: no Approve button and no extra text, because the owner merges on GitHub
 
 #### Scenario: GitHub is unreachable
 - **WHEN** the office cannot reach GitHub for a while
-- **THEN** it keeps the last state it read and starts no new waiting wording from it
+- **THEN** it keeps the last state it read, starts no new waiting wording from it, and a step with a pull request keeps only its pull request link; it moves on again when GitHub can be read

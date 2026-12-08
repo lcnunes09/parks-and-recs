@@ -76,10 +76,10 @@
 - **Trail.** `steps[]` carries the stage, the teammate and the model of the thread that did it, newest model wins.
   The model of a finished thread comes from its last note (`model` on the session).
 - **Approval.** A step's approval is an owner tap (stored today) or its pull request's `merged` state once
-  `read-pr-state-for-phases` exists. An Approve button shows only on a step with no pull request, and only where the office can act; a step with a pull request never has one, and where the office cannot act the row shows only the thread link.
+  `read-pr-state-for-phases` exists. An Approve button shows only on a step with no pull request, where the office can record the owner's approval; a step with a pull request never has one, and where the office cannot record it the row links to the thread. The screen itself is owned by `approve-a-step-with-no-pull-request` (PR 253).
 - **The panel itself** (wordings, order, filter, folding, phone) is owned by `name-the-ask-in-needs-you`; the row
   links by `show-me-links`. This change only supplies each row's data. The quick-fix track (build, review) shows
-  only its own steps here, while the panel change draws six when the stage is known: an open point to align.
+  only its own three steps, as the panel change draws it.
 - **Free teammates** are roster members with no thread, shown with their portrait. The Teammates view is a second
   table on the Board from the same derived state; hired extras show their role ("Builder, extra").
 

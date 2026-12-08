@@ -27,7 +27,7 @@ next step: a model can only be chosen per role when the right role actually does
   which feature, and where the result is. The coordinator starts the next thread from that note, and stops at the
   owner's approvals (the prototype, the spec and the merge) and asks first. Findings from a review go back to a
   new build thread.
-- **The office shows each piece of work as one row, with six steps.** Design, Spec, Build, Review, QA and Ship,
+- **The office shows each piece of work as one row, with up to six steps (three for a quick fix).** Design, Spec, Build, Review, QA and Ship,
   only the ones the chain has. Each step is credited to the teammate whose thread did it, and the row shows the
   holder of the current step, so the holder changes from step to step. Threads join the same row through the same
   feature name the branches already carry. A thread with no feature is its own one-step row.
@@ -72,7 +72,7 @@ next step: a model can only be chosen per role when the right role actually does
 - `office-view`: free teammates and the Teammates view (the panel is `name-the-ask-in-needs-you`).
 - `agent-state`: a mandatory role on every thread, strict seating by role, one specialist per thread, hiring,
   the limit and the queue across projects, the "no role yet" holding row, a model per role.
-- `work-pipeline`: a feature as a chain of threads sized by the change, a row with six steps, each credited to
+- `work-pipeline`: a feature as a chain of threads sized by the change, a row with up to six steps (three for a quick fix), each credited to
   its teammate, a merged pull request approving its step, an Approve button only on a step with no pull request.
 
 ## Impact

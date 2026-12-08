@@ -29,7 +29,7 @@
 6. **Approval from the merge.** `approvedStages(facts, rows)` marks a row's step approved when the pull request on
    its branch has `state: "merged"`; `featuresFrom` merges these with the stored owner taps, so the existing
    "ready for the next step" logic is unchanged. A pull request that is `open` or `closed` approves nothing. With
-   no fresh facts, only taps count. An Approve button shows only on a step with no pull request, and only where the office can act; with a pull request there is only the link.
+   no fresh facts, a step with a pull request keeps its pull request badge link and nothing else (the owner merges on GitHub): no Approve button and no extra text, and the step moves on again when GitHub can be read. An Approve button shows only on a step with no pull request, where the office can record the owner's approval (the screen is `approve-a-step-with-no-pull-request`, PR 253).
 7. **The warning.** A feature carries `nextNeeded: { role, since } | undefined`. It is set only when the facts are
    fresh, the phase is finished and no live thread on that feature holds the role. The panel shows the work as "Waiting N min for a <Role>" (the wording
    of `seat-threads-by-role`); no Needs-you item is added. It clears when a thread with the role appears.

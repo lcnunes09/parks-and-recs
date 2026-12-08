@@ -126,9 +126,8 @@ still appear as its own row, with one step, so no active thread is hidden. It SH
 
 ### Requirement: A merged pull request approves its step, and an Approve button shows only without one
 When a step's pull request is merged, the office SHALL count that step as approved, with no tap from the owner. A row
-SHALL show an Approve button only on a step that has no pull request (a prototype), and only where the office can
-act on it; it SHALL never show one on a step with a pull request. Where the office cannot act, the row shows only
-the link to the thread.
+SHALL show an Approve button only on a step that has no pull request (a prototype), where the office can record the
+owner's approval; it SHALL never show one on a step with a pull request. Where it cannot, the row links to the thread. The screen is owned by the Approve change (PR 253).
 
 #### Scenario: The pull request is merged
 - **WHEN** the owner merges the spec pull request
@@ -139,11 +138,11 @@ the link to the thread.
 - **THEN** the row shows no Approve button, and the step is not counted as approved
 
 #### Scenario: A step with no pull request
-- **WHEN** a prototype step is waiting for the owner and the office can act on it
+- **WHEN** a prototype step is waiting for the owner and the office can record the owner's approval
 - **THEN** the row shows an Approve button
 
-#### Scenario: The office cannot act
-- **WHEN** a step with no pull request is waiting and the office cannot act on it
+#### Scenario: The office cannot record the approval
+- **WHEN** a step with no pull request is waiting and the office cannot record the owner's approval
 - **THEN** the row shows only the link to the thread
 
 #### Scenario: Closed without merging

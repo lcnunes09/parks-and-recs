@@ -19,7 +19,7 @@ source of truth: the state of the pull request itself.
   thread: starting threads stays with the coordinator. A spec pull request waits for the owner, never for a Reviewer.
 - **A merged pull request approves its step.** The owner reviews and merges the pull request; the office counts the
   step as approved from that, so a pull request needs no separate Approve tap. An Approve button
-  shows only on a step with no pull request (a prototype), and only where the office can act.
+  shows only on a step with no pull request (a prototype), where the office can record the owner's approval.
 - **Without GitHub access nothing breaks.** The rows work from the threads alone, as today.
 
 ## Out of scope
