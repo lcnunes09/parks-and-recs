@@ -48,11 +48,19 @@ from the owner in a thread to release a named version SHALL count as the approva
 
 #### Scenario: The card
 - **WHEN** Rosa has finished her checks and the notes are ready
-- **THEN** Needs you shows the Release card with those details and Rosa waits
+- **THEN** the office shows the release as a row that needs the owner, where things that need the owner appear (Needs you), and its **Review release** button opens the Release card with those details while Rosa waits
+
+#### Scenario: Editing before releasing
+- **WHEN** the owner changes the version or the notes on the card
+- **THEN** Rosa checks the new version and scans the edited notes again, and **Release** stays unavailable until both pass
 
 #### Scenario: Not now
 - **WHEN** the owner presses Not now
-- **THEN** nothing is published and Rosa keeps the notes for later
+- **THEN** nothing is published and Rosa keeps the notes as held on her release board, where the owner can choose **Release this now** later
+
+#### Scenario: Releasing a held release
+- **WHEN** the owner chooses Release this now on held notes
+- **THEN** Rosa runs every check again first and shows the Release card with the notes brought up to date
 
 #### Scenario: Asked in a thread
 - **WHEN** the owner asks in a thread for version v1.4.0 to be released
@@ -115,6 +123,10 @@ presses Publish there.
 - **WHEN** GitHub does not answer about the checks
 - **THEN** Rosa saves a draft if she can, sends the notes and the reason in Needs you, and publishes nothing
 
+#### Scenario: Trying again
+- **WHEN** the owner has fixed the reason Rosa stopped and chooses **Check again**
+- **THEN** Rosa runs every check again and, if all pass, shows the Release card
+
 #### Scenario: The computer is off
 - **WHEN** the owner's computer with the key is off at release time
 - **THEN** the release waits and the owner sees "waiting for your computer" when it is back
@@ -135,7 +147,11 @@ project, which version, who approved it.
 
 #### Scenario: Waiting
 - **WHEN** a Release card is open
-- **THEN** Rosa is shown waiting for the owner
+- **THEN** Rosa is shown waiting for the owner, by her release board and with the same alert as any teammate who needs the owner
+
+#### Scenario: Every project's release status
+- **WHEN** the owner opens the Control tower
+- **THEN** each project Rosa may release shows whether her access and the main line rule are in place, whether the main line is green or unknown, the last release and any held notes; a project missing a step shows which one and a **Check again** button
 
 #### Scenario: Done
 - **WHEN** a release is published
