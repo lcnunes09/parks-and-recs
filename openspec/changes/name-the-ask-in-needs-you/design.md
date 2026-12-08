@@ -31,7 +31,9 @@ change), the Teammates page, what Show me opens.
    prototype; longest-waiting-first is a default to confirm.
 4. **Links are placed here, built by the show-me change**: the existing builders (`threadUrl` for cloud threads, the pull request link
    builder from the show-me change). A bad or missing id gives no link and the row says where it runs. A row has
-   no Approve button; Allow and Not now call the existing answer path.
+   Allow and Not now call the existing answer path. Approve appears only on a step with no pull request and
+   where the office can record your approval; it uses the existing stage approval of the work pipeline, and
+   anything else links to the thread.
 5. **Holder, role and model** are read from the seating model as is; this change only displays them. The step
    track draws only the steps the piece of work's chain has (a quick fix shows three), and none when unknown.
    The prototype draws full chains only, so a short chain needs a redraw before the build.

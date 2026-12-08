@@ -19,6 +19,10 @@ Test first in every task: write the failing test, make it pass, then tidy.
 - [ ] 3.3 "All projects" checklist, "Show all", "Team details" link and free teammates at the bottom. Verify: component tests.
 - [ ] 3.4 Grow with waiting threads, chat two-line minimum, phone fold. Verify: browser tests at desktop and phone width.
 
+## 3b. Approve a step with no pull request
+
+- [ ] 3b.1 Approve shows only on a step with no pull request where the office can record it, calls the existing stage approval, and approves only on your press; otherwise the row links to the thread, and a step with a pull request never shows it. Verify: unit and component tests per scenario.
+
 ## 4. Check and archive
 
 - [ ] 4.1 `npm test`, `npm run typecheck`, `npm run spec:validate` pass; the owner checks the panel in her office.
