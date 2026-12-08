@@ -203,6 +203,9 @@ export function createOfficeStore({
           // The office's echo of a change, from this window or another: the office stays the source of truth.
           set({ alerts: event.alerts });
           return;
+        case "team":
+          set({ team: event.team });
+          return;
         case "features":
           set({ features: event.features });
           return;

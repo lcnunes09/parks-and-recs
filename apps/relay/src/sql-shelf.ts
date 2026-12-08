@@ -1,4 +1,4 @@
-import { KEPT_REPORTERS, type Entry, type Shelf } from "./mailbox.ts";
+import { KEPT_REPORTERS, type Entry, type HireRow, type Shelf } from "./mailbox.ts";
 
 /**
  * The part of a Durable Object's SQLite storage (`ctx.storage.sql`) the relay uses. Written as a small
@@ -29,6 +29,12 @@ export class SqlShelf implements Shelf {
     sql.exec(
       "CREATE TABLE IF NOT EXISTS reporters (hash TEXT PRIMARY KEY, body TEXT NOT NULL, n INTEGER NOT NULL)",
     );
+    // The hired list (new-agents-join-office): a few rows, read only by id, by change number or by status.
+    sql.exec(
+      "CREATE TABLE IF NOT EXISTS hires (agent_id TEXT PRIMARY KEY, status TEXT NOT NULL, json TEXT NOT NULL, updated_seq INTEGER NOT NULL)",
+    );
+    sql.exec("CREATE INDEX IF NOT EXISTS hires_seq ON hires (updated_seq)");
+    sql.exec("CREATE INDEX IF NOT EXISTS hires_status ON hires (status)");
     sql.exec("CREATE TABLE IF NOT EXISTS seed (id INTEGER PRIMARY KEY CHECK (id = 1), seed TEXT NOT NULL)");
   }
 
@@ -59,6 +65,41 @@ export class SqlShelf implements Shelf {
       "DELETE FROM reporters WHERE hash NOT IN (SELECT hash FROM reporters ORDER BY n DESC LIMIT ?)",
       KEPT_REPORTERS,
     );
+  }
+
+  hire(agentId: string): HireRow | undefined {
+    const row = this.sql
+      .exec("SELECT agent_id, status, json, updated_seq FROM hires WHERE agent_id = ?", agentId)
+      .toArray()[0];
+    return row === undefined ? undefined : hireRow(row);
+  }
+
+  hiresAfter(seq: number, limit: number): HireRow[] {
+    return this.sql
+      .exec(
+        "SELECT agent_id, status, json, updated_seq FROM hires WHERE updated_seq > ? ORDER BY updated_seq LIMIT ?",
+        seq,
+        limit,
+      )
+      .toArray()
+      .map(hireRow);
+  }
+
+  countHires(status: string): number {
+    return num(this.sql.exec("SELECT COUNT(*) AS n FROM hires WHERE status = ?", status).toArray()[0]?.n);
+  }
+
+  putHire(agentId: string, status: string, record: object): number {
+    // MAX of an indexed column is answered from the end of its index: one row looked at, never the table.
+    const last = num(this.sql.exec("SELECT MAX(updated_seq) AS last FROM hires").toArray()[0]?.last);
+    this.sql.exec(
+      "INSERT OR REPLACE INTO hires (agent_id, status, json, updated_seq) VALUES (?, ?, ?, ?)",
+      agentId,
+      status,
+      JSON.stringify(record),
+      last + 1,
+    );
+    return last + 1;
   }
 
   lastSeq(): number {
@@ -107,4 +148,13 @@ export class SqlShelf implements Shelf {
   size(): number {
     return num(this.sql.exec("SELECT COUNT(*) AS n FROM notes").toArray()[0]?.n);
   }
+}
+
+function hireRow(row: Record<string, unknown>): HireRow {
+  return {
+    agentId: String(row.agent_id),
+    status: String(row.status),
+    record: JSON.parse(String(row.json)) as object,
+    seq: num(row.updated_seq),
+  };
 }

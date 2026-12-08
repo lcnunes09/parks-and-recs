@@ -31,6 +31,8 @@ export interface RosterAgent {
   readonly shifts?: readonly Shift[];
   /** The area of work that is not code this agent handles, such as "Email": its project name when it reports none. */
   readonly area?: string;
+  /** True for a hired agent that has sent no note yet: the office shows it as new, never as working or late (new-agents-join-office). */
+  readonly newHire?: true;
 }
 
 /** A model id as the roster sets it: the agent's (or shift's) own, or the team default. */

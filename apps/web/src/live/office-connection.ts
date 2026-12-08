@@ -87,6 +87,8 @@ export type ConnectionEvent =
       readonly project: string;
       readonly reason: "invalid" | "taken" | "unknown-project";
     }
+  /** The team list changed: a hire, a let-go, a rename (new-agents-join-office). */
+  | { readonly type: "team"; readonly team: readonly SeatedMember[] }
   /** The board of features changed (work-pipeline). */
   | { readonly type: "features"; readonly features: readonly FeatureView[] }
   /** The threads in line, or with no role, changed (seat-threads-by-role). */
@@ -116,6 +118,10 @@ export interface CloudCrewFlag {
 }
 
 /** Only booleans get through: the page never learns anything else about the relay. */
+/** A team member the page can seat: it has an id and a desk number. */
+const isSeatedMember = (m: unknown): m is SeatedMember =>
+  isObject(m) && typeof m.agentId === "string" && typeof m.seat === "number";
+
 function cloudCrewFlagOf(value: unknown): CloudCrewFlag | undefined {
   if (!isObject(value) || typeof value.on !== "boolean") return undefined;
   return { on: value.on, ...(value.refused === true ? { refused: true } : {}) };
@@ -218,9 +224,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
         ? { device: message.device }
         : {}),
       agents: message.agents.filter(isAgent),
-      team: (message.team as unknown[]).filter(
-        (m): m is SeatedMember => isObject(m) && typeof m.agentId === "string" && typeof m.seat === "number",
-      ),
+      team: (message.team as unknown[]).filter(isSeatedMember),
       ...(Array.isArray(message.questions) ? { questions: message.questions.filter(isQuestion) } : {}),
       ...(isBudget(message.budget) ? { budget: message.budget } : {}),
       ...(cloudCrew !== undefined ? { cloudCrew } : {}),
@@ -236,6 +240,8 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(projectNames !== undefined ? { projectNames } : {}),
     };
   }
+  if (message.type === "team" && Array.isArray(message.team))
+    return { type: "team", team: message.team.filter(isSeatedMember) };
   if (message.type === "features" && Array.isArray(message.features))
     return { type: "features", features: message.features.filter(isFeatureView) };
   if (message.type === "threads") {

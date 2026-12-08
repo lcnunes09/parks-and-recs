@@ -148,3 +148,52 @@ describe("SqlShelf (the deployed relay's storage)", () => {
     expect(restarted.reporter("b".repeat(64))).toBe("// b");
   });
 });
+
+describe("SqlShelf hires (the daily read limit)", () => {
+  /** SQL that records every statement the database carries out as a whole-table scan of `hires`. */
+  function watchedHires(): { sql: Sql; scans: string[] } {
+    const db = new DatabaseSync(":memory:");
+    const scans: string[] = [];
+    const sql: Sql = {
+      exec: (query: string, ...bindings: unknown[]) => {
+        const args = bindings as SQLInputValue[];
+        for (const step of db.prepare(`EXPLAIN QUERY PLAN ${query}`).all(...args) as { detail: string }[])
+          if (/^SCAN hires\b/.test(step.detail)) scans.push(query);
+        const statement = db.prepare(query);
+        const rows = /^\s*select/i.test(query)
+          ? (statement.all(...args) as Record<string, unknown>[])
+          : (statement.run(...args), []);
+        return { toArray: () => rows };
+      },
+    };
+    return { sql, scans };
+  }
+
+  it("never reads the whole hires table: by id, by number or by status only", () => {
+    const watched = watchedHires();
+    const shelf = new SqlShelf(watched.sql);
+    shelf.putHire("a", "pending", { agentId: "a" });
+    shelf.putHire("b", "hired", { agentId: "b" });
+
+    shelf.hire("a");
+    shelf.hiresAfter(0, 100);
+    shelf.countHires("pending");
+    shelf.putHire("a", "hired", { agentId: "a" });
+
+    expect(watched.scans).toEqual([]);
+  });
+
+  it("numbers each change, so an office asks only for what is new", () => {
+    const shelf = new SqlShelf(nodeSql());
+    expect(shelf.putHire("a", "pending", { n: 1 })).toBe(1);
+    expect(shelf.putHire("b", "pending", { n: 2 })).toBe(2);
+    expect(shelf.putHire("a", "hired", { n: 3 })).toBe(3);
+
+    expect(shelf.hiresAfter(1, 10).map((h) => [h.agentId, h.seq])).toEqual([
+      ["b", 2],
+      ["a", 3],
+    ]);
+    expect(shelf.hire("a")).toMatchObject({ status: "hired", record: { n: 3 } });
+    expect(shelf.countHires("pending")).toBe(1);
+  });
+});

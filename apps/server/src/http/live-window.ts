@@ -255,6 +255,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (message.kind === "model_rules_changed" && deps.modelRules !== undefined) {
         send({ type: "model_rules", ...deps.modelRules.view() });
       }
+      if (message.kind === "team_changed") send({ type: "team", team: deps.team });
       if (message.kind === "threads_changed") send({ type: "threads", threads: message.threads });
       if (message.kind === "features_changed") send({ type: "features", features: message.features });
       if (message.kind === "alerts_changed") send({ type: "alerts", alerts: message.alerts });

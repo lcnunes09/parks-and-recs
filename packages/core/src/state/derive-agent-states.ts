@@ -59,6 +59,8 @@ export interface AgentDisplayState {
   readonly permissionMode?: PermissionMode;
   /** …and, while a hand-off is open, the agent that started it as a helper. */
   readonly helperOf?: string;
+  /** True for a hired agent that has not reported yet (new-agents-join-office); the first real note ends it. */
+  readonly newHire?: true;
 }
 
 /** One busy session of an agent, and the computer it runs on (absent for this computer). */
@@ -163,7 +165,13 @@ function displayFor(
   const facts = harnessFacts(agent.id, sessions, startedBy);
   const byPriority = [...sessions].sort(comparePriority);
   const [winner] = byPriority;
-  if (!winner) return { agentId: agent.id, state: agent.scheduled ? "clocked_out" : "idle", ...facts };
+  if (!winner)
+    return {
+      agentId: agent.id,
+      state: agent.scheduled ? "clocked_out" : "idle",
+      ...facts,
+      ...(agent.newHire === true ? { newHire: true as const } : {}),
+    };
   const places = placesOf(byPriority);
   return {
     ...facts,

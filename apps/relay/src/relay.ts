@@ -1,4 +1,10 @@
-import { parseAgentEvent, parseLifeNote, type AgentEvent } from "@parks-and-recs/core";
+import {
+  parseAgentEvent,
+  parseHireRecord,
+  parseIntroduction,
+  parseLifeNote,
+  type AgentEvent,
+} from "@parks-and-recs/core";
 import { bearerKey, keyMatches } from "./keys.ts";
 import type { Mailbox } from "./mailbox.ts";
 
@@ -55,6 +61,8 @@ export async function handle(request: Request, deps: RelayDeps): Promise<Respons
     if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return text(426, "upgrade required");
     return deps.listen(request);
   }
+  if (url.pathname === "/hires" || url.pathname.startsWith("/hires/"))
+    return hiresRoute(request, url, key, deps);
   const wanted = /^\/reporter\/([0-9a-f]{64})$/.exec(url.pathname)?.[1];
   if (wanted !== undefined) return reporterRoute(request, wanted, key, deps);
   if (url.pathname !== "/notes") return text(404, "not found");
@@ -71,6 +79,60 @@ export async function handle(request: Request, deps: RelayDeps): Promise<Respons
     return json(200, { notes: deps.mailbox.after(Number(after)).map(({ seq, note }) => ({ seq, note })) });
   }
   return text(404, "not found");
+}
+
+/** An introduction is about 2 KB; this leaves room for the owner's answer (name, look, desk) too. */
+const MAX_HIRE_BODY_BYTES = 4_096;
+
+/**
+ * New agents joining the office (new-agents-join-office). `POST /hires` takes an introduction from the cloud key or a
+ * computer's key and only ever makes a waiting request. `PUT /hires/<id>` is the owner's answer and needs the
+ * computer key, so a cloud session can never approve itself. `GET /hires?after=N` (read key) lists what changed.
+ */
+async function hiresRoute(request: Request, url: URL, key: string, deps: RelayDeps): Promise<Response> {
+  const { mailbox } = deps;
+  if (url.pathname === "/hires" && request.method === "GET") {
+    if (!(await keyMatches(key, deps.readKey))) return NOT_ALLOWED();
+    const after = url.searchParams.get("after") ?? "";
+    if (!CURSOR.test(after)) return text(400, "after: must be a whole number");
+    return json(200, {
+      hires: mailbox.hiresAfter(Number(after)).map(({ seq, record }) => ({ seq, record })),
+    });
+  }
+  const isPost = url.pathname === "/hires" && request.method === "POST";
+  const id = /^\/hires\/([a-z0-9][a-z0-9-]{0,63})$/.exec(url.pathname)?.[1];
+  const isPut = id !== undefined && request.method === "PUT";
+  if (!isPost && !isPut) return text(404, "not found");
+  // Fails closed: without the right key nothing is read, kept or approved.
+  const allowed = isPost
+    ? (await senderOf(key, deps)) !== undefined
+    : await keyMatches(key, deps.computerKey);
+  if (!allowed) return NOT_ALLOWED();
+
+  const body = await request.text();
+  if (new TextEncoder().encode(body).length > MAX_HIRE_BODY_BYTES) return text(413, "too big");
+  let raw: unknown;
+  try {
+    raw = JSON.parse(body);
+  } catch {
+    return text(400, "the body must be JSON");
+  }
+  if (isPost) {
+    const parsed = parseIntroduction(raw);
+    if (!parsed.ok) return json(400, { errors: parsed.errors.map((error) => error.reason) });
+    const result = mailbox.introduce(parsed.introduction);
+    if (result === "taken") return text(202, "");
+    if (result === "too-many-waiting") return text(429, "five requests are waiting already");
+    return text(
+      409,
+      result === "already-known" ? "this agent is already known" : "twelve agents are hired already",
+    );
+  }
+  const parsed = parseHireRecord(raw);
+  if (!parsed.ok || parsed.record.agentId !== id) return text(400, "the answer is not valid");
+  const result = mailbox.answer(parsed.record);
+  if (result === "saved") return text(200, "");
+  return result === "not-found" ? text(404, "not found") : text(409, "that answer is not allowed");
 }
 
 /** The cloud reporter is one file, a little over half a megabyte; this leaves room to grow. */
