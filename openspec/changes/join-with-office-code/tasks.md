@@ -1,6 +1,6 @@
 ## 1. Design check
 
-- [ ] 1.1 UX designer: Office code card and the join request item (hidden/show/copy, approval, new code)
+- [x] 1.1 UX designer: Office code card and the join request item (hidden/show/copy, approval, new code)
 
 ## 2. Code and relay
 
