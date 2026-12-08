@@ -61,6 +61,8 @@ export interface ReporterDeps {
   readonly readKind?: (cwd: string) => WorkKind | undefined;
   /** The feature (branch topic) a folder's branch names (work-pipeline); left out, none is sent. */
   readonly readFeature?: (cwd: string) => string | undefined;
+  /** The number of the signed note this cloud reporter came from (automatic-updates); left out, notes carry none. */
+  readonly reporterBuild?: () => number | undefined;
   /** A log's token totals so far, per model (show-work-tokens); left out, notes carry no totals. */
   readonly readUsage?: (target: UsageTarget) => UsageReading | undefined;
 }
@@ -103,6 +105,15 @@ function featureFrom(deps: ReporterDeps, payload: unknown): string | undefined {
   if (typeof cwd !== "string" || deps.readFeature === undefined) return undefined;
   try {
     return deps.readFeature(cwd);
+  } catch {
+    return undefined;
+  }
+}
+
+/** The reporter's own build number; nothing when it is not known. Never throws. */
+function buildOf(deps: ReporterDeps): number | undefined {
+  try {
+    return deps.reporterBuild?.();
   } catch {
     return undefined;
   }
@@ -219,5 +230,10 @@ async function reportFromTheCloud(deps: ReporterDeps, payload: unknown): Promise
     pullRequest: pullRequestOpened(deps.hookName, payload),
     usage: usageFor(deps, CLAUDE_CODE, payload),
   });
-  if (event !== null) await deps.sendToRelay({ ...event, ...cloudOriginFrom(deps.env) }, target);
+  if (event === null) return;
+  const build = buildOf(deps);
+  await deps.sendToRelay(
+    { ...event, ...cloudOriginFrom(deps.env), ...(build !== undefined ? { reporterBuild: build } : {}) },
+    target,
+  );
 }

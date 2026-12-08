@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { parseMaxExtras, parseRoster, parseThreadOrder } from "@parks-and-recs/core";
 import { loadConfig } from "./config.ts";
 import { startOffice } from "./office.ts";
+import { runUpdateCheck } from "./updates/run-update-check.ts";
 import { definitionReader } from "./team/definitions.ts";
 
 // Entry point: `npm run office:start` and the background service run this file.
@@ -22,6 +23,8 @@ const office = await startOffice({
     ...(maxExtras !== undefined ? { maxExtras: () => maxExtras } : {}),
   },
   readDefinition: definitionReader(new URL("../../../team/agents/", import.meta.url)),
+  // Looks for waiting updates when the office starts and a few times a day (read-only unless you turned auto on).
+  updateChecks: { run: runUpdateCheck(config.home) },
   say: (message) => {
     console.log(message);
   },

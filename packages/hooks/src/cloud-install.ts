@@ -1,5 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseTrust, type Trust } from "./reporter-refresh.ts";
 import { OUTSIDE_TAG, quoted, reporterSettings } from "./settings.ts";
 
 /*
@@ -23,16 +24,35 @@ export interface CloudInstall {
   /** The bundle file that is running now; it is copied to a fixed place the hooks can point at. */
   readonly bundlePath: string;
   readonly assets: TeamAssets;
+  /** Who this reporter trusts for refreshes (from the stable setup line); left out for the older pinned line. */
+  readonly trust?: Trust;
 }
+
+/** What the stable setup line hands the installer in its environment; undefined when any part is not plain. */
+export function trustFromEnv(env: Readonly<Record<string, string | undefined>>): Trust | undefined {
+  return parseTrust(
+    JSON.stringify({
+      publicKey: env.PARKS_TRUST_KEY,
+      relay: env.PARKS_TRUST_RELAY,
+      n: Number(env.PARKS_TRUST_BUILD ?? Number.NaN),
+    }),
+  );
+}
+
+/** Where the installed reporter remembers who it trusts. */
+export const TRUST_FILE = "trust.json";
 
 const HELPER_FILE = /^[a-z0-9][a-z0-9-]*\.md$/;
 
-export function installInCloud({ home, bundlePath, assets }: CloudInstall): { readonly agents: number } {
+export function installInCloud({ home, bundlePath, assets, trust }: CloudInstall): {
+  readonly agents: number;
+} {
   const claude = join(home, ".claude");
   const folder = join(claude, "parks-and-recs");
   mkdirSync(folder, { recursive: true });
   const installed = join(folder, "reporter.mjs");
   copyFileSync(bundlePath, installed);
+  if (trust !== undefined) writeFileSync(join(folder, TRUST_FILE), JSON.stringify(trust));
 
   // Helpers: only plain names, and never over a file the owner's environment already has.
   const agentsDir = join(claude, "agents");

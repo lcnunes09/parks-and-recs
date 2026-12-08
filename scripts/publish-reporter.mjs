@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { cloudSetupLine } from "../packages/hooks/src/cloud-setup-line.ts";
+import { publishSigned } from "../packages/hooks/src/publish-signed.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const officeHome = process.env.OFFICE_HOME ?? join(homedir(), ".parks-and-recs");
@@ -35,24 +35,50 @@ const hash = execFileSync("node", [join(root, "scripts", "build-reporter-bundle.
   encoding: "utf8",
 }).trim();
 
-const body = readFileSync(file, "utf8");
-const answer = await fetch(`${url.replace(/\/$/, "")}/reporter/${hash}`, {
-  method: "PUT",
-  headers: { authorization: `Bearer ${key}` },
-  body,
-});
-if (answer.status !== 201) {
-  console.error(`The relay did not take the file (it answered ${String(answer.status)}).`);
+const relayUrl = url.replace(/\/$/, "");
+// The relay calls, as plain functions: the only place the computer key leaves this computer, and only to your relay.
+const relay = {
+  put: async (path, body, computerKey) =>
+    (
+      await fetch(`${relayUrl}${path}`, {
+        method: "PUT",
+        headers: { authorization: `Bearer ${computerKey}` },
+        body,
+      })
+    ).status,
+  get: async (path) => {
+    const answer = await fetch(`${relayUrl}${path}`).catch(() => undefined);
+    return answer?.ok === true ? await answer.text() : undefined;
+  },
+};
+
+let published;
+try {
+  published = await publishSigned({
+    relayUrl,
+    computerKey: key,
+    hash,
+    bundle: readFileSync(file, "utf8"),
+    keyFolder: officeHome,
+    relay,
+  });
+} catch (error) {
+  console.error(error instanceof Error ? error.message : "The relay did not take the reporter.");
   process.exit(1);
 }
 
-const line = cloudSetupLine(url, hash);
+const { line, n, keyCreated } = published;
 if (process.argv.includes("--json")) {
-  console.log(JSON.stringify({ hash, line }));
+  console.log(JSON.stringify({ hash, line, build: n, keyCreated }));
 } else {
-  console.log(`Put the reporter on your relay (checksum ${hash}).\n`);
+  console.log(`Put the reporter on your relay (checksum ${hash}, signed note number ${String(n)}).\n`);
+  if (keyCreated) {
+    console.log(
+      "A new signing key was made on this computer, so your setup line is a new one. The key stays here and is never sent.\n",
+    );
+  }
   console.log(
-    "Setup line for a cloud environment (replaces the older cloud-hooks line; changing it is your call):\n",
+    "Setup line for a cloud environment. Paste it once; it does not change when the reporter does:\n",
   );
   console.log(`  ${line}`);
 }

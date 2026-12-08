@@ -1,14 +1,18 @@
-import { execFileSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ClonePath, FileAutoState, StatusFile } from "./auto-files.ts";
+import { realAutoPorts, realFactPorts } from "./auto-processes.ts";
+import { autoUpdateRound } from "./auto-update.ts";
 import { sha256File } from "./checksum.ts";
 import { FileCloudState, GitRepo, OfficeEnvSettings } from "./cloud-adapters.ts";
 import { ScriptReporter, Wrangler } from "./cloud-processes.ts";
 import { addressLine } from "./office-address.ts";
 import type { UpdaterPorts } from "./ports.ts";
 import { GitHubReleases, localTime } from "./github-releases.ts";
-import { resolveUpdateRepo } from "./update-repo.ts";
-import { followOriginalProject, readUpdateSetting } from "./update-source-setting.ts";
+import { autoUpdateMessage, runCheck } from "./run-check.ts";
+import { gatherFacts } from "./gather-facts.ts";
+import { updateRepoFor } from "./update-repo-source.ts";
+import { followOriginalProject } from "./update-source-setting.ts";
 import { LocalHealthCheck, officeHome, runGh, SystemService, tarExtractor } from "./system-adapters.ts";
 import { syncCloud, type SyncCloudPorts } from "./sync-cloud.ts";
 import { updateEverything } from "./update-everything.ts";
@@ -17,25 +21,10 @@ import { FileVersionStore } from "./version-store.ts";
 
 const codeRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
-/** The project to update from: the setting, else this copy's own `origin`, else the original (update-repo.ts). */
-function updateRepo(): string {
-  let originUrl: string | undefined;
-  try {
-    originUrl = execFileSync("git", ["remote", "get-url", "origin"], { cwd: codeRoot, encoding: "utf8" });
-  } catch {
-    originUrl = undefined; // not a git copy, such as a downloaded zip
-  }
-  const setting = readUpdateSetting(officeHome());
-  return resolveUpdateRepo({
-    ...(setting === undefined ? {} : { setting }),
-    ...(originUrl === undefined ? {} : { originUrl }),
-  });
-}
-
 /** Wires the real adapters together (the "composition root") and runs one command. */
 function realPorts(): UpdaterPorts {
   return {
-    releases: new GitHubReleases(runGh, localTime, updateRepo()),
+    releases: new GitHubReleases(runGh, localTime, updateRepoFor(codeRoot)),
     hasher: { sha256: sha256File },
     versions: new FileVersionStore(officeHome(), tarExtractor),
     service: new SystemService(),
@@ -58,8 +47,11 @@ function cloudPorts(): SyncCloudPorts {
     log: (message) => {
       console.log(message);
     },
+    now: () => new Date(),
   };
 }
+
+const repoRoot = () => resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
 const command = process.argv[2];
 const ports = realPorts();
@@ -67,7 +59,9 @@ const ports = realPorts();
 async function runCommand() {
   try {
     // `update` is the whole round: the release, the relay, the cloud reporter, then a restart when needed.
-    if (command === "update")
+    if (command === "update") {
+      // The running office lives in a release folder, so remember where this project folder is for its update checks.
+      await new ClonePath(officeHome()).save(repoRoot()).catch(() => undefined);
       return await updateEverything({
         update: () => updateOffice(ports),
         syncCloud: () => syncCloud(cloudPorts()),
@@ -76,6 +70,33 @@ async function runCommand() {
           ports.log(message);
         },
       });
+    }
+    // `check` looks for waiting updates and writes the status the office shows. With automatic updates on, and only
+    // then, it also applies what is safe. `--restart-now` lets a waiting restart go ahead (never over an approval).
+    if (command === "check") {
+      const root = repoRoot();
+      const facts = realFactPorts(root);
+      const auto = realAutoPorts(root, cloudPorts(), facts);
+      await runCheck(
+        {
+          facts: { gather: () => gatherFacts(facts) },
+          state: new FileAutoState(officeHome()),
+          status: new StatusFile(officeHome()),
+          round: (options) => autoUpdateRound(auto, options),
+        },
+        { restartNow: process.argv.includes("--restart-now") },
+      );
+      return { status: "checked" as const };
+    }
+    // `auto-update on|off` is the switch for automatic updates on this computer. Off until you turn it on.
+    if (command === "auto-update" && ["on", "off"].includes(process.argv[3] ?? "")) {
+      const on = process.argv[3] === "on";
+      const state = new FileAutoState(officeHome());
+      // Turning it on again also forgets old failures, so a step that stopped gets a fresh start.
+      await state.write({ on, failures: on ? {} : (await state.read()).failures });
+      console.log(autoUpdateMessage(on));
+      return { status: "checked" as const };
+    }
     // `sync-cloud` is only the relay and reporter steps, for example right after signing in to Cloudflare.
     if (command === "sync-cloud") {
       await syncCloud(cloudPorts());
@@ -101,11 +122,15 @@ async function runCommand() {
 const result = await runCommand();
 
 if (result === null) {
-  console.error("Usage: office-update <update|rollback|restart|sync-cloud|follow-original>");
+  console.error(
+    "Usage: office-update <update|rollback|restart|sync-cloud|follow-original|check|auto-update on|off>",
+  );
   process.exitCode = 2;
 } else {
   const ok =
-    ["up_to_date", "updated", "installed_not_running", "restarted", "synced"].includes(result.status) ||
+    ["up_to_date", "updated", "installed_not_running", "restarted", "synced", "checked"].includes(
+      result.status,
+    ) ||
     (command === "rollback" && result.status === "rolled_back");
   process.exitCode = ok ? 0 : 1;
   // Last, so it is the line you see: where the office is. Never the key (only parks-open prints that).

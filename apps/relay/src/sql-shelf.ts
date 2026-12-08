@@ -29,6 +29,9 @@ export class SqlShelf implements Shelf {
     sql.exec(
       "CREATE TABLE IF NOT EXISTS reporters (hash TEXT PRIMARY KEY, body TEXT NOT NULL, n INTEGER NOT NULL)",
     );
+    sql.exec(
+      "CREATE TABLE IF NOT EXISTS reporter_note (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT NOT NULL)",
+    );
     // The hired list (new-agents-join-office): a few rows, read only by id, by change number or by status.
     sql.exec(
       "CREATE TABLE IF NOT EXISTS hires (agent_id TEXT PRIMARY KEY, status TEXT NOT NULL, json TEXT NOT NULL, updated_seq INTEGER NOT NULL)",
@@ -65,6 +68,15 @@ export class SqlShelf implements Shelf {
       "DELETE FROM reporters WHERE hash NOT IN (SELECT hash FROM reporters ORDER BY n DESC LIMIT ?)",
       KEPT_REPORTERS,
     );
+  }
+
+  currentNote(): string | undefined {
+    const row = this.sql.exec("SELECT body FROM reporter_note WHERE id = 1").toArray()[0];
+    return row === undefined ? undefined : String(row.body);
+  }
+
+  keepCurrentNote(body: string): void {
+    this.sql.exec("INSERT OR REPLACE INTO reporter_note (id, body) VALUES (1, ?)", body);
   }
 
   hire(agentId: string): HireRow | undefined {

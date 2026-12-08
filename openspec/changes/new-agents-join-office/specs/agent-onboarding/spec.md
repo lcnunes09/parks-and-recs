@@ -16,7 +16,8 @@ any agent, whatever its job.
 - **THEN** the same introduction step is used and no change to the office is needed first
 
 ### Requirement: Nothing joins without the owner's approval
-An introduction SHALL create a request in Needs you and SHALL NOT put a character in the office. The request SHALL
+An introduction SHALL create a request in the Needs you list (shown as an orange row in the "New teammates" group at the
+top of the Threads panel) and SHALL NOT put a character in the office. The Hire card SHALL
 show the name, job, where it runs, the model and what it says it may do, each labelled as the creator's words. The
 owner SHALL be able to rename the agent, and SHALL choose **Hire** or **Decline**. A declined request SHALL leave
 nothing behind in the office.
@@ -36,6 +37,14 @@ nothing behind in the office.
 #### Scenario: No answer
 - **WHEN** the owner never answers a request
 - **THEN** it stays in Needs you and the agent is never drawn
+
+### Requirement: A request is hired only from its card
+The request's row in the Threads panel SHALL have one button, "Review and hire", that opens the Hire card. Hire and
+Decline SHALL be on the card only, so the model and what the creator says it may do are always seen first.
+
+#### Scenario: No quick hire
+- **WHEN** a request is shown in the Threads panel
+- **THEN** its row offers only "Review and hire", and Hire and Decline are on the card
 
 ### Requirement: The model is part of the approval
 The request SHALL show the model the agent was set up with. Sonnet 5.5 and the cheaper Haiku SHALL need no extra
@@ -98,6 +107,10 @@ hired. The office SHALL NOT show it as working, healthy, late or failed. The fir
 - **WHEN** the owner hires a scheduled agent that has not run
 - **THEN** it shows at its desk as "New, has not reported yet"
 
+#### Scenario: How it looks
+- **WHEN** a hire has not reported
+- **THEN** its portrait is a silhouette with a dashed grey outline and a "New" pill, its card says "New, has not reported yet", and it is never drawn green or working
+
 #### Scenario: First run
 - **WHEN** its first run starts
 - **THEN** it shows working like any teammate and the "new" mark goes away after the run ends
@@ -134,15 +147,29 @@ notes aside and ask in Needs you whether to hire it. It SHALL draw nothing until
 
 #### Scenario: Unknown name reports
 - **WHEN** a note comes from a name that is not on the team, in the hired list or let go
-- **THEN** Needs you asks "Someone unknown is reporting: hire it?" with Hire and Ignore
+- **THEN** Needs you asks "Someone unknown is reporting: hire it?" with Hire and Ignore, and says how many notes are held aside
+
+#### Scenario: Hire a stranger
+- **WHEN** the owner presses Hire on a stranger
+- **THEN** the Hire card opens with the name from its notes, no creator's words, and the job left for the owner to type
+
+#### Scenario: Ignore a stranger
+- **WHEN** the owner presses Ignore
+- **THEN** the held notes are dropped after 7 days, the office does not ask again for that name, and the Control tower lists it once as ignored
 
 ### Requirement: Limits that keep the office readable
 The office SHALL accept at most 12 hired agents and 5 waiting requests at a time. Requests beyond that SHALL be
 refused with a plain message to the creator, and SHALL NOT push older requests out.
 
+Strangers held aside do not count toward the five waiting requests.
+
 #### Scenario: Too many waiting
 - **WHEN** a sixth introduction arrives while five wait
-- **THEN** it is refused and the five stay
+- **THEN** it is refused and the five stay, and the Control tower says once how many introductions were refused today
+
+#### Scenario: Twelve hired
+- **WHEN** twelve agents are hired and a request is waiting
+- **THEN** Hire on its card is unavailable and says "12 of 12 hired. Let one go first", the request keeps its place, and it can be hired after a Let go
 
 ### Requirement: Hires are not work roles
 A hired agent SHALL NOT take work threads by role and SHALL NOT be counted among the extra teammates that the office

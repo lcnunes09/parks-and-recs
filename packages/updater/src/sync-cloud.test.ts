@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { syncCloud, type CloudSyncState, type SyncCloudPorts } from "./sync-cloud.ts";
+import { buildStampOf, syncCloud, type CloudSyncState, type SyncCloudPorts } from "./sync-cloud.ts";
 
 const LINE = '{ curl -fsS "https://relay.example.workers.dev/reporter/' + "c".repeat(64) + '" -o /tmp/x; }';
 
@@ -18,6 +18,7 @@ function fakes(
   } = {},
 ) {
   const calls: string[] = [];
+  const stamps: string[] = [];
   const out: string[] = [];
   let state: CloudSyncState = options.state ?? {};
   const ports: SyncCloudPorts = {
@@ -31,8 +32,9 @@ function fakes(
         calls.push("signed-in?");
         return Promise.resolve(options.signedIn ?? true);
       },
-      deploy: () => {
+      deploy: (build) => {
         calls.push("deploy");
+        stamps.push(build);
         return options.deployFails === true ? Promise.reject(new Error("boom")) : Promise.resolve();
       },
     },
@@ -59,7 +61,7 @@ function fakes(
     },
     log: (message) => out.push(message),
   };
-  return { ports, calls, text: () => out.join("\n"), state: () => state };
+  return { ports, calls, stamps, text: () => out.join("\n"), state: () => state };
 }
 
 describe("syncCloud: the relay (one-step-update)", () => {
@@ -100,15 +102,62 @@ describe("syncCloud: the relay (one-step-update)", () => {
   });
 });
 
+describe("syncCloud: the relay's build stamp (automatic-updates)", () => {
+  it("puts the relay online with a stamp that is a plain fingerprint of its files", async () => {
+    const { ports, stamps } = fakes({ state: {} });
+    await syncCloud(ports);
+    expect(stamps).toEqual([buildStampOf("tree-2")]);
+    expect(stamps[0]).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("gives the same stamp for the same files and another for changed files", () => {
+    expect(buildStampOf("a-b")).toBe(buildStampOf("a-b"));
+    expect(buildStampOf("a-b")).not.toBe(buildStampOf("a-c"));
+  });
+});
+
 describe("syncCloud: the cloud reporter (one-step-update)", () => {
-  it("Reporter changed: publishes it, says the setup line changed and prints it", async () => {
-    const { ports, calls, text, state } = fakes({ state: { relay: "tree-2", reporter: "a".repeat(64) } });
+  it("Reporter changed, same setup line: publishes it and says there is nothing to paste", async () => {
+    const { ports, calls, text, state } = fakes({
+      state: { relay: "tree-2", reporter: "a".repeat(64), line: LINE },
+    });
     await syncCloud(ports);
     expect(calls).toContain("publish");
+    expect(text()).toContain("Your cloud setup line is unchanged");
+    expect(text()).not.toContain(LINE);
+    expect(state().reporter).toBe("c".repeat(64));
+  });
+
+  it("Setup line differs from the one shown before (new key or address): says it CHANGED and prints it", async () => {
+    const { ports, text, state } = fakes({
+      state: { relay: "tree-2", reporter: "a".repeat(64), line: "an older line" },
+    });
+    await syncCloud(ports);
     expect(text()).toContain("Your cloud setup line CHANGED");
     expect(text()).toContain(LINE);
     expect(text()).toContain("start a new thread");
-    expect(state().reporter).toBe("c".repeat(64));
+    expect(state().line).toBe(LINE);
+  });
+
+  it("A computer that used the older pinned line: one last paste of the stable line, and the old one keeps working", async () => {
+    const { ports, text } = fakes({ state: { relay: "tree-2", reporter: "a".repeat(64) } });
+    await syncCloud(ports);
+    expect(text()).toContain("one last time");
+    expect(text()).toContain("never changes again");
+    expect(text()).toContain("older line keeps working");
+    expect(text()).toContain(LINE);
+  });
+
+  it("Remembers when the reporter was published, when it has a clock", async () => {
+    const { ports, state } = fakes({ state: {} });
+    await syncCloud({ ...ports, now: () => new Date("2026-12-08T10:00:00Z") });
+    expect(state().publishedAt).toBe("2026-12-08T10:00:00.000Z");
+  });
+
+  it("Remembers the line only as a fingerprint of what was shown, never anything secret", async () => {
+    const { ports, state } = fakes({ state: {} });
+    await syncCloud(ports);
+    expect(state().line).toBe(LINE);
   });
 
   it("Reporter did not change: publishes nothing and says there is nothing to paste", async () => {
