@@ -1,0 +1,30 @@
+## 1. Learn before building
+
+- [ ] 1.1 (With you, 15 minutes) Create the GitHub App, install it on one test repository, add the branch rule; record the steps in `docs/release-setup.md`
+- [ ] 1.2 Call GitHub for real on a throw-away repository: confirm the permissions a release needs (including whether Workflows is needed), that a draft with a new tag makes no tag, and which actions the app is refused with the rule on (push to main, merge, branch delete); record in `design.md`
+- [ ] 1.3 Confirm a fine-grained token page's mapping; note it in `design.md`
+
+## 2. Design (UX designer, design check before any screen code)
+
+- [ ] 2.1 Prototype: Release card, "stopped" card, release board at Rosa's desk, Control tower line, "not connected" state. This pull request draws no screens
+
+## 3. The door and the checks (test first, against a fake GitHub)
+
+- [ ] 3.1 Failing tests: `publish` refuses without an approval record, on a moved main line, on an existing version, outside the allow-list
+- [ ] 3.2 `release-door` with `inspect` and `publish`; allow-list of calls
+- [ ] 3.3 Checks as separate functions (green main, blockers, new changes, new version, non-empty notes, secret scan, connected)
+- [ ] 3.4 Approval record written only by the card route and the owner's own thread request; tests for forged requests
+- [ ] 3.5 History table and its read route
+
+## 4. Notes and flow
+
+- [ ] 4.1 Notes builder from merged pull requests (Haiku 5.5, work-token budget)
+- [ ] 4.2 Release request, Needs-you card, Release / Not now, edit before release
+- [ ] 4.3 Fallback: draft release and reason; offline queue
+- [ ] 4.4 Rosa's definition and sign-off list updated; docs for connecting a project and a checker command
+
+## 5. Office
+
+- [ ] 5.1 Rosa's states (checking, waiting, publishing, done, stopped) and the Control tower project line
+- [ ] 5.2 Design check screenshots against the approved prototype
+- [ ] 5.3 Final check: a release in two projects; every refusal scenario produces a refusal
