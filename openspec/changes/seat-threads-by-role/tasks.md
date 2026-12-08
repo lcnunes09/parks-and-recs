@@ -2,19 +2,19 @@
 
 ## 1. The role of a thread (core, pure)
 
-- [ ] 1.1 Failing tests: each role tag → its teammate; colon and capitals do not matter; no tag, or an unknown word → no role; Quick fix is a builder and quick; a verb such as "Fix" is not a role
-- [ ] 1.2 Add `ROLE_TAGS` and `roleOfTitle`; the engine records the thread's role from its title
+- [x] 1.1 Failing tests: each role tag → its teammate; colon and capitals do not matter; no tag, or an unknown word → no role; Quick fix is a builder and quick; a verb such as "Fix" is not a role
+- [x] 1.2 Add `ROLE_TAGS` and `roleOfTitle`; the engine records the thread's role from its title
 
 ## 2. Seating by role (core, pure)
 
-- [ ] 2.1 Failing tests for every `agent-state` scenario: a role seats its teammate and no one else; one specialist per thread (a branch change moves nothing); a thread with no role or an unknown word is flagged and not guessed; the same results for different project names, with no branch and on a generic cloud branch; any arrival order gives the same seats
-- [ ] 2.2 One seat per thread: remove phases, segments and earlier teammates; `thread_order` default `[generalist]`; update the older seating tests that assumed the branch or the "next free teammate" chose the person
-- [ ] 2.3 Hire, limit and queue across projects: an extra carries its role; four extras then a queue; two projects share one limit; first come first served across projects; a freed hire slot goes to the first waiter; limit 0 never hires; the queue carries each thread's project; recomputed identically in any thread order; `max_extras` read from the team list
+- [x] 2.1 Failing tests for every `agent-state` scenario: a role seats its teammate and no one else; one specialist per thread (a branch change moves nothing); a thread with no role or an unknown word is flagged and not guessed; the same results for different project names, with no branch and on a generic cloud branch; any arrival order gives the same seats
+- [x] 2.2 One seat per thread: remove phases, segments and earlier teammates; `thread_order` default `[generalist]`; update the older seating tests that assumed the branch or the "next free teammate" chose the person
+- [x] 2.3 Hire, limit and queue across projects: an extra carries its role; four extras then a queue; two projects share one limit; first come first served across projects; a freed hire slot goes to the first waiter; limit 0 never hires; the queue carries each thread's project; recomputed identically in any thread order; `max_extras` read from the team list
 
 ## 3. Pipeline
 
-- [ ] 3.1 Failing tests for every `work-pipeline` scenario: one feature across Iris and Leo; a reviewer thread on the builder's branch is a review stage; a hand-over leaves the approval waiting; a Builder investigation with no feature branch makes no feature
-- [ ] 3.2 A thread's stage comes from its role; a thread with no role keeps its branch stage
+- [x] 3.1 Failing tests for every `work-pipeline` scenario: one feature across Iris and Leo; a reviewer thread on the builder's branch is a review stage; a hand-over leaves the approval waiting; a Builder investigation with no feature branch makes no feature
+- [x] 3.2 A thread's stage comes from its role; a thread with no role keeps its branch stage
 
 ## 4. Rows and stages (core, then server)
 
