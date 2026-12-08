@@ -43,7 +43,7 @@ Each step SHALL be credited to the teammate whose thread did it.
 
 #### Scenario: A quick fix
 - **WHEN** a quick fix is under way
-- **THEN** its row shows Build, Review and Ship only
+- **THEN** its row draws exactly three steps: Build, Review and Ship
 
 #### Scenario: The prototype and QA are their own steps
 - **WHEN** a UX designer thread and a QA tester thread work on a feature
@@ -124,11 +124,11 @@ still appear as its own row, with one step, so no active thread is hidden. It SH
 - **WHEN** a Builder thread is finding out why something happens and has no feature branch
 - **THEN** it shows as a one-step row on the builder, and no feature or later stages are created
 
-### Requirement: A merged pull request approves its step, and no row has an Approve button
-When a step's pull request is merged, the office SHALL count that step as approved, with no tap from the owner. No
-row SHALL carry an Approve button. How the owner approves a step that has no pull request (a prototype), or any
-step while the office cannot read pull request state (`read-pr-state-for-phases`), is an open point for the owner;
-until it is decided this change does not change how those steps are approved today.
+### Requirement: A merged pull request approves its step, and an Approve button shows only without one
+When a step's pull request is merged, the office SHALL count that step as approved, with no tap from the owner. A row
+SHALL show an Approve button only on a step that has no pull request (a prototype), and only where the office can
+act on it; it SHALL never show one on a step with a pull request. Where the office cannot act, the row shows only
+the link to the thread.
 
 #### Scenario: The pull request is merged
 - **WHEN** the owner merges the spec pull request
@@ -137,6 +137,14 @@ until it is decided this change does not change how those steps are approved tod
 #### Scenario: The pull request is open
 - **WHEN** a spec pull request is open and waiting for the owner
 - **THEN** the row shows no Approve button, and the step is not counted as approved
+
+#### Scenario: A step with no pull request
+- **WHEN** a prototype step is waiting for the owner and the office can act on it
+- **THEN** the row shows an Approve button
+
+#### Scenario: The office cannot act
+- **WHEN** a step with no pull request is waiting and the office cannot act on it
+- **THEN** the row shows only the link to the thread
 
 #### Scenario: Closed without merging
 - **WHEN** a pull request is closed without being merged

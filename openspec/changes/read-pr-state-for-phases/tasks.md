@@ -15,7 +15,7 @@
 
 ## 3. Screens
 
-- [ ] 3.1 Show the waiting wording of `seat-threads-by-role` for a finished phase with nobody on the next one (no Needs-you item, no new note); no Approve button on any row, once the owner decides how a prototype step is approved
+- [ ] 3.1 Show the waiting wording of `seat-threads-by-role` for a finished phase with nobody on the next one (no Needs-you item, no new note); an Approve button only on a step with no pull request, never on one with a pull request
 
 ## 4. Docs and check
 

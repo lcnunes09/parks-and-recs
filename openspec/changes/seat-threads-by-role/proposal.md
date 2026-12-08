@@ -34,7 +34,7 @@ next step: a model can only be chosen per role when the right role actually does
 - **A Teammates view on the Board** lists every teammate with their thread, model and work tokens, and counts the
   extras and the queue. The Threads panel itself (its places, wordings, order, folding and phone version) belongs
   to `name-the-ask-in-needs-you`, and the links on its rows to `show-me-links`; this change only supplies the data
-  they show. No row has an Approve button: a merged pull request approves its step.
+  they show. A merged pull request approves its step; an Approve button shows only on a step with no pull request.
 - **The office seats each thread on a teammate with that role.** If nobody with the role is free, the office hires
   an extra teammate with the same role. Hires are shared by every project and limited (4 at a time unless the
   owner changes it). Past the limit the thread waits in a visible queue, first come first served across all
@@ -73,7 +73,7 @@ next step: a model can only be chosen per role when the right role actually does
 - `agent-state`: a mandatory role on every thread, strict seating by role, one specialist per thread, hiring,
   the limit and the queue across projects, the "no role yet" holding row, a model per role.
 - `work-pipeline`: a feature as a chain of threads sized by the change, a row with six steps, each credited to
-  its teammate, a merged pull request approving its step, no Approve button on any row.
+  its teammate, a merged pull request approving its step, an Approve button only on a step with no pull request.
 
 ## Impact
 
@@ -85,11 +85,9 @@ next step: a model can only be chosen per role when the right role actually does
 
 ## Sign-off points
 
-- **Two labelled lines (needs the owner's approval).** The office would read two labelled lines of a thread's first
-  message (`Role:` and `Feature:`), matched against a closed list and a topic pattern, and send only those values.
+- **Two labelled lines (approved by the owner).** The office reads two labelled lines of a thread's first
+  message (`Role:` and `Feature:`), matched against a closed list and a topic pattern, and sends only those values.
   This replaces "never reads what a thread says". Without it, cloud threads cannot reliably carry a role or a feature.
-- **Approval with no pull request, and with no GitHub.** Open: how a prototype step, or any step while the office
-  cannot read pull request state, is approved. This change leaves today's tap alone.
 - **Mandatory role, no guessing.** Recommended. The cost is one tap for each thread that arrives without one.
 - **The chains.** Full: prototype if it has screens, spec, build, review, QA. Quick fix: build, review. Both end
   with the release keeper. Recommended.

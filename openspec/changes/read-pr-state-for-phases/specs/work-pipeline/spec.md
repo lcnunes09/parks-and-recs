@@ -21,10 +21,10 @@ approval, because a pull request an agent opens carries the owner's own login.
 - **THEN** it leaves no comment, review, label or merge on it
 
 ### Requirement: A merged pull request approves its step
-When a step's pull request is merged, the office SHALL count that step as approved, with no tap from the owner. No
-row SHALL carry an Approve button anywhere (the row links to the pull request instead). How the owner approves a
-step with no pull request (a prototype), or any step while the office cannot read pull request state, is an open
-point for the owner; until she decides, this change does not change how those steps are approved today.
+When a step's pull request is merged, the office SHALL count that step as approved, with no tap from the owner. A row
+SHALL show an Approve button only on a step with no pull request (a prototype), and only where the office can act;
+a step with a pull request never has one and links to the pull request instead. Where the office cannot act, the row
+shows only the link to the thread.
 
 #### Scenario: The owner merges a spec pull request
 - **WHEN** the owner merges the pull request of a spec step

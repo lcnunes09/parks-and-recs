@@ -48,7 +48,7 @@
 6. **Pipeline stage from the role.** When a thread has a role, its stage is the role's: UX designer → design; Spec
    writer → spec; Builder and Quick fix → build; Reviewer → review; QA tester → qa; Release keeper → ship;
    Generalist → none. `STAGES` grows from four to six (`design`, `spec`, `build`, `review`, `qa`, `ship`); a
-   feature's view lists only the stages its chain has (a quick fix: build, review, ship).
+   feature's view lists only the stages its chain has (a quick fix: build, review, ship, drawn as three steps).
    This stops a reviewer's thread, which works on the builder's branch, from counting as build work. A thread with
    no role keeps the old branch-kind stage. Feature identity is still the branch topic and `session.feature`; the
    starter names the branch `<type>/<topic>` for every thread of the feature. Approvals stay owner taps.
@@ -76,7 +76,7 @@
 - **Trail.** `steps[]` carries the stage, the teammate and the model of the thread that did it, newest model wins.
   The model of a finished thread comes from its last note (`model` on the session).
 - **Approval.** A step's approval is an owner tap (stored today) or its pull request's `merged` state once
-  `read-pr-state-for-phases` exists. No row shows an Approve button. How a step with no pull request is approved, and any step while the office cannot read pull request state, is an open question for the owner.
+  `read-pr-state-for-phases` exists. An Approve button shows only on a step with no pull request, and only where the office can act; a step with a pull request never has one, and where the office cannot act the row shows only the thread link.
 - **The panel itself** (wordings, order, filter, folding, phone) is owned by `name-the-ask-in-needs-you`; the row
   links by `show-me-links`. This change only supplies each row's data. The quick-fix track (build, review) shows
   only its own steps here, while the panel change draws six when the stage is known: an open point to align.
