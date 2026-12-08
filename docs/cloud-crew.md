@@ -343,10 +343,15 @@ Cloudflare before sharing existed, run `npx wrangler deploy` in `apps/relay` onc
 By hand instead (in `apps/relay`): make a key as in step 2, then run `npx wrangler deploy` and
 `npx wrangler secret put COMPUTER_KEY` and paste it.
 
-**2. On each other computer**, run the same setup command and paste the computer key from your password
-manager when it asks (Ctrl+Shift+V in most Linux terminals). It asks for the relay address and read key too,
-unless that computer already has them. Every computer uses the same three values. It restarts the office for
-you.
+Making the computer key with `new` also makes your **office code**: one secret line that a new computer pastes to
+join (it carries only the relay's address and a join key, never your working keys). Find it on the Office code
+card in the Control tower. To make the code without making new keys, run `npm run office:code -- new`.
+
+**2. On each other computer**, run the same setup command and paste the office code when it asks (Ctrl+Shift+V
+in most Linux terminals; nothing shows as you paste). Your first computer shows a Join requests row in Needs
+you; press Approve, and the new computer receives the three working values sealed to it, so the relay never sees
+them in the clear. It restarts the office for you. Setup asks again for the relay address and keys only when
+you run it with `--ask-skipped`.
 
 **3. Check it.** The office log says `Sharing with your other computers as "Home-PC"`. The name is the computer's
 own name. To choose another (letters, numbers, spaces and dashes, up to 24), change `Desk PC` below to the name
@@ -380,6 +385,10 @@ Do this if a key may have leaked, or once in a while:
 3. For the read key or the computer key: replace it on each computer with the blocks below.
 
 The old key stops working the moment the relay has the new one.
+
+**The short way.** On the Office code card in the Control tower, **Change the keys** (or
+`npm run office:code -- change-keys`) makes new read and computer keys, puts them on the relay and on this
+computer, and makes a new office code. Each other computer then joins again with the new code.
 
 The setup command never changes a key that is already saved, so replacing one is a short paste. Each block
 asks for the new key at a hidden prompt (nothing shows while you paste; press Enter after), replaces the old
