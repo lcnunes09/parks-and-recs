@@ -6,7 +6,7 @@ When more threads need a role than the team has people for (a second UX designer
 already adds an **extra** teammate. Today that extra is thin: a spare name from a short list, a look made from the
 thread's id, a desk in the new-hires corner, and the label "Builder, extra". They are drawn, but they are not a
 person. They say nothing in the chat, do not feel like the main team, and just disappear when the thread ends. The
-owner wants extras to be real characters, and temporary ones: they arrive for a thread and are "laid off" when it is
+owner wants extras to be real characters, and temporary ones: they arrive for a thread and leave when it is
 done, so the office goes back to the original team.
 
 The owner also wants to **see a queue** when several things are sent to the same teammate at once. Today the office
