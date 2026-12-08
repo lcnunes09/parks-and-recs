@@ -128,8 +128,9 @@ a feature.
 
 This adds background hooks to `~/.claude/settings.json`. For each moment (a session starts, a tool
 starts, Claude asks for approval, and so on) they send the office only the moment, the tool's name, the
-project folder's name and the session id. Prompts, commands, file contents, replies and paths never leave
-Claude Code. The hooks give up after half a second, print nothing, and never answer an approval for you
+project folder's name and the session id. The one exception: if a thread's first message starts with a `Role:` and
+a `Feature:` line ([Seating threads](thread-seating.md)), only the matched role and feature name are sent, never
+the rest of the message. Prompts, commands, file contents, replies and paths never leave Claude Code. The hooks give up after half a second, print nothing, and never answer an approval for you
 (unless you switch on answering from the office, below).
 
 Your main sessions show as **Sam, the Generalist**. Work by a helper on the team roster (such as Priya, the

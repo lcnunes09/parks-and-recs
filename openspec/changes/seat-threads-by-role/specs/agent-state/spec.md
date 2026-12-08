@@ -33,7 +33,7 @@ none`). The title tag stays as a second source, and the first role found is kept
 The reporter SHALL match only the two labelled lines, the role against the closed role list and the feature against
 a topic-name pattern, and SHALL send only the matched values. The rest of the message SHALL never leave the
 computer. This changes "the office never reads what a thread says" to "the office reads only two labelled lines",
-and the owner has approved it.
+and was approved by the owner on 8 December 2026.
 
 #### Scenario: Only the two lines are sent
 - **WHEN** a first message holds the two lines and a long request after them

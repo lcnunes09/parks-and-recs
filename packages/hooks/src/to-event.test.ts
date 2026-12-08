@@ -90,6 +90,43 @@ describe("toEvent", () => {
     expect(toEvent("PreToolUse", payload, { ...context, shareTopic: true })?.topic).toBeUndefined();
   });
 
+  describe("the two labelled first lines (seat-threads-by-role)", () => {
+    const prompt =
+      "Role: Reviewer\nFeature: seat-threads\n\nPlease read my secret plan, password hunter2, and check it.";
+    const send = (extra: Partial<ReporterContext> = {}, hook = "UserPromptSubmit") =>
+      toEvent(hook, { ...samples.UserPromptSubmit, prompt }, { ...context, ...extra });
+
+    it("sends the matched role and feature, with the topic setting off", () => {
+      const note = send();
+      expect(note).toMatchObject({ role: "reviewer", feature: "seat-threads" });
+      expect(note?.topic).toBeUndefined();
+    });
+
+    it("never sends any other part of the message", () => {
+      const sent = JSON.stringify(send());
+      for (const word of ["hunter2", "secret", "Please", "password"]) expect(sent).not.toContain(word);
+    });
+
+    it("keeps the branch's feature when the branch has one, and still sends the role", () => {
+      const note = send({ feature: "from-the-branch", kind: "feat" });
+      expect(note).toMatchObject({ role: "reviewer", feature: "from-the-branch" });
+    });
+
+    it("reads the lines only from a prompt, never from other notes", () => {
+      const note = toEvent("PreToolUse", { ...samples.PreToolUse, prompt }, context);
+      expect(note?.role).toBeUndefined();
+    });
+
+    it("sends nothing for a message that does not start with the lines", () => {
+      const note = toEvent(
+        "UserPromptSubmit",
+        { ...samples.UserPromptSubmit, prompt: "Please fix it.\nRole: Builder" },
+        context,
+      );
+      expect(note?.role).toBeUndefined();
+    });
+  });
+
   it("names the tool and nothing about what it runs", () => {
     expect(toEvent("PreToolUse", samples.PreToolUse, context)).toEqual({
       eventId: "evt-fixed",

@@ -7,6 +7,7 @@ import {
   type WorkKind,
   type WorkUsage,
 } from "@parks-and-recs/core";
+import { firstLinesOf } from "./first-lines.ts";
 import { CLAUDE_CODE, type HookTable } from "./hook-mapping.ts";
 
 export interface ReporterContext {
@@ -74,7 +75,8 @@ const textField = (payload: Record<string, unknown>, key: string): string | unde
 
 /**
  * Builds the activity note for one hook call. It reads ONLY session_id, cwd, tool_name, agent_type,
- * permission_mode, model and session_title, plus the prompt's first words when you switched the topic on, and the
+ * permission_mode, model and session_title, plus the prompt's first words when you switched the topic on, the role
+ * and feature a first message names on its two labelled lines (matched values only), and the
  * token totals the reporter counted from the session's log (numbers only), and the pull request a finished command
  * opened (as owner/repo#number, read by `pullRequestOpened`, never the output itself).
  * Commands, file contents, replies and paths are never touched (allow-list, not pass-through).
@@ -103,6 +105,12 @@ export function toEvent(
   const tool = toId(textField(fields, "tool_name") ?? "");
   const permissionMode = toPermissionMode(textField(fields, "permission_mode"));
   const toolIsPlainName = tool !== undefined && tool === textField(fields, "tool_name");
+  // The two labelled lines a thread's first message starts with, from a prompt only, and only for Claude Code (a
+  // Codex prompt is never read). Only the matched values are kept; the message itself is dropped here.
+  const lines =
+    table.topics && hookName === "UserPromptSubmit" && helperOnRoster === undefined
+      ? firstLinesOf(textField(fields, "prompt"))
+      : {};
   // Soft facts: the rules in core drop any that are not in the expected shape.
   const facts = {
     model: textField(fields, "model"),
@@ -110,7 +118,9 @@ export function toEvent(
     runsIn: context.runsIn,
     // Only a main session's work is seated by kind; a helper on the roster already is a teammate.
     workKind: helperOnRoster === undefined ? context.kind : undefined,
-    feature: helperOnRoster === undefined ? context.feature : undefined,
+    // The branch's topic first; the first message's line when the branch has none (a cloud thread's does not).
+    feature: helperOnRoster === undefined ? (context.feature ?? lines.feature) : undefined,
+    role: lines.role,
     topic:
       table.topics && context.shareTopic === true && hookName === "UserPromptSubmit"
         ? topicOf(textField(fields, "prompt"))

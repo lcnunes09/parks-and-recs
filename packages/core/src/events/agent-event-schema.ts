@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ROLE_KEYS } from "../work/thread-role.ts";
 import {
   EVENT_SOURCES,
   EVENT_TYPES,
@@ -132,6 +133,8 @@ export const agentEventSchema = z.object(
     // The feature: the topic after the kind in the branch name, letters, numbers and dashes only.
     feature: z.string().regex(FEATURE_PATTERN).optional().catch(undefined),
     sessionName: label.optional().catch(undefined),
+    // The role the thread's first message named, one tag from the closed list of eight; anything else is dropped.
+    role: z.enum(ROLE_KEYS).optional().catch(undefined),
     topic: plainLine(MAX_TOPIC_LENGTH).optional().catch(undefined),
     // Which of your computers a shared note came from, and that office's random install id (one-office).
     device: z.string().refine(isDeviceName).optional().catch(undefined),
@@ -160,6 +163,7 @@ export const SOFT_FACTS = [
   "workKind",
   "feature",
   "sessionName",
+  "role",
   "topic",
   "device",
   "installId",
@@ -186,6 +190,8 @@ export type AgentEvent = Omit<ParsedEvent, (typeof SOFT_FACTS)[number]> & {
   readonly feature?: string;
   /** The name you gave the session, if any. */
   readonly sessionName?: string;
+  /** The role the thread's first message named ("Role: Builder" as "builder"), from the closed list of eight. */
+  readonly role?: string;
   /** The first words of your prompt; only when you switched the topic setting on. */
   readonly topic?: string;
   /** Which of your computers the note came from, such as "Home-PC"; only on notes shared through the relay. */

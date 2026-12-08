@@ -38,6 +38,13 @@ export function roleOfTitle(title: string | undefined): ThreadRole | undefined {
   return tag === undefined ? undefined : ROLE_TAGS.get(tag.trim().replace(/\s+/g, " ").toLowerCase());
 }
 
+/** A role as a note names it: one of the closed list's tags, in lowercase ("quick fix"). */
+export const ROLE_KEYS = [...ROLE_TAGS.keys()] as [string, ...string[]];
+
+/** The role a note's `role` fact names, or nothing for a value not in the closed list. */
+export const roleOfKey = (key: string | undefined): ThreadRole | undefined =>
+  key === undefined ? undefined : ROLE_TAGS.get(key);
+
 /** A title without its role tag ("Builder: Fix export" as "Fix export"), for screens that show the role elsewhere. */
 export function titleWithoutRole(title: string | undefined): string | undefined {
   if (title === undefined || roleOfTitle(title) === undefined) return title;
