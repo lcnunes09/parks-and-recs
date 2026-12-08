@@ -23,15 +23,17 @@ for its whole life, and the office SHALL use only that role to choose the teamma
 ### Requirement: A thread's first message carries two labelled lines
 Because a cloud thread's title may not reach the office and its branch carries no feature, every thread's first
 message SHALL start with two fixed lines: `Role: <one of the eight roles>` and `Feature: <topic>` (or `Feature:
-none`). The reporter SHALL match only those two lines, the role against the closed role list and the feature
-against a topic-name pattern, and SHALL send only the matched values. The rest of the message SHALL never leave the
-computer. The title tag stays as a second source, and the first role found is kept for the thread's life. This
-changes "the office never reads what a thread says" to "the office reads only two labelled lines", and needs the
-owner's approval before it is built.
+none`). The title tag stays as a second source, and the first role found is kept for the thread's life.
 
 #### Scenario: A cloud thread names its role and feature
 - **WHEN** a cloud thread's first message starts with `Role: Reviewer` and `Feature: seat-threads`
 - **THEN** the office seats it on the reviewer and joins it to the seat-threads feature, whatever its title or branch
+
+### Requirement: The reporter reads only those two lines
+The reporter SHALL match only the two labelled lines, the role against the closed role list and the feature against
+a topic-name pattern, and SHALL send only the matched values. The rest of the message SHALL never leave the
+computer. This changes "the office never reads what a thread says" to "the office reads only two labelled lines",
+and needs the owner's approval before it is built.
 
 #### Scenario: Only the two lines are sent
 - **WHEN** a first message holds the two lines and a long request after them
