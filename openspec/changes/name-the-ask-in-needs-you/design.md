@@ -26,16 +26,17 @@ change), the Teammates page, what Show me opens.
    attention`) where it already decides `blocked`, so nothing matches on display text. `permission` carries the
    tool name already received. `canAnswer` is true only when answering from the office is on and the question is
    open for that session. Derived state in core, not an event field.
-3. **Order** is a pure sort: project by waiting count (ties by name), then rank (`permission 0, question 1,
-   attention 2, working 3, quiet 4, waiting-for-teammate 5`), then longest waiting.
-4. **Links are built only by the existing builders** (`threadUrl` for cloud threads, the pull request link
+3. **Order** is a pure sort: project by waiting count (ties by name), then rank (`waiting on you 0, working 1,
+   quiet 2, waiting-for-teammate 3`), then longest waiting. The order inside a rank is not drawn in the
+   prototype; longest-waiting-first is a default to confirm.
+4. **Links are placed here, built by the show-me change**: the existing builders (`threadUrl` for cloud threads, the pull request link
    builder from the show-me change). A bad or missing id gives no link and the row says where it runs. A row has
    no Approve button; Allow and Not now call the existing answer path.
-5. **Holder, role and model** are read from the seating model as is; this change only displays them. The six
-   steps read the pipeline stage, and no steps are drawn when it is unknown.
+5. **Holder, role and model** are read from the seating model as is; this change only displays them. The step
+   track draws only the steps the piece of work's chain has (a quick fix shows three), and none when unknown.
+   The prototype draws full chains only, so a short chain needs a redraw before the build.
 6. **Filter state** is a view setting in the browser. The queue, the lantern, the jump key and the tab count are
-   computed before the filter, so a filter cannot hide an ask. The button's "hidden asks" number is the count of
-   asks in unselected projects.
+   computed before the filter, so a filter cannot hide an ask.
 7. **Layout**: the panel is not height-capped; chat has a two-line minimum and the column scrolls. Phone folds
    non-waiting rows under one line. The UX designer checks the build against the prototype with design-shots.
 8. **Degrades gracefully.** No answering from the office means no Allow buttons; no pull request fact means no

@@ -18,22 +18,24 @@ the "Team Area Threads" prototype (https://claude.ai/artifact/9xBCATRzpVSJwciAU7
 
 - **One Threads panel replaces Needs you and Team in the left column.** Each row is a thread: its title, a
   pull request badge when there is one, a "Thread" link when the office has the address, who holds it (portrait,
-  role, model) and, when the office knows the stage of the work, a six-step track.
+  role, model) and, when the office knows the steps of the work, a step track that names each step, with a
+  legend under the header.
 - **A thread that needs you says only what the office knows**, and nothing more:
   - **Allow this action**, with the tool's name, and **Allow** and **Not now** buttons, when answering from the
     office is available for that thread (a permission request on this computer).
   - **Asked you a question**, when the agent used an asking step and ended its turn.
   - **Needs you**, for anything else that waits for you.
-  There is no invented summary of the ask, no "ready for review" text and no Approve button on a row.
-- **The places to act are at the top right of each row**: the pull request badge (when known) and one Thread
-  link next to it. Tapping the row itself only unfolds the list of steps (role, teammate, model for each).
-- **Order:** projects are listed once, the one with the most waiting on you first. Inside a project: threads that
-  need you (permission first, then questions, then the rest, longest waiting first), then working, then quiet,
-  then threads waiting for a teammate. Free teammates are listed once at the bottom.
+  There is no invented summary of the ask, no "ready for review" text and no Approve button on a row. The rows
+  for a thread with no role yet and a thread waiting for a teammate are the seating change's, not these three.
+- **The links are at the top right of each row** (the pull request badge and one Thread link). The show-me
+  change owns how they work; this change only places them. Tapping the row itself only unfolds the steps.
+- **Order:** projects are listed once, the one with the most waiting on you first. Inside a project: threads
+  waiting on you, then working, then quiet, then threads waiting for a teammate. Free teammates, each with a
+  portrait, are listed once at the bottom, and a "Team details" link at the top opens the Teammates page.
 - **Only active threads** are listed. A closed thread leaves the panel.
 - **Projects collapse** with their arrow, and a small "All projects" button opens a checklist to show one project
-  or several. A hidden project never hides what needs you: the button says how many asks are waiting in
-  projects that are filtered out, and the tab count, lantern and jump key still count every project.
+  or several. A hidden project never hides what needs you from the tab count, lantern and jump key, which still
+  count every project.
 - **No separate summary count line**; each project header counts its own.
 - **The panel makes room for what needs you.** It grows to fit every thread waiting on you, with no cap; chat
   shrinks to a short strip (never under two lines) and the column scrolls. On a phone, threads that need you stay
@@ -50,7 +52,7 @@ the "Team Area Threads" prototype (https://claude.ai/artifact/9xBCATRzpVSJwciAU7
 | An asking step was used and the turn ended                       | "Asked you a question"                             |
 | Claude Code asked for you, with no reason                        | "Needs you"                                        |
 | A pull request opened by the session (related change, see below) | The pull request badge                             |
-| The stage of a piece of work (work pipeline)                     | The six-step track                                 |
+| The steps of a piece of work (work pipeline)                     | The step track (only the steps it has)             |
 
 | It cannot know                                                             | What the row does instead                 |
 | -------------------------------------------------------------------------- | ----------------------------------------- |
@@ -63,11 +65,11 @@ the "Team Area Threads" prototype (https://claude.ai/artifact/9xBCATRzpVSJwciAU7
 
 ## Out of scope
 
-- Which teammate holds a thread, hand-overs between steps, extras and the waiting line: those belong to the
-  role-seating change (spec PR #243) and are only shown here. This change does not define them.
-- What "Show me" opens (spec PR #246, build PR #247): reworked elsewhere. The pull request badge and Thread
-  link on a row are the links; "Show me" is not changed here.
-- The Teammates page on the Board (the "Team details" link only opens it). It needs its own change.
+- Which teammate holds a thread, hand-overs, extras, the waiting line, the "no role yet" row, the trail data and
+  the Teammates page: all belong to the role-seating change (spec PR #243). The panel only shows them, and its
+  "Team details" link opens that page.
+- How the row links work (badge, Thread link, no Open PR button) and what "Show me" opens: spec PR #246 and
+  build PR #247. This change only places the links.
 - Reading message text, following a pull request's checks or reviews, merging.
 - An agent-written "what I need from you" line. It is the only way to say what a question is about, but it sends
   new content out of a session and needs its own proposal.
@@ -94,7 +96,10 @@ the "Team Area Threads" prototype (https://claude.ai/artifact/9xBCATRzpVSJwciAU7
 
 ## Sign-off points
 
-- The three wordings (Allow this action, Asked you a question, Needs you) and the order.
-- What happens to the For you list (replies and finished work), which the approved layout does not draw: this
-  proposal leaves it as it is, next to the Threads panel, until she decides.
-- Whether "Allow" and "Not now" are the right button words where answering from the office is on.
+- The three wordings (Allow this action, Asked you a question, Needs you).
+- Open point, not decided here: the For you list (replies and finished work) is not in the approved layout. It
+  is left as it is until the owner decides.
+- Open point, not decided here: where a step with no pull request (for example a prototype) is approved. No
+  row has an Approve button in this change.
+- Open point: the filter could also say how many asks wait in hidden projects. It is not drawn, so it needs a
+  redraw first; for now the tab count, lantern and jump key carry that protection.
