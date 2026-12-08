@@ -263,6 +263,23 @@ describe("parseMessage: features (work-pipeline)", () => {
   });
 });
 
+describe("parseMessage: threads (seat-threads-by-role)", () => {
+  const waiting = { sessionId: "b", project: "p", skill: "builder", since: 5 };
+  const lone = { project: "p", sessionId: "a", teammate: "generalist", working: true, since: 1 };
+  const board = { lone: [lone, 7], waiting: [waiting, { skill: 1 }] };
+
+  it("reads the board from the snapshot and from news, and drops what is not a thread", () => {
+    const clean = { lone: [lone], waiting: [waiting] };
+    const snapshot = JSON.stringify({ type: "snapshot", agents: [], team: [], threads: board });
+    expect(parseMessage(snapshot)).toMatchObject({ threads: clean });
+    expect(parseMessage(JSON.stringify({ type: "threads", threads: board }))).toEqual({
+      type: "threads",
+      threads: clean,
+    });
+    expect(parseMessage(JSON.stringify({ type: "threads", threads: "x" }))).toBeUndefined();
+  });
+});
+
 describe("parseMessage", () => {
   it("Wrong read key: keeps refused from the snapshot, as yes or no only", () => {
     const snapshot = (cloudCrew: unknown) =>

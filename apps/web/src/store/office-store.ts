@@ -29,7 +29,11 @@ import {
   type FeatureView,
   type NeedsYouAlerts,
   type ProjectNames,
+  type ThreadBoard,
 } from "@parks-and-recs/core";
+
+/** No thread in line and none with no feature, until the office says. */
+const NO_THREADS: ThreadBoard = { lone: [], waiting: [] };
 
 /** The chat shows the office's newest lines; the office keeps today's chat, so a reload shows the same ones. */
 export const CHAT_LIMIT = 100;
@@ -72,6 +76,8 @@ export interface OfficeState {
   readonly plan: PlanView;
   /** Every feature the office has seen, with its stage and what it waits for (work-pipeline). */
   readonly features: readonly FeatureView[];
+  /** Threads in line for a teammate and threads with no feature or no role (seat-threads-by-role). */
+  readonly threads: ThreadBoard;
   /** Projects heard of in the last 30 days, kept by the office (Projects tab). Undefined until it says. */
   readonly projects: readonly HeardProject[] | undefined;
   /** The names you gave projects, kept by the office for every window (none until you rename one). */
@@ -149,6 +155,7 @@ export function createOfficeStore({
     work: NO_WORK,
     plan: NO_PLAN,
     features: [],
+    threads: NO_THREADS,
     projects: undefined,
     projectNames: {},
     renameRefused: undefined,
@@ -178,6 +185,7 @@ export function createOfficeStore({
             work: event.work ?? NO_WORK,
             plan: event.plan ?? NO_PLAN,
             features: event.features ?? [],
+            threads: event.threads ?? NO_THREADS,
             projects: event.projects,
             projectNames: event.projectNames ?? {},
           });
@@ -197,6 +205,9 @@ export function createOfficeStore({
           return;
         case "features":
           set({ features: event.features });
+          return;
+        case "threads":
+          set({ threads: event.threads });
           return;
         case "work":
           set({ work: event.work });
@@ -280,14 +291,12 @@ export function rowsOf(
       ...(used === undefined ? {} : { work: used }),
     };
   });
-  return [
-    ...team,
-    ...extraRows(
-      state,
-      team.map((row) => row.member.seat),
-    ),
-  ];
+  return [...team, ...extraRows(state, team)];
 }
+
+/** The model the roster sets for a role, found on the teammate who holds it. */
+const roleModel = (team: readonly AgentRow[], skill: string | undefined) =>
+  skill === undefined ? undefined : team.find((row) => row.agentId === skill)?.member.model;
 
 /**
  * Extra teammates (one-teammate-per-thread): people the team list does not have. Each takes the next free
@@ -300,10 +309,10 @@ function extraRows(
     readonly budget?: Budget | undefined;
     readonly work?: WorkView | undefined;
   },
-  taken: readonly number[],
+  team: readonly AgentRow[],
 ): AgentRow[] {
   const work = state.work ?? NO_WORK;
-  const used = new Set(taken);
+  const used = new Set(team.map((row) => row.member.seat));
   let seat = FIRST_HIRE_SEAT;
   const extras = [...state.agents.values()]
     .filter((agent) => agent.extra !== undefined)
@@ -312,6 +321,7 @@ function extraRows(
     while (used.has(seat)) seat += 1;
     used.add(seat);
     const extra = agent.extra as NonNullable<AgentView["extra"]>;
+    const modelFor = roleModel(team, extra.skill);
     const member: SeatedMember = {
       agentId: agent.agentId,
       name: extra.name,
@@ -322,6 +332,8 @@ function extraRows(
       desk: extra.desk,
       look: extra.look,
       seat,
+      // Hired for a role, they run on that role's model until their own thread says which one it is.
+      ...(modelFor === undefined ? {} : { model: modelFor }),
     };
     const worked = workOf(work, agent.agentId);
     return {
