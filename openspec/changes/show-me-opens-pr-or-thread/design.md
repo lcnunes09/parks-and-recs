@@ -26,12 +26,10 @@ from the session's `threadId` (cloud only). The office has no notion of a pull r
    same resolver.
 4. **Links open in a new tab** with `rel="noopener noreferrer"`. "Show me" becomes a link-styled button when it has an
    address, so keyboard and screen-reader users get a real link; otherwise it stays a button.
-5. **Design check.** The For you and Needs you entries are redrawn in the prototype; the design-shots screenshots show the
-   four states (PR, thread, both, none).
-
+5. **Design check.** The For you entries are only noted in the prototype (not redrawn), so the design check for them
+   waits on the redraw. The design-shots picture shows the states (PR with a Thread link, thread only, none).
 6. **One resolver for every list.** `showMeTarget()` also returns the pull request's badge words (`"PR 246"`) so the
-   Threads panel can draw its badge from the same rule; For you and Needs you entries keep "Show me" until that panel
-   replaces them. No screen rebuilds the rule itself.
+   Threads panel can draw its badge from the same rule; For you entries keep "Show me" (an exception, pending the owner's decision on that list). No screen rebuilds the rule itself.
 
 ## Security
 

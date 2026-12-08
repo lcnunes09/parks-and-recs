@@ -18,7 +18,6 @@ import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
 import { ModelNeeds, type AnswerWithAlways, type ModelAction } from "./ModelRule.tsx";
-import { ShowMe } from "./ShowMe.tsx";
 
 export interface NeedsYouTrayProps {
   readonly rows: readonly AgentRow[];
@@ -173,18 +172,14 @@ export function NeedsYouTray({
                     <ProjectChip name={ask.project} colour={projectColour(ask.project)} />
                   )}
                   <span className="since">{sinceWords(ask.since, now)}</span>
-                  {byId.has(ask.agentId) ? (
-                    <ShowMe row={byId.get(ask.agentId) as AgentRow} onShow={onShow} />
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onShow(ask.agentId);
-                      }}
-                    >
-                      Show me
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onShow(ask.agentId);
+                    }}
+                  >
+                    Show me
+                  </button>
                   {questionOf(ask.agentId) !== undefined && onAnswer !== undefined && (
                     <Answer
                       question={questionOf(ask.agentId) as Question}

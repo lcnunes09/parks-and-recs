@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { row } from "../test-support/rows.ts";
 import { AgentCard } from "./AgentCard.tsx";
 import { ForYouTray } from "./ForYouTray.tsx";
-import { NeedsYouTray } from "./NeedsYouTray.tsx";
 
 const NOW = Date.UTC(2026, 11, 7, 12, 0);
 const THREAD = "cse_01ABCDEFGHJKMNPQRSTVWXYZ12";
@@ -16,9 +15,6 @@ const tray = (r: ReturnType<typeof row>) =>
 
 const PR = "lcnunes09/parks-and-recs#246";
 const PR_URL = "https://github.com/lcnunes09/parks-and-recs/pull/246";
-
-const needsYou = (r: ReturnType<typeof row>) =>
-  render(<NeedsYouTray rows={[r]} now={NOW} onShow={() => undefined} />);
 
 describe("For you: Show me goes where the work is (spec: show-me-opens-pr-or-thread)", () => {
   it("opens the pull request in a new tab when the work is one", () => {
@@ -89,37 +85,6 @@ describe("For you: Show me goes where the work is (spec: show-me-opens-pr-or-thr
 
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByRole("listitem").textContent).toContain("The answer is in a Claude cloud thread");
-    expect(screen.getByRole("listitem").textContent).toContain("No link yet");
-  });
-});
-
-describe("Needs you: Show me goes where the work is", () => {
-  it("opens the thread of a cloud thread that asks you something", () => {
-    needsYou(row("generalist", "Sam", { state: "blocked", runsIn: "cloud", threadId: THREAD, since: NOW }));
-
-    expect(screen.getByRole("link", { name: "Show me" }).getAttribute("href")).toBe(URL);
-    expect(screen.queryByRole("link", { name: "Open the thread" })).toBeNull();
-  });
-
-  it("opens the pull request when one is known, and keeps the thread reachable", () => {
-    needsYou(
-      row("generalist", "Sam", {
-        state: "blocked",
-        runsIn: "cloud",
-        threadId: THREAD,
-        pullRequest: PR,
-        since: NOW,
-      }),
-    );
-
-    expect(screen.getByRole("link", { name: "Show me" }).getAttribute("href")).toBe(PR_URL);
-    expect(screen.getByRole("link", { name: "Thread" }).getAttribute("href")).toBe(URL);
-  });
-
-  it("brings up the teammate when no link is known", () => {
-    needsYou(row("generalist", "Sam", { state: "blocked", runsIn: "terminal", since: NOW }));
-
-    expect(screen.getByRole("button", { name: "Show me" })).toBeDefined();
     expect(screen.getByRole("listitem").textContent).toContain("No link yet");
   });
 });

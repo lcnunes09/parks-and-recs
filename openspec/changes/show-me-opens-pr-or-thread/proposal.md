@@ -2,7 +2,7 @@
 
 ## Why
 
-The "Show me" button on a For you entry (and on a Needs you entry) only moves the camera to the teammate's
+The "Show me" button on a For you entry only moves the camera to the teammate's
 character. It does not take the owner to the thing she actually wants to look at. Next to it, a separate
 "Open the thread" link does the one useful jump, but only for cloud threads, and it makes each entry busier.
 The owner expects one button that goes straight to the right place: the pull request when the work is a pull
@@ -10,19 +10,19 @@ request, otherwise the conversation itself.
 
 ## What Changes
 
-- **"Show me" goes where the work is.** On a For you or Needs you entry:
+- **"Show me" goes where the work is.** On a For you entry:
   - If the work is a pull request the office knows about, "Show me" opens that pull request on GitHub.
   - If there is no pull request (the teammate replied, asked a question, or waits for an approval), "Show me"
     opens the thread itself.
   - If neither is known, "Show me" keeps today's behaviour (it brings up the teammate's card in the office)
     and the entry says plainly that the office has no link for it yet. The office never guesses an address.
-- **The separate "Open the thread" link leaves For you and Needs you.** It is no longer needed there. On an
+- **The separate "Open the thread" link leaves For you.** It is no longer needed there. On an
   entry that has both a pull request and a thread, "Show me" opens the pull request and a small "Thread" link
   next to it still opens the thread, so nothing becomes unreachable. The teammate's card keeps its own
   "Open the thread" link.
 - **The office learns the pull request.** When a session opens a pull request, it tells the office which one,
   so the link is ready when the work is waiting for the owner.
-- **The same rule in the new Threads panel.** There, the pull request link is a badge with its number at the top
+- **This change owns the links on a row.** In the Threads panel, which replaces Team and Needs you, the pull request link is a badge with its number at the top
   right of the entry, one "Thread" link sits beside it, and an entry without a pull request shows only the
   "Thread" link. There is no "Open PR" button and no second thread button. Nothing is shown that the office does
   not know.
@@ -49,7 +49,7 @@ request, otherwise the conversation itself.
 
 ## Impact
 
-- Screens: the For you and Needs you entries (one link fewer, plus a small "Thread" link only when both exist,
+- Screens: the For you entries (one link fewer, plus a small "Thread" link only when both exist,
   and a quiet "No link yet" line when neither does). The prototype gets the same entries redrawn.
 - What leaves a session grows by one small fact: the pull request's repository and number, in a strict shape.
   Never the text of the pull request, the branch, code or any other output.
