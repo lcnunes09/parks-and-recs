@@ -75,16 +75,15 @@ None. (The earlier one-step update keeps working as the way to run everything on
 
 ## Sign-off points
 
-1. **Which way the cloud reporter is trusted** (the main decision, explained in `design.md`):
-   **Recommended: a signed note.** Your computer signs each new reporter; the setup line checks the signature before
-   installing anything. Even someone who got into your Cloudflare account could not make your cloud threads run
-   their code. The alternative, fetching whatever the relay serves with no check, is simpler but means that access to
-   the relay equals running code in every cloud thread. Keeping today's fingerprint in the line is safest but is the
-   very thing that forces a paste each time.
-2. **Automatic updates on or off by default.** Recommended: off until you switch it on once; then on for every computer.
-3. **Putting the relay online without you asking.** Recommended: yes, but only from a clean copy of the latest main
+All four were decided by the owner on 2026-12-08, taking the recommendation each time.
+
+1. **Which way the cloud reporter is trusted: decided, a signed note.** Your computer signs each new reporter; the
+   setup line checks the signature before installing anything. Even someone who got into your Cloudflare account
+   could not make your cloud threads run their code.
+2. **Automatic updates: decided, off until you switch them on once.** After that they apply to every computer.
+3. **Putting the relay online without you asking: decided, yes**, but only from a clean copy of the latest main
    version while Cloudflare is signed in.
-4. **One migration paste**: moving to the new line is one last manual paste per cloud environment.
+4. **One migration paste: decided, accepted.** Moving to the new line is one last manual paste per cloud environment.
 
 ## Impact
 
