@@ -82,12 +82,26 @@ export class SqlShelf implements Shelf {
       .map((row) => ({ seq: num(row.seq), at: num(row.at), note: JSON.parse(String(row.note)) as object }));
   }
 
+  /**
+   * Drops notes taken before `at`, then the oldest beyond `keep`, without ever reading the whole table: Cloudflare's
+   * free plan counts every row SQLite looks at (5 million a day), and this runs on every note added and every ask.
+   * Numbers go up one at a time and time only moves forward, so the oldest notes are always the lowest numbers: look
+   * at the lowest number, walk up only past notes that are expiring anyway (they are about to be deleted), and cut
+   * by number range. Reading cost: a handful of rows when nothing has expired.
+   */
   trim(at: number, keep: number): void {
-    this.sql.exec("DELETE FROM notes WHERE at < ?", at);
-    this.sql.exec(
-      "DELETE FROM notes WHERE seq NOT IN (SELECT seq FROM notes ORDER BY seq DESC LIMIT ?)",
-      keep,
-    );
+    const lowest = this.sql.exec("SELECT MIN(seq) AS seq FROM notes").toArray()[0]?.seq;
+    if (lowest === null || lowest === undefined) return;
+    const oldest = num(lowest);
+
+    const young = this.sql
+      .exec("SELECT seq FROM notes WHERE seq >= ? AND at >= ? ORDER BY seq LIMIT 1", oldest, at)
+      .toArray()[0];
+    // Nothing is young enough to keep: everything up to the last number goes.
+    const firstKept = young === undefined ? this.lastSeq() + 1 : num(young.seq);
+    const firstWithinCount = this.lastSeq() - keep + 1;
+    const cut = Math.max(firstKept, firstWithinCount);
+    if (cut > oldest) this.sql.exec("DELETE FROM notes WHERE seq < ?", cut);
   }
 
   size(): number {
