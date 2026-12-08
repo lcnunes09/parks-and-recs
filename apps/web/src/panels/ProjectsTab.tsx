@@ -16,6 +16,7 @@ import {
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar } from "./Avatar.tsx";
+import { FeatureTrail } from "./FeatureTrail.tsx";
 import { Steps } from "./FeatureSteps.tsx";
 
 const WHY: Readonly<Record<string, string>> = {
@@ -218,6 +219,10 @@ function FeatureList({
             <span className="readyfor">{readyWords(feature.readyFor, rows)}</span>
           )}
           <Steps feature={feature} rows={rows} />
+          <details className="trail-more">
+            <summary>Trail</summary>
+            <FeatureTrail feature={feature} rows={rows} />
+          </details>
         </li>
       ))}
     </ul>
