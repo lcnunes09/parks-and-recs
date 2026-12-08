@@ -23,7 +23,7 @@ export const MAX_INTRODUCTION_BYTES = 2048;
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
 /** One plain line: no line breaks, no markup, nothing that looks like a key. */
-const oneLine = (max: number) =>
+export const oneLine = (max: number) =>
   z
     .string()
     .min(1)

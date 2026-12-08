@@ -22,3 +22,4 @@ export {
 } from "./introduction.ts";
 export { STRANGER_HOLD_MS, STRANGER_LIMITS, StrangerHold } from "./strangers.ts";
 export { parseHireRecord, type HireRecordResult } from "./record.ts";
+export { parseHireAction, type HireAction } from "./action.ts";

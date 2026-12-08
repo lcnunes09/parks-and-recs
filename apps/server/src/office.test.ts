@@ -299,3 +299,73 @@ describe("lifeSeedFrom", () => {
     expect(lifeSeedFrom("", "Beskar")).not.toBe(lifeSeedFrom("", "Ahsoka"));
   });
 });
+
+describe("startOffice and agents that join (new-agents-join-office)", () => {
+  const key = "t".repeat(43);
+  const call = (port: number, path: string, init: RequestInit = {}) =>
+    fetch(`http://127.0.0.1:${String(port)}${path}`, {
+      ...init,
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json", connection: "close" },
+    });
+  const noteFrom = (agentId: string) => ({
+    eventId: `evt-${agentId}`,
+    agentId,
+    sessionId: "run-1",
+    project: "ops",
+    type: "scheduled_run_started",
+    occurredAt: "2026-12-08T09:00:00-07:00",
+    source: "scheduled_task",
+  });
+
+  it("asks about a stranger instead of drawing it, then hires it with no restart and keeps it after one", async () => {
+    const { office, config } = await start(TOKEN);
+    const port = office.address.port;
+
+    await call(port, "/events", { method: "POST", body: JSON.stringify(noteFrom("mystery")) });
+    const asked = (await (await call(port, "/hires")).json()) as { strangers: string[] };
+    const answer = await call(port, "/hires/mystery", {
+      method: "POST",
+      body: JSON.stringify({ action: "hire-stranger" }),
+    });
+    const after = (await (await call(port, "/hires")).json()) as {
+      hired: { agentId: string }[];
+      strangers: string[];
+    };
+
+    expect(asked.strangers).toEqual(["mystery"]);
+    expect(answer.status).toBe(204);
+    expect(after.hired.map((h) => h.agentId)).toEqual(["mystery"]);
+    expect(after.strangers).toEqual([]);
+
+    await office.stop();
+    running.splice(running.indexOf(office), 1);
+    const again = await startOffice({
+      config,
+      clock: manualClock(),
+      roster: testRoster,
+      writeLog: () => undefined,
+    });
+    running.push(again);
+
+    const kept = (await (await call(again.address.port, "/hires")).json()) as {
+      hired: { agentId: string }[];
+    };
+    expect(kept.hired.map((h) => h.agentId)).toEqual(["mystery"]);
+  });
+
+  it("lets a hire go and keeps its record", async () => {
+    const { office } = await start(TOKEN);
+    const port = office.address.port;
+    await call(port, "/events", { method: "POST", body: JSON.stringify(noteFrom("mystery")) });
+    await call(port, "/hires/mystery", { method: "POST", body: JSON.stringify({ action: "hire-stranger" }) });
+
+    const gone = await call(port, "/hires/mystery", {
+      method: "POST",
+      body: JSON.stringify({ action: "let-go" }),
+    });
+    const view = (await (await call(port, "/hires")).json()) as { hired: unknown[] };
+
+    expect(gone.status).toBe(204);
+    expect(view.hired).toEqual([]);
+  });
+});

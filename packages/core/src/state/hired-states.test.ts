@@ -52,6 +52,18 @@ describe("a hired agent's states", () => {
   });
 });
 
+describe("a name nobody introduced", () => {
+  it("draws no teammate, however many notes it sends (the behaviour the office holds strangers aside for)", () => {
+    const states = deriveAgentStates(
+      [note("scheduled_run_started", T0, "mystery")],
+      clockAt(T0 + 10_000),
+      roster(false),
+    );
+
+    expect(states.map((s) => s.agentId)).toEqual(["builder", "watcher"]);
+  });
+});
+
 describe("hires are not work roles", () => {
   it("does not seat a thread whose role line names a hire on the hire", () => {
     const events = [note("session_started", T0, "builder")].map((e) => ({

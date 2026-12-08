@@ -23,6 +23,10 @@ async function setup(extras: Extras = {}) {
   const clock = manualClock();
   const projection = new OfficeProjection({ log, bus, clock, roster: testRoster });
   projection.start();
+  const team = seatTeam(
+    teamFrom(testRoster.agents(), () => undefined),
+    new Map(),
+  ).team;
   const app = buildOfficeApp({
     port,
     token: TOKEN,
@@ -31,17 +35,14 @@ async function setup(extras: Extras = {}) {
     projection,
     bus,
     writeLog: () => undefined,
-    team: seatTeam(
-      teamFrom(testRoster.agents(), () => undefined),
-      new Map(),
-    ).team,
+    team,
     liveAuthTimeoutMs: 50,
     version: "v0.7.0",
     ...extras,
   });
   apps.push(app);
   await app.listen({ host: "127.0.0.1", port });
-  return { app, port, bus };
+  return { app, port, bus, team };
 }
 
 afterEach(async () => {
@@ -234,6 +235,24 @@ describe("GET /live", () => {
         type: "plan",
         plan: { reading: { fiveHour: { usedPercent: 42 } } },
       });
+    });
+  });
+
+  it("tells every window the whole team again when it changes, with no restart (new-agents-join-office)", async () => {
+    const { port, bus, team } = await setup();
+    const { socket, received } = await openWindow(port);
+    socket.send(TOKEN);
+    await eventually(() => {
+      expect(received[0]).toMatchObject({ type: "snapshot" });
+    });
+
+    team.push({ ...(team[0] as (typeof team)[number]), agentId: "wren", seat: 20 });
+    bus.publish({ kind: "team_changed" });
+
+    await eventually(() => {
+      const last = received.at(-1) as { type: string; team: { agentId: string }[] };
+      expect(last.type).toBe("team");
+      expect(last.team.map((m) => m.agentId)).toContain("wren");
     });
   });
 

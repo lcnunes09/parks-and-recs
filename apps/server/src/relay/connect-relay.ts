@@ -17,6 +17,8 @@ export interface ConnectRelayDeps {
   readonly send: (notes: object[]) => Promise<void>;
   /** Opens the line the relay says "there is news" on (cloud-status-in-real-time). Left out, the office only asks. */
   readonly openLine?: (handlers: LineHandlers) => LineSocket;
+  /** The relay says the hired list changed (new-agents-join-office). */
+  readonly onHiresNews?: () => void;
   /** Called when what the Cloud crew panel should say changes (the relay started or stopped refusing). */
   readonly onCloudCrewChange?: () => void;
 }
@@ -35,6 +37,8 @@ export interface RelayConnection {
   readonly record: (event: AgentEvent) => AppendResult;
   /** True while the relay refuses this office's read key. */
   readonly refused: () => boolean;
+  /** True while the line to the relay is open (news arrives on it, so asking can be rare). */
+  readonly lineUp: () => boolean;
   stop(): void;
 }
 
@@ -78,6 +82,7 @@ export function connectRelay(deps: ConnectRelayDeps): RelayConnection {
       onNews: () => {
         collecting.nudge(GATHER_MS);
       },
+      ...(deps.onHiresNews !== undefined ? { onHiresNews: deps.onHiresNews } : {}),
       onChange: (up) => {
         deps.say(up ? LISTENING_LINE : LINE_DROPPED_LINE);
         collecting.nudge(0);
@@ -89,6 +94,7 @@ export function connectRelay(deps: ConnectRelayDeps): RelayConnection {
 
   return {
     refused: () => collector.refused,
+    lineUp: () => listener?.up === true,
     record: (event) => {
       const result = deps.record(event);
       if (result === "recorded") forwarder?.enqueue(event);
