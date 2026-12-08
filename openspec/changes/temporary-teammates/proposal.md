@@ -23,6 +23,10 @@ a second request did not simply wait behind the first.
   items for the job. The trait changes how they talk, never what they may do.
 - **The same person for the same thread.** A thread's extra is chosen from the thread's own identity, so the same
   thread always gets the same name, look and trait, on every computer.
+- **The role is always said.** An extra's card, their "joined" line, their row in the roster and the Teammates
+  view, and every queue row that names them SHALL show the role they cover next to their name, for example
+  "Nova | Spec writer, extra". The words "Extra teammate" alone are never enough: today the label can drop the
+  role, and that is a fault this change fixes.
 - **A visible arrival.** When an extra joins, the card says **"Joined for <thread>"** and a chat line says so
   ("Builder, extra: joined for <thread>"). The extra walks in from the door to the new-hires desk.
 - **A clear leaving moment.** When their thread is finished, the extra says **"finished, leaving"** in the chat
@@ -105,6 +109,7 @@ choice on the hiring card of PR #259.
 
 ## Sign-off points
 
+- **Role on every extra.** Recommended: name and role together everywhere an extra appears.
 - **Temporary by design.** Recommended: every extra is laid off when their thread ends; none stays. Alternative:
   let the owner keep one as a permanent hire (a later choice on PR #259's card).
 - **Quiet time before the lay-off.** Recommended: keep 30 minutes. A thread waiting for the owner never times out.

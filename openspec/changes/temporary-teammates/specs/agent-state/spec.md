@@ -78,3 +78,24 @@ a thread ends. The two SHALL NOT share a limit, a name or a card.
 #### Scenario: A thread ends
 - **WHEN** a thread ends while a permanent hire is in the office
 - **THEN** only the extras whose threads ended are laid off
+
+### Requirement: An extra always shows the role they cover
+An extra SHALL be shown with their name and the role they were hired for everywhere they appear: on their card, in
+the "Joined for" line, in the roster and Teammates rows, in the chat, and in every queue row that names them. The
+label SHALL read like "Nova | Spec writer, extra", and SHALL NOT be only "Extra teammate".
+
+#### Scenario: The card
+- **WHEN** an extra spec writer named Nova is working
+- **THEN** their card reads "Nova | Spec writer, extra"
+
+#### Scenario: The joined line
+- **WHEN** Nova joins for a thread
+- **THEN** the chat and the card say that Nova, an extra spec writer, joined for that thread
+
+#### Scenario: The roster and the queue
+- **WHEN** the Teammates view lists Nova, and a queue row names the thread she took
+- **THEN** both show "Spec writer, extra" next to her name
+
+#### Scenario: The role is unknown
+- **WHEN** an extra's role cannot be read
+- **THEN** the card says "Role unknown, extra" so the gap is visible, and never a bare "Extra teammate"

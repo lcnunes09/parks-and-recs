@@ -28,6 +28,12 @@ For the developer. Product language is in `proposal.md` and the specs.
 - Role rules: unchanged. An extra's `role`, sign-off rules, model and desk items come from the role's main
   teammate's roster entry; only name, look, trait and lines are the extra's own.
 
+## The role label
+
+`office-model/queue.ts` builds the label ("Builder, extra") and falls back to "Extra teammate" when the extra has no
+`skill`. Make the label one function used by the card, the joined line, the roster rows, the chat and the queue rows,
+with "Name | Role, extra" as its only output, and no silent fallback (use "Role unknown, extra").
+
 ## Joining and leaving
 
 States for an extra's presence: `arriving` (walks from the door), `seated`, `leaving`, `gone`.
