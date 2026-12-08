@@ -14,7 +14,7 @@
 
 ## 3. The trays
 
-- [ ] 3.1 Failing component tests: "Show me" opens the PR or thread, "Open the thread" is gone from For you and Needs you, "Thread" appears only with both, "No link yet" when neither
+- [ ] 3.1 Failing component tests: "Show me" opens the PR or thread, "Open the thread" is gone from For you, "Thread" appears only with both, "No link yet" when neither
 - [ ] 3.2 Update both trays to use the resolver; remove `AnswerPlace` from the entries (keep it on the card)
 - [ ] 3.3 Update the prototype entries and the design-shots; check against the approved prototype
 

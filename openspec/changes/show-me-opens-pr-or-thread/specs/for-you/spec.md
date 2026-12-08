@@ -1,12 +1,12 @@
 ## MODIFIED Requirements
 
 ### Requirement: Where the answer is
-A For you entry and a Needs you entry SHALL have one "Show me" button that goes to where the work is. When the
+A For you entry SHALL have one "Show me" button that goes to where the work is. When the
 office knows a pull request for the work, "Show me" SHALL open that pull request. Otherwise, when the office
 knows the Claude thread the work is in, it SHALL open that thread. The entries SHALL NOT carry a separate
 "Open the thread" link. When the office knows both, "Show me" SHALL open the pull request and a small "Thread"
 link SHALL still open the thread. When it knows neither, "Show me" SHALL bring up the teammate in the office and
-the entry SHALL say plainly that there is no link yet; the office SHALL NOT guess an address. The teammate's
+the entry SHALL say plainly that there is no link yet (a note for For you only, since a Threads panel row simply shows no link); the office SHALL NOT guess an address. The teammate's
 card SHALL still offer "Open the thread" for a cloud thread that told the office its thread.
 
 #### Scenario: A pull request is waiting
@@ -14,7 +14,7 @@ card SHALL still offer "Open the thread" for a cloud thread that told the office
 - **THEN** Sam's For you entry has "Show me", and choosing it opens that pull request in a new tab
 
 #### Scenario: Not a pull request
-- **WHEN** a cloud thread asks you a question or waits for an approval and no pull request is known
+- **WHEN** a cloud thread replied with no pull request known
 - **THEN** its entry has "Show me", choosing it opens that thread, and there is no "Open the thread" link
 
 #### Scenario: Both are known
@@ -30,7 +30,7 @@ card SHALL still offer "Open the thread" for a cloud thread that told the office
 - **THEN** "Show me" brings up that teammate in the office, and the entry says there is no link yet
 
 #### Scenario: Any project
-- **WHEN** a thread in a project that is not code, such as email, asks you something
+- **WHEN** a thread in a project that is not code, such as email, replies to you
 - **THEN** its entry follows the same rules: the thread when there is no pull request
 
 #### Scenario: A look-alike address
@@ -39,20 +39,19 @@ card SHALL still offer "Open the thread" for a cloud thread that told the office
 
 ## ADDED Requirements
 
-### Requirement: The same links wherever a piece of work is listed
-Wherever the office lists a piece of work with its links, including the Threads panel that brings Team and Needs
-you together, a pull request SHALL show as a badge with its number at the top right of the entry, and one
-"Thread" link SHALL sit beside it. An entry with no pull request SHALL show only the "Thread" link. The office
+### Requirement: Links on a row of the Threads panel
+In the Threads panel, every row SHALL show a pull request as a badge with its number at the top right of the
+row, with one "Thread" link beside it. A row with no pull request SHALL show only the "Thread" link. The office
 SHALL show only the links it knows, and SHALL NOT add an "Open PR" button or a second button for the same thread.
 
 #### Scenario: A piece of work with a pull request
 - **WHEN** a thread has opened pull request 246 and the office knows its thread
-- **THEN** its entry shows a "PR 246" badge that opens the pull request, with one "Thread" link beside it
+- **THEN** its row shows a "PR 246" badge that opens the pull request, with one "Thread" link beside it
 
 #### Scenario: No pull request
 - **WHEN** a thread has not opened a pull request
-- **THEN** its entry shows only a "Thread" link, and no pull request badge
+- **THEN** its row shows only a "Thread" link, and no pull request badge
 
 #### Scenario: Nothing known
-- **WHEN** the office knows neither a pull request nor a thread for an entry
-- **THEN** the entry shows no link at all
+- **WHEN** the office knows neither a pull request nor a thread for a row
+- **THEN** the row shows no link at all
