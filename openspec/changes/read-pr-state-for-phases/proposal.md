@@ -1,4 +1,4 @@
-# Proposal: Notice when a phase is finished and nobody has the next one
+# Proposal: Notice when a phase is finished and nobody has the next one (from pull request state)
 
 ## Why
 
@@ -11,19 +11,16 @@ source of truth: the state of the pull request itself.
 ## What Changes
 
 - **The office reads the state of pull requests, read-only.** For each repository the owner lists, it checks
-  slowly (about once a minute) which pull requests are open, in draft, waiting for a review, approved, passing or
-  failing their checks, or merged. It never writes, comments or merges.
-- **Each feature row shows where the feature stands and who is needed next.** For example: "Build done, review: nobody
-  yet". The pull request's branch gives the feature name, the same one the threads already share.
-- **"Nobody yet" becomes a warning.** When a phase has finished and no thread holds the next phase, the office shows it on the
-  feature row and adds one item to Needs you ("Review needed for this feature"). It does not start the thread:
-  starting threads stays with the coordinator, and the office only follows and warns.
+  slowly (about once a minute) which pull requests are open, in draft, passing or failing their checks, or
+  merged. It does not read review state: the owner merges her own pull requests, so her merge is the approval. It never writes, comments or merges.
+- **A finished phase with nobody on the next one shows as waiting for a teammate.** The work reads "Waiting N min
+  for a Reviewer", the same wording the queue in `seat-threads-by-role` uses, and clears when a thread for the next
+  phase appears. There is no Needs-you item, no "nobody yet" line and no new alert. The office does not start the
+  thread: starting threads stays with the coordinator. A spec pull request waits for the owner, never for a Reviewer.
 - **A merged pull request approves its step.** The owner reviews and merges the pull request; the office counts the
-  step as approved from that, so a pull request needs no separate Approve tap. A step with no pull request (a
-  prototype) keeps its tap.
-- **When a thread for the next phase appears, the warning clears by itself.**
-- **Without GitHub access nothing breaks.** The feature rows work from the threads alone, as today, and say that
-  GitHub is not connected.
+  step as approved from that, so a pull request needs no separate Approve tap. No row has an Approve
+  button. How a step with no pull request (a prototype) is approved is an open point for the owner.
+- **Without GitHub access nothing breaks.** The rows work from the threads alone, as today.
 
 ## Out of scope
 
@@ -54,4 +51,7 @@ source of truth: the state of the pull request itself.
 - **A read-only GitHub token** in `.env`, limited to the listed repositories (pull requests and checks, read only).
   Recommended: a fine-grained token with read access only.
 - **Polling about once a minute**, slower when idle. Recommended.
-- **The Needs-you item** for "nobody yet". Needs the owner's approval on the prototype before it is built.
+- **Approval with no pull request, and with no GitHub.** Open: how a prototype step, or any step while GitHub is
+  not readable, is approved now that no row has an Approve button. Needs her decision.
+- **Any new screen element** (a "GitHub not connected" note, an "old" mark) needs her approval on the prototype first;
+  this change adds none.

@@ -2,9 +2,9 @@
 
 ## 1. Facts and phases (core, pure)
 
-- [ ] 1.1 Failing tests: a pull request fact to the phase and the next role, for the full chain and the quick-fix chain
+- [ ] 1.1 Failing tests: a pull request fact (no review state) to the phase and the next role, for the full chain and the quick-fix chain
 - [ ] 1.2 Add `PullRequestFact`, the `PullRequestSource` port and `phaseOfFeature`
-- [ ] 1.3 Failing tests, then code: `nextNeeded` on a feature; it clears when a thread with the role appears; no warning from old or missing facts
+- [ ] 1.3 Failing tests, then code: `nextNeeded` on a feature, shown as "Waiting N min for a <Role>"; it clears when a thread with the role appears; no wording from old or missing facts; an open spec pull request waits for the owner, not a Reviewer
 
 - [ ] 1.4 Failing tests, then code: a merged pull request approves its step; open or closed approves nothing; no facts means taps only
 
@@ -15,7 +15,7 @@
 
 ## 3. Screens
 
-- [ ] 3.1 Hide the Approve button for a step with a pull request (the layout is approved); owner approves, on the prototype, the "nobody yet" line on the feature row, the "GitHub not connected" note and the Needs-you item; then build them with a design check
+- [ ] 3.1 Show the waiting wording of `seat-threads-by-role` for a finished phase with nobody on the next one (no Needs-you item, no new note); no Approve button on any row, once the owner decides how a prototype step is approved
 
 ## 4. Docs and check
 

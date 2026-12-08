@@ -9,8 +9,7 @@
 ## Decisions
 
 1. **A small read-only port.** `PullRequestSource` in core: `list(repo) => PullRequestFact[]` where a fact is
-   `{ repo, number, branch, state: "draft" | "open" | "merged" | "closed", review: "none" | "requested" |
-   "approved" | "changes", checks: "pending" | "passing" | "failing" }`. Nothing else is kept: no title, body,
+   `{ repo, number, branch, state: "draft" | "open" | "merged" | "closed", checks: "pending" | "passing" | "failing" }`. Nothing else is kept: no title, body,
    author, comment or file (data minimisation; the same allow-list habit as the hooks). The server's adapter calls
    GitHub's REST API with `GET` only (`pulls` and the check-runs of each head), through the existing proxy-aware
    fetch. Core never imports the adapter (dependency inversion), so tests use a fake source.
@@ -24,16 +23,16 @@
    no new warnings come from it.
 5. **From facts to a phase.** A pure function `phaseOfFeature(facts, threads)` returns, for each feature, the phase
    the pull request says it is in and the role that goes next: draft or open and checks pending → build still going;
-   open, no review thread → review needed (Reviewer); approved and checks passing, no QA thread on a full-chain
-   feature → QA needed (QA tester); merged → release step (Release keeper). The feature's chain (full or quick fix)
+   open build pull request, no review thread → review needed (Reviewer); a review thread has finished and no QA thread on a full-chain
+   feature → QA needed (QA tester); an open spec pull request waits for the owner, never for a Reviewer; merged → release step (Release keeper). The feature's chain (full or quick fix)
    comes from the thread roles seen so far (a Quick fix thread means the short chain), so a quick fix never asks for QA.
 6. **Approval from the merge.** `approvedStages(facts, rows)` marks a row's step approved when the pull request on
    its branch has `state: "merged"`; `featuresFrom` merges these with the stored owner taps, so the existing
    "ready for the next step" logic is unchanged. A pull request that is `open` or `closed` approves nothing. With
-   no fresh facts, only taps count. The Approve button is hidden when the step has a pull request fact.
+   no fresh facts, only taps count. No row has an Approve button; approval for a step with no pull request, or with no GitHub, is an open owner decision.
 7. **The warning.** A feature carries `nextNeeded: { role, since } | undefined`. It is set only when the facts are
-   fresh, the phase is finished and no live thread on that feature holds the role. The Needs-you list gets one item
-   per such feature, keyed on feature and role so it does not repeat and clears when a thread with the role appears.
+   fresh, the phase is finished and no live thread on that feature holds the role. The panel shows the work as "Waiting N min for a <Role>" (the wording
+   of `seat-threads-by-role`); no Needs-you item is added. It clears when a thread with the role appears.
 8. **Why polling and not webhooks.** The office runs on a computer behind a home network and binds to localhost.
    A webhook needs a public address, which is more to secure. Polling needs only outbound requests.
 9. **Same picture on every computer.** The facts are read by the one office server and shared like other state; two
