@@ -110,8 +110,19 @@ export class RelayMailbox {
 }
 
 export default {
-  /** Every request goes to the one mailbox, named "office". */
-  fetch(request: Request, env: Env): Promise<Response> {
-    return env.MAILBOX.get(env.MAILBOX.idFromName("office")).fetch(request);
+  /**
+   * Every request goes to the one mailbox, named "office". If the mailbox cannot work (Cloudflare refuses its
+   * storage once the free daily allowance is spent), the answer is a plain "unavailable, try in 15 minutes", which
+   * offices obey, instead of a crash they would retry every half minute. Nothing about the failure is repeated.
+   */
+  async fetch(request: Request, env: Env): Promise<Response> {
+    try {
+      return await env.MAILBOX.get(env.MAILBOX.idFromName("office")).fetch(request);
+    } catch {
+      return new Response("unavailable", {
+        status: 503,
+        headers: { "content-type": "text/plain; charset=utf-8", "retry-after": "900" },
+      });
+    }
   },
 };

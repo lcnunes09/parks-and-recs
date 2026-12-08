@@ -1,6 +1,7 @@
 import type { AgentEvent } from "@parks-and-recs/core";
 import { describe, expect, it, vi } from "vitest";
 import { MINUTE, T0 } from "../test-support/events.ts";
+import { RelayUnavailableError } from "./backoff.ts";
 import {
   ERROR_DELAY_MS,
   fetchFromRelay,
@@ -112,6 +113,33 @@ describe("RelayCollector", () => {
     const { c, recorded } = collector([{ notes: "nope" } as unknown as NotesPage]);
     expect(await c.pollOnce()).toBe(ERROR_DELAY_MS);
     expect(recorded).toEqual([]);
+  });
+});
+
+describe("RelayCollector, when the relay keeps failing", () => {
+  it("waits longer after each failure in a row, up to 10 minutes, and starts over after a good answer", async () => {
+    const down = () => new Error("offline");
+    const { c } = collector([down(), down(), down(), down(), down(), down(), { notes: [] }, down()]);
+    const waits: number[] = [];
+    for (let i = 0; i < 8; i += 1) waits.push(await c.pollOnce());
+
+    expect(waits).toEqual([30_000, 60_000, 120_000, 300_000, 600_000, 600_000, POLL_DELAY_MS, 30_000]);
+  });
+
+  it("obeys the relay when it asks for a longer wait", async () => {
+    const { c } = collector([new RelayUnavailableError(503, 900_000)]);
+
+    expect(await c.pollOnce()).toBe(900_000);
+  });
+
+  it("a refused key is still asked again every 30 s, so fixing the key shows up quickly", async () => {
+    const { c } = collector([
+      new RelayRefusedError(401),
+      new RelayRefusedError(401),
+      new RelayRefusedError(401),
+    ]);
+
+    expect([await c.pollOnce(), await c.pollOnce(), await c.pollOnce()]).toEqual([30_000, 30_000, 30_000]);
   });
 });
 
@@ -334,6 +362,19 @@ describe("fetchFromRelay", () => {
       const failure = fetchFromRelay(settings)(0);
       await expect(failure).rejects.toBeInstanceOf(RelayRefusedError);
       await expect(failure).rejects.toThrow(String(status));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("carries the relay's `Retry-After` on an unavailable answer", async () => {
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(new Response("later", { status: 503, headers: { "retry-after": "900" } })),
+    );
+    try {
+      const failure = fetchFromRelay(settings)(0);
+      await expect(failure).rejects.toBeInstanceOf(RelayUnavailableError);
+      await expect(failure).rejects.toMatchObject({ retryAfterMs: 900_000 });
     } finally {
       vi.unstubAllGlobals();
     }

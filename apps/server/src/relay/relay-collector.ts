@@ -1,4 +1,5 @@
 import { parseAgentEvent, type AgentEvent } from "@parks-and-recs/core";
+import { failureDelay, unavailable } from "./backoff.ts";
 import { repeat, type Repeating } from "./repeat.ts";
 
 /** How often the office asks the relay for new cloud notes while sessions are active. */
@@ -8,7 +9,7 @@ export const QUIET_AFTER_MS = 10 * 60_000;
 export const IDLE_DELAY_MS = 15_000;
 /** With a line open to the relay, the office hears about news there and only asks now and then as a safety net. */
 export const LISTENING_DELAY_MS = 5 * 60_000;
-/** When the relay cannot be reached, wait longer before trying again. */
+/** When the relay cannot be reached, wait longer before trying again (and longer each time it fails again). */
 export const ERROR_DELAY_MS = 30_000;
 /** The relay hands out at most this many notes per page; a full page means there are more waiting. */
 export const PAGE_SIZE = 500;
@@ -75,6 +76,7 @@ export class RelayCollector {
   private caughtUp = false;
   private sameName = false;
   private refusedNow = false;
+  private failures = 0;
 
   constructor(deps: RelayCollectorDeps) {
     this.deps = deps;
@@ -88,10 +90,18 @@ export class RelayCollector {
       page = await this.deps.fetchNotes(this.cursor);
     } catch (error) {
       // Only a refusal changes what we say; a relay that is down tells us nothing about the key.
-      if (error instanceof RelayRefusedError) this.setRefused(true);
-      return ERROR_DELAY_MS;
+      if (error instanceof RelayRefusedError) {
+        this.setRefused(true);
+        return ERROR_DELAY_MS;
+      }
+      this.failures += 1;
+      return failureDelay(this.failures, error);
     }
-    if (!isPage(page)) return ERROR_DELAY_MS;
+    if (!isPage(page)) {
+      this.failures += 1;
+      return failureDelay(this.failures);
+    }
+    this.failures = 0;
     this.setRefused(false);
 
     for (const { seq, note } of page.notes) {
@@ -218,7 +228,7 @@ export function fetchFromRelay(
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (response.status === 401 || response.status === 403) throw new RelayRefusedError(response.status);
-    if (!response.ok) throw new Error(`relay answered ${String(response.status)}`);
+    if (!response.ok) throw unavailable(response);
     return (await response.json()) as NotesPage;
   };
 }

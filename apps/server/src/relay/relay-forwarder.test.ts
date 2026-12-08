@@ -1,5 +1,6 @@
 import type { AgentEvent } from "@parks-and-recs/core";
 import { describe, expect, it, vi } from "vitest";
+import { RelayUnavailableError } from "./backoff.ts";
 import { T0 } from "../test-support/events.ts";
 import {
   BATCH,
@@ -102,7 +103,7 @@ describe("RelayForwarder", () => {
     expect(sent).toEqual([]);
   });
 
-  it("Relay down: keeps the notes and tries again in 30 s, dropping any older than a few minutes", async () => {
+  it("Relay down: keeps the notes and tries again, waiting longer each time, dropping any older than a few minutes", async () => {
     const { f, sent, advance } = forwarder([new Error("offline"), new Error("offline")]);
     f.allow();
     f.enqueue(event("old"));
@@ -110,11 +111,32 @@ describe("RelayForwarder", () => {
 
     advance(MAX_AGE_MS - 1_000);
     f.enqueue(event("new"));
-    expect(await f.flushOnce()).toBe(ERROR_DELAY_MS);
+    expect(await f.flushOnce()).toBe(2 * ERROR_DELAY_MS);
 
     advance(2_000);
     await f.flushOnce();
     expect(sent.at(-1)?.map((n) => (n as AgentEvent).eventId)).toEqual(["new"]);
+  });
+});
+
+describe("RelayForwarder, when the relay keeps failing", () => {
+  it("waits longer after each failure in a row, obeys the relay's own advice, and starts over after a success", async () => {
+    const { f } = forwarder([
+      new Error("offline"),
+      new Error("offline"),
+      new RelayUnavailableError(503, 900_000),
+      new Error("offline"),
+      undefined,
+      new Error("offline"),
+    ]);
+    f.allow();
+    const waits: number[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      f.enqueue(event(`e${String(i)}`));
+      waits.push(await f.flushOnce());
+    }
+
+    expect(waits).toEqual([30_000, 60_000, 900_000, 300_000, FLUSH_DELAY_MS, 30_000]);
   });
 });
 
