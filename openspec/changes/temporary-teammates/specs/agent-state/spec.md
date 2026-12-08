@@ -26,7 +26,7 @@ than the main person.
 
 ### Requirement: An extra shows what they joined for
 An extra's card SHALL show one line, "Joined for <thread title>", where the card already names the thread, and
-SHALL NOT add a second thread line. The line SHALL stay the same for the whole stay. When the title is empty it
+SHALL NOT add a second thread line. The line SHALL stay the same until the extra leaves or takes the next thread of the same role. When the title is empty it
 SHALL read "Joined for Untitled session". The chat SHALL also say when they arrive. Where the line sits on the card
 is decided by the prototype.
 
@@ -58,6 +58,26 @@ only its regular team and the extras still working.
 #### Scenario: Back to the original team
 - **WHEN** the last extra of a role leaves
 - **THEN** that role has only its regular teammate again
+
+### Requirement: An extra stays on for the next thread of the same role
+When an extra's thread ends and another thread is waiting for the same role, the extra SHALL take it and stay, with
+no leaving and no new arrival. The card's one "Joined for" line SHALL then name the new thread. When the next
+thread in line needs another role, the extra SHALL leave and a new extra of that role SHALL join at once.
+
+#### Scenario: Same role next in line
+- **WHEN** an extra builder's thread ends and a Builder thread is first in line
+- **THEN** the same extra takes it, and their card names the new thread
+
+#### Scenario: Another role next in line
+- **WHEN** an extra builder's thread ends and only a Reviewer thread is waiting
+- **THEN** the extra leaves, and a new extra reviewer joins while the first walks out
+
+### Requirement: An extra's tokens are added to their role
+When an extra leaves, the work tokens they used that day SHALL be added to the role's total for the day.
+
+#### Scenario: Leaving with tokens
+- **WHEN** an extra who used tokens leaves
+- **THEN** the role's total for the day still includes them
 
 ### Requirement: The same extra comes back for the same thread
 When a thread whose extra left after quiet time sends news again, the office SHALL seat the same extra again, with

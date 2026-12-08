@@ -69,6 +69,15 @@ so a difference is always a decision and never an accident.
 | Projects       | [`projects.png`](prototype-v6/projects.png)           |
 | Control tower  | [`control-tower.png`](prototype-v6/control-tower.png) |
 
+## Temporary teammates (extras)
+
+Interactive prototype (temporary-teammates, 2026-12-08, awaiting the owner's approval):
+<https://claude.ai/artifact/ByD8eKAmYRgRpdEouD8n6s>. It draws the arrival and leaving walks (2.4 seconds), the single
+"Joined for" line on the card, quiet join, stay and leave lines in Chat, the per-role queue summary on the Board, and
+the badge and Control tower note after a 3-minute wait, on desktop and phone, with reduced motion, a long title and no
+title. Pictures are in [`temporary-teammates/`](temporary-teammates/). The prototype is a separate page, so the
+v6 artifact is not edited.
+
 ## The office's icon
 
 The browser tab, bookmarks and phone home screen show the office's own icon (add-office-icon, 2026-12-07): a

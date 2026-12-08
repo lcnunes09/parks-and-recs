@@ -18,7 +18,8 @@ a second request did not simply wait behind the first.
 ### Part 1: Extras with a personality, who join and leave
 
 - **An extra is a person, not a spare.** Each extra has a name, a look, a short **trait** (for example "cheerful",
-  "dry", "careful", "curious") and a small set of their own chat lines coloured by that trait. They follow exactly
+  "dry", "careful", "curious") and one small habit, shown on their card. The trait colours what they say only when they
+  spend fun tokens (see below). They follow exactly
   the same **role rules** as the role's main person: same job, same sign-off rules, same model rule, same desk
   items for the job. The trait changes how they talk, never what they may do.
 - **The same person for the same thread.** A thread's extra is chosen from the thread's own identity, so the same
@@ -27,11 +28,20 @@ a second request did not simply wait behind the first.
   view, and every queue row that names them SHALL show the role they cover next to their name, for example
   Nova with "Spec writer, extra" beside the name, in the arrangement each screen already uses for a teammate. The words "Extra teammate" alone are never enough: today the label can drop the
   role, and that is a fault this change fixes.
-- **A visible arrival.** When an extra joins, the card says **"Joined for <thread>"** and a chat line says so
-  (Builder, extra: joined for <thread>). The extra walks in from the door to the new-hires desk (the walk itself is the prototype's decision).
-- **A clear leaving moment.** When their thread is finished, the extra says **"finished, leaving"** in the chat
-  (in their own voice), picks up their things, and walks out of the door. Then the desk is free and they are gone
-  from the Teammates view. This is the exit: the office goes back to only its original team.
+- **A visible arrival.** When an extra joins, the card says **"Joined for <thread>"** once, and a quiet chat line
+  says so ("Nova (Builder, extra) joined for <thread>"). The extra walks in from the door to a new-hires desk, 2.4
+  seconds, the same every time.
+- **A quiet leaving moment.** When their thread ends, a quiet chat line says "Nova (Builder, extra) is heading out.
+  Thread ended: <thread>", and the extra picks up a small box and walks out of the door in 2.4 seconds. Then the
+  desk is free and they are gone from the Teammates view. The line says only that the thread ended, never that it
+  went well. **No greeting or goodbye is spoken by default**: an extra speaks (a speech bubble and a chat bubble
+  marked "fun tokens", like café talk) only when they choose to spend fun tokens.
+- **The next thread in line, same role.** When an extra's thread ends and the next thread waiting for the same role
+  is in line, the extra **stays on** and takes it, with no walk out. Their card's single "Joined for" line then
+  names the new thread, and a quiet chat line says they took the next thread. If the next in line needs another
+  role, the extra leaves and a new extra of that role joins.
+- **Their tokens stay.** An extra's work tokens for the day are added to the role's total when they leave, so
+  nothing disappears.
 - **When they leave.** An extra leaves when their thread **ends**, or after **30 quiet minutes** with no news from
   it (the rule the office already uses). A thread that is **waiting for the owner** (a question, an approval)
   **keeps its person**, however long it takes, because the thread is not finished.
@@ -39,7 +49,8 @@ a second request did not simply wait behind the first.
   **same extra comes back** (same name, look and trait), with a line "back for <thread>". If their seat has been
   taken in the meantime, the thread is seated like any new thread. A thread that ended properly and starts again
   is a new thread.
-- **No extras, no cost.** Extras use no tokens: their lines are scripted, like the rest of office life.
+- **Scripted facts cost nothing.** The join, stay and leave lines are scripted and use 0 tokens. An extra's own
+  speech is the only thing that costs, and it comes from the same fun wallet as any teammate's.
 
 ### Part 2: Seeing the queue
 
@@ -53,9 +64,12 @@ a second request did not simply wait behind the first.
   stacked as a follow-up on the busy one. The office then shows an extra (or a queue row), and the owner sees the
   queue. This rule goes into the written rule for starters, next to the role rule.
 - **One queue view per role.** The Teammates view shows, for each role, who works on it and
-  who waits (wording set by the prototype), for example "UX designer: Amara and 2 extras working, 1 waiting in
-  line". Each waiting thread keeps its existing queue row: its project, how long it has waited and "first in line".
+  who waits, for example "UX designer: Amara and 2 extras working, 1 waiting in line", above the extras table. Each waiting thread keeps its existing queue row: its project, how long it has waited and "first in line".
   The Threads panel keeps its approved layout.
+- **A calm alert when the line is long.** When all extra seats are busy and a thread has **waited 3 minutes**, a dark
+  badge at the top right of every screen ("4 waiting · extras full") and a note in the Control tower say so. Before
+  3 minutes only the grey extras line and the waiting rows show. Both clear by themselves. It is information, not
+  something that waits on the owner, so it is never orange and has no sound.
 - **Could the platform ever show queued follow-ups?** As far as the notes the office receives today go, no signal
   exists, and we do not assume one. If the platform ever adds a note for "a message is waiting in this thread",
   the office could show it on the thread's row as "N follow-ups waiting", as a small separate change. Until then
@@ -115,6 +129,6 @@ choice on the hiring card of PR #259.
 - **Quiet time before they leave.** Recommended: keep 30 minutes. A thread waiting for the owner never times out.
 - **Same person comes back.** Recommended: a thread that returns after going quiet gets the same extra back.
 - **The coordinator rule** (new work for a busy role starts a new thread). Recommended.
-- **Traits.** A small fixed set of eight, scripted. Recommended; names can still be changed in the team list for
+- **Traits.** A small fixed set of eight, one look and trait per name. Recommended; names can still be changed in the team list for
   the main team only.
 - **Queue summary per role.** Recommended, shown in the Teammates view after the design check.
