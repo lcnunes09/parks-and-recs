@@ -1,0 +1,24 @@
+export {
+  admit,
+  deskFor,
+  freeName,
+  HIRE_LIMITS,
+  HIRED_KIND,
+  hiredRosterAgents,
+  lookFor,
+  type AdmitResult,
+  type HireRecord,
+  type HireStatus,
+} from "./hires.ts";
+export {
+  KNOWN_SIGN_OFF,
+  MAX_INTRODUCTION_BYTES,
+  parseIntroduction,
+  RUNS_ON,
+  type Introduction,
+  type IntroductionError,
+  type IntroductionResult,
+  type RunsOn,
+} from "./introduction.ts";
+export { STRANGER_HOLD_MS, STRANGER_LIMITS, StrangerHold } from "./strangers.ts";
+export { parseHireRecord, type HireRecordResult } from "./record.ts";

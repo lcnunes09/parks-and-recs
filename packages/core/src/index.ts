@@ -10,3 +10,4 @@ export * from "./view/index.ts";
 export * from "./alerts/alerts.ts";
 export * from "./tokens/index.ts";
 export * from "./work/index.ts";
+export * from "./hires/index.ts";
