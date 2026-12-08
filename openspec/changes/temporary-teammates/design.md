@@ -54,8 +54,8 @@ States for an extra's presence: `arriving` (walks from the door), `seated`, `lea
 ## The queue
 
 - Seating already knows each waiting thread (`waitingFrom`, role, project). Add a pure function
-  `roleQueue(seats, waiting)` that returns, for each role, `{ main, extras, waiting[] }`. The Teammates view and the
-  Threads panel read it; nothing new is sent over the wire except what the projection already carries.
+  `roleQueue(seats, waiting)` that returns, for each role, `{ main, extras, waiting[] }`. The Teammates view reads it;
+  the Threads panel is unchanged; nothing new is sent over the wire except what the projection already carries.
 - Follow-ups inside a thread: no field exists and none is added. Hooks tell the office about tool use, permission
   waits and stops. A message typed into a busy thread produces no event until it is acted on. If the platform ever
   adds an event for it, the projection could carry a `followUps` number per thread; this design reserves nothing.

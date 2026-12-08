@@ -52,10 +52,10 @@ a second request did not simply wait behind the first.
 - **A rule for the coordinator.** New work for a role whose person is busy **starts a new thread** instead of being
   stacked as a follow-up on the busy one. The office then shows an extra (or a queue row), and the owner sees the
   queue. This rule goes into the written rule for starters, next to the role rule.
-- **One queue view per role.** The Teammates view and the Threads panel show, for each role, who works on it and
-  who waits: for example "UX designer: Amara and 2 extras working, 1 waiting in line", and each waiting thread
-  with its project, how long it has waited and "first in line". The wording belongs to the existing queue rows;
-  this change adds the per-role summary.
+- **One queue view per role.** The Teammates view shows, for each role, who works on it and
+  who waits (wording set by the prototype), for example "UX designer: Amara and 2 extras working, 1 waiting in
+  line". Each waiting thread keeps its existing queue row: its project, how long it has waited and "first in line".
+  The Threads panel keeps its approved layout.
 - **Could the platform ever show queued follow-ups?** As far as the notes the office receives today go, no signal
   exists, and we do not assume one. If the platform ever adds a note for "a message is waiting in this thread",
   the office could show it on the thread's row as "N follow-ups waiting", as a small separate change. Until then
@@ -117,4 +117,4 @@ choice on the hiring card of PR #259.
 - **The coordinator rule** (new work for a busy role starts a new thread). Recommended.
 - **Traits.** A small fixed set of eight, scripted. Recommended; names can still be changed in the team list for
   the main team only.
-- **Queue summary per role.** Recommended, shown in the Teammates view and the Threads panel after the design check.
+- **Queue summary per role.** Recommended, shown in the Teammates view after the design check.
