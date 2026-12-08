@@ -11,7 +11,7 @@ export interface ShowMeProps {
  * "Show me": goes where the work is (spec: show-me-opens-pr-or-thread). A real link to the pull request when there
  * is one, else to the Claude thread, opened in a new tab. When both are known a small "Thread" link keeps the
  * thread reachable. With neither, it stays a button that brings up the teammate, and says so plainly: the office
- * never guesses an address. One rule (`showMeTarget`) serves For you and Needs you, so they can never disagree.
+ * never guesses an address. One rule (`showMeTarget`) serves For you, and the Threads panel badge will use it too.
  */
 export function ShowMe({ row, onShow }: ShowMeProps) {
   const target = showMeTarget(row);

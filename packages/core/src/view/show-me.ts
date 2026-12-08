@@ -40,7 +40,7 @@ export interface ShowMeSession {
 /** The words an entry shows when there is nothing to open. */
 export const NO_LINK_NOTE = "No link yet";
 
-/** One rule for every entry that has a "Show me" (For you and Needs you), so they can never disagree. */
+/** One rule for every list that links to the work (For you now, the Threads panel next), so they can never disagree. */
 export function showMeTarget(session: ShowMeSession): ShowMeTarget {
   const ref = session.pullRequest;
   const pullRequest = ref === undefined ? undefined : pullRequestUrl(ref);
