@@ -1,18 +1,20 @@
 import type { WorkKind } from "../events/index.ts";
 
-/** The four stages of a feature, in order (work-pipeline). */
-export const STAGES = ["spec", "build", "review", "ship"] as const;
+/** The six stages a piece of work can pass through, in order (seat-threads-by-role). A row lists only its chain's. */
+export const STAGES = ["design", "spec", "build", "review", "qa", "ship"] as const;
 export type Stage = (typeof STAGES)[number];
 
 /** The words the office uses for each stage. */
 const STAGE_NAMES: ReadonlyMap<Stage, string> = new Map<Stage, string>([
+  ["design", "Design"],
   ["spec", "Spec"],
   ["build", "Build"],
   ["review", "Review"],
+  ["qa", "QA"],
   ["ship", "Ship"],
 ]);
 
-/** "Spec", "Build", "Review" or "Ship". */
+/** "Design", "Spec", "Build", "Review", "QA" or "Ship". */
 export const stageWord = (stage: Stage): string => STAGE_NAMES.get(stage) ?? stage;
 
 /**
@@ -39,17 +41,19 @@ export const KIND_TO_STAGE: ReadonlyMap<WorkKind, Stage> = new Map<WorkKind, Sta
  */
 export const ROLE_TO_STAGE: ReadonlyMap<string, Stage> = new Map<string, Stage>([
   ["spec-writer", "spec"],
-  ["ux-designer", "spec"],
+  ["ux-designer", "design"],
   ["builder", "build"],
   ["reviewer", "review"],
-  ["qa-tester", "review"],
+  ["qa-tester", "qa"],
   ["release-keeper", "ship"],
 ]);
 
 const TEAMMATES: ReadonlyMap<Stage, readonly string[]> = new Map<Stage, readonly string[]>([
-  ["spec", ["spec-writer", "ux-designer"]],
-  ["build", ["builder", "qa-tester"]],
+  ["design", ["ux-designer"]],
+  ["spec", ["spec-writer"]],
+  ["build", ["builder"]],
   ["review", ["reviewer"]],
+  ["qa", ["qa-tester"]],
   ["ship", ["release-keeper"]],
 ]);
 
@@ -58,15 +62,45 @@ export const stageTeammates = (stage: Stage): readonly string[] => TEAMMATES.get
 
 /** What the owner is asked to approve at the end of each stage (the last stage has nothing to approve). */
 const APPROVALS: ReadonlyMap<Stage, string> = new Map<Stage, string>([
+  ["design", "approve the prototype"],
   ["spec", "approve the proposal"],
   ["build", "approve the build"],
   ["review", "approve the review"],
+  ["qa", "approve the test result"],
 ]);
 
 /** What you tap for a finished stage, such as "approve the proposal". */
 export const approvalWords = (stage: Stage): string => APPROVALS.get(stage) ?? "approve";
 
-/** The stage after this one, or undefined at the end. */
-export function nextStage(stage: Stage): Stage | undefined {
-  return STAGES[STAGES.indexOf(stage) + 1];
+/** The stages of a quick fix: build and review, then the release keeper's step. */
+export const QUICK_CHAIN: readonly Stage[] = ["build", "review", "ship"];
+
+/**
+ * The steps one row lists (seat-threads-by-role). A quick fix runs Build, Review and Ship. Any other piece of work
+ * runs Spec to Ship, and adds Design only once a UX designer's thread has worked on it, because only work with
+ * screens has a prototype.
+ */
+export function chainOf(options: { readonly quick: boolean; readonly designed: boolean }): readonly Stage[] {
+  if (options.quick) return QUICK_CHAIN;
+  return STAGES.filter((stage) => stage !== "design" || options.designed);
 }
+
+/** The stage after this one in a chain (all six by default), or undefined at the end. */
+export function nextStage(stage: Stage, chain: readonly Stage[] = STAGES): Stage | undefined {
+  const at = chain.indexOf(stage);
+  return at < 0 ? undefined : chain.at(at + 1);
+}
+
+/** The role whose teammate does each stage, for "Waiting for a Reviewer". */
+const STAGE_ROLES: ReadonlyMap<Stage, string> = new Map<Stage, string>([
+  ["design", "UX designer"],
+  ["spec", "Spec writer"],
+  ["build", "Builder"],
+  ["review", "Reviewer"],
+  ["qa", "QA tester"],
+  ["ship", "Release keeper"],
+]);
+
+/** "Waiting for a Reviewer": what a row says between two steps, before a teammate with the next role starts. */
+export const waitingForWords = (stage: Stage): string =>
+  `Waiting for a ${STAGE_ROLES.get(stage) ?? stageWord(stage)}`;

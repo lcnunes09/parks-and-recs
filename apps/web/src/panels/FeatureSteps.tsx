@@ -1,4 +1,4 @@
-import { STAGES, stageWord, type FeatureView } from "@parks-and-recs/core";
+import { stageWord, type FeatureView, type Stage } from "@parks-and-recs/core";
 import { stepWords, type StepTone } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 
@@ -18,7 +18,7 @@ export function StepChip({
   withStage = false,
 }: {
   readonly feature: FeatureView;
-  readonly stage: (typeof STAGES)[number];
+  readonly stage: Stage;
   readonly rows: readonly AgentRow[];
   /** Name the stage in the chip too (Projects cards, where there is no column heading). */
   readonly withStage?: boolean;
@@ -32,7 +32,7 @@ export function StepChip({
   );
 }
 
-/** The four steps in a row, for a card. */
+/** The steps this row has (a quick fix has three), for a card. */
 export function Steps({
   feature,
   rows,
@@ -42,7 +42,7 @@ export function Steps({
 }) {
   return (
     <span className="steps">
-      {STAGES.map((stage) => (
+      {feature.steps.map(({ stage }) => (
         <StepChip key={stage} feature={feature} stage={stage} rows={rows} withStage />
       ))}
     </span>

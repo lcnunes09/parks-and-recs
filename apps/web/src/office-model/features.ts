@@ -25,9 +25,11 @@ export interface FeatureAsk {
 }
 
 const FINISHED: ReadonlyMap<Stage, string> = new Map<Stage, string>([
+  ["design", "the prototype"],
   ["spec", "the proposal"],
   ["build", "the build"],
   ["review", "the review"],
+  ["qa", "the test result"],
 ]);
 
 /** Every feature that waits for your approval, in the board's order (project, then name). */

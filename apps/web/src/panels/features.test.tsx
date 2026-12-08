@@ -18,6 +18,7 @@ const steps = (spec: boolean, build: boolean) =>
     { stage: "spec" as const, seen: spec, ...(spec ? { teammate: "spec-writer" } : {}), working: false },
     { stage: "build" as const, seen: build, ...(build ? { teammate: "builder" } : {}), working: build },
     { stage: "review" as const, seen: false, working: false },
+    { stage: "qa" as const, seen: false, working: false },
     { stage: "ship" as const, seen: false, working: false },
   ] as const;
 
@@ -89,6 +90,55 @@ describe("Board: the Features table", () => {
   it("says how a feature appears when there are none", () => {
     render(<BoardTab rows={rows} now={NOW} onSelect={noop} />);
     expect(screen.getByText(/No features yet/)).toBeDefined();
+  });
+});
+
+const quickFix: FeatureView = {
+  project: "parks-and-recs",
+  name: "typo-fix",
+  stage: "build",
+  steps: [
+    { stage: "build", seen: true, teammate: "builder", working: false },
+    { stage: "review", seen: false, working: false },
+    { stage: "ship", seen: false, working: false },
+  ],
+  working: [],
+  waitingFor: "review",
+  lastSeenAt: 0,
+};
+
+describe("Rows with their own chain (seat-threads-by-role)", () => {
+  it("lists only the steps a quick fix has, in a project's card", () => {
+    render(<ProjectsTab rows={rows} features={[quickFix]} />);
+    const list = screen.getByRole("list", { name: "Features" });
+    expect(within(list).getByText("Build: Leo done")).toBeDefined();
+    expect(within(list).getByText("Review: Not yet")).toBeDefined();
+    expect(within(list).queryByText(/^Spec:/)).toBeNull();
+    expect(within(list).queryByText(/^QA:/)).toBeNull();
+  });
+
+  it("leaves a step the row does not have empty on the Board, and says who it waits for", () => {
+    render(<BoardTab rows={rows} now={NOW} onSelect={noop} features={[quickFix]} />);
+    const features = document.querySelector("table.features") as HTMLElement;
+    const row = within(features).getByRole("rowheader", { name: "typo-fix" }).closest("tr") as HTMLElement;
+    expect(within(row).getByText("Leo done")).toBeDefined();
+    expect(within(row).getByText("Waiting for a Reviewer")).toBeDefined();
+    expect(within(row).getAllByText("Not yet")).toHaveLength(2);
+  });
+
+  it("names the prototype and the test result in a tap", () => {
+    const designed: FeatureView = {
+      ...waiting,
+      name: "dark-mode",
+      stage: "design",
+      steps: [{ stage: "design", seen: true, teammate: "spec-writer", working: false }],
+      waiting: "design",
+    };
+    render(
+      <NeedsYouTray rows={rows} now={NOW} onShow={noop} features={[designed]} onApproveFeature={noop} />,
+    );
+    expect(screen.getByText("Iris finished the prototype for dark-mode")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Approve the prototype" })).toBeDefined();
   });
 });
 

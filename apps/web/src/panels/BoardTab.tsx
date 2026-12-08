@@ -1,4 +1,4 @@
-import { STAGES, stageWord, type FeatureView } from "@parks-and-recs/core";
+import { STAGES, stageWord, waitingForWords, type FeatureView } from "@parks-and-recs/core";
 import {
   byUrgency,
   doingNow,
@@ -101,8 +101,9 @@ export function BoardTab({ rows, now, onSelect, modelRules = NO_MODEL_RULES, fea
       </div>
       <h3>Features</h3>
       <p className="lede">
-        Each feature is the topic of a branch. It moves Spec, Build, Review, Ship as work is seen; only your
-        taps approve a stage. The office never starts work for you.
+        Each feature is the topic of a branch. It moves through Design (when it has screens), Spec, Build,
+        Review, QA and Ship as work is seen; only your taps approve a stage. The office never starts work for
+        you.
       </p>
       {features.length === 0 ? (
         <p className="quiet">
@@ -132,7 +133,9 @@ export function BoardTab({ rows, now, onSelect, modelRules = NO_MODEL_RULES, fea
                   </td>
                   {STAGES.map((stage) => (
                     <td key={stage}>
-                      <StepChip feature={feature} stage={stage} rows={rows} />
+                      {feature.steps.some((step) => step.stage === stage) && (
+                        <StepChip feature={feature} stage={stage} rows={rows} />
+                      )}
                     </td>
                   ))}
                   <td>
@@ -140,6 +143,8 @@ export function BoardTab({ rows, now, onSelect, modelRules = NO_MODEL_RULES, fea
                       <span className="waitfor">Waiting for your OK</span>
                     ) : feature.readyFor !== undefined ? (
                       <span className="readyfor">{readyWords(feature.readyFor, rows)}</span>
+                    ) : feature.waitingFor !== undefined ? (
+                      <span className="readyfor">{waitingForWords(feature.waitingFor)}</span>
                     ) : (
                       <span className="quiet">Nothing</span>
                     )}

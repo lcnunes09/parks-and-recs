@@ -18,9 +18,9 @@
 
 ## 4. Rows and stages (core, then server)
 
-- [ ] 4.1 Failing tests, then code: six stages (`design`, `spec`, `build`, `review`, `qa`, `ship`); a row lists only the steps its chain has (a quick fix: build, review, ship); the UX designer's thread is Design and the QA tester's is QA
-- [ ] 4.2 Failing tests, then code: a thread with no feature is a one-step row; closed threads leave the list while their steps stay; between steps a row says it waits for the next role
-- [ ] 4.3 Failing tests, then code: each step carries the teammate and the model of the thread that did it; the row's holder is the teammate of the current step
+- [x] 4.1 Failing tests, then code: six stages (`design`, `spec`, `build`, `review`, `qa`, `ship`); a row lists only the steps its chain has (a quick fix: build, review, ship); the UX designer's thread is Design and the QA tester's is QA
+- [x] 4.2 Failing tests, then code: a thread with no feature is a one-step row; closed threads leave the list while their steps stay; between steps a row says it waits for the next role
+- [x] 4.3 Failing tests, then code: each step carries the teammate and the model of the thread that did it; the row's holder is the teammate of the current step
 - [ ] 4.4 Failing tests, then code: a row links to its pull request and its thread; with a pull request there is no Approve button; an Approve tap stays for a step with none, and for every step until `read-pr-state-for-phases` is built
 - [ ] 4.5 Failing tests, then code: a waiting row says "Allow this action" (with the tool, Allow and Not now only where the office can answer), "Asked you a question", or "Needs you", and never a summary
 
