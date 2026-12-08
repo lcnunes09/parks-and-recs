@@ -4,6 +4,7 @@
 
 - [ ] 1.1 Failing tests: each role tag → its teammate; colon and capitals do not matter; no tag, or an unknown word → no role; Quick fix is a builder and quick; a verb such as "Fix" is not a role
 - [ ] 1.2 Add `ROLE_TAGS` and `roleOfTitle`; the engine records the thread's role from its title
+- [ ] 1.3 Failing tests, then code, only after the owner approves it: the reporter matches the `Role:` and `Feature:` lines of the first message against the closed role list and a topic pattern, sends only those values, and keeps the first role found; the title tag is the second source
 
 ## 2. Seating by role (core, pure)
 

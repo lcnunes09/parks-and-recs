@@ -109,6 +109,14 @@ stored only as an allow-listed id. No descriptions or free text reach the office
 - More extras on busy days (strict roles). Extras cost no tokens.
 - The first release shows the prototype under Spec and QA under Review.
 
+## Where a cloud thread's role and feature come from
+
+The title of a cloud thread most likely does not reach the reporter, and its branch is `claude/project-thread-<id>`.
+The reporter already sees the first prompt, so every thread's first message starts with `Role:` and `Feature:`
+lines; the reporter matches those two lines only (role against the closed list, feature against a topic-name
+pattern) and sends the matched values, the same privacy class as the branch kind. The title tag is a second source.
+The first role found sticks. A waiting cloud thread stays listed, and a waiting thread frees its hire slot.
+
 ## Open points to check before building
 
 - **Cloud thread titles.** It is not yet confirmed that a cloud thread's title reaches the office. Until it is

@@ -20,6 +20,27 @@ for its whole life, and the office SHALL use only that role to choose the teamma
 - **WHEN** two threads in two unrelated projects state the roles Builder and Spec writer, with no repository and no branch
 - **THEN** the office seats them on the builder and the spec writer, and the project names make no difference
 
+### Requirement: A thread's first message carries two labelled lines
+Because a cloud thread's title may not reach the office and its branch carries no feature, every thread's first
+message SHALL start with two fixed lines: `Role: <one of the eight roles>` and `Feature: <topic>` (or `Feature:
+none`). The reporter SHALL match only those two lines, the role against the closed role list and the feature
+against a topic-name pattern, and SHALL send only the matched values. The rest of the message SHALL never leave the
+computer. The title tag stays as a second source, and the first role found is kept for the thread's life. This
+changes "the office never reads what a thread says" to "the office reads only two labelled lines", and needs the
+owner's approval before it is built.
+
+#### Scenario: A cloud thread names its role and feature
+- **WHEN** a cloud thread's first message starts with `Role: Reviewer` and `Feature: seat-threads`
+- **THEN** the office seats it on the reviewer and joins it to the seat-threads feature, whatever its title or branch
+
+#### Scenario: Only the two lines are sent
+- **WHEN** a first message holds the two lines and a long request after them
+- **THEN** only the role and the feature name are sent, never the request
+
+#### Scenario: A line that does not match
+- **WHEN** the `Role:` line holds a word that is not one of the eight roles
+- **THEN** it is ignored, and the title tag is tried
+
 ### Requirement: Starters follow a written rule
 The project docs and the instructions of every agent that can start a thread SHALL say that a thread starts with
 its role, and what to write when a phase ends.

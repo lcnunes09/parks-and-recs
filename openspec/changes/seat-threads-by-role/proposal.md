@@ -85,6 +85,11 @@ next step: a model can only be chosen per role when the right role actually does
 
 ## Sign-off points
 
+- **Two labelled lines (needs the owner's approval).** The office would read two labelled lines of a thread's first
+  message (`Role:` and `Feature:`), matched against a closed list and a topic pattern, and send only those values.
+  This replaces "never reads what a thread says". Without it, cloud threads cannot reliably carry a role or a feature.
+- **Approval with no pull request, and with no GitHub.** Open: how a prototype step, or any step while the office
+  cannot read pull request state, is approved. This change leaves today's tap alone.
 - **Mandatory role, no guessing.** Recommended. The cost is one tap for each thread that arrives without one.
 - **The chains.** Full: prototype if it has screens, spec, build, review, QA. Quick fix: build, review. Both end
   with the release keeper. Recommended.
