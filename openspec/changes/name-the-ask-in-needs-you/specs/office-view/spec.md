@@ -66,15 +66,15 @@ button only as the next requirement says.
 - **THEN** the row reads one of the three wordings, never "ready" or "merge", and has no Approve button, because the pull request badge is its link
 
 ### Requirement: Approving a step that has no pull request
-A row whose current step waits for your approval and has no pull request (for example a design or prototype
-step) SHALL show an Approve button where the office can record your approval, and your press SHALL be the only
-thing that approves the step. Where the office cannot act on it, the row SHALL link to the thread instead and
-SHALL NOT show Approve. A step that has a pull request SHALL NEVER show Approve; its pull request badge is the
-link.
+An Approve button SHALL show only on a step with no pull request (for example a design or prototype step), and
+only where the office can act; with a pull request there SHALL be only the link. Where the office cannot act,
+the row SHALL show only the Thread link. The row's wording SHALL stay one of the three above ("Needs you" for a
+step waiting on your approval), with the step in the waiting colour and no extra ask text. Your press SHALL be
+the only thing that approves the step.
 
 #### Scenario: A prototype step waits for you
 - **WHEN** a design step with no pull request is finished and waits for your approval, and the office can record it
-- **THEN** its row shows Approve, and pressing it approves that step and nothing else
+- **THEN** its row reads "Needs you" with the step in the waiting colour and shows Approve, and pressing it approves that step and nothing else
 
 #### Scenario: The office cannot act
 - **WHEN** a step with no pull request waits for your approval and the office cannot record it
