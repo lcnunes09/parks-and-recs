@@ -323,3 +323,38 @@ describe("the feature fact (work-pipeline)", () => {
       expect(featureOf(odd)).toBeUndefined();
   });
 });
+
+describe("the role fact (seat-threads-by-role)", () => {
+  const base = {
+    eventId: "e1",
+    agentId: "generalist",
+    sessionId: "s1",
+    project: "parks-and-recs",
+    type: "prompt_received",
+    occurredAt: "2026-12-08T10:00:00-07:00",
+    source: "claude_code_hook",
+  };
+  const roleOf = (role: unknown) => {
+    const result = parseAgentEvent({ ...base, role });
+    return result.ok ? result.event.role : "refused";
+  };
+
+  it("keeps one of the eight roles in the closed list", () => {
+    for (const role of [
+      "spec writer",
+      "ux designer",
+      "builder",
+      "quick fix",
+      "reviewer",
+      "qa tester",
+      "release keeper",
+      "generalist",
+    ])
+      expect(roleOf(role)).toBe(role);
+  });
+
+  it("drops anything else, and never refuses the note for it", () => {
+    for (const odd of ["Builder", "janitor", "", "builder: more text", 7])
+      expect(roleOf(odd)).toBeUndefined();
+  });
+});

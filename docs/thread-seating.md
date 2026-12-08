@@ -26,6 +26,23 @@ right specialist with a note, and does not do the later phases. The thread keeps
 the office never guesses one from the branch, a verb in the title or the project. A title without a role keeps the
 thread at a holding place (Sam, or an extra generalist), marked "no role yet".
 
+### The two lines of the first message
+
+A cloud thread's title may not reach the office, and its branch carries no feature. So every thread's first message
+also starts with two fixed lines:
+
+```text
+Role: Reviewer
+Feature: seat-threads
+```
+
+`Feature: none` says the work has no feature. The reporter on your computer reads only those two lines, and only at
+the very start of the message. It checks the role against the eight above and the feature against a plain topic name
+(letters, numbers and dashes), and sends **only the matched values**. The rest of the message, and any line that does
+not match, never leaves your computer. The title tag stays as a second source, and the first role found is kept for
+the thread's life. A feature on the branch wins over the line. After you update the reporter (`npm run
+office:publish-reporter` for cloud threads), new threads use it.
+
 ## A feature is a chain of threads
 
 Each phase is its own thread held by its own specialist. A real feature runs prototype (only with screens), spec,

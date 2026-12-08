@@ -1,5 +1,5 @@
 import type { AgentEvent, PermissionMode, RunsIn, WorkKind } from "../events/index.ts";
-import { roleOfTitle, type ThreadRole } from "../work/thread-role.ts";
+import { roleOfKey, roleOfTitle, type ThreadRole } from "../work/thread-role.ts";
 import { isAskingTool } from "./asking-tools.ts";
 import { isOvertakenByEnd, TRANSITIONS, type WorkState } from "./work-states.ts";
 
@@ -104,7 +104,8 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
   const reviewStartedAt = reviewTimes(previous, event).startedAt;
   const reviewEndedAt = reviewTimes(previous, event).endedAt;
   const sessionName = event.sessionName ?? previous?.sessionName;
-  const role = previous?.role ?? roleOfTitle(sessionName);
+  // The first role found sticks: the labelled line of the first message, else the title tag.
+  const role = previous?.role ?? roleOfKey(event.role) ?? roleOfTitle(sessionName);
   const device = event.device ?? previous?.device;
   const cloudEnv = event.cloudEnv ?? previous?.cloudEnv;
   const startedFrom = event.startedFrom ?? previous?.startedFrom;

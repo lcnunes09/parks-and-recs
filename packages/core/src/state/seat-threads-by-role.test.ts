@@ -211,3 +211,37 @@ describe("a feature as a chain of threads", () => {
     expect(steps.find((s) => s.stage === "build")?.seen).toBe(true);
   });
 });
+
+describe("a role named in the first message (seat-threads-by-role)", () => {
+  it("seats a thread whose title says nothing on the role its first message named", () => {
+    const events = [
+      note("c", "prompt_received", T0, { sessionName: "Some platform title", role: "reviewer" }),
+    ];
+    expect(working(events, T0 + MINUTE)).toEqual(["reviewer"]);
+  });
+
+  it("joins the thread to the feature its first message named, with no branch", () => {
+    const events = [note("c", "prompt_received", T0, { role: "builder", feature: "show-questions" })];
+    const [feature] = deriveFeatures(events, clock(T0 + MINUTE), roster);
+    expect(feature).toMatchObject({ name: "show-questions", stage: "build" });
+  });
+
+  it("keeps the first role found, from the lines or the title, for the thread's life", () => {
+    const events = [
+      note("c", "prompt_received", T0, { role: "builder" }),
+      note("c", "tool_started", T0 + MINUTE, { sessionName: "Reviewer: later title", role: "reviewer" }),
+    ];
+    expect(working(events, T0 + 2 * MINUTE)).toEqual(["builder"]);
+  });
+
+  it("falls back to the title tag when the lines named no role", () => {
+    const events = [note("c", "prompt_received", T0, { sessionName: "Spec writer: plan it" })];
+    expect(working(events, T0 + MINUTE)).toEqual(["spec-writer"]);
+  });
+
+  it("makes a quick fix of a role line that says so", () => {
+    const events = [note("c", "prompt_received", T0, { role: "quick fix", feature: "typo" })];
+    const [feature] = deriveFeatures(events, clock(T0 + MINUTE), roster);
+    expect(feature?.steps.map((step) => step.stage)).toEqual(["build", "review", "ship"]);
+  });
+});

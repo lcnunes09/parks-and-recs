@@ -27,8 +27,8 @@ The **relay** fixes that. It's a small mailbox on Cloudflare's free plan:
 3. The office shows each note on the teammate who did the work, at their own desk. A cloud thread's main
    session is Sam (the Generalist); a helper from your roster is itself. Nobody new appears.
 
-Nothing new listens on your computer. The notes follow the same rules as local ones: no prompts, no code, no
-file names and no command text, and the relay keeps them for at most 24 hours.
+Nothing new listens on your computer. The notes follow the same rules as local ones: no prompts (apart from the
+matched role and feature of a first message's two labelled lines), no code, no file names and no command text, and the relay keeps them for at most 24 hours.
 
 You need:
 
