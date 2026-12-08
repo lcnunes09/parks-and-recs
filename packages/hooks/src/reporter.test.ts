@@ -240,6 +240,25 @@ describe("runReporter", () => {
       expect(sendToRelay.mock.calls[0]?.[0]).toMatchObject({ agentId: DEFAULT_AGENT });
     });
 
+    it("says which reporter build made the note, as a number and nothing more", async () => {
+      const { d, sendToRelay } = cloud({ reporterBuild: () => 7 });
+      await runReporter(d);
+      expect(sendToRelay.mock.calls[0]?.[0]).toMatchObject({ reporterBuild: 7 });
+    });
+
+    it("leaves the build out when it is not known, and when reading it fails", async () => {
+      for (const reporterBuild of [
+        () => undefined,
+        () => {
+          throw new Error("no file");
+        },
+      ]) {
+        const { d, sendToRelay } = cloud({ reporterBuild });
+        await runReporter(d);
+        expect(sendToRelay.mock.calls[0]?.[0]).not.toHaveProperty("reporterBuild");
+      }
+    });
+
     it("says which environment it runs in and how it started (where a cloud request came from)", async () => {
       const env = { ...cloudEnv, OFFICE_ENVIRONMENT: "Default", CLAUDE_CODE_ENTRYPOINT: "remote_projects" };
       const { d, sendToRelay } = cloud({ env });

@@ -37,6 +37,10 @@ export interface Shelf {
   reporter(hash: string): string | undefined;
   /** Keeps a bundle under its checksum; only the newest few are kept. */
   keepReporter(hash: string, body: string): void;
+  /** The signed note of the current reporter, exactly as it was put in, or undefined before the first. */
+  currentNote(): string | undefined;
+  /** Keeps the signed note, replacing the one before. */
+  keepCurrentNote(body: string): void;
   /** One agent's row, by its id (a keyed read). */
   hire(agentId: string): HireRow | undefined;
   /** Rows changed after number `seq`, oldest change first, at most `limit` (an indexed read). */
@@ -73,6 +77,15 @@ export class MemoryShelf implements Shelf {
   }
 
   private readonly reporters = new Map<string, string>();
+  private note: string | undefined;
+
+  currentNote(): string | undefined {
+    return this.note;
+  }
+
+  keepCurrentNote(body: string): void {
+    this.note = body;
+  }
 
   reporter(hash: string): string | undefined {
     return this.reporters.get(hash);
@@ -182,6 +195,15 @@ export class Mailbox {
   /** Keeps a cloud reporter bundle under its checksum. */
   keepReporter(hash: string, body: string): void {
     this.deps.shelf.keepReporter(hash, body);
+  }
+
+  /** The signed note of the current reporter (automatic-updates), as text. */
+  currentReporterNote(): string | undefined {
+    return this.deps.shelf.currentNote();
+  }
+
+  keepCurrentReporterNote(body: string): void {
+    this.deps.shelf.keepCurrentNote(body);
   }
 
   after(seq: number): Entry[] {

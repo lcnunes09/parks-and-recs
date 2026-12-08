@@ -468,3 +468,124 @@ describe("relay, the cloud reporter file (one-teammate-per-thread)", () => {
     expect((await call(`/reporter/${await sha(big)}`, put(big))).status).toBe(413);
   });
 });
+
+describe("relay, the signed note of the current reporter (automatic-updates)", () => {
+  const FILE = "// the single-file reporter\n";
+  const sha = async (text: string) =>
+    [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)))]
+      .map((byte) => byte.toString(16).padStart(2, "0"))
+      .join("");
+  const putFile = (body: string) => ({
+    method: "PUT",
+    headers: { authorization: `Bearer ${COMPUTER}` },
+    body,
+  });
+  const signedNote = (n: number, hash: string) => ({
+    manifest: JSON.stringify({ v: 1, n, sha256: hash }),
+    signature: "c2lnbmF0dXJl",
+  });
+  const putNote = (body: unknown, key = COMPUTER) => ({
+    method: "PUT",
+    headers: { authorization: `Bearer ${key}` },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+
+  async function withFile() {
+    const r = relay();
+    const hash = await sha(FILE);
+    await r.call(`/reporter/${hash}`, putFile(FILE));
+    return { ...r, hash };
+  }
+
+  it("keeps the note and serves it with no key, because setup runs before any key arrives", async () => {
+    const { call, hash } = await withFile();
+    const note = signedNote(1, hash);
+
+    expect((await call("/reporter/current", putNote(note))).status).toBe(201);
+    const answer = await call("/reporter/current");
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual(note);
+  });
+
+  it("says 404 until a first note is kept", async () => {
+    expect((await relay().call("/reporter/current")).status).toBe(404);
+  });
+
+  it("only your computer may put a note in", async () => {
+    const { call, hash } = await withFile();
+    const note = signedNote(1, hash);
+    expect((await call("/reporter/current", putNote(note, WRITE))).status).toBe(401);
+    expect((await call("/reporter/current", putNote(note, READ))).status).toBe(401);
+    expect((await call("/reporter/current", { method: "PUT", body: JSON.stringify(note) })).status).toBe(401);
+    expect((await call("/reporter/current")).status).toBe(404);
+  });
+
+  it("refuses a note that names a file the relay does not hold", async () => {
+    const { call } = await withFile();
+    expect((await call("/reporter/current", putNote(signedNote(1, "f".repeat(64))))).status).toBe(400);
+  });
+
+  it("refuses a number that does not go up, so an older note cannot replace a newer one", async () => {
+    const { call, hash } = await withFile();
+    await call("/reporter/current", putNote(signedNote(5, hash)));
+    expect((await call("/reporter/current", putNote(signedNote(5, hash)))).status).toBe(409);
+    expect((await call("/reporter/current", putNote(signedNote(4, hash)))).status).toBe(409);
+    expect((await call("/reporter/current", putNote(signedNote(6, hash)))).status).toBe(201);
+  });
+
+  it.each([
+    ["not JSON", "hello"],
+    ["no signature", { manifest: JSON.stringify({ v: 1, n: 1, sha256: "a".repeat(64) }) }],
+    ["a manifest that is not JSON", { manifest: "x", signature: "c2ln" }],
+    [
+      "an unknown version",
+      { manifest: JSON.stringify({ v: 2, n: 1, sha256: "a".repeat(64) }), signature: "c2ln" },
+    ],
+    [
+      "a negative number",
+      { manifest: JSON.stringify({ v: 1, n: -1, sha256: "a".repeat(64) }), signature: "c2ln" },
+    ],
+    [
+      "a signature that is not base64",
+      { manifest: JSON.stringify({ v: 1, n: 1, sha256: "a".repeat(64) }), signature: "!!!" },
+    ],
+  ])("refuses a note with %s", async (_name, body) => {
+    const { call } = await withFile();
+    expect((await call("/reporter/current", putNote(body))).status).toBe(400);
+  });
+
+  it("refuses a note that is too big", async () => {
+    const { call, hash } = await withFile();
+    const note = { ...signedNote(1, hash), signature: "A".repeat(10_000) };
+    expect((await call("/reporter/current", putNote(note))).status).toBe(413);
+  });
+
+  it("does not take away the file routes: a file is still served by its checksum", async () => {
+    const { call, hash } = await withFile();
+    expect((await call(`/reporter/${hash}`)).status).toBe(200);
+    expect((await call("/reporter/latest")).status).toBe(404);
+  });
+});
+
+describe("relay, the build stamp on the health check (automatic-updates)", () => {
+  const withBuild = (build: string | undefined) => {
+    const mailbox = new Mailbox({ shelf: new MemoryShelf(), now: () => 0 });
+    return handle(new Request(`${BASE}/health`), {
+      mailbox,
+      writeKey: WRITE,
+      readKey: READ,
+      computerKey: COMPUTER,
+      ...(build !== undefined ? { build } : {}),
+    });
+  };
+
+  it("says which build is online, when the deploy stamped one", async () => {
+    expect(await (await withBuild("a1b2c3d4e5")).json()).toEqual({ status: "ok", build: "a1b2c3d4e5" });
+  });
+
+  it("says nothing about a build that was not stamped, or is not a plain fingerprint", async () => {
+    expect(await (await withBuild(undefined)).json()).toEqual({ status: "ok" });
+    expect(await (await withBuild("")).json()).toEqual({ status: "ok" });
+    expect(await (await withBuild("<script>")).json()).toEqual({ status: "ok" });
+  });
+});

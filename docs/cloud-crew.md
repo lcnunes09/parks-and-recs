@@ -190,37 +190,55 @@ The second line sets the reporter up in the folder above the repository too, kee
 that opens inside the repository still reports only once: the extra hooks notice the repository's own hooks and
 stay quiet. Like the first line, it does nothing in your other repositories.
 
-**Other repositories, and every Claude project (one line for all of them).** One setup line in the **Default**
-environment covers every repository and project that uses it, with nothing checked out. It downloads a single
-reporter file from your own relay, checks it against a checksum written in the line itself, and sets up the
-hooks and the team's helpers for the whole cloud computer (in its `~/.claude`, which every project there reads).
-If anything fails (the relay is down, the checksum differs), it installs nothing and the session just works as
-normal.
+**Other repositories, and every Claude project (one line for all of them, pasted once).** One setup line in the
+**Default** environment covers every repository and project that uses it, with nothing checked out. It asks your
+own relay for a small **signed note** that names the current reporter file, checks the note's signature with a
+public key written in the line, checks the file against the checksum in the note, and sets up the hooks and the
+team's helpers for the whole cloud computer (in its `~/.claude`, which every project there reads). If anything
+fails (the relay is down, the signature or checksum is wrong), it installs nothing, prints one plain reason in the
+setup output, and the session just works as normal.
+
+**Why a signature.** The line holds only your relay's address and a public key, so it never changes when the
+reporter does. A line that fetched "the latest file" with no check would let anyone who got into your Cloudflare
+account run code in every cloud thread. With the signature they cannot: the private key is made on your computer
+(`~/.parks-and-recs/reporter-signing.key`, readable only by you), is never sent, printed or committed, and a
+relay without it can at worst serve an older genuine reporter.
 
 1. On your computer, in the office folder: `npm run office:publish-reporter`. It builds the file, puts it on your
-   relay (with the computer key already in `office.env`; the key is never printed) and prints the setup line.
-2. Paste that line into the environment's **Setup script**, in place of the `cloud-hooks.ts` line.
+   relay (with the computer key already in `office.env`; the key is never printed), signs the note and prints the
+   setup line. The first time, it makes the signing key and says so.
+2. Paste that line into the environment's **Setup script**, in place of any older line. Paste it **once**; it
+   does not change when the reporter changes. It only changes if your relay's address or your signing key changes,
+   and then the update names it as the one thing left.
    **The line must contain your relay's address itself** (`https://parks-and-recs-relay.<your-name>.workers.dev`),
-   never `$OFFICE_RELAY_URL`. An environment's variables are not there yet while its setup script runs, so a line
-   that read the address from a variable sees an empty address. The download then fails quietly (the log says
-   `No host part in the URL`), the reporter is never installed, and cloud threads never show. The address is not
-   a secret, so it is fine in the line; the keys stay out of it. If you pasted an older line that starts with
-   `curl ... "$OFFICE_RELAY_URL/reporter/`, run step 1 again and paste the new one.
-3. Deploy the relay once so it serves the file without a key: `cd apps/relay && npx wrangler deploy`. A cloud
-   computer's setup script runs before its environment adds the key to requests, so a download that needs a key
-   answers 401 and nothing installs. The file is named by its 64-digit checksum and holds no secret; notes
-   still need their keys.
-4. When you update the office, `parks-update` does steps 1 and 3 for you (it deploys the relay when its files
-   changed and publishes the reporter when it changed). It tells you "Your cloud setup line CHANGED" only when
-   there is a new line to paste; the checksum changes with the file, so an old line keeps using the file it was
-   checked against, and a file that was changed on the way is refused. `npm run office:sync-cloud` runs just
-   those two steps (for example after `npx wrangler login`).
+   never `$OFFICE_RELAY_URL`: an environment's variables are not there yet while its setup script runs. The
+   address and the public key are not secrets, so they are fine in the line; the keys stay out of it.
+3. Deploy the relay once so it serves the note and file without a key: `cd apps/relay && npx wrangler deploy`
+   (`parks-update` does it for you from then on). A cloud computer's setup script runs before its environment adds
+   the key to requests, so a download that needs a key answers 401 and nothing installs. Notes still need their keys.
+4. When you update the office, `parks-update` does steps 1 and 3 for you. It says "Your cloud setup line is
+   unchanged" when there is nothing to paste. `npm run office:sync-cloud` runs just those two steps (for example
+   after `npx wrangler login`).
+
+**Moving from the older line.** The older line (it has a 64-digit checksum in it) keeps working until you replace
+it, because the relay still serves files by checksum. The first `parks-update` after this change tells you to paste
+the new line one last time; after that you never paste again.
+
+**Cloud environments keep their setup.** Claude may reuse a cloud environment's saved setup for a new thread, so
+the installed reporter also looks for a newer signed one at the start of each session (a few seconds at most, never
+blocking). It switches only to a genuine, newer, matching file, and from the next hook call on. Each cloud note then
+carries one small number, the reporter's build, which is also how the office learns that you pasted the line.
+The office cannot see the paste itself, so it keeps naming it as the one thing left until a cloud thread reports in.
+
+**Second computer.** It must use the same signing key, or the line differs. Copy
+`~/.parks-and-recs/reporter-signing.key` once yourself (a password manager is fine) to the same place, readable
+only by you. The office never moves it by software.
 
 Each cloud thread then shows on its own teammate, chosen by the role the thread names at the start of its title
 (see [Seating threads](thread-seating.md)), whatever its branch. The same branch also names the **feature** (the part after the slash, such as
 `show-questions-in-needs-you`), which the Board and Projects follow through Spec, Build, Review and Ship; only the
 topic leaves the session, and only if it is letters, numbers and dashes. After you update the office, `parks-update`
-publishes the reporter again and tells you if there is a new line to paste, so cloud threads send it too. What is not possible: there is no single
+publishes the reporter again; the line you pasted keeps working, so cloud threads send it too. What is not possible: there is no single
 Claude setting that adds hooks to every project, computer and cloud environment at once. This is once per
 cloud environment (and once per computer: `npm run office:connect-claude` also offers the team's helpers to every
 project there).

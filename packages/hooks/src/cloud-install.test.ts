@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { installInCloud, type TeamAssets } from "./cloud-install.ts";
+import { installInCloud, trustFromEnv, type TeamAssets } from "./cloud-install.ts";
+import { parseTrust } from "./reporter-refresh.ts";
 
 const assets: TeamAssets = {
   agents: { "builder.md": "# builder\n", "reviewer.md": "# reviewer\n" },
@@ -50,5 +51,47 @@ describe("installInCloud", () => {
     expect(JSON.parse(first)).toMatchObject({ theme: "dark" });
     expect(readFileSync(join(home, ".claude", "agents", "builder.md"), "utf8")).toBe("mine");
     expect(existsSync(join(home, ".claude", "agents", "reviewer.md"))).toBe(true);
+  });
+
+  it("remembers who to trust, so later sessions can refresh the reporter", () => {
+    const { home, bundle } = setup();
+    const trust = { publicKey: "A".repeat(44), relay: "https://relay.example.dev", n: 6 };
+
+    installInCloud({ home, bundlePath: bundle, assets, trust });
+
+    expect(parseTrust(readFileSync(join(home, ".claude", "parks-and-recs", "trust.json"), "utf8"))).toEqual(
+      trust,
+    );
+  });
+
+  it("remembers nothing when it was installed without the stable line", () => {
+    const { home, bundle } = setup();
+    installInCloud({ home, bundlePath: bundle, assets });
+    expect(existsSync(join(home, ".claude", "parks-and-recs", "trust.json"))).toBe(false);
+  });
+});
+
+describe("trustFromEnv", () => {
+  const good = {
+    PARKS_TRUST_KEY: "A".repeat(44),
+    PARKS_TRUST_RELAY: "https://relay.example.dev",
+    PARKS_TRUST_BUILD: "6",
+  };
+
+  it("reads what the setup line hands the installer", () => {
+    expect(trustFromEnv(good)).toEqual({
+      publicKey: "A".repeat(44),
+      relay: "https://relay.example.dev",
+      n: 6,
+    });
+  });
+
+  it.each([
+    { ...good, PARKS_TRUST_BUILD: "six" },
+    { ...good, PARKS_TRUST_RELAY: "http://x.dev" },
+    { ...good, PARKS_TRUST_KEY: "a b" },
+    {},
+  ])("hands back nothing for %j", (env) => {
+    expect(trustFromEnv(env)).toBeUndefined();
   });
 });

@@ -33,12 +33,17 @@ export class Wrangler implements RelayPort {
     }
   }
 
-  async deploy(): Promise<void> {
+  async deploy(build: string): Promise<void> {
     await new Promise<void>((resolve, reject) => {
-      const child = execFile(this.bin, ["deploy"], { cwd: this.cwd, timeout: 300_000 }, (error) => {
-        if (error) reject(new Error("wrangler deploy failed", { cause: error }));
-        else resolve();
-      });
+      const child = execFile(
+        this.bin,
+        ["deploy", "--var", `BUILD:${build}`],
+        { cwd: this.cwd, timeout: 300_000 },
+        (error) => {
+          if (error) reject(new Error("wrangler deploy failed", { cause: error }));
+          else resolve();
+        },
+      );
       // Nothing may wait for a typed answer; closing the input makes a prompt fail instead of hang.
       child.stdin?.end();
     });

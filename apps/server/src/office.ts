@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { hostname as machineHostname } from "node:os";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   lifeClock,
@@ -14,6 +14,8 @@ import {
   type Roster,
   type SeatedMember,
 } from "@parks-and-recs/core";
+import { startUpdateChecks } from "./updates/update-checks.ts";
+import { cloudSeenWriter, tapCloudSeen } from "./updates/cloud-seen.ts";
 import { InProcessEventBus } from "./bus/in-process-event-bus.ts";
 import type { OfficeMessage } from "./bus/office-messages.ts";
 import { GATHER_MS } from "./relay/connect-relay.ts";
@@ -77,6 +79,11 @@ export interface OfficeDeps {
   readonly hostname?: string;
   /** Stands in for the model in tests. Left out, the real one is used once a fun key is set. */
   readonly funWriter?: Writer;
+  /**
+   * Looks for waiting updates (automatic-updates): runs the updater's check as a separate program. Left out (as in
+   * tests), the office never checks; main.ts supplies the real one.
+   */
+  readonly updateChecks?: { readonly run: () => Promise<void> };
 }
 
 export interface RunningOffice {
@@ -94,6 +101,17 @@ function readIfThere(path: string): string | undefined {
   }
 }
 
+/** A JSON file's contents, or undefined when it is missing or damaged. */
+function readJsonIfThere(path: string): unknown {
+  const text = readIfThere(path);
+  if (text === undefined) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Composition root: wires the real parts together and starts listening. */
 export async function startOffice({
   config,
@@ -105,6 +123,7 @@ export async function startOffice({
   say = () => undefined,
   hostname = machineHostname(),
   funWriter,
+  updateChecks,
 }: OfficeDeps): Promise<RunningOffice> {
   const token = ensureToken(config.tokenPath);
   // A second, read-only key for widgets: it opens the dashboard summary and nothing else.
@@ -261,8 +280,24 @@ export async function startOffice({
     void fun?.tick();
   });
 
-  // A note from a name the office does not know is held aside and asked about, never drawn (new-agents-join-office).
-  const record = recordActivity({ log, bus, clock, gate: (event) => hires.gate(event) });
+  // Every note goes through here (yours and the relay's): remember when the office was last busy, and which cloud
+  // reporter build a cloud note came from (automatic-updates). Neither keeps anything a note said.
+  let lastActivityAt: number | undefined;
+  const baseRecord = recordActivity({
+    log,
+    bus,
+    clock,
+    // A note from a name the office does not know is held aside and asked about, never drawn (new-agents-join-office).
+    gate: (event) => hires.gate(event),
+  });
+  const record = tapCloudSeen(
+    (event: Parameters<typeof baseRecord>[0]) => {
+      lastActivityAt = clock.now().getTime();
+      return baseRecord(event);
+    },
+    cloudSeenWriter(config.home),
+    () => clock.now(),
+  );
   // Cloud crew and one-office: only when office.env names a relay; otherwise the office never asks anyone for
   // anything, and this computer's notes never leave it.
   const relay = connectRelayFrom(config.tokenPath, {
@@ -384,6 +419,14 @@ export async function startOffice({
     ...(fun !== undefined ? { budget: fun.report } : {}),
     work: () => work.view(),
     plan,
+    updates: {
+      status: () => readJsonIfThere(join(config.home, "update-status.json")),
+      quiet: () => ({
+        idleForMs: lastActivityAt === undefined ? undefined : clock.now().getTime() - lastActivityAt,
+        // Without answering from the office, approvals are answered in Claude itself and the office cannot see them.
+        approvalOpen: (questions?.questions().length ?? 0) > 0,
+      }),
+    },
     cloudCrew: relay !== undefined,
     ...(relay !== undefined ? { relayRefused: relay.refused } : {}),
     life,
@@ -394,6 +437,21 @@ export async function startOffice({
     projectNames,
   });
   await app.listen({ host: LOOPBACK, port: config.port });
+  const checks =
+    updateChecks === undefined
+      ? undefined
+      : startUpdateChecks({
+          run: updateChecks.run,
+          now: () => clock.now().getTime(),
+          random: Math.random,
+          every: (tick, ms) => {
+            const timer = setInterval(tick, ms);
+            timer.unref();
+            return () => {
+              clearInterval(timer);
+            };
+          },
+        });
 
   const bound = app.server.address();
   const port = bound && typeof bound === "object" ? bound.port : config.port;
@@ -402,6 +460,7 @@ export async function startOffice({
   return {
     address: { host, port },
     async stop() {
+      checks?.stop();
       relay?.stop();
       hireSync?.stop();
       stopTeamWatch();

@@ -249,12 +249,26 @@ describe("parseAgentEvent: harness facts", () => {
     ["runsIn", "toaster"],
     ["workKind", "feature-x"],
     ["workKind", "Fix"],
+    ["reporterBuild", -1],
+    ["reporterBuild", 1.5],
+    ["reporterBuild", "7"],
+    ["reporterBuild", 1_000_000_000],
     ["sessionName", "two\nlines"],
     ["sessionName", "n".repeat(81)],
     ["topic", "t".repeat(61)],
   ])("drops a %s that is not in the expected shape, and keeps the rest of the note", (field, value) => {
     const result = parseAgentEvent(validRawEvent({ [field]: value }));
     expect(result).toEqual({ ok: true, event: validRawEvent() });
+  });
+
+  it("keeps the number of the reporter build that produced a note", () => {
+    const result = parseAgentEvent(validRawEvent({ reporterBuild: 7 }));
+    expect(result.ok && result.event.reporterBuild).toBe(7);
+  });
+
+  it("still refuses to carry a new field nobody allow-listed, next to the build number", () => {
+    const result = parseAgentEvent(validRawEvent({ reporterBuild: 7, reporterPath: "/home/someone" }));
+    expect(result).toEqual({ ok: true, event: validRawEvent({ reporterBuild: 7 }) });
   });
 
   it("keeps a kind from the fixed list", () => {

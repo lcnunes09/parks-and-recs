@@ -2,9 +2,11 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { featureFor, kindFor, realBranchReader } from "./branch-kind.ts";
-import { installInCloud, type TeamAssets } from "./cloud-install.ts";
+import { installInCloud, trustFromEnv, type TeamAssets } from "./cloud-install.ts";
 import { projectNameFor } from "./project-name.ts";
 import { runReporter } from "./reporter.ts";
+import { refreshReporter } from "./reporter-refresh.ts";
+import { realRefreshPorts } from "./reporter-refresh-real.ts";
 import { sendNote, sendToRelay } from "./send.ts";
 import { readStdin } from "./stdin.ts";
 import { readUsage } from "./usage/read-usage.ts";
@@ -22,13 +24,23 @@ import { realUsageOptions } from "./usage/real-files.ts";
 declare const __TEAM__: TeamAssets & { readonly roster: string };
 
 const officeHome = join(homedir(), ".parks-and-recs");
+/** Where the installed reporter and what it trusts live in a cloud computer. */
+const installedFolder = join(homedir(), ".claude", "parks-and-recs");
+
+/** The number of the signed note this reporter came from, or nothing (an older pinned setup, or no file). */
+function readBuild(): number | undefined {
+  return realRefreshPorts(installedFolder).readTrust()?.n;
+}
 
 if (process.argv[2] === "install") {
   try {
+    const trust = trustFromEnv(process.env);
     const { agents } = installInCloud({
       home: homedir(),
       bundlePath: process.argv[1] ?? "",
       assets: __TEAM__,
+      // The stable setup line hands over who to trust; the older pinned line does not, and then nothing is refreshed.
+      ...(trust !== undefined ? { trust } : {}),
     });
     console.log(
       `Parks & Recs: cloud sessions in any project now report; ${String(agents)} team helpers are ready.`,
@@ -37,6 +49,10 @@ if (process.argv[2] === "install") {
     // A setup that cannot finish leaves the session as it was: it simply does not show in the office.
   }
 } else {
+  // At the start of a cloud session, look for a newer signed reporter; it takes effect from the next hook call.
+  if (process.argv[2] === "SessionStart" && process.env.CLAUDE_CODE_REMOTE === "true") {
+    await refreshReporter(realRefreshPorts(installedFolder));
+  }
   await runReporter({
     hookName: process.argv[2] ?? "",
     readStdin,
@@ -51,6 +67,7 @@ if (process.argv[2] === "install") {
     readFeature: (cwd) => featureFor(cwd, realBranchReader),
     readUsage: (target) => readUsage(target, realUsageOptions(process.env, officeHome)),
     cloudOnly: true,
+    reporterBuild: readBuild,
     // Stays quiet when the session's own folder already reports (the repository's committed hooks), so nothing is sent twice.
     outside: true,
     readProjectSettings: () => {
