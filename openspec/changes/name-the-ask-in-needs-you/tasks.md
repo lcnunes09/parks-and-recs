@@ -2,28 +2,24 @@
 
 Test first in every task: write the failing test, make it pass, then tidy.
 
-## 1. Prototype first
+## 1. Core: say why a session waits
 
-- [ ] 1.1 UX designer redraws the Needs you and For you entries in the approved prototype (title, kind chip with icon, action line, button; all six kinds; phone width). Owner approves before any screen work.
+- [ ] 1.1 Engine records the reason a session is blocked (`permission`, `question`, `attention`) and the tool name for a permission request. Verify: engine tests per scenario.
 
-## 2. Core: say what the ask is
+## 2. The thread rows
 
-- [ ] 2.1 Engine records the reason a session is blocked (`permission`, `question`, `attention`) where it already decides `blocked`. Verify: engine tests per scenario.
-- [ ] 2.2 `describeAsk` returns thread, kind, line, target and rank for every row of the knowledge table; a missing name gives project, teammate and place; unknown fact gives the plain "Needs you". Verify: table-driven unit tests, including "never says merge" and "no invented title".
-- [ ] 2.3 Target builder accepts only the existing thread and pull request address builders; anything else becomes a place. Verify: unit tests with hostile ids.
+- [ ] 2.1 `threadRows` returns title ("Untitled thread" when unnamed, with project and place), ask wording, links, holder, steps and waiting time. Verify: table-driven tests including "never says ready or merge", "no steps when the stage is unknown", "no link when no address".
+- [ ] 2.2 Order: project by waiting count, then rank, then longest waiting. Verify: one test per ordering scenario.
+- [ ] 2.3 `needsYouQueue`, the lantern, the jump key and the tab count read the same rows, before any filter. Verify: existing alert tests plus a hidden-project case.
 
-## 3. Order
+## 3. Screens (match the approved prototype)
 
-- [ ] 3.1 `needsYouQueue` sorts by rank then longest waiting; count unchanged. Verify: unit tests for each ordering scenario.
-- [ ] 3.2 The N key and the tab count read the same queue. Verify: existing alert tests plus one for order.
+- [ ] 3.1 Threads panel: project headers (fold), rows with title, badge, Thread link, holder, steps, unfold list. Verify: component tests and design-shots.
+- [ ] 3.2 Allow and Not now where answering from the office is available, through the existing answer path. Verify: component tests; nothing is answered without a press.
+- [ ] 3.3 "All projects" checklist, "Show all", hidden-asks note. Verify: component tests.
+- [ ] 3.4 Grow with waiting threads, chat two-line minimum, phone fold. Verify: browser tests at desktop and phone width.
 
-## 4. Screens
+## 4. Check and archive
 
-- [ ] 4.1 Needs you rows show title, kind chip, action line, button; Approve/Deny kept when answering from the office is on. Verify: component tests and design-shots against the prototype.
-- [ ] 4.2 For you rows use the same shape and sort after Needs you. Verify: component tests.
-- [ ] 4.3 Browser test: three waiting sessions of different kinds appear in blocking order with the right labels and links.
-
-## 5. Check and archive
-
-- [ ] 5.1 `npm test`, `npm run typecheck`, `npm run spec:validate` pass; owner checks the entries in her office.
-- [ ] 5.2 Release keeper archives the change.
+- [ ] 4.1 `npm test`, `npm run typecheck`, `npm run spec:validate` pass; the owner checks the panel in her office.
+- [ ] 4.2 Release keeper archives the change.

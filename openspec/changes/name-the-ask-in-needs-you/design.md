@@ -2,59 +2,56 @@
 
 ## Context
 
-Needs you is built from `needsYouQueue` (`apps/web/src/office-model/needs-you-alert.ts`): waiting agents from
-`needsYou(team)`, then model questions and alerts, then feature asks. The tray (`NeedsYouTray.tsx`) draws one
-row per ask. A waiting agent's status line already tells permission from a question ("Asked you a question" from
-`show-questions-in-needs-you`). The session facts the office keeps (`sessionName`, project, `runsIn`,
-`threadId`, and `pullRequest` once `show-me-opens-pr-or-thread` lands) are in the agent view.
+Today the tray (`NeedsYouTray.tsx`, fed by `needsYouQueue`) and the team list are separate. A waiting agent's
+reason is only in its status line ("Asked you a question" from `show-questions-in-needs-you`). Session facts the
+office keeps (`sessionName`, project, `runsIn`, `threadId`; `pullRequest` once `show-me-opens-pr-or-thread`
+lands; work stage and feature from the pipeline) are already in the agent view. The reference is the approved
+"Team Area Threads" prototype.
 
 ## Goals / Non-Goals
 
-**Goals:** one pure function that turns what the office knows into an entry (thread, kind, line, target, rank),
-used by the tray, For you, the jump key and the tab count, so they cannot disagree.
+**Goals:** one pure model that turns what the office knows into thread rows, grouped and ordered, used by the
+panel, the jump key, the lantern and the tab count so they cannot disagree.
 
-**Non-Goals:** new events, new fields leaving a session, reading GitHub, reading message text.
+**Non-Goals:** new events or fields, reading GitHub or message text, defining who holds a thread (role seating
+change), the Teammates page, what Show me opens.
 
 ## Decisions
 
-1. **One pure function, `describeAsk(agent, facts) -> AskEntry`.** `AskEntry` is
-   `{ thread, kind, line, target, rank, waitingSince }`. The tray, For you, `needsYouQueue` and the tab count
-   all call it. Single responsibility, and the wording lives in one table that unit tests check.
-2. **Kind comes from state plus status line, no new data.** `blocked` + approval event → `allow`;
-   `blocked` + the "Asked you a question" line (set by the engine) → `question`; `blocked` from
-   `needs_attention` → `needs-you`; feature ask → `stage`; `replied` with a pull request this turn → `pr`;
-   `replied` → `reply`. To avoid matching on display text, the engine records a small `reason` on the blocked
-   state (`permission | question | attention`), set where it already decides `blocked`. This is derived state in
-   core, not an event field.
-3. **Rank is a number per kind** (`allow` 0, `question` 1, `needs-you` 2, `stage` 3, then For you 10+), sorted
-   with the existing waiting-since time as the tie-break. `needsYouQueue` sorts by it; the N key and the tab
-   count read the same queue.
-4. **Target is a discriminated union**: `{ kind: "approve-here" } | { kind: "url", href } | { kind: "place",
-   words }`. `url` is built only by `threadUrl` and the pull-request link builder already in core, which accept
-   only https addresses of the expected hosts. `place` is the fallback ("In your terminal"). A `place` renders
-   no button.
-5. **Thread title.** `sessionName` when present and passing the existing label rules; otherwise project,
-   teammate, `runsIn`. Titles are shown as text, never as markup.
-6. **Dependencies on other changes degrade gracefully.** Without `answer-from-office`, `allow` shows the
-   "answer in your terminal" line. Without `show-me-opens-pr-or-thread`, no `pr` kind exists and a reply shows as
-   `reply`. Each is a pure input check, so the code works before and after those merge.
-7. **UI.** The tray row gets title line, kind chip (icon + colour + words, never colour alone), action line and
-   button. Drawn first in the approved prototype by the UX designer; the build matches it, with the CI
-   design-shots check.
+1. **One pure function, `threadRows(team, facts) -> ProjectGroup[]`.** A row is
+   `{ title, project, ask?: { kind, tool?, canAnswer }, state, links: { pullRequest?, thread? }, holder, steps?,
+   waitingSince }`. The panel renders it; `needsYouQueue` is derived from the same rows. Single responsibility
+   and one table of wordings that unit tests read.
+2. **Ask kind needs a stored reason.** The engine records why a session is `blocked` (`permission | question |
+   attention`) where it already decides `blocked`, so nothing matches on display text. `permission` carries the
+   tool name already received. `canAnswer` is true only when answering from the office is on and the question is
+   open for that session. Derived state in core, not an event field.
+3. **Order** is a pure sort: project by waiting count (ties by name), then rank (`permission 0, question 1,
+   attention 2, working 3, quiet 4, waiting-for-teammate 5`), then longest waiting.
+4. **Links are built only by the existing builders** (`threadUrl` for cloud threads, the pull request link
+   builder from the show-me change). A bad or missing id gives no link and the row says where it runs. A row has
+   no Approve button; Allow and Not now call the existing answer path.
+5. **Holder, role and model** are read from the seating model as is; this change only displays them. The six
+   steps read the pipeline stage, and no steps are drawn when it is unknown.
+6. **Filter state** is a view setting in the browser. The queue, the lantern, the jump key and the tab count are
+   computed before the filter, so a filter cannot hide an ask. The button's "hidden asks" number is the count of
+   asks in unselected projects.
+7. **Layout**: the panel is not height-capped; chat has a two-line minimum and the column scrolls. Phone folds
+   non-waiting rows under one line. The UX designer checks the build against the prototype with design-shots.
+8. **Degrades gracefully.** No answering from the office means no Allow buttons; no pull request fact means no
+   badge; no pipeline means no steps.
 
 ## Security
 
-- No new data leaves a session or reaches the office. Everything shown is already in the agent view.
-- Links are built only from validated ids by the existing builders; a bad id yields `place`, not a button.
-- All text is rendered as text. A thread title that looks like a secret is already refused by the event rules.
-- Fail safe: when the kind cannot be told, the entry is "Needs you" and says where the session runs.
+- No new data leaves a session or reaches the office; everything shown is already in the agent view.
+- Titles and tool names are shown as text only. Links come only from validated ids and https addresses.
+- Fail safe: when the reason cannot be told the row says "Needs you"; the filter cannot hide an ask from the count.
 
 ## Risks / Trade-offs
 
-- A cloud thread's link opens the thread, not the exact card. Acceptable: the open ask is the latest message.
-  Deep links to a card are not known to exist, so none are invented.
-- Local sessions keep "no link". A later proposal could add a way to focus a terminal; not promised here.
-- Re-ranking changes the order the owner is used to; the scenarios and a short note in the entry help ("most
-  blocking first").
-- The biggest gap (what the question is about) stays open without an agent-written line. Raised as a sign-off
-  point rather than slipped in.
+- A cloud thread's link opens the thread, not the card; the open ask is the latest message. No deep link is
+  invented.
+- Local sessions keep no link. A future change could add a way to focus a terminal.
+- The For you list is not in the approved layout. It is left as is until the owner decides, so replies could
+  appear in two places for a while.
+- Role seating (#243) is still being aligned; this change only reads its results, so it can be built in either order.

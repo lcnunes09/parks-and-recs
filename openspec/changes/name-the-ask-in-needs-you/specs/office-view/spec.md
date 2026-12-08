@@ -2,62 +2,127 @@
 
 ## ADDED Requirements
 
-### Requirement: Needs you names the thread, the ask and the place to act
-Every Needs you entry SHALL show, in this order: the thread it belongs to, the kind of ask, one plain line
-saying what to do, and one button that goes to the place to do it. The thread SHALL be shown by its own title
-when the office has it, otherwise by project, teammate and where it runs, never an invented title. The kind of
-ask SHALL be one of "Allow this action", "Answer this question", "Needs you" or "Approve this stage", each with
-its own icon and colour.
+### Requirement: One Threads panel
+The left column SHALL show one Threads panel in place of the separate Needs you and Team lists. Each row SHALL
+be one active thread and show its title, who holds it (portrait, role and model), what it is doing now, and the
+places to open it at the top right. A thread SHALL show by its own title when the office has it, otherwise as
+"Untitled thread" with its project and where it runs. A closed thread SHALL leave the panel.
 
-#### Scenario: A permission prompt in a named terminal session
-- **WHEN** a session you named "Fix login" in your terminal stops for permission
-- **THEN** its entry shows "Fix login", the label "Allow this action", and a line saying to answer in your terminal
-- **AND** when answering from the office is on, the entry shows Approve and Deny instead of that line
+#### Scenario: A named thread
+- **WHEN** a session named "Export button on Safari" is working in project lakeshore-app
+- **THEN** the panel lists "Export button on Safari" under lakeshore-app with its holder and "Working"
 
-#### Scenario: A question in a cloud thread
-- **WHEN** a cloud thread titled "Plan the export" asked you a question and ended its turn
-- **THEN** its entry shows "Plan the export", the label "Answer this question", and a line saying to open the thread and answer
-- **AND** its button opens that thread
+#### Scenario: A thread without a name
+- **WHEN** a session that was never named works in the desktop app
+- **THEN** its row reads "Untitled thread" and says it runs in the desktop app, with no invented title
 
-#### Scenario: A thread that was never named
-- **WHEN** a session without a name stops for permission in Parks & Recs in the desktop app
-- **THEN** its entry shows the project, the teammate and "In the desktop app", and no made-up title
+#### Scenario: A thread ends
+- **WHEN** a thread's session ends
+- **THEN** its row leaves the panel
 
-#### Scenario: A stage waiting for your tap
-- **WHEN** a feature's proposal stage waits for your approval
-- **THEN** its entry shows the feature, the label "Approve this stage", and the tap that approves it
+### Requirement: A waiting thread says only what the office knows
+A thread that waits for you SHALL say one of three things: "Allow this action" with the tool's name for a
+permission request, "Asked you a question" after an asking step ends the turn, and "Needs you" for anything
+else. Where answering from the office is available, a permission request SHALL also offer Allow and Not now. A
+row SHALL NOT describe what a question says, say a pull request is ready, or carry an Approve button.
 
-#### Scenario: Claude Code asked without a reason
-- **WHEN** Claude Code asks for you and the office was told nothing more
-- **THEN** the entry shows the label "Needs you" and where the session runs, and does not claim to know what it wants
+#### Scenario: A permission request
+- **WHEN** a session on this computer stops to ask permission to run a command and answering from the office is on
+- **THEN** its row reads "Allow this action" with the tool's name and shows Allow and Not now
 
-### Requirement: The ask that blocks work comes first
-Needs you SHALL list entries by how much they hold up work, then by how long they have waited, longest first.
-The order SHALL be: an agent stopped for permission, an agent that asked a question, a session that asked for
-you without a reason, a stage waiting for your approval. The jump key and the tab count SHALL use the same order.
+#### Scenario: A permission request without answering from the office
+- **WHEN** a session stops for permission and answering from the office is not available
+- **THEN** its row reads "Allow this action" with the tool's name and says where the session runs, with no buttons
 
-#### Scenario: Blocking before waiting
-- **WHEN** one agent has waited 5 minutes for a question to be answered and another stopped for permission 1 minute ago
-- **THEN** the agent stopped for permission is listed first
+#### Scenario: A question
+- **WHEN** a thread asked you a question and ended its turn
+- **THEN** its row reads "Asked you a question" and shows no summary of the question
 
-#### Scenario: Same kind, longest first
-- **WHEN** two agents both stopped for permission, one 10 minutes ago and one 2 minutes ago
-- **THEN** the one waiting 10 minutes is listed first
+#### Scenario: Waiting without a reason
+- **WHEN** Claude Code asks for you and gives no reason
+- **THEN** the row reads "Needs you"
 
-#### Scenario: The jump key follows the list
-- **WHEN** you press the jump key with two entries waiting
-- **THEN** the office opens the card of the first entry in the list
+#### Scenario: No claim about a pull request
+- **WHEN** a thread has a pull request and waits for you
+- **THEN** the row shows the pull request badge and reads one of the three wordings above, never "ready" or "merge"
 
-### Requirement: The office never claims more than it knows
-An entry SHALL only state what the office learned from the session's activity. It SHALL NOT describe what a
-question or reply says, SHALL NOT say a pull request is ready, green or to be merged, and SHALL NOT point to a
-place it has no address for; where it lacks an address it SHALL say where the session runs instead.
+### Requirement: Places to act sit at the top right of the row
+A row SHALL show a pull request badge that opens the pull request when the office knows it, and one "Thread"
+link that opens the thread when the office has its address. Where it has no address (a terminal, desktop app or
+editor session) the row SHALL show no Thread link and say where the session runs. Tapping the row itself SHALL
+only unfold the steps of the piece of work: for each, the role, the teammate and the model.
 
-#### Scenario: A terminal session has no link
+#### Scenario: A cloud thread
+- **WHEN** a cloud thread that opened pull request 251 is listed
+- **THEN** its row shows a badge for pull request 251 and a Thread link that opens the thread
+
+#### Scenario: A terminal session
 - **WHEN** a terminal session needs you
-- **THEN** the entry says "In your terminal" and shows no button that opens a page
+- **THEN** its row shows no Thread link and says it runs in your terminal
 
-#### Scenario: No pull request wording beyond what is known
-- **WHEN** a session opened a pull request and ended its turn
-- **THEN** the entry says the pull request was opened and links to it
-- **AND** it does not say the pull request is ready or should be merged
+#### Scenario: Unfolding a row
+- **WHEN** you tap the body of a row
+- **THEN** it lists each step with its role, teammate and model, and nothing is opened
+
+### Requirement: Progress of a piece of work
+When the office knows the stage of a piece of work, its row SHALL show six steps (Design, Spec, Build, Review,
+QA, Ship), with finished steps ticked, the current step marked, and the current step in the waiting colour when
+it waits for you. When the stage is not known the row SHALL show no steps.
+
+#### Scenario: A stage waits on you
+- **WHEN** a piece of work is in Review and waits for you
+- **THEN** Design, Spec and Build are ticked, Review is marked in the waiting colour and QA and Ship are not started
+
+#### Scenario: Stage not known
+- **WHEN** the office does not know the stage of a thread
+- **THEN** the row shows no steps
+
+### Requirement: Order of projects and threads
+The panel SHALL list each project once, the project with the most threads waiting on you first. Inside a
+project it SHALL list threads that need you first (permission requests, then questions, then the rest, longest
+waiting first), then working threads, then quiet threads, then threads waiting for a teammate. Free teammates
+SHALL be listed once at the bottom. There SHALL be no separate summary count line; each project header SHALL
+count its own waiting and working threads.
+
+#### Scenario: Permission before question
+- **WHEN** one thread has waited 5 minutes on a question and another stopped for permission 1 minute ago in the same project
+- **THEN** the permission request is listed first
+
+#### Scenario: Project with the most waiting
+- **WHEN** lakeshore-app has 1 thread waiting on you and parks-and-recs has 2
+- **THEN** parks-and-recs is listed first
+
+#### Scenario: Needs you before working
+- **WHEN** a project has a working thread and a waiting thread
+- **THEN** the waiting thread is listed above the working one
+
+### Requirement: Fold and filter projects
+Each project header SHALL fold and unfold its threads. An "All projects" button SHALL open a checklist to show
+one project or several, and "Show all" SHALL restore every project. A project hidden by the filter SHALL never
+hide what needs you: the button SHALL say how many asks wait in hidden projects, and the lantern, the jump key
+and the tab count SHALL still count every project.
+
+#### Scenario: Show one project
+- **WHEN** you tick only parks-and-recs in the checklist
+- **THEN** only that project is listed and the button names it
+
+#### Scenario: A hidden ask is still counted
+- **WHEN** only parks-and-recs is shown and lakeshore-app has a thread waiting on you
+- **THEN** the button says 1 ask waits in a hidden project and the tab count still includes it
+
+#### Scenario: Fold a project
+- **WHEN** you fold parks-and-recs
+- **THEN** only its header and counts remain, and unfolding brings the threads back
+
+### Requirement: The panel makes room for what needs you
+The panel SHALL grow to fit every thread that waits on you with no cap. Chat SHALL shrink to a short strip of at
+least two lines and the rest of the column SHALL scroll. On a phone, threads that need you SHALL stay open and
+the other threads SHALL fold under one summary line.
+
+#### Scenario: Many waiting
+- **WHEN** six threads wait on you
+- **THEN** all six rows are fully shown and chat keeps at least two lines
+
+#### Scenario: Phone
+- **WHEN** you open the office on a phone with one thread waiting and three working
+- **THEN** the waiting thread is open and the three working threads fold under one summary line
