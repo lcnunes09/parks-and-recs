@@ -135,6 +135,7 @@ export function App({
   const work = useStore(store, (s) => s.work);
   const plan = useStore(store, (s) => s.plan);
   const features = useStore(store, (s) => s.features);
+  const threads = useStore(store, (s) => s.threads);
   const heardProjects = useStore(store, (s) => s.projects);
   const projectNames = useStore(store, (s) => s.projectNames);
   const refusedRename = useStore(store, (s) => s.renameRefused);
@@ -272,7 +273,14 @@ export function App({
             id: "board",
             label: "Board",
             panel: (
-              <BoardTab rows={rows} now={now} onSelect={select} modelRules={modelRules} features={features} />
+              <BoardTab
+                rows={rows}
+                now={now}
+                onSelect={select}
+                modelRules={modelRules}
+                features={features}
+                threads={threads}
+              />
             ),
           },
           {

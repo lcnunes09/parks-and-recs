@@ -29,7 +29,11 @@ import {
   type FeatureView,
   type NeedsYouAlerts,
   type ProjectNames,
+  type ThreadBoard,
 } from "@parks-and-recs/core";
+
+/** No thread in line and none with no feature, until the office says. */
+const NO_THREADS: ThreadBoard = { lone: [], waiting: [] };
 
 /** The chat shows the office's newest lines; the office keeps today's chat, so a reload shows the same ones. */
 export const CHAT_LIMIT = 100;
@@ -72,6 +76,8 @@ export interface OfficeState {
   readonly plan: PlanView;
   /** Every feature the office has seen, with its stage and what it waits for (work-pipeline). */
   readonly features: readonly FeatureView[];
+  /** Threads in line for a teammate and threads with no feature or no role (seat-threads-by-role). */
+  readonly threads: ThreadBoard;
   /** Projects heard of in the last 30 days, kept by the office (Projects tab). Undefined until it says. */
   readonly projects: readonly HeardProject[] | undefined;
   /** The names you gave projects, kept by the office for every window (none until you rename one). */
@@ -149,6 +155,7 @@ export function createOfficeStore({
     work: NO_WORK,
     plan: NO_PLAN,
     features: [],
+    threads: NO_THREADS,
     projects: undefined,
     projectNames: {},
     renameRefused: undefined,
@@ -178,6 +185,7 @@ export function createOfficeStore({
             work: event.work ?? NO_WORK,
             plan: event.plan ?? NO_PLAN,
             features: event.features ?? [],
+            threads: event.threads ?? NO_THREADS,
             projects: event.projects,
             projectNames: event.projectNames ?? {},
           });
@@ -197,6 +205,9 @@ export function createOfficeStore({
           return;
         case "features":
           set({ features: event.features });
+          return;
+        case "threads":
+          set({ threads: event.threads });
           return;
         case "work":
           set({ work: event.work });

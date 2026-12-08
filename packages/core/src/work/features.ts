@@ -271,6 +271,8 @@ export interface LoneRow {
   readonly working: boolean;
   /** What it says when it waits on the owner. */
   readonly waiting?: WaitingWords;
+  /** Set when the thread named no role, so it sits at a holding place and the owner can choose one. */
+  readonly roleMissing?: true;
   /** When the thread started, in milliseconds since the epoch. */
   readonly since: number;
 }
@@ -303,6 +305,7 @@ export function loneRowsFrom(
       ...(state.threadId !== undefined ? { threadId: state.threadId } : {}),
       working: waiting === undefined && state.state !== "idle" && state.state !== "done",
       ...(waiting !== undefined ? { waiting } : {}),
+      ...(state.roleMissing === true ? { roleMissing: true as const } : {}),
       since: state.sessionSince,
     });
   }

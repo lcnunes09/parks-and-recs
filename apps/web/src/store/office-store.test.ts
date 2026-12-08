@@ -85,6 +85,16 @@ describe("office store", () => {
     expect(store.getState().features).toEqual([]);
   });
 
+  it("keeps the threads in line from the picture and replaces them on each change (seat-threads-by-role)", () => {
+    const store = createOfficeStore();
+    expect(store.getState().threads).toEqual({ lone: [], waiting: [] });
+    const waiting = [{ sessionId: "b", project: "p", skill: "builder", since: 5 }];
+    store.getState().apply({ type: "snapshot", team, agents: [], threads: { lone: [], waiting } });
+    expect(store.getState().threads.waiting).toEqual(waiting);
+    store.getState().apply({ type: "threads", threads: { lone: [], waiting: [] } });
+    expect(store.getState().threads.waiting).toEqual([]);
+  });
+
   it("keeps the open questions from the picture and replaces them on each change", () => {
     const store = createOfficeStore();
     expect(store.getState().questions).toEqual([]);

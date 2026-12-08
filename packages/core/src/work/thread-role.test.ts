@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { roleOfTitle, ROLE_TAGS } from "./thread-role.ts";
+import { roleOfTitle, ROLE_NAMES, ROLE_TAGS } from "./thread-role.ts";
 
 describe("roleOfTitle", () => {
   it.each([
@@ -55,5 +55,13 @@ describe("roleOfTitle", () => {
         "ux designer",
       ].sort(),
     );
+  });
+});
+
+describe("role names for screens", () => {
+  it("has a plain name for every role a tag can name", () => {
+    for (const { skill } of ROLE_TAGS.values()) expect(ROLE_NAMES.get(skill)).toBeDefined();
+    expect(ROLE_NAMES.get("qa-tester")).toBe("QA tester");
+    expect(ROLE_NAMES.get("ux-designer")).toBe("UX designer");
   });
 });

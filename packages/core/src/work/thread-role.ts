@@ -21,6 +21,17 @@ export const ROLE_TAGS: ReadonlyMap<string, ThreadRole> = new Map<string, Thread
   ["generalist", { skill: "generalist" }],
 ]);
 
+/** Each role's name as screens write it ("QA tester"), by the teammate id the role seats. */
+export const ROLE_NAMES: ReadonlyMap<string, string> = new Map<string, string>([
+  ["spec-writer", "Spec writer"],
+  ["ux-designer", "UX designer"],
+  ["builder", "Builder"],
+  ["reviewer", "Reviewer"],
+  ["qa-tester", "QA tester"],
+  ["release-keeper", "Release keeper"],
+  ["generalist", "Generalist"],
+]);
+
 /** The role a title starts with ("Builder: ..."), or nothing. Never guessed from other words in the title. */
 export function roleOfTitle(title: string | undefined): ThreadRole | undefined {
   const tag = /^\s*([A-Za-z ]{1,20}?)\s*:/.exec(title ?? "")?.[1];

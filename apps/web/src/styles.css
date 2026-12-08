@@ -2238,3 +2238,91 @@ a.answer-place {
   white-space: normal;
   max-width: 14rem;
 }
+
+/* Board switch: Threads | Teammates, no sixth tab (seat-threads-by-role). */
+.board-page .seg {
+  display: inline-flex;
+  padding: 3px;
+  margin: 0 0 10px;
+  border-radius: 999px;
+  background: #ece9e1;
+}
+
+.board-page .seg button {
+  min-height: 28px;
+  padding: 3px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.board-page .seg button[aria-pressed="true"] {
+  background: #fff;
+  box-shadow: 0 1px 4px #0002;
+  font-weight: 600;
+}
+
+.board-page .seg button:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.board-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 0 10px;
+}
+
+.board-head .seg {
+  margin: 0;
+}
+
+.teammate-count {
+  margin: 0;
+  color: var(--muted);
+}
+
+.board.teammates .who .job {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+/* Threads waiting in line, and the thread with no role yet. */
+.queue {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.queue .queued,
+.noroleyet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px dashed #b9c0c5;
+  border-radius: 10px;
+  font-size: 0.85rem;
+}
+
+.noroleyet {
+  list-style: none;
+  border-color: var(--need-fill);
+}
+
+.needs-role {
+  color: var(--orange-ink);
+  font-weight: 600;
+}
+
+.queued .waits {
+  color: var(--muted);
+}

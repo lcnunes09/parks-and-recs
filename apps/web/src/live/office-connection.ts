@@ -5,6 +5,9 @@ import {
   parseAlerts,
   type ChatLine,
   type FeatureView,
+  type LoneRow,
+  type ThreadBoard,
+  type WaitingThread,
   type HeardProject,
   type LifeView,
   type NeedsYouAlerts,
@@ -67,6 +70,8 @@ export type ConnectionEvent =
       readonly plan?: PlanView;
       /** Every feature the office has seen, with its stage and what it waits for (work-pipeline). */
       readonly features?: readonly FeatureView[];
+      /** Threads in line for a teammate, and those with no feature or no role (seat-threads-by-role). */
+      readonly threads?: ThreadBoard;
       /** Projects heard of in the last 30 days, newest first (tidy-office-panels). Left out by an older office. */
       readonly projects?: readonly HeardProject[];
       /** The names you gave projects, by the office's name for each (tidy-office-panels). Left out by an older office. */
@@ -84,6 +89,8 @@ export type ConnectionEvent =
     }
   /** The board of features changed (work-pipeline). */
   | { readonly type: "features"; readonly features: readonly FeatureView[] }
+  /** The threads in line, or with no role, changed (seat-threads-by-role). */
+  | { readonly type: "threads"; readonly threads: ThreadBoard }
   /** You (in this or another window) changed a "Needs you alerts" switch. */
   | { readonly type: "alerts"; readonly alerts: NeedsYouAlerts }
   | { readonly type: "model_rules"; readonly modelRules: ModelRules }
@@ -148,6 +155,22 @@ const isFeatureView = (value: unknown): value is FeatureView =>
   typeof value.name === "string" &&
   Array.isArray(value.steps) &&
   Array.isArray(value.working);
+const isLoneRow = (value: unknown): value is LoneRow =>
+  isObject(value) &&
+  typeof value.sessionId === "string" &&
+  typeof value.project === "string" &&
+  typeof value.teammate === "string";
+const isWaitingThread = (value: unknown): value is WaitingThread =>
+  isObject(value) &&
+  typeof value.sessionId === "string" &&
+  typeof value.project === "string" &&
+  typeof value.skill === "string" &&
+  typeof value.since === "number";
+/** A thread board, with anything that is not a thread dropped; undefined when it is not a board at all. */
+const threadBoardOf = (value: unknown): ThreadBoard | undefined =>
+  isObject(value) && Array.isArray(value.lone) && Array.isArray(value.waiting)
+    ? { lone: value.lone.filter(isLoneRow), waiting: value.waiting.filter(isWaitingThread) }
+    : undefined;
 const isHeardProject = (value: unknown): value is HeardProject =>
   isObject(value) &&
   typeof value.name === "string" &&
@@ -187,6 +210,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     const cloudCrew = cloudCrewFlagOf(message.cloudCrew);
     const alerts = parseAlerts(message.alerts);
     const projectNames = projectNamesOf(message.projectNames);
+    const threads = threadBoardOf(message.threads);
     return {
       type: "snapshot",
       ...(isVersion(message.version) ? { version: message.version } : {}),
@@ -207,12 +231,17 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(isWorkView(message.work) ? { work: message.work } : {}),
       ...(isPlanView(message.plan) ? { plan: message.plan } : {}),
       ...(Array.isArray(message.features) ? { features: message.features.filter(isFeatureView) } : {}),
+      ...(threads !== undefined ? { threads } : {}),
       ...(Array.isArray(message.projects) ? { projects: message.projects.filter(isHeardProject) } : {}),
       ...(projectNames !== undefined ? { projectNames } : {}),
     };
   }
   if (message.type === "features" && Array.isArray(message.features))
     return { type: "features", features: message.features.filter(isFeatureView) };
+  if (message.type === "threads") {
+    const threads = threadBoardOf(message.threads);
+    return threads === undefined ? undefined : { type: "threads", threads };
+  }
   if (message.type === "projects" && Array.isArray(message.projects)) {
     return { type: "projects", projects: message.projects.filter(isHeardProject) };
   }

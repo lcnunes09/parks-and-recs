@@ -3,6 +3,7 @@ import type {
   AgentEvent,
   ChatLine,
   FeatureView,
+  ThreadBoard,
   HeardProject,
   LifeView,
   Move,
@@ -46,6 +47,8 @@ export type OfficeMessage =
   | { readonly kind: "model_rules_changed" }
   /** A feature moved, finished a stage, got approved or named: windows get the new board (work-pipeline). */
   | { readonly kind: "features_changed"; readonly features: readonly FeatureView[] }
+  /** Threads waiting in line, or with no role, changed (seat-threads-by-role). */
+  | { readonly kind: "threads_changed"; readonly threads: ThreadBoard }
   /** You changed a "Needs you alerts" switch: every window and office life (for Pixel) follow it. */
   | { readonly kind: "alerts_changed"; readonly alerts: NeedsYouAlerts }
   /** You renamed a project, or went back to its own name: every window shows the new names. */

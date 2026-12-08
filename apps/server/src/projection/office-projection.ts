@@ -4,6 +4,8 @@ import {
   deciderSessions,
   emptyEngineState,
   featuresFrom,
+  threadBoardFrom,
+  type ThreadBoard,
   type FeatureApproval,
   type FeatureView,
   projectsHeard,
@@ -39,6 +41,7 @@ export class OfficeProjection {
   private engine: EngineState = emptyEngineState();
   private agents: readonly AgentDisplayState[] = [];
   private featureBoard: readonly FeatureView[] = [];
+  private threadBoard: ThreadBoard = { lone: [], waiting: [] };
   private heard: readonly HeardProject[] = [];
   /** What windows were last told, with each time rounded down to the minute: seconds of chatter are not news. */
   private told = "";
@@ -54,6 +57,7 @@ export class OfficeProjection {
     this.engine = engine;
     this.agents = this.agentStates();
     this.featureBoard = this.featuresNow();
+    this.threadBoard = this.threadsNow();
     this.agents = agentStatesFrom(engine, this.deps.clock, this.deps.roster);
     this.heard = projectsHeard(engine, this.deps.clock.now().getTime(), this.deps.roster);
     this.told = minuteKey(this.heard);
@@ -79,6 +83,11 @@ export class OfficeProjection {
     return this.featureBoard;
   }
 
+  /** Open threads with no feature, and threads waiting in line (seat-threads-by-role). */
+  threads(): ThreadBoard {
+    return this.threadBoard;
+  }
+
   /** The session a teammate's card is about right now, so a feature name given on the card goes to the right thread. */
   sessionOf(agentId: string): string | undefined {
     return deciderSessions(this.engine, this.deps.clock, this.deps.roster).get(agentId);
@@ -91,6 +100,10 @@ export class OfficeProjection {
   private featuresNow(): FeatureView[] {
     const notes = this.deps.featureNotes;
     return featuresFrom(this.engine, this.deps.clock, this.deps.roster, notes?.approvals(), notes?.names());
+  }
+
+  private threadsNow(): ThreadBoard {
+    return threadBoardFrom(this.engine, this.deps.clock, this.deps.roster, this.deps.featureNotes?.names());
   }
 
   /** Every project with a note in the last 30 days, newest first (Projects tab). */
@@ -107,6 +120,11 @@ export class OfficeProjection {
     if (JSON.stringify(board) !== JSON.stringify(this.featureBoard)) {
       this.featureBoard = board;
       this.deps.bus.publish({ kind: "features_changed", features: board });
+    }
+    const threads = this.threadsNow();
+    if (JSON.stringify(threads) !== JSON.stringify(this.threadBoard)) {
+      this.threadBoard = threads;
+      this.deps.bus.publish({ kind: "threads_changed", threads });
     }
     for (const agent of this.agents) {
       if (before.get(agent.agentId) !== JSON.stringify(agent)) {
