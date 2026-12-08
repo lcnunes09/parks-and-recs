@@ -38,7 +38,8 @@ role-seating change.
 A thread that waits on you for an answer SHALL say one of three things: "Allow this action" with the tool's
 name for a permission request, "Asked you a question" after an asking step ends the turn, and "Needs you" for
 anything else. Where the office can act on the answer, a permission request SHALL also offer Allow and Not now.
-A row SHALL NOT describe what a question says, say a pull request is ready, or carry an Approve button.
+A row SHALL NOT describe what a question says or say a pull request is ready. A row SHALL carry an Approve
+button only as the next requirement says.
 
 #### Scenario: Seating rows are not these wordings
 - **WHEN** a thread has no role yet or waits for a teammate
@@ -62,7 +63,30 @@ A row SHALL NOT describe what a question says, say a pull request is ready, or c
 
 #### Scenario: No claim about a pull request
 - **WHEN** a thread has a pull request and waits on you
-- **THEN** the row reads one of the three wordings, never "ready" or "merge", and has no Approve button
+- **THEN** the row reads one of the three wordings, never "ready" or "merge", and has no Approve button, because the pull request badge is its link
+
+### Requirement: Approving a step that has no pull request
+An Approve button SHALL show only on a step with no pull request (for example a design or prototype step), and
+only where the office can act; with a pull request there SHALL be only the link. Where the office cannot act,
+the row SHALL show only the Thread link. The row's wording SHALL stay one of the three above ("Needs you" for a
+step waiting on your approval), with the step in the waiting colour and no extra ask text. Your press SHALL be
+the only thing that approves the step.
+
+#### Scenario: A prototype step waits for you
+- **WHEN** a design step with no pull request is finished and waits for your approval, and the office can record it
+- **THEN** its row reads "Needs you" with the step in the waiting colour and shows Approve, and pressing it approves that step and nothing else
+
+#### Scenario: The office cannot act
+- **WHEN** a step with no pull request waits for your approval and the office cannot record it
+- **THEN** its row shows the Thread link and no Approve button
+
+#### Scenario: A step with a pull request
+- **WHEN** a build step has pull request 251 and waits for your review
+- **THEN** its row shows the badge for 251 and no Approve button
+
+#### Scenario: Nothing is approved by itself
+- **WHEN** a step with no pull request waits and you do nothing
+- **THEN** the step stays waiting, however long it takes
 
 ### Requirement: Progress of a piece of work
 When the office knows the steps of a piece of work, its row SHALL show only the steps that piece of work has,
