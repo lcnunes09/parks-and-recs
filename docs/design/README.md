@@ -119,6 +119,12 @@ These are additions to prototype v6, built as designed in the change; the design
 | The tab with its count              | [`needs-you-tab.png`](needs-you-alert/needs-you-tab.png)                     |
 | The switches on your card           | [`desktop-alert-switches.png`](needs-you-alert/desktop-alert-switches.png)   |
 
+## Relay health (watch-relay-usage, 2026-12-08, proposed)
+
+Section 10 of the Team Area Threads prototype (<https://claude.ai/artifact/9xBCATRzpVSJwciAU7b7QD>) draws the pill on
+the Cloud crew, the Relay health card in the Control tower and the one orange item in the Threads panel. Notes and
+a check render: [`relay-health/`](relay-health/README.md).
+
 ## How a screen change is checked (the design check)
 
 1. Every pull request runs the browser tests, which also take the same five screenshots of a real
