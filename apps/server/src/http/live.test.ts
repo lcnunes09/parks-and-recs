@@ -131,6 +131,7 @@ describe("GET /live", () => {
           cloudCrew: { on: false },
           // Nothing has been seen on a branch yet, so no features (work-pipeline).
           features: [],
+          threads: { lone: [], waiting: [] },
         },
       ]);
     });

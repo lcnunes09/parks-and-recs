@@ -25,7 +25,7 @@ the "Team Area Threads" prototype (https://claude.ai/artifact/9xBCATRzpVSJwciAU7
     office is available for that thread (a permission request on this computer).
   - **Asked you a question**, when the agent used an asking step and ended its turn.
   - **Needs you**, for anything else that waits for you.
-  There is no invented summary of the ask, no "ready for review" text and no Approve button on a row. The rows
+  There is no invented summary of the ask, no "ready for review" text and no Approve button on a row that has a pull request. The rows
   for a thread with no role yet and a thread waiting for a teammate are the seating change's, not these three.
 - **The links are at the top right of each row** (the pull request badge and one Thread link). The show-me
   change owns how they work; this change only places them. Tapping the row itself only unfolds the steps.
@@ -99,7 +99,7 @@ the "Team Area Threads" prototype (https://claude.ai/artifact/9xBCATRzpVSJwciAU7
 - The three wordings (Allow this action, Asked you a question, Needs you).
 - Open point, not decided here: the For you list (replies and finished work) is not in the approved layout. It
   is left as it is until the owner decides.
-- Open point, not decided here: where a step with no pull request (for example a prototype) is approved. No
-  row has an Approve button in this change.
+- Decided: a step with no pull request (for example a prototype) shows an Approve button where the office can
+  record your approval, and links to the thread where it cannot. A step with a pull request never shows Approve.
 - Open point: the filter could also say how many asks wait in hidden projects. It is not drawn, so it needs a
   redraw first; for now the tab count, lantern and jump key carry that protection.

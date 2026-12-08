@@ -18,8 +18,8 @@ source of truth: the state of the pull request itself.
   phase appears. There is no Needs-you item, no "nobody yet" line and no new alert. The office does not start the
   thread: starting threads stays with the coordinator. A spec pull request waits for the owner, never for a Reviewer.
 - **A merged pull request approves its step.** The owner reviews and merges the pull request; the office counts the
-  step as approved from that, so a pull request needs no separate Approve tap. No row has an Approve
-  button. How a step with no pull request (a prototype) is approved is an open point for the owner.
+  step as approved from that, so a pull request needs no separate Approve tap. An Approve button
+  shows only on a step with no pull request (a prototype), where the office can record the owner's approval.
 - **Without GitHub access nothing breaks.** The rows work from the threads alone, as today.
 
 ## Out of scope
@@ -51,7 +51,5 @@ source of truth: the state of the pull request itself.
 - **A read-only GitHub token** in `.env`, limited to the listed repositories (pull requests and checks, read only).
   Recommended: a fine-grained token with read access only.
 - **Polling about once a minute**, slower when idle. Recommended.
-- **Approval with no pull request, and with no GitHub.** Open: how a prototype step, or any step while GitHub is
-  not readable, is approved now that no row has an Approve button. Needs her decision.
 - **Any new screen element** (a "GitHub not connected" note, an "old" mark) needs her approval on the prototype first;
   this change adds none.

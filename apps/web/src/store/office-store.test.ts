@@ -48,6 +48,35 @@ describe("office store", () => {
     expect(rowsOf(store.getState()).map((r) => r.agentId)).toEqual(["builder", "reviewer", "codex"]);
   });
 
+  it("gives an extra hired for a role the roster's model for that role, until its own session says", () => {
+    const store = createOfficeStore();
+    const model = { id: "claude-sonnet-5-5", source: "team-default" as const };
+    store.getState().apply({
+      type: "snapshot",
+      team: [
+        {
+          ...team[0],
+          agentId: "builder",
+          title: "Builder",
+          kind: "claude-code-subagent",
+          desk: [],
+          seat: 4,
+          model,
+        },
+        ...team.slice(1),
+      ],
+      agents: [
+        {
+          agentId: "extra:nova",
+          state: "thinking",
+          extra: { name: "Nova", look: {}, desk: [], skill: "builder" },
+        },
+      ],
+    });
+    const nova = rowsOf(store.getState()).find((r) => r.agentId === "extra:nova");
+    expect(nova?.member.model).toEqual(model);
+  });
+
   it("gives an extra Codex teammate the Codex kind, so it gets the Codex chip and no model rule", () => {
     const store = createOfficeStore();
     store.getState().apply({
@@ -83,6 +112,16 @@ describe("office store", () => {
     expect(store.getState().features).toEqual([one]);
     store.getState().apply({ type: "features", features: [] });
     expect(store.getState().features).toEqual([]);
+  });
+
+  it("keeps the threads in line from the picture and replaces them on each change (seat-threads-by-role)", () => {
+    const store = createOfficeStore();
+    expect(store.getState().threads).toEqual({ lone: [], waiting: [] });
+    const waiting = [{ sessionId: "b", project: "p", skill: "builder", since: 5 }];
+    store.getState().apply({ type: "snapshot", team, agents: [], threads: { lone: [], waiting } });
+    expect(store.getState().threads.waiting).toEqual(waiting);
+    store.getState().apply({ type: "threads", threads: { lone: [], waiting: [] } });
+    expect(store.getState().threads.waiting).toEqual([]);
   });
 
   it("keeps the open questions from the picture and replaces them on each change", () => {

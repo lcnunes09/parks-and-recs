@@ -22,13 +22,13 @@
 - [x] 4.1 Failing tests, then code: six stages (`design`, `spec`, `build`, `review`, `qa`, `ship`); a row lists only the steps its chain has (a quick fix: build, review, ship); the UX designer's thread is Design and the QA tester's is QA
 - [x] 4.2 Failing tests, then code: a thread with no feature is a one-step row; closed threads leave the list while their steps stay; between steps a row says it waits for the next role
 - [x] 4.3 Failing tests, then code: each step carries the teammate and the model of the thread that did it; the row's holder is the teammate of the current step
-- [ ] 4.4 Failing tests, then code: a row carries its pull request for the links; no row has an Approve button; approval of a step with none is an open owner decision, so today's tap is untouched here
+- [ ] 4.4 Failing tests, then code: a row carries its pull request for the links; an Approve button only on a step with no pull request, where the office can record the owner's approval; otherwise only the thread link
 - [ ] 4.5 Failing tests, then code: the step label (Design, Spec, Build, Review, QA, Ship) is added to each step of the trail
 
 ## 5. Screens (the owner approved the layout on the prototype)
 
 - [ ] 5.1 The "no role yet" row with a role choice stored as an allow-listed override, and the queued wording "Waiting N min for a <Role> · first in line" (the panel is `name-the-ask-in-needs-you`)
-- [ ] 5.2 Free teammates with portraits; the Teammates view on the Board with its count line and tap-to-open card, and the phone version
+- [x] 5.2 Free teammates with portraits; the Teammates view on the Board with its count line and tap-to-open card, and the phone version
 - [ ] 5.3 Design check with screenshots against the approved prototype
 
 ## 6. Models, docs and rules

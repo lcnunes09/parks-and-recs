@@ -21,6 +21,17 @@ export const ROLE_TAGS: ReadonlyMap<string, ThreadRole> = new Map<string, Thread
   ["generalist", { skill: "generalist" }],
 ]);
 
+/** Each role's name as screens write it ("QA tester"), by the teammate id the role seats. */
+export const ROLE_NAMES: ReadonlyMap<string, string> = new Map<string, string>([
+  ["spec-writer", "Spec writer"],
+  ["ux-designer", "UX designer"],
+  ["builder", "Builder"],
+  ["reviewer", "Reviewer"],
+  ["qa-tester", "QA tester"],
+  ["release-keeper", "Release keeper"],
+  ["generalist", "Generalist"],
+]);
+
 /** The role a title starts with ("Builder: ..."), or nothing. Never guessed from other words in the title. */
 export function roleOfTitle(title: string | undefined): ThreadRole | undefined {
   const tag = /^\s*([A-Za-z ]{1,20}?)\s*:/.exec(title ?? "")?.[1];
@@ -33,3 +44,9 @@ export const ROLE_KEYS = [...ROLE_TAGS.keys()] as [string, ...string[]];
 /** The role a note's `role` fact names, or nothing for a value not in the closed list. */
 export const roleOfKey = (key: string | undefined): ThreadRole | undefined =>
   key === undefined ? undefined : ROLE_TAGS.get(key);
+
+/** A title without its role tag ("Builder: Fix export" as "Fix export"), for screens that show the role elsewhere. */
+export function titleWithoutRole(title: string | undefined): string | undefined {
+  if (title === undefined || roleOfTitle(title) === undefined) return title;
+  return title.slice(title.indexOf(":") + 1).trim();
+}
