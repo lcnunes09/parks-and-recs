@@ -8,7 +8,8 @@ import {
   type Roster,
   type SessionState,
 } from "../state/index.ts";
-import { KIND_TO_STAGE, nextStage, ROLE_TO_STAGE, STAGES, type Stage } from "./stages.ts";
+import { chainOf, KIND_TO_STAGE, nextStage, ROLE_TO_STAGE, STAGES, type Stage } from "./stages.ts";
+import { waitingWords, type WaitingWords } from "./waiting-words.ts";
 
 /** The owner's tap that a stage of a feature is approved. Recorded by the office, never inferred from a note. */
 export interface FeatureApproval {
@@ -19,13 +20,17 @@ export interface FeatureApproval {
   readonly at: number;
 }
 
-/** One of a feature's four steps. */
+/** One step of a row: its chain has up to six. */
 export interface FeatureStep {
   readonly stage: Stage;
   /** Whether work was ever seen in this stage. */
   readonly seen: boolean;
   /** The teammate who worked here most recently, when work was seen. */
   readonly teammate?: string;
+  /** The model of the thread that did it. */
+  readonly model?: string;
+  /** The thread that did it, so the row can link to it. */
+  readonly threadId?: string;
   /** Whether someone is working here right now. */
   readonly working: boolean;
 }
@@ -39,6 +44,12 @@ export interface FeatureView {
   readonly steps: readonly FeatureStep[];
   /** The teammates working on it right now (agent ids). */
   readonly working: readonly string[];
+  /** The teammate holding the current step while its thread is open; absent between steps. */
+  readonly holder?: string;
+  /** The thread of the current step, for the row's link. */
+  readonly threadId?: string;
+  /** Between two steps: the stage whose teammate the row waits for ("Waiting for a Reviewer"). */
+  readonly waitingFor?: Stage;
   /** The stage whose work is finished and waits for the owner's approval. */
   readonly waiting?: Stage;
   /** The stage that is approved to start and has nobody on it yet. */
@@ -53,6 +64,10 @@ interface Sighting {
   readonly at: number;
   readonly teammate: string;
   readonly active: boolean;
+  readonly model?: string;
+  readonly threadId?: string;
+  /** Set for a quick fix's thread: it decides the row's chain. */
+  readonly quick?: true;
 }
 
 /**
@@ -76,7 +91,15 @@ function sightingsOf(
   if (stage !== undefined) {
     // Once the thread hands work to the reviewer, its later notes are the review's, not more of the branch's stage.
     const at = reviewed === undefined ? session.lastEventAt : reviewed - 1;
-    out.push({ stage, at, teammate, active: reviewed === undefined && endsAt > nowMs });
+    out.push({
+      stage,
+      at,
+      teammate,
+      active: reviewed === undefined && endsAt > nowMs,
+      ...(session.model !== undefined ? { model: session.model } : {}),
+      ...(session.threadId !== undefined ? { threadId: session.threadId } : {}),
+      ...(session.role?.quick === true ? { quick: true as const } : {}),
+    });
   }
   if (reviewed !== undefined) {
     const open = (session.helpers ?? []).includes("reviewer");
@@ -107,13 +130,22 @@ function viewOf(
   lastSeenAt: number,
 ): FeatureView {
   const inStage = (stage: Stage) => sightings.filter((s) => s.stage === stage);
-  const steps: FeatureStep[] = STAGES.map((stage) => {
+  // The row's chain: a quick fix runs Build, Review and Ship; anything else runs Spec to Ship, plus Design once seen.
+  const chain = chainOf({
+    quick: sightings.some((s) => s.quick === true),
+    designed: inStage("design").length > 0,
+  });
+  const steps: FeatureStep[] = STAGES.filter(
+    (stage) => chain.includes(stage) || inStage(stage).length > 0,
+  ).map((stage) => {
     const here = inStage(stage);
     const last = latest(here);
     return {
       stage,
       seen: here.length > 0,
       ...(last !== undefined ? { teammate: last.teammate } : {}),
+      ...(last?.model !== undefined ? { model: last.model } : {}),
+      ...(last?.threadId !== undefined ? { threadId: last.threadId } : {}),
       working: here.some((s) => s.active),
     };
   });
@@ -135,18 +167,30 @@ function viewOf(
         a.stage === stage &&
         a.at >= (latest(inStage(stage))?.at ?? 0),
     );
-  const next = nextStage(current);
+  const next = nextStage(current, chain);
   // Moving on is not approving: an earlier finished stage the owner has not approved keeps asking, even once the
   // next phase has started (seat-threads-by-role).
-  const earlierWaiting = STAGES.slice(0, STAGES.indexOf(current)).find(
-    (stage) =>
-      nextStage(stage) !== undefined && inStage(stage).length > 0 && finished(stage) && !approved(stage),
-  );
+  const earlierWaiting = chain
+    .slice(0, chain.indexOf(current))
+    .find(
+      (stage) =>
+        nextStage(stage, chain) !== undefined &&
+        inStage(stage).length > 0 &&
+        finished(stage) &&
+        !approved(stage),
+    );
   const waiting =
     earlierWaiting ?? (finished(current) && next !== undefined && !approved(current) ? current : undefined);
+  // The holder is the open thread of the current step; between steps the row waits for the next role instead.
+  const holder = latest(inStage(current).filter((s) => s.active));
+  const waitingFor =
+    holder === undefined && next !== undefined && !inStage(next).some((s) => s.active) ? next : undefined;
   return {
     ...base,
     stage: current,
+    ...(holder !== undefined ? { holder: holder.teammate } : {}),
+    ...(holder?.threadId !== undefined ? { threadId: holder.threadId } : {}),
+    ...(waitingFor !== undefined ? { waitingFor } : {}),
     ...(waiting !== undefined ? { waiting } : {}),
     ...(finished(current) && next !== undefined && approved(current) ? { readyFor: next } : {}),
   };
@@ -211,4 +255,71 @@ export function deriveFeatures(
   let engine = emptyEngineState();
   for (const event of events) engine = applyEvent(engine, event);
   return featuresFrom(engine, clock, roster, approvals, names);
+}
+
+/** A thread with no feature, shown as its own one-step row so no active thread is hidden (never a feature). */
+export interface LoneRow {
+  readonly project: string;
+  readonly sessionId: string;
+  /** The teammate holding the thread. */
+  readonly teammate: string;
+  /** The step of the thread's role; absent for a Generalist, which has no stage. */
+  readonly stage?: Stage;
+  readonly model?: string;
+  readonly threadId?: string;
+  /** Whether the thread is working right now. */
+  readonly working: boolean;
+  /** What it says when it waits on the owner. */
+  readonly waiting?: WaitingWords;
+  /** When the thread started, in milliseconds since the epoch. */
+  readonly since: number;
+}
+
+/** Every open thread with no feature, from an engine state built note by note. Ordered so the list never jumps. */
+export function loneRowsFrom(
+  engine: EngineState,
+  clock: Clock,
+  roster: Roster,
+  names: ReadonlyMap<string, string> = new Map(),
+): LoneRow[] {
+  const nowMs = clock.now().getTime();
+  const rows: LoneRow[] = [];
+  for (const { agentId, session } of seatedSessionsFrom(engine, clock, roster, names)) {
+    const { state } = session;
+    if (state.feature !== undefined || session.endsAt <= nowMs) continue;
+    const stage =
+      state.role !== undefined
+        ? ROLE_TO_STAGE.get(state.role.skill)
+        : state.kind === undefined
+          ? undefined
+          : KIND_TO_STAGE.get(state.kind);
+    const waiting = waitingWords(state);
+    rows.push({
+      project: state.project,
+      sessionId: state.sessionId,
+      teammate: agentId,
+      ...(stage !== undefined ? { stage } : {}),
+      ...(state.model !== undefined ? { model: state.model } : {}),
+      ...(state.threadId !== undefined ? { threadId: state.threadId } : {}),
+      working: waiting === undefined && state.state !== "idle" && state.state !== "done",
+      ...(waiting !== undefined ? { waiting } : {}),
+      since: state.sessionSince,
+    });
+  }
+  return rows.sort(
+    (a, b) =>
+      a.project.localeCompare(b.project) || a.since - b.since || a.sessionId.localeCompare(b.sessionId),
+  );
+}
+
+/** The same answer from a list of notes, for tests and replays. */
+export function deriveLoneRows(
+  events: Iterable<AgentEvent>,
+  clock: Clock,
+  roster: Roster,
+  names: ReadonlyMap<string, string> = new Map(),
+): LoneRow[] {
+  let engine = emptyEngineState();
+  for (const event of events) engine = applyEvent(engine, event);
+  return loneRowsFrom(engine, clock, roster, names);
 }

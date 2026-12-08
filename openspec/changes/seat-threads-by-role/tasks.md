@@ -19,9 +19,9 @@
 
 ## 4. Rows and stages (core, then server)
 
-- [ ] 4.1 Failing tests, then code: six stages (`design`, `spec`, `build`, `review`, `qa`, `ship`); a row lists only the steps its chain has (a quick fix: build, review, ship); the UX designer's thread is Design and the QA tester's is QA
-- [ ] 4.2 Failing tests, then code: a thread with no feature is a one-step row; closed threads leave the list while their steps stay; between steps a row says it waits for the next role
-- [ ] 4.3 Failing tests, then code: each step carries the teammate and the model of the thread that did it; the row's holder is the teammate of the current step
+- [x] 4.1 Failing tests, then code: six stages (`design`, `spec`, `build`, `review`, `qa`, `ship`); a row lists only the steps its chain has (a quick fix: build, review, ship); the UX designer's thread is Design and the QA tester's is QA
+- [x] 4.2 Failing tests, then code: a thread with no feature is a one-step row; closed threads leave the list while their steps stay; between steps a row says it waits for the next role
+- [x] 4.3 Failing tests, then code: each step carries the teammate and the model of the thread that did it; the row's holder is the teammate of the current step
 - [ ] 4.4 Failing tests, then code: a row carries its pull request for the links; no row has an Approve button; approval of a step with none is an open owner decision, so today's tap is untouched here
 - [ ] 4.5 Failing tests, then code: the step label (Design, Spec, Build, Review, QA, Ship) is added to each step of the trail
 

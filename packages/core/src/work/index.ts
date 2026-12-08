@@ -2,17 +2,24 @@ export {
   approvalWords,
   KIND_TO_STAGE,
   ROLE_TO_STAGE,
+  chainOf,
   nextStage,
+  QUICK_CHAIN,
   STAGES,
   stageTeammates,
   stageWord,
+  waitingForWords,
   type Stage,
 } from "./stages.ts";
 export {
   deriveFeatures,
+  deriveLoneRows,
   featuresFrom,
+  loneRowsFrom,
   type FeatureApproval,
   type FeatureStep,
   type FeatureView,
+  type LoneRow,
 } from "./features.ts";
+export { waitingWords, type WaitingWords } from "./waiting-words.ts";
 export { roleOfTitle, ROLE_TAGS, type ThreadRole } from "./thread-role.ts";

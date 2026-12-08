@@ -74,7 +74,7 @@ describe("features from the notes", () => {
     const features = board(events, T0 + 120 * MINUTE);
     expect(features).toHaveLength(1);
     expect(features[0]?.stage).toBe("build");
-    expect(features[0]?.steps.map((s) => s.seen)).toEqual([true, true, false, false]);
+    expect(features[0]?.steps.map((s) => s.seen)).toEqual([true, true, false, false, false]);
   });
 
   it("keeps two projects' features with the same topic apart", () => {
