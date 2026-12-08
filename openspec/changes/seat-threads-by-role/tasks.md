@@ -4,6 +4,7 @@
 
 - [x] 1.1 Failing tests: each role tag → its teammate; colon and capitals do not matter; no tag, or an unknown word → no role; Quick fix is a builder and quick; a verb such as "Fix" is not a role
 - [x] 1.2 Add `ROLE_TAGS` and `roleOfTitle`; the engine records the thread's role from its title
+- [ ] 1.3 Failing tests, then code, only after the owner approves it: the reporter matches the `Role:` and `Feature:` lines of the first message against the closed role list and a topic pattern, sends only those values, and keeps the first role found; the title tag is the second source
 
 ## 2. Seating by role (core, pure)
 
@@ -21,13 +22,13 @@
 - [ ] 4.1 Failing tests, then code: six stages (`design`, `spec`, `build`, `review`, `qa`, `ship`); a row lists only the steps its chain has (a quick fix: build, review, ship); the UX designer's thread is Design and the QA tester's is QA
 - [ ] 4.2 Failing tests, then code: a thread with no feature is a one-step row; closed threads leave the list while their steps stay; between steps a row says it waits for the next role
 - [ ] 4.3 Failing tests, then code: each step carries the teammate and the model of the thread that did it; the row's holder is the teammate of the current step
-- [ ] 4.4 Failing tests, then code: a row links to its pull request and its thread; with a pull request there is no Approve button; an Approve tap stays for a step with none, and for every step until `read-pr-state-for-phases` is built
-- [ ] 4.5 Failing tests, then code: a waiting row says "Allow this action" (with the tool, Allow and Not now only where the office can answer), "Asked you a question", or "Needs you", and never a summary
+- [ ] 4.4 Failing tests, then code: a row carries its pull request for the links; no row has an Approve button; approval of a step with none is an open owner decision, so today's tap is untouched here
+- [ ] 4.5 Failing tests, then code: the step label (Design, Spec, Build, Review, QA, Ship) is added to each step of the trail
 
 ## 5. Screens (the owner approved the layout on the prototype)
 
-- [ ] 5.1 The Threads panel: projects once as headers (most waiting first), rows ordered needs you, working, quiet, waiting; fold, project filter; always tall enough for every row that needs the owner; a "Team details" link; the "no role yet" row with a role choice stored as an allow-listed override
-- [ ] 5.2 Free teammates with portraits at the bottom; the Teammates view on the Board (no earlier steps) and the phone version
+- [ ] 5.1 The "no role yet" row with a role choice stored as an allow-listed override, and the queued wording "Waiting N min for a <Role> · first in line" (the panel is `name-the-ask-in-needs-you`)
+- [ ] 5.2 Free teammates with portraits; the Teammates view on the Board with its count line and tap-to-open card, and the phone version
 - [ ] 5.3 Design check with screenshots against the approved prototype
 
 ## 6. Models, docs and rules
