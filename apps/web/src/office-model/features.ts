@@ -22,6 +22,10 @@ export interface FeatureAsk {
   readonly words: string;
   /** The button's words: "Approve the proposal". */
   readonly button: string;
+  /** Whether the row may show the button: never on a step with a pull request, which its merge approves. */
+  readonly approvable: boolean;
+  /** The step's pull request, for the row's link when there is no button. */
+  readonly pullRequest?: string;
 }
 
 const FINISHED: ReadonlyMap<Stage, string> = new Map<Stage, string>([
@@ -40,6 +44,7 @@ export function featureAsks(features: readonly FeatureView[], rows: readonly Who
     if (stage === undefined || stage === "ship") continue;
     const agentId = feature.steps.find((step) => step.stage === stage)?.teammate;
     const who = agentId === undefined ? "Someone" : nameFor(rows, agentId);
+    const pullRequest = feature.steps.find((step) => step.stage === stage)?.pullRequest;
     asks.push({
       project: feature.project,
       feature: feature.name,
@@ -47,6 +52,8 @@ export function featureAsks(features: readonly FeatureView[], rows: readonly Who
       ...(agentId !== undefined ? { agentId } : {}),
       words: `${who} finished ${FINISHED.get(stage) ?? stageWord(stage)} for ${feature.name}`,
       button: capital(approvalWords(stage)),
+      approvable: feature.canApprove !== false,
+      ...(pullRequest !== undefined ? { pullRequest } : {}),
     });
   }
   return asks;

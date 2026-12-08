@@ -1,6 +1,6 @@
 /** First wait before opening the line again after it closed; each failed try waits twice as long. */
 export const BACKOFF_START_MS = 1_000;
-export const BACKOFF_MAX_MS = 60_000;
+export const BACKOFF_MAX_MS = 5 * 60_000;
 /** A "ping" on the line this often; the relay answers "pong" without waking up, so it costs nothing. */
 export const PING_EVERY_MS = 15_000;
 

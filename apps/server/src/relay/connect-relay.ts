@@ -25,7 +25,7 @@ export interface ConnectRelayDeps {
 export const REFUSED_LINE =
   "The relay refused this office's read key (OFFICE_RELAY_READ_KEY). Cloud work won't show until it matches the relay's READ_KEY. See docs/cloud-crew.md.";
 /** News on the line is gathered for this long, so a burst of notes makes one ask. */
-export const GATHER_MS = 250;
+export const GATHER_MS = 1_000;
 export const LISTENING_LINE = "Listening to the relay for cloud news.";
 export const LINE_DROPPED_LINE = "The line to the relay dropped. Asking every few seconds until it is back.";
 export const ACCEPTED_AGAIN_LINE = "The relay accepts this office's read key again.";
