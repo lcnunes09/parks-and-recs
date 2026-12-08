@@ -13,6 +13,8 @@ import { isModelId, type ModelUsage } from "@parks-and-recs/core";
 export interface Tally {
   readonly models: Readonly<Record<string, ModelUsage>>;
   readonly seen: readonly string[];
+  /** The model that wrote the last answer counted so far (model-follows-session); none before any answer. */
+  readonly latest?: string;
 }
 
 export const EMPTY_TALLY: Tally = { models: {}, seen: [] };
@@ -80,12 +82,18 @@ export function tallyLines(text: string, scope: TallyScope, start: Tally = EMPTY
   const models = new Map(Object.entries(start.models));
   const seen = [...start.seen];
   const known = new Set(seen);
+  let latest = start.latest;
   for (const line of text.split("\n")) {
     const answer = answerOn(line, scope);
     if (answer === undefined || known.has(answer.id)) continue;
     known.add(answer.id);
     seen.push(answer.id);
     models.set(answer.model, plus(models.get(answer.model), answer.usage));
+    latest = answer.model;
   }
-  return { models: Object.fromEntries(models), seen: seen.slice(-SEEN_LIMIT) };
+  return {
+    models: Object.fromEntries(models),
+    seen: seen.slice(-SEEN_LIMIT),
+    ...(latest !== undefined ? { latest } : {}),
+  };
 }

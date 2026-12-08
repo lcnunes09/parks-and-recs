@@ -192,21 +192,27 @@ normal.
 1. On your computer, in the office folder: `npm run office:publish-reporter`. It builds the file, puts it on your
    relay (with the computer key already in `office.env`; the key is never printed) and prints the setup line.
 2. Paste that line into the environment's **Setup script**, in place of the `cloud-hooks.ts` line.
-   The line has your relay's address written into it on purpose: an environment's variables are not there yet
-   while its setup script runs, so a line that read the address from a variable installed nothing. If you pasted
-   an older line that starts with `curl ... "$OFFICE_RELAY_URL/reporter/`, run step 1 again and paste the new one.
+   **The line must contain your relay's address itself** (`https://parks-and-recs-relay.<your-name>.workers.dev`),
+   never `$OFFICE_RELAY_URL`. An environment's variables are not there yet while its setup script runs, so a line
+   that read the address from a variable sees an empty address. The download then fails quietly (the log says
+   `No host part in the URL`), the reporter is never installed, and cloud threads never show. The address is not
+   a secret, so it is fine in the line; the keys stay out of it. If you pasted an older line that starts with
+   `curl ... "$OFFICE_RELAY_URL/reporter/`, run step 1 again and paste the new one.
 3. Deploy the relay once so it serves the file without a key: `cd apps/relay && npx wrangler deploy`. A cloud
    computer's setup script runs before its environment adds the key to requests, so a download that needs a key
    answers 401 and nothing installs. The file is named by its 64-digit checksum and holds no secret; notes
    still need their keys.
-4. When you update the office, run step 1 again and paste the new line. The checksum changes with the file, so
-   an old line keeps using the file it was checked against, and a file that was changed on the way is refused.
+4. When you update the office, `parks-update` does steps 1 and 3 for you (it deploys the relay when its files
+   changed and publishes the reporter when it changed). It tells you "Your cloud setup line CHANGED" only when
+   there is a new line to paste; the checksum changes with the file, so an old line keeps using the file it was
+   checked against, and a file that was changed on the way is refused. `npm run office:sync-cloud` runs just
+   those two steps (for example after `npx wrangler login`).
 
 Each cloud thread then shows on its own teammate, chosen by the role the thread names at the start of its title
 (see [Seating threads](thread-seating.md)), whatever its branch. The same branch also names the **feature** (the part after the slash, such as
 `show-questions-in-needs-you`), which the Board and Projects follow through Spec, Build, Review and Ship; only the
-topic leaves the session, and only if it is letters, numbers and dashes. After you update the office, run
-`npm run office:publish-reporter` again and paste the new line, so cloud threads send it too. What is not possible: there is no single
+topic leaves the session, and only if it is letters, numbers and dashes. After you update the office, `parks-update`
+publishes the reporter again and tells you if there is a new line to paste, so cloud threads send it too. What is not possible: there is no single
 Claude setting that adds hooks to every project, computer and cloud environment at once. This is once per
 cloud environment (and once per computer: `npm run office:connect-claude` also offers the team's helpers to every
 project there).
@@ -254,6 +260,9 @@ set up · see docs/cloud-crew.md**. If Sam doesn't go to work:
 - Check that the relay host is in **Allowed domains** and that the Network secret is on the same host.
 - Check that the environment has both `OFFICE_RELAY_URL` and `NODE_USE_ENV_PROXY=1`, and a setup script.
 - Only threads from a Claude project are missing? Check the setup script has the `cloud-hooks.ts` line.
+- Cloud threads never show, even with the one-line setup? In a cloud thread, run
+  `grep curl ~/.claude/environment-manager/setup-script-output`. If it mentions `No host part in the URL`, the
+  setup line uses `$OFFICE_RELAY_URL` instead of the real address; replace it (see step 2 of "one line for all of them"), then start a new thread.
 
 ## Add another computer
 

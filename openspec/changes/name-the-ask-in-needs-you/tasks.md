@@ -1,0 +1,25 @@
+# Tasks
+
+Test first in every task: write the failing test, make it pass, then tidy.
+
+## 1. Core: say why a session waits
+
+- [ ] 1.1 Engine records the reason a session is blocked (`permission`, `question`, `attention`) and the tool name for a permission request. Verify: engine tests per scenario.
+
+## 2. The thread rows
+
+- [ ] 2.1 `threadRows` returns title ("Untitled thread" when unnamed, with project and place), ask wording, links, holder, steps, legend and waiting time. Verify: table-driven tests including "never says ready or merge", "only the steps the chain has, none when unknown", "no link when no address".
+- [ ] 2.2 Order: project by waiting count, then waiting, working, quiet, waiting for a teammate. Verify: one test per ordering scenario.
+- [ ] 2.3 `needsYouQueue`, the lantern, the jump key and the tab count read the same rows, before any filter. Verify: existing alert tests plus a hidden-project case.
+
+## 3. Screens (match the approved prototype)
+
+- [ ] 3.1 Threads panel: project headers (fold), rows with title, badge, Thread link, holder, steps, unfold list. Verify: component tests and design-shots.
+- [ ] 3.2 Allow and Not now where answering from the office is available, through the existing answer path. Verify: component tests; nothing is answered without a press.
+- [ ] 3.3 "All projects" checklist, "Show all", "Team details" link and free teammates at the bottom. Verify: component tests.
+- [ ] 3.4 Grow with waiting threads, chat two-line minimum, phone fold. Verify: browser tests at desktop and phone width.
+
+## 4. Check and archive
+
+- [ ] 4.1 `npm test`, `npm run typecheck`, `npm run spec:validate` pass; the owner checks the panel in her office.
+- [ ] 4.2 Release keeper archives the change.

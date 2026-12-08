@@ -25,6 +25,8 @@ export interface ReporterContext {
   readonly kind?: WorkKind | undefined;
   /** The feature (branch topic) the session works on, when the reporter could read it (work-pipeline). */
   readonly feature?: string | undefined;
+  /** The pull request the session just opened, as owner/repo#number (show-me-opens-pr-or-thread). */
+  readonly pullRequest?: string | undefined;
   /** The log's token totals, numbers only, for the hooks that end a turn, a helper or a session (show-work-tokens). */
   readonly usage?: WorkUsage | undefined;
 }
@@ -73,7 +75,8 @@ const textField = (payload: Record<string, unknown>, key: string): string | unde
 /**
  * Builds the activity note for one hook call. It reads ONLY session_id, cwd, tool_name, agent_type,
  * permission_mode, model and session_title, plus the prompt's first words when you switched the topic on, and the
- * token totals the reporter counted from the session's log (numbers only).
+ * token totals the reporter counted from the session's log (numbers only), and the pull request a finished command
+ * opened (as owner/repo#number, read by `pullRequestOpened`, never the output itself).
  * Commands, file contents, replies and paths are never touched (allow-list, not pass-through).
  * Returns null when there is nothing safe and valid to send.
  */
@@ -112,6 +115,7 @@ export function toEvent(
       table.topics && context.shareTopic === true && hookName === "UserPromptSubmit"
         ? topicOf(textField(fields, "prompt"))
         : undefined,
+    pullRequest: context.pullRequest,
     usage: context.usage,
   };
 

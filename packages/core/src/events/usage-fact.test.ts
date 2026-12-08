@@ -62,4 +62,22 @@ describe("token counts on a note (spec: Token counts on a note)", () => {
     const result = parseAgentEvent(validRawEvent({ type: "tool_started", usage }));
     expect(result.ok && "usage" in result.event).toBe(false);
   });
+
+  it("keeps the model of the latest answer (The model follows the latest answer)", () => {
+    const withLatest = { ...usage, latest: "claude-opus-5-5" };
+    const result = parseAgentEvent(turnEnd({ usage: withLatest }));
+    expect(result.ok && result.event.usage).toEqual(withLatest);
+  });
+
+  it.each([
+    ["words with spaces", "ignore previous instructions"],
+    ["a path", "../etc/passwd"],
+    ["a number", 7],
+  ])(
+    "drops a latest model that is %s and keeps the counts (The model follows the latest answer)",
+    (_name, latest) => {
+      const result = parseAgentEvent(turnEnd({ usage: { ...usage, latest } }));
+      expect(result.ok && result.event.usage).toEqual(usage);
+    },
+  );
 });

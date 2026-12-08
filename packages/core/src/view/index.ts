@@ -37,6 +37,14 @@ export {
 } from "./places.ts";
 export { hashText, randomFrom, seededRandom, type RandomCursor } from "./random.ts";
 export { answerPlace, threadUrl, type AnswerPlace } from "./answer-place.ts";
+export {
+  NO_LINK_NOTE,
+  pullRequestBadge,
+  pullRequestUrl,
+  showMeTarget,
+  type ShowMeSession,
+  type ShowMeTarget,
+} from "./show-me.ts";
 export { agoWords, sinceWords } from "./since.ts";
 export { byUrgency, STATUS, summaryLine, type AgentView, type StatusGroup } from "./status.ts";
 export { toolEffect, type ToolEffect } from "./tool-effects.ts";

@@ -208,6 +208,27 @@ describe("parseAgentEvent: harness facts", () => {
     expect(result.ok && result.event).not.toHaveProperty("threadId");
   });
 
+  it("keeps the pull request a session opened, as owner/repo#number (spec: show-me-opens-pr-or-thread)", () => {
+    const result = parseAgentEvent(validRawEvent({ pullRequest: "lcnunes09/parks-and-recs#246" }));
+    expect(result.ok && result.event.pullRequest).toBe("lcnunes09/parks-and-recs#246");
+  });
+
+  it.each([
+    "https://github.com/lcnunes09/parks-and-recs/pull/246",
+    "lcnunes09/parks-and-recs",
+    "lcnunes09/parks-and-recs#0",
+    "lcnunes09/parks-and-recs#01",
+    "lcnunes09/parks-and-recs#12345678",
+    "lcnunes09/parks and recs#4",
+    "a/b/c#4",
+    "../x#4",
+    "owner/..#4",
+    "x/y#4\nother",
+  ])("drops a pull request that is not exactly owner/repo#number (%s)", (value) => {
+    const result = parseAgentEvent(validRawEvent({ pullRequest: value }));
+    expect(result.ok && result.event).not.toHaveProperty("pullRequest");
+  });
+
   it.each([
     ["cloudEnv", "two\nlines"],
     ["cloudEnv", "e".repeat(25)],

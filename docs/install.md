@@ -419,6 +419,23 @@ Change `~/dev/parks-and-recs` if your copy lives somewhere else, and use `~/.zsh
 a Mac. After each release, type `parks-update`, then reload the office tab (Ctrl+Shift+R, or Cmd+Shift+R on a
 Mac). The `&&` stops at the first step that fails, so a stuck `git pull` never leads to a half-done update.
 
+`parks-update` does the whole round, so you don't deploy or publish anything by hand. After it updates the
+office it also:
+
+1. **Puts the relay online** with the project's own wrangler, only when the relay's files changed since this
+   computer last did it. If Cloudflare isn't signed in it says so in one line (run `cd apps/relay && npx wrangler login`
+   once, then `npm run office:sync-cloud`).
+2. **Publishes the cloud reporter**, only when it changed. If it did, it says "Your cloud setup line CHANGED" and
+   prints the new line: paste it into your cloud environment's setup script and start a new thread. If it says
+   "nothing to paste", you're done.
+3. **Restarts the office** when the update itself didn't (an update that installed a new version already
+   restarted it), so a changed `office.env` takes effect.
+
+The relay and reporter steps are skipped, with one line saying why, when this folder isn't on `main` or has unsaved
+changes in the relay or reporter files, so old code is never put online. They never stop the update. You don't
+need a new release for this: it runs from the project folder, so it works as soon as `parks-update` has pulled it.
+`npm run office:sync-cloud` runs just the relay and reporter steps.
+
 The last line of `parks-update` (and of `npm run office:restart` and `npm run office:rollback`) is your office's
 address, such as "Your office: http://localhost:4317/. New browser? Run parks-open." In a browser that has
 opened the office before, that address is all you need.
