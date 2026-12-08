@@ -124,3 +124,13 @@ echo "$mine · $office"
 
 The meters then fill in as usual. The Control tower still says "Plan meter: off", because it only recognises the
 office's own line in your settings.
+
+## The model badge follows the latest answer
+
+The same log read that counts work tokens also notes the model name of the latest answer (a plain model id such
+as `claude-sonnet-5-5`, nothing else). The office shows that model for the session, so a thread that started on
+one model and now answers on another shows the one that is answering. Until the first answer, it shows the model
+the session started on. A helper's log never changes its starter's badge.
+
+Cloud threads use a pinned copy of the reporter, so they follow the latest answer only after the reporter is
+republished (`npm run office:publish-reporter`) and the environment's setup line is updated.

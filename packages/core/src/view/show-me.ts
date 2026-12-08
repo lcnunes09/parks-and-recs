@@ -8,6 +8,11 @@ export function pullRequestUrl(ref: string): string | undefined {
   return `https://github.com/${repository}/pull/${number}`;
 }
 
+/** The words on a pull request's badge, such as "PR 246"; nothing for a reference that is not one. */
+export function pullRequestBadge(ref: string): string | undefined {
+  return isPullRequestRef(ref) ? `PR ${ref.slice(ref.indexOf("#") + 1)}` : undefined;
+}
+
 /**
  * Where "Show me" goes (spec: show-me-opens-pr-or-thread):
  * - `pull-request`: the work is a pull request; `threadHref` is also set when the thread is known too.
@@ -15,7 +20,13 @@ export function pullRequestUrl(ref: string): string | undefined {
  * - `office`: neither is known, so the button brings up the teammate and the entry says so in `note`.
  */
 export type ShowMeTarget =
-  | { readonly kind: "pull-request"; readonly href: string; readonly threadHref?: string }
+  | {
+      readonly kind: "pull-request";
+      readonly href: string;
+      /** The badge words, such as "PR 246", for lists that draw the pull request as a badge. */
+      readonly badge: string;
+      readonly threadHref?: string;
+    }
   | { readonly kind: "thread"; readonly href: string }
   | { readonly kind: "office"; readonly note: string };
 
@@ -31,13 +42,15 @@ export const NO_LINK_NOTE = "No link yet";
 
 /** One rule for every entry that has a "Show me" (For you and Needs you), so they can never disagree. */
 export function showMeTarget(session: ShowMeSession): ShowMeTarget {
-  const pullRequest = session.pullRequest === undefined ? undefined : pullRequestUrl(session.pullRequest);
+  const ref = session.pullRequest;
+  const pullRequest = ref === undefined ? undefined : pullRequestUrl(ref);
+  const badge = ref === undefined ? undefined : pullRequestBadge(ref);
   const thread =
     session.runsIn === "cloud" && session.threadId !== undefined ? threadUrl(session.threadId) : undefined;
-  if (pullRequest !== undefined) {
+  if (pullRequest !== undefined && badge !== undefined) {
     return thread === undefined
-      ? { kind: "pull-request", href: pullRequest }
-      : { kind: "pull-request", href: pullRequest, threadHref: thread };
+      ? { kind: "pull-request", href: pullRequest, badge }
+      : { kind: "pull-request", href: pullRequest, badge, threadHref: thread };
   }
   if (thread !== undefined) return { kind: "thread", href: thread };
   return { kind: "office", note: NO_LINK_NOTE };

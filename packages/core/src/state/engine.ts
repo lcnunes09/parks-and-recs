@@ -90,7 +90,9 @@ function reviewTimes(previous: SessionState | undefined, event: AgentEvent) {
 
 /** The session facts after one note: a fact the note does not mention keeps its earlier value. */
 function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
-  const model = event.model ?? previous?.model;
+  // The session's own latest answer says which model is answering now; a helper's log never speaks for its starter.
+  const answering = event.usage?.part === "main" ? event.usage.latest : undefined;
+  const model = answering ?? event.model ?? previous?.model;
   const runsIn = event.runsIn ?? previous?.runsIn;
   const kind = previous?.kind ?? event.workKind;
   const feature = previous?.feature ?? event.feature;

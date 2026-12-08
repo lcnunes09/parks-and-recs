@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pullRequestUrl, showMeTarget } from "./show-me.ts";
+import { pullRequestBadge, pullRequestUrl, showMeTarget } from "./show-me.ts";
 
 const THREAD = "cse_01ABCDEFGHJKMNPQRSTVWXYZ12";
 const THREAD_URL = "https://claude.ai/code/session_01ABCDEFGHJKMNPQRSTVWXYZ12";
@@ -24,9 +24,27 @@ describe("pullRequestUrl", () => {
   });
 });
 
+describe("pullRequestBadge", () => {
+  it("is the short words for the badge on an entry", () => {
+    expect(pullRequestBadge("lcnunes09/parks-and-recs#246")).toBe("PR 246");
+  });
+
+  it("is nothing for a look-alike", () => {
+    expect(pullRequestBadge("https://x.example/a/b/pull/1")).toBeUndefined();
+  });
+
+  it("is carried on a pull request target, so every list draws the same badge", () => {
+    expect(showMeTarget({ pullRequest: PR })).toMatchObject({ kind: "pull-request", badge: "PR 246" });
+  });
+});
+
 describe("showMeTarget (spec: show-me-opens-pr-or-thread, Where the answer is)", () => {
   it("opens the pull request when the work is one", () => {
-    expect(showMeTarget({ pullRequest: PR })).toEqual({ kind: "pull-request", href: PR_URL });
+    expect(showMeTarget({ pullRequest: PR })).toEqual({
+      kind: "pull-request",
+      href: PR_URL,
+      badge: "PR 246",
+    });
   });
 
   it("opens the thread when there is no pull request", () => {
@@ -37,6 +55,7 @@ describe("showMeTarget (spec: show-me-opens-pr-or-thread, Where the answer is)",
     expect(showMeTarget({ runsIn: "cloud", threadId: THREAD, pullRequest: PR })).toEqual({
       kind: "pull-request",
       href: PR_URL,
+      badge: "PR 246",
       threadHref: THREAD_URL,
     });
   });
@@ -45,6 +64,7 @@ describe("showMeTarget (spec: show-me-opens-pr-or-thread, Where the answer is)",
     expect(showMeTarget({ runsIn: "terminal", pullRequest: PR })).toEqual({
       kind: "pull-request",
       href: PR_URL,
+      badge: "PR 246",
     });
   });
 

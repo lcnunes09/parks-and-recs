@@ -29,6 +29,10 @@ from the session's `threadId` (cloud only). The office has no notion of a pull r
 5. **Design check.** The For you and Needs you entries are redrawn in the prototype; the design-shots screenshots show the
    four states (PR, thread, both, none).
 
+6. **One resolver for every list.** `showMeTarget()` also returns the pull request's badge words (`"PR 246"`) so the
+   Threads panel can draw its badge from the same rule; For you and Needs you entries keep "Show me" until that panel
+   replaces them. No screen rebuilds the rule itself.
+
 ## Security
 
 - Only a strictly shaped repository and number leave the session; an address is rebuilt on our side.

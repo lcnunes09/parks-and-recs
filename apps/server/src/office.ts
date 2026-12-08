@@ -38,6 +38,7 @@ import { connectRelay, type ConnectRelayDeps } from "./relay/connect-relay.ts";
 import { openLineTo } from "./relay/relay-listener.ts";
 import { fetchFromRelay, relaySettings, repeatedSettings, settingOf } from "./relay/relay-collector.ts";
 import { postToRelay } from "./relay/relay-forwarder.ts";
+import { fetchSeedFromRelay, sharedLifeSeed } from "./relay/relay-seed.ts";
 import { sharingSettings } from "./relay/sharing.ts";
 import { FeatureDesk } from "./work/feature-desk.ts";
 import { SqliteFeatureBook } from "./work/sqlite-feature-book.ts";
@@ -246,6 +247,15 @@ export async function startOffice({
     ],
   });
 
+  // With sharing on, every computer plays the day from the relay's seed; otherwise (or if the relay cannot say) from
+  // this computer's own. The browser tests pin their own (OFFICE_LIFE_SEED).
+  const ownSeed = lifeSeedFrom(officeEnv, hostname);
+  const officeSeed =
+    config.lifeSeed ??
+    (relay?.fetchSeed === undefined
+      ? ownSeed
+      : await sharedLifeSeed({ fetchSeed: relay.fetchSeed, fallback: ownSeed, say }));
+
   const lifeNow = lifeClock(config.lifeTime, () => clock.now().getTime());
   // Office life runs here, not in each page, so a refresh, a second tab and the next start all see one office.
   const life = startOfficeLife({
@@ -265,7 +275,7 @@ export async function startOffice({
         clearTimeout(timer);
       };
     },
-    officeSeed: config.lifeSeed ?? lifeSeedFrom(officeEnv, hostname),
+    officeSeed,
     // Only the office asks the fun desk, for its own meetings; no page can (continuous-office).
     ...(fun !== undefined ? { fun: fun.desk } : {}),
     pixelAlert: alerts.view().pixel,
@@ -363,5 +373,8 @@ function connectRelayFrom(
     fetchNotes: fetchFromRelay(settings),
     openLine: openLineTo(settings),
   });
-  return { ...connection, ...(sharing ? { device: sharing.device } : {}) };
+  return {
+    ...connection,
+    ...(sharing ? { device: sharing.device, fetchSeed: fetchSeedFromRelay(settings) } : {}),
+  };
 }

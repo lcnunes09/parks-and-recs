@@ -21,3 +21,8 @@
 ## 4. Check
 
 - [x] 4.1 `npm test`, `npm run typecheck`, `npm run lint`, `npm run spec:validate`
+
+## 5. Same links in the Threads panel
+
+- [x] 5.1 Failing test: the resolver gives the badge words "PR 246" for a pull request, and none otherwise
+- [x] 5.2 Add the badge words to `showMeTarget()`; the Threads panel (its own change) draws them

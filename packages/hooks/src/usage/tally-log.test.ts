@@ -155,4 +155,30 @@ describe("tallyLines (spec: Token counts come from the session's own log)", () =
     expect(tally.seen).toHaveLength(200);
     expect(tally.seen.at(-1)).toBe("msg_249");
   });
+
+  it("remembers the model of the last answer, not of the most-used model (The model follows the latest answer)", () => {
+    const answerBy = (id: string, model: string) =>
+      JSON.stringify({ ...JSON.parse(answer(id, U)), message: { id, model, usage: U } });
+    const scope = { sessionId: SESSION, main: true };
+    const first = tallyLines(
+      lines(answerBy("msg_1", "claude-opus-5-5"), answerBy("msg_2", "claude-opus-5-5")),
+      scope,
+    );
+    const second = tallyLines(lines(answerBy("msg_3", "claude-sonnet-5-5")), scope, first);
+    expect(first.latest).toBe("claude-opus-5-5");
+    expect(second.latest).toBe("claude-sonnet-5-5");
+  });
+
+  it("does not move the latest model when an answer repeats", () => {
+    const answerBy = (id: string, model: string) =>
+      JSON.stringify({ ...JSON.parse(answer(id, U)), message: { id, model, usage: U } });
+    const scope = { sessionId: SESSION, main: true };
+    const first = tallyLines(lines(answerBy("msg_1", "claude-sonnet-5-5")), scope);
+    const again = tallyLines(lines(answerBy("msg_1", "claude-opus-5-5")), scope, first);
+    expect(again.latest).toBe("claude-sonnet-5-5");
+  });
+
+  it("has no latest model before any answer", () => {
+    expect(tallyLines(lines(prompt), { sessionId: SESSION, main: true }).latest).toBeUndefined();
+  });
 });
