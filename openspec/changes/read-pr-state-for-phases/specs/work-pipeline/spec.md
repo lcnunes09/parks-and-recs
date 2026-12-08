@@ -19,6 +19,27 @@ beyond that state and the branch the pull request is on, and SHALL use no model 
 - **WHEN** the office reads a pull request
 - **THEN** it leaves no comment, review, label or merge on it
 
+### Requirement: A merged pull request approves its step
+When a step's pull request is merged, the office SHALL count that step as approved, with no tap from the owner.
+While the pull request is open, the office SHALL show a link to it and SHALL NOT show an Approve button for that
+step. A step with no pull request, such as a prototype, keeps its Approve tap.
+
+#### Scenario: The owner merges a spec pull request
+- **WHEN** the owner merges the pull request of a spec step
+- **THEN** the Spec step counts as approved and the feature moves on without a tap
+
+#### Scenario: The pull request is still open
+- **WHEN** a spec pull request is open and waiting for the owner
+- **THEN** the row links to the pull request and shows no Approve button
+
+#### Scenario: Closed without merging
+- **WHEN** a pull request is closed without being merged
+- **THEN** the step does not count as approved
+
+#### Scenario: No GitHub access
+- **WHEN** the office cannot read pull request state
+- **THEN** the step keeps its Approve tap, as today
+
 ### Requirement: A finished phase with nobody on the next one is a warning
 When a feature's phase is finished and no thread holds the next phase, the office SHALL show on the feature row
 which role is needed and that nobody has it, and SHALL add one item to Needs you. It SHALL NOT start a thread.

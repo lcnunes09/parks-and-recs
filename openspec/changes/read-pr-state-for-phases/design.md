@@ -27,12 +27,16 @@
    open, no review thread → review needed (Reviewer); approved and checks passing, no QA thread on a full-chain
    feature → QA needed (QA tester); merged → release step (Release keeper). The feature's chain (full or quick fix)
    comes from the thread roles seen so far (a Quick fix thread means the short chain), so a quick fix never asks for QA.
-6. **The warning.** A feature carries `nextNeeded: { role, since } | undefined`. It is set only when the facts are
+6. **Approval from the merge.** `approvedStages(facts, rows)` marks a row's step approved when the pull request on
+   its branch has `state: "merged"`; `featuresFrom` merges these with the stored owner taps, so the existing
+   "ready for the next step" logic is unchanged. A pull request that is `open` or `closed` approves nothing. With
+   no fresh facts, only taps count. The Approve button is hidden when the step has a pull request fact.
+7. **The warning.** A feature carries `nextNeeded: { role, since } | undefined`. It is set only when the facts are
    fresh, the phase is finished and no live thread on that feature holds the role. The Needs-you list gets one item
    per such feature, keyed on feature and role so it does not repeat and clears when a thread with the role appears.
-7. **Why polling and not webhooks.** The office runs on a computer behind a home network and binds to localhost.
+8. **Why polling and not webhooks.** The office runs on a computer behind a home network and binds to localhost.
    A webhook needs a public address, which is more to secure. Polling needs only outbound requests.
-8. **Same picture on every computer.** The facts are read by the one office server and shared like other state; two
+9. **Same picture on every computer.** The facts are read by the one office server and shared like other state; two
    computers that see the same facts and notes show the same warnings.
 
 ## Security

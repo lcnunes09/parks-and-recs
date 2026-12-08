@@ -18,6 +18,9 @@ source of truth: the state of the pull request itself.
 - **"Nobody yet" becomes a warning.** When a phase has finished and no thread holds the next phase, the office shows it on the
   feature row and adds one item to Needs you ("Review needed for this feature"). It does not start the thread:
   starting threads stays with the coordinator, and the office only follows and warns.
+- **A merged pull request approves its step.** The owner reviews and merges the pull request; the office counts the
+  step as approved from that, so a pull request needs no separate Approve tap. A step with no pull request (a
+  prototype) keeps its tap.
 - **When a thread for the next phase appears, the warning clears by itself.**
 - **Without GitHub access nothing breaks.** The feature rows work from the threads alone, as today, and say that
   GitHub is not connected.
