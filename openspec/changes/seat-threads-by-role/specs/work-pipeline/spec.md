@@ -37,7 +37,7 @@ Builder thread, and then to a new Reviewer thread.
 - **THEN** a new Builder thread is started to fix them, and then a new Reviewer thread
 
 ### Requirement: A row is one piece of work, with up to six steps
-The office SHALL show each piece of work as one row, joined by the feature name its threads share. The row SHALL
+The office SHALL show each piece of work as one row, shown by its current active step's thread. The row SHALL
 carry up to six steps, in order: Design, Spec, Build, Review, QA and Ship, and only the steps its chain has.
 Each step SHALL be credited to the teammate whose thread did it.
 
@@ -48,6 +48,16 @@ Each step SHALL be credited to the teammate whose thread did it.
 #### Scenario: The prototype and QA are their own steps
 - **WHEN** a UX designer thread and a QA tester thread work on a feature
 - **THEN** the row credits Design to the UX designer and QA to the QA tester
+
+### Requirement: Threads join a row by the feature name they carry
+A local thread SHALL carry the feature name in its branch (`<type>/<topic>`). A cloud thread sits on a branch of
+its own (`claude/project-thread-<id>`), so it SHALL carry the feature name in its title, after the role tag
+(`Builder: <feature> - <what>`), and the finishing teammate's hand-off note SHALL name the feature for the next
+thread. A thread whose feature name the office cannot read SHALL be a one-step row, never guessed.
+
+#### Scenario: A cloud thread joins by its title
+- **WHEN** a cloud Reviewer thread is titled "Reviewer: seat-threads - check the spec"
+- **THEN** it joins the row of the seat-threads feature, though its branch carries no feature name
 
 ### Requirement: The row shows the holder of the current step
 The row SHALL show the teammate holding the current step (face, role and model). Each step is its own thread,
@@ -67,7 +77,8 @@ so the holder changes from step to step, and no single thread changes teammate.
 
 ### Requirement: The steps say what they mean
 Each step SHALL show its name and one of four looks: done, now, waiting on the owner, or not started. Tapping a
-row SHALL list its steps as role, teammate and model, in order, with no extra words about whether a step is done.
+row SHALL list its steps in order, each as its step name, then role, teammate and model, with no extra words about
+whether a step is done.
 
 #### Scenario: Waiting on the owner
 - **WHEN** the current step is waiting on the owner
@@ -75,20 +86,35 @@ row SHALL list its steps as role, teammate and model, in order, with no extra wo
 
 #### Scenario: The trail
 - **WHEN** the owner taps a row
-- **THEN** the office lists each step as the role, the teammate and the model of the thread that did it
+- **THEN** the office lists each step with its name, then the role, the teammate and the model of the thread that did it
 
 ### Requirement: Only active threads are listed
-The office SHALL list only threads that are active. When a thread closes, its step stays on the row but the thread
-leaves the list. Between two steps, while no thread holds the next one, the row SHALL show that it is waiting for
-a teammate with the next role and SHALL NOT show the earlier teammate as still holding it.
+The office SHALL list only threads that are active or waiting for the owner. When a thread closes (a cloud thread:
+goes quiet), its step stays on the row but the thread leaves the list. Between two steps, while no thread holds the next one, the work SHALL show as waiting for a
+teammate with the next role, worded like any thread in the queue ("Waiting N min for a Reviewer"), and SHALL NOT
+show the earlier teammate as still holding it.
 
 #### Scenario: A closed thread
 - **WHEN** a build thread closes and no review thread has started
-- **THEN** the row shows "Waiting for a Reviewer" instead of the builder's thread
+- **THEN** the work shows as "Waiting 1 min for a Reviewer" instead of the builder's thread
 
 #### Scenario: The next thread starts
 - **WHEN** a Reviewer thread starts on that feature
 - **THEN** the row shows the reviewer as the holder of the current step
+
+### Requirement: A waiting thread stays listed and holds no hire slot
+A thread that is waiting for the owner SHALL stay listed however long it waits, including a cloud thread that has
+gone quiet. Only a thread that is neither waiting for the owner nor active leaves the list ("leaving when quiet"
+for cloud threads, since the office cannot see them close). A waiting or quiet thread SHALL NOT keep a hired
+extra: the extra is freed as soon as the thread stops working, so stale threads never fill the hire limit.
+
+#### Scenario: Waiting for a long time
+- **WHEN** a cloud thread has waited on the owner for two hours
+- **THEN** it is still listed as waiting
+
+#### Scenario: A waiting thread frees its extra
+- **WHEN** an extra builder's thread is waiting on the owner and another thread needs a builder
+- **THEN** the extra counts as free for the new thread
 
 ### Requirement: Work with no feature shows as a one-step row
 A thread that has no feature (such as a Generalist look-into, a Builder finding a cause, or email work) SHALL
@@ -98,46 +124,27 @@ still appear as its own row, with one step, so no active thread is hidden. It SH
 - **WHEN** a Builder thread is finding out why something happens and has no feature branch
 - **THEN** it shows as a one-step row on the builder, and no feature or later stages are created
 
-### Requirement: A link to the work replaces an Approve button
-Each row SHALL link to the pull request when one exists, and to its current thread. When a pull request exists,
-the office SHALL NOT show an Approve button for its step: the owner reviews and merges the pull request, and the
-step counts as approved once the pull request is merged. An Approve tap SHALL remain only for a step with no
-pull request, such as a prototype, and for any step until the office can read pull request state
-(`read-pr-state-for-phases`).
-
-#### Scenario: A pull request exists
-- **WHEN** a spec pull request is open and waiting for the owner
-- **THEN** the row shows the pull request link, and no Approve button
+### Requirement: A merged pull request approves its step, and no row has an Approve button
+When a step's pull request is merged, the office SHALL count that step as approved, with no tap from the owner. No
+row SHALL carry an Approve button. How the owner approves a step that has no pull request (a prototype), or any
+step while the office cannot read pull request state (`read-pr-state-for-phases`), is an open point for the owner;
+until it is decided this change does not change how those steps are approved today.
 
 #### Scenario: The pull request is merged
 - **WHEN** the owner merges the spec pull request
 - **THEN** the Spec step counts as approved, with no tap
 
-#### Scenario: A prototype with no pull request
-- **WHEN** a prototype is waiting for the owner
-- **THEN** the row offers an Approve tap
+#### Scenario: The pull request is open
+- **WHEN** a spec pull request is open and waiting for the owner
+- **THEN** the row shows no Approve button, and the step is not counted as approved
 
-### Requirement: The office only claims what it knows
-A thread waiting on the owner SHALL say only what the office actually knows: "Allow this action" with the tool's
-name and Allow and Not now buttons where the office can act on the answer; "Asked you a question" when the thread
-asked one; otherwise "Needs you". Where the office cannot act on an answer, it SHALL say the thread is waiting and
-link to the thread. The office SHALL NOT invent a summary of what a thread says, because it never reads text.
-
-#### Scenario: A permission request
-- **WHEN** a thread on this computer asks to run a command
-- **THEN** the row says "Allow this action" with the tool's name, and offers Allow and Not now
-
-#### Scenario: A request the office cannot answer
-- **WHEN** a thread waits on the owner and the office cannot send the answer
-- **THEN** the row says the thread is waiting, and links to the thread
-
-#### Scenario: Nothing is invented
-- **WHEN** a thread needs the owner for a reason the office does not know
-- **THEN** the row says "Needs you" and shows no summary line
+#### Scenario: Closed without merging
+- **WHEN** a pull request is closed without being merged
+- **THEN** the step does not count as approved
 
 ### Requirement: Moving on is not approving
-Starting the next phase SHALL NOT approve a step. A step is approved only when the owner approves it, or when its
-pull request is merged.
+Starting the next phase SHALL NOT approve a step. A step is approved only by the owner, and for a step with a pull
+request by its merge.
 
 #### Scenario: A build starts before the spec is approved
 - **WHEN** a build thread starts for a feature whose spec the owner has not approved or merged
