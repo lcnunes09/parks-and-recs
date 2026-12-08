@@ -69,6 +69,16 @@ so a difference is always a decision and never an accident.
 | Projects       | [`projects.png`](prototype-v6/projects.png)           |
 | Control tower  | [`control-tower.png`](prototype-v6/control-tower.png) |
 
+## Rosa's release screens (rosa-releases-any-project, 2026-12-08, proposed)
+
+Prototype: <https://claude.ai/artifact/W5ru42w9CrcHK7FDbsdTzw> (also linked from the Threads panel page, section 5).
+It draws the **Release card** (ready, editing, stopped because main is red, stopped because GitHub did not answer,
+not connected, waiting for your computer, main moved, done, asked in a thread), **Rosa's release board** at her desk
+(five states, held notes, history) and a **Releases** table in the Control tower. Built screens must match it.
+Pictures: [`card-ready.png`](rosa-release/card-ready.png), [`card-editing.png`](rosa-release/card-editing.png),
+[`card-stopbad.png`](rosa-release/card-stopbad.png), [`card-noconn.png`](rosa-release/card-noconn.png),
+[`board-wait.png`](rosa-release/board-wait.png), [`tower-fix.png`](rosa-release/tower-fix.png).
+
 ## The office's icon
 
 The browser tab, bookmarks and phone home screen show the office's own icon (add-office-icon, 2026-12-07): a

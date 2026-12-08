@@ -6,7 +6,7 @@
 
 ## 2. Design (UX designer, design check before any screen code)
 
-- [ ] 2.1 Prototype: Release card, "stopped" card, release board at Rosa's desk, Control tower line, "not connected" state. This pull request draws no screens
+- [x] 2.1 Prototype (https://claude.ai/artifact/W5ru42w9CrcHK7FDbsdTzw, pictures in `docs/design/rosa-release/`): Release card, "stopped" card, release board at Rosa's desk, Control tower line, "not connected" state. This pull request draws no screens
 
 ## 3. The door and the checks (test first, against a fake GitHub)
 
