@@ -23,7 +23,7 @@ Today it does not, and the gap is bigger than it looks (what we checked, in `des
   (on a schedule, in the cloud, or on your computer), the model it was set up with, which project it belongs to,
   and what it may do alone. The step is one fixed, short instruction, so the creator never improvises it.
 - **You approve every hire, once.** The introduction does not put anyone in the office by itself. It becomes a
-  card in **Needs you**: "A new teammate wants to join: <name>, <job>, runs <where>, model <model>". The card is
+  card in **Needs you** (an orange row in the "New teammates" group of the Threads panel): "A new teammate wants to join: <name>, <job>, runs <where>, model <model>". The card is
   where you set or accept its name, check its model and the actions that need your OK, and press **Hire**. Until
   you do, nothing is drawn, so a stray or hostile introduction can't put a character in your office.
 - **Hired teammates are normal teammates.** Once hired, the agent has a desk, a personal look (chosen for it, and
