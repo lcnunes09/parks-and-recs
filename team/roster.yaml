@@ -4,15 +4,22 @@
 # here any time: one line, at most 40 characters. In phase 2 each agent picks its own name,
 # look and desk items at hiring; until then these are starting choices from the owner's prototype.
 # Desk items and styles must be ones the office can draw (see packages/core/src/team/roster.ts).
-# Models: everyone works on Sonnet 5.5 (the team default below). Opus or Fable needs the owner's OK first.
+# Models: everyone works on Sonnet 5.5 (the team default below), except the Release keeper and Quick fix threads, which run
+# on the cheapest model (the owner approved these two cases). Opus or Fable needs the owner's OK first.
 # Give an agent or a shift its own `model:` only for a model the owner approved. A shift's model must match the
 # model set on its cloud scheduled task, which lives outside this file.
 version: 1
 defaults:
   model: claude-sonnet-5-5
-# thread_order: who a new thread goes to when nothing says what kind of work it is (the first free one wins).
-# Leave it out to use the order of the list below. Only the Claude team: Codex and shifts never take a Claude thread.
-# thread_order: [generalist, spec-writer, ux-designer, builder, reviewer, qa-tester, release-keeper]
+# thread_order: who takes a thread when nothing says what kind of work it is (the first free one wins; Sam alone if left out).
+# A thread whose kind is known goes to the teammate whose role fits it (or an extra teammate when they are busy), never here. Only the Claude team: Codex and shifts never take a Claude thread.
+# thread_order: [generalist]
+# max_extras: the most extra teammates the office hires at once when nobody with the needed skill is free
+# (default 4, 0 never hires). Work beyond it waits in a visible queue until a teammate or a hire slot frees up.
+max_extras: 4
+# quick_fix_model: the model Quick fix threads run on (the starter reads it). The Release keeper below runs on the same
+# cheapest model. Every other role stays on Sonnet 5.5; a stronger model still needs the owner's approval.
+quick_fix_model: claude-haiku-5-5
 agents:
   - id: generalist
     name: Sam
@@ -79,6 +86,7 @@ agents:
     role: Publishes releases
     look: { skin: "#f0c49c", hair: "#8a5a3a", style: short, accessory: none, shirt: "#6a9e48" }
     desk: [plant, frame, mug]
+    model: claude-haiku-5-5 # the cheapest model: a short, mechanical step (seat-threads-by-role)
     kind: claude-code-subagent
     definition: team/agents/release-keeper.md
     scope: shared

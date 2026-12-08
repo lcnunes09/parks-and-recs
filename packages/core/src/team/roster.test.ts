@@ -2,7 +2,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { frontMatter } from "./harness.ts";
 import { outsideToolOf } from "./outside-tools.ts";
-import { DESK_ITEMS, parseRoster, parseThreadOrder, teamFrom } from "./roster.ts";
+import {
+  DESK_ITEMS,
+  parseMaxExtras,
+  parseQuickFixModel,
+  parseRoster,
+  parseThreadOrder,
+  teamFrom,
+} from "./roster.ts";
 
 const minimal = ["version: 1", "agents:", "  - id: builder", "    kind: claude-code-subagent"].join("\n");
 
@@ -220,6 +227,24 @@ describe("parseRoster", () => {
     });
   });
 
+  describe("a model per role (seat-threads-by-role)", () => {
+    const real = readFileSync(new URL("../../../../team/roster.yaml", import.meta.url), "utf8");
+
+    it("puts the Release keeper and quick fixes on the cheapest model, and everyone else on Sonnet 5.5", () => {
+      const agents = parseRoster(real);
+      expect(agents.find((a) => a.id === "release-keeper")?.model?.id).toBe("claude-haiku-5-5");
+      expect(parseQuickFixModel(real)).toBe("claude-haiku-5-5");
+      for (const id of ["spec-writer", "ux-designer", "builder", "reviewer", "qa-tester", "generalist"])
+        expect(agents.find((a) => a.id === id)?.model?.id, id).toBe("claude-sonnet-5-5");
+    });
+
+    it("reads the quick fix model only when it is a plain model name", () => {
+      expect(parseQuickFixModel("quick_fix_model: claude-haiku-5-5")).toBe("claude-haiku-5-5");
+      for (const text of ["", "quick_fix_model: '<x>'", "quick_fix_model: 5", ": :"])
+        expect(parseQuickFixModel(text)).toBeUndefined();
+    });
+  });
+
   it("knows the desk items the office can draw", () => {
     expect(DESK_ITEMS).toContain("cactus");
   });
@@ -352,5 +377,25 @@ describe("parseThreadOrder", () => {
   it("is empty when the roster sets none, or is not readable", () => {
     expect(parseThreadOrder(minimal)).toEqual([]);
     expect(parseThreadOrder("{ nope")).toEqual([]);
+  });
+});
+
+describe("parseMaxExtras", () => {
+  it("reads a whole number from 0 to 20", () => {
+    expect(parseMaxExtras("max_extras: 3\nagents: []")).toBe(3);
+    expect(parseMaxExtras("max_extras: 0")).toBe(0);
+  });
+
+  it("leaves anything else unset, so the office default applies", () => {
+    for (const text of [
+      "",
+      "agents: []",
+      "max_extras: -1",
+      "max_extras: 21",
+      "max_extras: 1.5",
+      "max_extras: many",
+      ": :",
+    ])
+      expect(parseMaxExtras(text)).toBeUndefined();
   });
 });

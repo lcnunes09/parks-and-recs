@@ -73,7 +73,7 @@ describe("cloud work at the team's desks", () => {
       state: "thinking",
       runsIn: "cloud",
     });
-    expect(everyone.find((a) => a.agentId === "reviewer")).toMatchObject({
+    expect(everyone.find((a) => a.agentId === "extra:nova")).toMatchObject({
       state: "blocked",
       runsIn: "cloud",
     });
@@ -92,7 +92,7 @@ describe("cloud work at the team's desks", () => {
     const everyone = shown(events, T0 + 1);
 
     expect(everyone.find((a) => a.agentId === "generalist")).toMatchObject({ runsIn: "cloud" });
-    expect(everyone.find((a) => a.agentId === "reviewer")).toMatchObject({
+    expect(everyone.find((a) => a.agentId === "extra:nova")).toMatchObject({
       state: "calling_tool",
       device: "Home-PC",
     });

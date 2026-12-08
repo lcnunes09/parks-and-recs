@@ -32,29 +32,44 @@ const on = (events: AgentEvent[], now: number, id: string) =>
 describe("the same teammates in every project (work-pipeline)", () => {
   it("uses a free teammate for work in a second project, showing that project", () => {
     const events = [
-      note("parks-and-recs", "a", "prompt_received", T0, { workKind: "feat", feature: "x" }),
+      note("parks-and-recs", "a", "prompt_received", T0, {
+        workKind: "feat",
+        feature: "x",
+        sessionName: "Builder: x",
+      }),
       note("parks-and-recs", "a", "session_finished", T0 + 60_000),
-      note("mobile-app", "b", "prompt_received", T0 + 120_000, { workKind: "feat", feature: "y" }),
+      note("mobile-app", "b", "prompt_received", T0 + 120_000, {
+        workKind: "feat",
+        feature: "y",
+        sessionName: "Builder: y",
+      }),
     ];
     expect(on(events, T0 + 130_000, "builder")).toMatchObject({ project: "mobile-app", feature: "y" });
   });
 
-  it("sends work to the next free teammate when the fitting one is busy in another project", () => {
+  it("brings an extra when the fitting teammate is busy in another project", () => {
     const events = [
-      note("parks-and-recs", "a", "prompt_received", T0, { workKind: "feat", feature: "x" }),
-      note("mobile-app", "b", "prompt_received", T0 + 1_000, { workKind: "feat", feature: "y" }),
+      note("parks-and-recs", "a", "prompt_received", T0, {
+        workKind: "feat",
+        feature: "x",
+        sessionName: "Builder: x",
+      }),
+      note("mobile-app", "b", "prompt_received", T0 + 1_000, {
+        workKind: "feat",
+        feature: "y",
+        sessionName: "Builder: y",
+      }),
     ];
     expect(on(events, T0 + 5_000, "builder")?.project).toBe("parks-and-recs");
-    expect(on(events, T0 + 5_000, "generalist")?.project).toBe("mobile-app");
+    expect(on(events, T0 + 5_000, "extra:nova")?.project).toBe("mobile-app");
   });
 
-  it("adds an extra teammate only when every regular teammate is busy, whatever their projects", () => {
+  it("seats unknown work on Sam first and then extras, whatever their projects", () => {
     const events = ["p1", "p2", "p3", "p4"].map((project, i) =>
       note(project, `s${String(i)}`, "prompt_received", T0 + i * 1_000),
     );
     const extras = shown(events, T0 + 10_000).filter((a) => a.extra !== undefined);
-    expect(extras).toHaveLength(1);
-    expect(extras[0]?.project).toBe("p4");
+    expect(extras.map((e) => e.project).sort()).toEqual(["p2", "p3", "p4"]);
   });
 
   it("seats work with no repository like any other, and shows no feature", () => {

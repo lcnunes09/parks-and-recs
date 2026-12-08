@@ -50,7 +50,11 @@ const board = (
 describe("features from the notes", () => {
   it("names a feature after the branch topic and shows who works on it", () => {
     const events = [
-      note("a", "session_started", T0, { workKind: "feat", feature: "show-questions" }),
+      note("a", "session_started", T0, {
+        workKind: "feat",
+        feature: "show-questions",
+        sessionName: "Builder: show questions",
+      }),
       note("a", "prompt_received", T0 + 1_000, { workKind: "feat", feature: "show-questions" }),
     ];
     const [feature] = board(events, T0 + 2_000);

@@ -29,23 +29,30 @@ test.beforeAll(async () => {
   // A hand-off: the Generalist has the UX designer working as its helper (dotted line, helper badge).
   await office.post("subagent_started", "generalist", { helper: "ux-designer" });
   await office.post("tool_started", "ux-designer", { tool: "Read" });
-  // Cloud work at the team's desks: a thread from your phone gets the next free teammate (one teammate per thread),
+  // Cloud work at the team's desks: a thread from your phone sits with the teammate its title fits (a spec, so Iris),
   // and a roster agent works in the cloud at her own desk.
   await office.post("tool_started", "generalist", {
     sessionId: "cloud-thread",
     tool: "Bash",
     runsIn: "cloud",
     cloudEnv: "Default",
+    sessionName: "Spec writer: Plan the cloud card",
   });
   await office.post("prompt_received", "spec-writer", { runsIn: "cloud" });
   // Work pipeline: a spec thread that finished (waiting for your approval), and a build thread still going.
-  const spec = { project: "parks-and-recs", workKind: "spec", feature: "show-questions-in-needs-you" };
+  const spec = {
+    project: "parks-and-recs",
+    workKind: "spec",
+    feature: "show-questions-in-needs-you",
+    sessionName: "Spec writer: Show questions in Needs you",
+  };
   await office.post("session_started", "generalist", { ...spec, sessionId: "spec-thread" });
   await office.post("session_finished", "generalist", { ...spec, sessionId: "spec-thread" });
   await office.post("prompt_received", "generalist", {
     project: "parks-and-recs",
     workKind: "feat",
     feature: "work-pipeline",
+    sessionName: "Builder: Build the work pipeline",
     sessionId: "build-thread",
   });
   // The office's morning was already running, so the agents just called to work walk back to their desks from
@@ -87,7 +94,7 @@ test.describe("desktop", () => {
     await page.screenshot({ path: `${SHOTS}/desktop-agent-card.png` });
     await page.keyboard.press("Escape");
 
-    // Cloud work at its own teammate's desk (Iris, the next free teammate): her card says where it runs.
+    // Cloud work at its own teammate's desk (Iris, the spec writer, from the title): her card says where it runs.
     await page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Iris/ }).click();
     await expect(page.getByRole("dialog", { name: "Iris" })).toContainText("Claude's cloud · Default");
     await page.screenshot({ path: `${SHOTS}/desktop-cloud-at-desk.png` });
@@ -270,7 +277,7 @@ test.describe("phone", () => {
 test.describe("extra teammates (one-teammate-per-thread)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("an eighth thread brings Nova to a new-hires desk", async ({ page }) => {
+  test("threads that fit nobody bring extra teammates to new-hires desks", async ({ page }) => {
     test.setTimeout(300_000);
     // More threads than teammates: every thread of the day so far plus new ones, until the team is full.
     for (let i = 0; i < 9; i += 1) {
@@ -278,7 +285,7 @@ test.describe("extra teammates (one-teammate-per-thread)", () => {
     }
     await open(page);
     await expect(
-      page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Nova/ }),
+      page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Nova/ }).first(),
     ).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/desktop-extra-teammate.png` });
   });

@@ -164,6 +164,33 @@ export function parseThreadOrder(text: string): string[] {
   return raw.filter((id): id is string => typeof id === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(id));
 }
 
+/**
+ * How many extra teammates the office may hire at once: the roster's top-level `max_extras`, a whole number from 0
+ * (never hire) to 20. Anything else means "not set", so the office uses its own default.
+ */
+export function parseMaxExtras(text: string): number | undefined {
+  let document: unknown;
+  try {
+    document = parse(text);
+  } catch {
+    return undefined;
+  }
+  const raw: unknown = (document as { max_extras?: unknown } | null)?.max_extras;
+  return typeof raw === "number" && Number.isInteger(raw) && raw >= 0 && raw <= 20 ? raw : undefined;
+}
+
+/** The model Quick fix threads run on (`quick_fix_model`), when it is a plain model name; the starter reads it. */
+export function parseQuickFixModel(text: string): string | undefined {
+  let document: unknown;
+  try {
+    document = parse(text);
+  } catch {
+    return undefined;
+  }
+  const raw: unknown = (document as { quick_fix_model?: unknown } | null)?.quick_fix_model;
+  return typeof raw === "string" && MODEL_NAME.test(raw) ? raw : undefined;
+}
+
 /** What the office window needs to know about each agent, in roster order (which also sets the seats). */
 export interface TeamMember {
   readonly agentId: string;

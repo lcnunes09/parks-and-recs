@@ -33,6 +33,19 @@ export const KIND_TO_STAGE: ReadonlyMap<WorkKind, Stage> = new Map<WorkKind, Sta
   ["build", "ship"],
 ]);
 
+/**
+ * Which stage each role works in (seat-threads-by-role). A role that is named decides the stage, so a reviewer's
+ * thread on the builder's branch is review work, not build work. The generalist has no stage: it finds things out.
+ */
+export const ROLE_TO_STAGE: ReadonlyMap<string, Stage> = new Map<string, Stage>([
+  ["spec-writer", "spec"],
+  ["ux-designer", "spec"],
+  ["builder", "build"],
+  ["reviewer", "review"],
+  ["qa-tester", "review"],
+  ["release-keeper", "ship"],
+]);
+
 const TEAMMATES: ReadonlyMap<Stage, readonly string[]> = new Map<Stage, readonly string[]>([
   ["spec", ["spec-writer", "ux-designer"]],
   ["build", ["builder", "qa-tester"]],

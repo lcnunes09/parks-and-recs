@@ -1,4 +1,3 @@
-import type { WorkKind } from "../events/index.ts";
 import type { AgentLook } from "./ports.ts";
 
 /**
@@ -6,21 +5,6 @@ import type { AgentLook } from "./ports.ts";
  * start, end and kind, never on the order notes arrived in or on a clock, so every office and every replay of the
  * same notes seats the same people ("same history, same picture").
  */
-
-/** The teammate who fits each kind of work. Data, not branches (Open/Closed): a new kind is one new row. */
-export const KIND_TO_TEAMMATE: ReadonlyMap<WorkKind, string> = new Map<WorkKind, string>([
-  ["spec", "spec-writer"],
-  ["docs", "spec-writer"],
-  ["feat", "builder"],
-  ["fix", "builder"],
-  ["refactor", "builder"],
-  ["perf", "builder"],
-  ["test", "qa-tester"],
-  ["build", "release-keeper"],
-  ["ci", "release-keeper"],
-  ["chore", "release-keeper"],
-  ["release", "release-keeper"],
-]);
 
 /** Spare names for extra teammates, then numbered ("Nova 2"). */
 export const EXTRA_NAMES = ["Nova", "Juno", "Milo", "Ada", "Theo", "Lux", "Kai", "Bea"] as const;
@@ -37,9 +21,15 @@ export interface SeatingInput {
   readonly start: number;
   /** When it stops holding a teammate; `Infinity` while it waits for the owner. */
   readonly end: number;
-  readonly kind?: WorkKind | undefined;
-  /** The regular team for this session's tool, in the order to try them (Claude: the build team; Codex: Codex). */
+  /**
+   * The skill the thread needs: the id of the teammate whose role it named (seat-threads-by-role). Absent when it
+   * named none: the thread is then kept on the unknown-work list as a holding place and never guessed.
+   */
+  readonly skill?: string | undefined;
+  /** The regular team for this session's tool: who may take work that names their role (Claude: the build team; Codex: Codex). */
   readonly pool: readonly string[];
+  /** The holding place for a thread with no role, in the owner's order (Claude: Sam by default; Codex: Codex). */
+  readonly unknown: readonly string[];
   /** The roster kind an extra teammate for this session takes, such as "codex-session" (so it gets that tool's chip). */
   readonly memberKind?: string;
 }
@@ -51,11 +41,29 @@ export interface ExtraTeammate {
   readonly desk: readonly string[];
   /** The roster kind of the tool the session runs in, when it is not Claude (for the tool's chip). */
   readonly kind?: string;
+  /** The role (teammate id) they were hired for, such as "builder". */
+  readonly skill?: string;
 }
 
+/** Where a thread sits. */
 export interface Seat {
+  /** The teammate who has the thread. Empty when the thread never gets a seat before it ends. */
   readonly agentId: string;
   readonly extra?: ExtraTeammate;
+  /** When the thread actually sits down: its start, or later when it had to wait. `Infinity` if it never does. */
+  readonly from: number;
+  /** When the thread started waiting for a teammate or a hire slot, only when it had to wait. */
+  readonly waitedSince?: number;
+  /** The role it waits for, only when it had to wait. */
+  readonly skill?: string;
+}
+
+/** How many extras the office hires at once unless the owner says otherwise. */
+export const DEFAULT_MAX_EXTRAS = 4;
+
+export interface SeatingOptions {
+  /** The most extras held at one moment; past it work waits in a queue. Zero never hires. */
+  readonly maxExtras?: number;
 }
 
 const SKINS = ["#f1c9a5", "#c68b5e", "#8d5a3b", "#e8b48a", "#a8714a", "#f6d2b5"];
@@ -117,46 +125,79 @@ const extraName = (index: number): string => {
 const extraId = (name: string): string => `${EXTRA_PREFIX}${name.toLowerCase().replaceAll(" ", "-")}`;
 
 /**
- * Seats every session. Sessions are taken in the order they started (ties by session id, then key); each one
- * takes, among the teammates not held by an earlier session that is still running when it starts:
- * 1. the teammate for its kind of work, 2. the first free teammate of its pool, 3. an extra teammate.
+ * Seats every thread. Threads are taken in the order they are ready (they start, or stop waiting); ties go by
+ * session id, then key. Each takes, among the teammates not held by an earlier thread still running:
+ * 1. the free teammate whose role it named (a thread with no role uses the unknown-work list, a holding place);
+ * 2. otherwise a hire: an extra with the same role, while fewer than `maxExtras` extras are held, in total, for
+ *    every project and role;
+ * 3. otherwise it waits, first come first served, until a teammate with that role or any extra lets go.
+ * Never a teammate whose role does not fit just because they are free. Nothing here looks at the project.
  */
-export function seatThreads(inputs: readonly SeatingInput[]): Map<string, Seat> {
-  const ordered = [...inputs].sort(
-    (a, b) => a.start - b.start || a.sessionId.localeCompare(b.sessionId) || a.key.localeCompare(b.key),
-  );
+export function seatThreads(
+  inputs: readonly SeatingInput[],
+  options: SeatingOptions = {},
+): Map<string, Seat> {
+  const maxExtras = options.maxExtras ?? DEFAULT_MAX_EXTRAS;
+  interface Pending {
+    readonly input: SeatingInput;
+    readonly ready: number;
+  }
+  const byOrder = (a: Pending, b: Pending) =>
+    a.ready - b.ready ||
+    a.input.start - b.input.start ||
+    a.input.sessionId.localeCompare(b.input.sessionId) ||
+    a.input.key.localeCompare(b.input.key);
+  const pending: Pending[] = inputs.map((input) => ({ input, ready: input.start }));
   const seats = new Map<string, Seat>();
   let holding: { readonly agentId: string; readonly end: number }[] = [];
 
-  for (const session of ordered) {
-    // An earlier session that has ended by now no longer holds anyone, now or for any later session.
-    holding = holding.filter((held) => held.end > session.start);
+  while (pending.length > 0) {
+    pending.sort(byOrder);
+    const { input, ready } = pending.shift() as Pending;
+    // An earlier thread that has ended by now no longer holds anyone, now or for any later thread.
+    holding = holding.filter((held) => held.end > ready);
     const taken = new Set(holding.map((held) => held.agentId));
-    const fitting = session.kind === undefined ? undefined : KIND_TO_TEAMMATE.get(session.kind);
+    const named = input.skill !== undefined && input.pool.includes(input.skill);
+    const candidates = named ? [input.skill] : input.unknown;
+    const skill = candidates[0] ?? "";
+    const waited = ready > input.start ? { waitedSince: input.start, skill } : {};
+    const free = candidates.find((id) => !taken.has(id));
+    const hired = holding.filter((held) => held.agentId.startsWith(EXTRA_PREFIX)).length;
 
-    let seat: Seat;
-    if (fitting !== undefined && session.pool.includes(fitting) && !taken.has(fitting)) {
-      seat = { agentId: fitting };
-    } else {
-      const free = session.pool.find((id) => !taken.has(id));
-      if (free !== undefined) {
-        seat = { agentId: free };
-      } else {
-        let index = 0;
-        while (taken.has(extraId(extraName(index)))) index += 1;
-        const name = extraName(index);
-        seat = {
-          agentId: extraId(name),
-          extra: {
-            name,
-            ...extraLook(session.sessionId),
-            ...(session.memberKind !== undefined ? { kind: session.memberKind } : {}),
-          },
-        };
-      }
+    let seat: Seat | undefined;
+    if (free !== undefined) {
+      seat = { agentId: free, from: ready, ...waited };
+    } else if (hired < maxExtras) {
+      let index = 0;
+      while (taken.has(extraId(extraName(index)))) index += 1;
+      const name = extraName(index);
+      seat = {
+        agentId: extraId(name),
+        from: ready,
+        ...waited,
+        extra: {
+          name,
+          ...extraLook(input.sessionId),
+          ...(input.memberKind !== undefined ? { kind: input.memberKind } : {}),
+          skill,
+        },
+      };
     }
-    seats.set(session.key, seat);
-    holding.push({ agentId: seat.agentId, end: session.end });
+    if (seat !== undefined) {
+      seats.set(input.key, seat);
+      holding.push({ agentId: seat.agentId, end: input.end });
+      continue;
+    }
+    // Nobody with the role is free and no hire slot is open: wait for the first of them to let go.
+    const letsGo = holding
+      .filter((held) => candidates.includes(held.agentId) || held.agentId.startsWith(EXTRA_PREFIX))
+      .map((held) => held.end);
+    const until = letsGo.length > 0 ? Math.min(...letsGo) : Number.POSITIVE_INFINITY;
+    if (until >= input.end) {
+      seats.set(input.key, { agentId: "", from: Number.POSITIVE_INFINITY, waitedSince: input.start, skill });
+    } else {
+      pending.push({ input, ready: until });
+    }
   }
   return seats;
 }

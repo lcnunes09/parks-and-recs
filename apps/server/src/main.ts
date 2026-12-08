@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { parseRoster, parseThreadOrder } from "@parks-and-recs/core";
+import { parseMaxExtras, parseRoster, parseThreadOrder } from "@parks-and-recs/core";
 import { loadConfig } from "./config.ts";
 import { startOffice } from "./office.ts";
 import { definitionReader } from "./team/definitions.ts";
@@ -10,12 +10,17 @@ import { definitionReader } from "./team/definitions.ts";
 const rosterText = readFileSync(new URL("../../../team/roster.yaml", import.meta.url), "utf8");
 const roster = parseRoster(rosterText);
 const threadOrder = parseThreadOrder(rosterText);
+const maxExtras = parseMaxExtras(rosterText);
 const config = loadConfig(process.env, homedir());
 
 const office = await startOffice({
   config,
   clock: { now: () => new Date() },
-  roster: { agents: () => roster, threadOrder: () => threadOrder },
+  roster: {
+    agents: () => roster,
+    threadOrder: () => threadOrder,
+    ...(maxExtras !== undefined ? { maxExtras: () => maxExtras } : {}),
+  },
   readDefinition: definitionReader(new URL("../../../team/agents/", import.meta.url)),
   say: (message) => {
     console.log(message);

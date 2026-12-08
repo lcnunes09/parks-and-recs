@@ -7,6 +7,8 @@
   approval gates fail closed; secrets come from `.env`, which is never committed.
 - Token budget: office life costs 0 tokens. LLM calls only via the server, within the fun wallet
   (10k/agent/day), the shared growth pool (5k/day) and the Agent of the Week bonus (2k, once).
+- Threads: start every thread with its role as the first words of the title (`Builder: ...`, `Spec writer: ...`,
+  `Generalist: ...`); see `docs/thread-seating.md`. When a phase ends, write the hand-off note.
 - Times use the computer's local time zone.
 - Never merge to main, delete data or add a dependency without the owner's sign-off.
 - Branches, commits and pull requests follow `CONTRIBUTING.md`: `<type>/<topic>` branches, Conventional

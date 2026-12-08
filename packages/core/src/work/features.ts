@@ -8,7 +8,7 @@ import {
   type Roster,
   type SessionState,
 } from "../state/index.ts";
-import { KIND_TO_STAGE, nextStage, STAGES, type Stage } from "./stages.ts";
+import { KIND_TO_STAGE, nextStage, ROLE_TO_STAGE, STAGES, type Stage } from "./stages.ts";
 
 /** The owner's tap that a stage of a feature is approved. Recorded by the office, never inferred from a note. */
 export interface FeatureApproval {
@@ -55,7 +55,10 @@ interface Sighting {
   readonly active: boolean;
 }
 
-/** What a session shows about its feature: its branch's stage, and the review it asked for, if any. */
+/**
+ * What a session shows about its feature: the stage of its role (or, with no role, of its branch), and the review it
+ * asked for, if any.
+ */
 function sightingsOf(
   session: SessionState,
   teammate: string,
@@ -63,12 +66,17 @@ function sightingsOf(
   nowMs: number,
 ): readonly Sighting[] {
   const out: Sighting[] = [];
-  const kindStage = session.kind === undefined ? undefined : KIND_TO_STAGE.get(session.kind);
+  const stage =
+    session.role !== undefined
+      ? ROLE_TO_STAGE.get(session.role.skill)
+      : session.kind === undefined
+        ? undefined
+        : KIND_TO_STAGE.get(session.kind);
   const reviewed = session.reviewStartedAt;
-  if (kindStage !== undefined) {
+  if (stage !== undefined) {
     // Once the thread hands work to the reviewer, its later notes are the review's, not more of the branch's stage.
     const at = reviewed === undefined ? session.lastEventAt : reviewed - 1;
-    out.push({ stage: kindStage, at, teammate, active: reviewed === undefined && endsAt > nowMs });
+    out.push({ stage, at, teammate, active: reviewed === undefined && endsAt > nowMs });
   }
   if (reviewed !== undefined) {
     const open = (session.helpers ?? []).includes("reviewer");
@@ -117,18 +125,30 @@ function viewOf(
   const base = { project, name, steps, working: workers, lastSeenAt };
   if (current === undefined) return base;
 
-  const finished = !inStage(current).some((s) => s.active);
-  const stageAt = latest(inStage(current))?.at ?? 0;
+  const finished = (stage: Stage) => !inStage(stage).some((s) => s.active);
   // A tap counts only if no work came back to the stage after it.
-  const approved = approvals.some(
-    (a) => a.project === project && a.feature === name && a.stage === current && a.at >= stageAt,
-  );
+  const approved = (stage: Stage) =>
+    approvals.some(
+      (a) =>
+        a.project === project &&
+        a.feature === name &&
+        a.stage === stage &&
+        a.at >= (latest(inStage(stage))?.at ?? 0),
+    );
   const next = nextStage(current);
+  // Moving on is not approving: an earlier finished stage the owner has not approved keeps asking, even once the
+  // next phase has started (seat-threads-by-role).
+  const earlierWaiting = STAGES.slice(0, STAGES.indexOf(current)).find(
+    (stage) =>
+      nextStage(stage) !== undefined && inStage(stage).length > 0 && finished(stage) && !approved(stage),
+  );
+  const waiting =
+    earlierWaiting ?? (finished(current) && next !== undefined && !approved(current) ? current : undefined);
   return {
     ...base,
     stage: current,
-    ...(finished && next !== undefined && !approved ? { waiting: current } : {}),
-    ...(finished && next !== undefined && approved ? { readyFor: next } : {}),
+    ...(waiting !== undefined ? { waiting } : {}),
+    ...(finished(current) && next !== undefined && approved(current) ? { readyFor: next } : {}),
   };
 }
 

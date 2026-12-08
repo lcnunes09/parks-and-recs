@@ -208,10 +208,8 @@ normal.
    checked against, and a file that was changed on the way is refused. `npm run office:sync-cloud` runs just
    those two steps (for example after `npx wrangler login`).
 
-Each cloud thread then shows on its own teammate, as everywhere else. A cloud thread whose branch starts with a
-kind of work (`spec/`, `fix/`, `feat/`, `docs/`, `test/`, `build/`, `ci/`, `chore/`, `release/`, `refactor/`,
-`perf/`) sits with the matching teammate; Claude project threads usually work on `claude/...` branches, so they
-get the next free teammate instead. The same branch also names the **feature** (the part after the slash, such as
+Each cloud thread then shows on its own teammate, chosen by the role the thread names at the start of its title
+(see [Seating threads](thread-seating.md)), whatever its branch. The same branch also names the **feature** (the part after the slash, such as
 `show-questions-in-needs-you`), which the Board and Projects follow through Spec, Build, Review and Ship; only the
 topic leaves the session, and only if it is letters, numbers and dashes. After you update the office, `parks-update`
 publishes the reporter again and tells you if there is a new line to paste, so cloud threads send it too. What is not possible: there is no single

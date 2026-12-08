@@ -59,4 +59,6 @@ export interface Roster {
   agents(): readonly RosterAgent[];
   /** The owner's order for giving new threads a teammate (`thread_order` in the team list), when they set one. */
   threadOrder?(): readonly string[];
+  /** The most extra teammates hired at once (`max_extras` in the team list); work beyond it waits in view. */
+  maxExtras?(): number;
 }

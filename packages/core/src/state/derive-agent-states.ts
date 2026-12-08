@@ -32,6 +32,10 @@ export interface AgentDisplayState {
   readonly sessionName?: string;
   /** The feature (branch topic) the deciding session works on (work-pipeline). */
   readonly feature?: string;
+  /** True when the deciding thread named no role and sits at a holding place until one is chosen (seat-threads-by-role). */
+  readonly roleMissing?: true;
+  /** True when the deciding thread is a quick fix (the Builder's short chain). */
+  readonly quick?: true;
   readonly topic?: string;
   /** The computer the deciding session runs on; absent for this computer and the cloud (one-office). */
   readonly device?: string;
@@ -172,6 +176,8 @@ function displayFor(
     ...(winner.runsIn !== undefined ? { runsIn: winner.runsIn } : {}),
     ...(winner.sessionName !== undefined ? { sessionName: winner.sessionName } : {}),
     ...(winner.feature !== undefined ? { feature: winner.feature } : {}),
+    ...(winner.roleMissing === true ? { roleMissing: true as const } : {}),
+    ...(winner.role?.quick === true ? { quick: true as const } : {}),
     ...(winner.topic !== undefined ? { topic: winner.topic } : {}),
     ...(winner.device !== undefined ? { device: winner.device } : {}),
     ...cloudFacts(winner),
@@ -276,7 +282,7 @@ export function seatedSessionsFrom(
   const nowMs = clock.now().getTime();
   const agents = roster.agents();
   const main = mainAgentOf(agents);
-  const seats = seatsOf(engine, agents, roster.threadOrder?.(), main);
+  const seats = seatsOf(engine, agents, roster.threadOrder?.(), main, roster.maxExtras?.());
   const out: SeatedSession[] = [];
   for (const [key, shown] of engine.sessions.entries()) {
     const named = shown.feature === undefined ? featureNames.get(shown.sessionId) : undefined;
@@ -285,15 +291,69 @@ export function seatedSessionsFrom(
     if (raw.runsIn === "cloud" && nowMs - raw.lastEventAt >= CLOUD_QUIET_MS) continue;
     // A thread gets its own teammate; one from an older cloud reporter with no seat is the main agent's (Sam's).
     const seat = seats.get(key);
+    // A thread still waiting for a teammate or a hire slot sits at no desk (see `waitingThreads`).
+    if (seat !== undefined && isWaiting(seat, nowMs)) continue;
     const agentId = seat?.agentId ?? (isCloudCrew(raw.agentId) ? main : raw.agentId);
     if (agentId === undefined) continue;
     out.push({
       agentId,
-      session: { state: withQuietPeriod({ ...raw, agentId }, nowMs), endsAt: seatEnd(raw) },
+      session: {
+        state: {
+          ...withQuietPeriod({ ...raw, agentId }, nowMs),
+          ...(seat !== undefined && raw.role === undefined ? { roleMissing: true as const } : {}),
+        },
+        endsAt: seatEnd(raw),
+      },
       ...(seat?.extra !== undefined ? { extra: seat.extra } : {}),
     });
   }
   return out;
+}
+
+/** True while a thread's latest phase has not yet sat down (it started waiting and the seat opens later). */
+function isWaiting(seat: Seat, nowMs: number): boolean {
+  return seat.from > nowMs;
+}
+
+/** A thread waiting for a skill nobody has free, still running (seat-threads-by-role). */
+export interface WaitingThread {
+  readonly sessionId: string;
+  readonly project: string;
+  readonly sessionName?: string;
+  /** The skill it waits for: a teammate role id such as "builder". */
+  readonly skill: string;
+  /** When it started waiting, in milliseconds since the epoch. */
+  readonly since: number;
+  /** Where it runs, when the office knows. */
+  readonly runsIn?: RunsIn;
+}
+
+/** The threads waiting for a teammate right now, oldest first, from an engine state built note by note. */
+export function waitingFrom(engine: EngineState, clock: Clock, roster: Roster): WaitingThread[] {
+  const nowMs = clock.now().getTime();
+  const agents = roster.agents();
+  const seats = seatsOf(engine, agents, roster.threadOrder?.(), mainAgentOf(agents), roster.maxExtras?.());
+  const out: WaitingThread[] = [];
+  for (const [key, session] of engine.sessions.entries()) {
+    const seat = seats.get(key);
+    if (seat === undefined || !isWaiting(seat, nowMs) || seatEnd(session) <= nowMs) continue;
+    out.push({
+      sessionId: session.sessionId,
+      project: session.project,
+      ...(session.sessionName !== undefined ? { sessionName: session.sessionName } : {}),
+      skill: seat.skill ?? "",
+      since: seat.waitedSince ?? session.sessionSince,
+      ...(session.runsIn !== undefined ? { runsIn: session.runsIn } : {}),
+    });
+  }
+  return out.sort((a, b) => a.since - b.since || a.sessionId.localeCompare(b.sessionId));
+}
+
+/** The same answer from a list of notes, for tests and replays. */
+export function waitingThreads(events: Iterable<AgentEvent>, clock: Clock, roster: Roster): WaitingThread[] {
+  let engine = emptyEngineState();
+  for (const event of events) engine = applyEvent(engine, event);
+  return waitingFrom(engine, clock, roster);
 }
 
 /** A thread that sends nothing for this long lets its teammate go (the same 30 minutes the Cloud crew uses). */
@@ -316,16 +376,33 @@ export function claudePool(agents: readonly RosterAgent[], order?: readonly stri
   return [...wanted, ...ids.filter((id) => !wanted.includes(id))];
 }
 
+/**
+ * Who takes work whose kind nobody can tell (seat-threads-by-role): the main session's teammate (Sam), plus
+ * whoever the owner lists in `thread_order`, in her order. Anyone else is never given work that does not fit.
+ */
+export function unknownWorkPool(
+  agents: readonly RosterAgent[],
+  order: readonly string[] | undefined,
+  main: string | undefined,
+): string[] {
+  const regular = new Set(claudePool(agents));
+  const named = (order ?? []).filter((id) => regular.has(id));
+  if (named.length > 0) return named;
+  return main !== undefined && regular.has(main) ? [main] : [];
+}
+
 /** Every main-session thread's teammate, worked out from all the sessions (see `seatThreads`). */
 function seatsOf(
   engine: EngineState,
   agents: readonly RosterAgent[],
   order: readonly string[] | undefined,
   main: string | undefined,
+  maxExtras?: number,
 ): Map<string, Seat> {
   if (main === undefined && !agents.some((agent) => outsideToolOf(agent.kind) !== undefined))
     return new Map();
   const pool = claudePool(agents, order);
+  const unknown = unknownWorkPool(agents, order, main);
   // Each outside tool (Codex) seats its own sessions from its own regular teammate, by the same rule.
   const tools = new Map(
     agents
@@ -341,10 +418,11 @@ function seatsOf(
       sessionId: raw.sessionId,
       start: raw.sessionSince,
       end: seatEnd(raw),
-      kind: raw.kind,
+      skill: raw.role?.skill,
       pool: toolKind === undefined ? pool : [raw.agentId],
+      unknown: toolKind === undefined ? unknown : [raw.agentId],
       ...(toolKind !== undefined ? { memberKind: toolKind } : {}),
     });
   }
-  return seatThreads(inputs);
+  return seatThreads(inputs, maxExtras === undefined ? {} : { maxExtras });
 }

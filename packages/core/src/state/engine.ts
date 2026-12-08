@@ -1,4 +1,5 @@
 import type { AgentEvent, PermissionMode, RunsIn, WorkKind } from "../events/index.ts";
+import { roleOfTitle, type ThreadRole } from "../work/thread-role.ts";
 import { isAskingTool } from "./asking-tools.ts";
 import { isOvertakenByEnd, TRANSITIONS, type WorkState } from "./work-states.ts";
 
@@ -22,6 +23,10 @@ export interface SessionState {
   readonly runsIn?: RunsIn;
   /** The first kind of work the session's branch named (one-teammate-per-thread); it never changes after that. */
   readonly kind?: WorkKind;
+  /** The role the thread named in its title (seat-threads-by-role); the first one it names sticks for its whole life. */
+  readonly role?: ThreadRole;
+  /** Set by seating only, never by a note: the thread is seated and named no role, so it sits at a holding place. */
+  readonly roleMissing?: true;
   /** The feature (branch topic) the session works on (work-pipeline); like the kind, the first one sticks. */
   readonly feature?: string;
   /** When this session last handed work to the reviewer, and when that hand-off last ended (work-pipeline). */
@@ -97,6 +102,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
   const reviewStartedAt = reviewTimes(previous, event).startedAt;
   const reviewEndedAt = reviewTimes(previous, event).endedAt;
   const sessionName = event.sessionName ?? previous?.sessionName;
+  const role = previous?.role ?? roleOfTitle(sessionName);
   const device = event.device ?? previous?.device;
   const cloudEnv = event.cloudEnv ?? previous?.cloudEnv;
   const startedFrom = event.startedFrom ?? previous?.startedFrom;
@@ -111,6 +117,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
     ...(model !== undefined ? { model } : {}),
     ...(runsIn !== undefined ? { runsIn } : {}),
     ...(kind !== undefined ? { kind } : {}),
+    ...(role !== undefined ? { role } : {}),
     ...(feature !== undefined ? { feature } : {}),
     ...(reviewStartedAt !== undefined ? { reviewStartedAt } : {}),
     ...(reviewEndedAt !== undefined ? { reviewEndedAt } : {}),
