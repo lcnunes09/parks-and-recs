@@ -9,7 +9,6 @@
 
 - [ ] 2.1 Move every polling and back-off constant into one shared module and write `docs/relay-usage.md` from it
 - [ ] 2.2 Failing test: worst case for three computers and a busy cloud day stays under a quarter of each allowance; fails when a rate is raised
-- [ ] 2.3 Test that back-off only ever lengthens delays, and that Slow down lengthens them further
 
 ## 3. The relay counts itself
 
@@ -19,8 +18,8 @@
 
 ## 4. The office reads and reacts
 
-- [ ] 4.1 Failing tests with a fake relay and clock: at most one ask per 10 minutes; state rules (half, pace after three hours, unavailable); refused key is not a state; no relay means no asks
-- [ ] 4.2 Failing tests: Slow down stretches the office's own asks and Fine restores them; one log line per change
+- [ ] 4.1 Failing tests with a fake relay and clock: at most one ask per 10 minutes; level rules (half, pace after three hours, warning at 80%, unavailable); refused key is not a state; no relay means no asks
+- [ ] 4.2 Failing tests: a level change alters no client's timing, sending or crew; Needs-you alert once per level per day, updated when worse, cleared when Fine or a new day, not repeated after a restart
 - [ ] 4.3 Implement; send state to the window (state, counts, reset time only)
 
 ## 5. A health answer any reader can use

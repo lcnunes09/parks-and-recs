@@ -7,7 +7,7 @@ counter reset at 00:00 UTC. The cause was found and fixed, and a second change s
 asks. But both were found by hand, after the harm: the office said nothing, and the only place the numbers exist
 is the Cloudflare dashboard, which nobody was looking at.
 
-The goal of this change is that **the relay never surprises you again**. Three habits, all automatic, plus one door left open:
+The goal of this change is that **the relay never surprises you again**. Three habits, all automatic, plus one door left open. The office only watches and tells you; it does not act on what it sees:
 
 1. A test fails the day someone writes a relay request that gets more expensive as notes pile up.
 2. The office tells you in plain words how the relay is doing, long before a limit, and what to do about it.
@@ -37,11 +37,12 @@ The goal of this change is that **the relay never surprises you again**. Three h
 - **The relay counts itself.** It keeps today's counts and the last two weeks of daily totals, and gives them
   to your office when asked with the read key. Anyone else still only gets "ok".
 - **The office says how the relay is doing**, in plain words, in the Cloud crew part of Team and in the Control
-  tower: **Fine**, **Slow down** or **Unavailable**, with "requests today" and "rows read today" against the daily
+  tower: **Fine**, **Heads-up**, **Warning** or **Unavailable**, with "requests today" and "rows read today" against the daily
   allowance, and the time (on your computer's clock) the counters start again.
-- **A warning well before a limit.** The relay says Slow down at half an allowance, or earlier when today's pace
-  would pass 90% by the end of the day, and Almost out at 80%. When Slow down appears, the office also stretches
-  its own asking times by itself.
+- **An early alert, and nothing more.** The relay says Heads-up at half an allowance, or earlier when today's pace
+  would pass 90% by the end of the day, and Warning at 80%. The office puts one item in Needs you when a level
+  is reached. This is a health check in the way a reliability engineer would run one: it watches and alerts. The
+  office never changes how it behaves because of it.
 - **A health answer any reader can use.** One plain answer holds the status, the warning level, today's
   requests and rows, the last two weeks' totals and what the relay cannot see, so a person, the office or an
   agent you create later reads it the same way, with no special knowledge of the relay.
@@ -50,7 +51,7 @@ The goal of this change is that **the relay never surprises you again**. Three h
 ## Cost
 
 0 tokens. The office asks the relay for its counts at most once every 10 minutes per computer, which is a tiny
-share of the daily allowance, and asks less when the relay is struggling. A future checking agent should ask no
+share of the daily allowance. A future checking agent should ask no
 more often than that (the answer says so).
 
 ## Out of scope
@@ -87,7 +88,7 @@ more often than that (the answer says so).
 ## Impact
 
 - `apps/relay`: counts and history, a richer health answer, budget tests.
-- `apps/server`: asks for health rarely, slows itself down on a warning, tells the window.
+- `apps/server`: asks for health rarely, raises the alert, tells the window.
 - `apps/web`: a health line and a Control tower row (after the UX designer's design check).
 - A new guide in `docs/`. No new dependency, no new key.
 
@@ -95,7 +96,8 @@ more often than that (the answer says so).
 
 - **The limits compared against**: the free plan's 5,000,000 rows read, 100,000 rows stored and 100,000
   requests a day, assumed from Cloudflare's current documentation.
-- **When "Slow down" and "Almost out" appear**: half of any one allowance (Slow down, or earlier on pace), 80% (Almost out).
-- **That the office slows its own asking** when the relay says Slow down (recommended), instead of only telling you.
+- **When the alerts appear**: Heads-up at half of any one allowance (or earlier on pace), Warning at 80%, and
+  Unavailable when the relay cannot be reached. Alerts once per level per day.
+- **That the office only alerts** and never acts on the health (as directed).
 - **That the relay's counts are shown only to readers with the read key** (your office, and the agent you create later), not on the public "ok" answer.
 - **That the relay itself holds the allowances** (free plan by default, one setting to change), so every reader gets the same warning level.

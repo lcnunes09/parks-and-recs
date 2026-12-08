@@ -43,7 +43,6 @@ export const RELAY_FREE_ALLOWANCE = { rowsRead: 5_000_000, rowsWritten: 100_000,
 export const SAFE_SHARE = 0.25;      // worst-case budget may use a quarter of each allowance
 export const CLIENT_RATES = { collector: {...}, listener: {...}, forwarder: {...}, cloudReporter: {...} };
 export function worstCaseDay(setup: { computers: number; cloudNotesPerDay: number }): Usage;
-export const SLOW_DOWN_FACTOR = 2;   // delays multiplied while the relay says Slow down
 ```
 
 Collector, listener and forwarder import their delays from here (no number is written twice). The test computes
@@ -69,7 +68,7 @@ a small script, with a test that the checked-in table matches (so the docs canno
 - The relay computes the warning level itself so every reader sees the same one. Allowances come from an optional
   setting (`PLAN_ALLOWANCES`, free plan by default; the relay cannot discover the plan) and are included in the
   answer. `relayWarningLevel(usage, allowances, nowUtc)` is a pure function in core, shared with the office's
-  tests; levels are `fine` | `slow_down` | `almost_out`.
+  tests; levels are `fine` | `heads_up` | `warning`.
 - The answer is self-describing: `{ status, level, levelMeans, day, resetsAtUtc, minSecondsBetweenAsks: 600,
   usage: { requests: {count, allowance, unit}, rowsRead: {...}, rowsWritten: {...} }, history, lowerBound: true,
   cloudflareNote }`. A plain consumer (a future agent) needs only a GET with the read key. The office is one such
@@ -81,16 +80,19 @@ a small script, with a test that the checked-in table matches (so the docs canno
   (±10% jitter so two computers do not line up), plus once at start. It uses the same fetch, key and refusal
   handling as the collector; a `RelayRefusedError` becomes "refused", not a state.
 - The level rules live in `relayWarningLevel`: `share = max(rowsRead, rowsWritten, requests shares)`;
-  **almost_out** if `share ≥ 0.8`; **slow_down** if `share ≥ 0.5`, or `elapsedHours ≥ 3 && share / (elapsedHours/24) ≥ 0.9`
+  **warning** if `share ≥ 0.8`; **heads_up** if `share ≥ 0.5`, or `elapsedHours ≥ 3 && share / (elapsedHours/24) ≥ 0.9`
   (pace); else **fine**. No clock inside. The office adds **unavailable** itself: the ask failed twice in a row,
   or any share ≥ 1.
-- Slow down sets a factor (`SLOW_DOWN_FACTOR`) that collector, listener and forwarder multiply their normal
-  delays by; Unavailable uses each one's maximum back-off. The forwarder keeps its 5-minute age limit, so
-  slowing never queues stale notes forever.
+- **Watch only.** The watcher's result feeds the window and the alert, and nothing else: no client reads it, so
+  no delay, retry or send changes with the level. A test asserts the collector, listener and forwarder do not
+  import the watcher.
+- **Alert.** An `AskItem`-style entry in Needs you (the same list as other asks), keyed by `relay-health:<UTC day>`
+  with the level inside, so a rising level updates it and a restart does not re-alert (the key and last level
+  are kept in the office's small settings table). It clears on Fine or a new day.
 - The window gets `{ state, shares, requests, rowsRead, rowsWritten, resetsAt }` through the existing bus/live
   window path, the same way `cloudCrew` flags do (`relay_health_changed`). Only numbers and a state cross; no key,
   no address. `resetsAt` is the next 00:00 UTC; the window prints it on the computer's local clock.
-- Messages are product wording in one list (e.g. "Slow down: the relay has used 52% of today's allowance"), so
+- Messages are product wording in one list (e.g. "Heads-up: the relay has used 52% of today's allowance"), so
   the UX designer can adjust them without touching logic.
 
 ### 5. A future checking agent is a plain reader
@@ -106,7 +108,7 @@ appears in the office" change) and one GET. The guide's last section documents t
 2. First: open the Cloudflare dashboard, Workers & Pages, Durable Objects, your relay's metrics; compare with
    the office's numbers (the office's may be lower).
 3. Which computers are asking: each office's log shows its relay rhythm; stop an office you are not using.
-4. What the office does by itself (slows its own asking).
+4. What the office does by itself: nothing; it only alerts.
 5. The counters start again at 00:00 UTC (the guide shows it in your time zone).
 6. When a paid plan is the answer, and that this is your decision.
 7. The rates table (generated).

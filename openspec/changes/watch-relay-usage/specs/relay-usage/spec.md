@@ -69,16 +69,20 @@ that it is running, and it SHALL never contain a note or a key.
 
 ### Requirement: The relay's warning level
 The relay SHALL give one warning level: **Fine** (every allowance under half used and today's pace not passing 90%
-by the end of the day), **Slow down** (any allowance at half or more, or the pace passing 90%) or **Almost out**
+by the end of the day), **Heads-up** (any allowance at half or more, or the pace passing 90%) or **Warning**
 (any allowance at 80% or more). The pace rule SHALL apply only after the first three hours of the day.
 
 #### Scenario: Half used
 - **WHEN** today's rows read reach 52% of the allowance
-- **THEN** the warning level is Slow down
+- **THEN** the warning level is Heads-up
 
 #### Scenario: Nearly out
 - **WHEN** any allowance reaches 80%
-- **THEN** the warning level is Almost out
+- **THEN** the warning level is Warning
+
+#### Scenario: A fast morning
+- **WHEN** it is 04:00 UTC, 20% is used, and the same pace would pass 90% before midnight
+- **THEN** the warning level is Heads-up
 
 #### Scenario: Counts a little behind
 - **WHEN** the relay was restarted by Cloudflare a moment ago
@@ -99,11 +103,12 @@ the answer SHALL say how seldom it may be asked.
 - **WHEN** a reader asks more often than the answer says it may
 - **THEN** the relay still answers cheaply, and counts the asks like any other request
 
-### Requirement: The office says how the relay is doing
+### Requirement: The office watches the relay and says how it is doing
 When a relay is set up, the office SHALL ask for its health at most once every 10 minutes and show **Fine**,
-**Slow down** (with "almost out" added at 80%) or **Unavailable** (the relay cannot be reached, answers with
-errors, or reports an allowance used up), with today's counts against the allowances and the local time the counts
-start again. A refused read key keeps its own message and is not a state.
+**Heads-up**, **Warning** or **Unavailable** (the relay cannot be reached, answers with errors, or reports an
+allowance used up), with today's counts against the allowances and the local time the counts start again. The
+office only watches: what the relay reports SHALL NOT change how the office talks to the relay or behaves. A
+refused read key keeps its own message and is not a level.
 
 #### Scenario: Everything is quiet
 - **WHEN** the relay reports 4% of its daily rows read used at 14:00
@@ -111,11 +116,7 @@ start again. A refused read key keeps its own message and is not a state.
 
 #### Scenario: Half used
 - **WHEN** the relay reports 52% of the daily rows read used
-- **THEN** the office shows "Relay: Slow down" with the percentage and the time the counts start again, and a pointer to the guide
-
-#### Scenario: A fast morning
-- **WHEN** it is 04:00 UTC, 20% is used, and the same pace would pass 90% before midnight
-- **THEN** the office shows "Slow down" before any allowance reaches half
+- **THEN** the office shows "Relay: Heads-up" with the percentage and the time the counts start again
 
 #### Scenario: The relay is down
 - **WHEN** the relay cannot be reached or answers with errors
@@ -123,7 +124,11 @@ start again. A refused read key keeps its own message and is not a state.
 
 #### Scenario: The read key is wrong
 - **WHEN** the relay refuses the office's read key
-- **THEN** the office shows the refused-key message and no health state
+- **THEN** the office shows the refused-key message and no level
+
+#### Scenario: Nothing else changes
+- **WHEN** the relay's level goes from Fine to Warning
+- **THEN** the office asks the relay, sends its notes and shows its crew exactly as before
 
 #### Scenario: What the office cannot say
 - **WHEN** the office shows any count
@@ -133,26 +138,37 @@ start again. A refused read key keeps its own message and is not a state.
 - **WHEN** no relay is set up
 - **THEN** the office shows no relay health and asks nothing
 
-### Requirement: The office slows down by itself
-While the relay's state is Slow down, the office SHALL make its own asks to the relay less often, as the written
-budget says, and SHALL go back to normal when the state returns to Fine. While it is Unavailable the office SHALL
-keep to its longest back-off. Slowing down SHALL NOT drop notes from the office's own computer that are still
-worth sending.
+### Requirement: The office alerts you when the relay needs attention
+When the relay's level rises to Heads-up, Warning or Unavailable, the office SHALL put one item in Needs you that
+names the level, today's counts, the time the counts start again and where the guide is. It SHALL alert once for
+each level reached in a day, SHALL NOT repeat while the level stays the same, and SHALL clear the item when the
+level returns to Fine or the counts start again. It SHALL NOT start any work or change any setting by itself.
 
-#### Scenario: Slow down appears
-- **WHEN** the state changes from Fine to Slow down
-- **THEN** the office asks the relay less often than before and says so once in its log
+#### Scenario: A rising level
+- **WHEN** the level goes from Fine to Heads-up
+- **THEN** Needs you gets one item that names Heads-up, today's counts and the guide
 
-#### Scenario: Back to Fine
-- **WHEN** the state changes back to Fine
-- **THEN** the office returns to its normal rhythm and says so once in its log
+#### Scenario: It gets worse
+- **WHEN** the level then goes from Heads-up to Warning the same day
+- **THEN** the item is updated once to say Warning
+
+#### Scenario: Staying the same
+- **WHEN** the level is still Heads-up at the next check
+- **THEN** no new alert appears
+
+#### Scenario: Clearing
+- **WHEN** the counts start again at 00:00 UTC and the level is Fine
+- **THEN** the item clears by itself
+
+#### Scenario: An office restarts
+- **WHEN** the office restarts while the level is still Heads-up and you have already seen the alert
+- **THEN** it does not alert again for that day
 
 ### Requirement: The guide says what to do
-The guide SHALL say what each state means and what to do about it: how to open Cloudflare's own usage numbers,
-how to see which computers are asking, what the office already does by itself, how to pause an office, when the
-counts start again, and when paying for a plan is the answer. Every message that asks you to slow down SHALL point
-to it.
+The guide SHALL say what each level means and what to do about it: how to open Cloudflare's own usage numbers,
+how to see which computers are asking, how to pause an office, when the counts start again, and when paying for a
+plan is the answer. Every alert SHALL point to it.
 
-#### Scenario: The warning shows
-- **WHEN** the office shows Slow down
+#### Scenario: The alert shows
+- **WHEN** Needs you shows a relay alert
 - **THEN** it names the guide, and the guide's first step is the one to try first
