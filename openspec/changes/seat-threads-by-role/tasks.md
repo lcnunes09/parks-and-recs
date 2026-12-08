@@ -4,7 +4,7 @@
 
 - [x] 1.1 Failing tests: each role tag → its teammate; colon and capitals do not matter; no tag, or an unknown word → no role; Quick fix is a builder and quick; a verb such as "Fix" is not a role
 - [x] 1.2 Add `ROLE_TAGS` and `roleOfTitle`; the engine records the thread's role from its title
-- [ ] 1.3 Failing tests, then code, only after the owner approves it: the reporter matches the `Role:` and `Feature:` lines of the first message against the closed role list and a topic pattern, sends only those values, and keeps the first role found; the title tag is the second source
+- [ ] 1.3 Failing tests, then code (the owner has approved reading these two lines): the reporter matches the `Role:` and `Feature:` lines of the first message against the closed role list and a topic pattern, sends only those values, and keeps the first role found; the title tag is the second source
 
 ## 2. Seating by role (core, pure)
 
@@ -22,7 +22,7 @@
 - [x] 4.1 Failing tests, then code: six stages (`design`, `spec`, `build`, `review`, `qa`, `ship`); a row lists only the steps its chain has (a quick fix: build, review, ship); the UX designer's thread is Design and the QA tester's is QA
 - [x] 4.2 Failing tests, then code: a thread with no feature is a one-step row; closed threads leave the list while their steps stay; between steps a row says it waits for the next role
 - [x] 4.3 Failing tests, then code: each step carries the teammate and the model of the thread that did it; the row's holder is the teammate of the current step
-- [ ] 4.4 Failing tests, then code: a row carries its pull request for the links; no row has an Approve button; approval of a step with none is an open owner decision, so today's tap is untouched here
+- [ ] 4.4 Failing tests, then code: a row carries its pull request for the links; an Approve button only on a step with no pull request, where the office can record the owner's approval; otherwise only the thread link
 - [ ] 4.5 Failing tests, then code: the step label (Design, Spec, Build, Review, QA, Ship) is added to each step of the trail
 
 ## 5. Screens (the owner approved the layout on the prototype)
