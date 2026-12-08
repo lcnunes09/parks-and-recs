@@ -94,6 +94,8 @@ more often than that (the answer says so).
 
 ## Sign-off points
 
+**Decided by the owner on 2026-12-08: the recommendations below stand** (alert levels, once per level per day, free-plan limits, read-key-only counts, relay-held allowances, alert only).
+
 - **The limits compared against**: the free plan's 5,000,000 rows read, 100,000 rows stored and 100,000
   requests a day, assumed from Cloudflare's current documentation.
 - **When the alerts appear**: Heads-up at half of any one allowance (or earlier on pace), Warning at 80%, and
