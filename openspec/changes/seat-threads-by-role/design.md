@@ -45,8 +45,10 @@
      or two projects. With three or more running together a higher number (6) is likely right. It is one line in
      the team list, so it is changed when a real bottleneck shows, not guessed now. A per-project share is the
      next step only if one project starves another, which first come first served avoids in the common case.
-6. **Pipeline stage from the role.** When a thread has a role, its stage is the role's: Spec writer and UX designer
-   → spec; Builder and Quick fix → build; Reviewer and QA tester → review; Release keeper → ship; Generalist → none.
+6. **Pipeline stage from the role.** When a thread has a role, its stage is the role's: UX designer → design; Spec
+   writer → spec; Builder and Quick fix → build; Reviewer → review; QA tester → qa; Release keeper → ship;
+   Generalist → none. `STAGES` grows from four to six (`design`, `spec`, `build`, `review`, `qa`, `ship`); a
+   feature's view lists only the stages its chain has (a quick fix: build, review, ship).
    This stops a reviewer's thread, which works on the builder's branch, from counting as build work. A thread with
    no role keeps the old branch-kind stage. Feature identity is still the branch topic and `session.feature`; the
    starter names the branch `<type>/<topic>` for every thread of the feature. Approvals stay owner taps.
@@ -63,6 +65,25 @@
 10. **Any project.** The seating functions take no project, path or repository input: only the session's start,
     end, role and tool. The tests run the same scenarios across several unrelated project names, with no branch
     and on a generic cloud branch.
+
+## The rows and the panel
+
+- **A row = a feature, or a loose thread.** `featuresFrom` already joins threads by project and feature name. A
+  thread with no feature becomes a one-step row keyed on its session (never a feature, never later stages).
+- **Holder of the current step.** The row's face, role and model come from the active thread of the current stage.
+  When no thread of the next stage is active (the earlier one closed), the row carries `waitingFor: <role>` and the
+  panel prints "Waiting for a <Role>". Closed threads leave the list; their steps stay on the row.
+- **Trail.** `steps[]` carries the stage, the teammate and the model of the thread that did it, newest model wins.
+  The model of a finished thread comes from its last note (`model` on the session).
+- **Approval.** A step's approval is an owner tap (stored today) or its pull request's `merged` state once
+  `read-pr-state-for-phases` exists. A step with a pull request shows no Approve button.
+- **Only what the office knows.** A waiting row's wording comes from the note type: a permission request → "Allow
+  this action" plus the tool's name (Allow / Not now only for a thread on this computer, where an answer can be
+  sent); a question tool → "Asked you a question"; anything else → "Needs you". No text is read or shown.
+- **Panel order and filter** are view logic in the web client: projects sorted by rows needing the owner, rows
+  sorted needs-you, working, quiet, waiting-for-teammate; fold and the project filter are client state only.
+- **Free teammates** are roster members with no thread, shown with their portrait. The Teammates view is a second
+  table on the Board from the same derived state; hired extras show their role ("Builder, extra").
 
 ## The Generalist
 

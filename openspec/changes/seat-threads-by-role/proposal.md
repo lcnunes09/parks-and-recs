@@ -27,8 +27,13 @@ next step: a model can only be chosen per role when the right role actually does
   which feature, and where the result is. The coordinator starts the next thread from that note, and stops at the
   owner's approvals (the prototype, the spec and the merge) and asks first. Findings from a review go back to a
   new build thread.
-- **The office shows the chain as one feature.** One row per feature, with each phase credited to the teammate who
-  did it. Threads join the same feature through the same feature name the branches already carry.
+- **The office shows each piece of work as one row, with six steps.** Design, Spec, Build, Review, QA and Ship,
+  only the ones the chain has. Each step is credited to the teammate whose thread did it, and the row shows the
+  holder of the current step, so the holder changes from step to step. Threads join the same row through the same
+  feature name the branches already carry. A thread with no feature is its own one-step row.
+- **One Threads panel replaces Team and Needs you** in the left column: projects as headers, rows that need the
+  owner first inside each, free teammates at the bottom, and a Teammates view on the Board. Only active threads are
+  listed. A pull request link replaces an Approve button, and the office only says what it knows.
 - **The office seats each thread on a teammate with that role.** If nobody with the role is free, the office hires
   an extra teammate with the same role. Hires are shared by every project and limited (4 at a time unless the
   owner changes it). Past the limit the thread waits in a visible queue, first come first served across all
@@ -51,8 +56,6 @@ next step: a model can only be chosen per role when the right role actually does
 
 - Reading GitHub to notice that a phase finished and nobody has started the next one. That is a separate, small
   proposal (`read-pr-state-for-phases`); until it ships, the chain is seen only from the threads themselves.
-- Separate stage chips for the prototype and QA on the feature row. They show under Spec and Review for now; new
-  chips need the owner's approval on the prototype first.
 - The office starting threads by itself. It only follows work and warns; the coordinator starts threads.
 - A fairness rule between projects beyond first come first served.
 - A stronger model for any role.
@@ -65,10 +68,11 @@ next step: a model can only be chosen per role when the right role actually does
 
 ### Modified Capabilities
 
+- `office-view`: the Threads panel, folding and filtering by project, free teammates, the Teammates view.
 - `agent-state`: a mandatory role on every thread, strict seating by role, one specialist per thread, hiring,
   the limit and the queue across projects, the reception desk, a model per role.
-- `work-pipeline`: a feature as a chain of threads sized by the change, one row, each phase credited to its
-  teammate, a hand-off approves nothing.
+- `work-pipeline`: a feature as a chain of threads sized by the change, a row with six steps, each credited to
+  its teammate, a link instead of an Approve button when a pull request exists, only what the office knows.
 
 ## Impact
 
@@ -88,4 +92,5 @@ next step: a model can only be chosen per role when the right role actually does
   if a real bottleneck appears.
 - **Cheapest model** for the Release keeper and for quick fixes only. Approved for these two cases; anything
   stronger stays behind the owner's approval.
+- **The layout.** The owner approved the Threads panel and the Teammates view on the prototype.
 - **Dropping PR #239 (rotation).** Close it once this is approved.
