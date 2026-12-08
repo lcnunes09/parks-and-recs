@@ -2334,6 +2334,7 @@ a.answer-place {
 
 .queued .waits {
   color: var(--muted);
+}
 
 /* "Show me" as a real link to the pull request or thread, a small "Thread" link beside it, and the quiet note
    when no link is known (show-me-opens-pr-or-thread). A link looks like the button it replaces. */
