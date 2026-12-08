@@ -91,6 +91,8 @@ const modelUsage = z.object({
  */
 const usage = z.object({
   part: id.max(64),
+  /** The model that wrote the log's latest answer (model-follows-session). A bad name drops just this field. */
+  latest: z.string().regex(MODEL_PATTERN).optional().catch(undefined),
   models: z.record(z.string().regex(MODEL_PATTERN), modelUsage).refine((models) => {
     const count = Object.keys(models).length;
     return count >= 1 && count <= MAX_USAGE_MODELS;

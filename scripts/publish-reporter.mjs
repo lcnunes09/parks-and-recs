@@ -2,6 +2,7 @@
 // (one-teammate-per-thread). Run on your own computer:  npm run office:publish-reporter
 // It reads OFFICE_RELAY_URL and OFFICE_RELAY_COMPUTER_KEY from ~/.parks-and-recs/office.env. The key is only ever
 // sent to your relay, and never printed.
+//   --json   print only {"hash": ..., "line": ...} (what parks-update reads); the setup line holds no key.
 /* eslint-disable security/detect-non-literal-fs-filename -- paths are inside this repository and the owner's own office folder */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -45,8 +46,13 @@ if (answer.status !== 201) {
   process.exit(1);
 }
 
-console.log(`Put the reporter on your relay (checksum ${hash}).\n`);
-console.log(
-  "Setup line for a cloud environment (replaces the older cloud-hooks line; changing it is your call):\n",
-);
-console.log(`  ${cloudSetupLine(url, hash)}`);
+const line = cloudSetupLine(url, hash);
+if (process.argv.includes("--json")) {
+  console.log(JSON.stringify({ hash, line }));
+} else {
+  console.log(`Put the reporter on your relay (checksum ${hash}).\n`);
+  console.log(
+    "Setup line for a cloud environment (replaces the older cloud-hooks line; changing it is your call):\n",
+  );
+  console.log(`  ${line}`);
+}

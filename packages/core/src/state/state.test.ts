@@ -398,6 +398,50 @@ describe("status line", () => {
 });
 
 describe("session facts", () => {
+  const usageNote = (latest: string | undefined, part = "main") => ({
+    usage: {
+      part,
+      models: { [latest ?? "claude-sonnet-5-5"]: { input: 1, cacheWrite: 0, cacheRead: 0, output: 1 } },
+      ...(latest !== undefined ? { latest } : {}),
+    },
+  });
+
+  it("The model follows the latest answer: a session that started on Opus and now answers on Sonnet shows Sonnet", () => {
+    const events = [
+      event("session_started", { model: "claude-opus-5-5" }),
+      event("reply_ready", { at: T0 + MINUTE, ...usageNote("claude-sonnet-5-5") }),
+    ];
+    expect(stateOf("builder", events, T0 + MINUTE).model).toBe("claude-sonnet-5-5");
+  });
+
+  it("The model follows the latest answer: a session that moved up to Opus shows Opus", () => {
+    const events = [
+      event("session_started", { model: "claude-sonnet-5-5" }),
+      event("reply_ready", { at: T0 + MINUTE, ...usageNote("claude-opus-5-5") }),
+    ];
+    expect(stateOf("builder", events, T0 + MINUTE).model).toBe("claude-opus-5-5");
+  });
+
+  it("The model follows the latest answer: keeps the start model before any answer, and when a note names none", () => {
+    const events = [
+      event("session_started", { model: "claude-sonnet-5-5" }),
+      event("reply_ready", { at: T0 + MINUTE, ...usageNote(undefined) }),
+    ];
+    expect(stateOf("builder", events, T0 + MINUTE).model).toBe("claude-sonnet-5-5");
+  });
+
+  it("The model follows the latest answer: a helper's model does not change its starter's", () => {
+    const events = [
+      event("session_started", { model: "claude-sonnet-5-5" }),
+      event("subagent_finished", {
+        at: T0 + MINUTE,
+        helper: "reviewer",
+        ...usageNote("claude-haiku-5-5", "ag_1"),
+      }),
+    ];
+    expect(stateOf("builder", events, T0 + MINUTE).model).toBe("claude-sonnet-5-5");
+  });
+
   it("Which model: keeps the model, place and name from the start of the session through later notes", () => {
     const events = [
       event("session_started", { model: "claude-opus-5", runsIn: "terminal", sessionName: "Fix login" }),
