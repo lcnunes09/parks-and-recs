@@ -68,23 +68,24 @@ another. Another phase of the same feature is another thread.
 
 ### Requirement: A thread with no role waits for one
 When a thread arrives with no role, or with a word that is not on the list, the office SHALL NOT guess one from
-its branch, its title or its project. It SHALL keep the thread at a reception desk marked "no role yet", still
-shown as working, and SHALL ask in Needs you who should have it, with one choice for each role.
+its branch, its title or its project. It SHALL keep the thread on a holding place on the generalist, shown as a row
+in the Threads panel marked "no role yet" and still working, with a way to choose its role from the row, one
+choice for each role.
 
 #### Scenario: No role stated
 - **WHEN** a thread starts with a title that names no role
-- **THEN** the office shows it at the reception desk as "no role yet" and asks in Needs you who should have it
+- **THEN** the office shows it as a "no role yet" row, held on Sam, with a way to choose a role
 
 #### Scenario: A word that is not a role
 - **WHEN** a thread's title starts with a word that is not on the list
 - **THEN** the office treats it as having no role, and does not pick a teammate
 
 #### Scenario: The owner chooses a role
-- **WHEN** the owner chooses Reviewer for a thread at the reception desk
-- **THEN** the thread is seated on the reviewer and the question leaves Needs you
+- **WHEN** the owner chooses Reviewer for a "no role yet" row
+- **THEN** the thread is seated on the reviewer and the row no longer says "no role yet"
 
 #### Scenario: Waiting is honest
-- **WHEN** a thread sits at the reception desk
+- **WHEN** a thread has no role yet
 - **THEN** the office shows that it is working and waiting for a role, never that it is paused
 
 ### Requirement: When nobody with the role is free, the office hires an extra with that role
@@ -119,7 +120,7 @@ number the owner sets in the team list (zero means never hire).
 
 #### Scenario: The limit is reached
 - **WHEN** four extras are working and a new thread needs a builder while Leo has a thread
-- **THEN** the office does not hire a fifth extra, and the thread is shown waiting for a builder
+- **THEN** the office does not hire a fifth extra, and the thread is shown as waiting for a Builder
 
 #### Scenario: The limit is shared
 - **WHEN** two projects have two extras each and a third thread in either project needs one
@@ -127,7 +128,7 @@ number the owner sets in the team list (zero means never hire).
 
 ### Requirement: Work beyond the limit waits in view, first come first served
 When the limit is reached, a thread that needs a role nobody has free SHALL wait in a queue the owner can see,
-shown as "waiting for a builder" with its project. It SHALL take the first teammate with that role who frees up,
+shown as "Waiting N min for a Builder" with its project, and the thread first in line marked "first in line". It SHALL take the first teammate with that role who frees up,
 or the first hire slot that opens, in the order the threads arrived, whichever project they belong to. A waiting
 thread SHALL still show as working, because the office only follows work and cannot hold it back.
 
@@ -143,9 +144,13 @@ thread SHALL still show as working, because the office only follows work and can
 - **WHEN** a thread from one project and a thread from another both wait for a builder, and the first one arrived earlier
 - **THEN** the earlier one is seated first, and the queue names each thread's project
 
+#### Scenario: First in line
+- **WHEN** two threads wait for a builder
+- **THEN** the one that arrived first reads "first in line" and shows how many minutes it has waited
+
 #### Scenario: Never hire
 - **WHEN** the owner sets the limit to zero and a Builder thread starts while Leo has a thread
-- **THEN** the second thread is shown waiting for a builder
+- **THEN** the second thread is shown as waiting for a Builder
 
 #### Scenario: The wait is honest
 - **WHEN** a thread is waiting for a teammate
@@ -154,7 +159,7 @@ thread SHALL still show as working, because the office only follows work and can
 ### Requirement: Each role has a model, and some run on the cheapest
 The team list SHALL set the model each role runs on, with Sonnet 5.5 as the default. The Release keeper and Quick
 fix threads SHALL run on the cheapest model. A stronger model for any role SHALL still need the owner's approval.
-The office SHALL show the model a thread is actually using, as it does today.
+The office SHALL show the model a thread is actually using, as it does today. It SHALL NOT start or switch a model itself: the team list records the intended model, and the starter or the owner applies it.
 
 #### Scenario: The release keeper
 - **WHEN** the owner looks at the team list
