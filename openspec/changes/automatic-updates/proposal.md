@@ -80,7 +80,7 @@ All four were decided by the owner on 2026-12-08, taking the recommendation each
 1. **Which way the cloud reporter is trusted: decided, a signed note.** Your computer signs each new reporter; the
    setup line checks the signature before installing anything. Even someone who got into your Cloudflare account
    could not make your cloud threads run their code.
-2. **Automatic updates: decided, off until you switch them on once.** After that they apply to every computer.
+2. **Automatic updates: decided, off until you switch them on.** Decided on 2026-12-08: the switch applies to each computer separately, so each computer asks once.
 3. **Putting the relay online without you asking: decided, yes**, but only from a clean copy of the latest main
    version while Cloudflare is signed in.
 4. **One migration paste: decided, accepted.** Moving to the new line is one last manual paste per cloud environment.
