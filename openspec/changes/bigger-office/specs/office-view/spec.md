@@ -3,14 +3,14 @@
 ## MODIFIED Requirements
 
 ### Requirement: The office grows with the team
-The home office SHALL never move or change size. Hired teammates SHALL sit in a hires wing behind it, in rows of
+The home office SHALL never move or change size. Hired teammates SHALL sit in a hires wing beside it, on the side away from the lake and the road, in rows of
 four desks, up to 12. The wing SHALL be built when the first teammate is hired and stay once built. A hired
 teammate's desk SHALL never move for as long as they are hired, including after a reload. Every other agent added
 to the roster after the home team SHALL get a desk in the same wing.
 
 #### Scenario: A new hire
 - **WHEN** the first teammate is hired and the office has no hires wing
-- **THEN** the hires wing is built behind the home office with one row of four desks, the new teammate sits in it,
+- **THEN** the hires wing is built beside the home office with one row of four desks, the new teammate sits in it,
   and nobody in the home office has moved
 
 #### Scenario: A new wing
@@ -28,7 +28,7 @@ to the roster after the home team SHALL get a desk in the same wing.
 ## ADDED Requirements
 
 ### Requirement: An extras area with a pod for each role
-Extras SHALL sit in an extras area behind the home office. The area SHALL hold one pod of four desks for each role
+Extras SHALL sit in an extras area beyond the hires wing, on the same side. The area SHALL hold one pod of four desks for each role
 that has had an extra, drawn in the colour of that role. A role's pod SHALL be built when its first extra needs it
 and shrink desk by desk as extras leave. The pod's walls SHALL stay once built.
 
@@ -76,8 +76,8 @@ on screen, so zooming in brings fuller tags back.
 ### Requirement: What each tag level shows
 At the full level a tag SHALL show what the office shows today, minus repeated words. At the name-only level a tag
 SHALL show only a colour dot, the name and a cloud sign when the thread runs in the cloud. At the ring level each
-person SHALL be a ring in their role's colour with no text, and a chip SHALL count each crowd by role. At every
-level a person's name SHALL show on hover, tap or when they are picked.
+person SHALL be a ring in their role's colour with no text, and a chip SHALL count each role in each place when two
+or more share it. At every level a person's name SHALL show on hover, tap or when they are picked.
 
 #### Scenario: A busy day
 - **WHEN** fourteen people are on screen
@@ -85,7 +85,7 @@ level a person's name SHALL show on hover, tap or when they are picked.
 
 #### Scenario: A crowd
 - **WHEN** twenty people are on screen
-- **THEN** people are rings in their role's colour, a chip such as "Builders 4" counts each role, and a person's name
+- **THEN** people are rings in their role's colour, a chip such as "Builders 4" counts the Builders in each place (the home office, the hires wing, one pod, the standing desks), and a person's name
   shows when the owner hovers or taps them
 
 ### Requirement: Who needs you is always readable
@@ -165,13 +165,13 @@ keep the same limits. Everything that needs the owner SHALL stay in the Threads 
 - **THEN** Hires and Extras are not offered
 
 ### Requirement: The office says when it is nearly full
-When 90% of the seats are taken, the Control tower SHALL show one calm line such as "Office 40 of 45 seats". The line
+When 90% of the seats are taken, the Control tower SHALL show one calm line such as "Office 45 of 50 seats". The line
 SHALL be information only: not orange, with no sound, no badge and no count in the tab. It SHALL disappear when seats
 free up. Seats SHALL count every desk the office can have under its current limits, including standing desks.
 
 #### Scenario: Nearly full
-- **WHEN** 40 of 45 seats are taken
-- **THEN** the Control tower shows "Office 40 of 45 seats", in calm grey
+- **WHEN** 45 of 50 seats are taken
+- **THEN** the Control tower shows "Office 45 of 50 seats", in calm grey
 
 #### Scenario: Plenty of room
 - **WHEN** fewer than 90% of the seats are taken
@@ -179,7 +179,7 @@ free up. Seats SHALL count every desk the office can have under its current limi
 
 ### Requirement: Nobody is dropped or hidden when the office is full
 When every desk and standing desk is taken, threads SHALL wait in line as the temporary teammates change defines. A
-count chip such as "+3 in the cloud" SHALL stay at the top of the office. The Threads panel SHALL always list
+count chip such as "+3 waiting" SHALL stay at the top of the office. The Threads panel SHALL always list
 everyone, whatever the 3D office shows.
 
 #### Scenario: All seats taken
@@ -187,9 +187,9 @@ everyone, whatever the 3D office shows.
 - **THEN** the thread waits in line, the chip counts it, and the Threads panel lists it
 
 ### Requirement: A full office still works
-With about 45 people, a built wing and every pod, the office SHALL stay usable on an ordinary computer and on a
+With about 50 people, a built wing and every pod, the office SHALL stay usable on an ordinary computer and on a
 phone, and SHALL spend no language-model tokens.
 
-#### Scenario: Forty-five people
-- **WHEN** the office shows 45 people
+#### Scenario: Fifty people
+- **WHEN** the office shows 50 people
 - **THEN** the camera, tags and cards respond without noticeable delay, and no tokens are spent
