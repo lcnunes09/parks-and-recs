@@ -73,3 +73,25 @@ The office SHALL keep a short history of updates that were applied (what, when, 
 #### Scenario: You ask what changed
 - **WHEN** you open the update history
 - **THEN** you see the recent updates in plain words, newest first, including any that failed and why
+
+### Requirement: The status has one fixed home and stays quiet
+The office SHALL show the update status as an Updates card in the Control tower, always present. A small badge reading "1 update step left" SHALL appear at the top right of every screen only while the state is "one thing left for you", and SHALL open that card. The status SHALL NOT use the needs-you colour, a sound, the alert lantern or the tab count, because it is information and not a thread waiting on you.
+
+#### Scenario: Nothing is left
+- **WHEN** the state is up to date, updating, on its way or could not check
+- **THEN** the Updates card shows it and no badge appears
+
+#### Scenario: One thing is left
+- **WHEN** the state is "one thing left for you"
+- **THEN** the badge appears, is dark and silent, is not counted in any tab, and opens the Updates card
+
+### Requirement: The card reads the same way every time
+The Updates card SHALL show, in this order: one short headline, one detail line, the single action if any, when it last checked in your local time, and the switch. A "Details" link SHALL show four rows (this computer, relay, cloud reporter, release), each "up to date", "behind", "not known yet" or "not applicable", in plain grey text. A "What changed" link SHALL open the update history.
+
+#### Scenario: Wording per state
+- **WHEN** the state is up to date, updating, on its way, one thing left or could not check
+- **THEN** the headline reads "You are up to date", "Updating now", "An update is on its way", "One thing left for you" or "Could not check for updates", and "on its way" only appears when updating by itself is on
+
+#### Scenario: The action names its next step
+- **WHEN** one thing is left
+- **THEN** the card shows the action's title, where to do it, the command ready to copy, what happens afterwards, and "1 more waiting" if others remain, and nothing about the others until this one is done

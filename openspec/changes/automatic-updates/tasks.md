@@ -30,4 +30,4 @@
 
 - [ ] 5.1 Update install and cloud-crew docs: one-time paste, then never
 - [ ] 5.2 Migration note: replace the old line once; both keep working until then
-- [ ] 5.3 UX designer check of the status wording and place before any screen is built
+- [x] 5.3 UX designer check of the status wording and place before any screen is built (drawn in section 7 of the Team Area Threads design page; spec updated to match)

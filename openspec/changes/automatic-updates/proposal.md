@@ -70,7 +70,7 @@ None. (The earlier one-step update keeps working as the way to run everything on
 - Changing anything about your Cloudflare plan or settings.
 - Reading or writing your cloud environment's settings, which is not possible from here.
 - Publishing releases on your behalf.
-- Drawing the status in the office: this needs a design check by the UX designer before it is built.
+- Building the status screens: the design is drawn (section 7 of the Team Area Threads design page) and checked by the UX designer; the screens are built later from it.
 - Updating the cloud reporter inside cloud threads that are already running (only new threads get the new one).
 
 ## Sign-off points

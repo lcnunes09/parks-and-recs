@@ -9,7 +9,7 @@ A computer SHALL apply updates by itself only after you turned automatic updates
 
 #### Scenario: You turn it on
 - **WHEN** you turn automatic updates on in the office
-- **THEN** the office says plainly what it will do by itself and what it never will, and the choice is remembered on this computer
+- **THEN** the office first lists what it will do by itself and what it never will, with "Turn on" and "Not now", and only then remembers the choice on this computer. The switch is labelled "On this computer". Turning it off needs no question.
 
 ### Requirement: The office checks regularly and cheaply
 The office SHALL check for waiting updates when it starts and then a few times a day, using no tokens, and SHALL stay within the limits of the services it asks.
