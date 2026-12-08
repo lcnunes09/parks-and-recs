@@ -56,7 +56,7 @@ describe("connectRelay", () => {
     await vi.advanceTimersByTimeAsync(0);
 
     relay.record(event("e1"));
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(3_000);
     relay.stop();
 
     expect(recorded.map((e) => e.eventId)).toEqual(["e1"]);
@@ -80,7 +80,7 @@ describe("connectRelay", () => {
     });
     await vi.advanceTimersByTimeAsync(0);
     relay.record(event("e1"));
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(3_000);
     relay.stop();
 
     expect(recorded).toEqual([]);
@@ -193,7 +193,7 @@ describe("connectRelay with a line to the relay (cloud-status-in-real-time)", ()
     asked.length = 0;
     opened[0]?.onMessage('{"seq":1}');
     opened[0]?.onMessage('{"seq":2}');
-    await vi.advanceTimersByTimeAsync(249);
+    await vi.advanceTimersByTimeAsync(999);
     expect(asked).toEqual([]);
     await vi.advanceTimersByTimeAsync(1);
     expect(asked).toHaveLength(1);

@@ -1,12 +1,16 @@
 import type { AgentEvent } from "@parks-and-recs/core";
+import { failureDelay, unavailable } from "./backoff.ts";
 import type { RelaySettings } from "./relay-collector.ts";
 import { repeat } from "./repeat.ts";
 import type { Sharing } from "./sharing.ts";
 
 /** Notes per request: the relay takes at most this many at once. */
 export const BATCH = 20;
-/** How long notes wait to be sent together. Short, so other computers see them within seconds. */
-export const FLUSH_DELAY_MS = 1_000;
+/**
+ * How long notes wait to be sent together. Short enough that other computers see them within seconds, long enough
+ * that a busy hour makes one request every few seconds, not one every second (the relay's free plan counts requests).
+ */
+export const FLUSH_DELAY_MS = 3_000;
 /** When the relay cannot be reached, wait longer before trying again. */
 export const ERROR_DELAY_MS = 30_000;
 /** A note older than this is dropped rather than sent late: by then it would only confuse the other offices. */
@@ -28,6 +32,7 @@ export class RelayForwarder {
   private readonly deps: RelayForwarderDeps;
   private queue: { readonly at: number; readonly note: object }[] = [];
   private state: "waiting" | "sharing" | "refused" = "waiting";
+  private failures = 0;
 
   constructor(deps: RelayForwarderDeps) {
     this.deps = deps;
@@ -62,9 +67,11 @@ export class RelayForwarder {
     const batch = this.queue.slice(0, BATCH);
     try {
       await this.deps.send(batch.map((entry) => entry.note));
-    } catch {
-      return ERROR_DELAY_MS;
+    } catch (error) {
+      this.failures += 1;
+      return failureDelay(this.failures, error);
     }
+    this.failures = 0;
     this.queue = this.queue.slice(batch.length);
     return this.queue.length > 0 ? 0 : FLUSH_DELAY_MS;
   }
@@ -84,7 +91,7 @@ export function postToRelay(
       signal: AbortSignal.timeout(timeoutMs),
     });
     // 400 means a note broke the relay's rules: sending it again would never work, so let it go.
-    if (!response.ok && response.status !== 400) throw new Error(`relay answered ${String(response.status)}`);
+    if (!response.ok && response.status !== 400) throw unavailable(response);
   };
 }
 

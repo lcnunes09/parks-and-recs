@@ -72,8 +72,10 @@ and your computer still accepts no connections: your office opens the line, not 
 **The free plan also counts rows read** (5 million a day). The relay used to look at every stored note each time it
 added one or answered an ask, to tidy old ones away, so a full mailbox cost about 15,000 rows per request and
 the day's allowance was gone within hours. It now tidies by note number and reads a handful of rows. If the day's
-allowance ever runs out, the relay answers with errors until 00:00 UTC; the office keeps working and tries again
-every 30 seconds.
+allowance ever runs out, the relay answers "unavailable, try in 15 minutes" until 00:00 UTC. The office keeps working
+and waits longer after each failed try (30 seconds, then 1, 2, 5 and at most 10 minutes), so a relay that is
+down is not asked over and over. Busy hours also cost fewer requests: an office waits one second to gather news
+before asking, and sends its own notes every three seconds.
 
 **After you update the relay once** (`npx wrangler deploy` in `apps/relay`), restart the office
 (`npm run office:restart`) if it was running. The office's log then says "Listening to the relay for cloud news."

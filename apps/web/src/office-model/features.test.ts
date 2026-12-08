@@ -37,8 +37,22 @@ describe("featureAsks: what waits for your approval", () => {
         agentId: "spec-writer",
         words: "Iris finished the proposal for show-questions",
         button: "Approve the proposal",
+        approvable: true,
       },
     ]);
+  });
+
+  it("offers no tap on a step that has a pull request, which its merge approves", () => {
+    const withPr = feature({
+      waiting: "spec",
+      canApprove: false,
+      steps: [{ stage: "spec", seen: true, teammate: "spec-writer", working: false, pullRequest: "o/r#9" }],
+    });
+    expect(featureAsks([withPr], rows)[0]).toMatchObject({ approvable: false, pullRequest: "o/r#9" });
+  });
+
+  it("offers the tap on a step with no pull request, such as a prototype", () => {
+    expect(featureAsks([feature({ waiting: "spec", canApprove: true })], rows)[0]?.approvable).toBe(true);
   });
 
   it("says build and review in their own words", () => {

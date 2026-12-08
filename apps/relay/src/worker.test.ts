@@ -47,6 +47,25 @@ const note = {
   source: "claude_code_hook",
 };
 
+describe("the deployed relay, when its storage cannot be reached", () => {
+  it("answers 503 with a Retry-After, never a crash, so offices wait instead of retrying fast (daily limit)", async () => {
+    const env = {
+      MAILBOX: {
+        idFromName: (name: string) => name,
+        get: () => ({
+          fetch: () => Promise.reject(new Error("Exceeded allowed rows read in Durable Objects free tier")),
+        }),
+      },
+    } as unknown as Env;
+
+    const response = await worker.fetch(new Request("https://relay.example/notes?after=0"), env);
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("retry-after")).toBe("900");
+    expect(await response.text()).toBe("unavailable");
+  });
+});
+
 describe("the deployed relay", () => {
   it("sends every request to the one mailbox, which takes a note with the write key and gives it back with the read key", async () => {
     const { env, names } = cloudflare({ WRITE_KEY: WRITE, READ_KEY: READ });
