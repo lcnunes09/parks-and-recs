@@ -9,6 +9,16 @@ export interface DownloadedRelease {
   cleanup(): Promise<void>;
 }
 
+/** The project has published no release yet (GitHub answers "Not Found" for its latest release). */
+export class NoReleasesError extends Error {
+  readonly repo: string;
+  constructor(repo: string) {
+    super(`${repo} has no releases yet.`);
+    this.name = "NoReleasesError";
+    this.repo = repo;
+  }
+}
+
 export interface ReleaseSource {
   latestTag(): Promise<string>;
   download(tag: string): Promise<DownloadedRelease>;

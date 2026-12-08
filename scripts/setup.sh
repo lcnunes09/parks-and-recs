@@ -8,11 +8,35 @@
 #
 #   First time on a computer:  gh auth login
 #                              bash <(gh api -H 'Accept: application/vnd.github.raw' \
-#                                repos/lcnunes09/parks-and-recs/contents/scripts/setup.sh)
+#                                repos/<your-github-name>/parks-and-recs/contents/scripts/setup.sh)
+#   A fork or a copy with its own name: the line above names your copy. Or set PARKS_REPO=<owner>/<name>.
 #   Inside your copy:          bash scripts/setup.sh [--ask-skipped]
 set -euo pipefail
 
-REPO="lcnunes09/parks-and-recs"
+# The project to set up from: PARKS_REPO if you set it, else the copy this script sits in, else the original.
+UPSTREAM_REPO="lcnunes09/parks-and-recs"
+REPO_SHAPE='^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
+choose_repo() {
+  local named="${PARKS_REPO:-}" here="" url=""
+  if [[ "$named" =~ $REPO_SHAPE && "$named" != *..* ]]; then
+    printf '%s' "$named"
+    return
+  fi
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd || true)"
+  if [ -n "$here" ] && url="$(git -C "$here" remote get-url origin 2>/dev/null)"; then
+    url="${url#https://github.com/}"
+    url="${url#ssh://git@github.com/}"
+    url="${url#git@github.com:}"
+    url="${url%.git}"
+    url="${url%/}"
+    if [[ "$url" =~ $REPO_SHAPE && "$url" != *..* ]]; then
+      printf '%s' "$url"
+      return
+    fi
+  fi
+  printf '%s' "$UPSTREAM_REPO"
+}
+REPO="$(choose_repo)"
 NODE_MIN="22.22.2"
 NPM_PIN="npm@12.2.3"
 # The secret scanner the commit check runs. Same major version (8) as CI's gitleaks-action; see

@@ -137,9 +137,9 @@ const QUESTIONS: readonly Question[] = [
     label: "Fun-budget key",
     about: [
       "Fun-budget key: an Anthropic API key (starts with sk-ant-) that pays for the agents' café chat lines.",
-      '  It comes from the Claude Console, workspace "Parks & Recs fun", and is not your Claude Max sign-in.',
+      "  It comes from a workspace in your Claude Console that has a monthly spend limit, and is not your Claude Max sign-in.",
       "  Only ONE computer needs it: each office keeps its own daily budget, so two would spend twice as much.",
-      '  Find it: Claude Console > workspace "Parks & Recs fun" > API keys. The Console shows a key only once,',
+      "  Find it: Claude Console > your workspace > API keys. The Console shows a key only once,",
       "  so if you didn't save it, make a new one there.",
       "  Skip it: the agents stay quiet at the café, and everything else works. Skip it on all but one computer.",
     ],

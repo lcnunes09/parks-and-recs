@@ -25,6 +25,7 @@
     "build": "npm run build --workspaces --if-present",
     "prepare": "sh scripts/install-git-hooks.sh",
     "office:update": "node packages/updater/src/cli.ts update",
+    "office:follow-original": "node packages/updater/src/cli.ts follow-original",
     "office:sync-cloud": "node packages/updater/src/cli.ts sync-cloud",
     "office:rollback": "node packages/updater/src/cli.ts rollback",
     "office:restart": "node packages/updater/src/cli.ts restart",

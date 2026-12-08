@@ -36,8 +36,11 @@ missing and asks only for keys this computer doesn't have:
 
 ```bash
 gh auth login
-bash <(gh api -H 'Accept: application/vnd.github.raw' repos/lcnunes09/parks-and-recs/contents/scripts/setup.sh)
+bash <(gh api -H 'Accept: application/vnd.github.raw' repos/<your-github-name>/parks-and-recs/contents/scripts/setup.sh)
 ```
+
+Using a fork, or your own copy? Put your own GitHub name where it says `<your-github-name>` (for the original project, that is `lcnunes09`). More in
+[docs/install.md](docs/install.md#forks-clones-and-new-computers).
 
 Details, and adding another computer: [docs/install.md](docs/install.md#set-up-a-computer-with-one-command).
 
