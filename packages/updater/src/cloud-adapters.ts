@@ -123,6 +123,9 @@ export class FileCloudState implements StatePort {
       const state: CloudSyncState = {};
       if ("relay" in parsed && typeof parsed.relay === "string") state.relay = parsed.relay;
       if ("reporter" in parsed && typeof parsed.reporter === "string") state.reporter = parsed.reporter;
+      if ("line" in parsed && typeof parsed.line === "string") state.line = parsed.line;
+      if ("publishedAt" in parsed && typeof parsed.publishedAt === "string")
+        state.publishedAt = parsed.publishedAt;
       return state;
     } catch {
       // Missing or damaged: start over, which only means one harmless repeat.

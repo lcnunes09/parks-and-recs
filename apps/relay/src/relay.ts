@@ -15,6 +15,8 @@ export interface RelayDeps {
    * here so the rules (who may listen) are tested without Cloudflare. Left out, the relay has no line.
    */
   readonly listen?: (request: Request) => Response;
+  /** A plain fingerprint of the relay's files, stamped when it was put online (automatic-updates). */
+  readonly build?: string;
 }
 
 /** A note is a few hundred bytes; a full batch is far below this. */
@@ -44,7 +46,7 @@ export async function handle(request: Request, deps: RelayDeps): Promise<Respons
   const url = new URL(request.url);
   const key = bearerKey(request.headers.get("authorization"));
 
-  if (url.pathname === "/health" && request.method === "GET") return json(200, { status: "ok" });
+  if (url.pathname === "/health" && request.method === "GET") return json(200, buildStamp(deps.build));
   if (url.pathname === "/seed" && request.method === "GET") {
     if (!(await keyMatches(key, deps.readKey))) return NOT_ALLOWED();
     return json(200, { seed: deps.mailbox.seed() });
@@ -55,6 +57,7 @@ export async function handle(request: Request, deps: RelayDeps): Promise<Respons
     if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") return text(426, "upgrade required");
     return deps.listen(request);
   }
+  if (url.pathname === "/reporter/current") return currentNoteRoute(request, key, deps);
   const wanted = /^\/reporter\/([0-9a-f]{64})$/.exec(url.pathname)?.[1];
   if (wanted !== undefined) return reporterRoute(request, wanted, key, deps);
   if (url.pathname !== "/notes") return text(404, "not found");
@@ -71,6 +74,58 @@ export async function handle(request: Request, deps: RelayDeps): Promise<Respons
     return json(200, { notes: deps.mailbox.after(Number(after)).map(({ seq, note }) => ({ seq, note })) });
   }
   return text(404, "not found");
+}
+
+const BUILD = /^[0-9a-f]{6,64}$/;
+/** Health says which build is online only when the stamp is a plain fingerprint: nothing else is ever echoed. */
+const buildStamp = (build: string | undefined) =>
+  build !== undefined && BUILD.test(build) ? { status: "ok", build } : { status: "ok" };
+
+/** A signed note is two short pieces of text. */
+const MAX_NOTE_BYTES = 2_048;
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
+/** The parts of a signed note's text the relay may look at; it does not check the signature, it has no say in trust. */
+function readSignedNote(body: string): { n: number; sha256: string } | undefined {
+  try {
+    const { manifest, signature } = JSON.parse(body) as Record<string, unknown>;
+    if (typeof manifest !== "string" || typeof signature !== "string" || !BASE64.test(signature))
+      return undefined;
+    const { v, n, sha256 } = JSON.parse(manifest) as Record<string, unknown>;
+    if (v !== 1 || typeof n !== "number" || !Number.isInteger(n) || n < 0) return undefined;
+    if (typeof sha256 !== "string" || !/^[0-9a-f]{64}$/.test(sha256)) return undefined;
+    return { n, sha256 };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The signed note that says which kept file is the current cloud reporter (automatic-updates). Your computer's key
+ * puts it in; anyone may read it with no key (setup runs before any key arrives, and the note holds nothing secret).
+ * The relay refuses a note that names a file it does not hold or whose number does not go up, but it never
+ * decides trust: a cloud thread checks the signature itself, with a key that is not on the relay.
+ */
+async function currentNoteRoute(request: Request, key: string, deps: RelayDeps): Promise<Response> {
+  if (request.method === "GET") {
+    const kept = deps.mailbox.currentReporterNote();
+    return kept === undefined
+      ? text(404, "not found")
+      : new Response(kept, { status: 200, headers: { "content-type": "application/json" } });
+  }
+  if (request.method !== "PUT") return text(404, "not found");
+  if (!(await keyMatches(key, deps.computerKey))) return NOT_ALLOWED();
+  const body = await request.text();
+  if (new TextEncoder().encode(body).length > MAX_NOTE_BYTES) return text(413, "too big");
+  const fields = readSignedNote(body);
+  if (fields === undefined) return text(400, "the note is not a signed note");
+  if (deps.mailbox.reporter(fields.sha256) === undefined)
+    return text(400, "the relay does not hold that file");
+  const kept = deps.mailbox.currentReporterNote();
+  const have = kept === undefined ? undefined : readSignedNote(kept);
+  if (have !== undefined && fields.n <= have.n) return text(409, "the number must go up");
+  deps.mailbox.keepCurrentReporterNote(body);
+  return text(201, "");
 }
 
 /** The cloud reporter is one file, a little over half a megabyte; this leaves room to grow. */

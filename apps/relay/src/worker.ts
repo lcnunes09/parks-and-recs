@@ -16,6 +16,8 @@ export interface Env {
   readonly READ_KEY?: string;
   /** Lets your offices share their own notes (one-office): `wrangler secret put COMPUTER_KEY`. */
   readonly COMPUTER_KEY?: string;
+  /** Fingerprint of the relay's files, stamped at deploy with `wrangler deploy --var BUILD:<hash>`; not a secret. */
+  readonly BUILD?: string;
 }
 
 /** An open line, as far as the relay needs to know it. */
@@ -69,6 +71,7 @@ export class RelayMailbox {
       writeKey: this.env.WRITE_KEY ?? "",
       readKey: this.env.READ_KEY ?? "",
       computerKey: this.env.COMPUTER_KEY ?? "",
+      ...(this.env.BUILD !== undefined ? { build: this.env.BUILD } : {}),
       ...(this.canListen() ? { listen: () => this.openLine() } : {}),
     });
   }

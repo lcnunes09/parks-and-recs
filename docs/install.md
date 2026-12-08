@@ -426,9 +426,10 @@ office it also:
 1. **Puts the relay online** with the project's own wrangler, only when the relay's files changed since this
    computer last did it. If Cloudflare isn't signed in it says so in one line (run `cd apps/relay && npx wrangler login`
    once, then `npm run office:sync-cloud`).
-2. **Publishes the cloud reporter**, only when it changed. If it did, it says "Your cloud setup line CHANGED" and
-   prints the new line: paste it into your cloud environment's setup script and start a new thread. If it says
-   "nothing to paste", you're done.
+2. **Publishes the cloud reporter**, only when it changed, with a signed note (see
+   [the cloud crew guide](cloud-crew.md)). Your cloud setup line does not change when the reporter does, so it says
+   "Your cloud setup line is unchanged" and you paste nothing. It tells you to paste only the first time, or if your
+   relay address or signing key changed.
 3. **Restarts the office** when the update itself didn't (an update that installed a new version already
    restarted it), so a changed `office.env` takes effect.
 
@@ -436,6 +437,21 @@ The relay and reporter steps are skipped, with one line saying why, when this fo
 changes in the relay or reporter files, so old code is never put online. They never stop the update. You don't
 need a new release for this: it runs from the project folder, so it works as soon as `parks-update` has pulled it.
 `npm run office:sync-cloud` runs just the relay and reporter steps.
+
+### Updates by themselves (optional, off until you turn it on)
+
+The office checks for waiting updates when it starts and a few times a day, using no tokens. With nothing turned
+on it only reports what is waiting, writing it to `~/.parks-and-recs/update-status.json` (the screens for it come
+separately). Run `npm run office:check-updates` to check right now.
+
+To let this computer apply updates itself, run `npm run office:auto-update on` (and `off` to stop). It then, by
+itself: brings in merged changes (fast-forward only), installs the project's packages, puts the relay and cloud
+reporter online (only from a clean `main`, and only while Cloudflare is signed in), and switches to a new release
+at a quiet moment (no agent has worked for five minutes, and never while an approval is waiting for you). It never
+publishes a release, never touches a folder that is not a clean `main`, and never changes your Cloudflare plan or
+settings. A step that fails is retried after 1 and 5 minutes, then stopped and shown as the one thing left. What
+it did is kept for 30 days in `~/.parks-and-recs/update-history.json`, in fixed phrases that hold no key or
+account detail. `npm run office:check-updates -- --restart-now` lets a waiting restart go ahead.
 
 The last line of `parks-update` (and of `npm run office:restart` and `npm run office:rollback`) is your office's
 address, such as "Your office: http://localhost:4317/. New browser? Run parks-open." In a browser that has

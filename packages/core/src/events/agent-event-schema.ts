@@ -108,6 +108,9 @@ const usage = z.object({
 export type ModelUsage = z.infer<typeof modelUsage>;
 export type WorkUsage = z.infer<typeof usage>;
 
+/** A reporter build is a counter, not a date or a hash: far below this for the life of the project. */
+const MAX_REPORTER_BUILD = 1_000_000;
+
 /**
  * The allow-list of fields. `z.object` strips any key not named here, so new or
  * sensitive fields (prompt, file contents, ...) can never pass through by accident.
@@ -133,6 +136,8 @@ export const agentEventSchema = z.object(
     // The feature: the topic after the kind in the branch name, letters, numbers and dashes only.
     feature: z.string().regex(FEATURE_PATTERN).optional().catch(undefined),
     sessionName: label.optional().catch(undefined),
+    // Which cloud reporter produced the note: the small whole number of its signed note (automatic-updates).
+    reporterBuild: z.number().int().min(0).max(MAX_REPORTER_BUILD).optional().catch(undefined),
     // The role the thread's first message named, one tag from the closed list of eight; anything else is dropped.
     role: z.enum(ROLE_KEYS).optional().catch(undefined),
     topic: plainLine(MAX_TOPIC_LENGTH).optional().catch(undefined),
@@ -163,6 +168,7 @@ export const SOFT_FACTS = [
   "workKind",
   "feature",
   "sessionName",
+  "reporterBuild",
   "role",
   "topic",
   "device",
@@ -188,6 +194,8 @@ export type AgentEvent = Omit<ParsedEvent, (typeof SOFT_FACTS)[number]> & {
   readonly workKind?: WorkKind;
   /** The topic of the session's branch, such as "show-questions-in-needs-you": the feature it works on. */
   readonly feature?: string;
+  /** Which cloud reporter made the note (the number of its signed note); only cloud notes carry it. */
+  readonly reporterBuild?: number;
   /** The name you gave the session, if any. */
   readonly sessionName?: string;
   /** The role the thread's first message named ("Role: Builder" as "builder"), from the closed list of eight. */

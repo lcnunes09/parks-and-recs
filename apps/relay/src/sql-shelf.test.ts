@@ -148,3 +148,23 @@ describe("SqlShelf (the deployed relay's storage)", () => {
     expect(restarted.reporter("b".repeat(64))).toBe("// b");
   });
 });
+
+describe("SqlShelf, the signed note of the current reporter", () => {
+  it("keeps the newest note as text, and survives a restart", () => {
+    const sql = nodeSql();
+    expect(new SqlShelf(sql).currentNote()).toBeUndefined();
+    new SqlShelf(sql).keepCurrentNote("first");
+    new SqlShelf(sql).keepCurrentNote("second");
+    expect(new SqlShelf(sql).currentNote()).toBe("second");
+  });
+
+  it("reads one row to answer, so it costs next to nothing against the daily limit", () => {
+    const { sql, wholeTableScans, clear } = watchedSql();
+    const shelf = new SqlShelf(sql);
+    shelf.keepCurrentNote("x");
+    clear();
+    shelf.currentNote();
+    shelf.keepCurrentNote("y");
+    expect(wholeTableScans()).toEqual([]);
+  });
+});

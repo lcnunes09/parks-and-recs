@@ -65,6 +65,14 @@ export interface OfficeAppDeps {
     readonly view: () => PlanView;
     readonly save: (limits: PlanLimits) => void;
   };
+  /**
+   * The update status the updater last wrote (automatic-updates), read-only, and whether now is a quiet moment for a
+   * restart. Left out, the office has no update status to show.
+   */
+  readonly updates?: {
+    readonly status: () => unknown;
+    readonly quiet: () => { readonly idleForMs: number | undefined; readonly approvalOpen: boolean };
+  };
   /** Whether a Cloud crew relay is set up (yes/no only). */
   readonly cloudCrew?: boolean;
   /** Whether the relay refuses the office's read key right now (yes/no only). */
@@ -207,6 +215,14 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
       questionCount: deps.questions?.questions().length ?? 0,
       ...(deps.budget !== undefined ? { budget: deps.budget() } : {}),
     });
+  });
+
+  // Read-only: the updater writes the status; the office only passes it on, with how quiet the office is right now.
+  app.get("/update-status", withKey, async (_request, reply) => {
+    void reply.header("cache-control", "no-store");
+    const { updates } = deps;
+    if (updates === undefined) return reply.code(404).send({ error: "no update status here" });
+    return { status: updates.status() ?? null, quiet: updates.quiet() };
   });
 
   app.post("/events", withKey, async (request, reply) => {
