@@ -36,3 +36,23 @@ card SHALL still offer "Open the thread" for a cloud thread that told the office
 #### Scenario: A look-alike address
 - **WHEN** a note names a pull request or thread that is not in the expected shape
 - **THEN** it is ignored and the entry falls back as if it were not known
+
+## ADDED Requirements
+
+### Requirement: The same links wherever a piece of work is listed
+Wherever the office lists a piece of work with its links, including the Threads panel that brings Team and Needs
+you together, a pull request SHALL show as a badge with its number at the top right of the entry, and one
+"Thread" link SHALL sit beside it. An entry with no pull request SHALL show only the "Thread" link. The office
+SHALL show only the links it knows, and SHALL NOT add an "Open PR" button or a second button for the same thread.
+
+#### Scenario: A piece of work with a pull request
+- **WHEN** a thread has opened pull request 246 and the office knows its thread
+- **THEN** its entry shows a "PR 246" badge that opens the pull request, with one "Thread" link beside it
+
+#### Scenario: No pull request
+- **WHEN** a thread has not opened a pull request
+- **THEN** its entry shows only a "Thread" link, and no pull request badge
+
+#### Scenario: Nothing known
+- **WHEN** the office knows neither a pull request nor a thread for an entry
+- **THEN** the entry shows no link at all

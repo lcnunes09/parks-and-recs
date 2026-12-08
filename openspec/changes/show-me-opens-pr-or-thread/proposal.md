@@ -22,6 +22,10 @@ request, otherwise the conversation itself.
   "Open the thread" link.
 - **The office learns the pull request.** When a session opens a pull request, it tells the office which one,
   so the link is ready when the work is waiting for the owner.
+- **The same rule in the new Threads panel.** There, the pull request link is a badge with its number at the top
+  right of the entry, one "Thread" link sits beside it, and an entry without a pull request shows only the
+  "Thread" link. There is no "Open PR" button and no second thread button. Nothing is shown that the office does
+  not know.
 - Works for cloud and local sessions, and for any project, code or not.
 
 ## Out of scope
