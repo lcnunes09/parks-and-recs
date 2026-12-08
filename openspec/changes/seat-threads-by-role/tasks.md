@@ -29,15 +29,15 @@
 
 - [x] 5.1 The "no role yet" row with a role choice stored as an allow-listed override, and the queued wording "Waiting N min for a <Role> · first in line" (the panel is `name-the-ask-in-needs-you`)
 - [x] 5.2 Free teammates with portraits; the Teammates view on the Board with its count line and tap-to-open card, and the phone version
-- [ ] 5.3 Design check with screenshots against the approved prototype
+- [x] 5.3 Design check with screenshots against the approved prototype
 
 ## 6. Models, docs and rules
 
 - [x] 6.1 Failing test, then team list: a model per role; the Release keeper on the cheapest model; `quick_fix_model`; the helper definitions match
 - [x] 6.2 `docs/thread-seating.md`: the roles, both chains, the hand-off note and the starter's rule; the same line in the instructions of every agent that can start a thread and in `CLAUDE.md`; update the roster comments
 - [x] 6.3 Write the Generalist's rule in the docs and the agents' instructions: work out the job, name the chain, hand on, never do the later phases
-- [ ] 6.4 Close PR #239 once this is approved
+- [x] 6.4 Close PR #239 once this is approved
 
 ## 7. Check
 
-- [ ] 7.1 `npm test`, `npm run typecheck`, `npm run spec:validate`, `npm run lint`
+- [x] 7.1 `npm test`, `npm run typecheck`, `npm run spec:validate`, `npm run lint`
