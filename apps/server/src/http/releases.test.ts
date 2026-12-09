@@ -30,7 +30,7 @@ async function setup() {
   });
   const office = await liveOffice({ releases, bus });
   apps.push(office.app);
-  return { ...office, github, releases };
+  return { ...office, bus, github, releases };
 }
 
 const post = (port: number, body: unknown, key = TEST_TOKEN) =>
@@ -89,6 +89,24 @@ describe("releases over HTTP and in the window (spec: The owner approves each re
       headers: { authorization: `Bearer ${TEST_TOKEN}` },
     });
     expect(await response.json()).toMatchObject({ open: [{ id: "r1" }], history: [{ action: "inspect" }] });
+  });
+});
+
+describe("the release board's presses", () => {
+  it("Not now, Check again and edit change the card and tell every window", async () => {
+    const { releases, bus } = await setup();
+    const heard: string[] = [];
+    bus.subscribe((m) => {
+      if (m.kind === "releases_changed") heard.push(m.kind);
+    });
+    const { id } = await releases.request({ repo: "o/r" });
+    await releases.press({ action: "edit", id, version: "v1.5.0", notes: "My notes" });
+    expect(releases.view().open[0]).toMatchObject({ version: "v1.5.0", notes: "My notes" });
+    await releases.press({ action: "not-now", id });
+    expect(releases.view().held).toHaveLength(1);
+    await releases.press({ action: "check-again", id });
+    expect(releases.view().open).toHaveLength(1);
+    expect(heard).toHaveLength(4);
   });
 });
 

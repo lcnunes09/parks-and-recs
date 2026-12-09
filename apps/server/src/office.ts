@@ -22,13 +22,7 @@ import type { OfficeMessage } from "./bus/office-messages.ts";
 import { GATHER_MS } from "./relay/connect-relay.ts";
 import { ensureInstallId, ensureToken, type OfficeConfig } from "./config.ts";
 import { SqliteEventLog } from "./event-log/sqlite-event-log.ts";
-import Database from "better-sqlite3";
-import { ApprovalLedger } from "./release/approval.ts";
-import { GitHubApi } from "./release/github-api.ts";
-import { ReleaseHistory } from "./release/history.ts";
-import { ReleaseDesk } from "./release/release-desk.ts";
-import { ReleaseDoor } from "./release/release-door.ts";
-import { Releases } from "./release/releases.ts";
+import { openReleases } from "./release/open-releases.ts";
 import { rosaSettings } from "./release/rosa-setup.ts";
 import { funKeyFrom } from "./budget/anthropic-writer.ts";
 import type { Writer } from "./budget/fun-desk.ts";
@@ -584,21 +578,4 @@ function connectRelayFrom(
     ...connection,
     ...(sharing ? { device: sharing.device, fetchSeed: fetchSeedFromRelay(settings) } : {}),
   };
-}
-
-/** Rosa's door, desk and history on the real GitHub. The App's key is read from its file here and goes nowhere else. */
-function openReleases(
-  rosa: NonNullable<ReturnType<typeof rosaSettings>>,
-  dbPath: string,
-  bus: InProcessEventBus<OfficeMessage>,
-  now: () => number,
-): Releases | undefined {
-  const privateKeyPem = readIfThere(rosa.keyFile);
-  if (privateKeyPem === undefined) return undefined;
-  const ledger = new ApprovalLedger(now);
-  const history = ReleaseHistory.open(new Database(dbPath), now);
-  const github = new GitHubApi({ appId: rosa.appId, privateKeyPem, fetch, now });
-  const door = new ReleaseDoor({ github, ledger, history, allowList: rosa.repos });
-  const desk = new ReleaseDesk({ door, ledger, newId: () => randomBytes(8).toString("hex") });
-  return new Releases({ desk, history, bus });
 }

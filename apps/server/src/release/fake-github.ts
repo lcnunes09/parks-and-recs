@@ -26,6 +26,8 @@ export class FakeGitHub implements GitHubPort {
   readonly published: PublishCall[] = [];
   failInspect = false;
   refuse = false;
+  /** A server hiccup (not a refusal) for the next calls: the first `failCreates` creates fail. */
+  failCreates = 0;
 
   inspect(): Promise<ReleaseFacts> {
     return this.failInspect
@@ -34,6 +36,10 @@ export class FakeGitHub implements GitHubPort {
   }
 
   createRelease(call: PublishCall): Promise<{ url: string }> {
+    if (this.failCreates > 0) {
+      this.failCreates -= 1;
+      return Promise.reject(new Error("GitHub answered 502"));
+    }
     if (this.refuse) return Promise.reject(new GitHubRefusal("Resource not accessible by integration"));
     this.published.push(call);
     return Promise.resolve({ url: `https://github.com/${call.repo}/releases/tag/${call.version}` });

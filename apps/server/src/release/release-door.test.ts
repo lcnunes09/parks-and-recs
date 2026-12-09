@@ -89,6 +89,23 @@ describe("publish: the narrow door (spec: The limit holds even if Rosa misbehave
     expect(github.published).toEqual([{ ...details, draft: true }]);
   });
 
+  it("a server hiccup while publishing falls back to a draft", async () => {
+    ledger.approveFromCard(details);
+    github.failCreates = 1;
+    const result = await door.publish(details);
+    expect(result.status).toBe("drafted");
+    expect(github.published).toEqual([{ ...details, draft: true }]);
+  });
+
+  it("if the draft cannot be saved either, it stops and says so", async () => {
+    ledger.approveFromCard(details);
+    github.failCreates = 2;
+    const result = await door.publish(details);
+    expect(result.status).toBe("stopped");
+    expect(JSON.stringify(result)).toMatch(/draft could not be saved/);
+    expect(history.list()[0]).toMatchObject({ result: "stopped" });
+  });
+
   it("GitHub's refusal is final: it stops, says what was refused, and does not retry", async () => {
     ledger.approveFromCard(details);
     github.refuse = true;
