@@ -217,3 +217,67 @@ describe("SqlShelf hires (the daily read limit)", () => {
     expect(shelf.countHires("pending")).toBe(1);
   });
 });
+
+describe("SqlShelf joins (join-with-office-code)", () => {
+  const record = (at: number, extra: Record<string, unknown> = {}) => ({
+    name: "Work-PC",
+    publicKey: "p".repeat(43),
+    at,
+    ...extra,
+  });
+
+  it("keeps a request, numbers each change and counts by status", () => {
+    const shelf = new SqlShelf(nodeSql());
+    expect(shelf.putJoin("a", "waiting", record(1))).toBe(1);
+    expect(shelf.putJoin("b", "waiting", record(2))).toBe(2);
+    expect(shelf.putJoin("a", "refused", record(1))).toBe(3);
+
+    expect(shelf.joinsAfter(1, 10).map((j) => [j.id, j.seq])).toEqual([
+      ["b", 2],
+      ["a", 3],
+    ]);
+    expect(shelf.join("a")).toMatchObject({ status: "refused" });
+    expect(shelf.countJoins("waiting")).toBe(1);
+  });
+
+  it("lapses waiting requests asked before a time, and only those", () => {
+    const shelf = new SqlShelf(nodeSql());
+    shelf.putJoin("old", "waiting", record(10));
+    shelf.putJoin("new", "waiting", record(100));
+    shelf.putJoin("done", "approved", record(10, { sealed: "s" }));
+
+    shelf.expireJoins(50);
+
+    expect(shelf.join("old")?.status).toBe("expired");
+    expect(shelf.join("new")?.status).toBe("waiting");
+    expect(shelf.join("done")?.status).toBe("approved");
+  });
+
+  it("never reads the whole joins table: by id, by number or by status only", () => {
+    const db = new DatabaseSync(":memory:");
+    const scans: string[] = [];
+    const sql: Sql = {
+      exec: (query: string, ...bindings: unknown[]) => {
+        const args = bindings as SQLInputValue[];
+        for (const step of db.prepare(`EXPLAIN QUERY PLAN ${query}`).all(...args) as { detail: string }[])
+          if (/^SCAN joins\b/.test(step.detail)) scans.push(query);
+        const statement = db.prepare(query);
+        const rows =
+          /^\s*(select|update)/i.test(query) && /^\s*select/i.test(query)
+            ? (statement.all(...args) as Record<string, unknown>[])
+            : (statement.run(...args), []);
+        return { toArray: () => rows };
+      },
+    };
+    const shelf = new SqlShelf(sql);
+    shelf.putJoin("a", "waiting", record(1));
+
+    shelf.join("a");
+    shelf.joinsAfter(0, 100);
+    shelf.countJoins("waiting");
+    shelf.expireJoins(5);
+    shelf.putJoin("a", "approved", record(1, { sealed: "s" }));
+
+    expect(scans).toEqual([]);
+  });
+});

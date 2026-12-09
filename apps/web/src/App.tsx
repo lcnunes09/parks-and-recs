@@ -4,6 +4,7 @@ import { AgentCard } from "./panels/AgentCard.tsx";
 import { ChatSection } from "./panels/ChatSection.tsx";
 import { FoldHeader } from "./panels/FoldHeader.tsx";
 import { BoardTab } from "./panels/BoardTab.tsx";
+import type { OfficeCodeActions } from "./panels/OfficeCodeCard.tsx";
 import { ControlTowerTab } from "./panels/ControlTowerTab.tsx";
 import { KeyHelp } from "./panels/KeyHelp.tsx";
 import { ForYouTray } from "./panels/ForYouTray.tsx";
@@ -88,6 +89,8 @@ export interface AppProps {
   readonly onChooseRole?: (sessionId: string, role: string) => void;
   /** Sends your name for a project to the office (empty clears it). Left out (as in tests), cards have no Rename. */
   readonly onRenameProject?: (project: string, name: string) => void;
+  /** What the Office code card and the join requests can ask of the office. Left out (as in tests), they only show. */
+  readonly officeCodeActions?: OfficeCodeActions;
   /** The office icon's own drawing, for the tab's waiting badge. Left out, only the tab title counts. */
   readonly iconSvg?: string;
 }
@@ -113,6 +116,7 @@ export function App({
   onNameFeature,
   onChooseRole,
   onRenameProject,
+  officeCodeActions,
   iconSvg,
 }: AppProps) {
   const status = useStore(store, (s) => s.status);
@@ -135,6 +139,8 @@ export function App({
   const cloudCrew = useStore(store, (s) => s.cloudCrew);
   const modelRules = useStore(store, (s) => s.modelRules);
   const alerts = useStore(store, (s) => s.alerts);
+  const officeCode = useStore(store, (s) => s.officeCode);
+  const codeResult = useStore(store, (s) => s.codeResult);
   const work = useStore(store, (s) => s.work);
   const plan = useStore(store, (s) => s.plan);
   const features = useStore(store, (s) => s.features);
@@ -214,6 +220,8 @@ export function App({
           jumpKey={alerts.jumpKey}
           features={features}
           {...(onApproveFeature ? { onApproveFeature } : {})}
+          joinRequests={officeCode.waiting}
+          {...(officeCodeActions ? { onJoinAnswer: officeCodeActions.answer } : {})}
           open={needsOpen}
           onToggle={() => {
             setNeedsOpen(!needsOpen);
@@ -313,6 +321,10 @@ export function App({
                 onSelect={select}
                 modelRules={modelRules}
                 plan={plan}
+                officeCode={officeCode}
+                codeResult={codeResult}
+                phone={narrow}
+                {...(officeCodeActions ? { officeCodeActions } : {})}
                 {...(onModelAction ? { onModelAction } : {})}
               />
             ),

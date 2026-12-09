@@ -28,6 +28,10 @@ import {
   type Question,
   type PlanView,
   type WorkView,
+  parseCodeResult,
+  parseOfficeCodeView,
+  type CodeResult,
+  type OfficeCodeView,
 } from "../office-model/index.ts";
 
 /** WebSocket close code the office uses when the key is wrong (see the server's live window). */
@@ -76,7 +80,15 @@ export type ConnectionEvent =
       readonly projects?: readonly HeardProject[];
       /** The names you gave projects, by the office's name for each (tidy-office-panels). Left out by an older office. */
       readonly projectNames?: ProjectNames;
+      /** The Office code card and the requests to join (join-with-office-code). Never the code itself. */
+      readonly officeCode?: OfficeCodeView;
     }
+  /** The card or the requests changed (a request came, was answered, a switch moved, the code changed). */
+  | { readonly type: "office_code"; readonly officeCode: OfficeCodeView }
+  /** What came of "Make a new code" or "Change the keys". */
+  | ({ readonly type: "code_result" } & CodeResult)
+  /** The code, in answer to your Show or Copy. Handled inside the connection; never reaches the store. */
+  | { readonly type: "code"; readonly code: string | null }
   /** The list of projects changed: a new project, a newer last note, or one aged out. */
   | { readonly type: "projects"; readonly projects: readonly HeardProject[] }
   /** You renamed a project (in this or another window), or went back to its own name. */
@@ -217,6 +229,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     const alerts = parseAlerts(message.alerts);
     const projectNames = projectNamesOf(message.projectNames);
     const threads = threadBoardOf(message.threads);
+    const officeCode = parseOfficeCodeView(message.officeCode);
     return {
       type: "snapshot",
       ...(isVersion(message.version) ? { version: message.version } : {}),
@@ -238,7 +251,23 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(threads !== undefined ? { threads } : {}),
       ...(Array.isArray(message.projects) ? { projects: message.projects.filter(isHeardProject) } : {}),
       ...(projectNames !== undefined ? { projectNames } : {}),
+      ...(officeCode !== undefined ? { officeCode } : {}),
     };
+  }
+  if (message.type === "office_code") {
+    const officeCode = parseOfficeCodeView(message.officeCode);
+    return officeCode === undefined ? undefined : { type: "office_code", officeCode };
+  }
+  if (message.type === "code_result") {
+    const result = parseCodeResult(message);
+    return result === undefined ? undefined : { type: "code_result", ...result };
+  }
+  if (message.type === "code") {
+    return typeof message.code === "string" && message.code.length <= 2000
+      ? { type: "code", code: message.code }
+      : message.code === null
+        ? { type: "code", code: null }
+        : undefined;
   }
   if (message.type === "team" && Array.isArray(message.team))
     return { type: "team", team: message.team.filter(isSeatedMember) };
@@ -297,6 +326,7 @@ export class OfficeConnection {
   private cancelRetry: (() => void) | undefined;
   private failures = 0;
   private stopped = false;
+  private readonly codeAsks: ((code: string | null) => void)[] = [];
   private live = false;
 
   constructor(deps: OfficeConnectionDeps) {
@@ -330,6 +360,11 @@ export class OfficeConnection {
       onMessage: (text) => {
         const event = parseMessage(text);
         if (event === undefined) return;
+        if (event.type === "code") {
+          // The secret goes only to whoever pressed Show or Copy, and is never passed on to the store.
+          this.codeAsks.shift()?.(event.code);
+          return;
+        }
         if (event.type === "snapshot") {
           this.failures = 0;
           this.live = true;
@@ -427,6 +462,48 @@ export class OfficeConnection {
     if (!this.live || this.socket === undefined) return false;
     this.socket.send(JSON.stringify({ type: "rename_project", project, name }));
     return true;
+  }
+
+  /** Your Approve or Refuse on a computer that asked to join. Only on a live connection. */
+  answerJoin(id: string, answer: "approve" | "refuse"): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "join_answer", id, answer }));
+    return true;
+  }
+
+  /** The "Ask me before a computer joins" switch. Only on a live connection. */
+  setJoinApproval(on: boolean): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "join_approval", on }));
+    return true;
+  }
+
+  /** Asks the office to make a new code, or to change the keys. The answer comes back as `code_result`. */
+  makeCode(what: "new" | "change-keys"): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "code_make", what }));
+    return true;
+  }
+
+  /**
+   * Asks the office for the code, for Show or Copy. Resolves with the code (kept by the caller only as long as it
+   * is on screen or on the clipboard), or with nothing when there is none or the connection is not live.
+   */
+  revealCode(): Promise<string | null> {
+    if (!this.live || this.socket === undefined) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        const at = this.codeAsks.indexOf(done);
+        if (at >= 0) this.codeAsks.splice(at, 1);
+        resolve(null);
+      }, 10_000);
+      const done = (code: string | null) => {
+        clearTimeout(timer);
+        resolve(code);
+      };
+      this.codeAsks.push(done);
+      this.socket?.send(JSON.stringify({ type: "code_reveal" }));
+    });
   }
 
   /** 0.5 s, 1 s, 2 s … up to 10 s, each shortened by up to half at random so many windows do not retry together. */
