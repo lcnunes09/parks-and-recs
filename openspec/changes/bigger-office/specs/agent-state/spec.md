@@ -29,10 +29,10 @@ requires it.
 The number of extras allowed at once and the number of hires allowed SHALL come from their own changes, not from the
 seats that exist. Building more seats SHALL NOT raise any limit.
 
-#### Scenario: Four extras in total
-- **WHEN** the limit is four extras in total and four extras work in four different roles
-- **THEN** four pods hold one extra each and a fifth thread waits in line
+#### Scenario: Four extras for each role
+- **WHEN** the limit is four extras for each role and four Builder extras work
+- **THEN** the Builder pod holds all four, and a fifth Builder thread waits in line while a Reviewer thread still gets a seat
 
-#### Scenario: Raising the limit later
-- **WHEN** the extras limit is raised to four for each role
+#### Scenario: A limit change needs no new building
+- **WHEN** the extras limit changes later
 - **THEN** the existing pods already hold four desks each and no new building is needed
