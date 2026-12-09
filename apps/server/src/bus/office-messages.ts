@@ -53,6 +53,8 @@ export type OfficeMessage =
   | { readonly kind: "alerts_changed"; readonly alerts: NeedsYouAlerts }
   /** You renamed a project, or went back to its own name: every window shows the new names. */
   | { readonly kind: "project_names_changed"; readonly names: ProjectNames }
+  /** A release card opened, changed or closed, or Rosa's board changed: windows get the new releases. */
+  | { readonly kind: "releases_changed" }
   /** The team list changed (a hire, a let-go, a rename): windows read it again (new-agents-join-office). */
   | { readonly kind: "team_changed" }
   /** The waiting requests, strangers or still-reporting list changed (new-agents-join-office). */

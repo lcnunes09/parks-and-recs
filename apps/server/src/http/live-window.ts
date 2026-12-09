@@ -20,6 +20,7 @@ import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { AlertSettings } from "../alerts/alert-settings.ts";
 import type { FeatureDesk } from "../work/feature-desk.ts";
+import { parseReleasePress, type Releases } from "../release/releases.ts";
 import type { ProjectNameSettings } from "../project-names/project-names.ts";
 import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
@@ -53,6 +54,8 @@ export interface LiveWindowDeps {
   readonly version: string;
   /** This computer's name, when the office shares with your other computers (one-office). */
   readonly device?: string;
+  /** Rosa's releases. Only a window can press Release, Not now, Check again or edit (never an HTTP route). */
+  readonly releases?: Releases;
   /** Open approvals the window may answer, when answering from the office is on. */
   readonly questions?: QuestionDesk;
   /** Called after an answer was taken, for the office's log. */
@@ -229,6 +232,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       projects: deps.projection.projects(),
       team: deps.team,
       ...(deps.questions !== undefined ? { questions: deps.questions.questions() } : {}),
+      ...(deps.releases !== undefined ? { releases: deps.releases.view() } : {}),
       budget: deps.budget?.() ?? OFF,
       cloudCrew: cloudCrewFlag(deps),
       ...(deps.life !== undefined ? { life: deps.life.view() } : {}),
@@ -259,6 +263,8 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (message.kind === "threads_changed") send({ type: "threads", threads: message.threads });
       if (message.kind === "features_changed") send({ type: "features", features: message.features });
       if (message.kind === "alerts_changed") send({ type: "alerts", alerts: message.alerts });
+      if (message.kind === "releases_changed" && deps.releases !== undefined)
+        send({ type: "releases", releases: deps.releases.view() });
       if (message.kind === "project_names_changed") send({ type: "project_names", names: message.names });
     });
     socket.on("close", unsubscribe);
@@ -288,6 +294,12 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
           }
           deps.onAnswer?.({ answered: answer.behavior, agentId: asked.agentId });
         }
+        return;
+      }
+      const releasePress = deps.releases === undefined ? undefined : parseReleasePress(parseJson(text) ?? {});
+      if (releasePress !== undefined && deps.releases !== undefined) {
+        // Only this window message counts as the owner's press; a failure leaves the card as it was.
+        void deps.releases.press(releasePress).catch(() => undefined);
         return;
       }
       const modelAction = deps.modelRules === undefined ? undefined : parseModelAction(text);

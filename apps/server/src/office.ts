@@ -21,6 +21,14 @@ import type { OfficeMessage } from "./bus/office-messages.ts";
 import { GATHER_MS } from "./relay/connect-relay.ts";
 import { ensureInstallId, ensureToken, type OfficeConfig } from "./config.ts";
 import { SqliteEventLog } from "./event-log/sqlite-event-log.ts";
+import Database from "better-sqlite3";
+import { ApprovalLedger } from "./release/approval.ts";
+import { GitHubApi } from "./release/github-api.ts";
+import { ReleaseHistory } from "./release/history.ts";
+import { ReleaseDesk } from "./release/release-desk.ts";
+import { ReleaseDoor } from "./release/release-door.ts";
+import { Releases } from "./release/releases.ts";
+import { rosaSettings } from "./release/rosa-setup.ts";
 import { funKeyFrom } from "./budget/anthropic-writer.ts";
 import type { Writer } from "./budget/fun-desk.ts";
 import { startFunOffice } from "./budget/fun-office.ts";
@@ -339,6 +347,12 @@ export async function startOffice({
     ? new QuestionDesk({ newId: () => randomBytes(16).toString("hex"), now: () => clock.now().getTime() })
     : undefined;
 
+  // Rosa's release door: only when office.env names her GitHub App, its key file and the projects she may release.
+  const rosa = rosaSettings(officeEnv);
+  const releases =
+    rosa === undefined ? undefined : openReleases(rosa, config.dbPath, bus, () => clock.now().getTime());
+  if (releases !== undefined) say("Rosa's release door is on.");
+
   // Today's chat is kept here, so a reload, a second tab and the next start show the same lines.
   const chatBook = SqliteChatBook.open(config.dbPath);
   const chat = startOfficeChat({
@@ -411,6 +425,7 @@ export async function startOffice({
     writeLog,
     team,
     hires,
+    ...(releases !== undefined ? { releases } : {}),
     webRoot: WEB_ROOT,
     version: officeVersion(OFFICE_ROOT),
     ...(relay?.device !== undefined ? { device: relay.device } : {}),
@@ -524,4 +539,21 @@ function connectRelayFrom(
     ...connection,
     ...(sharing ? { device: sharing.device, fetchSeed: fetchSeedFromRelay(settings) } : {}),
   };
+}
+
+/** Rosa's door, desk and history on the real GitHub. The App's key is read from its file here and goes nowhere else. */
+function openReleases(
+  rosa: NonNullable<ReturnType<typeof rosaSettings>>,
+  dbPath: string,
+  bus: InProcessEventBus<OfficeMessage>,
+  now: () => number,
+): Releases | undefined {
+  const privateKeyPem = readIfThere(rosa.keyFile);
+  if (privateKeyPem === undefined) return undefined;
+  const ledger = new ApprovalLedger(now);
+  const history = ReleaseHistory.open(new Database(dbPath), now);
+  const github = new GitHubApi({ appId: rosa.appId, privateKeyPem, fetch, now });
+  const door = new ReleaseDoor({ github, ledger, history, allowList: rosa.repos });
+  const desk = new ReleaseDesk({ door, ledger, newId: () => randomBytes(8).toString("hex") });
+  return new Releases({ desk, history, bus });
 }

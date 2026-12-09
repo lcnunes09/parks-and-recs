@@ -1,0 +1,303 @@
+import { createSign } from "node:crypto";
+import {
+  GitHubRefusal,
+  REPO_NAME,
+  type GitHubPort,
+  type PublishCall,
+  type PullSummary,
+  type ReleaseFacts,
+} from "./github-port.ts";
+import { VERSION_STYLE } from "./checks.ts";
+
+const API = "https://api.github.com";
+
+/**
+ * The only GitHub calls the office can make for Rosa. Anything not matching one of these is refused before it
+ * leaves the computer: no merge, no push, no branch or tag changes, no editing or deleting a release.
+ */
+const SEG = "[A-Za-z0-9._-]+";
+const R = `/repos/${SEG}/${SEG}`;
+const ALLOWED: readonly { method: string; path: RegExp }[] = [
+  {
+    method: "GET",
+    path: new RegExp(
+      `^${R}(/installation|/commits/[A-Za-z0-9._-]+|/rules/branches/${SEG}|/rulesets|/rulesets/\\d+|/tags|/pulls|/compare/[A-Za-z0-9._-]+\\.\\.\\.[a-f0-9]{40}|/contents/\\.github/workflows(/[A-Za-z0-9._-]+)?|/commits/[a-f0-9]{40}/(check-runs|status))?$`,
+    ),
+  },
+  { method: "POST", path: /^\/app\/installations\/\d+\/access_tokens$/ },
+  { method: "POST", path: new RegExp(`^${R}/releases$`) },
+];
+
+export function callAllowed(method: string, path: string): boolean {
+  return ALLOWED.some((rule) => rule.method === method && rule.path.test(path));
+}
+
+export interface GitHubApiDeps {
+  readonly appId: string;
+  /** The App's private key. Lives only on the owner's computer. */
+  readonly privateKeyPem: string;
+  readonly fetch: typeof fetch;
+  readonly now: () => number;
+}
+
+interface Answer {
+  readonly status: number;
+  readonly body: unknown;
+}
+
+const b64url = (data: Buffer | string): string => Buffer.from(data).toString("base64url");
+
+/** A real GitHub, reached only through the allow-list, signed in as Rosa's own App. */
+export class GitHubApi implements GitHubPort {
+  readonly #deps: GitHubApiDeps;
+  readonly #tokens = new Map<string, { token: string; until: number }>();
+
+  constructor(deps: GitHubApiDeps) {
+    this.#deps = deps;
+  }
+
+  #appJwt(): string {
+    const nowSeconds = Math.floor(this.#deps.now() / 1000);
+    const head = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+    const claims = b64url(
+      JSON.stringify({ iat: nowSeconds - 30, exp: nowSeconds + 9 * 60, iss: this.#deps.appId }),
+    );
+    const signature = createSign("RSA-SHA256").update(`${head}.${claims}`).sign(this.#deps.privateKeyPem);
+    return `${head}.${claims}.${b64url(signature)}`;
+  }
+
+  async #call(method: string, path: string, token: string, body?: unknown): Promise<Answer> {
+    const bare = path.split("?")[0] ?? path;
+    if (!callAllowed(method, bare))
+      throw new Error(`The office does not make this GitHub call: ${method} ${bare}`);
+    const response = await this.#deps.fetch(`${API}${path}`, {
+      method,
+      headers: {
+        authorization: `Bearer ${token}`,
+        accept: "application/vnd.github+json",
+        "x-github-api-version": "2022-11-28",
+        "user-agent": "parks-and-recs-rosa",
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const text = await response.text();
+    return { status: response.status, body: parseJson(text) };
+  }
+
+  /** A short-lived token for this repository, or undefined when the App is not installed there. */
+  async #installationToken(repo: string): Promise<string | undefined> {
+    const cached = this.#tokens.get(repo);
+    if (cached !== undefined && cached.until > this.#deps.now()) return cached.token;
+    const jwt = this.#appJwt();
+    const found = await this.#call("GET", `/repos/${repo}/installation`, jwt);
+    const id = (found.body as { id?: unknown }).id;
+    if (found.status !== 200 || typeof id !== "number") return undefined;
+    const minted = await this.#call("POST", `/app/installations/${String(id)}/access_tokens`, jwt, {});
+    const token = (minted.body as { token?: unknown }).token;
+    if (minted.status >= 300 || typeof token !== "string") return undefined;
+    this.#tokens.set(repo, { token, until: this.#deps.now() + 50 * 60 * 1000 });
+    return token;
+  }
+
+  async #get<T>(path: string, token: string): Promise<T | undefined> {
+    const answer = await this.#call("GET", path, token);
+    return answer.status === 200 ? (answer.body as T) : undefined;
+  }
+
+  async inspect(repo: string): Promise<ReleaseFacts> {
+    if (!REPO_NAME.test(repo)) throw new Error("not a plain owner/name");
+    const access = await this.#installationToken(repo);
+    if (access === undefined) return { ...EMPTY, installed: false };
+    const token = access;
+    const info = await this.#get<{ default_branch: string }>(`/repos/${repo}`, token);
+    if (info === undefined) throw new Error("GitHub did not answer about the project");
+    const branch = info.default_branch;
+    const head = await this.#get<{ sha: string }>(`/repos/${repo}/commits/${branch}`, token);
+    if (head === undefined) throw new Error("GitHub did not answer about the main line");
+    const sha = head.sha;
+
+    const rules = await this.#get<{ type: string }[]>(`/repos/${repo}/rules/branches/${branch}`, token);
+    const appCanBypass = await this.#appCanBypass(repo, token);
+    const tags =
+      (await this.#get<{ name: string }[]>(`/repos/${repo}/tags?per_page=100`, token))?.map((t) => t.name) ??
+      [];
+    const lastTag = tags
+      .filter((t) => VERSION_STYLE.test(t))
+      .sort(compareVersions)
+      .at(-1);
+    const [openPulls, since, workflows] = await Promise.all([
+      this.#get<{ number: number; labels: { name: string }[] }[]>(
+        `/repos/${repo}/pulls?state=open&per_page=100`,
+        token,
+      ),
+      this.#sinceLastTag(repo, token, lastTag, sha),
+      this.#releaseWorkflows(repo, token),
+    ]);
+    return {
+      defaultBranch: branch,
+      headSha: sha,
+      installed: true,
+      requiresPullRequest: rules?.some((r) => r.type === "pull_request") ?? false,
+      appCanBypass,
+      mainChecks: await this.#mainChecks(repo, sha, token),
+      lastTag,
+      existingTags: tags,
+      commitsSinceLastTag: since.commits,
+      openBlockers: (openPulls ?? [])
+        .filter((p) => p.labels.some((l) => l.name === "release-blocker"))
+        .map((p) => p.number),
+      openPulls: (openPulls ?? []).map((p) => p.number),
+      releaseWorkflows: workflows,
+      // Not read yet: the real-call check (task 1.2) confirms where GitHub reports this.
+      immutableReleases: false,
+      mergedPulls: since.merged,
+    };
+  }
+
+  /** True when the App is on a rule's bypass list, or when the list cannot be read (fail closed). */
+  async #appCanBypass(repo: string, token: string): Promise<boolean> {
+    const list = await this.#get<{ id: number; target?: string }[]>(`/repos/${repo}/rulesets`, token);
+    if (list === undefined) return true;
+    for (const { id } of list) {
+      const rule = await this.#get<{
+        enforcement?: string;
+        bypass_actors?: { actor_type: string; actor_id: number }[];
+      }>(`/repos/${repo}/rulesets/${String(id)}`, token);
+      if (rule === undefined) return true;
+      if (
+        rule.bypass_actors?.some(
+          (a) => a.actor_type === "Integration" && String(a.actor_id) === this.#deps.appId,
+        )
+      )
+        return true;
+    }
+    return false;
+  }
+
+  async #mainChecks(repo: string, sha: string, token: string): Promise<ReleaseFacts["mainChecks"]> {
+    const runs = await this.#get<{ check_runs: { status: string; conclusion: string | null }[] }>(
+      `/repos/${repo}/commits/${sha}/check-runs?per_page=100`,
+      token,
+    );
+    const status = await this.#get<{ state: string; statuses: unknown[] }>(
+      `/repos/${repo}/commits/${sha}/status`,
+      token,
+    );
+    if (runs === undefined || status === undefined) return "unknown";
+    const bad = (c: string | null) => c !== null && !["success", "neutral", "skipped"].includes(c);
+    if (
+      runs.check_runs.some((r) => r.status === "completed" && bad(r.conclusion)) ||
+      status.state === "failure" ||
+      status.state === "error"
+    )
+      return "failing";
+    if (
+      runs.check_runs.some((r) => r.status !== "completed") ||
+      (status.statuses.length > 0 && status.state === "pending")
+    )
+      return "running";
+    return runs.check_runs.length > 0 || status.statuses.length > 0 ? "green" : "unknown";
+  }
+
+  async #sinceLastTag(
+    repo: string,
+    token: string,
+    lastTag: string | undefined,
+    sha: string,
+  ): Promise<{ commits: number; merged: PullSummary[] }> {
+    let after = 0;
+    let commits = 1;
+    if (lastTag !== undefined) {
+      const tagged = await this.#get<{ commit: { committer: { date: string } } }>(
+        `/repos/${repo}/commits/${lastTag}`,
+        token,
+      );
+      after = tagged === undefined ? Number.POSITIVE_INFINITY : Date.parse(tagged.commit.committer.date);
+      const compared = await this.#get<{ ahead_by: number }>(
+        `/repos/${repo}/compare/${lastTag}...${sha}`,
+        token,
+      );
+      commits = compared?.ahead_by ?? 0;
+    }
+    const closed =
+      (await this.#get<
+        { number: number; title: string; body: string | null; html_url: string; merged_at: string | null }[]
+      >(`/repos/${repo}/pulls?state=closed&sort=updated&direction=desc&per_page=50`, token)) ?? [];
+    const merged = closed
+      .filter((p) => p.merged_at !== null && Date.parse(p.merged_at) > after)
+      .map((p) => ({ number: p.number, title: p.title, body: p.body ?? "", url: p.html_url }));
+    return { commits, merged };
+  }
+
+  /** Names of workflows that start on a release, so the card can say what a release will set off. */
+  async #releaseWorkflows(repo: string, token: string): Promise<string[]> {
+    const files =
+      (await this.#get<{ name: string }[]>(`/repos/${repo}/contents/.github/workflows`, token)) ?? [];
+    const names: string[] = [];
+    for (const file of files.filter((f) => /^[A-Za-z0-9._-]+\.ya?ml$/.test(f.name))) {
+      const content = await this.#get<{ content?: string }>(
+        `/repos/${repo}/contents/.github/workflows/${file.name}`,
+        token,
+      );
+      const text = Buffer.from(content?.content ?? "", "base64").toString("utf8");
+      if (/^\s*release\s*:/m.test(text)) names.push(/^name:\s*(.+)$/m.exec(text)?.[1]?.trim() ?? file.name);
+    }
+    return names;
+  }
+
+  async createRelease(call: PublishCall): Promise<{ url: string }> {
+    if (!REPO_NAME.test(call.repo)) throw new Error("not a plain owner/name");
+    const access = await this.#installationToken(call.repo);
+    if (access === undefined) throw new GitHubRefusal("Rosa's App is not installed on this project");
+    const token = access;
+    const answer = await this.#call("POST", `/repos/${call.repo}/releases`, token, {
+      tag_name: call.version,
+      target_commitish: call.sha,
+      name: call.version,
+      body: call.notes,
+      draft: call.draft,
+    });
+    const reason = (answer.body as { message?: string }).message ?? `status ${String(answer.status)}`;
+    if ([401, 403, 404, 422].includes(answer.status)) throw new GitHubRefusal(reason);
+    if (answer.status >= 300) throw new Error(`GitHub answered ${String(answer.status)}`);
+    const link = (answer.body as { html_url?: unknown }).html_url;
+    return { url: typeof link === "string" ? link : "" };
+  }
+}
+
+const EMPTY: ReleaseFacts = {
+  defaultBranch: "",
+  headSha: "",
+  installed: false,
+  requiresPullRequest: false,
+  appCanBypass: false,
+  mainChecks: "unknown",
+  lastTag: undefined,
+  existingTags: [],
+  commitsSinceLastTag: 0,
+  openBlockers: [],
+  openPulls: [],
+  releaseWorkflows: [],
+  immutableReleases: false,
+  mergedPulls: [],
+};
+
+function parseJson(text: string): unknown {
+  try {
+    return text === "" ? {} : (JSON.parse(text) as unknown);
+  } catch {
+    return {};
+  }
+}
+
+const numbers = (tag: string): [number, number, number] => {
+  const [major = 0, minor = 0, patch = 0] = tag.slice(1).split(".").map(Number);
+  return [major, minor, patch];
+};
+
+function compareVersions(a: string, b: string): number {
+  const [a1, a2, a3] = numbers(a);
+  const [b1, b2, b3] = numbers(b);
+  return a1 - b1 || a2 - b2 || a3 - b3;
+}
