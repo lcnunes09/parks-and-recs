@@ -97,11 +97,9 @@ Seats are given in a fixed order, so the same crowd always sits the same way:
 
 ## Sign-off points
 
-- **How many extras at once.** The temporary teammates change allows **4 in total**. A plan to allow 4 per role
-  would mean up to 24. Recommended: keep **4 in total** for now. The pods are drawn with four desks each, so
-  raising the limit later changes one setting and needs no new building. With 4 in total the office holds at most 24 of its 30 seats
-  (80%), so the calm line below would not show under today's limits; it matters once the limit is raised, where the
-  office holds 50 seats.
+- **How many extras at once.** Decided by the owner: **4 for each role**, so up to 24 extras (the temporary
+  teammates change allows 4 in total today, so its limit changes separately, see the design). The pods hold four desks
+  each, so the limit needs no new building. The office holds 50 seats, and the calm line shows from 45.
 - **Two new places, not one big annex.** Approved in the design. Hires and extras have different jobs and a
   different pace.
 - **Where the wings go.** Checked in the 3D prototype: the hires wing sits east of the home office and the extras
