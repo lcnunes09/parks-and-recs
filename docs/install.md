@@ -10,11 +10,14 @@ The office runs only on your computer. "Deploying" a new version means installin
 This is the quickest way, on a new computer or one that is half set up. It works in Ubuntu on Windows (bash or
 zsh) and on a Mac. On Windows, do steps 1 and 2 of [the WSL guide](windows-wsl.md) first.
 
+Replace `<your-github-name>` with the GitHub name of the copy you run: `lcnunes09` for the original project, or
+your own name if you forked it (see [Forks, clones and new computers](#forks-clones-and-new-computers)).
+
 Once per computer, sign in to GitHub (on a Mac without `gh`, run `brew install gh` first). Then run the setup:
 
 ```bash
 gh auth login
-bash <(gh api -H 'Accept: application/vnd.github.raw' repos/lcnunes09/parks-and-recs/contents/scripts/setup.sh)
+bash <(gh api -H 'Accept: application/vnd.github.raw' repos/<your-github-name>/parks-and-recs/contents/scripts/setup.sh)
 ```
 
 Already have the project on this computer? This does the same, and also asks again for any key you skipped
@@ -55,7 +58,7 @@ and asks again). Press Enter to skip an optional one:
 | Relay address                  | Where your relay runs (`https://…workers.dev`). Cloud sessions and your other computers leave activity notes there.                                                   | The office works on its own; it doesn't ask for the two keys below |
 | Read key                       | The relay's `READ_KEY`. Lets this office read those notes, so you see cloud work and your other computers.                                                            | The Cloud crew stays empty here                                    |
 | Computer key                   | The relay's `COMPUTER_KEY`. Lets this computer send its own activity to the relay, so your other computers show it too. On the first computer, type `new` to make it. | This computer's work shows only on this computer                   |
-| Fun-budget key                 | An Anthropic API key (`sk-ant-…`) from the Claude Console workspace "Parks & Recs fun". Pays for the agents' café chat lines.                                         | The agents stay quiet at the café; everything else works           |
+| Fun-budget key                 | An Anthropic API key (`sk-ant-…`) from any workspace in your Claude Console that has a monthly spend limit. Pays for the agents' café chat lines.                     | The agents stay quiet at the café; everything else works           |
 | Computer name, such as Home-PC | The name your other offices show for this computer. Enter keeps the suggested one.                                                                                    | —                                                                  |
 
 Before each question it shows the same explanation, plus where to find the key: the relay address and both relay
@@ -216,7 +219,7 @@ time of day on your computer, and is marked **fun tokens** in the chat.
 
 This uses a separate API key, not your Claude subscription, so it gets its own bill and its own limit:
 
-1. In the [Claude Console](https://platform.claude.com), create a workspace called `Parks & Recs fun` (see
+1. In the [Claude Console](https://platform.claude.com), create a workspace for the office, for example one called `Office fun` (see
    [Workspaces](https://platform.claude.com/docs/en/manage-claude/workspaces) if the menus have moved).
 2. In that workspace, set a **monthly spend limit** you are happy with (a few dollars is plenty). The limit is
    the real safety net: even if something went wrong, Anthropic stops the key at that amount.
@@ -494,6 +497,21 @@ Your data (the event history and settings) lives outside the version folders, so
 If the update says **"GitHub's hourly limit for your login is used up"**, nothing was changed. GitHub limits how
 many requests one login can make per hour, and other tools on the same login count too. Run the update again
 after the time it gives.
+
+## Forks, clones and new computers
+
+The project is public, so there are three ways to end up with an office:
+
+- **You forked it on GitHub.** Use your own GitHub name in the setup line. The office updates from the releases
+  of your fork. A new fork has no releases yet, so `npm run office:update` says so and offers the original
+  project's releases instead; accept with `npm run office:follow-original`, or publish your own release.
+- **You cloned the original.** Nothing to change: the office updates from the original project's releases.
+- **A new computer of your own.** Run the same setup line. To share with your other computers it asks for the relay
+  address and keys you already use; press Enter at each to start on its own. (An office code that replaces pasting them is planned.)
+
+To update from a different project than your copy came from, add `OFFICE_UPDATE_REPO=<owner>/<name>` to
+`~/.parks-and-recs/office.env`. It wins over everything else. To set up from a specific project in one go, run
+the setup with `PARKS_REPO=<owner>/<name>` in front.
 
 ## A second computer
 

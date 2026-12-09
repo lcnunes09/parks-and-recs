@@ -57,7 +57,7 @@ gh auth login
 ## 4. Get the project and install the office
 
 ```bash
-git clone https://github.com/lcnunes09/parks-and-recs.git ~/parks-and-recs
+git clone https://github.com/<your-github-name>/parks-and-recs.git ~/parks-and-recs   # your fork, or lcnunes09 for the original
 cd ~/parks-and-recs
 npx -y npm@12.2.3 ci             # the project uses npm 12; this borrows it, no sudo needed
 npm run office:update            # installs the latest release into ~/.parks-and-recs

@@ -80,7 +80,8 @@ describe("office settings", () => {
     expect(said).toContain("Read key: the relay's READ_KEY");
     expect(said).toContain("Computer key: the relay's COMPUTER_KEY");
     expect(said).toContain("Fun-budget key: an Anthropic API key (starts with sk-ant-)");
-    expect(said).toContain('workspace "Parks & Recs fun"');
+    expect(said).toContain("a workspace in your Claude Console that has a monthly spend limit");
+    expect(said).not.toContain("Parks & Recs fun");
     expect(said).toContain("not your Claude Max sign-in");
     expect(said).toContain("Only ONE computer needs it");
     expect(run.shown.filter((line) => line.startsWith("  Skip it:"))).toHaveLength(4);
