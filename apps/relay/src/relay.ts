@@ -21,6 +21,11 @@ export interface RelayDeps {
    * here so the rules (who may listen) are tested without Cloudflare. Left out, the relay has no line.
    */
   readonly listen?: (request: Request) => Response;
+  /**
+   * Held by the office that owns the office code and carried inside that code (join-with-office-code). It lets a
+   * computer ask to join and read its own answer, and nothing else. Left out (or empty), nobody may ask to join.
+   */
+  readonly joinKey?: string;
   /** A plain fingerprint of the relay's files, stamped when it was put online (automatic-updates). */
   readonly build?: string;
 }
@@ -64,6 +69,8 @@ export async function handle(request: Request, deps: RelayDeps): Promise<Respons
     return deps.listen(request);
   }
   if (url.pathname === "/reporter/current") return currentNoteRoute(request, key, deps);
+  if (url.pathname === "/join" || url.pathname.startsWith("/join/"))
+    return joinRoute(request, url, key, deps);
   if (url.pathname === "/hires" || url.pathname.startsWith("/hires/"))
     return hiresRoute(request, url, key, deps);
   const wanted = /^\/reporter\/([0-9a-f]{64})$/.exec(url.pathname)?.[1];
@@ -189,6 +196,110 @@ async function hiresRoute(request: Request, url: URL, key: string, deps: RelayDe
   if (result === "saved") return text(200, "");
   return result === "not-found" ? text(404, "not found") : text(409, "that answer is not allowed");
 }
+
+/** A request to join is a name and a public key; an answer holds the sealed keys. */
+const MAX_JOIN_BODY_BYTES = 2_048;
+const JOIN_ID = /^[0-9a-f]{32}$/;
+const KEY_TEXT = /^[A-Za-z0-9_-]{43}$/;
+const SEALED = /^[A-Za-z0-9_-]{60,1200}$/;
+// A short plain name; the same shape the core accepts. The two optional parts are bounded (no runaway matching).
+// eslint-disable-next-line security/detect-unsafe-regex -- fixed small bounds on a 24-character name
+const DEVICE_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9 -]{0,22}[A-Za-z0-9])?$/;
+
+/**
+ * Joining an office with its code (join-with-office-code). `POST /join` (join key) makes a waiting request, never a
+ * key. `GET /join/<id>` (join key) tells the asker its own answer: the sealed keys, which only its private key opens.
+ * `GET /join?after=N` (read key) lists requests for the owner's office; `PUT /join/<id>` (computer key) is the owner's
+ * answer. Nothing a caller sent is ever repeated in an answer.
+ */
+async function joinRoute(request: Request, url: URL, key: string, deps: RelayDeps): Promise<Response> {
+  const { mailbox } = deps;
+  const joinKey = deps.joinKey ?? "";
+  const id = /^\/join\/([0-9a-f]{32})$/.exec(url.pathname)?.[1];
+
+  if (url.pathname === "/join" && request.method === "GET") {
+    if (!(await keyMatches(key, deps.readKey))) return NOT_ALLOWED();
+    const after = url.searchParams.get("after") ?? "";
+    if (!CURSOR.test(after)) return text(400, "after: must be a whole number");
+    return json(200, {
+      joins: mailbox.joinsAfter(Number(after)).map((row) => {
+        const now = mailbox.joinStatus(row.id) ?? row;
+        return {
+          seq: row.seq,
+          join: {
+            id: row.id,
+            name: row.record.name,
+            publicKey: row.record.publicKey,
+            status: now.status,
+            at: row.record.at,
+          },
+        };
+      }),
+    });
+  }
+  if (url.pathname === "/join" && request.method === "POST") {
+    if (!(await keyMatches(key, joinKey))) return NOT_ALLOWED();
+    const body = await request.text();
+    if (new TextEncoder().encode(body).length > MAX_JOIN_BODY_BYTES) return text(413, "too big");
+    let raw: unknown;
+    try {
+      raw = JSON.parse(body);
+    } catch {
+      return text(400, "the body must be JSON");
+    }
+    const {
+      id: asked,
+      name,
+      publicKey,
+    } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+    if (typeof asked !== "string" || !JOIN_ID.test(asked)) return text(400, "the request is not valid");
+    if (typeof name !== "string" || !DEVICE_NAME.test(name)) return text(400, "the request is not valid");
+    if (typeof publicKey !== "string" || !KEY_TEXT.test(publicKey))
+      return text(400, "the request is not valid");
+    const result = mailbox.knock(asked, name, publicKey);
+    if (result === "taken") return text(202, "");
+    return result === "known"
+      ? text(409, "this request is known already")
+      : text(429, "five requests are waiting already");
+  }
+  if (id !== undefined && request.method === "GET") {
+    if (!(await keyMatches(key, joinKey))) return NOT_ALLOWED();
+    const row = mailbox.joinStatus(id);
+    if (row === undefined) return text(404, "not found");
+    return json(200, {
+      status: row.status,
+      ...(row.record.sealed !== undefined ? { sealed: row.record.sealed } : {}),
+    });
+  }
+  if (id !== undefined && request.method === "PUT") {
+    if (!(await keyMatches(key, deps.computerKey))) return NOT_ALLOWED();
+    const body = await request.text();
+    if (new TextEncoder().encode(body).length > MAX_JOIN_BODY_BYTES) return text(413, "too big");
+    let raw: unknown;
+    try {
+      raw = JSON.parse(body);
+    } catch {
+      return text(400, "the body must be JSON");
+    }
+    const { status, sealed } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<
+      string,
+      unknown
+    >;
+    if (status === "approved" && typeof sealed === "string" && SEALED.test(sealed)) {
+      return joinAnswer(mailbox.answerJoin(id, "approved", sealed));
+    }
+    if (status === "refused" && sealed === undefined) return joinAnswer(mailbox.answerJoin(id, "refused"));
+    return text(400, "the answer is not valid");
+  }
+  return text(404, "not found");
+}
+
+const joinAnswer = (result: "saved" | "not-found" | "not-allowed"): Response =>
+  result === "saved"
+    ? text(200, "")
+    : result === "not-found"
+      ? text(404, "not found")
+      : text(409, "that request was answered or has lapsed");
 
 /** The cloud reporter is one file, a little over half a megabyte; this leaves room to grow. */
 const MAX_REPORTER_BYTES = 1_500_000;

@@ -19,6 +19,9 @@ import {
   type PlanView,
   type AgentWork,
   type WorkView,
+  NO_OFFICE_CODE,
+  type CodeResult,
+  type OfficeCodeView,
 } from "../office-model/index.ts";
 import {
   ALERTS_ON,
@@ -82,6 +85,10 @@ export interface OfficeState {
   readonly projects: readonly HeardProject[] | undefined;
   /** The names you gave projects, kept by the office for every window (none until you rename one). */
   readonly projectNames: ProjectNames;
+  /** The Office code card and requests to join, as the office keeps them. Never the code. */
+  readonly officeCode: OfficeCodeView;
+  /** What came of your last "Make a new code" or "Change the keys". */
+  readonly codeResult: CodeResult | undefined;
   /** The office's last "no" to a rename (name taken or not allowed), until the next rename or news. */
   readonly renameRefused: { readonly project: string; readonly reason: string } | undefined;
 }
@@ -158,6 +165,8 @@ export function createOfficeStore({
     threads: NO_THREADS,
     projects: undefined,
     projectNames: {},
+    officeCode: NO_OFFICE_CODE,
+    codeResult: undefined,
     renameRefused: undefined,
     markSeen: (key) => {
       const next = new Set(get().seen).add(key);
@@ -188,7 +197,23 @@ export function createOfficeStore({
             threads: event.threads ?? NO_THREADS,
             projects: event.projects,
             projectNames: event.projectNames ?? {},
+            officeCode: event.officeCode ?? NO_OFFICE_CODE,
           });
+          return;
+        case "office_code":
+          set({ officeCode: event.officeCode });
+          return;
+        case "code_result":
+          set({
+            codeResult: {
+              what: event.what,
+              ok: event.ok,
+              ...(event.why !== undefined ? { why: event.why } : {}),
+            },
+          });
+          return;
+        case "code":
+          // Never kept: the connection hands the code only to whoever asked.
           return;
         case "projects":
           set({ projects: event.projects });

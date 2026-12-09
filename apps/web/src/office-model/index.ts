@@ -174,3 +174,12 @@ export { QUIET_NEWS_MS, quietNews } from "./quiet.ts";
 export * from "./work.ts";
 export * from "./threads.ts";
 export * from "./plan.ts";
+
+export {
+  askedWords,
+  NO_OFFICE_CODE,
+  parseCodeResult,
+  parseOfficeCodeView,
+  type CodeResult,
+  type OfficeCodeView,
+} from "./office-code.ts";

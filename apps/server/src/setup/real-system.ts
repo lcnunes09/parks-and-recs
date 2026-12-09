@@ -81,6 +81,20 @@ export function realSetupSystem(repoDir: string, officeHome: string): SetupSyste
     },
     ask: (question) => prompter.ask(question),
     askHidden: (question) => prompter.ask(question, { hidden: true }),
+    request: async (method, url, options) => {
+      const response = await fetch(url, {
+        method,
+        headers: {
+          ...(options?.key === undefined ? {} : { authorization: `Bearer ${options.key}` }),
+          ...(options?.body === undefined ? {} : { "content-type": "application/json" }),
+        },
+        ...(options?.body === undefined ? {} : { body: options.body }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      return { status: response.status, text: await response.text() };
+    },
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    randomId: () => randomBytes(16).toString("hex"),
     randomKey: () => randomBytes(KEY_BYTES).toString("base64url"),
   };
 }

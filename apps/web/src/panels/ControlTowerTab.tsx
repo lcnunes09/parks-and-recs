@@ -4,7 +4,9 @@ import {
   NO_PLAN,
   planLineWords,
   towerRow,
+  type CodeResult,
   type ModelRules,
+  type OfficeCodeView,
   type PlanView,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
@@ -12,6 +14,7 @@ import { JobTag } from "./JobTag.tsx";
 import { Avatar } from "./Avatar.tsx";
 import { BadgeIcon, OutsideToolChip } from "./HarnessIcons.tsx";
 import { runBadge } from "../office-model/index.ts";
+import { OfficeCodeCard, type OfficeCodeActions } from "./OfficeCodeCard.tsx";
 import { ModelChip, ModelRulesPanel, type ModelAction } from "./ModelRule.tsx";
 
 export interface ControlTowerTabProps {
@@ -24,6 +27,12 @@ export interface ControlTowerTabProps {
   readonly onModelAction?: ModelAction;
   /** Whether the office's status line is on, for the plan meter line (show-work-tokens). */
   readonly plan?: PlanView;
+  /** The Office code card's state (join-with-office-code). Left out, there is no card. */
+  readonly officeCode?: OfficeCodeView;
+  readonly officeCodeActions?: OfficeCodeActions;
+  readonly codeResult?: CodeResult | undefined;
+  /** A phone shows the card without Show or Copy. */
+  readonly phone?: boolean;
 }
 
 /**
@@ -37,12 +46,24 @@ export function ControlTowerTab({
   modelRules = NO_MODEL_RULES,
   onModelAction,
   plan = NO_PLAN,
+  officeCode,
+  officeCodeActions,
+  codeResult,
+  phone = false,
 }: ControlTowerTabProps) {
   const titleOf = (agentId: string) => rows.find((r) => r.agentId === agentId)?.title ?? agentId;
   return (
     <section className="page">
       <h2>Control tower</h2>
       <p className="rule plan-line">{planLineWords(plan)}</p>
+      {officeCode !== undefined && (
+        <OfficeCodeCard
+          view={officeCode}
+          result={codeResult}
+          phone={phone}
+          {...(officeCodeActions ? { actions: officeCodeActions } : {})}
+        />
+      )}
       <ModelRulesPanel rows={rows} rules={modelRules} onModelAction={onModelAction} />
       <p className="lede">
         How each agent is set up to work: standing rules, not what is happening now. What waits for you right

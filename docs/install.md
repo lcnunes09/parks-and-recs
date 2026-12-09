@@ -507,7 +507,8 @@ The project is public, so there are three ways to end up with an office:
   project's releases instead; accept with `npm run office:follow-original`, or publish your own release.
 - **You cloned the original.** Nothing to change: the office updates from the original project's releases.
 - **A new computer of your own.** Run the same setup line. To share with your other computers it asks for the relay
-  address and keys you already use; press Enter at each to start on its own. (An office code that replaces pasting them is planned.)
+  office code from your first computer (see [Join with the office code](#join-with-the-office-code)); press
+  Enter to start on its own.
 
 To update from a different project than your copy came from, add `OFFICE_UPDATE_REPO=<owner>/<name>` to
 `~/.parks-and-recs/office.env`. It wins over everything else. To set up from a specific project in one go, run
@@ -518,8 +519,8 @@ the setup with `PARKS_REPO=<owner>/<name>` in front.
 Each computer runs its own office on `127.0.0.1`. To make every office show the same work (the same Needs you,
 For you, Board and Control tower), they share through your relay.
 
-**Quickest:** run [the one command](#set-up-a-computer-with-one-command) on the new computer and paste the relay
-address, read key and computer key when it asks. That's all. By hand instead:
+**Quickest:** run [the one command](#set-up-a-computer-with-one-command) on the new computer and paste your
+[office code](#join-with-the-office-code) when it asks. That's all. By hand instead:
 
 1. Do the [first-time setup](#first-time-setup-by-hand) on the new computer.
 2. Follow [Share between your computers](cloud-crew.md#share-between-your-computers) on **each** computer. Its
@@ -529,6 +530,31 @@ address, read key and computer key when it asks. That's all. By hand instead:
 
 Cards then say "Runs on Home-PC" or "Runs on Laptop". The relay is optional: without it, each office simply shows
 its own computer's work.
+
+### Join with the office code
+
+Your office makes one **office code**. A new computer pastes it during setup and joins your office, with no relay
+address or keys to copy by hand.
+
+- **Find it.** Open the Control tower and look for the **Office code** card. The code is hidden as dots. **Show**
+  reveals it for 30 seconds, then hides it again. **Copy** works while it is hidden and leaves the code on your
+  clipboard until you copy something else. A phone shows the card without Show or Copy.
+- **Join.** On the new computer, run [the one command](#set-up-a-computer-with-one-command). When it asks for the
+  office code, paste it (nothing shows as you paste). Press Enter instead to start an office of its own.
+- **Approve.** By default the new computer waits until you approve it: a **Join requests** row appears in
+  Needs you with Approve and Refuse. The name comes from that computer and is not checked, so approve only if you
+  just started setup on a computer of yours, or one you invited. The new computer finishes joining the next time
+  you run setup there, or at once if it is still waiting. A request that nobody answers lapses after 24 hours.
+- **The switch.** "Ask me before a computer joins" is on by default. Off, anyone who has the code joins at once,
+  so keep it private. A quiet line on the card names the computers that joined without asking.
+- **A wrong code.** It does nothing. A code only reaches the relay's address; it never carries your working keys,
+  and a request cannot read your work.
+- **Replace it.** If the code might have leaked, press **Make a new code** (the old one stops working), or run
+  `npm run office:code -- new`. **Change the keys** also gives every computer new working keys, so each one
+  joins again with the new code. Both need Cloudflare signed in on that computer; if it is not, the card shows the
+  terminal command to run. `npm run office:code` never prints the code.
+
+The code is a secret: it is never shown in the log, the chat, the shared notes or a pull request.
 
 ## Go back to the previous version
 

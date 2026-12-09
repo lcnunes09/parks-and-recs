@@ -47,15 +47,17 @@ for everyone else. Ties are broken by the stable id, so two computers agree.
 
 ## The extras limit
 
-`DEFAULT_MAX_EXTRAS` stays 4 in total (the sign-off). A pod is always built with four desks. Pod size and the limit
-are separate constants, so changing the limit to "per role" is one change in `thread-seating.ts`, and the pods
-already fit. A test asserts that the pod size is at least the largest per-role limit the setting allows.
+The owner chose 4 extras for each role. Today `DEFAULT_MAX_EXTRAS = 4` counts in total, so this change needs the limit
+to count per role (one change in `thread-seating.ts` and the temporary teammates scenarios that say "four extras",
+landed first or together). A pod is always built with four desks, and pod size and the limit are separate constants,
+so the pods already fit. A test asserts that the pod size is at least the largest per-role limit the setting allows.
 
 ## Seat count and the calm line
 
 `seatCapacity(limits)` = home desks + hires limit + pod desks that the extras limit can fill + standing desks.
-With 4 extras in total the capacity is 30 (8 home desks, 12 hires, 4 pod desks and 6 standing desks) and at most 24
-are ever taken, so the line cannot show. With 4 extras for each role the capacity is 50 and the line shows from 45. The server adds
+With 4 extras for each role the capacity is 50 (8 home desks, 12 hires, 24 pod desks and 6 standing desks) and the
+line shows from 45. (Had the limit stayed 4 in total, capacity would be 30 with at most 24 taken, and the line could
+never show.) The server adds
 the count to the existing state projection; the web app shows the line when `taken / capacity >= 0.9`. The ratio
 is a constant next to the capacity function.
 

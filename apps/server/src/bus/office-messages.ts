@@ -58,4 +58,6 @@ export type OfficeMessage =
   /** The team list changed (a hire, a let-go, a rename): windows read it again (new-agents-join-office). */
   | { readonly kind: "team_changed" }
   /** The waiting requests, strangers or still-reporting list changed (new-agents-join-office). */
-  | { readonly kind: "hires_changed" };
+  | { readonly kind: "hires_changed" }
+  /** A request to join arrived or was answered, or the approval switch changed: windows read the card again. */
+  | { readonly kind: "joins_changed" };
