@@ -41,9 +41,7 @@ test("the private link opens the office, clears the address bar and shows change
   await expect(page.getByRole("status")).toHaveText(/^1 working · 1 needs you · /);
 });
 
-test("A reply waits for you under For you, and leaves when you write to that session again", async ({
-  page,
-}) => {
+test("A reply shows on its thread row, and leaves when you write to that session again", async ({ page }) => {
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
 
@@ -56,15 +54,14 @@ test("A reply waits for you under For you, and leaves when you write to that ses
   });
   await office.post("reply_ready", "generalist", mine);
 
-  const forYou = page.getByRole("complementary", { name: "For you" });
-  // A thread that names the UX designer sits with Amara (free at this point).
-  await expect(forYou).toContainText("Amara");
-  await expect(forYou).toContainText("Design login");
-  await expect(forYou).toContainText("In your terminal");
-  await expect(page.getByRole("status")).toContainText("1 for you");
+  // The drawing has no For you box: the reply is the state words on the thread's own row.
+  await expect(page.getByRole("complementary", { name: "For you" })).toHaveCount(0);
+  const panel = page.getByRole("complementary", { name: "Threads" });
+  await expect(panel).toContainText("Design login");
+  await expect(panel).toContainText("Has an answer for you");
 
   await office.post("prompt_received", "generalist", mine);
-  await expect(forYou).toHaveCount(0);
+  await expect(panel).not.toContainText("Has an answer for you");
   await office.post("session_finished", "generalist", mine);
 });
 

@@ -268,16 +268,20 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): Panel
   };
 }
 
-/** An agent that works or waits on you but holds no thread row (a scheduled agent): it still needs a place. */
+/**
+ * An agent that works, waits on you or has a reply for you but holds no thread row (a scheduled agent): it still
+ * needs a place. A reply sits as a quiet row and goes when you write to that session again.
+ */
 function agentRow(row: AgentRow, rows: readonly AgentRow[]): PanelRow {
   const ask = waitingWords(row);
+  const replied = STATUS[row.state].group === "for-you";
   const named = titleWithoutRole(row.sessionName);
   return {
     key: `agent:${row.agentId}`,
     title: named === undefined || named === "" ? row.title : named,
     project: row.projectKey ?? row.project ?? UNKNOWN_PROJECT,
-    state: ask === undefined ? "working" : "needs",
-    stateWords: ask === undefined ? "Working" : ask.text,
+    state: ask !== undefined ? "needs" : replied ? "quiet" : "working",
+    stateWords: ask !== undefined ? ask.text : replied ? "Has an answer for you" : "Working",
     ...(ask !== undefined ? { ask } : {}),
     steps: [],
     holder: holderOf(rows, row.agentId, row.model) as PanelHolder,
@@ -314,7 +318,11 @@ export function buildThreadPanel({ rows, features, threads, names, now }: Thread
   const group = (r: AgentRow) => STATUS[r.state].group;
   all.push(
     ...rows
-      .filter((r) => !held.has(r.agentId) && (group(r) === "needs-you" || group(r) === "working"))
+      .filter(
+        (r) =>
+          !held.has(r.agentId) &&
+          (group(r) === "needs-you" || group(r) === "working" || group(r) === "for-you"),
+      )
       .map((r) => agentRow(r, rows)),
   );
   const byProject = new Map<string, PanelRow[]>();

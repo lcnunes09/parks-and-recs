@@ -46,10 +46,10 @@ describe("replied", () => {
     expect(STATUS.replied).toEqual({ word: "Replied", colour: "#14a3a3", group: "for-you" });
   });
 
-  it("adds who has replied to the summary only when someone has", () => {
+  it("does not count replies in the summary: the panel's rows say who has an answer", () => {
     const team = [agent("a", "replied"), agent("b", "idle")];
 
-    expect(summaryLine(team)).toBe("0 working · 0 need you · 1 for you · 1 free");
+    expect(summaryLine(team)).toBe("0 working · 0 need you · 1 free");
   });
 
   it("lists a reply above a finished or free agent, below anyone still working", () => {
