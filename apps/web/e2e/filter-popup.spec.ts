@@ -66,3 +66,23 @@ test("A long project name in the filter is shortened with an ellipsis and stays 
   if (box === null || name === null) return;
   expect(name.x + name.width).toBeLessThanOrEqual(box.x + box.width);
 });
+
+test("The filter pop-up closes with Escape, and with a click anywhere outside it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const pop = await openFilter(page);
+  await page.keyboard.press("Escape");
+  await expect(pop).toBeHidden();
+  // Focus goes back to the button that opened it, so a keyboard user is not lost.
+  await expect(page.getByRole("button", { name: /All projects/ })).toBeFocused();
+
+  await page.getByRole("button", { name: /All projects/ }).click();
+  await expect(pop).toBeVisible();
+  // A click on the room (the 3D scene), not on the panel.
+  await page.mouse.click(1000, 450);
+  await expect(pop).toBeHidden();
+
+  // Choosing a project inside it does not close it.
+  await page.getByRole("button", { name: /All projects/ }).click();
+  await pop.getByRole("checkbox").first().click();
+  await expect(pop).toBeVisible();
+});
