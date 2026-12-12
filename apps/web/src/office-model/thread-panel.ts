@@ -1,4 +1,5 @@
 import {
+  approvalWords,
   modelWords,
   projectLabel,
   showMeTarget,
@@ -111,7 +112,7 @@ export interface ThreadPanelInput {
   readonly now: number;
 }
 
-const APPROVE_BUTTON = (stage: Stage): string => `Approve the ${stageWord(stage).toLowerCase()}`;
+const APPROVE_BUTTON = (stage: Stage): string => capital(approvalWords(stage));
 
 function holderOf(
   rows: readonly AgentRow[],

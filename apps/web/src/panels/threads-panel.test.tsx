@@ -120,7 +120,7 @@ describe("the Threads panel", () => {
     const waiting = feature({ waiting: "spec", canApprove: true, working: [], stage: "spec" });
     renderPanel({ features: [waiting], onApproveFeature, count: 1 });
     expect(onApproveFeature).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Approve the spec" }));
+    fireEvent.click(screen.getByRole("button", { name: "Approve the proposal" }));
     expect(onApproveFeature).toHaveBeenCalledWith("parks-and-recs", "role-seating", "spec");
   });
 
