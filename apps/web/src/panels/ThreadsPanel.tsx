@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MODEL_TOOL, ROLE_NAMES, ROLE_TAGS, type FeatureView, type ThreadBoard } from "@parks-and-recs/core";
 import {
   type ReleaseEntry,
@@ -289,11 +289,34 @@ function Filter({
   readonly onChoose: (next: string[]) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLSpanElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  // While open, Escape closes it (and hands focus back to its button), and so does a press anywhere outside it: on
+  // the room, the tabs or another panel. A press inside it, choosing a project, leaves it open.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    const onPress = (event: PointerEvent) => {
+      if (event.target instanceof Node && wrap.current?.contains(event.target) === true) return;
+      setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPress, true);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPress, true);
+    };
+  }, [open]);
   const label = projectFilterWords(chosen, groups);
   const shown = (project: string) => chosen.length === 0 || chosen.includes(project);
   return (
-    <span className="filter-wrap">
+    <span className="filter-wrap" ref={wrap}>
       <button
+        ref={button}
         type="button"
         className="filter-button"
         aria-haspopup="true"
