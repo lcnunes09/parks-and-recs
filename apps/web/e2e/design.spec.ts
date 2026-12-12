@@ -67,7 +67,8 @@ test.afterAll(async () => {
 
 async function open(page: Page) {
   await page.goto(`${office.address}#key=${office.key}`);
-  await expect(page.getByRole("status")).toHaveText(/1 needs you/);
+  // The same number as the panel and the tab: the stop that needs you, the finished spec, and two threads with no role.
+  await expect(page.getByRole("status")).toHaveText(/4 need you/);
   // Give the 3D room time to draw where the browser can; otherwise the note is shown.
   await expect(page.locator(".room canvas, .note").first()).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(2_000);
