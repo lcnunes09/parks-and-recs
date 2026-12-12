@@ -113,7 +113,7 @@ describe("the Threads panel", () => {
     renderPanel({
       rows: [blocked, priya],
       features: [feature(), feature({ name: "calm", holder: "reviewer", working: [] })],
-      questions: [{ id: "q1", agentId: "builder", sessionId: "s1", tool: "Bash", preview: "npm test" }],
+      questions: [{ id: "q1", agentId: "builder", tool: "Bash", preview: "npm test" }],
       onAnswer: vi.fn(),
       count: 1,
     });
