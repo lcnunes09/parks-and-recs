@@ -5,11 +5,17 @@ import { toolWords } from "@parks-and-recs/core";
 const WAITING_WORDS = "Needs your OK";
 const REPLIED_WORDS = "Has an answer for you";
 
+/** The little a thread needs to say what it does; a whole agent row has all of it and more. */
+export type DoingFacts = Pick<AgentView, "state" | "tool" | "statusLine"> & {
+  readonly topic?: undefined;
+  readonly sessionName?: undefined;
+};
+
 /**
  * What an agent is doing, in plain words: its own status line, else a phrase for its tool, else its status.
  * Only the tool's name is ever used, never its input, so prompts, commands and code cannot leak in here.
  */
-export function doingNow(agent: AgentView): string {
+export function doingNow(agent: AgentView | DoingFacts): string {
   if (agent.statusLine !== undefined) return agent.statusLine;
   if (agent.state === "calling_tool" && agent.tool !== undefined) {
     return toolWords(agent.tool);

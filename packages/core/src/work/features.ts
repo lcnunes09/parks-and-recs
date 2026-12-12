@@ -290,6 +290,17 @@ export interface LoneRow {
   readonly pullRequest?: string;
   /** Whether the thread is working right now. */
   readonly working: boolean;
+  /**
+   * What this one thread is doing, from its own notes only. The row says "Running a command" from this and never
+   * from the teammate's other threads, which may be doing something else entirely.
+   */
+  readonly live?: {
+    readonly state: SessionState["state"];
+    readonly tool?: string;
+    readonly statusLine?: string;
+    /** When the thread's latest note arrived, in milliseconds since the epoch. */
+    readonly lastEventAt: number;
+  };
   /** What it says when it waits on the owner. */
   readonly waiting?: WaitingWords;
   /** Set when the thread named no role, so it sits at a holding place and the owner can choose one. */
@@ -328,6 +339,12 @@ export function loneRowsFrom(
       ...(title !== undefined && title !== "" ? { title } : {}),
       ...(state.pullRequest !== undefined ? { pullRequest: state.pullRequest } : {}),
       working: waiting === undefined && state.state !== "idle" && state.state !== "done",
+      live: {
+        state: state.state,
+        ...(state.tool !== undefined ? { tool: state.tool } : {}),
+        ...(state.statusLine !== undefined ? { statusLine: state.statusLine } : {}),
+        lastEventAt: state.lastEventAt,
+      },
       ...(waiting !== undefined ? { waiting } : {}),
       ...(state.roleMissing === true ? { roleMissing: true as const } : {}),
       since: state.sessionSince,

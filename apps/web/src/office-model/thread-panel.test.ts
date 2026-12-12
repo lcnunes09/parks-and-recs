@@ -383,12 +383,69 @@ describe("what a working row says it does", () => {
   });
 });
 
+describe("each thread says what it does itself", () => {
+  const live = (state: "calling_tool" | "thinking" | "replied", tool?: string) => ({
+    state,
+    ...(tool === undefined ? {} : { tool }),
+    lastEventAt: NOW - MIN,
+  });
+
+  it("does not show what the teammate's other thread is doing", () => {
+    // The teammate's own row says Bash (its newest thread), but this thread is only editing.
+    const rows = changed("generalist", { state: "calling_tool", tool: "Bash", lastHeardAt: NOW - MIN });
+    const result = panel({
+      rows,
+      threads: {
+        lone: [
+          lone({ sessionId: "a", live: live("calling_tool", "Bash") }),
+          lone({ sessionId: "b", live: live("calling_tool", "Edit") }),
+        ],
+        waiting: [],
+      },
+    });
+    const byKey = new Map(result.groups.flatMap((g) => g.rows).map((r) => [r.key, r]));
+    expect(byKey.get("thread:a")?.doing).toBe("Running a command");
+    expect(byKey.get("thread:b")?.doing).toBe("Editing a file");
+  });
+
+  it("shows no activity for a thread whose own notes say nothing, even if its teammate is busy", () => {
+    const rows = changed("generalist", { state: "calling_tool", tool: "Bash", lastHeardAt: NOW - MIN });
+    const [thread] = panel({ rows, threads: { lone: [lone()], waiting: [] } }).groups[0]?.rows ?? [];
+    expect(thread?.doing).toBeUndefined();
+  });
+
+  it("a thread that replied is quiet, whatever its teammate does", () => {
+    const rows = changed("generalist", { state: "thinking", lastHeardAt: NOW - MIN });
+    const [thread] =
+      panel({ rows, threads: { lone: [lone({ live: live("replied") })], waiting: [] } }).groups[0]?.rows ??
+      [];
+    expect(thread).toMatchObject({ state: "quiet", stateWords: "Has an answer for you" });
+    expect(thread?.doing).toBeUndefined();
+  });
+
+  it("never repeats the thread's title and role in the activity words", () => {
+    const rows = changed("builder", {
+      state: "thinking",
+      lastHeardAt: NOW - MIN,
+      sessionName: "Builder: fix the typo",
+    });
+    const [thread] = panel({ rows, features: [feature()] }).groups[0]?.rows ?? [];
+    expect(thread?.doing).toBe("Thinking");
+  });
+});
+
 describe("a quiet row says how its teammate is", () => {
-  it("says Replied when the thread has an answer for you", () => {
+  it("says it has an answer when the thread has an answer for you", () => {
     const rows = changed("generalist", { state: "replied" });
     const [thread] =
-      panel({ rows, threads: { lone: [lone({ working: false })], waiting: [] } }).groups[0]?.rows ?? [];
-    expect(thread).toMatchObject({ state: "quiet", stateWords: "Replied" });
+      panel({
+        rows,
+        threads: {
+          lone: [lone({ working: false, live: { state: "replied", lastEventAt: NOW - MIN } })],
+          waiting: [],
+        },
+      }).groups[0]?.rows ?? [];
+    expect(thread).toMatchObject({ state: "quiet", stateWords: "Has an answer for you" });
   });
 
   it("says Thinking when that is all the office knows about the work", () => {
