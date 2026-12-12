@@ -86,14 +86,14 @@ test("A refresh: someone out at a spot is shown there again after a reload, and 
   }
   expect(who, "a free teammate is out at a spot at 10:00, not at their desk").toBeDefined();
   const chat = reloaded.getByRole("region", { name: "Office chat" });
-  await expect(chat).toContainText("Editing a file");
+  await expect(chat).toContainText("Started");
 
   await reloaded.reload();
   await expect(reloaded.getByRole("status")).toHaveText(/working/);
 
   // A fresh start would put everyone at their desks; the same office shows what the open window shows.
   expect(await agreedPlace(reloaded, open, who ?? "")).not.toBe("At the desk");
-  await expect(chat).toContainText("Editing a file");
+  await expect(chat).toContainText("Started");
 });
 
 test("Two tabs: both show the same day, and you walk in both when you click in one", async ({ context }) => {
