@@ -217,7 +217,22 @@ function featureRow(feature: FeatureView, rows: readonly AgentRow[], now: number
   const current = feature.waiting ?? feature.stage;
   const holderId = feature.holder ?? feature.steps.find((s) => s.stage === current)?.teammate;
   const holderRow = rows.find((r) => r.agentId === holderId);
-  const ask = holderRow === undefined ? undefined : waitingWords(holderRow);
+  // The holder's own thread decides what it asks and does; the teammate's row is only the fallback for a feature
+  // that carries no thread facts. A teammate may hold several threads, and none may borrow another's ask.
+  const live = feature.live;
+  const facts: LiveFacts | undefined =
+    live !== undefined
+      ? {
+          state: live.state,
+          ...(live.tool !== undefined ? { tool: live.tool } : {}),
+          ...(live.statusLine !== undefined ? { statusLine: live.statusLine } : {}),
+          lastHeardAt: live.lastEventAt,
+        }
+      : holderRow === undefined
+        ? undefined
+        : factsOfRow(holderRow);
+  const ask =
+    live !== undefined ? waitingWords(live) : holderRow === undefined ? undefined : waitingWords(holderRow);
   const model = feature.steps.find((s) => s.teammate === holderId && s.stage === current)?.model;
   const approveStage =
     feature.canApprove === true && feature.pullRequest === undefined ? feature.waiting : undefined;
@@ -232,15 +247,16 @@ function featureRow(feature: FeatureView, rows: readonly AgentRow[], now: number
   } else if (betweenFor !== undefined) {
     state = "line";
     stateWords = waitingForWords(betweenFor);
+  } else if (facts?.state === "replied") {
+    state = "quiet";
+    stateWords = "Has an answer for you";
   } else if (feature.working.length > 0) {
-    ({ state, stateWords, doing } = liveness(
-      holderRow === undefined ? undefined : factsOfRow(holderRow),
-      now,
-    ));
+    ({ state, stateWords, doing } = liveness(facts, now));
   }
   const holder = holderOf(rows, holderId, model);
   return {
     key: `feature:${feature.project}/${feature.name}`,
+    ...(feature.sessionId !== undefined ? { sessionId: feature.sessionId } : {}),
     title: readableName(feature.name),
     project: feature.project,
     state,

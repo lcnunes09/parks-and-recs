@@ -190,3 +190,31 @@ describe("the owner's approval moves a feature on", () => {
     expect(feature?.readyFor).toBeUndefined();
   });
 });
+
+describe("a feature row carries its own thread's facts", () => {
+  it("keeps two features of one teammate apart by session", () => {
+    const events = [
+      note("sess-a", "session_started", T0, { agentId: "builder", workKind: "feat", feature: "alpha" }),
+      note("sess-a", "tool_started", T0 + 1000, {
+        agentId: "builder",
+        workKind: "feat",
+        feature: "alpha",
+        tool: "Bash",
+      }),
+      note("sess-b", "session_started", T0 + 2000, {
+        agentId: "builder",
+        workKind: "feat",
+        feature: "beta",
+      }),
+      note("sess-b", "tool_started", T0 + 3000, {
+        agentId: "builder",
+        workKind: "feat",
+        feature: "beta",
+        tool: "Edit",
+      }),
+    ];
+    const [alpha, beta] = board(events, T0 + MINUTE);
+    expect(alpha).toMatchObject({ name: "alpha", sessionId: "sess-a", live: { tool: "Bash" } });
+    expect(beta).toMatchObject({ name: "beta", sessionId: "sess-b", live: { tool: "Edit" } });
+  });
+});
