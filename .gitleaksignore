@@ -2,3 +2,5 @@
 # store or the logs. Real codes are never committed.
 6db72d41efafa9a5294f9398bacc3523645e11a7:apps/web/src/live/office-code-connection.test.ts:generic-api-key:10
 6db72d41efafa9a5294f9398bacc3523645e11a7:apps/web/src/panels/office-code.test.tsx:generic-api-key:8
+# Made-up random-looking sample in a test of the release notes check (since rebuilt at run time), not a real secret.
+cb25ed446ab3cd8c43241fda0912e7c69bd8f3a8:apps/server/src/release/checks.test.ts:generic-api-key:60
