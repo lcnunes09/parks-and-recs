@@ -53,6 +53,24 @@ async function startStep(agentId: string, sessionName: string): Promise<void> {
   await office.post("prompt_received", agentId, thread);
 }
 
+/** The chat messages under the Chat header row: how many sit whole in the section, and how many are cut off. */
+function messagesInStrip(page: Page): Promise<{ whole: number; cut: number }> {
+  return page.getByRole("region", { name: "Office chat" }).evaluate((section) => {
+    const head = section.querySelector(".chat-head")?.getBoundingClientRect();
+    const box = section.getBoundingClientRect();
+    const top = head?.bottom ?? box.top;
+    let whole = 0;
+    let cut = 0;
+    for (const li of section.querySelectorAll("li.msg")) {
+      const r = li.getBoundingClientRect();
+      if (r.bottom <= top + 1 || r.top >= box.bottom - 1) continue;
+      if (r.top >= top - 1 && r.bottom <= box.bottom + 1) whole += 1;
+      else cut += 1;
+    }
+    return { whole, cut };
+  });
+}
+
 /** True when the element's bottom edge is inside its scrolling parent's visible area. */
 function inView(item: Locator): Promise<boolean> {
   return item.evaluate((el) => {
@@ -95,9 +113,11 @@ test("The Threads panel grows for what waits on you, and Chat keeps its header a
   await expect(ask).toBeVisible();
   expect(await inView(ask)).toBe(true);
 
-  // Chat never shrinks below its header, its filters and two lines, however long the team and the chat are.
+  // Chat never shrinks below its header, its filters and the newest two messages, however long the team and the chat
+  // are: exactly two messages sit whole under the header and none is cut off.
   const chat = await page.getByRole("region", { name: "Office chat" }).boundingBox();
   expect(chat && chat.height >= 119).toBeTruthy();
+  expect(await messagesInStrip(page)).toEqual({ whole: 2, cut: 0 });
   await page.screenshot({ path: "design-shots/desktop-left-column.png" });
 });
 
@@ -135,4 +155,21 @@ test("The chat follows the newest line, and waits with '↓ N new' while you rea
   await jump.click();
   await expect.poll(() => inView(chat.getByRole("listitem").last())).toBe(true);
   await expect(jump).toBeHidden();
+});
+
+// Last in the file: six waiting teammates stay held, and the tests above share this office.
+test("Many threads wait on you: Chat keeps its header, filters and exactly the newest two messages", async ({
+  page,
+}) => {
+  await open(page);
+  await busyChat(page);
+  for (const id of ["generalist", "spec-writer", "ux-designer", "reviewer", "qa-tester", "release-keeper"]) {
+    await office.post("approval_requested", id, { tool: "Bash" });
+  }
+  const chat = page.getByRole("region", { name: "Office chat" });
+  await chat.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect.poll(() => messagesInStrip(page)).toEqual({ whole: 2, cut: 0 });
+  await page.screenshot({ path: "design-shots/desktop-chat-strip.png" });
 });
