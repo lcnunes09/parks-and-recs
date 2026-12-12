@@ -32,7 +32,13 @@ export function useFollowNewest(
   const wasAtBottom = useRef(true);
   const newest = useRef<unknown>(lines.at(-1));
 
-  // Before the DOM changes, remember where you were; the scroll listener keeps it current between renders.
+  // Where you are is read from the log itself on every render, before React changes it. The scroll event alone is
+  // not enough: browsers deliver it with the next painted frame, and on a busy or hidden page new lines can
+  // arrive first, which would drag a reader who just scrolled up back down.
+  const box = ref.current;
+  if (box !== null) wasAtBottom.current = atBottom(box);
+
+  // The scroll listener keeps it current between renders and clears the count when you reach the bottom.
   useEffect(() => {
     const el = ref.current;
     if (el === null) return;

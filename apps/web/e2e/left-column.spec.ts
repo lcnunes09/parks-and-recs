@@ -112,7 +112,8 @@ test("The chat follows the newest line, and waits with '↓ N new' while you rea
   await office.post("subagent_started", "spec-writer", { helper: "ux-designer" });
   await office.post("subagent_started", "release-keeper", { helper: "generalist" });
   const jump = chat.getByRole("button", { name: /new/ });
-  await expect(jump).toHaveText(/↓ [123] new/);
+  // Long timeout: with CI's software 3D the page can stall for seconds before it shows the count.
+  await expect(jump).toHaveText(/↓ [123] new/, { timeout: 45_000 });
   expect(await chat.evaluate((el) => el.scrollTop)).toBe(0);
   await page.screenshot({ path: "design-shots/desktop-chat-new-lines.png" });
 

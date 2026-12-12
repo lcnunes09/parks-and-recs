@@ -152,6 +152,20 @@ describe("ChatSection", () => {
       expect(screen.queryByRole("button", { name: /new/ })).toBeNull();
     });
 
+    it("Reading back before the page has reported the scroll still counts new lines, not follows them", () => {
+      // Browsers deliver "scroll" events with the next painted frame. On a busy or hidden page that frame can come
+      // after the next lines, so the chat has to look at where the reader really is, not at the last event.
+      const { rerender } = render(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} />);
+      const section = screen.getByRole("region", { name: "Office chat" });
+      sized(section, 800);
+      section.scrollTop = 0; // the reader scrolled up; no scroll event has arrived yet
+
+      rerender(<ChatSection rows={rows} chat={[...chat, ...more(2)]} open onToggle={vi.fn()} />);
+
+      expect(section.scrollTop).toBe(0);
+      expect(screen.getByRole("button", { name: "↓ 2 new" })).toBeTruthy();
+    });
+
     it("Scrolling back to the bottom clears the count", () => {
       const { rerender } = render(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} />);
       const section = screen.getByRole("region", { name: "Office chat" });
