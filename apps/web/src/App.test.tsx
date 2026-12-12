@@ -129,7 +129,7 @@ describe("App", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("A reply waits for you: lists it under For you, opens the card, and Got it puts it away", () => {
+  it("has no For you box: the left column is the Threads panel and Chat, as drawn", () => {
     const store = createOfficeStore();
     store.getState().apply({
       type: "snapshot",
@@ -138,15 +138,8 @@ describe("App", () => {
     });
     render(<App store={store} clock={() => NOW} />);
 
-    const tray = screen.getByRole("complementary", { name: "For you" });
-    expect(screen.getByRole("complementary", { name: "Threads" }).textContent).toContain("Nothing needs you");
-    fireEvent.click(within(tray).getByRole("button", { name: "Show me" }));
-    expect(
-      within(screen.getByRole("dialog", { name: "Builder" })).getByText("Started on Fable 5.2"),
-    ).toBeDefined();
-
-    fireEvent.click(within(tray).getByRole("button", { name: "Got it" }));
     expect(screen.queryByRole("complementary", { name: "For you" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Got it" })).toBeNull();
   });
 
   it("switches to the Board and Projects tabs", () => {

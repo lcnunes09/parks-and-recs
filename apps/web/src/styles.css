@@ -675,14 +675,6 @@ code {
   }
 }
 
-/* For you gives way first (up to about a fifth), so Needs you, Team and Chat keep their room. */
-.floating .side > .for-you {
-  flex: 0 1 auto;
-  max-height: 22%;
-  min-height: 0;
-  overflow-y: auto;
-}
-
 /*
  * Prototype v5: compact type in the left column, so more of the team fits without scrolling,
  * and slim rounded scrollbars in the card colours instead of the system's dark ones with arrows.
@@ -1167,59 +1159,6 @@ code {
 .need-row meter::-moz-meter-bar {
   border-radius: 999px;
   background: var(--need);
-}
-
-/* For you: answers waiting to be read. Teal, like the "Replied" dot, and calmer than Needs you's orange. */
-.for-you {
-  margin: 0 -16px;
-  padding: 8px 16px 8px 12px;
-  border-top: 1px solid var(--line);
-  border-left: 4px solid var(--teal);
-  background: var(--teal-soft);
-}
-
-.for-you h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 4px;
-  font-size: 0.95rem;
-}
-
-.for-you .count {
-  background: var(--teal);
-}
-
-.for-you ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.for-you li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  align-items: center;
-  padding: 6px 0;
-}
-
-.for-you .session,
-.for-you .runs-in,
-.for-you .since {
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-.for-you button {
-  padding: 3px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--teal);
-  background: var(--panel);
-}
-
-.for-you button:first-of-type {
-  margin-left: auto;
 }
 
 /* Harness in the office: line icons on name tags, gate words, and the card's "How it runs". */
@@ -2354,10 +2293,6 @@ a.show-me {
 .side .needs-you li a.show-me {
   padding: 2px 10px;
   font-size: 12px;
-}
-.for-you a.show-me ~ button:first-of-type,
-.for-you a.thread-link ~ button:first-of-type {
-  margin-left: 0;
 }
 a.thread-link {
   color: #0b6b63;
