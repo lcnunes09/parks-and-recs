@@ -54,6 +54,18 @@ describe("checks before every release (spec: Checks before every release)", () =
     expect(failed(HEALTHY, { ...ask, version: "v1.0.0-../x" })).toEqual(["new-version"]);
   });
 
+  it("notes with pull request links are fine, but real secrets next to them still stop", () => {
+    const links = "- Add a lamp ([#123](https://github.com/lcnunes09/parks-and-recs/pull/123)) (#123)";
+    expect(failed(HEALTHY, { ...ask, notes: links })).toEqual([]);
+    const token = "aB3dE5gH".repeat(4);
+    expect(failed(HEALTHY, { ...ask, notes: `${links}\n- ${token}` })).toEqual(["notes"]);
+    const pem = "-----BEGIN RSA " + "PRIVATE KEY-----";
+    expect(failed(HEALTHY, { ...ask, notes: `${links}\n${pem}` })).toEqual(["notes"]);
+    expect(
+      failed(HEALTHY, { ...ask, notes: `https://github.com/sk-ant-api03-${"x".repeat(12)}/r/pull/1` }),
+    ).toEqual(["notes"]);
+  });
+
   it("empty notes, or notes with a key in them, stop", () => {
     expect(failed(HEALTHY, { ...ask, notes: "   " })).toEqual(["notes"]);
     const key = `sk-ant-api03-${"x".repeat(40)}`;

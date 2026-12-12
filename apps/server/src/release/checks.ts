@@ -84,7 +84,7 @@ const CHECKS: readonly Check[] = [
   },
   (_facts, ask) => {
     const empty = ask.notes.trim() === "";
-    const secret = looksLikeSecret(ask.notes);
+    const secret = looksLikeSecret(withoutPullLinks(ask.notes));
     return result(
       "notes",
       !empty && !secret,
@@ -96,6 +96,20 @@ const CHECKS: readonly Check[] = [
     );
   },
 ];
+
+/** A pull request link as the notes write it: https://github.com/owner/repo/pull/123. */
+const PULL_LINK = /https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/(\d+)/g;
+
+/**
+ * Notes are full of links to merged pull requests. Their owner/repo/number runs look like one long random token to
+ * the secret detector, so a well-formed link is replaced by its number first. A link whose owner or repo itself looks
+ * like a secret is left alone, so the check stays strict.
+ */
+export function withoutPullLinks(notes: string): string {
+  return notes.replace(PULL_LINK, (link, owner: string, repo: string, number: string) =>
+    looksLikeSecret(owner) || looksLikeSecret(repo) ? link : `pull ${number}`,
+  );
+}
 
 export const runChecks = (facts: ReleaseFacts, ask: ReleaseAsk): CheckResult[] =>
   CHECKS.map((check) => check(facts, ask));
