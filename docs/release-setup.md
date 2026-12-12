@@ -16,10 +16,25 @@ code. So the limit is built in three layers (the third is the one that matters m
 
 ## One-time steps
 
-1. **Create the App** (GitHub, Settings, Developer settings, GitHub Apps, New). Name it for Rosa. No webhook. Permissions
-   (repository): Contents **Read and write**, Metadata read, Pull requests read, Checks read, Commit statuses read,
-   Actions read, Administration read (only to read the rule's bypass list). Nothing else. Create it, note the **App ID**,
-   and **Generate a private key** (a `.pem` file).
+1. **Create the App** (GitHub, Settings, Developer settings, GitHub Apps, New GitHub App) and fill the form like this.
+   Anything not listed stays as GitHub shows it:
+
+   | Field on the form                                                                                                                | What to enter                                                                                                                                                                                                                                                       |
+   | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | GitHub App name                                                                                                                  | Any name that is yours alone, for example `<your-name>-rosa-releases`                                                                                                                                                                                               |
+   | Description                                                                                                                      | Optional. One line saying it publishes releases for the office                                                                                                                                                                                                      |
+   | **Homepage URL** (required)                                                                                                      | The address of the office's repository, for example `https://github.com/<owner>/parks-and-recs`. GitHub insists on a web address here; the App never uses it                                                                                                        |
+   | Callback URL, Setup URL                                                                                                          | Leave empty                                                                                                                                                                                                                                                         |
+   | Expire user authorization tokens, Request user authorization (OAuth) during installation, Enable Device Flow, Redirect on update | Leave as shown (the App never signs anyone in)                                                                                                                                                                                                                      |
+   | **Webhook: Active**                                                                                                              | **Untick it.** Rosa asks GitHub when she needs something; GitHub never calls the office. With it unticked, Webhook URL and Secret are not needed                                                                                                                    |
+   | Repository permissions                                                                                                           | Contents **Read and write**, Metadata **Read-only**, Pull requests **Read-only**, Checks **Read-only**, Commit statuses **Read-only**, Actions **Read-only**, Administration **Read-only** (only to read the rule's bypass list). Everything else stays "No access" |
+   | Organization and account permissions                                                                                             | Leave all as "No access"                                                                                                                                                                                                                                            |
+   | Subscribe to events                                                                                                              | Nothing (it only appears when a webhook is on)                                                                                                                                                                                                                      |
+   | Where can this GitHub App be installed?                                                                                          | **Only on this account**                                                                                                                                                                                                                                            |
+
+   Press **Create GitHub App**. On the page that opens, note the **App ID**, then under "Private keys" press
+   **Generate a private key**. GitHub downloads a `.pem` file: that is the key for step 3.
+
 2. **Install the App** on each project you want her to release, and only those.
 3. **Save the key** as `~/.parks-and-recs/rosa.pem` on the computer where the office runs (`chmod 600`). Never commit
    it, paste it in a chat or put it in a cloud environment.
