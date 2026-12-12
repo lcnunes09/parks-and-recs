@@ -24,3 +24,10 @@ export const isSkipped = (text: string, name: string): boolean => text.split("\n
 /** The text with a "skipped" note for NAME, added once. */
 export const withSkip = (text: string, name: string): string =>
   isSkipped(text, name) ? text : withLine(text, skipLine(name));
+
+/** The text with `NAME=value` set: replaced when NAME is already there (a changed key), else added at the end. */
+export function withReplacedSetting(text: string, name: string, value: string): string {
+  if (/[\r\n]/.test(value)) throw new Error(`The value for ${name} contains a line break.`);
+  const kept = text.split("\n").filter((line) => !line.trim().startsWith(`${name}=`));
+  return withLine(kept.join("\n").replace(/\n*$/, ""), `${name}=${value}`).replace(/^\n/, "");
+}

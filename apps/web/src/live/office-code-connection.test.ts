@@ -1,0 +1,98 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  OfficeConnection,
+  parseMessage,
+  type ConnectionEvent,
+  type SocketHandlers,
+} from "./office-connection.ts";
+
+const SNAPSHOT = JSON.stringify({ type: "snapshot", agents: [], team: [] });
+const SECRET = "office1-abc-xyz9";
+
+function live() {
+  const events: ConnectionEvent[] = [];
+  const sent: string[] = [];
+  let handlers: SocketHandlers | undefined;
+  const connection = new OfficeConnection({
+    url: "ws://localhost:4317/live",
+    keys: { key: () => "k".repeat(40), forget: () => undefined },
+    open: (_url, h) => {
+      handlers = h;
+      return { send: (text) => sent.push(text), close: () => undefined };
+    },
+    schedule: () => () => undefined,
+    random: () => 0,
+    onEvent: (e) => events.push(e),
+  });
+  connection.start();
+  const say = (text: string) => handlers?.onMessage(text);
+  return { connection, events, sent, say, open: () => handlers?.onOpen() };
+}
+
+describe("the office code over the live window", () => {
+  it("hands the code only to whoever pressed Show or Copy, never to the store", async () => {
+    const { connection, events, sent, say, open } = live();
+    open();
+    say(SNAPSHOT);
+
+    const asked = connection.revealCode();
+    expect(sent.at(-1)).toBe(JSON.stringify({ type: "code_reveal" }));
+    say(JSON.stringify({ type: "code", code: SECRET }));
+
+    expect(await asked).toBe(SECRET);
+    expect(JSON.stringify(events)).not.toContain(SECRET);
+  });
+
+  it("answers nothing, and sends nothing, before the connection is live", async () => {
+    const { connection, sent } = live();
+    expect(await connection.revealCode()).toBeNull();
+    expect(connection.answerJoin("a", "approve")).toBe(false);
+    expect(connection.setJoinApproval(false)).toBe(false);
+    expect(connection.makeCode("new")).toBe(false);
+    expect(sent).toEqual([]);
+  });
+
+  it("gives up on an answer that never comes", async () => {
+    vi.useFakeTimers();
+    try {
+      const { connection, open, say } = live();
+      open();
+      say(SNAPSHOT);
+      const asked = connection.revealCode();
+      await vi.advanceTimersByTimeAsync(10_001);
+      expect(await asked).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("sends your answers as the office expects them", () => {
+    const { connection, sent, say, open } = live();
+    open();
+    say(SNAPSHOT);
+    connection.answerJoin("abc", "refuse");
+    connection.setJoinApproval(false);
+    connection.makeCode("change-keys");
+    expect(sent.slice(1).map((s) => JSON.parse(s) as unknown)).toEqual([
+      { type: "join_answer", id: "abc", answer: "refuse" },
+      { type: "join_approval", on: false },
+      { type: "code_make", what: "change-keys" },
+    ]);
+  });
+
+  it("reads the card in a snapshot, a change and a result", () => {
+    const view = { state: "ready", approval: true, waiting: [], joined: [] };
+    expect(
+      parseMessage(JSON.stringify({ type: "snapshot", agents: [], team: [], officeCode: view })),
+    ).toMatchObject({
+      officeCode: view,
+    });
+    expect(parseMessage(JSON.stringify({ type: "office_code", officeCode: view }))?.type).toBe("office_code");
+    expect(parseMessage(JSON.stringify({ type: "code_result", what: "new", ok: true }))).toEqual({
+      type: "code_result",
+      what: "new",
+      ok: true,
+    });
+    expect(parseMessage(JSON.stringify({ type: "office_code", officeCode: { state: "x" } }))).toBeUndefined();
+  });
+});

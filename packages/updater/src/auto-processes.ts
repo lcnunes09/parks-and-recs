@@ -17,9 +17,10 @@ import type { AutoPorts } from "./auto-update.ts";
 import { FileCloudState, GitRepo, OfficeEnvSettings, readSetting } from "./cloud-adapters.ts";
 import { ScriptReporter, Wrangler } from "./cloud-processes.ts";
 import { gatherFacts, type FactPorts } from "./gather-facts.ts";
-import { GitHubReleases } from "./github-releases.ts";
+import { GitHubReleases, localTime } from "./github-releases.ts";
+import { updateRepoFor } from "./update-repo-source.ts";
 import { classifyPull } from "./pull-result.ts";
-import { officeHome, SystemService, LocalHealthCheck, tarExtractor } from "./system-adapters.ts";
+import { officeHome, runGh, SystemService, LocalHealthCheck, tarExtractor } from "./system-adapters.ts";
 import { sha256File } from "./checksum.ts";
 import { syncCloud } from "./sync-cloud.ts";
 import { updateOffice } from "./update-office.ts";
@@ -39,9 +40,9 @@ const SHIPPED = [
 ] as const;
 const REQUEST_MS = 10_000;
 
-export function updaterPorts(): UpdaterPorts {
+export function updaterPorts(root: string): UpdaterPorts {
   return {
-    releases: new GitHubReleases(),
+    releases: new GitHubReleases(runGh, localTime, updateRepoFor(root)),
     hasher: { sha256: sha256File },
     versions: new FileVersionStore(officeHome(), tarExtractor),
     service: new SystemService(),
@@ -59,7 +60,7 @@ const get = async (url: string): Promise<Response> => fetch(url, { signal: Abort
 export function realFactPorts(root: string): FactPorts {
   const home = officeHome();
   const repo = new GitRepo(root);
-  const releases = new GitHubReleases();
+  const releases = new GitHubReleases(runGh, localTime, updateRepoFor(root));
   const versions = new FileVersionStore(home, tarExtractor);
   const wrangler = new Wrangler(root);
   const reporter = new ScriptReporter(root);
@@ -149,7 +150,7 @@ export function realAutoPorts(
   factPorts: FactPorts,
 ): AutoPorts {
   const home = officeHome();
-  const ports = updaterPorts();
+  const ports = updaterPorts(root);
   return {
     state: new FileAutoState(home),
     history: new FileHistory(home, () => Date.now()),

@@ -8,19 +8,23 @@ import { FileCloudState, GitRepo, OfficeEnvSettings } from "./cloud-adapters.ts"
 import { ScriptReporter, Wrangler } from "./cloud-processes.ts";
 import { addressLine } from "./office-address.ts";
 import type { UpdaterPorts } from "./ports.ts";
-import { GitHubReleases } from "./github-releases.ts";
+import { GitHubReleases, localTime } from "./github-releases.ts";
 import { autoUpdateMessage, runCheck } from "./run-check.ts";
 import { gatherFacts } from "./gather-facts.ts";
-import { LocalHealthCheck, officeHome, SystemService, tarExtractor } from "./system-adapters.ts";
+import { updateRepoFor } from "./update-repo-source.ts";
+import { followOriginalProject } from "./update-source-setting.ts";
+import { LocalHealthCheck, officeHome, runGh, SystemService, tarExtractor } from "./system-adapters.ts";
 import { syncCloud, type SyncCloudPorts } from "./sync-cloud.ts";
 import { updateEverything } from "./update-everything.ts";
 import { restartOffice, rollbackOffice, updateOffice } from "./update-office.ts";
 import { FileVersionStore } from "./version-store.ts";
 
+const codeRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+
 /** Wires the real adapters together (the "composition root") and runs one command. */
 function realPorts(): UpdaterPorts {
   return {
-    releases: new GitHubReleases(),
+    releases: new GitHubReleases(runGh, localTime, updateRepoFor(codeRoot)),
     hasher: { sha256: sha256File },
     versions: new FileVersionStore(officeHome(), tarExtractor),
     service: new SystemService(),
@@ -33,7 +37,7 @@ function realPorts(): UpdaterPorts {
 
 /** The relay and cloud reporter steps, wired to git, wrangler and the reporter scripts (one-step-update). */
 function cloudPorts(): SyncCloudPorts {
-  const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+  const root = codeRoot;
   return {
     settings: new OfficeEnvSettings(officeHome()),
     repo: new GitRepo(root),
@@ -98,6 +102,12 @@ async function runCommand() {
       await syncCloud(cloudPorts());
       return { status: "synced" as const };
     }
+    // `follow-original` makes this computer update from the original project's releases (for a copy with none).
+    if (command === "follow-original") {
+      await followOriginalProject(officeHome());
+      console.log("This computer now follows the original project's releases. Run parks-update again.");
+      return { status: "synced" as const };
+    }
     return command === "rollback"
       ? await rollbackOffice(ports)
       : command === "restart"
@@ -112,7 +122,9 @@ async function runCommand() {
 const result = await runCommand();
 
 if (result === null) {
-  console.error("Usage: office-update <update|rollback|restart|sync-cloud|check|auto-update on|off>");
+  console.error(
+    "Usage: office-update <update|rollback|restart|sync-cloud|follow-original|check|auto-update on|off>",
+  );
   process.exitCode = 2;
 } else {
   const ok =

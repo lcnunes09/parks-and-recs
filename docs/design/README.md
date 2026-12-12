@@ -88,6 +88,45 @@ the badge and Control tower note after a 3-minute wait, on desktop and phone, wi
 title. Pictures are in [`temporary-teammates/`](temporary-teammates/). The prototype is a separate page, so the
 v6 artifact is not edited.
 
+## The bigger office (bigger-office, 2026-12-08, proposed)
+
+Interactive 3D prototype: <https://claude.ai/artifact/XDbeNwgAsyqV3eDvACB5wc>. It draws the hires wing (rows of four, up
+to 12), the extras area with one pod per role in the role's colour, six standing desks along the front glass wall,
+the three tag levels (full, name only, rings with a crowd chip for each role in each place), floor signs for room
+names, **Fit all** (button and the key F), the first-build glide, the small map, the phone tap row (Home, Hires,
+Extras, Park, Fit all), the "+N waiting" chip and the calm seats line in the Control tower. A switch shows both
+extras limits (4 in total, 4 per role) and another views the office as a laptop or a phone. The look is version 6:
+the same colours, dark name pills and orange "Needs your OK" bubble.
+
+Built screens must match it. Checked here by the UX designer:
+
+- **Direction.** East of the home office, away from the lake (west) and the road (south), the way the old wings
+  already grew. No mirror needed. Walls on the camera side are glass so nothing hides behind them.
+- **Free pod places** show as faint squares on the pod's rug; desks only stand where someone sits (the spec's "desk
+  by desk"). The first sketch drew all four desks faded; the 3D drawing follows the spec.
+- **Phone Fit all** turns the camera a quarter turn so the long office runs down the screen.
+- **With 4 extras in total** the office has 30 seats and never passes 24 taken, so up to four pods can stand almost
+  empty and the calm line cannot show. With 4 per role there are 50 seats and the line shows from 45.
+- The prototype uses plain meshes: its draw-call count is **not** the performance check. The build's 50-person
+  check (task 5.1) is.
+
+| View                                           | File                                                                             |
+| ---------------------------------------------- | -------------------------------------------------------------------------------- |
+| Today: home office, standing desks, door sign  | [`laptop-today.png`](bigger-office/laptop-today.png)                             |
+| Door with the "New wing" sign                  | [`laptop-east-door.png`](bigger-office/laptop-east-door.png)                     |
+| First hire: the camera has glided to the wing  | [`laptop-first-hire-glide.png`](bigger-office/laptop-first-hire-glide.png)       |
+| A busy day, home and wing, name only           | [`laptop-busy-name-only.png`](bigger-office/laptop-busy-name-only.png)           |
+| A busy day, Fit all, rings and chips           | [`laptop-busy-fit-all.png`](bigger-office/laptop-busy-fit-all.png)               |
+| Full, 4 per role, one person picked            | [`laptop-full-rings-picked.png`](bigger-office/laptop-full-rings-picked.png)     |
+| Full, 4 in total: four mostly empty pods       | [`laptop-full-four-in-total.png`](bigger-office/laptop-full-four-in-total.png)   |
+| Packed: standing desks, "+2 waiting" chip      | [`laptop-packed-waiting-chip.png`](bigger-office/laptop-packed-waiting-chip.png) |
+| Extras area close up                           | [`laptop-extras-zoom.png`](bigger-office/laptop-extras-zoom.png)                 |
+| Control tower with the calm seats line         | [`laptop-tower-calm-line.png`](bigger-office/laptop-tower-calm-line.png)         |
+| Phone: today, tap row without Hires and Extras | [`phone-today.png`](bigger-office/phone-today.png)                               |
+| Phone: Hires tapped                            | [`phone-hires.png`](bigger-office/phone-hires.png)                               |
+| Phone: Fit all, turned to run down the screen  | [`phone-fit-all.png`](bigger-office/phone-fit-all.png)                           |
+| Phone: Needs you opened                        | [`phone-needs-open.png`](bigger-office/phone-needs-open.png)                     |
+
 ## The office's icon
 
 The browser tab, bookmarks and phone home screen show the office's own icon (add-office-icon, 2026-12-07): a

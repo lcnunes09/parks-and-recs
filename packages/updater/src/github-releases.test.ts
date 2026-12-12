@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { GitHubReleases, localTime, type Gh } from "./github-releases.ts";
+import { NoReleasesError } from "./ports.ts";
 
 const SHA = "a".repeat(64);
 const TAG = "v0.6.0";
@@ -106,5 +107,22 @@ describe("GitHubReleases", () => {
 
   it("says times in the computer's own clock, like 10:40 PM", () => {
     expect(localTime(new Date(Date.UTC(2026, 11, 5, 5, 40)))).toMatch(/\d{1,2}:40/);
+  });
+
+  it("reads releases from the project it was given, not a fixed one", async () => {
+    const { gh, calls } = fakeGh();
+    await new GitHubReleases(gh, localTime, "alex/my-office").latestTag();
+
+    expect(calls[0]).toContain("repos/alex/my-office/releases/latest");
+  });
+
+  it("says the project has no releases when GitHub answers Not Found", async () => {
+    const { gh } = fakeGh(() =>
+      Object.assign(new Error("Command failed"), { stderr: "gh: Not Found (HTTP 404)\n" }),
+    );
+
+    await expect(new GitHubReleases(gh, localTime, "alex/my-office").latestTag()).rejects.toBeInstanceOf(
+      NoReleasesError,
+    );
   });
 });

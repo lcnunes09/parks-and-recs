@@ -49,6 +49,30 @@ export interface Shelf {
   countHires(status: string): number;
   /** Stores a row under its id with the next change number, and returns that number. */
   putHire(agentId: string, status: string, record: object): number;
+  /** One request to join, by its id (a keyed read). */
+  join(id: string): JoinRow | undefined;
+  /** Requests changed after number `seq`, oldest change first, at most `limit`. */
+  joinsAfter(seq: number, limit: number): JoinRow[];
+  /** How many requests have this status (an indexed read). */
+  countJoins(status: string): number;
+  /** Stores a request under its id with the next change number, and returns that number. */
+  putJoin(id: string, status: string, record: JoinRow["record"]): number;
+  /** Marks waiting requests asked before `before` as expired, so they stop taking a place. */
+  expireJoins(before: number): void;
+}
+
+/** One request to join the office (join-with-office-code): who asked, when, and the answer once there is one. */
+export interface JoinRow {
+  readonly id: string;
+  /** waiting, approved, refused or expired */
+  readonly status: string;
+  readonly record: {
+    readonly name: string;
+    readonly publicKey: string;
+    readonly at: number;
+    readonly sealed?: string;
+  };
+  readonly seq: number;
 }
 
 /** One agent's row in the hired list: its status, the stored record and the number of its latest change. */
@@ -121,6 +145,36 @@ export class MemoryShelf implements Shelf {
     return this.hireSeq;
   }
 
+  private readonly joinRows = new Map<string, JoinRow>();
+  private joinSeq = 0;
+
+  join(id: string): JoinRow | undefined {
+    return this.joinRows.get(id);
+  }
+
+  joinsAfter(seq: number, limit: number): JoinRow[] {
+    return [...this.joinRows.values()]
+      .filter((row) => row.seq > seq)
+      .sort((a, b) => a.seq - b.seq)
+      .slice(0, limit);
+  }
+
+  countJoins(status: string): number {
+    return [...this.joinRows.values()].filter((row) => row.status === status).length;
+  }
+
+  putJoin(id: string, status: string, record: JoinRow["record"]): number {
+    this.joinSeq += 1;
+    this.joinRows.set(id, { id, status, record, seq: this.joinSeq });
+    return this.joinSeq;
+  }
+
+  expireJoins(before: number): void {
+    for (const [id, row] of this.joinRows)
+      if (row.status === "waiting" && row.record.at < before)
+        this.joinRows.set(id, { ...row, status: "expired" });
+  }
+
   lastSeq(): number {
     return this.last;
   }
@@ -155,6 +209,11 @@ export interface MailboxDeps {
 }
 
 /** Why an introduction was not taken. */
+/** Waiting requests to join at once, and how long one may wait for an answer. */
+export const JOIN_LIMITS = { waiting: 5, lapseMs: 24 * 60 * 60 * 1_000 } as const;
+export type KnockResult = "taken" | "too-many-waiting" | "known";
+export type JoinAnswerResult = "saved" | "not-found" | "not-allowed";
+
 export type IntroduceResult = "taken" | "too-many-waiting" | "too-many-hired" | "already-known";
 /** Why the owner's answer was not kept. */
 export type AnswerResult = "saved" | "not-found" | "not-allowed" | "too-many-hired";
@@ -273,5 +332,41 @@ export class Mailbox {
 
   hiresAfter(seq: number): HireRow[] {
     return this.deps.shelf.hiresAfter(seq, PAGE);
+  }
+
+  /**
+   * A computer with the office code asks to join (join-with-office-code). It only ever makes a waiting request; it
+   * never gets a key. At most five wait, and a request lapses after a day.
+   */
+  knock(id: string, name: string, publicKey: string): KnockResult {
+    const { shelf, now } = this.deps;
+    if (shelf.join(id) !== undefined) return "known";
+    shelf.expireJoins(now() - JOIN_LIMITS.lapseMs);
+    if (shelf.countJoins("waiting") >= JOIN_LIMITS.waiting) return "too-many-waiting";
+    shelf.putJoin(id, "waiting", { name, publicKey, at: now() });
+    return "taken";
+  }
+
+  /** A request as it stands now: a waiting one older than a day is expired. */
+  joinStatus(id: string): JoinRow | undefined {
+    const { shelf, now } = this.deps;
+    const row = shelf.join(id);
+    if (row?.status === "waiting" && row.record.at < now() - JOIN_LIMITS.lapseMs)
+      return { ...row, status: "expired" };
+    return row;
+  }
+
+  /** The owner's answer. Only a waiting request can be answered, once. `sealed` is the keys, sealed for the asker. */
+  answerJoin(id: string, status: "approved" | "refused", sealed?: string): JoinAnswerResult {
+    const { shelf } = this.deps;
+    const row = this.joinStatus(id);
+    if (row === undefined) return "not-found";
+    if (row.status !== "waiting") return "not-allowed";
+    shelf.putJoin(id, status, { ...row.record, ...(sealed !== undefined ? { sealed } : {}) });
+    return "saved";
+  }
+
+  joinsAfter(seq: number): JoinRow[] {
+    return this.deps.shelf.joinsAfter(seq, PAGE);
   }
 }

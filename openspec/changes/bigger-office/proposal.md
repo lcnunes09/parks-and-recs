@@ -18,7 +18,7 @@ temporary teammates spec, which are already merged, and only touches them where 
 ### Part 1: Where the office grows
 
 - **The home office never moves.** The rooms the owner knows stay exactly where they are, and so do the lakeside
-  park, the road and the picnic area. New space is added behind the home office, never inside it.
+  park, the road and the picnic area. New space is added beside the home office, on the side away from the lake and the road, never inside it.
 - **A hires wing for permanent teammates.** One quiet room with desks in rows of four, up to 12. It opens when
   the first teammate is hired, and the "New wing" sign that hangs at its door today becomes a real door. Every hire
   keeps their own desk for as long as they are hired.
@@ -43,7 +43,7 @@ Seats are given in a fixed order, so the same crowd always sits the same way:
 
 - **Three levels, picked by how many name tags are on screen, never by hand.**
   Up to 8: full tags. 9 to 16: name only. 17 or more: a small ring in the role's colour for each person, with a
-  count chip per crowd ("Builders 4").
+  count chip for each role in each place ("Builders 4" over a pod), shown when two or more share it.
 - **Always full.** Anyone who needs the owner, and the teammate the owner has picked, keep a full tag with the
   orange "Needs your OK" bubble, drawn on top of everyone else.
 - **Fewer repeated words.** The project and "In the cloud" are shown on a tag only when they differ from the
@@ -59,7 +59,7 @@ Seats are given in a fixed order, so the same crowd always sits the same way:
   moves the camera when a room is clicked. Zoom keeps a limit in and out.
 - **Phone.** A tap row with Home, Hires, Extras and Park moves the camera to that part. Names show as name only
   by default. Anything that needs the owner is still in the Threads panel, so nothing depends on finding a face.
-- **Calm line at 90% full.** When 90% of the seats are taken, the Control tower says "Office 40 of 45 seats". It is
+- **Calm line at 90% full.** When 90% of the seats are taken, the Control tower says, for example, "Office 45 of 50 seats". It is
   information, not orange, with no sound and no badge.
 - **Never dropped, never hidden.** When desks and standing desks are all taken, threads wait in line as already
   agreed, a count chip stays at the top of the office, and the Threads panel still lists everyone.
@@ -92,18 +92,20 @@ Seats are given in a fixed order, so the same crowd always sits the same way:
   camera gains Fit all, a glide, a map and a phone tap row; the Control tower gains one line.
 - No data leaves any computer, no new dependency, no new events. The same seat is shown on every computer the
   owner uses.
-- A full office of about 45 people must be checked on the slowest computer and on a phone before the build is
+- A full office of about 50 people must be checked on the slowest computer and on a phone before the build is
   ready.
 
 ## Sign-off points
 
-- **How many extras at once.** The temporary teammates change allows **4 in total**. A plan to allow 4 per role
-  would mean up to 24. Recommended: keep **4 in total** for now. The pods are drawn with four desks each, so
-  raising the limit later changes one setting and needs no new building.
+- **How many extras at once.** Decided by the owner: **4 for each role**, so up to 24 extras (the temporary
+  teammates change allows 4 in total today, so its limit changes separately, see the design). The pods hold four desks
+  each, so the limit needs no new building. The office holds 50 seats, and the calm line shows from 45.
 - **Two new places, not one big annex.** Approved in the design. Hires and extras have different jobs and a
   different pace.
-- **Where the wings go.** The sketch puts them at the back, away from the lake and the road. That direction is an
-  assumption, and the build may mirror it after checking the 3D office.
+- **Where the wings go.** Checked in the 3D prototype: the hires wing sits east of the home office and the extras
+  area continues east of the wing, away from the lake (west) and the road (south), the same direction the old wings
+  grew. Nothing needs to mirror. The park items that stood east of the home office (a bench, three trees and some
+  flowers) move once to the new east end.
 - **Label levels at 8 and 16, chosen by count.** Approved in the design. Alternative: a manual "compact names"
   switch, which the owner would have to manage.
 - **Six standing desks.** Approved in the design. Alternative: none, so the waiting line starts sooner.

@@ -12,11 +12,13 @@ import {
   NO_MODEL_RULES,
   type Behavior,
   type ModelRules,
+  type OfficeCodeView,
   type Question,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
+import { JoinRequests } from "./JoinRequests.tsx";
 import { ModelNeeds, type AnswerWithAlways, type ModelAction } from "./ModelRule.tsx";
 
 export interface NeedsYouTrayProps {
@@ -45,6 +47,10 @@ export interface NeedsYouTrayProps {
   readonly onApproveFeature?: (project: string, feature: string, stage: string) => void;
   /** "N jumps to the next" is on: the hint says so while anyone waits (needs-you-alert). */
   readonly jumpKey?: boolean;
+  /** Computers asking to join with the office code (join-with-office-code). */
+  readonly joinRequests?: OfficeCodeView["waiting"];
+  /** Sends your Approve or Refuse for one of them. Left out, the rows have no buttons. */
+  readonly onJoinAnswer?: (id: string, answer: "approve" | "refuse") => void;
 }
 
 /** What the agent asks to do, Approve, and Deny with one check first. */
@@ -125,6 +131,8 @@ export function NeedsYouTray({
   jumpKey = false,
   features = [],
   onApproveFeature,
+  joinRequests = [],
+  onJoinAnswer,
   open: openFromWindow,
   onToggle,
 }: NeedsYouTrayProps) {
@@ -146,7 +154,8 @@ export function NeedsYouTray({
   const answerable = asks.some((ask) => questionOf(ask.agentId) !== undefined);
   // The same count the tab shows (needsYouQueue), so the two never disagree.
   const stageAsks = featureAsks(features, rows);
-  const { count } = needsYouQueue(rows, modelQuestions, modelRules.alerts, stageAsks);
+  const { count: queued } = needsYouQueue(rows, modelQuestions, modelRules.alerts, stageAsks);
+  const count = queued + joinRequests.length;
   return (
     <aside className={count > 0 ? "needs-you waiting" : "needs-you calm"} aria-label="Needs you">
       <FoldHeader
@@ -215,6 +224,7 @@ export function NeedsYouTray({
               ))}
             </ul>
           )}
+          <JoinRequests waiting={joinRequests} now={now} onAnswer={onJoinAnswer} />
           <ModelNeeds
             rows={rows}
             questions={modelQuestions}

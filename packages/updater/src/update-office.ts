@@ -1,4 +1,4 @@
-import type { HealthAnswer, UpdaterPorts } from "./ports.ts";
+import { NoReleasesError, type HealthAnswer, type UpdaterPorts } from "./ports.ts";
 
 export type { UpdaterPorts } from "./ports.ts";
 
@@ -11,7 +11,9 @@ export type UpdateResult =
   | { status: "rolled_back"; from: string; to: string }
   /** Another office already holds the port, so the new version could not start (it stays the current one). */
   | { status: "port_taken"; version: string; answering: string }
-  | { status: "failed"; version: string };
+  | { status: "failed"; version: string }
+  /** The project this copy updates from has published no release yet (a new fork, for example). */
+  | { status: "no_releases"; repo: string };
 
 export type RestartResult =
   | { status: "restarted"; version: string | null }
@@ -63,7 +65,16 @@ async function pruneOldVersions(
  */
 export async function updateOffice(ports: UpdaterPorts): Promise<UpdateResult> {
   const previous = await ports.versions.current();
-  const latest = await ports.releases.latestTag();
+  let latest: string;
+  try {
+    latest = await ports.releases.latestTag();
+  } catch (error) {
+    if (!(error instanceof NoReleasesError)) throw error;
+    ports.log(`Your copy (${error.repo}) has no releases yet, so there is nothing to install.`);
+    ports.log("To follow the original project's releases instead, run: npm run office:follow-original");
+    ports.log("Or publish your own first release; the update will find it. Nothing was changed.");
+    return { status: "no_releases", repo: error.repo };
+  }
   if (latest === previous) {
     ports.log(`Already running the latest version, ${latest}.`);
     // Updating restarts only when there is something new, so a changed setting needs its own restart.

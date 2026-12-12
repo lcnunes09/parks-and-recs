@@ -47,14 +47,17 @@ for everyone else. Ties are broken by the stable id, so two computers agree.
 
 ## The extras limit
 
-`DEFAULT_MAX_EXTRAS` stays 4 in total (the sign-off). A pod is always built with four desks. Pod size and the limit
-are separate constants, so changing the limit to "per role" is one change in `thread-seating.ts`, and the pods
-already fit. A test asserts that the pod size is at least the largest per-role limit the setting allows.
+The owner chose 4 extras for each role. Today `DEFAULT_MAX_EXTRAS = 4` counts in total, so this change needs the limit
+to count per role (one change in `thread-seating.ts` and the temporary teammates scenarios that say "four extras",
+landed first or together). A pod is always built with four desks, and pod size and the limit are separate constants,
+so the pods already fit. A test asserts that the pod size is at least the largest per-role limit the setting allows.
 
 ## Seat count and the calm line
 
 `seatCapacity(limits)` = home desks + hires limit + pod desks that the extras limit can fill + standing desks.
-With today's limits the worst case is about 45, which is where the design's "40 of 45" comes from. The server adds
+With 4 extras for each role the capacity is 50 (8 home desks, 12 hires, 24 pod desks and 6 standing desks) and the
+line shows from 45. (Had the limit stayed 4 in total, capacity would be 30 with at most 24 taken, and the line could
+never show.) The server adds
 the count to the existing state projection; the web app shows the line when `taken / capacity >= 0.9`. The ratio
 is a constant next to the capacity function.
 
@@ -82,10 +85,27 @@ is a constant next to the capacity function.
   or pod exists and calls the same "move camera to place" function as the phone tap row.
 - Camera limits (min and max distance) are derived from the bounding box so a bigger office keeps sensible limits.
 
-## Performance and the 45-person check
+## Layout from the 3D check
+
+The numbers the 3D prototype used (<https://claude.ai/artifact/XDbeNwgAsyqV3eDvACB5wc>), in room units, home office
+x -14 to 14 and z -11 to 11. They go into the layout table as the first values and can change with the table.
+
+| Place | Where | Notes |
+| --- | --- | --- |
+| Hires wing | x 14 to 28, z -11 to 11 | desks facing north in columns x 16.2, 19.4, 22.6, 25.8 and rows z -7.5, -3, 1.5; a row of four appears at a time |
+| Extras area | x 28 to 56, z -11 to 11, doorway in the wall to the wing | six bays in two rows of three, each 9.3 wide and 11 deep, in the order Spec, Build, Review, QA, Release, UX |
+| Pod desks | bay centre plus (-1.7, -0.9), (1.7, -0.9), (-1.7, 2.3), (1.7, 2.3) | desks only for people who sit there; faint squares mark the free places |
+| Standing desks | z 9.7, x -11.2 to -1.2 every 2.0, facing the front glass wall | each with a small leaning stool; walking code must treat them as obstacles |
+| Walls | back and west walls solid, front and east walls and dividers glass | a solid wall on the camera side would hide the desks behind it |
+| Park items | bench, three trees and flowers east of the home office | move once to x 58 and beyond, never back |
+
+The default camera looks from the south-east, so an office that long runs across the screen. On a phone, Fit all
+turns the camera a quarter turn so the long side runs down the screen and everyone stays readable.
+
+## Performance and the 50-person check
 
 Desks, stools and chairs are instanced meshes (one draw call per kind), so a full office does not multiply draw
-calls. Rings are sprites or instanced discs. The build is not accepted until a scripted full office (45 people,
+calls. Rings are sprites or instanced discs. The build is not accepted until a scripted full office (50 people,
 every wing and pod) runs on the slowest computer the owner has and on a phone, with a frame-time budget written
 into the task. This costs no tokens: everything is derived from the roster that already exists.
 
@@ -99,8 +119,8 @@ into the task. This costs no tokens: everything is derived from the roster that 
 
 ## Risks and open points
 
-- The compass of the wings (away from the lake and the road) is an assumption from a top-down sketch. The layout
-  table holds offsets, so mirroring is a data change. Checked in the 3D prototype before the build.
+- The compass of the wings was an assumption from a top-down sketch. Checked in the 3D prototype: east, away from the
+  lake and the road. The layout table holds offsets, so a mirror would still be a data change, but none is needed.
 - Remapping old wing desks changes where a few people sit once. It happens at the update and never again.
 - Two wings of different jobs means two camera targets for the glide; the first-build glide picks the one that was
   just built.

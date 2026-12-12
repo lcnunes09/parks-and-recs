@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NoReleasesError } from "./ports.ts";
 import { restartOffice, rollbackOffice, updateOffice, type UpdaterPorts } from "./update-office.ts";
 
 /** In-memory fakes for every port, recording what happened so tests can assert on it. */
@@ -6,6 +7,8 @@ function fakes(options: {
   installed?: string[];
   current?: string | null;
   latest?: string;
+  /** The project has no releases yet. */
+  noReleases?: boolean;
   checksumMatches?: boolean;
   healthy?: (tag: string) => boolean;
   serviceInstalled?: boolean;
@@ -20,7 +23,10 @@ function fakes(options: {
   };
   const ports: UpdaterPorts = {
     releases: {
-      latestTag: () => Promise.resolve(options.latest ?? "v1.1.0"),
+      latestTag: () =>
+        options.noReleases === true
+          ? Promise.reject(new NoReleasesError("alex/my-office"))
+          : Promise.resolve(options.latest ?? "v1.1.0"),
       download: (tag) => {
         log.push(`download ${tag}`);
         return Promise.resolve({
@@ -77,6 +83,16 @@ function fakes(options: {
 }
 
 describe("updateOffice", () => {
+  it("a copy with no releases yet gets a plain line and an offer, not an error, and nothing changes", async () => {
+    const { ports, log, state } = fakes({ current: "v1.0.0", installed: ["v1.0.0"], noReleases: true });
+
+    expect(await updateOffice(ports)).toEqual({ status: "no_releases", repo: "alex/my-office" });
+    expect(state.current).toBe("v1.0.0");
+    expect(log.some((line) => line.includes("alex/my-office) has no releases yet"))).toBe(true);
+    expect(log.some((line) => line.includes("npm run office:follow-original"))).toBe(true);
+    expect(log.filter((line) => !line.startsWith("log:"))).toEqual([]);
+  });
+
   it("on a new computer, installs the version and says how to start the office, instead of failing to restart", async () => {
     const { ports, log, state } = fakes({ serviceInstalled: false });
 

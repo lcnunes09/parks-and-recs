@@ -13,6 +13,14 @@ export interface FakeOptions {
   readonly hidden?: string[];
   /** What each command returns, by "command arg1 arg2" prefix. Unknown commands return code 0. */
   readonly commands?: Record<string, { code: number; output?: string }>;
+  /**
+   * How the relay answers each request, called with "METHOD url" and the key and body sent. Unknown requests fail
+   * as if the relay could not be reached.
+   */
+  readonly relay?: (
+    request: string,
+    sent: { key: string | undefined; body: string | undefined },
+  ) => { status: number; text?: string } | undefined;
 }
 
 /** A pretend computer: records files, modes, commands and everything shown, so tests can check all of it. */
@@ -27,6 +35,9 @@ export function fakeSystem(options: FakeOptions = {}) {
   const answers = [...(options.answers ?? [])];
   const hidden = [...(options.hidden ?? [])];
   const results = new Map(Object.entries(options.commands ?? {}));
+  /** Every request to the relay: "METHOD url", for tests that check what was (and was not) sent. */
+  const requests: string[] = [];
+  let slept = 0;
 
   const system: SetupSystem = {
     platform: options.platform ?? "linux",
@@ -71,7 +82,20 @@ export function fakeSystem(options: FakeOptions = {}) {
       questions.push(question);
       return Promise.resolve(hidden.shift() ?? "");
     },
+    request: (method, url, sent) => {
+      const line = `${method} ${url}`;
+      requests.push(line);
+      const answer = options.relay?.(line, { key: sent?.key, body: sent?.body });
+      return answer === undefined
+        ? Promise.reject(new Error("relay unreachable"))
+        : Promise.resolve({ status: answer.status, text: answer.text ?? "" });
+    },
+    sleep: (ms) => {
+      slept += ms;
+      return Promise.resolve();
+    },
+    randomId: () => "f".repeat(32),
     randomKey: () => "k".repeat(43),
   };
-  return { system, files, modes, commands, inputs, shown, questions };
+  return { system, files, modes, commands, inputs, shown, questions, requests, slept: () => slept };
 }

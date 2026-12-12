@@ -2,7 +2,9 @@ import { join } from "node:path";
 import { formatOfficeEnv, isDeviceName, parseOfficeToken } from "@parks-and-recs/core";
 import { MIN_KEY_LENGTH } from "../relay/relay-collector.ts";
 import { machineName } from "../relay/sharing.ts";
-import { isSkipped, settingOf, withSetting, withSkip } from "./office-env-file.ts";
+import { isSkipped, settingOf, withReplacedSetting, withSetting, withSkip } from "./office-env-file.ts";
+import { makeOfficeCode } from "./make-office-code.ts";
+import { askForCode, checkPendingJoin, type JoinOutcome } from "./join-office.ts";
 import type { SetupContext, SetupStep, SetupSystem, StepResult } from "./setup-system.ts";
 
 const PRIVATE = 0o600;
@@ -137,9 +139,9 @@ const QUESTIONS: readonly Question[] = [
     label: "Fun-budget key",
     about: [
       "Fun-budget key: an Anthropic API key (starts with sk-ant-) that pays for the agents' café chat lines.",
-      '  It comes from the Claude Console, workspace "Parks & Recs fun", and is not your Claude Max sign-in.',
+      "  It comes from a workspace in your Claude Console that has a monthly spend limit, and is not your Claude Max sign-in.",
       "  Only ONE computer needs it: each office keeps its own daily budget, so two would spend twice as much.",
-      '  Find it: Claude Console > workspace "Parks & Recs fun" > API keys. The Console shows a key only once,',
+      "  Find it: Claude Console > your workspace > API keys. The Console shows a key only once,",
       "  so if you didn't save it, make a new one there.",
       "  Skip it: the agents stay quiet at the café, and everything else works. Skip it on all but one computer.",
     ],
@@ -175,6 +177,10 @@ export const officeSettingsStep: SetupStep = {
       results.push({ name: "Office key", status: "already" });
     }
 
+    // The name comes first: a computer that joins an office is asked for under this name (join-with-office-code).
+    results.push(await computerName(env, context, save));
+    results.push(...(await officeCode(() => env, context, save)));
+
     for (const question of QUESTIONS) {
       if (question.when !== undefined && !question.when(env)) continue;
       const result = await ask(question, env, context);
@@ -183,7 +189,31 @@ export const officeSettingsStep: SetupStep = {
       results.push(result.result);
     }
 
-    results.push(await computerName(env, context, save));
+    // Sharing was just turned on here (the computer key was made): this office gets its office code now.
+    if (
+      results.some((r) => r.name === "Computer key" && r.note?.startsWith("made here")) &&
+      settingOf(env, CODE_SETTING) === undefined
+    ) {
+      const made = await makeOfficeCode(system);
+      if (made.ok) {
+        env = system.readFile(path) ?? env;
+        context.settingsChanged = true;
+        system.show(
+          "Your office code is ready. Find it in the Control tower (Office code card), or run: npm run office:code",
+        );
+        results.push({
+          name: "Office code made",
+          status: "done",
+          note: "see the Office code card in the Control tower",
+        });
+      } else {
+        results.push({
+          name: "Office code made",
+          status: "needs_you",
+          note: `${made.why}; run: npm run office:code`,
+        });
+      }
+    }
     results.push(...makePrivate(path, context));
     return results;
   },
@@ -231,6 +261,59 @@ async function ask(
     }
     system.show(question.retry);
   }
+}
+
+const CODE_SETTING = "OFFICE_CODE";
+
+/** What joining (or not) leaves in the settings file, and the line it adds to the report. */
+function applyJoin(outcome: JoinOutcome, env: string, save: (next: string) => void): StepResult {
+  const name = "Office code";
+  if (outcome.kind === "joined") {
+    let next = env;
+    for (const [setting, value] of Object.entries(outcome.settings))
+      next = withReplacedSetting(next, setting, value);
+    save(next);
+    return { name, status: "done", note: "joined the office" };
+  }
+  if (outcome.kind === "waiting")
+    return {
+      name,
+      status: "needs_you",
+      note: "waiting for the office owner; run setup again later to finish",
+    };
+  // Its own office, or the owner said no, or nobody answered: not asked again, unless you ask about skipped keys.
+  save(withSkip(withSkip(env, CODE_SETTING), "OFFICE_RELAY_URL"));
+  return {
+    name,
+    status: "skipped",
+    note:
+      outcome.kind === "own"
+        ? "starting its own office; to join one later: bash scripts/setup.sh --ask-skipped"
+        : outcome.kind === "refused"
+          ? "the owner said no"
+          : "nobody answered",
+  };
+}
+
+/**
+ * Join an office with its code, or start your own (join-with-office-code). Asked once on a new computer, never on one
+ * that already shares or already chose.
+ */
+async function officeCode(
+  currentEnv: () => string,
+  { system, askSkipped }: SetupContext,
+  save: (next: string) => void,
+): Promise<StepResult[]> {
+  const env = currentEnv();
+  const name = "Office code";
+  const pending = await checkPendingJoin(system);
+  if (pending !== undefined) return [applyJoin(pending, env, save)];
+  if (settingOf(env, "OFFICE_RELAY_URL") !== undefined || settingOf(env, CODE_SETTING) !== undefined)
+    return [{ name, status: "already" }];
+  if (isSkipped(env, CODE_SETTING) && !askSkipped)
+    return [{ name, status: "skipped", note: "skipped earlier" }];
+  const device = settingOf(env, "OFFICE_DEVICE") ?? "";
+  return [applyJoin(await askForCode(system, device), env, save)];
 }
 
 async function computerName(

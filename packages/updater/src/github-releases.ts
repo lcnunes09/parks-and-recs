@@ -2,11 +2,10 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseChecksumFile } from "./checksum.ts";
-import type { DownloadedRelease, ReleaseSource } from "./ports.ts";
+import { NoReleasesError, type DownloadedRelease, type ReleaseSource } from "./ports.ts";
 import { runGh } from "./system-adapters.ts";
+import { UPSTREAM_REPO } from "./update-repo.ts";
 import { assertTag } from "./version-store.ts";
-
-export const OFFICE_REPO = "lcnunes09/parks-and-recs";
 
 /** Runs `gh` with an argument list and returns what it printed, as raw bytes (release packages are binary). */
 export type Gh = (args: readonly string[]) => Promise<Buffer>;
@@ -25,16 +24,25 @@ export const localTime = (date: Date): string =>
 export class GitHubReleases implements ReleaseSource {
   private readonly gh: Gh;
   private readonly formatTime: (date: Date) => string;
+  private readonly repo: string;
 
-  constructor(gh: Gh = runGh, formatTime: (date: Date) => string = localTime) {
+  /** `repo` is the project to update from, as `owner/name` (see update-repo.ts). */
+  constructor(gh: Gh = runGh, formatTime: (date: Date) => string = localTime, repo: string = UPSTREAM_REPO) {
     this.gh = gh;
     this.formatTime = formatTime;
+    this.repo = repo;
   }
 
   async latestTag(): Promise<string> {
-    const tag = (
-      await this.text(["api", `repos/${OFFICE_REPO}/releases/latest`, "--jq", ".tag_name"])
-    ).trim();
+    let tag: string;
+    try {
+      tag = (await this.text(["api", `repos/${this.repo}/releases/latest`, "--jq", ".tag_name"])).trim();
+    } catch (error) {
+      const stderr = (error as { stderr?: unknown }).stderr;
+      if (typeof stderr === "string" && /HTTP 404|Not Found/i.test(stderr))
+        throw new NoReleasesError(this.repo);
+      throw error;
+    }
     assertTag(tag); // never trust outside text before using it in a path or command
     return tag;
   }
@@ -44,7 +52,7 @@ export class GitHubReleases implements ReleaseSource {
     const name = `parks-and-recs-${tag}.tgz`;
     const listing = await this.text([
       "api",
-      `repos/${OFFICE_REPO}/releases/tags/${tag}`,
+      `repos/${this.repo}/releases/tags/${tag}`,
       "--jq",
       '.assets[] | "\\(.id) \\(.name)"',
     ]);
@@ -87,7 +95,7 @@ export class GitHubReleases implements ReleaseSource {
       "api",
       "-H",
       "Accept: application/octet-stream",
-      `repos/${OFFICE_REPO}/releases/assets/${id}`,
+      `repos/${this.repo}/releases/assets/${id}`,
     ]);
   }
 

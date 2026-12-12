@@ -1,0 +1,161 @@
+import type { ApprovalLedger } from "./approval.ts";
+import { failures, proposeVersion, type CheckResult } from "./checks.ts";
+import { buildNotes, kindOf, type Polish } from "./notes.ts";
+import type { ReleaseDoor } from "./release-door.ts";
+
+export type EntryState = "ready" | "stopped" | "held" | "done";
+
+/** One release the owner can see: a card in Needs you while open, a note on Rosa's board while held. */
+export interface ReleaseEntry {
+  readonly id: string;
+  readonly repo: string;
+  readonly version: string;
+  readonly sha: string;
+  readonly notes: string;
+  readonly state: EntryState;
+  readonly checks: readonly CheckResult[];
+  readonly reason?: string;
+  readonly link?: string;
+  readonly releaseWorkflows: readonly string[];
+  readonly immutableReleases: boolean;
+}
+
+export interface ReleaseDeskDeps {
+  readonly door: ReleaseDoor;
+  readonly ledger: ApprovalLedger;
+  readonly newId: () => string;
+  readonly polish?: Polish;
+}
+
+export interface ReleaseRequest {
+  readonly repo: string;
+  readonly version?: string;
+  /** Pull requests the owner said must go in first. */
+  readonly mustGoFirst?: readonly number[];
+}
+
+/**
+ * The releases waiting for the owner. In memory: a restart forgets them and Rosa asks again (fail closed). Every
+ * answer here re-runs the checks, and only the owner's press (`release`) writes an approval.
+ */
+export class ReleaseDesk {
+  readonly #deps: ReleaseDeskDeps;
+  readonly #entries = new Map<string, ReleaseEntry>();
+  readonly #mustGoFirst = new Map<string, readonly number[]>();
+  /** Notes the owner wrote themselves: kept when the checks run again. */
+  readonly #ownNotes = new Set<string>();
+
+  constructor(deps: ReleaseDeskDeps) {
+    this.#deps = deps;
+  }
+
+  async request(request: ReleaseRequest): Promise<ReleaseEntry> {
+    const id = this.#deps.newId();
+    this.#mustGoFirst.set(id, request.mustGoFirst ?? []);
+    return this.#refresh(id, request.repo, { version: request.version });
+  }
+
+  async edit(id: string, change: { version?: string; notes?: string }): Promise<ReleaseEntry | undefined> {
+    const entry = this.#entries.get(id);
+    if (entry === undefined) return undefined;
+    if (change.notes !== undefined) this.#ownNotes.add(id);
+    return this.#refresh(id, entry.repo, {
+      version: change.version ?? entry.version,
+      notes: change.notes ?? entry.notes,
+      keepNotes: true,
+    });
+  }
+
+  async checkAgain(id: string): Promise<ReleaseEntry | undefined> {
+    const entry = this.#entries.get(id);
+    if (entry === undefined) return undefined;
+    const keep = this.#ownNotes.has(id);
+    return this.#refresh(id, entry.repo, { version: entry.version, notes: entry.notes, keepNotes: keep });
+  }
+
+  /** The owner's press of Release. Only a ready card can be released. */
+  async release(id: string): Promise<ReleaseEntry | undefined> {
+    const entry = this.#entries.get(id);
+    if (entry === undefined || entry.state !== "ready") return entry;
+    const { door, ledger } = this.#deps;
+    ledger.approveFromCard({ repo: entry.repo, version: entry.version, sha: entry.sha, notes: entry.notes });
+    const result = await door.publish({
+      repo: entry.repo,
+      version: entry.version,
+      sha: entry.sha,
+      notes: entry.notes,
+    });
+    if (result.status === "published") return this.#put({ ...entry, state: "done", link: result.url });
+    if (result.status === "drafted")
+      return this.#put({ ...entry, state: "stopped", reason: result.reason, link: result.url });
+    return this.#put({ ...entry, state: "stopped", reason: result.reason });
+  }
+
+  notNow(id: string): ReleaseEntry | undefined {
+    const entry = this.#entries.get(id);
+    if (entry === undefined || entry.state === "done") return entry;
+    return this.#put({ ...entry, state: "held" });
+  }
+
+  view(): { open: ReleaseEntry[]; held: ReleaseEntry[]; done: ReleaseEntry[] } {
+    const all = [...this.#entries.values()];
+    return {
+      open: all.filter((e) => e.state === "ready" || e.state === "stopped"),
+      held: all.filter((e) => e.state === "held"),
+      done: all.filter((e) => e.state === "done"),
+    };
+  }
+
+  #put(entry: ReleaseEntry): ReleaseEntry {
+    this.#entries.set(entry.id, entry);
+    return entry;
+  }
+
+  async #refresh(
+    id: string,
+    repo: string,
+    ask: { version?: string | undefined; notes?: string; keepNotes?: boolean },
+  ): Promise<ReleaseEntry> {
+    const { door } = this.#deps;
+    let notes = ask.notes ?? "";
+    let version = ask.version ?? "";
+    const view = await door.inspect(repo, async (read) => {
+      // The proposal and the notes come from the merged work just read, unless the owner already chose them.
+      if (version === "")
+        version = proposeVersion(
+          read.lastTag,
+          read.mergedPulls.map((p) => kindOf(p.title)),
+        );
+      if (ask.keepNotes !== true) notes = await buildNotes(read.mergedPulls, this.#deps.polish);
+      return { version, notes, mustGoFirst: this.#mustGoFirst.get(id) ?? [] };
+    });
+    if (view.headSha === undefined) {
+      return this.#put({
+        id,
+        repo,
+        version,
+        notes,
+        sha: "",
+        state: "stopped",
+        checks: [],
+        reason: view.missing,
+        releaseWorkflows: [],
+        immutableReleases: false,
+      });
+    }
+    const failed = failures(view.checks ?? []);
+    const entry: ReleaseEntry = {
+      id,
+      repo,
+      version,
+      notes,
+      sha: view.headSha,
+      releaseWorkflows: view.releaseWorkflows,
+      immutableReleases: view.immutableReleases,
+      state: failed.length === 0 ? "ready" : "stopped",
+      checks: view.checks ?? [],
+      ...(failed.length === 0 ? {} : { reason: failed.map((c) => c.reason).join(" ") }),
+    };
+    return this.#put(entry);
+  }
+}

@@ -1,0 +1,113 @@
+import Database from "better-sqlite3";
+import { beforeEach, describe, expect, it } from "vitest";
+import { ApprovalLedger } from "./approval.ts";
+import { FakeGitHub, HEALTHY } from "./fake-github.ts";
+import { ReleaseHistory } from "./history.ts";
+import { ReleaseDesk } from "./release-desk.ts";
+import { ReleaseDoor } from "./release-door.ts";
+
+let github: FakeGitHub;
+let desk: ReleaseDesk;
+let n = 0;
+
+beforeEach(() => {
+  github = new FakeGitHub();
+  const ledger = new ApprovalLedger(() => 1_000);
+  const history = ReleaseHistory.open(new Database(":memory:"), () => 1_000);
+  const door = new ReleaseDoor({ github, ledger, history, allowList: ["o/r"] });
+  desk = new ReleaseDesk({ door, ledger, newId: () => `id${String((n += 1))}` });
+});
+
+describe("the release request and card (spec: The owner approves each release)", () => {
+  it("a request that passes every check becomes a Release card with a proposed version and notes", async () => {
+    const entry = await desk.request({ repo: "o/r" });
+    expect(entry).toMatchObject({ state: "ready", repo: "o/r", version: "v1.1.0", sha: HEALTHY.headSha });
+    expect(entry.notes).toContain("Add a thing");
+    expect(desk.view().open).toHaveLength(1);
+  });
+
+  it("the owner's version overrides the proposal", async () => {
+    expect((await desk.request({ repo: "o/r", version: "v2.0.0" })).version).toBe("v2.0.0");
+  });
+
+  it("a failed check stops it with the reason and no Release button", async () => {
+    github.facts = { ...HEALTHY, mainChecks: "failing" };
+    const entry = await desk.request({ repo: "o/r" });
+    expect(entry.state).toBe("stopped");
+    expect(entry.reason).toMatch(/failing/);
+    expect((await desk.release(entry.id))?.state).toBe("stopped");
+    expect(github.published).toEqual([]);
+  });
+
+  it("a project that is not on the list is stopped", async () => {
+    expect((await desk.request({ repo: "o/other" })).state).toBe("stopped");
+  });
+
+  it("Release publishes through the door and closes the card with the link", async () => {
+    const { id } = await desk.request({ repo: "o/r" });
+    const done = await desk.release(id);
+    expect(done).toMatchObject({ state: "done", link: "https://github.com/o/r/releases/tag/v1.1.0" });
+    expect(github.published).toHaveLength(1);
+  });
+
+  it("if the main line moved, Release stops and asks again", async () => {
+    const { id } = await desk.request({ repo: "o/r" });
+    github.facts = { ...HEALTHY, headSha: "d".repeat(40) };
+    const stopped = await desk.release(id);
+    expect(stopped?.state).toBe("stopped");
+    expect(github.published).toEqual([]);
+  });
+
+  it("a saved draft is reported as stopped with the draft link", async () => {
+    const { id } = await desk.request({ repo: "o/r" });
+    github.failInspect = true;
+    const out = await desk.release(id);
+    expect(out).toMatchObject({ state: "stopped" });
+    expect(out?.link).toContain("v1.1.0");
+    expect(github.published[0]?.draft).toBe(true);
+  });
+
+  it("editing the version or notes re-checks them; Release stays unavailable until they pass", async () => {
+    const { id } = await desk.request({ repo: "o/r" });
+    const bad = await desk.edit(id, { version: "v1.0.0" });
+    expect(bad?.state).toBe("stopped");
+    const secret = await desk.edit(id, { version: "v1.2.0", notes: `key sk-ant-api03-${"z".repeat(40)}` });
+    expect(secret?.state).toBe("stopped");
+    const good = await desk.edit(id, { notes: "My own words" });
+    expect(good).toMatchObject({ state: "ready", version: "v1.2.0", notes: "My own words" });
+    await desk.release(id);
+    expect(github.published[0]).toMatchObject({ version: "v1.2.0", notes: "My own words" });
+  });
+
+  it("Not now keeps the notes held; Release this now checks everything again first", async () => {
+    const { id } = await desk.request({ repo: "o/r" });
+    expect(desk.notNow(id)?.state).toBe("held");
+    expect(desk.view().held).toHaveLength(1);
+    expect(desk.view().open).toHaveLength(0);
+    github.facts = { ...HEALTHY, mainChecks: "running" };
+    expect((await desk.checkAgain(id))?.state).toBe("stopped");
+    github.facts = HEALTHY;
+    expect((await desk.checkAgain(id))?.state).toBe("ready");
+  });
+
+  it("an unanswered card publishes nothing and stays open", async () => {
+    await desk.request({ repo: "o/r" });
+    expect(github.published).toEqual([]);
+    expect(desk.view().open).toHaveLength(1);
+  });
+
+  it("an unknown id changes nothing", async () => {
+    expect(await desk.release("nope")).toBeUndefined();
+    expect(desk.notNow("nope")).toBeUndefined();
+    expect(await desk.edit("nope", {})).toBeUndefined();
+    expect(await desk.checkAgain("nope")).toBeUndefined();
+  });
+
+  it("a done release leaves the open list and cannot be released twice", async () => {
+    const { id } = await desk.request({ repo: "o/r" });
+    await desk.release(id);
+    expect((await desk.release(id))?.state).toBe("done");
+    expect(github.published).toHaveLength(1);
+    expect(desk.view().open).toHaveLength(0);
+  });
+});

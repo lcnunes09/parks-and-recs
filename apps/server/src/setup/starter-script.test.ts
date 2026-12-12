@@ -25,6 +25,8 @@ interface Scenario {
   readonly librariesInstalled?: boolean;
   readonly signedIn?: boolean;
   readonly input?: string;
+  /** PARKS_REPO as typed by the person: the GitHub project to set up from (a fork). */
+  readonly repo?: string;
   /** What `uname -m` says: x86_64 on most PCs, aarch64 on ARM Linux, arm64 on newer Macs. */
   readonly cpu?: string;
   /** A gitleaks already on PATH, by the version it reports, or undefined for none. */
@@ -140,7 +142,11 @@ function runStarter(scenario: Scenario = {}) {
   const script = join(root, "setup.sh");
   copyFileSync(SCRIPT, script);
   const result = spawnSync("bash", [script], {
-    env: { HOME: home, PATH: `${bin}:/usr/bin:/bin` },
+    env: {
+      HOME: home,
+      PATH: `${bin}:/usr/bin:/bin`,
+      ...(scenario.repo === undefined ? {} : { PARKS_REPO: scenario.repo }),
+    },
     input: scenario.input ?? "",
     encoding: "utf8",
   });
@@ -155,6 +161,19 @@ function runStarter(scenario: Scenario = {}) {
 }
 
 describe("scripts/setup.sh (the starter)", () => {
+  it("sets up from your own fork when PARKS_REPO names it", () => {
+    const run = runStarter({ node: "v22.22.2", repo: "alex/my-office" });
+
+    expect(run.commands).toContain(`gh repo clone alex/my-office ${run.project}`);
+  });
+
+  it("ignores a PARKS_REPO that is not owner/name and uses the original project", () => {
+    const run = runStarter({ node: "v22.22.2", repo: "alex/my-office; touch /tmp/x" });
+
+    expect(run.commands).toContain(`gh repo clone lcnunes09/parks-and-recs ${run.project}`);
+    expect(run.commands).not.toContain("touch");
+  });
+
   it("on a new Ubuntu: signs in, clones, installs Node 22 after a yes, installs libraries with the pinned npm", () => {
     const run = runStarter({ node: "v20.11.0", signedIn: false, input: "y\n" });
 

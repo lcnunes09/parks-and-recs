@@ -20,10 +20,12 @@ import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { AlertSettings } from "../alerts/alert-settings.ts";
 import type { FeatureDesk } from "../work/feature-desk.ts";
+import { parseReleasePress, type Releases } from "../release/releases.ts";
 import type { ProjectNameSettings } from "../project-names/project-names.ts";
 import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
 import type { Behavior, QuestionDesk } from "../questions/question-desk.ts";
+import type { MakeWhat, OfficeCodeCard } from "../join/office-code-card.ts";
 import { tokenMatches } from "./token-check.ts";
 
 /** WebSocket close code for "policy violation": used for every refusal, with the same reason. */
@@ -53,6 +55,8 @@ export interface LiveWindowDeps {
   readonly version: string;
   /** This computer's name, when the office shares with your other computers (one-office). */
   readonly device?: string;
+  /** Rosa's releases. Only a window can press Release, Not now, Check again or edit (never an HTTP route). */
+  readonly releases?: Releases;
   /** Open approvals the window may answer, when answering from the office is on. */
   readonly questions?: QuestionDesk;
   /** Called after an answer was taken, for the office's log. */
@@ -79,6 +83,8 @@ export interface LiveWindowDeps {
   readonly alerts?: Pick<AlertSettings, "view" | "set">;
   /** The names you gave projects, kept by the office for every window (spec: tidy-office-panels). */
   readonly projectNames?: Pick<ProjectNameSettings, "view" | "rename">;
+  /** The office code: the card, the requests to join and the owner's answers (join-with-office-code). */
+  readonly officeCode?: Pick<OfficeCodeCard, "view" | "reveal" | "answer" | "setApproval" | "make">;
 }
 
 /** One walk per window per quarter second at most: nobody clicks faster, so more is noise. */
@@ -196,6 +202,32 @@ export function parseRenameMessage(text: string): { project: string; name: strin
   return { project, name };
 }
 
+const JOIN_ID = /^[0-9a-f]{32}$/;
+
+/** Your Approve or Refuse on a request to join your office. */
+export function parseJoinAnswer(
+  text: string,
+): { readonly id: string; readonly answer: "approve" | "refuse" } | undefined {
+  const message = parseJson(text);
+  if (message?.type !== "join_answer") return undefined;
+  const { id, answer } = message;
+  if (typeof id !== "string" || !JOIN_ID.test(id)) return undefined;
+  return answer === "approve" || answer === "refuse" ? { id, answer } : undefined;
+}
+
+/** "Ask me before a computer joins": a plain true or false. */
+export function parseJoinApproval(text: string): boolean | undefined {
+  const message = parseJson(text);
+  return message?.type === "join_approval" && typeof message.on === "boolean" ? message.on : undefined;
+}
+
+/** Make a new code, or change the keys: the only two things a window may ask to be made. */
+export function parseCodeMake(text: string): MakeWhat | undefined {
+  const message = parseJson(text);
+  if (message?.type !== "code_make") return undefined;
+  return message.what === "new" || message.what === "change-keys" ? message.what : undefined;
+}
+
 const asText = (data: unknown): string => (Buffer.isBuffer(data) ? data.toString("utf8") : "");
 
 /**
@@ -229,6 +261,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       projects: deps.projection.projects(),
       team: deps.team,
       ...(deps.questions !== undefined ? { questions: deps.questions.questions() } : {}),
+      ...(deps.releases !== undefined ? { releases: deps.releases.view() } : {}),
       budget: deps.budget?.() ?? OFF,
       cloudCrew: cloudCrewFlag(deps),
       ...(deps.life !== undefined ? { life: deps.life.view() } : {}),
@@ -240,6 +273,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       ...(deps.projectNames !== undefined ? { projectNames: deps.projectNames.view() } : {}),
       ...(deps.work !== undefined ? { work: deps.work() } : {}),
       ...(deps.plan !== undefined ? { plan: deps.plan() } : {}),
+      ...(deps.officeCode !== undefined ? { officeCode: deps.officeCode.view() } : {}),
     });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
@@ -259,6 +293,10 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (message.kind === "threads_changed") send({ type: "threads", threads: message.threads });
       if (message.kind === "features_changed") send({ type: "features", features: message.features });
       if (message.kind === "alerts_changed") send({ type: "alerts", alerts: message.alerts });
+      if (message.kind === "releases_changed" && deps.releases !== undefined)
+        send({ type: "releases", releases: deps.releases.view() });
+      if (message.kind === "joins_changed" && deps.officeCode !== undefined)
+        send({ type: "office_code", officeCode: deps.officeCode.view() });
       if (message.kind === "project_names_changed") send({ type: "project_names", names: message.names });
     });
     socket.on("close", unsubscribe);
@@ -288,6 +326,12 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
           }
           deps.onAnswer?.({ answered: answer.behavior, agentId: asked.agentId });
         }
+        return;
+      }
+      const releasePress = deps.releases === undefined ? undefined : parseReleasePress(parseJson(text) ?? {});
+      if (releasePress !== undefined && deps.releases !== undefined) {
+        // Only this window message counts as the owner's press; a failure leaves the card as it was.
+        void deps.releases.press(releasePress).catch(() => undefined);
         return;
       }
       const modelAction = deps.modelRules === undefined ? undefined : parseModelAction(text);
@@ -328,6 +372,33 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
         if (result !== undefined && !result.ok)
           send({ type: "rename_refused", project: rename.project, reason: result.reason });
         return;
+      }
+      const officeCode = deps.officeCode;
+      if (officeCode !== undefined) {
+        const joinAnswer = parseJoinAnswer(text);
+        if (joinAnswer !== undefined) {
+          void officeCode.answer(joinAnswer.id, joinAnswer.answer);
+          return;
+        }
+        const approvalOn = parseJoinApproval(text);
+        if (approvalOn !== undefined) {
+          officeCode.setApproval(approvalOn);
+          return;
+        }
+        const make = parseCodeMake(text);
+        if (make !== undefined) {
+          // The answer goes to this window only, in plain words; the code is never in it.
+          void officeCode.make(make).then((result) => {
+            send({ type: "code_result", what: make, ...result });
+          });
+          return;
+        }
+        if (parseJson(text)?.type === "code_reveal") {
+          // The code leaves the office only here, to the window that pressed Show or Copy.
+          const code = officeCode.reveal();
+          send(code === undefined ? { type: "code", code: null } : { type: "code", code });
+          return;
+        }
       }
       const walk = deps.life === undefined ? undefined : parseWalk(text);
       if (walk !== undefined && Date.now() - lastWalk >= WALK_EVERY_MS) {
