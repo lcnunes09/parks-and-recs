@@ -2449,6 +2449,9 @@ a.thread-link {
 }
 
 .threads-panel.waiting {
+  /* The plain ".waiting" word style (orange, bold) must not colour the whole panel. */
+  color: inherit;
+  font-weight: inherit;
   margin: 0 -16px;
   padding: 8px 16px 8px 12px;
   border-left: 4px solid var(--orange);
@@ -2764,6 +2767,51 @@ a.thread-link {
   font-size: 12px;
 }
 
+/* The holder, as drawn: a small round portrait, the name, then the role and model as quiet pills on one line. */
+.threads-panel .holder-btn {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+}
+
+.threads-panel .holder .avatar {
+  width: 24px;
+  height: 24px;
+}
+
+.threads-panel .holder .chip,
+.threads-panel .holder .mchip,
+.free-list .mchip {
+  padding: 0 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.threads-panel .holder .chip-cloud {
+  border-style: dashed;
+}
+
+/* The role chooser is a quiet pill, not the browser's own grey box. */
+.threads-panel .thread-row select {
+  margin: 4px 0 2px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+
 .trail-list {
   margin: 7px 0 0;
   padding: 7px 0 0;
@@ -2803,16 +2851,40 @@ a.thread-link {
 }
 
 .free-list button {
-  display: grid;
-  grid-template-columns: 26px auto 1fr;
-  gap: 0 8px;
+  display: flex;
+  gap: 8px;
   align-items: center;
   width: 100%;
-  padding: 4px;
+  min-width: 0;
+  padding: 3px 4px;
   border: 0;
   border-radius: 8px;
   background: none;
   text-align: left;
+}
+
+/* One line each, as drawn: portrait, name, role, model. A long role gives way to the model, never wraps. */
+.free-list .avatar {
+  width: 24px;
+  height: 24px;
+}
+
+.free-list .name {
+  font-weight: 600;
+}
+
+.free-list .role {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.free-list .mchip {
+  margin-left: auto;
+  flex: none;
 }
 
 .free-list button:hover {
