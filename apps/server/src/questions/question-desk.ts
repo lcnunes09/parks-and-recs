@@ -7,6 +7,8 @@ export type Behavior = "allow" | "deny";
 export interface QuestionView {
   readonly id: string;
   readonly agentId: string;
+  /** The thread that asked: an agent can run several, and an answer must reach only the one that asked. */
+  readonly sessionId: string;
   readonly tool: string;
   /** The command or file the agent wants to use, cut to 300 characters and checked for secrets by the hook. */
   readonly preview: string;
@@ -16,7 +18,6 @@ export interface QuestionView {
 export type WaitOutcome = Behavior | "open" | "closed";
 
 interface Open extends QuestionView {
-  readonly sessionId: string;
   readonly expiresAt: number;
   answer?: Behavior;
 }
@@ -64,10 +65,11 @@ export class QuestionDesk {
     const view: QuestionView = {
       id: this.#deps.newId(),
       agentId: ask.agentId,
+      sessionId: ask.sessionId,
       tool: ask.tool,
       preview: ask.preview,
     };
-    this.#open.set(view.id, { ...view, sessionId: ask.sessionId, expiresAt: this.#deps.now() + this.#ttlMs });
+    this.#open.set(view.id, { ...view, expiresAt: this.#deps.now() + this.#ttlMs });
     this.#changed();
     return view;
   }
@@ -119,7 +121,7 @@ export class QuestionDesk {
     this.#expire();
     return [...this.#open.values()]
       .filter((question) => question.answer === undefined)
-      .map(({ id, agentId, tool, preview }) => ({ id, agentId, tool, preview }));
+      .map(({ id, agentId, sessionId, tool, preview }) => ({ id, agentId, sessionId, tool, preview }));
   }
 
   /** Tells `listener` the open questions after every change; returns how to stop. */
