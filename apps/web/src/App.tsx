@@ -176,8 +176,17 @@ export function App({
   const queue = useMemo(() => {
     const waitingRows = rowsOf({ team, agents, device, budget, projectNames });
     const modelQuestions = onAnswer === undefined ? [] : questions.filter((q) => q.tool === MODEL_TOOL);
-    return needsYouQueue(waitingRows, modelQuestions, modelRules.alerts, featureAsks(features, waitingRows));
-  }, [team, agents, device, budget, projectNames, questions, modelRules, onAnswer, features]);
+    const noRole = threads.lone.filter((t) => t.roleMissing === true).map((t) => ({ agentId: t.teammate }));
+    return needsYouQueue(
+      waitingRows,
+      modelQuestions,
+      modelRules.alerts,
+      featureAsks(features, waitingRows),
+      noRole,
+    );
+  }, [team, agents, device, budget, projectNames, questions, modelRules, onAnswer, features, threads]);
+  // One number for everything that waits on you: the summary line, the panel, the tab, the lantern and the N key.
+  const waitingOnYou = queue.count + officeCode.waiting.length + releases.open.length;
   useTabAlert(queue.count, alerts.tabCount && status !== "no-key", iconSvg);
   useJumpKey(queue.agents, selected, select, alerts.jumpKey && status !== "no-key");
 
@@ -217,14 +226,14 @@ export function App({
         )
       )}
       <section className="card side" aria-label="Office panels">
-        <SummaryLine rows={rows} now={now} version={version} />
+        <SummaryLine rows={rows} now={now} version={version} waitingOnYou={waitingOnYou} />
         <ThreadsPanel
           rows={rows}
           features={features}
           threads={threads}
           names={projectNames}
           now={now}
-          count={queue.count + officeCode.waiting.length + releases.open.length}
+          count={waitingOnYou}
           onSelect={select}
           onOpenYou={() => {
             openYou(true);

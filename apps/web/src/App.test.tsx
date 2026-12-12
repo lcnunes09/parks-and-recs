@@ -33,6 +33,32 @@ describe("App", () => {
     expect(screen.queryByRole("navigation", { name: "Team" })).toBeNull();
   });
 
+  it("counts a thread with no role as waiting on you, in the summary line and the panel alike", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "idle" }] });
+    store.getState().apply({
+      type: "threads",
+      threads: {
+        lone: [
+          {
+            project: "parks-and-recs",
+            sessionId: "s1",
+            teammate: "builder",
+            working: false,
+            roleMissing: true,
+            since: NOW,
+          },
+        ],
+        waiting: [],
+      },
+    });
+    render(<App store={store} clock={() => NOW} />);
+    expect(screen.getByRole("status").textContent).toBe("0 working · 1 needs you · 1 free");
+    const panel = screen.getByRole("complementary", { name: "Threads" });
+    expect(within(panel).queryByText("Nothing needs you right now")).toBeNull();
+    expect(within(panel).getByText("1 need you")).toBeDefined();
+  });
+
   it("shows the team and updates without a reload when an agent changes", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "idle" }] });

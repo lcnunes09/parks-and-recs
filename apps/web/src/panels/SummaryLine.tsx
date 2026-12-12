@@ -6,6 +6,8 @@ export interface SummaryLineProps {
   readonly now: number;
   /** Which release you are looking at, such as "v0.7.0". Left out until the office says. */
   readonly version?: string | undefined;
+  /** Everything waiting on you, from the same count as the panel and the tab. Left out, it counts agents only. */
+  readonly waitingOnYou?: number;
   /** Only for tests; left out, the computer's own time zone is used. */
   readonly timeZone?: string;
 }
@@ -14,7 +16,7 @@ export interface SummaryLineProps {
  * "Parks & Recs | v0.7.0", "2 working · 1 needs you · 5 free" and the local time, at the top of the window. The release sits beside the name in small grey
  * print, so you always know which version you are looking at. The bar is decoration, so screen readers skip it.
  */
-export function SummaryLine({ rows, now, version, timeZone }: SummaryLineProps) {
+export function SummaryLine({ rows, now, version, waitingOnYou, timeZone }: SummaryLineProps) {
   const time = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" }).format(now);
   return (
     <header className="summary">
@@ -29,7 +31,7 @@ export function SummaryLine({ rows, now, version, timeZone }: SummaryLineProps) 
           </>
         )}
       </strong>
-      <span role="status">{summaryLine(rows)}</span>
+      <span role="status">{summaryLine(rows, waitingOnYou)}</span>
       <time dateTime={new Date(now).toISOString()}>{time}</time>
     </header>
   );
