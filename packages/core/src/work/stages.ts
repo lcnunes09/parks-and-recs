@@ -104,3 +104,12 @@ const STAGE_ROLES: ReadonlyMap<Stage, string> = new Map<Stage, string>([
 /** "Waiting for a Reviewer": what a row says between two steps, before a teammate with the next role starts. */
 export const waitingForWords = (stage: Stage): string =>
   `Waiting for a ${STAGE_ROLES.get(stage) ?? stageWord(stage)}`;
+
+/**
+ * A feature's name in words: "role-seating" reads "Role seating". The name is what the work was called in its
+ * `Feature:` line, often a branch-style word. The Threads panel's row and the Chat lines about the work both use it.
+ */
+export function readableName(name: string): string {
+  const words = name.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

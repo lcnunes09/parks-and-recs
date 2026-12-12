@@ -254,10 +254,25 @@ describe("parseAgentEvent: harness facts", () => {
     ["reporterBuild", "7"],
     ["reporterBuild", 1_000_000_000],
     ["sessionName", "two\nlines"],
-    ["sessionName", "n".repeat(81)],
     ["topic", "t".repeat(61)],
   ])("drops a %s that is not in the expected shape, and keeps the rest of the note", (field, value) => {
     const result = parseAgentEvent(validRawEvent({ [field]: value }));
+    expect(result).toEqual({ ok: true, event: validRawEvent() });
+  });
+
+  it("shortens a thread title that is over 80 characters instead of dropping it", () => {
+    const title = `Builder: ${"long ".repeat(30)}end`;
+    const result = parseAgentEvent(validRawEvent({ sessionName: title }));
+    const kept = result.ok ? result.event.sessionName : undefined;
+    expect(kept).toBeDefined();
+    expect((kept ?? "").length).toBeLessThanOrEqual(80);
+    expect(kept?.startsWith("Builder: long long")).toBe(true);
+    expect(kept?.endsWith("…")).toBe(true);
+  });
+
+  it("still drops an over-long thread title that looks like a secret", () => {
+    const title = `sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789 ${"x".repeat(80)}`;
+    const result = parseAgentEvent(validRawEvent({ sessionName: title }));
     expect(result).toEqual({ ok: true, event: validRawEvent() });
   });
 

@@ -1,6 +1,6 @@
 import { toolActionWords } from "../view/harness-words.ts";
 import { STATUS, type AgentView } from "../view/status.ts";
-import { ROLE_TO_STAGE, stageWord } from "../work/stages.ts";
+import { readableName, ROLE_TO_STAGE, stageWord } from "../work/stages.ts";
 import { roleOfTitle, titleWithoutRole } from "../work/thread-role.ts";
 import { waitingWords } from "../work/waiting-words.ts";
 
@@ -75,13 +75,16 @@ type NameOf = (agentId: string) => string;
 
 const groupOf = (view: AgentView) => STATUS[view.state].group;
 
-/** The thread a view works on, from its session's title; nothing is guessed when it has no title. */
+/**
+ * The thread a view works on, from its session's title; nothing is guessed when it has no title. A thread of a
+ * feature is named as the Threads panel's row names it (the piece of work), so row and line read alike.
+ */
 export function threadOf(view: AgentView): ChatThread | undefined {
   const title = titleWithoutRole(view.sessionName)?.trim();
   if (view.sessionName === undefined || title === undefined || title === "") return undefined;
   return {
     key: `${view.agentId}:${view.sessionName}`,
-    title: title.slice(0, THREAD_TITLE_MAX),
+    title: (view.feature === undefined ? title : readableName(view.feature)).slice(0, THREAD_TITLE_MAX),
     ...(view.threadId === undefined ? {} : { address: view.threadId }),
   };
 }

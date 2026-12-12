@@ -2,6 +2,7 @@ import {
   approvalWords,
   modelWords,
   projectLabel,
+  readableName,
   showMeTarget,
   stageWord,
   STATUS,
@@ -29,6 +30,8 @@ import { inLineWords, teammateRole } from "./queue.ts";
  * filter and the alert counts can never disagree. Nothing here reads message text or guesses: a fact the office does
  * not have is simply absent.
  */
+
+export { readableName };
 
 /** Where a row is: waiting on you first, then working, quiet, and last waiting for a teammate. */
 export type RowState = "needs" | "working" | "quiet" | "line";
@@ -208,15 +211,6 @@ function liveness(
 }
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
-
-/**
- * A feature's name as a row title: "role-seating" reads "Role seating". The name is what the work was called in its
- * `Feature:` line, often a branch-style word, and the panel should read like Chat, which says it in words.
- */
-export function readableName(name: string): string {
-  const words = name.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
 
 function featureRow(feature: FeatureView, rows: readonly AgentRow[], now: number): PanelRow {
   const stages = feature.steps.map((s) => s.stage);

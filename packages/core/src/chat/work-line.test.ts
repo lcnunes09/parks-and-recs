@@ -34,6 +34,22 @@ describe("workLine", () => {
     });
   });
 
+  it("A thread of a feature is named as the Threads panel's row names it, so the two read alike", () => {
+    const line = workLine(
+      view("builder"),
+      view(
+        "builder",
+        thread({ sessionName: "Builder: Check lantern", feature: "lantern", state: "thinking" }),
+      ),
+      names,
+      at,
+    );
+    expect(line?.text).toBe("Started Build in Lantern");
+    expect(line?.thread?.title).toBe("Lantern");
+    // Its key still tells two threads of one feature apart.
+    expect(line?.thread?.key).toBe("builder:Builder: Check lantern");
+  });
+
   it("A step wraps up: an ended thread says so, with the same step word", () => {
     const line = workLine(
       view("builder", thread({ sessionName: "Builder: Role seating", state: "calling_tool" })),
