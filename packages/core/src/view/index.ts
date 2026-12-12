@@ -4,6 +4,7 @@ export {
   COMMON_TOOLS,
   handOffs,
   gateWords,
+  toolActionWords,
   howItRuns,
   LIGHTS,
   lightFor,

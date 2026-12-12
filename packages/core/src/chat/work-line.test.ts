@@ -90,7 +90,7 @@ describe("workLine", () => {
       thread({ state: "blocked", tool: "Bash", statusLine: "rm -rf build", topic: "secret plan" }),
     );
     const line = workLine(before, after, names, at);
-    expect(line).toMatchObject({ text: "Allow this action · wants to run a command", stop: true });
+    expect(line).toMatchObject({ text: "Allow this action · Run a command", stop: true });
     expect(JSON.stringify(line)).not.toMatch(/rm -rf|secret plan|Bash/);
     expect(workLine(before, view("generalist", thread({ state: "blocked" })), names, at)?.text).toBe(
       "Needs you",

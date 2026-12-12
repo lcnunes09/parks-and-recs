@@ -2673,6 +2673,16 @@ a.thread-link {
   margin: 0;
 }
 
+/* The drawing: the label is bold and orange, what it asks for is plain. */
+.ask-box .thread-state b {
+  color: var(--orange-ink);
+}
+
+.ask-box .thread-state .gate {
+  color: var(--ink);
+  font-weight: 400;
+}
+
 .ask-box .ask-buttons {
   margin-top: 5px;
 }
