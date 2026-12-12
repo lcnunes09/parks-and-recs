@@ -2397,13 +2397,38 @@ a.thread-link {
   overflow-y: auto;
 }
 
+/* The heading row, as drawn: the title on the left, the project filter and Team details on the right. */
+.threads-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.threads-head .fold-header {
+  position: static;
+  margin: 0;
+  padding: 0;
+  background: none;
+  flex: 1 1 auto;
+}
+
+.threads-head .fold-header button {
+  font:
+    600 16px Outfit,
+    Inter,
+    system-ui,
+    sans-serif;
+}
+
 .threads-tools {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
   justify-content: flex-end;
-  padding: 2px 0 4px;
+  padding: 2px 0;
 }
 
 .threads-panel .link-pill,
@@ -2829,6 +2854,11 @@ a.thread-link {
 /* Always grows for threads that wait on you; Chat keeps room for its header and at least two lines. */
 .floating .side > .threads-panel {
   flex: 0 1 auto;
+}
+
+/* Nothing waits: the panel leaves Chat at least two fifths of the column. A waiting thread lifts the cap. */
+.floating .side > .threads-panel.calm {
+  max-height: 58%;
 }
 
 .floating .side > .team-section.chat {

@@ -138,6 +138,17 @@ describe("App", () => {
     });
     render(<App store={store} clock={() => NOW} />);
 
+<<<<<<< HEAD
+=======
+    const tray = screen.getByRole("complementary", { name: "For you" });
+    expect(screen.getByRole("status").textContent).toContain("0 need you");
+    fireEvent.click(within(tray).getByRole("button", { name: "Show me" }));
+    expect(
+      within(screen.getByRole("dialog", { name: "Builder" })).getByText("Started on Fable 5.2"),
+    ).toBeDefined();
+
+    fireEvent.click(within(tray).getByRole("button", { name: "Got it" }));
+>>>>>>> origin/main
     expect(screen.queryByRole("complementary", { name: "For you" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Got it" })).toBeNull();
   });

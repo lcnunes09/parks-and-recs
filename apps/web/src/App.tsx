@@ -257,7 +257,7 @@ export function App({
             setBoardStart("teammates");
             setView("board");
           }}
-          cloudWork={cloudWorkWords(cloudCrew)}
+          {...(cloudCrew.on && cloudCrew.refused !== true ? {} : { cloudWork: cloudWorkWords(cloudCrew) })}
         />
         <ChatSection
           rows={rows}

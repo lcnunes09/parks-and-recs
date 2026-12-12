@@ -176,9 +176,17 @@ describe("the Threads panel", () => {
     expect(onTeamDetails).toHaveBeenCalled();
   });
 
-  it("says so when nothing needs you", () => {
+  it("draws no bar of its own when nothing needs you, as in the drawing", () => {
     renderPanel();
-    expect(screen.getByText("Nothing needs you right now")).toBeTruthy();
+    expect(screen.queryByText(/Nothing needs you/)).toBeNull();
+  });
+
+  it("puts the title, the project filter and Team details on one heading row", () => {
+    renderPanel({ onTeamDetails: () => undefined });
+    const head = screen.getByRole("heading", { name: /Threads/ }).closest(".threads-head");
+    expect(head).not.toBeNull();
+    expect(within(head as HTMLElement).getByRole("button", { name: /All projects/ })).toBeTruthy();
+    expect(within(head as HTMLElement).getByRole("button", { name: /Team details/ })).toBeTruthy();
   });
 
   it("offers a role for a thread that named none", () => {
