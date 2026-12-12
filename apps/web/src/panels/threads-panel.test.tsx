@@ -108,6 +108,23 @@ describe("the Threads panel", () => {
     expect(onAnswer).toHaveBeenCalledWith("q1", "deny");
   });
 
+  it("puts what a waiting row asks, and its buttons, in one tinted box; a working row has none", () => {
+    const blocked = { ...leo, state: "blocked", tool: "Bash", runsIn: "terminal" } as typeof leo;
+    renderPanel({
+      rows: [blocked, priya],
+      features: [feature(), feature({ name: "calm", holder: "reviewer", working: [] })],
+      questions: [{ id: "q1", agentId: "builder", sessionId: "s1", tool: "Bash", preview: "npm test" }],
+      onAnswer: vi.fn(),
+      count: 1,
+    });
+    const [waiting, calm] = screen.getAllByRole("article");
+    const box = waiting?.querySelector(".ask-box");
+    expect(box).not.toBeNull();
+    expect(box?.textContent).toContain("Allow this action");
+    expect(within(box as HTMLElement).getByRole("button", { name: "Allow" })).toBeTruthy();
+    expect(calm?.querySelector(".ask-box")).toBeNull();
+  });
+
   it("says N jumps to the next one only while the key is on (spec: needs-you-alert)", () => {
     const blocked = { ...leo, state: "blocked", tool: "Bash" } as typeof leo;
     const { unmount } = renderPanel({ rows: [blocked], count: 1, jumpKey: true });

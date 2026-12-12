@@ -205,6 +205,21 @@ describe("a thread with no feature", () => {
     expect(thread).toMatchObject({ state: "needs", stateWords: "No role yet", sessionId: "s1" });
   });
 
+  it("puts a thread with no role last in its project, after the threads that work or wait", () => {
+    const none = lone({ sessionId: "none", roleMissing: true, since: 1 });
+    const asking = lone({
+      sessionId: "asking",
+      teammate: "reviewer",
+      waiting: { kind: "allow", text: "Allow this action", canAnswer: true },
+      since: 5,
+    });
+    const working = lone({ sessionId: "working", teammate: "qa-tester", working: true, since: 9 });
+    const ids = panel({ threads: { lone: [none, working, asking], waiting: [] } }).groups[0]?.rows.map(
+      (r) => r.sessionId,
+    );
+    expect(ids).toEqual(["asking", "working", "none"]);
+  });
+
   it("keeps a question open on a thread with no role, and still offers the role", () => {
     const l = lone({
       roleMissing: true,

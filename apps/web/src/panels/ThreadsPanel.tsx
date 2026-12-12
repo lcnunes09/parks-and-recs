@@ -128,47 +128,49 @@ function Row({
           </a>
         )}
       </div>
-      <p className={`thread-state ${row.state}`}>
-        {row.stateWords}
-        {row.doing !== undefined && <span className="doing"> · {row.doing}</span>}
-        {row.ask?.tool !== undefined && <span className="gate"> · {gateWords(row.ask.tool)}</span>}
-      </p>
-      {question !== undefined && props.onAnswer !== undefined && (
-        <div className="ask-buttons">
-          <code className="preview">{question.preview}</code>
-          <button
-            type="button"
-            className="approve"
-            onClick={() => {
-              props.onAnswer?.(question.id, "allow");
-            }}
-          >
-            Allow
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              props.onAnswer?.(question.id, "deny");
-            }}
-          >
-            Not now
-          </button>
-        </div>
-      )}
-      {row.approve !== undefined && props.onApproveFeature !== undefined && (
-        <div className="ask-buttons">
-          <button
-            type="button"
-            className="approve"
-            onClick={() => {
-              if (row.approve !== undefined)
-                props.onApproveFeature?.(row.approve.project, row.approve.feature, row.approve.stage);
-            }}
-          >
-            {row.approve.button}
-          </button>
-        </div>
-      )}
+      <div className={row.ask !== undefined || row.approve !== undefined ? "ask-box" : undefined}>
+        <p className={`thread-state ${row.state}`}>
+          {row.stateWords}
+          {row.doing !== undefined && <span className="doing"> · {row.doing}</span>}
+          {row.ask?.tool !== undefined && <span className="gate"> · {gateWords(row.ask.tool)}</span>}
+        </p>
+        {question !== undefined && props.onAnswer !== undefined && (
+          <div className="ask-buttons">
+            <code className="preview">{question.preview}</code>
+            <button
+              type="button"
+              className="approve"
+              onClick={() => {
+                props.onAnswer?.(question.id, "allow");
+              }}
+            >
+              Allow
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                props.onAnswer?.(question.id, "deny");
+              }}
+            >
+              Not now
+            </button>
+          </div>
+        )}
+        {row.approve !== undefined && props.onApproveFeature !== undefined && (
+          <div className="ask-buttons">
+            <button
+              type="button"
+              className="approve"
+              onClick={() => {
+                if (row.approve !== undefined)
+                  props.onApproveFeature?.(row.approve.project, row.approve.feature, row.approve.stage);
+              }}
+            >
+              {row.approve.button}
+            </button>
+          </div>
+        )}
+      </div>
       {row.roleMissing === true && (
         <HoldingPlace
           holder={row.holder?.name ?? "Sam"}

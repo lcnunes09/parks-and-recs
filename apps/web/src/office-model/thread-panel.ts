@@ -330,6 +330,8 @@ export function buildThreadPanel({ rows, features, threads, names, now }: Thread
   const groups = [...byProject.entries()].map(([project, list]): ProjectGroup => {
     const sorted = [...list].sort(
       (a, b) =>
+        // A thread with no role holds a place and waits for a choice: it sits last, after real work.
+        Number(a.roleMissing === true) - Number(b.roleMissing === true) ||
         RANK[a.state] - RANK[b.state] ||
         (a.since ?? Number.MAX_SAFE_INTEGER) - (b.since ?? Number.MAX_SAFE_INTEGER) ||
         a.key.localeCompare(b.key),
