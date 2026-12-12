@@ -6,6 +6,8 @@
   --muted: #5d6b63;
   --line: #d5e2d4;
   --green: #2f8a5b;
+  /* Green for small text (a thread's title in Chat): at least 4.5 to 1 on the card in both colour schemes. */
+  --green-ink: #1f7a4f;
   --orange: #f08a24;
   --orange-soft: #fff1e3;
   /* Orange for words and for the fill behind white words, both at 4.5:1 or better (polish-office-ux). */
@@ -34,6 +36,7 @@
     --teal-soft: #15302f;
     --cloud-soft: #1b2b3b;
     --cloud-ink: #a9cdf0;
+    --green-ink: #7fd6a4;
     color-scheme: dark;
   }
 }
@@ -1540,6 +1543,7 @@ code {
 }
 
 .tokens .threads-head {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2399,6 +2403,7 @@ a.thread-link {
 
 /* The heading row, as drawn: the title on the left, the project filter and Team details on the right. */
 .threads-head {
+  position: relative;
   display: flex;
   flex-wrap: nowrap;
   gap: 2px 6px;
@@ -2462,16 +2467,20 @@ a.thread-link {
   outline-offset: 2px;
 }
 
+/* Not positioned itself: the pop-up lines up with the heading row, so it always opens inside the panel. */
 .filter-wrap {
-  position: relative;
+  position: static;
 }
 
+/* Opens from the heading row's left edge, under it, whatever the pill's own place in the row. */
 .filter-pop {
   position: absolute;
-  right: 0;
-  top: 28px;
+  left: 0;
+  top: calc(100% + 2px);
+  max-width: min(260px, calc(100vw - 48px));
   z-index: 5;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   min-width: 210px;
   padding: 6px;
@@ -2479,6 +2488,11 @@ a.thread-link {
   border-radius: 12px;
   background: var(--panel);
   box-shadow: 0 4px 18px rgb(0 0 0 / 18%);
+}
+
+/* A panel that waits on you pulls itself out over the card's padding, so its pop-up steps back in by the same amount. */
+.threads-panel.waiting .filter-pop {
+  margin-left: 16px;
 }
 
 .filter-opt {
@@ -2495,7 +2509,17 @@ a.thread-link {
 }
 
 .filter-opt .since {
+  flex: none;
   margin-left: auto;
+}
+
+/* A long project name gives way with an ellipsis instead of widening the pop-up past the panel. */
+.filter-opt .project {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* A checkbox in the prototype's look: a rounded box that fills with the accent colour and a tick. */
@@ -3240,10 +3264,12 @@ a.thread-link {
  * note), plain work lines that end in their thread's title, an orange bar for a thread that still waits on you,
  * soft bubbles for café talk and small grey lines for office life.
  */
-.chat {
+/* As specific as the column's own section rule, so the card (border, corners, padding) really applies. */
+.side > .team-section.chat {
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 6px 8px;
+  background: var(--panel);
 }
 
 /* The whole header row sticks (not just its title), covering the card's top padding so no line shows above it. */
@@ -3359,7 +3385,7 @@ a.thread-link {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--green);
+  color: var(--green-ink);
   font-weight: 600;
   text-decoration: none;
 }
@@ -3409,4 +3435,29 @@ a.thread-link {
 .chat .chat-head .fold-header button {
   background: none;
   border: 0;
+}
+
+/*
+ * Folded (the phone's default): one full-width bar, the title on the left and what is new on the right, as drawn.
+ * It is only as tall as its bar, so it never keeps an empty card open under it.
+ */
+.floating .side > .team-section.chat.folded {
+  flex: none;
+  min-height: 0;
+}
+
+.chat.folded .chat-head,
+.chat.folded .chat-head .fold-header {
+  flex: 1 1 auto;
+  min-height: 40px;
+}
+
+.chat.folded .chat-head .fold-header button {
+  min-height: 40px;
+}
+
+.chat.folded .chat-head .count {
+  margin-left: auto;
+  background: var(--ink);
+  color: #fff;
 }

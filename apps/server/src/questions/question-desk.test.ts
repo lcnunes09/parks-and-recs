@@ -23,11 +23,17 @@ function desk(ttlMs = 600_000) {
 const ask = { agentId: "builder", sessionId: "s1", tool: "Bash", preview: "npm test" };
 
 describe("QuestionDesk", () => {
-  it("opens a question and tells the windows, without the session id", () => {
+  it("opens a question and tells the windows which session asked, so each thread gets only its own", () => {
     const { questions, changes } = desk();
     const view = questions.open(ask);
 
-    expect(view).toEqual({ id: "q1", agentId: "builder", tool: "Bash", preview: "npm test" });
+    expect(view).toEqual({
+      id: "q1",
+      agentId: "builder",
+      sessionId: "s1",
+      tool: "Bash",
+      preview: "npm test",
+    });
     expect(changes).toEqual([[view]]);
     expect(questions.questions()).toEqual([view]);
   });

@@ -193,7 +193,7 @@ export function ChatSection({
   const { unread, jump } = useFollowNewest(scroller, shown, `${filter}-${String(open)}`);
   useStripHeight(scroller, shown);
   return (
-    <section ref={scroller} className="team-section chat" aria-label="Office chat">
+    <section ref={scroller} className={`team-section chat${open ? "" : " folded"}`} aria-label="Office chat">
       <div className="chat-head">
         <FoldHeader
           title="Chat"

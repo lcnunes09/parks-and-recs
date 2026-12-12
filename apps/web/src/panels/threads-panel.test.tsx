@@ -50,8 +50,8 @@ describe("the Threads panel", () => {
   it("lists each project once as a header with its rows under it", () => {
     renderPanel({ features: [feature(), feature({ name: "show-me" })] });
     expect(screen.getAllByRole("button", { name: /parks-and-recs/ })).toHaveLength(1);
-    expect(screen.getByText("role-seating")).toBeTruthy();
-    expect(screen.getByText("show-me")).toBeTruthy();
+    expect(screen.getByText("Role seating")).toBeTruthy();
+    expect(screen.getByText("Show me")).toBeTruthy();
   });
 
   it("labels each step, and draws three for a quick fix", () => {
@@ -63,7 +63,7 @@ describe("the Threads panel", () => {
       ],
     });
     renderPanel({ features: [quick] });
-    const steps = screen.getByRole("list", { name: "Steps of role-seating" });
+    const steps = screen.getByRole("list", { name: "Steps of Role seating" });
     expect(
       within(steps)
         .getAllByRole("listitem")
@@ -92,12 +92,12 @@ describe("the Threads panel", () => {
     renderPanel({
       rows: [blocked, priya],
       features: [feature({ name: "calm", holder: "reviewer", working: [] }), feature()],
-      questions: [{ id: "q1", agentId: "builder", tool: "Bash", preview: "npm test" }],
+      questions: [{ id: "q1", agentId: "builder", sessionId: "s1", tool: "Bash", preview: "npm test" }],
       onAnswer,
       count: 1,
     });
     const rows = screen.getAllByRole("article");
-    expect(rows[0]?.textContent).toContain("role-seating");
+    expect(rows[0]?.textContent).toContain("Role seating");
     expect(rows[0]?.textContent).toContain("Allow this action");
     // What would be allowed is shown before you press anything.
     expect(screen.getByText("npm test")).toBeTruthy();
@@ -106,6 +106,64 @@ describe("the Threads panel", () => {
     expect(onAnswer).toHaveBeenCalledWith("q1", "allow");
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     expect(onAnswer).toHaveBeenCalledWith("q1", "deny");
+  });
+
+  describe("two threads on one teammate, one of them asking to run a command", () => {
+    const asking = (sessionId: string, title: string): LoneRow => ({
+      project: "parks-and-recs",
+      sessionId,
+      teammate: "builder",
+      title,
+      working: false,
+      waiting: { kind: "allow", text: "Allow this action", tool: "Bash", canAnswer: true },
+      since: NOW,
+    });
+    const blocked = { ...leo, state: "blocked", tool: "Bash", runsIn: "terminal" } as typeof leo;
+    const threads = {
+      lone: [asking("s-asker", "Clean the build"), asking("s-other", "Write the notes")],
+      waiting: [],
+    };
+    const rowOf = (title: string) => screen.getByText(title).closest("article") as HTMLElement;
+    const ask = (sessionId: string, id: string, preview: string) => ({
+      id,
+      agentId: "builder",
+      sessionId,
+      tool: "Bash",
+      preview,
+    });
+
+    it("shows the command and Allow only on the thread that asked, and answers only that ask", () => {
+      const onAnswer = vi.fn();
+      renderPanel({
+        rows: [blocked],
+        features: [],
+        threads,
+        questions: [ask("s-asker", "q-rm", "rm -rf build/")],
+        onAnswer,
+        count: 2,
+      });
+      expect(within(rowOf("Clean the build")).getByText("rm -rf build/")).toBeTruthy();
+      expect(within(rowOf("Write the notes")).queryByRole("button", { name: "Allow" })).toBeNull();
+      expect(within(rowOf("Write the notes")).queryByText("rm -rf build/")).toBeNull();
+      fireEvent.click(within(rowOf("Clean the build")).getByRole("button", { name: "Allow" }));
+      expect(onAnswer).toHaveBeenCalledWith("q-rm", "allow");
+      expect(onAnswer).toHaveBeenCalledTimes(1);
+    });
+
+    it("gives each thread its own ask when both asked", () => {
+      const onAnswer = vi.fn();
+      renderPanel({
+        rows: [blocked],
+        features: [],
+        threads,
+        questions: [ask("s-asker", "q-rm", "rm -rf build/"), ask("s-other", "q-test", "npm test")],
+        onAnswer,
+        count: 2,
+      });
+      fireEvent.click(within(rowOf("Write the notes")).getByRole("button", { name: "Allow" }));
+      expect(onAnswer).toHaveBeenCalledWith("q-test", "allow");
+      expect(within(rowOf("Write the notes")).queryByText("rm -rf build/")).toBeNull();
+    });
   });
 
   it("says N jumps to the next one only while the key is on (spec: needs-you-alert)", () => {
@@ -156,7 +214,7 @@ describe("the Threads panel", () => {
   it("unfolds a row to its steps with Agent, Role and Model, and picks the holder", () => {
     const onSelect = vi.fn();
     renderPanel({ onSelect });
-    fireEvent.click(screen.getByRole("button", { name: /role-seating/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Role seating/ }));
     expect(onSelect).toHaveBeenCalledWith("builder");
     expect(screen.getByText(/Iris · Spec writer · Sonnet 5.5/)).toBeTruthy();
   });
@@ -164,9 +222,9 @@ describe("the Threads panel", () => {
   it("folds a project to its header", () => {
     renderPanel();
     fireEvent.click(screen.getByRole("button", { name: /parks-and-recs/ }));
-    expect(screen.queryByText("role-seating")).toBeNull();
+    expect(screen.queryByText("Role seating")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /parks-and-recs/ }));
-    expect(screen.getByText("role-seating")).toBeTruthy();
+    expect(screen.getByText("Role seating")).toBeTruthy();
   });
 
   it("filters by project with checkboxes and shows all again, never changing the waiting count", () => {
@@ -176,11 +234,11 @@ describe("the Threads panel", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /All projects/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /lakeshore/ }));
-    expect(screen.queryByText("export")).toBeNull();
-    expect(screen.getByText("role-seating")).toBeTruthy();
+    expect(screen.queryByText("Export")).toBeNull();
+    expect(screen.getByText("Role seating")).toBeTruthy();
     expect(screen.getByText("3")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show all" }));
-    expect(screen.getByText("export")).toBeTruthy();
+    expect(screen.getByText("Export")).toBeTruthy();
   });
 
   it("lists free teammates at the bottom and links to the Teammates view", () => {
@@ -274,16 +332,16 @@ describe("the Threads panel", () => {
       count: 1,
       narrow: true,
     });
-    expect(screen.getByText("role-seating")).toBeTruthy();
-    expect(screen.queryByText("calm-one")).toBeNull();
+    expect(screen.getByText("Role seating")).toBeTruthy();
+    expect(screen.queryByText("Calm one")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "2 more, folded" }));
-    expect(screen.getByText("calm-one")).toBeTruthy();
-    expect(screen.getByText("calm-two")).toBeTruthy();
+    expect(screen.getByText("Calm one")).toBeTruthy();
+    expect(screen.getByText("Calm two")).toBeTruthy();
   });
 
   it("on a phone with nothing waiting, folds everything under the one line", () => {
     renderPanel({ features: [feature()], narrow: true });
-    expect(screen.queryByText("role-seating")).toBeNull();
+    expect(screen.queryByText("Role seating")).toBeNull();
     expect(screen.getByRole("button", { name: "1 more, folded" })).toBeTruthy();
   });
 });
