@@ -2673,8 +2673,18 @@ a.thread-link {
 
 .ask-buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 6px;
+}
+
+.ask-buttons .preview {
+  flex-basis: 100%;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 11px;
+  overflow-wrap: anywhere;
 }
 
 .threads-panel .ask-buttons button {
@@ -2817,4 +2827,15 @@ a.thread-link {
 .floating .side > .team-section.chat {
   flex: 1 1 0;
   min-height: 8.5rem;
+}
+
+.threads-panel .folded-line {
+  width: 100%;
+  min-height: 32px;
+  margin-top: 6px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
 }

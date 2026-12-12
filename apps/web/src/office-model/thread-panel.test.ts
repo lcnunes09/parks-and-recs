@@ -328,3 +328,18 @@ describe("what a working row says it does", () => {
     expect(thread).toMatchObject({ state: "quiet", stateWords: "No news for 12 min" });
   });
 });
+
+describe("a quiet row says how its teammate is", () => {
+  it("says Replied when the thread has an answer for you", () => {
+    const rows = changed("generalist", { state: "replied" });
+    const [thread] =
+      panel({ rows, threads: { lone: [lone({ working: false })], waiting: [] } }).groups[0]?.rows ?? [];
+    expect(thread).toMatchObject({ state: "quiet", stateWords: "Replied" });
+  });
+
+  it("says Thinking when that is all the office knows about the work", () => {
+    const rows = changed("builder", { state: "thinking", lastHeardAt: NOW - MIN });
+    const [thread] = panel({ rows, features: [feature()] }).groups[0]?.rows ?? [];
+    expect(thread).toMatchObject({ state: "working", doing: "Thinking" });
+  });
+});

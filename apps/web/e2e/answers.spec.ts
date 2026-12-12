@@ -26,31 +26,29 @@ test("Approve a command from Needs you: the waiting hook gets your Approve", asy
 
   await office.post("approval_requested", "builder", { tool: "Bash" });
   const id = await office.ask("builder", "Bash", "npm test");
-  const tray = page.getByRole("complementary", { name: "Needs you" });
+  const tray = page.getByRole("complementary", { name: "Threads" });
   await expect(tray.locator("code.preview")).toHaveText("npm test");
-  await expect(tray).toContainText("Approve or Deny here, or answer in Claude Code.");
+  await expect(tray).toContainText("Allow or Not now here, or answer in Claude Code.");
   await page.waitForTimeout(1_500);
   await page.screenshot({ path: `${SHOTS}/desktop-answer.png` });
 
   const answer = office.answerOf(id);
-  await tray.getByRole("button", { name: "Approve" }).click();
+  await tray.getByRole("button", { name: "Allow", exact: true }).click();
   expect(await answer).toBe("allow");
   // Once answered, the question leaves the tray; the agent moves on when Claude Code carries on.
   await expect(tray.locator("code.preview")).toHaveCount(0);
 });
 
-test("Deny a change: asks once more, then the hook gets your Deny", async ({ page }) => {
+test("Not now on a change: the hook gets your Deny", async ({ page }) => {
   await page.goto(`${office.address}#key=${office.key}`);
   await office.post("approval_requested", "reviewer", { tool: "Edit" });
   const id = await office.ask("reviewer", "Edit", "src/app.ts");
-  const tray = page.getByRole("complementary", { name: "Needs you" });
+  const tray = page.getByRole("complementary", { name: "Threads" });
 
-  await tray.getByRole("button", { name: "Deny" }).click();
-  await expect(tray).toContainText("Deny Priya changing this file?");
-  await page.screenshot({ path: `${SHOTS}/desktop-deny-check.png` });
-
+  // What would be allowed shows before you press anything; Not now is the safe answer and needs no second tap.
+  await expect(tray.locator("code.preview")).toHaveText("src/app.ts");
   const answer = office.answerOf(id);
-  await tray.getByRole("button", { name: "Yes, deny" }).click();
+  await tray.getByRole("button", { name: "Not now" }).click();
   expect(await answer).toBe("deny");
 });
 
@@ -59,7 +57,7 @@ test("Ask before a bigger model: Always for Iris keeps a standing approval you c
 }) => {
   await page.goto(`${office.address}#key=${office.key}`);
   const id = await office.ask("spec-writer", "UseModel", "claude-fable-5-2");
-  const tray = page.getByRole("complementary", { name: "Needs you" });
+  const tray = page.getByRole("complementary", { name: "Threads" });
   await expect(tray).toContainText("Iris wants to use Fable 5.2 for a helper");
   await page.screenshot({ path: `${SHOTS}/desktop-model-question.png` });
 
@@ -79,9 +77,9 @@ test("A session on a model you did not approve: red chip, banner and alert, unti
 }) => {
   await page.goto(`${office.address}#key=${office.key}`);
   await office.post("session_started", "builder", { model: "claude-opus-5-5" });
-  const tray = page.getByRole("complementary", { name: "Needs you" });
+  const tray = page.getByRole("complementary", { name: "Threads" });
   await expect(tray).toContainText("Leo is running on Opus 5.5, which you have not approved");
-  await expect(page.getByRole("navigation", { name: "Team" })).toContainText("Not approved: Opus 5.5");
+  await expect(page.getByRole("complementary", { name: "Threads" })).toContainText("Not approved: Opus 5.5");
   await page.getByRole("tab", { name: "Control tower" }).click();
   await expect(page.getByRole("alert")).toContainText("not approved");
   await page.screenshot({ path: `${SHOTS}/desktop-model-alert.png` });

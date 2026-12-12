@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ROLE_NAMES, ROLE_TAGS, type FeatureView, type ThreadBoard } from "@parks-and-recs/core";
+import { MODEL_TOOL, ROLE_NAMES, ROLE_TAGS, type FeatureView, type ThreadBoard } from "@parks-and-recs/core";
 import {
   buildThreadPanel,
   gateWords,
@@ -18,6 +18,7 @@ import {
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, CeoAvatar } from "./Avatar.tsx";
 import { Star } from "./Star.tsx";
+import { OutsideToolChip } from "./HarnessIcons.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
 import { JoinRequests } from "./JoinRequests.tsx";
 import { ModelChip, ModelNeeds, type AnswerWithAlways, type ModelAction } from "./ModelRule.tsx";
@@ -52,6 +53,8 @@ export interface ThreadsPanelProps {
   /** Whether the whole panel is unfolded, when the window decides. Left out, it starts open. */
   readonly open?: boolean;
   readonly onToggle?: () => void;
+  /** A phone-sized screen: threads that wait on you stay open, the rest fold under one line. */
+  readonly narrow?: boolean;
   /** The line at the end about cloud work. Left out, no line. */
   readonly cloudWork?: string;
 }
@@ -123,6 +126,7 @@ function Row({
       </p>
       {question !== undefined && props.onAnswer !== undefined && (
         <div className="ask-buttons">
+          <code className="preview">{question.preview}</code>
           <button
             type="button"
             className="approve"
@@ -175,6 +179,7 @@ function Row({
           <Star row={holderRow} />
           <span className="chip">{row.holder.role}</span>
           {inTheCloud(holderRow) && <span className="chip chip-cloud">In the cloud</span>}
+          <OutsideToolChip row={holderRow} />
           <ModelChip row={holderRow} rules={props.modelRules ?? NO_MODEL_RULES} />
         </p>
       )}
@@ -313,7 +318,13 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const panel = buildThreadPanel({ rows, features, threads, names, now });
-  const shown = visibleGroups(panel.groups, chosen);
+  const [showFolded, setShowFolded] = useState(false);
+  const folding = props.narrow === true && !showFolded;
+  const rowsOf = (group: ProjectGroup) =>
+    folding ? group.rows.filter((r) => r.state === "needs") : group.rows;
+  const visible = visibleGroups(panel.groups, chosen);
+  const hidden = visible.reduce((n, g) => n + g.rows.length - rowsOf(g).length, 0);
+  const shown = visible.filter((g) => rowsOf(g).length > 0);
   const flip = (set: ReadonlySet<string>, key: string): Set<string> => {
     const next = new Set(set);
     if (!next.delete(key)) next.add(key);
@@ -353,7 +364,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
           <ModelNeeds
             rows={rows}
             questions={
-              props.onAnswer === undefined ? [] : (props.questions ?? []).filter((q) => q.tool === "model")
+              props.onAnswer === undefined ? [] : (props.questions ?? []).filter((q) => q.tool === MODEL_TOOL)
             }
             alerts={modelRules.alerts}
             onAnswer={props.onAnswer}
@@ -382,7 +393,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
                 </span>
               </button>
               {!folded.has(group.project) &&
-                group.rows.map((row) => (
+                rowsOf(group).map((row) => (
                   <Row
                     key={row.key}
                     row={row}
@@ -397,6 +408,17 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
                 ))}
             </section>
           ))}
+          {folding && hidden > 0 && (
+            <button
+              type="button"
+              className="folded-line"
+              onClick={() => {
+                setShowFolded(true);
+              }}
+            >
+              {`${String(hidden)} more, folded`}
+            </button>
+          )}
           <section className="free-box" aria-label="Free">
             <h3 className="grp">Free</h3>
             <ul className="free-list">

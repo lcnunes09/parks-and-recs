@@ -99,6 +99,9 @@ describe("the Threads panel", () => {
     const rows = screen.getAllByRole("article");
     expect(rows[0]?.textContent).toContain("role-seating");
     expect(rows[0]?.textContent).toContain("Allow this action");
+    // What would be allowed is shown before you press anything.
+    expect(screen.getByText("npm test")).toBeTruthy();
+    expect(onAnswer).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Allow" }));
     expect(onAnswer).toHaveBeenCalledWith("q1", "allow");
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
@@ -201,5 +204,30 @@ describe("the Threads panel", () => {
     renderPanel({ onOpenYou });
     fireEvent.click(screen.getByRole("button", { name: /You/ }));
     expect(onOpenYou).toHaveBeenCalled();
+  });
+
+  it("on a phone keeps the threads that wait on you open and folds the rest under one line", () => {
+    const blocked = { ...leo, state: "blocked", tool: "Bash", runsIn: "terminal" } as typeof leo;
+    renderPanel({
+      rows: [blocked, priya],
+      features: [
+        feature(),
+        feature({ name: "calm-one", holder: "reviewer", working: [] }),
+        feature({ name: "calm-two", holder: "reviewer", working: [] }),
+      ],
+      count: 1,
+      narrow: true,
+    });
+    expect(screen.getByText("role-seating")).toBeTruthy();
+    expect(screen.queryByText("calm-one")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "2 more, folded" }));
+    expect(screen.getByText("calm-one")).toBeTruthy();
+    expect(screen.getByText("calm-two")).toBeTruthy();
+  });
+
+  it("on a phone with nothing waiting, folds everything under the one line", () => {
+    renderPanel({ features: [feature()], narrow: true });
+    expect(screen.queryByText("role-seating")).toBeNull();
+    expect(screen.getByRole("button", { name: "1 more, folded" })).toBeTruthy();
   });
 });

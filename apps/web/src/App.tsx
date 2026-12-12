@@ -229,6 +229,7 @@ export function App({
           joinRequests={officeCode.waiting}
           {...(officeCodeActions ? { onJoinAnswer: officeCodeActions.answer } : {})}
           jumpKey={alerts.jumpKey}
+          narrow={narrow}
           open={needsOpen}
           onToggle={() => {
             setNeedsOpen(!needsOpen);

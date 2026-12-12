@@ -175,8 +175,11 @@ function liveness(
   const quiet = holder === undefined ? undefined : quietNews(holder, now);
   if (quiet !== undefined) return { state: "quiet", stateWords: capital(quiet.words) };
   const doing = holder === undefined ? undefined : doingNow(holder);
-  const plain = holder === undefined || doing === STATUS[holder.state].word || doing === "Working";
-  return { state: "working", stateWords: "Working", ...(plain || doing === undefined ? {} : { doing }) };
+  return {
+    state: "working",
+    stateWords: "Working",
+    ...(doing === undefined || doing === "Working" ? {} : { doing }),
+  };
 }
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -237,7 +240,7 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): Panel
   const holder = holderOf(rows, thread.teammate, thread.model);
   const holderRow = rows.find((r) => r.agentId === thread.teammate);
   let state: RowState = "quiet";
-  let stateWords = "Quiet";
+  let stateWords = holderRow?.state === "replied" ? "Replied" : "Quiet";
   let doing: string | undefined;
   if (thread.roleMissing === true) {
     state = "needs";

@@ -87,15 +87,19 @@ test.describe("desktop", () => {
     await page.screenshot({ path: `${SHOTS}/desktop-chat.png` });
 
     await page
-      .getByRole("complementary", { name: "Needs you" })
-      .getByRole("button", { name: "Show me" })
+      .getByRole("complementary", { name: "Threads" })
+      .getByRole("button", { name: "Priya", exact: true })
       .click();
     await expect(page.getByRole("dialog", { name: "Priya" })).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/desktop-agent-card.png` });
     await page.keyboard.press("Escape");
 
     // Cloud work at its own teammate's desk (Iris, the spec writer, from the title): her card says where it runs.
-    await page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Iris/ }).click();
+    await page
+      .getByRole("complementary", { name: "Threads" })
+      .getByRole("button", { name: /Iris/ })
+      .first()
+      .click();
     await expect(page.getByRole("dialog", { name: "Iris" })).toContainText("Claude's cloud · Default");
     await page.screenshot({ path: `${SHOTS}/desktop-cloud-at-desk.png` });
     await page.keyboard.press("Escape");
@@ -150,7 +154,7 @@ test.describe("desktop", () => {
     // Reading has no effect of its own: Amara just types.
     await expect(page.locator(".tag", { hasText: "Amara" })).toHaveAttribute("data-effect", "none");
     // Words still say it (spec: effects never replace words).
-    await expect(page.getByRole("navigation", { name: "Team" })).toContainText("Searching the code");
+    await expect(page.getByRole("complementary", { name: "Threads" })).toContainText("Searching the code");
 
     // Close-ups for the design check, next to prototype v6.6: the room zoomed in, then each effect's desk, cut
     // out below its name tag, from two opposite sides (a screen faces one way), skipping desks under the side panel.
@@ -231,7 +235,7 @@ test.describe("needs you alert", () => {
     await expect(page.getByRole("dialog", { name: "Priya" })).toBeVisible();
     await page.keyboard.press("Escape");
 
-    await page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /You/ }).click();
+    await page.getByRole("complementary", { name: "Threads" }).getByRole("button", { name: /You/ }).click();
     const switches = page.getByRole("group", { name: "Needs you alerts" });
     await expect(switches.getByRole("switch")).toHaveCount(4);
     await page.screenshot({ path: `${SHOTS}/desktop-alert-switches.png` });
@@ -285,7 +289,7 @@ test.describe("extra teammates (one-teammate-per-thread)", () => {
     }
     await open(page);
     await expect(
-      page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Nova/ }).first(),
+      page.getByRole("complementary", { name: "Threads" }).getByRole("button", { name: /Nova/ }).first(),
     ).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/desktop-extra-teammate.png` });
   });
