@@ -2597,11 +2597,18 @@ a.thread-link {
   border-radius: 8px;
   background: none;
   text-align: left;
-  font: 600 12px Outfit, Inter, system-ui, sans-serif;
+  font:
+    600 12px Outfit,
+    Inter,
+    system-ui,
+    sans-serif;
 }
 
 .threads-panel .proj-h .project {
-  font: 600 11px Inter, system-ui, sans-serif;
+  font:
+    600 11px Inter,
+    system-ui,
+    sans-serif;
 }
 
 .threads-panel .proj-h:hover {
