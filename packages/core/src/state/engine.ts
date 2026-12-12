@@ -32,6 +32,8 @@ export interface SessionState {
   readonly feature?: string;
   /** The session's branch name; the newest one reported wins (fix-thread-names-and-status). */
   readonly branch?: string;
+  /** Set once a note says the session is the project's own chat; it sticks for the whole session. */
+  readonly chat?: true;
   /** When this session last handed work to the reviewer, and when that hand-off last ended (work-pipeline). */
   readonly reviewStartedAt?: number;
   readonly reviewEndedAt?: number;
@@ -110,6 +112,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
   const kind = previous?.kind ?? event.workKind;
   const feature = previous?.feature ?? event.feature;
   const branch = event.branch ?? previous?.branch;
+  const chat = previous?.chat === true || event.sessionKind === "chat";
   const reviewStartedAt = reviewTimes(previous, event).startedAt;
   const reviewEndedAt = reviewTimes(previous, event).endedAt;
   const sessionName = event.sessionName ?? previous?.sessionName;
@@ -133,6 +136,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
     ...(role !== undefined ? { role } : {}),
     ...(feature !== undefined ? { feature } : {}),
     ...(branch !== undefined ? { branch } : {}),
+    ...(chat ? { chat: true as const } : {}),
     ...(reviewStartedAt !== undefined ? { reviewStartedAt } : {}),
     ...(reviewEndedAt !== undefined ? { reviewEndedAt } : {}),
     ...(sessionName !== undefined ? { sessionName } : {}),

@@ -5,6 +5,7 @@ import {
   parseAlerts,
   type ChatLine,
   type FeatureView,
+  type ChatRow,
   type LoneRow,
   type ThreadBoard,
   type WaitingThread,
@@ -190,10 +191,19 @@ const isWaitingThread = (value: unknown): value is WaitingThread =>
   typeof value.project === "string" &&
   typeof value.skill === "string" &&
   typeof value.since === "number";
+const isChatRow = (value: unknown): value is ChatRow =>
+  isObject(value) &&
+  typeof value.sessionId === "string" &&
+  typeof value.project === "string" &&
+  typeof value.since === "number";
 /** A thread board, with anything that is not a thread dropped; undefined when it is not a board at all. */
 const threadBoardOf = (value: unknown): ThreadBoard | undefined =>
   isObject(value) && Array.isArray(value.lone) && Array.isArray(value.waiting)
-    ? { lone: value.lone.filter(isLoneRow), waiting: value.waiting.filter(isWaitingThread) }
+    ? {
+        lone: value.lone.filter(isLoneRow),
+        waiting: value.waiting.filter(isWaitingThread),
+        ...(Array.isArray(value.chats) ? { chats: value.chats.filter(isChatRow) } : {}),
+      }
     : undefined;
 const isHeardProject = (value: unknown): value is HeardProject =>
   isObject(value) &&

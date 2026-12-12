@@ -294,6 +294,15 @@ describe("parseMessage: threads (seat-threads-by-role)", () => {
     });
     expect(parseMessage(JSON.stringify({ type: "threads", threads: "x" }))).toBeUndefined();
   });
+
+  it("keeps the project chat rows and drops what is not one", () => {
+    const chat = { project: "p", sessionId: "c", since: 3 };
+    const withChats = { ...board, chats: [chat, { project: 1 }] };
+    expect(parseMessage(JSON.stringify({ type: "threads", threads: withChats }))).toEqual({
+      type: "threads",
+      threads: { lone: [lone], waiting: [waiting], chats: [chat] },
+    });
+  });
 });
 
 describe("parseMessage", () => {

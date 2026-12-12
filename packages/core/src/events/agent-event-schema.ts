@@ -154,6 +154,8 @@ export const agentEventSchema = z.object(
     feature: z.string().regex(FEATURE_PATTERN).optional().catch(undefined),
     // The whole branch name, only in a plain shape, so an untitled thread can be named by it.
     branch: z.string().refine(isBranchName).optional().catch(undefined),
+    // Whether the session is the project's own chat rather than a work thread (fix-thread-names-and-status).
+    sessionKind: z.literal("chat").optional().catch(undefined),
     sessionName: shortenedLabel.optional().catch(undefined),
     // Which cloud reporter produced the note: the small whole number of its signed note (automatic-updates).
     reporterBuild: z.number().int().min(0).max(MAX_REPORTER_BUILD).optional().catch(undefined),
@@ -187,6 +189,7 @@ export const SOFT_FACTS = [
   "workKind",
   "feature",
   "branch",
+  "sessionKind",
   "sessionName",
   "reporterBuild",
   "role",
@@ -216,6 +219,8 @@ export type AgentEvent = Omit<ParsedEvent, (typeof SOFT_FACTS)[number]> & {
   readonly feature?: string;
   /** The name of the session's branch, such as "claude/project-thread-0p5qwz" (fix-thread-names-and-status). */
   readonly branch?: string;
+  /** "chat" when the session is the project's own chat, not a work thread (fix-thread-names-and-status). */
+  readonly sessionKind?: "chat";
   /** Which cloud reporter made the note (the number of its signed note); only cloud notes carry it. */
   readonly reporterBuild?: number;
   /** The name you gave the session, if any. */

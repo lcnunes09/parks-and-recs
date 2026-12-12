@@ -10,6 +10,7 @@ import {
   UNKNOWN_PROJECT,
   waitingForWords,
   waitingWords,
+  type ChatRow,
   type FeatureView,
   type LoneRow,
   type ProjectNames,
@@ -359,6 +360,21 @@ function agentRow(row: AgentRow, rows: readonly AgentRow[]): PanelRow {
   };
 }
 
+/** The project's own chat: quiet, no role question, no teammate held (fix-thread-names-and-status). */
+function chatRow(chat: ChatRow): PanelRow {
+  return {
+    key: `chat:${chat.sessionId}`,
+    title: "Project chat",
+    project: chat.project,
+    state: "quiet",
+    stateWords: "Orchestrator",
+    steps: [],
+    links: linksOf({ runsIn: undefined, threadId: chat.threadId, pullRequest: undefined }),
+    sessionId: chat.sessionId,
+    since: chat.since,
+  };
+}
+
 function lineRows(threads: ThreadBoard, rows: readonly AgentRow[], now: number): PanelRow[] {
   return threads.waiting.map((thread, index) => ({
     key: `line:${thread.sessionId}`,
@@ -382,6 +398,7 @@ export function buildThreadPanel({ rows, features, threads, names, now }: Thread
     ...features.map((f) => featureRow(f, rows, now)),
     ...threads.lone.map((t) => loneRow(t, rows, now)),
     ...lineRows(threads, rows, now),
+    ...(threads.chats ?? []).map(chatRow),
   ];
   const held = new Set(all.flatMap((r) => (r.holder === undefined ? [] : [r.holder.agentId])));
   const group = (r: AgentRow) => STATUS[r.state].group;

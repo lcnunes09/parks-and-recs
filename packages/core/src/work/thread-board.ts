@@ -8,7 +8,7 @@ import {
   type Roster,
   type WaitingThread,
 } from "../state/index.ts";
-import { loneRowsFrom, type LoneRow } from "./features.ts";
+import { chatRowsFrom, loneRowsFrom, type ChatRow, type LoneRow } from "./features.ts";
 
 /** What the Threads views need beyond the team list: threads with no feature, and threads waiting in line. */
 export interface ThreadBoard {
@@ -16,6 +16,8 @@ export interface ThreadBoard {
   readonly lone: readonly LoneRow[];
   /** Threads waiting for a teammate with their role, oldest first (first in line first). */
   readonly waiting: readonly WaitingThread[];
+  /** The project's own chats: not work threads, so they never ask for a role (absent when there are none). */
+  readonly chats?: readonly ChatRow[];
 }
 
 /** Both lists from one engine state, so they always agree with the team list. */
@@ -25,7 +27,12 @@ export function threadBoardFrom(
   roster: Roster,
   names: ReadonlyMap<string, string> = new Map(),
 ): ThreadBoard {
-  return { lone: loneRowsFrom(engine, clock, roster, names), waiting: waitingFrom(engine, clock, roster) };
+  const chats = chatRowsFrom(engine, clock);
+  return {
+    lone: loneRowsFrom(engine, clock, roster, names),
+    waiting: waitingFrom(engine, clock, roster),
+    ...(chats.length > 0 ? { chats } : {}),
+  };
 }
 
 /** The same answer from a list of notes, for tests and replays. */

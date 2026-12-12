@@ -1,6 +1,7 @@
 import type { AgentEvent } from "../events/index.ts";
 import {
   applyEvent,
+  chatSessionsFrom,
   emptyEngineState,
   seatedSessionsFrom,
   type Clock,
@@ -387,4 +388,24 @@ export function deriveLoneRows(
   let engine = emptyEngineState();
   for (const event of events) engine = applyEvent(engine, event);
   return loneRowsFrom(engine, clock, roster, names);
+}
+
+/** The project's own chat: a row of its own, never a work thread (fix-thread-names-and-status). */
+export interface ChatRow {
+  readonly project: string;
+  readonly sessionId: string;
+  /** The cloud thread of the chat, for the row's link. */
+  readonly threadId?: string;
+  /** When the chat started, in milliseconds since the epoch. */
+  readonly since: number;
+}
+
+/** The project's open chats, from an engine state built note by note. */
+export function chatRowsFrom(engine: EngineState, clock: Clock): ChatRow[] {
+  return chatSessionsFrom(engine, clock).map((s) => ({
+    project: s.project,
+    sessionId: s.sessionId,
+    ...(s.threadId !== undefined ? { threadId: s.threadId } : {}),
+    since: s.sessionSince,
+  }));
 }
