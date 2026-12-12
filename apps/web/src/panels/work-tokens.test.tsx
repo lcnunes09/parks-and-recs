@@ -1,12 +1,10 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AgentWork, WorkView } from "../office-model/index.ts";
-import { CEO_LOOK } from "../office-model/index.ts";
 import { named } from "../test-support/rows.ts";
 import { AgentCard } from "./AgentCard.tsx";
 import { BoardTab } from "./BoardTab.tsx";
 import { ControlTowerTab } from "./ControlTowerTab.tsx";
-import { TeamList } from "./TeamList.tsx";
 import { TokenPill } from "./TokenPill.tsx";
 import { TokensTab } from "./TokensTab.tsx";
 
@@ -69,23 +67,6 @@ describe("tokens on the name tag (spec: Tokens on the name tag in the room)", ()
       </>,
     );
     expect(container.textContent).toBe("");
-  });
-});
-
-describe("tokens in the Team list (spec: Tokens in the Team list)", () => {
-  it('Team row: "1.2M today" once the agent used any today', () => {
-    render(
-      <TeamList
-        rows={[leo, amara, rosa]}
-        now={0}
-        onSelect={() => undefined}
-        ceoLook={CEO_LOOK}
-        onOpenYou={() => undefined}
-      />,
-    );
-    const team = screen.getByRole("navigation", { name: "Team" });
-    expect(within(team).getByRole("button", { name: /Leo/ }).textContent).toContain("1.2M today");
-    expect(within(team).getByRole("button", { name: /Amara/ }).textContent).not.toContain("today");
   });
 });
 

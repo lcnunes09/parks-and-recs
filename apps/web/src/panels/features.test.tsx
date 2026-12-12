@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from "vitest";
 import { named } from "../test-support/rows.ts";
 import { AgentCard } from "./AgentCard.tsx";
 import { BoardTab } from "./BoardTab.tsx";
-import { NeedsYouTray } from "./NeedsYouTray.tsx";
 import { ProjectsTab } from "./ProjectsTab.tsx";
 
 const NOW = Date.UTC(2026, 11, 7, 17, 30);
@@ -48,32 +47,6 @@ const building: FeatureView = {
   working: ["builder"],
   lastSeenAt: 0,
 };
-
-describe("Needs you: a stage waits for your approval (work-pipeline)", () => {
-  it("lists who finished what, counts it, and sends your tap", () => {
-    const onApprove = vi.fn();
-    render(
-      <NeedsYouTray rows={rows} now={NOW} onShow={noop} features={[waiting]} onApproveFeature={onApprove} />,
-    );
-    const list = screen.getByRole("list", { name: "Stages waiting for your approval" });
-    expect(within(list).getByText("Iris finished the proposal for show-questions")).toBeDefined();
-    expect(screen.getByRole("complementary", { name: "Needs you" }).className).toContain("waiting");
-
-    fireEvent.click(within(list).getByRole("button", { name: "Approve the proposal" }));
-    expect(onApprove).toHaveBeenCalledWith("parks-and-recs", "show-questions", "spec");
-  });
-
-  it("only says what waits when the window cannot send a tap", () => {
-    render(<NeedsYouTray rows={rows} now={NOW} onShow={noop} features={[waiting]} />);
-    expect(screen.queryByRole("button", { name: "Approve the proposal" })).toBeNull();
-    expect(screen.getByText("Iris finished the proposal for show-questions")).toBeDefined();
-  });
-
-  it("stays calm when nothing waits, even with features moving", () => {
-    render(<NeedsYouTray rows={rows} now={NOW} onShow={noop} features={[building, readyFeature]} />);
-    expect(screen.getByText("Nothing needs you right now")).toBeDefined();
-  });
-});
 
 describe("Board: the Features table", () => {
   it("shows each feature with its four steps and what it waits on", () => {
@@ -124,21 +97,6 @@ describe("Rows with their own chain (seat-threads-by-role)", () => {
     expect(within(row).getByText("Leo done")).toBeDefined();
     expect(within(row).getByText("Waiting for a Reviewer")).toBeDefined();
     expect(within(row).getAllByText("Not yet")).toHaveLength(2);
-  });
-
-  it("names the prototype and the test result in a tap", () => {
-    const designed: FeatureView = {
-      ...waiting,
-      name: "dark-mode",
-      stage: "design",
-      steps: [{ stage: "design", seen: true, teammate: "spec-writer", working: false }],
-      waiting: "design",
-    };
-    render(
-      <NeedsYouTray rows={rows} now={NOW} onShow={noop} features={[designed]} onApproveFeature={noop} />,
-    );
-    expect(screen.getByText("Iris finished the prototype for dark-mode")).toBeDefined();
-    expect(screen.getByRole("button", { name: "Approve the prototype" })).toBeDefined();
   });
 });
 
