@@ -28,7 +28,8 @@ test("Approve a command from Needs you: the waiting hook gets your Approve", asy
   const id = await office.ask("builder", "Bash", "npm test");
   const tray = page.getByRole("complementary", { name: "Threads" });
   await expect(tray.locator("code.preview")).toHaveText("npm test");
-  await expect(tray).toContainText("Allow or Not now here, or answer in Claude Code.");
+  await expect(tray.getByRole("button", { name: "Allow", exact: true })).toBeVisible();
+  await expect(tray).not.toContainText("Allow or Not now here");
   await page.waitForTimeout(1_500);
   await page.screenshot({ path: `${SHOTS}/desktop-answer.png` });
 
