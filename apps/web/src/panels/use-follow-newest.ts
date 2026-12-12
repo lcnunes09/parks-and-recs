@@ -31,24 +31,46 @@ export function useFollowNewest(
   // Whether you were at the bottom just before this render, and the newest line you had then.
   const wasAtBottom = useRef(true);
   const newest = useRef<unknown>(lines.at(-1));
+  // Where the log was scrolled to when we last looked: a squeeze or stretch changes how big the log is, not where
+  // the reader is, so only a changed scroll position means the reader moved.
+  const lastTop = useRef(0);
 
   // Where you are is read from the log itself on every render, before React changes it. The scroll event alone is
   // not enough: browsers deliver it with the next painted frame, and on a busy or hidden page new lines can
   // arrive first, which would drag a reader who just scrolled up back down.
   const box = ref.current;
-  if (box !== null) wasAtBottom.current = atBottom(box);
+  if (box !== null && box.scrollTop !== lastTop.current) {
+    wasAtBottom.current = atBottom(box);
+    lastTop.current = box.scrollTop;
+  }
 
   // The scroll listener keeps it current between renders and clears the count when you reach the bottom.
   useEffect(() => {
     const el = ref.current;
     if (el === null) return;
     const onScroll = () => {
+      // A squeeze or stretch can fire a scroll event without the reader moving: that is not a decision to read back.
+      if (el.scrollTop === lastTop.current) return;
       wasAtBottom.current = atBottom(el);
+      lastTop.current = el.scrollTop;
       if (wasAtBottom.current) setUnread(0);
     };
     el.addEventListener("scroll", onScroll);
+    // When the log is squeezed or stretched (a neighbouring panel grows), a reader who was following stays on the
+    // newest line: the browser keeps scrollTop where it was, which would leave the newest lines out of view.
+    // (Test environments without layout have no ResizeObserver.)
+    const watcher =
+      typeof ResizeObserver === "undefined"
+        ? undefined
+        : new ResizeObserver(() => {
+            if (!wasAtBottom.current) return;
+            el.scrollTop = el.scrollHeight;
+            lastTop.current = el.scrollTop;
+          });
+    watcher?.observe(el);
     return () => {
       el.removeEventListener("scroll", onScroll);
+      watcher?.disconnect();
     };
   }, [ref]);
 
@@ -60,6 +82,7 @@ export function useFollowNewest(
     if (el === null || before === lines.at(-1)) return;
     if (wasAtBottom.current) {
       el.scrollTop = el.scrollHeight;
+      lastTop.current = el.scrollTop;
       return;
     }
     const seen = before === undefined ? -1 : lines.lastIndexOf(before);
@@ -69,7 +92,10 @@ export function useFollowNewest(
 
   const jump = useCallback(() => {
     const el = ref.current;
-    if (el !== null) el.scrollTop = el.scrollHeight;
+    if (el !== null) {
+      el.scrollTop = el.scrollHeight;
+      lastTop.current = el.scrollTop;
+    }
     wasAtBottom.current = true;
     setUnread(0);
   }, [ref]);
