@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   COMMON_TOOLS,
   gateWords,
+  toolActionWords,
   howItRuns,
   LIGHTS,
   lightFor,
@@ -84,6 +85,14 @@ describe("tool kinds", () => {
     expect(gateWords("Bash")).toBe("wants to run a command");
     expect(gateWords("Edit")).toBe("wants to change files");
     expect(gateWords(undefined)).toBe("needs your OK");
+  });
+
+  it("A stop names the action as a short label, the way the drawing words it", () => {
+    expect(toolActionWords("Bash")).toBe("Run a command");
+    expect(toolActionWords("Edit")).toBe("Change files");
+    expect(toolActionWords("Read")).toBe("Read files");
+    expect(toolActionWords("WebFetch")).toBe("Look things up online");
+    expect(toolActionWords("Mystery")).toBe("Use a tool");
   });
 });
 

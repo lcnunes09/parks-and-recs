@@ -3,7 +3,7 @@ import { MODEL_TOOL, ROLE_NAMES, ROLE_TAGS, type FeatureView, type ThreadBoard }
 import {
   type ReleaseEntry,
   buildThreadPanel,
-  gateWords,
+  toolActionWords,
   inTheCloud,
   nameOf,
   NO_MODEL_RULES,
@@ -137,9 +137,9 @@ function Row({
       </div>
       <div className={row.ask !== undefined || row.approve !== undefined ? "ask-box" : undefined}>
         <p className={`thread-state ${row.state}`}>
-          {row.stateWords}
+          {row.ask !== undefined || row.approve !== undefined ? <b>{row.stateWords}</b> : row.stateWords}
           {row.doing !== undefined && <span className="doing"> · {row.doing}</span>}
-          {row.ask?.tool !== undefined && <span className="gate"> · {gateWords(row.ask.tool)}</span>}
+          {row.ask?.tool !== undefined && <span className="gate"> · {toolActionWords(row.ask.tool)}</span>}
         </p>
         {question !== undefined && props.onAnswer !== undefined && (
           <div className="ask-buttons">
@@ -168,12 +168,13 @@ function Row({
             <button
               type="button"
               className="approve"
+              aria-label={row.approve.button}
               onClick={() => {
                 if (row.approve !== undefined)
                   props.onApproveFeature?.(row.approve.project, row.approve.feature, row.approve.stage);
               }}
             >
-              {row.approve.button}
+              Approve
             </button>
           </div>
         )}

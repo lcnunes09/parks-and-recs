@@ -119,8 +119,8 @@ describe("startOfficeChat", () => {
     bus.publish({ kind: "agent_changed", agent: { ...stop, tool: "Edit" } });
     const stops = chat.newest().filter((line) => line.stop === true);
     expect(stops.map((line) => line.text)).toEqual([
-      "Allow this action · wants to run a command",
-      "Allow this action · wants to change files",
+      "Allow this action · Run a command",
+      "Allow this action · Change files",
     ]);
   });
 

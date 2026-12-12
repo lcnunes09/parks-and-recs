@@ -207,6 +207,22 @@ describe("the Threads panel", () => {
     expect(screen.queryByText(/Cloud work/)).toBeNull();
   });
 
+  it("words an ask as the drawing does: the label bold, the action as a short plain label", () => {
+    const blocked = { ...leo, state: "blocked", tool: "Bash", runsIn: "terminal" } as typeof leo;
+    renderPanel({ rows: [blocked], features: [feature()], count: 1 });
+    const label = screen.getByText("Allow this action");
+    expect(label.tagName).toBe("B");
+    expect(screen.getByText(/Run a command/)).toBeTruthy();
+    expect(screen.queryByText(/wants to run a command/)).toBeNull();
+  });
+
+  it("shows the one word Approve on a step's button, and still names the step for a screen reader", () => {
+    const waiting = feature({ waiting: "spec", canApprove: true, working: [], stage: "spec" });
+    renderPanel({ features: [waiting], onApproveFeature: () => undefined, count: 1 });
+    const button = screen.getByRole("button", { name: "Approve the proposal" });
+    expect(button.textContent).toBe("Approve");
+  });
+
   it("has no Allow when the office cannot answer, only the way to the thread", () => {
     const blocked = { ...leo, state: "blocked", tool: "Bash", runsIn: "cloud" } as typeof leo;
     renderPanel({ rows: [blocked], count: 1 });

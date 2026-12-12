@@ -171,7 +171,7 @@ test("Chat says a step started and a stop for you, naming the thread, and never 
 
   const chat = page.getByRole("region", { name: "Office chat" });
   await expect(chat).toContainText("Started QA in Check the phone layout");
-  await expect(chat).toContainText("Allow this action · wants to run a command");
+  await expect(chat).toContainText("Allow this action · Run a command");
   await expect(chat).not.toContainText("Over to you");
   await expect(chat.getByRole("button", { name: "Allow" })).toHaveCount(0);
 

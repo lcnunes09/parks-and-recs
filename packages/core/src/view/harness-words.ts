@@ -114,6 +114,19 @@ export function gateWords(tool: string | undefined): string {
   return tool === undefined ? "needs your OK" : (GATE_WORDS.get(toolKind(tool)) ?? "wants to use a tool");
 }
 
+const ACTION_WORDS: ReadonlyMap<ToolKind, string> = new Map([
+  ["reading", "Read files"],
+  ["editing", "Change files"],
+  ["command", "Run a command"],
+  ["web", "Look things up online"],
+  ["other", "Use a tool"],
+]);
+
+/** The same stop as a short label for a row or a Chat line: "Run a command". Never the command itself. */
+export function toolActionWords(tool: string): string {
+  return ACTION_WORDS.get(toolKind(tool)) ?? "Use a tool";
+}
+
 // ---------- rules ----------
 
 const SIGN_OFF_WORDS: ReadonlyMap<string, string> = new Map([

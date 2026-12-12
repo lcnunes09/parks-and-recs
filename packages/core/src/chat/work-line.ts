@@ -1,4 +1,4 @@
-import { gateWords } from "../view/harness-words.ts";
+import { toolActionWords } from "../view/harness-words.ts";
 import { STATUS, type AgentView } from "../view/status.ts";
 import { ROLE_TO_STAGE, stageWord } from "../work/stages.ts";
 import { roleOfTitle, titleWithoutRole } from "../work/thread-role.ts";
@@ -97,7 +97,7 @@ function stepWord(view: AgentView): string | undefined {
 export function stopWords(view: AgentView): string {
   const waiting = waitingWords(view);
   if (waiting === undefined) return "Needs you";
-  return waiting.tool === undefined ? waiting.text : `${waiting.text} · ${gateWords(waiting.tool)}`;
+  return waiting.tool === undefined ? waiting.text : `${waiting.text} · ${toolActionWords(waiting.tool)}`;
 }
 
 const sentence = (verb: string, view: AgentView, thread: ChatThread | undefined) =>
