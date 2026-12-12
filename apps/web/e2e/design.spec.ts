@@ -82,10 +82,17 @@ test.describe("desktop", () => {
     await open(page);
     await page.screenshot({ path: `${SHOTS}/desktop-office.png` });
 
-    // Office chat: a hand-off and a gate after the page opened, so they show as work lines in the Chat section.
-    await office.post("subagent_started", "builder", { helper: "release-keeper", project: "website" });
-    await office.post("tool_started", "release-keeper", { tool: "Read", project: "website" });
-    await expect(page.getByRole("region", { name: "Office chat" })).toContainText("Over to you, Rosa");
+    // Office chat: a thread that starts after the page opened shows as a work line naming its thread.
+    const thread = {
+      sessionId: "chat-shot",
+      sessionName: "Release keeper: Ship the notes",
+      project: "website",
+    };
+    await office.post("session_finished", "release-keeper", thread);
+    await office.post("prompt_received", "release-keeper", thread);
+    await expect(page.getByRole("region", { name: "Office chat" })).toContainText(
+      "Started Ship in Ship the notes",
+    );
     await page.screenshot({ path: `${SHOTS}/desktop-chat.png` });
 
     await page
