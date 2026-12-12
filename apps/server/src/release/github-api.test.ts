@@ -1,0 +1,359 @@
+import { generateKeyPairSync } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { GitHubRefusal } from "./github-port.ts";
+import { callAllowed, GitHubApi } from "./github-api.ts";
+
+const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const PEM = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+const SHA = "a".repeat(40);
+
+type Route = (init: RequestInit, url: URL) => { status?: number; body?: unknown } | undefined;
+
+function fakeFetch(routes: Record<string, unknown>) {
+  const calls: { method: string; path: string; auth: string; body: string | undefined }[] = [];
+  const fetchFn = ((input: string, init: RequestInit = {}) => {
+    const url = new URL(input);
+    const method = init.method ?? "GET";
+    const key = `${method} ${url.pathname}`;
+    const headers = new Headers(init.headers);
+    calls.push({
+      method,
+      path: url.pathname + url.search,
+      auth: headers.get("authorization") ?? "",
+      body: init.body as string | undefined,
+    });
+    const hit = new Map(Object.entries(routes)).get(key);
+    if (hit === undefined)
+      return Promise.resolve(new Response(JSON.stringify({ message: "Not Found" }), { status: 404 }));
+    const answer =
+      typeof hit === "function"
+        ? (hit as Route)(init, url)
+        : hit !== null && typeof hit === "object" && "status" in hit
+          ? (hit as { status: number; body: unknown })
+          : { body: hit };
+    return Promise.resolve(
+      new Response(JSON.stringify(answer?.body ?? {}), { status: answer?.status ?? 200 }),
+    );
+  }) as unknown as typeof fetch;
+  return { fetchFn, calls };
+}
+
+const without = (routes: Record<string, unknown>, key: string): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(routes).filter(([name]) => name !== key));
+
+const healthyRoutes = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+  "GET /repos/o/r/installation": { id: 99 },
+  "POST /app/installations/99/access_tokens": { token: "ghs_install", expires_at: "2099-01-01T00:00:00Z" },
+  "GET /repos/o/r": { default_branch: "main" },
+  "GET /repos/o/r/commits/main": { sha: SHA },
+  "GET /repos/o/r/rules/branches/main": [{ type: "pull_request" }],
+  "GET /repos/o/r/rulesets": [{ id: 5, target: "branch" }],
+  "GET /repos/o/r/rulesets/5": {
+    enforcement: "active",
+    bypass_actors: [{ actor_type: "RepositoryRole", actor_id: 5 }],
+  },
+  [`GET /repos/o/r/commits/${SHA}/check-runs`]: {
+    check_runs: [{ status: "completed", conclusion: "success" }],
+  },
+  [`GET /repos/o/r/commits/${SHA}/status`]: { state: "success", statuses: [{ state: "success" }] },
+  "GET /repos/o/r/tags": [{ name: "v0.9.0" }, { name: "v1.0.0" }, { name: "nightly" }],
+  "GET /repos/o/r/commits/v1.0.0": { commit: { committer: { date: "2026-12-01T00:00:00Z" } } },
+  [`GET /repos/o/r/compare/v1.0.0...${SHA}`]: { ahead_by: 3 },
+  "GET /repos/o/r/pulls": (_init: RequestInit, url: URL) =>
+    url.searchParams.get("state") === "open"
+      ? {
+          body: [
+            { number: 12, labels: [{ name: "release-blocker" }] },
+            { number: 13, labels: [] },
+          ],
+        }
+      : {
+          body: [
+            {
+              number: 7,
+              title: "feat: a",
+              body: "Does a.",
+              html_url: "https://github.com/o/r/pull/7",
+              merged_at: "2026-12-05T00:00:00Z",
+            },
+            { number: 6, title: "old", body: "", html_url: "u", merged_at: "2026-11-01T00:00:00Z" },
+            { number: 5, title: "closed unmerged", body: "", html_url: "u", merged_at: null },
+          ],
+        },
+  "GET /repos/o/r/contents/.github/workflows": [
+    { name: "release.yml", path: ".github/workflows/release.yml" },
+  ],
+  "GET /repos/o/r/contents/.github/workflows/release.yml": {
+    content: Buffer.from("name: Ship it\non:\n  release:\n    types: [published]\n").toString("base64"),
+  },
+  ...extra,
+});
+
+const api = (routes: Record<string, unknown>) => {
+  const { fetchFn, calls } = fakeFetch(routes);
+  return {
+    calls,
+    github: new GitHubApi({ appId: "123", privateKeyPem: PEM, fetch: fetchFn, now: () => 1_700_000_000_000 }),
+  };
+};
+
+describe("the allow-list of GitHub calls (spec: The limit holds even if Rosa misbehaves)", () => {
+  it("allows reading and creating a release, and nothing else", () => {
+    expect(callAllowed("GET", "/repos/o/r/pulls")).toBe(true);
+    expect(callAllowed("POST", "/repos/o/r/releases")).toBe(true);
+    for (const [method, path] of [
+      ["PUT", "/repos/o/r/pulls/7/merge"],
+      ["DELETE", "/repos/o/r/git/refs/heads/main"],
+      ["POST", "/repos/o/r/git/refs"],
+      ["PATCH", "/repos/o/r/releases/1"],
+      ["DELETE", "/repos/o/r/releases/1"],
+      ["PUT", "/repos/o/r/contents/README.md"],
+      ["POST", "/repos/o/r/pulls/7/reviews"],
+      ["GET", "/user/keys"],
+      ["POST", "/repos/o/r/releases/../git/refs"],
+    ] as const) {
+      expect(callAllowed(method, path), `${method} ${path}`).toBe(false);
+    }
+  });
+});
+
+describe("GitHubApi", () => {
+  it("signs in as the App, then uses a short-lived installation token", async () => {
+    const { github, calls } = api(healthyRoutes());
+    await github.inspect("o/r");
+    expect(calls[0]?.auth).toMatch(/^Bearer ey/);
+    expect(calls.find((c) => c.path === "/repos/o/r")?.auth).toBe("Bearer ghs_install");
+    expect(calls.filter((c) => c.path.startsWith("/app/installations/99/access_tokens"))).toHaveLength(1);
+  });
+
+  it("reads the facts of a connected project", async () => {
+    const { github } = api(healthyRoutes());
+    const facts = await github.inspect("o/r");
+    expect(facts).toMatchObject({
+      defaultBranch: "main",
+      headSha: SHA,
+      installed: true,
+      requiresPullRequest: true,
+      appCanBypass: false,
+      mainChecks: "green",
+      lastTag: "v1.0.0",
+      existingTags: ["v0.9.0", "v1.0.0", "nightly"],
+      commitsSinceLastTag: 3,
+      openBlockers: [12],
+      openPulls: [12, 13],
+      releaseWorkflows: ["Ship it"],
+    });
+    expect(facts.mergedPulls).toEqual([
+      { number: 7, title: "feat: a", body: "Does a.", url: "https://github.com/o/r/pull/7" },
+    ]);
+  });
+
+  it("the App on the bypass list is seen", async () => {
+    const { github } = api(
+      healthyRoutes({
+        "GET /repos/o/r/rulesets/5": {
+          enforcement: "active",
+          bypass_actors: [{ actor_type: "Integration", actor_id: 123 }],
+        },
+      }),
+    );
+    expect((await github.inspect("o/r")).appCanBypass).toBe(true);
+  });
+
+  it("a rule list it cannot read counts as 'can bypass' (fail closed)", async () => {
+    let routes = healthyRoutes();
+    routes = without(routes, "GET /repos/o/r/rulesets");
+    expect((await api(routes).github.inspect("o/r")).appCanBypass).toBe(true);
+  });
+
+  it("no installation means not connected", async () => {
+    const { github } = api({ "GET /repos/o/r/installation": undefined });
+    expect(await github.inspect("o/r")).toMatchObject({ installed: false, requiresPullRequest: false });
+  });
+
+  it("checks that fail or still run are not green", async () => {
+    const failing = healthyRoutes({
+      [`GET /repos/o/r/commits/${SHA}/check-runs`]: {
+        check_runs: [{ status: "completed", conclusion: "failure" }],
+      },
+    });
+    expect((await api(failing).github.inspect("o/r")).mainChecks).toBe("failing");
+    const running = healthyRoutes({
+      [`GET /repos/o/r/commits/${SHA}/check-runs`]: {
+        check_runs: [{ status: "in_progress", conclusion: null }],
+      },
+    });
+    expect((await api(running).github.inspect("o/r")).mainChecks).toBe("running");
+    const none = healthyRoutes({
+      [`GET /repos/o/r/commits/${SHA}/check-runs`]: { check_runs: [] },
+      [`GET /repos/o/r/commits/${SHA}/status`]: { state: "pending", statuses: [] },
+    });
+    expect((await api(none).github.inspect("o/r")).mainChecks).toBe("unknown");
+  });
+
+  it("creates a release on the exact commit, as a draft or not", async () => {
+    const { github, calls } = api(
+      healthyRoutes({
+        "POST /repos/o/r/releases": {
+          status: 201,
+          body: { html_url: "https://github.com/o/r/releases/tag/v1.1.0" },
+        },
+      }),
+    );
+    const out = await github.createRelease({
+      repo: "o/r",
+      version: "v1.1.0",
+      sha: SHA,
+      notes: "- a",
+      draft: false,
+    });
+    expect(out.url).toBe("https://github.com/o/r/releases/tag/v1.1.0");
+    const post = calls.find((c) => c.method === "POST" && c.path === "/repos/o/r/releases");
+    expect(JSON.parse(post?.body ?? "{}")).toEqual({
+      tag_name: "v1.1.0",
+      target_commitish: SHA,
+      name: "v1.1.0",
+      body: "- a",
+      draft: false,
+    });
+  });
+
+  it("GitHub saying no is a final refusal", async () => {
+    const { github } = api(
+      healthyRoutes({
+        "POST /repos/o/r/releases": {
+          status: 403,
+          body: { message: "Resource not accessible by integration" },
+        },
+      }),
+    );
+    await expect(
+      github.createRelease({ repo: "o/r", version: "v1.1.0", sha: SHA, notes: "x", draft: false }),
+    ).rejects.toBeInstanceOf(GitHubRefusal);
+  });
+
+  it("a server error is not a refusal", async () => {
+    const { github } = api(healthyRoutes({ "POST /repos/o/r/releases": { status: 502, body: {} } }));
+    const error = await github
+      .createRelease({ repo: "o/r", version: "v1.1.0", sha: SHA, notes: "x", draft: false })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(GitHubRefusal);
+  });
+
+  it("says GitHub did not answer when the project or its main line cannot be read", async () => {
+    let noInfo = healthyRoutes();
+    noInfo = without(noInfo, "GET /repos/o/r");
+    await expect(api(noInfo).github.inspect("o/r")).rejects.toThrow(/did not answer/);
+    let noHead = healthyRoutes();
+    noHead = without(noHead, "GET /repos/o/main");
+    noHead = without(noHead, "GET /repos/o/r/commits/main");
+    await expect(api(noHead).github.inspect("o/r")).rejects.toThrow(/did not answer/);
+  });
+
+  it("an unreadable rule counts as 'can bypass' too", async () => {
+    let routes = healthyRoutes();
+    routes = without(routes, "GET /repos/o/r/rulesets/5");
+    expect((await api(routes).github.inspect("o/r")).appCanBypass).toBe(true);
+  });
+
+  it("a project with no release yet: the first release, no workflows, no rule", async () => {
+    let routes = healthyRoutes({ "GET /repos/o/r/tags": [] });
+    routes = without(routes, "GET /repos/o/r/rules/branches/main");
+    routes = without(routes, "GET /repos/o/r/contents/.github/workflows");
+    const facts = await api(routes).github.inspect("o/r");
+    expect(facts).toMatchObject({
+      lastTag: undefined,
+      commitsSinceLastTag: 1,
+      requiresPullRequest: false,
+      releaseWorkflows: [],
+    });
+    expect(facts.mergedPulls.map((p) => p.number)).toEqual([7, 6]);
+  });
+
+  it("a failing commit status, or checks that cannot be read, are not green", async () => {
+    const failing = healthyRoutes({
+      [`GET /repos/o/r/commits/${SHA}/status`]: { state: "failure", statuses: [{ state: "failure" }] },
+    });
+    expect((await api(failing).github.inspect("o/r")).mainChecks).toBe("failing");
+    const pending = healthyRoutes({
+      [`GET /repos/o/r/commits/${SHA}/status`]: { state: "pending", statuses: [{ state: "pending" }] },
+    });
+    expect((await api(pending).github.inspect("o/r")).mainChecks).toBe("running");
+    let unreadable = healthyRoutes();
+    unreadable = without(unreadable, `GET /repos/o/r/commits/${SHA}/check-runs`);
+    expect((await api(unreadable).github.inspect("o/r")).mainChecks).toBe("unknown");
+  });
+
+  it("a last tag it cannot read means nothing counts as new merged work", async () => {
+    let routes = healthyRoutes();
+    routes = without(routes, "GET /repos/o/r/commits/v1.0.0");
+    routes = without(routes, `GET /repos/o/r/compare/v1.0.0...${SHA}`);
+    const facts = await api(routes).github.inspect("o/r");
+    expect(facts.mergedPulls).toEqual([]);
+    expect(facts.commitsSinceLastTag).toBe(0);
+  });
+
+  it("a workflow file that is not a release workflow is not listed, and an unnamed one shows its file name", async () => {
+    const routes = healthyRoutes({
+      "GET /repos/o/r/contents/.github/workflows": [
+        { name: "ci.yml" },
+        { name: "ship.yml" },
+        { name: "notes.txt" },
+      ],
+      "GET /repos/o/r/contents/.github/workflows/ci.yml": {
+        content: Buffer.from("on: push\n").toString("base64"),
+      },
+      "GET /repos/o/r/contents/.github/workflows/ship.yml": {
+        content: Buffer.from("on:\n  release:\n").toString("base64"),
+      },
+    });
+    expect((await api(routes).github.inspect("o/r")).releaseWorkflows).toEqual(["ship.yml"]);
+  });
+
+  it("an App that is not installed is refused when creating a release", async () => {
+    const { github } = api({});
+    await expect(
+      github.createRelease({ repo: "o/r", version: "v1.1.0", sha: SHA, notes: "x", draft: false }),
+    ).rejects.toBeInstanceOf(GitHubRefusal);
+    await expect(
+      github.createRelease({ repo: "bad", version: "v1.1.0", sha: SHA, notes: "x", draft: false }),
+    ).rejects.toThrow();
+  });
+
+  it("a token that cannot be minted means not installed", async () => {
+    const { github } = api(
+      healthyRoutes({ "POST /app/installations/99/access_tokens": { status: 500, body: {} } }),
+    );
+    expect((await github.inspect("o/r")).installed).toBe(false);
+  });
+
+  it("a release answer with no link still returns", async () => {
+    const { github } = api(healthyRoutes({ "POST /repos/o/r/releases": { status: 201, body: {} } }));
+    expect(
+      (await github.createRelease({ repo: "o/r", version: "v1.1.0", sha: SHA, notes: "x", draft: true })).url,
+    ).toBe("");
+  });
+
+  it("an answer that is not JSON is treated as empty, not as a crash", async () => {
+    const calls: string[] = [];
+    const fetchFn = ((input: string) => {
+      calls.push(input);
+      return Promise.resolve(new Response("<html>oops</html>", { status: 200 }));
+    }) as unknown as typeof fetch;
+    const github = new GitHubApi({
+      appId: "123",
+      privateKeyPem: PEM,
+      fetch: fetchFn,
+      now: () => 1_700_000_000_000,
+    });
+    expect((await github.inspect("o/r")).installed).toBe(false);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("refuses an odd repository name before any call", async () => {
+    const { github, calls } = api(healthyRoutes());
+    await expect(github.inspect("o/r/../../x")).rejects.toThrow();
+    expect(calls).toEqual([]);
+  });
+});

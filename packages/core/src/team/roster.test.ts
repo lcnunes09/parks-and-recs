@@ -227,6 +227,22 @@ describe("parseRoster", () => {
     });
   });
 
+  describe("Rosa only publishes releases (rosa-releases-any-project)", () => {
+    it("asks the owner for publishing a release and never for merging", () => {
+      const real = readFileSync(new URL("../../../../team/roster.yaml", import.meta.url), "utf8");
+      expect(parseRoster(real).find((a) => a.id === "release-keeper")?.signOff).toEqual(["publish-release"]);
+    });
+
+    it("her definition says what she never does", () => {
+      const text = readFileSync(
+        new URL("../../../../team/agents/release-keeper.md", import.meta.url),
+        "utf8",
+      );
+      expect(text).toMatch(/Merge, approve or close a pull request/);
+      expect(text).not.toMatch(/merging to main/);
+    });
+  });
+
   describe("a model per role (seat-threads-by-role)", () => {
     const real = readFileSync(new URL("../../../../team/roster.yaml", import.meta.url), "utf8");
 

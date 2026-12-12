@@ -90,7 +90,7 @@ agents:
     kind: claude-code-subagent
     definition: team/agents/release-keeper.md
     scope: shared
-    sign_off: [merge-to-main, publish-release]
+    sign_off: [publish-release]
   - id: inbox-manager
     name: Otto
     title: Inbox Manager

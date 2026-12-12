@@ -10,18 +10,18 @@
 
 ## 3. The door and the checks (test first, against a fake GitHub)
 
-- [ ] 3.1 Failing tests: `publish` refuses without an approval record, on a moved main line, on an existing version, outside the allow-list
-- [ ] 3.2 `release-door` with `inspect` and `publish`; allow-list of calls
-- [ ] 3.3 Checks as separate functions (green main, blockers, new changes, new version, non-empty notes, secret scan, connected)
-- [ ] 3.4 Approval record written only by the card route and the owner's own thread request; tests for forged requests
-- [ ] 3.5 History table and its read route
+- [x] 3.1 Failing tests: `publish` refuses without an approval record, on a moved main line, on an existing version, outside the allow-list
+- [x] 3.2 `release-door` with `inspect` and `publish`; allow-list of calls
+- [x] 3.3 Checks as separate functions (green main, blockers, new changes, new version, non-empty notes, secret scan, connected)
+- [x] 3.4 Approval record written only by the card route and the owner's own thread request; tests for forged requests
+- [x] 3.5 History table and its read route
 
 ## 4. Notes and flow
 
-- [ ] 4.1 Notes builder from merged pull requests (Haiku 5.5, work-token budget)
-- [ ] 4.2 Release request, Needs-you card, Release / Not now, edit before release
-- [ ] 4.3 Fallback: draft release and reason; offline queue
-- [ ] 4.4 Rosa's definition and sign-off list updated; docs for connecting a project and a checker command
+- [x] 4.1 Notes builder from merged pull requests (built and tested; the Haiku 5.5 polish step is a plug-in point, not yet wired to the work-token budget)
+- [ ] 4.2 Release request, Needs-you card, Release / Not now, edit before release (server side done: `POST /releases`, window presses; the card itself is part of 5.x)
+- [ ] 4.3 Fallback: draft release and reason (done); offline queue (not yet)
+- [x] 4.4 Rosa's definition and sign-off list updated; docs for connecting a project and a checker command
 
 ## 5. Office
 
