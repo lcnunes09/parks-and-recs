@@ -280,6 +280,50 @@ test("Dark mode: work lines in the chat are light text on a dark bubble", async 
   await expect(line.locator("xpath=../..").locator("small")).not.toContainText("in the cloud");
 });
 
+test("Dark mode: a thread's title in a Chat line is readable (contrast of at least 4.5 to 1)", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+  const mine = {
+    sessionId: "dark-title",
+    sessionName: "UX designer: Contrast of a thread title",
+    project: "dark-project",
+  };
+  // Free first: earlier tests share this office, and only a free teammate starting a step makes a line.
+  await office.post("session_finished", "ux-designer", mine);
+  await office.post("prompt_received", "ux-designer", mine);
+  const tag = page
+    .getByRole("region", { name: "Office chat" })
+    .locator(".thread-tag", { hasText: "Contrast of a thread title" })
+    .last();
+  await expect(tag).toBeVisible();
+  const ratio = await tag.evaluate((el) => {
+    const channels = (rgb: string) => (rgb.match(/[\d.]+/g) ?? []).map(Number);
+    const luminance = (rgb: string) => {
+      const [r = 0, g = 0, b = 0] = channels(rgb).map((v) => {
+        const c = v / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    // The colour behind the text: the nearest ancestor that paints one.
+    let behind = "rgb(255, 255, 255)";
+    for (let node: Element | null = el; node !== null; node = node.parentElement) {
+      const paint = getComputedStyle(node).backgroundColor;
+      const alpha = channels(paint)[3];
+      if (paint !== "rgba(0, 0, 0, 0)" && (alpha === undefined || alpha > 0.9)) {
+        behind = paint;
+        break;
+      }
+    }
+    const [a, b] = [luminance(getComputedStyle(el).color), luminance(behind)];
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  });
+  expect(ratio).toBeGreaterThanOrEqual(4.5);
+});
+
 test("a browser that never had the key sees no activity and is told how to get the link", async ({
   page,
 }) => {
