@@ -54,6 +54,8 @@ export function useStripHeight(section: RefObject<HTMLElement | null>, dependsOn
       if (atBottom) el.scrollTop = el.scrollHeight;
     };
     measure();
+    // Test environments without layout have no ResizeObserver; there is nothing to measure there either.
+    if (typeof ResizeObserver === "undefined") return;
     const watcher = new ResizeObserver(measure);
     watcher.observe(el);
     return () => {
