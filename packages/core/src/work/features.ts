@@ -10,6 +10,7 @@ import {
 } from "../state/index.ts";
 import { chainOf, KIND_TO_STAGE, nextStage, ROLE_TO_STAGE, STAGES, type Stage } from "./stages.ts";
 import { waitingWords, type WaitingWords } from "./waiting-words.ts";
+import { titleWithoutRole } from "./thread-role.ts";
 
 /** The owner's tap that a stage of a feature is approved. Recorded by the office, never inferred from a note. */
 export interface FeatureApproval {
@@ -283,6 +284,10 @@ export interface LoneRow {
   readonly stage?: Stage;
   readonly model?: string;
   readonly threadId?: string;
+  /** The thread's name without its role tag; absent when the thread was never named. */
+  readonly title?: string;
+  /** The pull request the thread opened ("owner/repo#12"), for the row's badge. */
+  readonly pullRequest?: string;
   /** Whether the thread is working right now. */
   readonly working: boolean;
   /** What it says when it waits on the owner. */
@@ -312,6 +317,7 @@ export function loneRowsFrom(
           ? undefined
           : KIND_TO_STAGE.get(state.kind);
     const waiting = waitingWords(state);
+    const title = titleWithoutRole(state.sessionName);
     rows.push({
       project: state.project,
       sessionId: state.sessionId,
@@ -319,6 +325,8 @@ export function loneRowsFrom(
       ...(stage !== undefined ? { stage } : {}),
       ...(state.model !== undefined ? { model: state.model } : {}),
       ...(state.threadId !== undefined ? { threadId: state.threadId } : {}),
+      ...(title !== undefined && title !== "" ? { title } : {}),
+      ...(state.pullRequest !== undefined ? { pullRequest: state.pullRequest } : {}),
       working: waiting === undefined && state.state !== "idle" && state.state !== "done",
       ...(waiting !== undefined ? { waiting } : {}),
       ...(state.roleMissing === true ? { roleMissing: true as const } : {}),
