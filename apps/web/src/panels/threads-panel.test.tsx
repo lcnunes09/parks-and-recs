@@ -240,7 +240,16 @@ describe("the Threads panel", () => {
     renderPanel({ onSelect });
     fireEvent.click(screen.getByRole("button", { name: /Role seating/ }));
     expect(onSelect).toHaveBeenCalledWith("builder");
-    expect(screen.getByText(/Iris · Spec writer · Sonnet 5.5/)).toBeTruthy();
+    // The drawing's trail: step label, then "Agent | Role | Model" with bars between them.
+    const trail = screen.getByRole("list", { name: /Who did each step/ });
+    expect(trail.textContent).toContain("Iris | Spec writer | Sonnet 5.5");
+  });
+
+  it("draws the legend as the coloured bars of the step track, not text marks", () => {
+    renderPanel();
+    const legend = screen.getByLabelText("What the steps mean");
+    expect(legend.textContent).toBe("donenowwaiting on younot started");
+    expect(legend.querySelectorAll("i")).toHaveLength(4);
   });
 
   it("folds a project to its header", () => {

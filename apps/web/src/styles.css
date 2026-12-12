@@ -13,7 +13,7 @@
   /* Green for small text (a thread's title in Chat): at least 4.5 to 1 on the card in both colour schemes. */
   --green-ink: #1f7a4f;
   /* Orange for words and for the fill behind white words, both at 4.5:1 or better (polish-office-ux). */
-  --orange-ink: #a8420a;
+  --orange-ink: #c2410c;
   --need-fill: #c2410c;
   --low-ink: #b3322e;
   --teal: #14a3a3;
@@ -2544,6 +2544,33 @@ a.thread-link {
   font-size: 11px;
 }
 
+.threads-panel .legend span {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+
+/* The same bars as the step track, small, so the legend is the key to them. */
+.threads-panel .legend .bar {
+  display: inline-block;
+  width: 14px;
+  height: 6px;
+  border-radius: 4px;
+  background: #e4e1da;
+}
+
+.threads-panel .legend .bar.done {
+  background: #7fb58a;
+}
+
+.threads-panel .legend .bar.now {
+  background: var(--green);
+}
+
+.threads-panel .legend .bar.needs {
+  background: var(--orange);
+}
+
 .threads-panel .legend .orange,
 .threads-panel .orange {
   color: var(--orange-ink);
@@ -2570,6 +2597,11 @@ a.thread-link {
   border-radius: 8px;
   background: none;
   text-align: left;
+  font: 600 12px Outfit, Inter, system-ui, sans-serif;
+}
+
+.threads-panel .proj-h .project {
+  font: 600 11px Inter, system-ui, sans-serif;
 }
 
 .threads-panel .proj-h:hover {
@@ -3367,11 +3399,11 @@ a.thread-link {
 
 .chat .msg.needs {
   border-left: 3px solid var(--orange);
-  background: rgb(232 84 26 / 8%);
+  background: var(--orange-soft);
 }
 
 .chat .msg.needs .work {
-  color: var(--orange);
+  color: var(--orange-ink);
   font-weight: 600;
 }
 

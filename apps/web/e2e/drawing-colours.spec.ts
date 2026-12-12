@@ -43,5 +43,38 @@ test("A waiting row and the Chat bar use the drawing's red-orange, and its ask s
   const bar = page.getByRole("region", { name: "Office chat" }).locator("li.msg.needs");
   await expect(bar).toBeVisible();
   expect(await bar.evaluate((el) => getComputedStyle(el).borderLeftColor)).toBe("rgb(232, 84, 26)");
+  // The Chat stop line: the drawing's very pale fill, and its state text in the drawing's orange.
+  expect(await bar.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 250, 247)");
+  const stateText = bar.locator(".work").first();
+  expect(await stateText.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(194, 65, 12)");
   await page.screenshot({ path: "design-shots/desktop-drawing-orange.png" });
+});
+
+test("The legend, project header and pill are drawn at the drawing's size", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+  const panel = page.locator(".threads-panel");
+  const bars = panel.locator(".legend i");
+  await expect(bars).toHaveCount(4);
+  const size = await bars.first().evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return { width: box.width, height: box.height, radius: getComputedStyle(el).borderTopLeftRadius };
+  });
+  expect(size).toEqual({ width: 14, height: 6, radius: "4px" });
+  const header = panel.locator(".proj-h").first();
+  await expect(header).toBeVisible();
+  const type = await header.evaluate((el) => {
+    const pill = el.querySelector(".project");
+    return {
+      size: getComputedStyle(el).fontSize,
+      weight: getComputedStyle(el).fontWeight,
+      family: getComputedStyle(el).fontFamily,
+      pill: pill === null ? null : getComputedStyle(pill).fontSize,
+    };
+  });
+  expect(type.size).toBe("12px");
+  expect(type.weight).toBe("600");
+  expect(type.family).toContain("Outfit");
+  expect(type.pill).toBe("11px");
 });
