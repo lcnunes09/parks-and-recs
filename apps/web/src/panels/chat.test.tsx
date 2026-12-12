@@ -100,6 +100,137 @@ describe("ChatSection", () => {
     ).toBeTruthy();
   });
 
+  describe("a line names its thread (slim-chat-lines)", () => {
+    const thread = { key: "builder:Builder: Role seating", title: "Role seating" };
+    const local: ChatLine = {
+      at: AT,
+      from: "builder",
+      text: "Started Build in Role seating",
+      kind: "work",
+      project: "parks",
+      thread,
+    };
+    const started: ChatLine = {
+      ...local,
+      thread: { ...thread, address: "cse_01ABCDEFGHJKMNPQRSTVWXYZ11" },
+      cloud: true,
+    };
+
+    it("ends the sentence with the title as the only link, with the project's dot", () => {
+      render(<ChatSection rows={rows} chat={[started]} open onToggle={vi.fn()} />);
+
+      const item = screen.getByRole("listitem");
+      const link = within(item).getByRole("link", { name: /Role seating/ });
+      expect(link.getAttribute("href")).toBe("https://claude.ai/code/session_01ABCDEFGHJKMNPQRSTVWXYZ11");
+      expect(within(item).getAllByRole("link")).toHaveLength(1);
+      expect(link.querySelector(".chat-project-dot")).not.toBeNull();
+      expect(link.getAttribute("title")).toContain("parks");
+      expect(item.textContent).toContain("Started Build in");
+    });
+
+    it("shows the title as plain text, with the same dot, when the office has no address", () => {
+      render(<ChatSection rows={rows} chat={[local]} open onToggle={vi.fn()} />);
+
+      const item = screen.getByRole("listitem");
+      expect(within(item).queryByRole("link")).toBeNull();
+      expect(item.textContent).toContain("Role seating");
+      expect(item.querySelector(".thread-tag .chat-project-dot")).not.toBeNull();
+    });
+
+    it("draws an orange bar while its thread still waits on you, and drops it once answered", () => {
+      const stop: ChatLine = { ...local, text: "Needs you", stop: true };
+      const waiting = [
+        named("builder", "Leo", "Builder", { state: "blocked" }),
+        rows[1] as (typeof rows)[number],
+      ];
+      const { rerender } = render(<ChatSection rows={waiting} chat={[stop]} open onToggle={vi.fn()} />);
+      expect(screen.getByRole("listitem").className).toContain("needs");
+
+      rerender(<ChatSection rows={rows} chat={[stop]} open onToggle={vi.fn()} />);
+      expect(screen.getByRole("listitem").className).not.toContain("needs");
+      expect(screen.getByRole("listitem").textContent).toContain("Needs you");
+    });
+
+    it("only the newest stop of a thread carries the bar", () => {
+      const stop: ChatLine = { ...local, text: "Needs you", stop: true };
+      const waiting = [
+        named("builder", "Leo", "Builder", { state: "blocked" }),
+        rows[1] as (typeof rows)[number],
+      ];
+      render(<ChatSection rows={waiting} chat={[stop, { ...stop, at: AT + 1 }]} open onToggle={vi.fn()} />);
+
+      const items = screen.getAllByRole("listitem");
+      expect(items[0]?.className).not.toContain("needs");
+      expect(items[1]?.className).toContain("needs");
+    });
+
+    it("has no buttons on a line: you act in the panel", () => {
+      render(<ChatSection rows={rows} chat={[started]} open onToggle={vi.fn()} />);
+
+      expect(within(screen.getByRole("listitem")).queryByRole("button")).toBeNull();
+    });
+  });
+
+  describe("follows the panel's project filter", () => {
+    const mine: ChatLine = { at: AT, from: "builder", text: "Started in A", kind: "work", project: "parks" };
+    const other: ChatLine = { ...mine, text: "Started in B", project: "lakeshore" };
+    const cafe: ChatLine = { at: AT, from: "qa", text: "Coffee?", kind: "social" };
+
+    it("hides a project the panel hides, and keeps lines that belong to no project", () => {
+      const { rerender } = render(
+        <ChatSection rows={rows} chat={[mine, other, cafe]} open onToggle={vi.fn()} projects={["parks"]} />,
+      );
+      expect(screen.queryByText(/Started in B/)).toBeNull();
+      expect(screen.getByText(/Started in A/)).toBeTruthy();
+      expect(screen.getByText("Coffee?")).toBeTruthy();
+
+      rerender(<ChatSection rows={rows} chat={[mine, other, cafe]} open onToggle={vi.fn()} projects={[]} />);
+      expect(screen.getByText(/Started in B/)).toBeTruthy();
+    });
+  });
+
+  describe("the look the drawing gives each kind of line", () => {
+    it("a café line is a soft bubble; a work line is plain text", () => {
+      const work: ChatLine = { at: AT, from: "builder", text: "Started Build", kind: "work" };
+      const social: ChatLine = { at: AT, from: "qa", text: "Coffee?", kind: "social" };
+      render(<ChatSection rows={rows} chat={[work, social]} open onToggle={vi.fn()} />);
+
+      const [w, s] = screen.getAllByRole("listitem");
+      expect(w?.className).toContain("work");
+      expect(s?.className).toContain("social");
+    });
+  });
+
+  describe("the folded header counts new lines", () => {
+    it("counts lines that arrive while folded, and clears when opened", () => {
+      const line = (n: number): ChatLine => ({
+        at: AT + n,
+        from: "builder",
+        text: `L${String(n)}`,
+        kind: "work",
+      });
+      const { rerender } = render(
+        <ChatSection rows={rows} chat={[line(0)]} open={false} onToggle={vi.fn()} />,
+      );
+      expect(screen.queryByLabelText("3 new")).toBeNull();
+
+      rerender(
+        <ChatSection
+          rows={rows}
+          chat={[line(0), line(1), line(2), line(3)]}
+          open={false}
+          onToggle={vi.fn()}
+        />,
+      );
+      expect(screen.getByLabelText("3 new").textContent).toBe("3");
+
+      rerender(
+        <ChatSection rows={rows} chat={[line(0), line(1), line(2), line(3)]} open onToggle={vi.fn()} />,
+      );
+      expect(screen.queryByLabelText("3 new")).toBeNull();
+    });
+  });
+
   it("folds on its header, and says so when nothing was said yet", () => {
     const toggle = vi.fn();
     const { rerender } = render(<ChatSection rows={rows} chat={[]} open onToggle={toggle} />);

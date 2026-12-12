@@ -276,7 +276,8 @@ test("Dark mode: work lines in the chat are light text on a dark bubble", async 
     (rgb.match(/\d+/g) ?? []).slice(0, 3).reduce((sum, n) => sum + Number(n), 0) / 3;
   // Light text on a dark bubble: far apart, never white on white.
   expect(light(ink) - light(bubble)).toBeGreaterThan(120);
-  await expect(line.locator("xpath=../..").locator("small")).toContainText("in the cloud");
+  // A line that names its thread shows where it runs by where its link opens, not in the small print.
+  await expect(line.locator("xpath=../..").locator("small")).not.toContainText("in the cloud");
 });
 
 test("a browser that never had the key sees no activity and is told how to get the link", async ({

@@ -159,6 +159,8 @@ export function App({
     selected === undefined ? undefined : s.world.agents.get(selected),
   );
   const now = useNow(clock);
+  // The projects the Threads panel shows; Chat follows the same choice (empty means every project).
+  const [projectsShown, setProjectsShown] = useState<string[]>([]);
   const [view, setView] = useState("office");
   const [boardStart, setBoardStart] = useState<"threads" | "teammates">("threads");
   const [chatOpen, setChatOpen] = useState(!narrow);
@@ -233,6 +235,8 @@ export function App({
           now={now}
           count={waitingOnYou}
           onSelect={select}
+          chosen={projectsShown}
+          onChoose={setProjectsShown}
           onOpenYou={() => {
             openYou(true);
           }}
@@ -262,6 +266,7 @@ export function App({
         <ChatSection
           rows={rows}
           chat={chat}
+          projects={projectsShown}
           open={chatOpen}
           onToggle={() => {
             setChatOpen(!chatOpen);
