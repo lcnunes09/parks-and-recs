@@ -23,6 +23,12 @@ describe("needsYouQueue: one order of who waits", () => {
     expect(queue.count).toBe(5);
   });
 
+  it("counts a thread with no role as waiting on you, and sends the N key to its teammate", () => {
+    const queue = needsYouQueue([waiting("builder", 100)], [], [], [], [{ agentId: "generalist" }]);
+    expect(queue.agents).toEqual(["builder", "generalist"]);
+    expect(queue.count).toBe(2);
+  });
+
   it("is empty when nothing waits", () => {
     expect(needsYouQueue([{ agentId: "qa", state: "idle" as const }], [], [])).toEqual({
       agents: [],

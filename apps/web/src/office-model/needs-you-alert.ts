@@ -23,13 +23,20 @@ export function needsYouQueue(
   modelAlerts: readonly { readonly agentId: string }[],
   /** Stages that wait for your approval (work-pipeline): each counts, and "Show me" opens who did it. */
   featureAsks: readonly { readonly agentId?: string }[] = [],
+  /** Threads that have no role yet: they wait for you to choose one, so they count and the N key can find them. */
+  noRole: readonly { readonly agentId: string }[] = [],
 ): NeedsYouQueue {
   const asks: Ask[] = needsYou(team);
   const featureAgents = featureAsks.flatMap((ask) => (ask.agentId === undefined ? [] : [ask.agentId]));
-  const order = [...asks, ...modelQuestions, ...modelAlerts].map((ask) => ask.agentId).concat(featureAgents);
+  const order = [...asks, ...modelQuestions, ...modelAlerts]
+    .map((ask) => ask.agentId)
+    .concat(
+      featureAgents,
+      noRole.map((t) => t.agentId),
+    );
   return {
     agents: [...new Set(order)],
-    count: asks.length + modelQuestions.length + modelAlerts.length + featureAsks.length,
+    count: asks.length + modelQuestions.length + modelAlerts.length + featureAsks.length + noRole.length,
   };
 }
 
