@@ -205,17 +205,23 @@ describe("App", () => {
     expect(container.querySelector(".office")?.classList.contains("floating")).toBe(false);
   });
 
-  it("starts on the Office view, with the Threads panel in a card that folds away", () => {
+  it("starts on the Office view, with the Threads panel and its heading as drawn (no fold arrow)", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [] });
     render(<App store={store} clock={() => NOW} />);
     expect(screen.getByRole("tab", { name: "Office" }).getAttribute("aria-selected")).toBe("true");
-
-    fireEvent.click(screen.getByRole("button", { name: /^Threads/ }));
-    expect(screen.queryByRole("region", { name: "Free" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: /^Threads/ }));
     expect(screen.getByRole("region", { name: "Free" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: /^Threads/ })).toBeNull();
+  });
+
+  it("folds Chat only on a phone: a computer's Chat has no fold arrow", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [] });
+    const { unmount } = render(<App store={store} clock={() => NOW} />);
+    expect(screen.queryByRole("button", { name: /^Chat/ })).toBeNull();
+    unmount();
+    render(<App store={store} clock={() => NOW} narrow />);
+    expect(screen.getByRole("button", { name: /^Chat/ }).getAttribute("aria-expanded")).toBe("false");
   });
 
   it("keeps the threads that need you open on a phone", () => {
@@ -260,17 +266,10 @@ describe("App", () => {
     expect(screen.queryByRole("button", { name: /^Needs you \d/ })).toBeNull();
   });
 
-  it("On another page: a 'Needs you N' button takes you back to the office with Needs you unfolded", () => {
+  it("On another page: a 'Needs you N' button takes you back to the office", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "blocked" }] });
     const { container } = render(<App store={store} clock={() => NOW} />);
-    const tray = screen.getByRole("complementary", { name: "Threads" });
-    fireEvent.click(within(tray).getByRole("button", { name: /^Threads/ }));
-    expect(
-      within(tray)
-        .getByRole("button", { name: /^Threads/ })
-        .getAttribute("aria-expanded"),
-    ).toBe("false");
     // No button on the office view itself: Needs you is right there.
     expect(screen.queryByRole("button", { name: "Needs you 1" })).toBeNull();
 
@@ -278,11 +277,7 @@ describe("App", () => {
     fireEvent.click(screen.getByRole("button", { name: "Needs you 1" }));
 
     expect(container.querySelector(".office")?.getAttribute("data-view")).toBe("office");
-    expect(
-      within(tray)
-        .getByRole("button", { name: /^Threads/ })
-        .getAttribute("aria-expanded"),
-    ).toBe("true");
+    expect(screen.getByRole("complementary", { name: "Threads" })).toBeDefined();
   });
 
   it("keeps every panel working, with a note, when the browser cannot draw 3D", () => {
@@ -340,14 +335,6 @@ describe("App", () => {
     expect(card.textContent).toContain("Claude's cloud · Default");
     expect(within(card).getByRole("meter", { name: /Coffee/ })).toBeDefined();
     expect(screen.queryByRole("group", { name: "Cloud crew" })).toBeNull();
-  });
-
-  it("Relay not set up: the Cloud work line says so, with where to read how", () => {
-    const store = createOfficeStore();
-    store.getState().apply({ type: "snapshot", team, agents: [], cloudCrew: { on: false } });
-    render(<App store={store} clock={() => NOW} />);
-
-    expect(screen.getByText("Cloud work: not set up · see docs/cloud-crew.md")).toBeDefined();
   });
 
   it("Change your hair: a red bun shows in the room and in your avatar in the panel", () => {

@@ -46,7 +46,7 @@ describe("a release in the office window", () => {
     office();
     const threads = screen.getByRole("complementary", { name: "Threads" });
     expect(within(threads).getByText("Release v0.16.0")).toBeTruthy();
-    expect(threads.textContent).toMatch(/Threads1/);
+    expect(threads.classList.contains("waiting")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Review release" }));
     expect(screen.getByRole("dialog", { name: "Release v0.16.0" })).toBeTruthy();
   });

@@ -211,7 +211,7 @@ test("A thread on your phone: Sam works it at his own desk, thinking, then using
   // Nobody new appears, and there is no patio or Cloud crew group any more.
   await expect(page.getByRole("group", { name: "Cloud crew" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Patio" })).toHaveCount(0);
-  await expect(page.locator(".cloud-work")).toHaveText("Cloud work: not set up · see docs/cloud-crew.md");
+  await expect(page.locator(".cloud-work")).toHaveCount(0);
 
   await sam.getByRole("button", { name: "Sam", exact: true }).click();
   const card = page.getByRole("dialog", { name: "Sam" });

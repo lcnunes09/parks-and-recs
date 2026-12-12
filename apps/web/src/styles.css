@@ -113,6 +113,17 @@ h3,
   text-align: left;
 }
 
+/* A heading with nothing to press (the Threads panel, and Chat on a computer). */
+.fold-header .fold-title {
+  display: block;
+  padding: 6px 4px;
+  font-weight: 600;
+}
+
+.side .fold-header .fold-title {
+  padding: 3px 4px;
+}
+
 .fold-header button:hover {
   background: var(--bg);
 }
@@ -436,14 +447,6 @@ button {
   color: var(--cloud-ink);
   font-size: 0.7rem;
   font-weight: 500;
-}
-
-.cloud-work {
-  margin: 8px 4px 4px;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 0.8rem;
 }
 
 .dot {
@@ -2395,6 +2398,7 @@ a.thread-link {
   min-width: 0;
 }
 
+.threads-head .fold-header .fold-title,
 .threads-head .fold-header button {
   font:
     600 16px Outfit,
@@ -2605,9 +2609,12 @@ a.thread-link {
     sans-serif;
 }
 
+/* The drawing's project chip: Outfit 11px, weight 600, a little narrower than a card chip. */
 .threads-panel .proj-h .project {
+  padding: 0 7px;
   font:
-    600 11px Inter,
+    600 11px Outfit,
+    Inter,
     system-ui,
     sans-serif;
 }
@@ -2837,8 +2844,7 @@ a.thread-link {
 }
 
 .threads-panel .holder .chip,
-.threads-panel .holder .mchip,
-.free-list .mchip {
+.threads-panel .holder .mchip {
   padding: 0 7px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -2933,11 +2939,6 @@ a.thread-link {
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.free-list .mchip {
-  margin-left: auto;
-  flex: none;
 }
 
 .free-list button:hover {

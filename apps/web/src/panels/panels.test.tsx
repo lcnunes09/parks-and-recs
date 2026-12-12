@@ -4,7 +4,6 @@ import { row } from "../test-support/rows.ts";
 import { KeyHelp } from "./KeyHelp.tsx";
 import { OfflineBanner } from "./OfflineBanner.tsx";
 import { SummaryLine } from "./SummaryLine.tsx";
-import { cloudWorkWords } from "./cloud-work.ts";
 
 const NOW = Date.UTC(2026, 11, 4, 17, 30);
 
@@ -40,22 +39,6 @@ describe("SummaryLine release", () => {
     const { container } = render(<SummaryLine rows={[]} now={NOW} timeZone="America/Denver" />);
 
     expect(container.querySelector("strong")?.textContent).toBe("Parks & Recs");
-  });
-});
-
-describe("cloudWorkWords", () => {
-  it("Relay not set up: one line says how to set it up", () => {
-    expect(cloudWorkWords({ on: false })).toBe("Cloud work: not set up · see docs/cloud-crew.md");
-  });
-
-  it("Waiting for the first cloud thread: the line says it is on", () => {
-    expect(cloudWorkWords({ on: true })).toBe("Cloud work: on");
-  });
-
-  it("Wrong read key: the line says the relay refused the key", () => {
-    expect(cloudWorkWords({ on: true, refused: true })).toBe(
-      "Cloud work: Read key refused. See docs/cloud-crew.md",
-    );
   });
 });
 

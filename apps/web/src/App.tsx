@@ -13,7 +13,6 @@ import { OfflineBanner } from "./panels/OfflineBanner.tsx";
 import { ProjectsTab } from "./panels/ProjectsTab.tsx";
 import { SummaryLine } from "./panels/SummaryLine.tsx";
 import { Tabs } from "./panels/Tabs.tsx";
-import { cloudWorkWords } from "./panels/cloud-work.ts";
 import { ThreadsPanel } from "./panels/ThreadsPanel.tsx";
 import { TokensTab } from "./panels/TokensTab.tsx";
 import { YouCard } from "./panels/YouCard.tsx";
@@ -139,7 +138,6 @@ export function App({
   const questions = useStore(store, (s) => s.questions);
   const chat = useStore(store, (s) => s.chat);
   const budget = useStore(store, (s) => s.budget);
-  const cloudCrew = useStore(store, (s) => s.cloudCrew);
   const modelRules = useStore(store, (s) => s.modelRules);
   const alerts = useStore(store, (s) => s.alerts);
   const officeCode = useStore(store, (s) => s.officeCode);
@@ -166,7 +164,6 @@ export function App({
   const [view, setView] = useState("office");
   const [boardStart, setBoardStart] = useState<"threads" | "teammates">("threads");
   const [chatOpen, setChatOpen] = useState(!narrow);
-  const [needsOpen, setNeedsOpen] = useState(true);
   const closeCard = useCallback(() => {
     select(undefined);
   }, [select]);
@@ -253,17 +250,11 @@ export function App({
           releases={releases.open}
           onReviewRelease={setReleaseOpen}
           {...(officeCodeActions ? { onJoinAnswer: officeCodeActions.answer } : {})}
-          jumpKey={alerts.jumpKey}
           narrow={narrow}
-          open={needsOpen}
-          onToggle={() => {
-            setNeedsOpen(!needsOpen);
-          }}
           onTeamDetails={() => {
             setBoardStart("teammates");
             setView("board");
           }}
-          {...(cloudCrew.on && cloudCrew.refused !== true ? {} : { cloudWork: cloudWorkWords(cloudCrew) })}
         />
         <ChatSection
           rows={rows}
@@ -274,6 +265,7 @@ export function App({
             buildThreadPanel({ rows, features, threads, names: projectNames, now }).groups,
           )}
           open={chatOpen}
+          foldable={narrow}
           onToggle={() => {
             setChatOpen(!chatOpen);
           }}
@@ -359,7 +351,6 @@ export function App({
           className="needs-you-button"
           onClick={() => {
             setView("office");
-            setNeedsOpen(true);
           }}
         >
           Needs you {queue.count}

@@ -20,6 +20,11 @@ export interface ChatSectionProps {
   readonly chat: readonly ChatLine[];
   readonly open: boolean;
   readonly onToggle: () => void;
+  /**
+   * Whether the heading folds the log (a phone). A computer's Chat shows its log always, with a plain heading, as in
+   * the drawing. Left out, it folds.
+   */
+  readonly foldable?: boolean;
   /** The projects the Threads panel shows; empty (or left out) means every project (slim-chat-lines). */
   readonly projects?: readonly string[];
   /** What the panel's project filter says ("All projects", a name, "N projects"); Chat's note says the same. */
@@ -156,11 +161,13 @@ function Message({
 export function ChatSection({
   rows,
   chat: allChat,
-  open,
+  open: openByWindow,
   onToggle,
+  foldable = true,
   projects = [],
   projectWords = "All projects",
 }: ChatSectionProps) {
+  const open = foldable ? openByWindow : true;
   const [filter, setFilter] = useState<Filter>("all");
   // A project the panel hides stops talking; a line with no project (café talk, clock in) always shows.
   const chat = allChat.filter(
@@ -197,9 +204,15 @@ export function ChatSection({
       <div className="chat-head">
         <FoldHeader
           title="Chat"
-          open={open}
-          onToggle={onToggle}
-          {...(folded > 0 ? { count: folded, countLabel: `${String(folded)} new`, countWord: "new" } : {})}
+          {...(foldable
+            ? {
+                open,
+                onToggle,
+                ...(folded > 0
+                  ? { count: folded, countLabel: `${String(folded)} new`, countWord: "new" }
+                  : {}),
+              }
+            : {})}
         />
         {open && (
           <>
