@@ -3426,10 +3426,9 @@ a.thread-link {
   font-weight: 600;
 }
 
+/* Inline, so a long title wraps inside the sentence ("Started Review in …") and never drops to a line of its own. */
 .chat .thread-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  display: inline;
   color: var(--green-ink);
   font-weight: 600;
   text-decoration: none;
@@ -3440,6 +3439,7 @@ a.thread-link {
 }
 
 .chat .thread-tag .thread-arrow {
+  margin-left: 3px;
   font-weight: 400;
 }
 
@@ -3449,8 +3449,10 @@ a.thread-link {
 }
 
 .chat .thread-tag .chat-project-dot {
+  display: inline-block;
   width: 9px;
   height: 9px;
+  margin-right: 4px;
   box-shadow: 0 0 0 1px rgb(0 0 0 / 13%);
 }
 

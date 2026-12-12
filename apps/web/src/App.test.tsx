@@ -121,6 +121,101 @@ describe("App", () => {
     expect(within(chat).getByText(/Started in parks/)).toBeDefined();
   });
 
+  describe("after you answer an ask", () => {
+    const asking = () => {
+      const store = createOfficeStore();
+      store.getState().apply({
+        type: "snapshot",
+        team,
+        agents: [{ agentId: "builder", state: "blocked", tool: "Bash", since: NOW - 1000 }],
+      });
+      store.getState().apply({
+        type: "questions",
+        questions: [{ id: "q1", agentId: "builder", sessionId: "s1", tool: "Bash", preview: "npm test" }],
+      });
+      return store;
+    };
+
+    it("drops the count and the waiting look at once, before the agent reports again", () => {
+      const answered = vi.fn();
+      const store = asking();
+      render(<App store={store} clock={() => NOW} onAnswer={answered} />);
+      expect(screen.getByRole("status").textContent).toContain("1 needs you");
+
+      fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+
+      expect(answered).toHaveBeenCalledWith("q1", "allow");
+      expect(screen.getByRole("status").textContent).not.toContain("needs you");
+    });
+
+    it("asks again when the agent waits on you again with a newer note", () => {
+      const store = asking();
+      render(<App store={store} clock={() => NOW} onAnswer={vi.fn()} />);
+      fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+
+      act(() => {
+        store.getState().apply({
+          type: "agent",
+          agent: { agentId: "builder", state: "blocked", tool: "Bash", since: NOW + 5000 },
+        });
+      });
+
+      expect(screen.getByRole("status").textContent).toContain("1 needs you");
+    });
+  });
+
+  describe("the project filter is remembered", () => {
+    const withThreads = () => {
+      const store = createOfficeStore();
+      store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "idle" }] });
+      const lone = (project: string, sessionId: string) => ({
+        project,
+        sessionId,
+        teammate: "builder",
+        working: false,
+        title: `Work in ${project}`,
+        since: NOW,
+      });
+      store.getState().apply({
+        type: "threads",
+        threads: { lone: [lone("parks", "s1"), lone("lakeshore", "s2")], waiting: [] },
+      });
+      return store;
+    };
+
+    it("starts with the projects you saved and saves each change you make", () => {
+      const saved = vi.fn();
+      render(
+        <App store={withThreads()} clock={() => NOW} shownProjects={["parks"]} onShownProjects={saved} />,
+      );
+      expect(screen.queryByText("Work in lakeshore")).toBeNull();
+      expect(screen.getByText("Work in parks")).toBeDefined();
+
+      const filter = screen
+        .getAllByRole("button", { name: /parks/ })
+        .find((b) => b.hasAttribute("aria-haspopup"));
+      fireEvent.click(filter as HTMLElement);
+      fireEvent.click(screen.getByRole("button", { name: "Show all" }));
+      expect(saved).toHaveBeenLastCalledWith([]);
+      expect(screen.getByText("Work in lakeshore")).toBeDefined();
+    });
+
+    it("shows every project when the saved ones are gone, and keeps them saved for when they come back", () => {
+      const saved = vi.fn();
+      render(
+        <App
+          store={withThreads()}
+          clock={() => NOW}
+          shownProjects={["archived-project"]}
+          onShownProjects={saved}
+        />,
+      );
+      expect(screen.getByText("Work in lakeshore")).toBeDefined();
+      expect(screen.getByText("Work in parks")).toBeDefined();
+      expect(saved).not.toHaveBeenCalled();
+    });
+  });
+
   it("shows the offline banner and selects an agent from the team list", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [] });

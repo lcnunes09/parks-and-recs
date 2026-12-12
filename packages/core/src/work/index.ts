@@ -5,6 +5,7 @@ export {
   chainOf,
   nextStage,
   QUICK_CHAIN,
+  readableName,
   STAGES,
   stageTeammates,
   stageWord,

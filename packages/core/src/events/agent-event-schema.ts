@@ -80,6 +80,18 @@ const plainLine = (max: number) =>
 
 const label = plainLine(MAX_LABEL_LENGTH);
 
+/**
+ * A thread's title is its own words, so a long one is shortened to fit a label ("Builder: Fix the long…") rather than
+ * dropped (which would show the thread as untitled). The shortened text goes through the same checks as any label.
+ */
+const shortenedLabel = z.preprocess(
+  (value) =>
+    typeof value === "string" && value.length > MAX_LABEL_LENGTH
+      ? `${value.slice(0, MAX_LABEL_LENGTH - 1).trimEnd()}…`
+      : value,
+  label,
+);
+
 /** A token count: a whole number from 0 to a million million (far above any real session). */
 const tokenCount = z.number().int().min(0).max(1e12);
 /** The most models one log may name; more than this is not a real session. */
@@ -135,7 +147,7 @@ export const agentEventSchema = z.object(
     workKind: z.enum(WORK_KINDS).optional().catch(undefined),
     // The feature: the topic after the kind in the branch name, letters, numbers and dashes only.
     feature: z.string().regex(FEATURE_PATTERN).optional().catch(undefined),
-    sessionName: label.optional().catch(undefined),
+    sessionName: shortenedLabel.optional().catch(undefined),
     // Which cloud reporter produced the note: the small whole number of its signed note (automatic-updates).
     reporterBuild: z.number().int().min(0).max(MAX_REPORTER_BUILD).optional().catch(undefined),
     // The role the thread's first message named, one tag from the closed list of eight; anything else is dropped.

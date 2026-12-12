@@ -95,6 +95,10 @@ export interface AppProps {
   readonly onReleasePress?: (press: ReleasePress) => void;
   /** The office icon's own drawing, for the tab's waiting badge. Left out, only the tab title counts. */
   readonly iconSvg?: string;
+  /** The projects the Threads panel showed last time (empty means every project), so a reload keeps your choice. */
+  readonly shownProjects?: readonly string[];
+  /** Called with each new choice, to remember it in this browser. Left out (as in tests), nothing is saved. */
+  readonly onShownProjects?: (projects: string[]) => void;
 }
 
 /**
@@ -121,12 +125,14 @@ export function App({
   officeCodeActions,
   onReleasePress,
   iconSvg,
+  shownProjects = [],
+  onShownProjects,
 }: AppProps) {
   const status = useStore(store, (s) => s.status);
   const version = useStore(store, (s) => s.version);
   const device = useStore(store, (s) => s.device);
   const team = useStore(store, (s) => s.team);
-  const agents = useStore(store, (s) => s.agents);
+  const heardAgents = useStore(store, (s) => s.agents);
   const select = useStore(store, (s) => s.select);
   const selected = useStore(store, (s) => s.selected);
   const reducedMotion = useStore(store, (s) => s.reducedMotion);
@@ -160,7 +166,14 @@ export function App({
   );
   const now = useNow(clock);
   // The projects the Threads panel shows; Chat follows the same choice (empty means every project).
-  const [projectsShown, setProjectsShown] = useState<string[]>([]);
+  const [chosenProjects, setChosenProjects] = useState<string[]>([...shownProjects]);
+  const chooseProjects = useCallback(
+    (next: string[]) => {
+      setChosenProjects(next);
+      onShownProjects?.(next);
+    },
+    [onShownProjects],
+  );
   const [view, setView] = useState("office");
   const [boardStart, setBoardStart] = useState<"threads" | "teammates">("threads");
   const [chatOpen, setChatOpen] = useState(!narrow);
@@ -170,6 +183,32 @@ export function App({
   const closeYou = useCallback(() => {
     openYou(false);
   }, [openYou]);
+
+  // An agent you just answered stops waiting at once, not when its next note arrives: its note is the one that was
+  // current when you answered, so a newer note (a new ask) brings the wait back.
+  const [answered, setAnswered] = useState<ReadonlyMap<string, number>>(new Map());
+  const answer = useCallback<AnswerWithAlways>(
+    (id, behavior, always) => {
+      const asked = questions.find((q) => q.id === id);
+      const agent = asked === undefined ? undefined : heardAgents.get(asked.agentId);
+      if (agent?.state === "blocked") {
+        setAnswered((before) => new Map(before).set(agent.agentId, agent.since ?? 0));
+      }
+      if (always === undefined) onAnswer?.(id, behavior);
+      else onAnswer?.(id, behavior, always);
+    },
+    [questions, heardAgents, onAnswer],
+  );
+  const agents = useMemo(() => {
+    const now = new Map(heardAgents);
+    for (const [agentId, since] of answered) {
+      const agent = now.get(agentId);
+      if (agent?.state === "blocked" && (agent.since ?? 0) === since) {
+        now.set(agentId, { ...agent, state: "thinking" });
+      }
+    }
+    return now;
+  }, [heardAgents, answered]);
 
   // Who waits, in the tray's order: the tab and the N key read the same queue as Needs you.
   const queue = useMemo(() => {
@@ -204,6 +243,11 @@ export function App({
     (r) => r.id === releaseOpen,
   );
   const floating = has3D && Room !== undefined;
+  // The saved choice only counts for projects that have a thread now; with none of them present, every project shows
+  // (and the choice stays saved for when they come back).
+  const panelGroups = buildThreadPanel({ rows, features, threads, names: projectNames, now }).groups;
+  const present = new Set(panelGroups.map((g) => g.project));
+  const projectsShown = chosenProjects.filter((project) => present.has(project));
   return (
     <div className={floating ? "office floating" : "office"} data-view={view}>
       {floating ? (
@@ -235,14 +279,14 @@ export function App({
           count={waitingOnYou}
           onSelect={select}
           chosen={projectsShown}
-          onChoose={setProjectsShown}
+          onChoose={chooseProjects}
           onOpenYou={() => {
             openYou(true);
           }}
           ceoLook={ceoLook}
           questions={questions}
           modelRules={modelRules}
-          {...(onAnswer ? { onAnswer } : {})}
+          {...(onAnswer ? { onAnswer: answer } : {})}
           {...(onModelAction ? { onModelAction } : {})}
           {...(onApproveFeature ? { onApproveFeature } : {})}
           {...(onChooseRole ? { onChooseRole } : {})}
@@ -260,10 +304,7 @@ export function App({
           rows={rows}
           chat={chat}
           projects={projectsShown}
-          projectWords={projectFilterWords(
-            projectsShown,
-            buildThreadPanel({ rows, features, threads, names: projectNames, now }).groups,
-          )}
+          projectWords={projectFilterWords(projectsShown, panelGroups)}
           open={chatOpen}
           foldable={narrow}
           onToggle={() => {

@@ -11,6 +11,7 @@ import "./styles.css";
 import { canDraw3D, isNarrow, watchReducedMotion } from "./device/capabilities.ts";
 import { KeyStore } from "./key/key-store.ts";
 import { CeoLookStore } from "./look/ceo-look-store.ts";
+import { ProjectFilterStore } from "./filter/project-filter-store.ts";
 import { browserSocket, liveUrl } from "./live/browser-socket.ts";
 import { OfficeConnection } from "./live/office-connection.ts";
 import { createLifeStore, showLifeFrom } from "./store/life-store.ts";
@@ -38,6 +39,7 @@ const keys = new KeyStore({
 });
 const looks = new CeoLookStore({ storage: browserStorage() });
 const replies = new SeenStore({ storage: browserStorage() });
+const shown = new ProjectFilterStore({ storage: browserStorage() });
 const store = createOfficeStore({
   ceoLook: looks.read(),
   seen: replies.read(),
@@ -86,6 +88,10 @@ const show = (iconSvg?: string) => {
         Room={Room}
         narrow={isNarrow(window.matchMedia.bind(window))}
         life={life}
+        shownProjects={shown.read()}
+        onShownProjects={(projects) => {
+          shown.save(projects);
+        }}
         onAnswer={(id, behavior, always) => {
           connection.answer(id, behavior, always);
         }}
