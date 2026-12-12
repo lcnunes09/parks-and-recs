@@ -44,6 +44,16 @@ describe("a thread with no feature carries what its row shows", () => {
     expect(deriveLoneRows(events, clock(T0 + MINUTE), roster)[0]?.title).toBeUndefined();
   });
 
+  it("carries the newest branch the thread reported", () => {
+    const events = [
+      note("prompt_received", T0, { branch: "claude/project-thread-0p5qwz" }),
+      note("tool_finished", T0 + 1_000, { tool: "Bash" }),
+    ];
+    expect(deriveLoneRows(events, clock(T0 + MINUTE), roster)[0]?.branch).toBe(
+      "claude/project-thread-0p5qwz",
+    );
+  });
+
   it("carries the pull request the thread opened", () => {
     const events = [note("prompt_received", T0, { pullRequest: "lcnunes09/parks-and-recs#9" })];
     expect(deriveLoneRows(events, clock(T0 + MINUTE), roster)[0]?.pullRequest).toBe(

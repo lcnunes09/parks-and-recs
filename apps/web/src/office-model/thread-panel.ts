@@ -322,7 +322,7 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): Panel
   }
   return {
     key: `thread:${thread.sessionId}`,
-    title: thread.title ?? "Untitled thread",
+    title: thread.title ?? thread.branch ?? "Untitled thread",
     project: thread.project,
     state,
     stateWords,

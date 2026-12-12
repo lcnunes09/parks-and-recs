@@ -365,7 +365,7 @@ describe("runReporter: the kind of work (one-teammate-per-thread)", () => {
     const d = deps({ readKind: () => "fix" });
     await runReporter(d);
     expect(d.send).toHaveBeenCalledWith(expect.objectContaining({ workKind: "fix" }), expect.anything());
-    expect(JSON.stringify(d.send.mock.calls)).not.toContain("branch");
+    expect(d.send.mock.calls[0]?.[0]).not.toHaveProperty("branch");
   });
 
   it("sends no kind when none is read, or reading fails", async () => {
@@ -408,6 +408,32 @@ describe("runReporter: the feature (work-pipeline)", () => {
     await runReporter(broken);
     expect(broken.send).toHaveBeenCalled();
     expect(broken.send.mock.calls[0]?.[0]).not.toHaveProperty("feature");
+  });
+});
+
+describe("runReporter: the branch name (fix-thread-names-and-status)", () => {
+  it("sends the branch name that was read", async () => {
+    const d = deps({ readBranch: () => "claude/project-thread-0p5qwz" });
+    await runReporter(d);
+    expect(d.send).toHaveBeenCalledWith(
+      expect.objectContaining({ branch: "claude/project-thread-0p5qwz" }),
+      expect.anything(),
+    );
+  });
+
+  it("sends no branch when none is read, or reading fails", async () => {
+    const none = deps({ readBranch: () => undefined });
+    await runReporter(none);
+    expect(none.send.mock.calls[0]?.[0]).not.toHaveProperty("branch");
+
+    const broken = deps({
+      readBranch: () => {
+        throw new Error("no git");
+      },
+    });
+    await runReporter(broken);
+    expect(broken.send).toHaveBeenCalled();
+    expect(broken.send.mock.calls[0]?.[0]).not.toHaveProperty("branch");
   });
 });
 

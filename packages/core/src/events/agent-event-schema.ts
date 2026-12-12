@@ -32,6 +32,11 @@ const MAX_ID_LENGTH = 128;
 const MAX_LABEL_LENGTH = 80;
 /** The topic is the first words of your prompt, so it is kept shorter than a label. */
 const MAX_TOPIC_LENGTH = 60;
+/** A branch name as the office keeps it: plain letters, numbers, dots, dashes and slashes (fix-thread-names-and-status). */
+const BRANCH_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,79}$/;
+/** True for a branch name the office accepts. */
+export const isBranchName = (name: string): boolean => BRANCH_PATTERN.test(name) && !name.includes("..");
+
 /** A feature's name: the topic of a branch, such as "show-questions-in-needs-you" (work-pipeline). */
 const FEATURE_PATTERN = /^[a-z0-9-]{1,60}$/;
 /** True for a feature name the office accepts. */
@@ -147,6 +152,8 @@ export const agentEventSchema = z.object(
     workKind: z.enum(WORK_KINDS).optional().catch(undefined),
     // The feature: the topic after the kind in the branch name, letters, numbers and dashes only.
     feature: z.string().regex(FEATURE_PATTERN).optional().catch(undefined),
+    // The whole branch name, only in a plain shape, so an untitled thread can be named by it.
+    branch: z.string().refine(isBranchName).optional().catch(undefined),
     sessionName: shortenedLabel.optional().catch(undefined),
     // Which cloud reporter produced the note: the small whole number of its signed note (automatic-updates).
     reporterBuild: z.number().int().min(0).max(MAX_REPORTER_BUILD).optional().catch(undefined),
@@ -179,6 +186,7 @@ export const SOFT_FACTS = [
   "runsIn",
   "workKind",
   "feature",
+  "branch",
   "sessionName",
   "reporterBuild",
   "role",
@@ -206,6 +214,8 @@ export type AgentEvent = Omit<ParsedEvent, (typeof SOFT_FACTS)[number]> & {
   readonly workKind?: WorkKind;
   /** The topic of the session's branch, such as "show-questions-in-needs-you": the feature it works on. */
   readonly feature?: string;
+  /** The name of the session's branch, such as "claude/project-thread-0p5qwz" (fix-thread-names-and-status). */
+  readonly branch?: string;
   /** Which cloud reporter made the note (the number of its signed note); only cloud notes carry it. */
   readonly reporterBuild?: number;
   /** The name you gave the session, if any. */

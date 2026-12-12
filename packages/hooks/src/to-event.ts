@@ -26,6 +26,8 @@ export interface ReporterContext {
   readonly kind?: WorkKind | undefined;
   /** The feature (branch topic) the session works on, when the reporter could read it (work-pipeline). */
   readonly feature?: string | undefined;
+  /** The name of the session's branch, when the reporter could read it (fix-thread-names-and-status). */
+  readonly branch?: string | undefined;
   /** The pull request the session just opened, as owner/repo#number (show-me-opens-pr-or-thread). */
   readonly pullRequest?: string | undefined;
   /** The log's token totals, numbers only, for the hooks that end a turn, a helper or a session (show-work-tokens). */
@@ -120,6 +122,7 @@ export function toEvent(
     workKind: helperOnRoster === undefined ? context.kind : undefined,
     // The branch's topic first; the first message's line when the branch has none (a cloud thread's does not).
     feature: helperOnRoster === undefined ? (context.feature ?? lines.feature) : undefined,
+    branch: helperOnRoster === undefined ? context.branch : undefined,
     role: lines.role,
     topic:
       table.topics && context.shareTopic === true && hookName === "UserPromptSubmit"

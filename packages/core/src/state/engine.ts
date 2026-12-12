@@ -29,6 +29,8 @@ export interface SessionState {
   readonly roleMissing?: true;
   /** The feature (branch topic) the session works on (work-pipeline); like the kind, the first one sticks. */
   readonly feature?: string;
+  /** The session's branch name; the newest one reported wins (fix-thread-names-and-status). */
+  readonly branch?: string;
   /** When this session last handed work to the reviewer, and when that hand-off last ended (work-pipeline). */
   readonly reviewStartedAt?: number;
   readonly reviewEndedAt?: number;
@@ -101,6 +103,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
   const runsIn = event.runsIn ?? previous?.runsIn;
   const kind = previous?.kind ?? event.workKind;
   const feature = previous?.feature ?? event.feature;
+  const branch = event.branch ?? previous?.branch;
   const reviewStartedAt = reviewTimes(previous, event).startedAt;
   const reviewEndedAt = reviewTimes(previous, event).endedAt;
   const sessionName = event.sessionName ?? previous?.sessionName;
@@ -123,6 +126,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
     ...(kind !== undefined ? { kind } : {}),
     ...(role !== undefined ? { role } : {}),
     ...(feature !== undefined ? { feature } : {}),
+    ...(branch !== undefined ? { branch } : {}),
     ...(reviewStartedAt !== undefined ? { reviewStartedAt } : {}),
     ...(reviewEndedAt !== undefined ? { reviewEndedAt } : {}),
     ...(sessionName !== undefined ? { sessionName } : {}),

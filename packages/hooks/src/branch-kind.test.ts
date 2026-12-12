@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { featureFor, featureOfBranch, kindFor, kindOfBranch, type BranchReader } from "./branch-kind.ts";
+import {
+  branchNameFor,
+  featureFor,
+  featureOfBranch,
+  kindFor,
+  kindOfBranch,
+  type BranchReader,
+} from "./branch-kind.ts";
 
 describe("kindOfBranch", () => {
   it.each([
@@ -86,5 +93,28 @@ describe("featureOfBranch (work-pipeline)", () => {
     };
     expect(featureFor("/work", reader)).toBe("new-thing");
     expect(featureFor("/nowhere", reader)).toBeUndefined();
+  });
+});
+
+describe("branchNameFor (fix-thread-names-and-status)", () => {
+  const at = (branches: Record<string, string>, inside: string[] = []): BranchReader => ({
+    branchAt: (folder) => new Map(Object.entries(branches)).get(folder),
+    reposInside: () => inside,
+  });
+
+  it("reads the branch of the folder, even one with no known kind", () => {
+    expect(branchNameFor("/w", at({ "/w": "claude/project-thread-0p5qwz" }))).toBe(
+      "claude/project-thread-0p5qwz",
+    );
+  });
+
+  it("reads the single repository inside a folder that is not one", () => {
+    expect(branchNameFor("/w", at({ "/w/app": "feat/x" }, ["/w/app"]))).toBe("feat/x");
+  });
+
+  it("sends nothing for several repositories, no git, or a name of an odd shape", () => {
+    expect(branchNameFor("/w", at({}, ["/w/a", "/w/b"]))).toBeUndefined();
+    expect(branchNameFor("/w", at({}))).toBeUndefined();
+    expect(branchNameFor("/w", at({ "/w": "has space;rm" }))).toBeUndefined();
   });
 });
