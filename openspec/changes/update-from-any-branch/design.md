@@ -10,8 +10,8 @@ or hooks folder; deploy the relay only from clean `main` == `origin/main`; her c
 ## Decisions
 
 1. **A self-contained launcher, fetched from `origin/main` each time.** The function becomes
-   `cd "<clone>" && git fetch -q origin main && git show origin/main:scripts/parks-update.mjs | node - "$PWD"`.
-   `git fetch origin main` never changes the working folder or the current branch. The script is one file that
+   `cd "<clone>" && git fetch -q origin main && git show origin/main:packages/updater/src/launcher.ts | node --input-type=module-typescript - "$PWD"`.
+   `git fetch origin main` never changes the working folder or the current branch. The launcher is one TypeScript file that
    imports only Node built-ins, so it runs from stdin on any branch (an old branch may lack the file or its
    imports). It is the same trust as `git pull` followed by running the repository's code. The launcher is never
    cached, so future changes need no shell edit. Trade-off: one extra line in the shell, once.

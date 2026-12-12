@@ -71,7 +71,9 @@ export class GitRepo implements RepoPort {
   async checkClean(): Promise<CleanCheck> {
     try {
       const branch = await this.git("rev-parse", "--abbrev-ref", "HEAD");
-      if (branch !== "main") return { ok: false, why: `this folder is on the branch ${branch}, not main` };
+      // The separate clean copy that parks-update keeps sits on no branch ("HEAD"); the check below proves it is main.
+      if (branch !== "main" && branch !== "HEAD")
+        return { ok: false, why: `this folder is on the branch ${branch}, not main` };
       const [head, origin] = [
         await this.git("rev-parse", "HEAD"),
         await this.git("rev-parse", "origin/main"),

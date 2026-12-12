@@ -118,6 +118,20 @@ describe("the project folder's git state (one-step-update)", () => {
     expect(await repo.relayFingerprint()).not.toBe(before);
   });
 
+  it("The separate clean copy (not on a branch, level with GitHub's main): ok", async () => {
+    const clone = project();
+    git(clone, "checkout", "-q", "--detach", "origin/main");
+    expect(await new GitRepo(clone).checkClean()).toEqual({ ok: true });
+  });
+
+  it("Not on a branch and not level with GitHub's main: not ok", async () => {
+    const clone = project();
+    writeFileSync(join(clone, "apps/relay/a.ts"), "2");
+    git(clone, "commit", "-qam", "local only");
+    git(clone, "checkout", "-q", "--detach");
+    expect((await new GitRepo(clone).checkClean()).ok).toBe(false);
+  });
+
   it("On another branch: not ok, and says which", async () => {
     const clone = project();
     git(clone, "checkout", "-q", "-b", "fix/x");
