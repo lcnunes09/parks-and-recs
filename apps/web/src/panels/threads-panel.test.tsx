@@ -50,8 +50,8 @@ describe("the Threads panel", () => {
   it("lists each project once as a header with its rows under it", () => {
     renderPanel({ features: [feature(), feature({ name: "show-me" })] });
     expect(screen.getAllByRole("button", { name: /parks-and-recs/ })).toHaveLength(1);
-    expect(screen.getByText("role-seating")).toBeTruthy();
-    expect(screen.getByText("show-me")).toBeTruthy();
+    expect(screen.getByText("Role seating")).toBeTruthy();
+    expect(screen.getByText("Show me")).toBeTruthy();
   });
 
   it("labels each step, and draws three for a quick fix", () => {
@@ -63,7 +63,7 @@ describe("the Threads panel", () => {
       ],
     });
     renderPanel({ features: [quick] });
-    const steps = screen.getByRole("list", { name: "Steps of role-seating" });
+    const steps = screen.getByRole("list", { name: "Steps of Role seating" });
     expect(
       within(steps)
         .getAllByRole("listitem")
@@ -97,7 +97,7 @@ describe("the Threads panel", () => {
       count: 1,
     });
     const rows = screen.getAllByRole("article");
-    expect(rows[0]?.textContent).toContain("role-seating");
+    expect(rows[0]?.textContent).toContain("Role seating");
     expect(rows[0]?.textContent).toContain("Allow this action");
     // What would be allowed is shown before you press anything.
     expect(screen.getByText("npm test")).toBeTruthy();
@@ -156,7 +156,7 @@ describe("the Threads panel", () => {
   it("unfolds a row to its steps with Agent, Role and Model, and picks the holder", () => {
     const onSelect = vi.fn();
     renderPanel({ onSelect });
-    fireEvent.click(screen.getByRole("button", { name: /role-seating/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Role seating/ }));
     expect(onSelect).toHaveBeenCalledWith("builder");
     expect(screen.getByText(/Iris · Spec writer · Sonnet 5.5/)).toBeTruthy();
   });
@@ -164,9 +164,9 @@ describe("the Threads panel", () => {
   it("folds a project to its header", () => {
     renderPanel();
     fireEvent.click(screen.getByRole("button", { name: /parks-and-recs/ }));
-    expect(screen.queryByText("role-seating")).toBeNull();
+    expect(screen.queryByText("Role seating")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /parks-and-recs/ }));
-    expect(screen.getByText("role-seating")).toBeTruthy();
+    expect(screen.getByText("Role seating")).toBeTruthy();
   });
 
   it("filters by project with checkboxes and shows all again, never changing the waiting count", () => {
@@ -176,11 +176,11 @@ describe("the Threads panel", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /All projects/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: /lakeshore/ }));
-    expect(screen.queryByText("export")).toBeNull();
-    expect(screen.getByText("role-seating")).toBeTruthy();
+    expect(screen.queryByText("Export")).toBeNull();
+    expect(screen.getByText("Role seating")).toBeTruthy();
     expect(screen.getByText("3")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show all" }));
-    expect(screen.getByText("export")).toBeTruthy();
+    expect(screen.getByText("Export")).toBeTruthy();
   });
 
   it("lists free teammates at the bottom and links to the Teammates view", () => {
@@ -274,16 +274,16 @@ describe("the Threads panel", () => {
       count: 1,
       narrow: true,
     });
-    expect(screen.getByText("role-seating")).toBeTruthy();
-    expect(screen.queryByText("calm-one")).toBeNull();
+    expect(screen.getByText("Role seating")).toBeTruthy();
+    expect(screen.queryByText("Calm one")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "2 more, folded" }));
-    expect(screen.getByText("calm-one")).toBeTruthy();
-    expect(screen.getByText("calm-two")).toBeTruthy();
+    expect(screen.getByText("Calm one")).toBeTruthy();
+    expect(screen.getByText("Calm two")).toBeTruthy();
   });
 
   it("on a phone with nothing waiting, folds everything under the one line", () => {
     renderPanel({ features: [feature()], narrow: true });
-    expect(screen.queryByText("role-seating")).toBeNull();
+    expect(screen.queryByText("Role seating")).toBeNull();
     expect(screen.getByRole("button", { name: "1 more, folded" })).toBeTruthy();
   });
 });
