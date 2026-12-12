@@ -11,6 +11,8 @@ data/
 *.db
 *.db-journal
 *.sqlite
+# Private keys (such as Rosa's GitHub App key) are never committed
+*.pem
 # Browser test output
 test-results/
 playwright-report/
