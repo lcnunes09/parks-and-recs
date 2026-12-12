@@ -89,7 +89,8 @@ function modelFacts(
   return roster === undefined ? undefined : { id: roster, from: "roster" };
 }
 
-const modelOf = (row: ModelRow): string | undefined => modelFacts(row)?.id;
+/** The one model an agent runs on, by the same rule as its chip (reported, else the log, else the roster's). */
+export const modelOf = (row: ModelRow): string | undefined => modelFacts(row)?.id;
 
 /** "2026-12-08" → "Dec 8", in this computer's language. */
 function shortDay(day: string): string {

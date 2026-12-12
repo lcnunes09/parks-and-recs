@@ -113,6 +113,9 @@ function Row({
       ? undefined
       : askForRow(targetOf(row), allRows.map(targetOf), props.questions ?? []);
   const done = row.steps.filter((s) => s.by !== undefined);
+  // Only a permission request or an Approve button sits in the drawing's tinted box; a question or a plain "Needs
+  // you" is orange text under the title.
+  const boxed = row.ask?.kind === "allow" || row.approve !== undefined;
   return (
     <article className={`thread-row ${row.roleMissing === true ? "holding" : row.state}`}>
       <div className="thread-top">
@@ -135,9 +138,20 @@ function Row({
           </a>
         )}
       </div>
-      <div className={row.ask !== undefined || row.approve !== undefined ? "ask-box" : undefined}>
+      <div className={boxed ? "ask-box" : undefined}>
         <p className={`thread-state ${row.state}`}>
-          {row.ask !== undefined || row.approve !== undefined ? <b>{row.stateWords}</b> : row.stateWords}
+          {row.approvalStep === undefined ? (
+            boxed ? (
+              <b>{row.stateWords}</b>
+            ) : (
+              row.stateWords
+            )
+          ) : (
+            <>
+              {boxed ? <b>{`${row.approvalStep} step`}</b> : `${row.approvalStep} step`} · waiting for your
+              approval
+            </>
+          )}
           {row.doing !== undefined && <span className="doing"> · {row.doing}</span>}
           {row.ask?.tool !== undefined && <span className="gate"> · {toolActionWords(row.ask.tool)}</span>}
         </p>

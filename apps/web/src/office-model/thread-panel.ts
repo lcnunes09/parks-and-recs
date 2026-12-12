@@ -20,6 +20,7 @@ import type { AgentRow } from "../store/office-store.ts";
 import { doingNow } from "./doing-now.ts";
 import { nameOf } from "./names.ts";
 import { quietNews } from "./quiet.ts";
+import { modelOf } from "./model-rule.ts";
 import { inLineWords, teammateRole } from "./queue.ts";
 
 /**
@@ -63,6 +64,8 @@ export interface PanelRow {
   readonly doing?: string;
   /** What the thread waits for when it asked for something. */
   readonly ask?: WaitingWords;
+  /** The step ("Design", "Spec") whose finished work waits for your approval, when nothing else is asked. */
+  readonly approvalStep?: string;
   readonly steps: readonly PanelStep[];
   /** The thread named no role, so the row offers the choice of one (even while it also asks something). */
   readonly roleMissing?: true;
@@ -148,11 +151,14 @@ function stepsOf(
   current: Stage | undefined,
   rows: readonly AgentRow[],
   seen: readonly FeatureView["steps"][number][] = [],
+  /** The model of whoever holds the step in progress, for when the step itself named none. */
+  currentModel?: string,
 ): PanelStep[] {
   const at = current === undefined ? -1 : stages.indexOf(current);
   return stages.map((stage, i) => {
     const done = seen.find((step) => step.stage === stage && step.seen);
     const who = rows.find((r) => r.agentId === done?.teammate);
+    const model = done?.model ?? (stage === current ? currentModel : undefined);
     return {
       stage,
       label: stageWord(stage),
@@ -162,7 +168,7 @@ function stepsOf(
             by: {
               name: nameOf(who),
               role: teammateRole(who, rows),
-              ...(done?.model !== undefined ? { model: modelWords(done.model) } : {}),
+              ...(model !== undefined ? { model: modelWords(model) } : {}),
             },
           }
         : {}),
@@ -263,7 +269,16 @@ function featureRow(feature: FeatureView, rows: readonly AgentRow[], now: number
     stateWords,
     ...(doing !== undefined ? { doing } : {}),
     ...(ask !== undefined ? { ask } : {}),
-    steps: stepsOf(stages, betweenFor === undefined ? current : undefined, rows, feature.steps),
+    ...(feature.waiting !== undefined && ask === undefined
+      ? { approvalStep: stageWord(feature.waiting) }
+      : {}),
+    steps: stepsOf(
+      stages,
+      betweenFor === undefined ? current : undefined,
+      rows,
+      feature.steps,
+      holderRow === undefined ? undefined : modelOf(holderRow),
+    ),
     ...(holder !== undefined ? { holder } : {}),
     links: linksOf({
       runsIn: holderRow?.runsIn,

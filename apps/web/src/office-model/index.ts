@@ -149,6 +149,7 @@ export {
   approvalWords,
   isModelRules,
   modelChip,
+  modelOf,
   modelLine,
   sessionModelLine,
   NO_MODEL_RULES,
