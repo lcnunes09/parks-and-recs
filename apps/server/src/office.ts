@@ -22,6 +22,8 @@ import type { OfficeMessage } from "./bus/office-messages.ts";
 import { GATHER_MS } from "./relay/connect-relay.ts";
 import { ensureInstallId, ensureToken, type OfficeConfig } from "./config.ts";
 import { SqliteEventLog } from "./event-log/sqlite-event-log.ts";
+import { openReleases } from "./release/open-releases.ts";
+import { rosaSettings } from "./release/rosa-setup.ts";
 import { funKeyFrom } from "./budget/anthropic-writer.ts";
 import type { Writer } from "./budget/fun-desk.ts";
 import { startFunOffice } from "./budget/fun-office.ts";
@@ -382,6 +384,12 @@ export async function startOffice({
     ? new QuestionDesk({ newId: () => randomBytes(16).toString("hex"), now: () => clock.now().getTime() })
     : undefined;
 
+  // Rosa's release door: only when office.env names her GitHub App, its key file and the projects she may release.
+  const rosa = rosaSettings(officeEnv);
+  const releases =
+    rosa === undefined ? undefined : openReleases(rosa, config.dbPath, bus, () => clock.now().getTime());
+  if (releases !== undefined) say("Rosa's release door is on.");
+
   // Today's chat is kept here, so a reload, a second tab and the next start show the same lines.
   const chatBook = SqliteChatBook.open(config.dbPath);
   const chat = startOfficeChat({
@@ -454,6 +462,7 @@ export async function startOffice({
     writeLog,
     team,
     hires,
+    ...(releases !== undefined ? { releases } : {}),
     officeCode,
     webRoot: WEB_ROOT,
     version: officeVersion(OFFICE_ROOT),

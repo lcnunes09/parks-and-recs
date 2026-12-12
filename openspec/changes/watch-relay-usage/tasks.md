@@ -30,7 +30,7 @@
 
 ## 6. Show it
 
-- [ ] 6.1 UX designer: design the Cloud crew health line and the Control tower row and get the owner's approval of the design (no screens are drawn in this change)
+- [x] 6.1 UX designer: design the Cloud crew health line, the Control tower card and the Needs you item; the owner approves the design with this pull request's merge
 - [ ] 6.2 Failing page tests, then the screens, matching the approved design
 - [ ] 6.3 Design check: screenshots against the approved design by the UX designer
 

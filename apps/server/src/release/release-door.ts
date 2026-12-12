@@ -1,0 +1,180 @@
+import { type ApprovalLedger, type ReleaseDetails } from "./approval.ts";
+import { failures, missingStep, runChecks, type CheckResult, type ReleaseAsk } from "./checks.ts";
+import {
+  GitHubRefusal,
+  REPO_NAME,
+  type GitHubPort,
+  type PullSummary,
+  type ReleaseFacts,
+} from "./github-port.ts";
+import type { ReleaseHistory } from "./history.ts";
+
+export type PublishResult =
+  | { readonly status: "published"; readonly url: string }
+  | { readonly status: "drafted"; readonly url: string; readonly reason: string }
+  | { readonly status: "stopped"; readonly reason: string; readonly checks?: readonly CheckResult[] };
+
+/** What the office shows about one project, from one read-only look. */
+export interface ProjectView {
+  readonly repo: string;
+  readonly connected: boolean;
+  /** The first missing connection step, in plain words. */
+  readonly missing: string;
+  readonly mainChecks: "green" | "failing" | "running" | "unknown";
+  readonly headSha?: string;
+  readonly lastTag?: string;
+  readonly releaseWorkflows: readonly string[];
+  readonly immutableReleases: boolean;
+  /** Only when an ask was given: the checks for that version and notes, and the merged work since the last release. */
+  readonly checks?: readonly CheckResult[];
+  readonly mergedPulls?: readonly PullSummary[];
+  readonly commitsSinceLastTag?: number;
+}
+
+export interface ReleaseDoorDeps {
+  readonly github: GitHubPort;
+  readonly ledger: ApprovalLedger;
+  readonly history: ReleaseHistory;
+  /** The projects the owner connected to Rosa, as "owner/name". Nothing else is ever touched. */
+  readonly allowList: readonly string[];
+}
+
+/**
+ * The one place Rosa's power on GitHub lives. It has two verbs: `inspect` (read-only) and `publish`. Rosa passes
+ * data (a project name, a version, notes), never a web address or a method, so no instruction to her can make the
+ * office merge, edit a file or delete anything. GitHub's own refusal is final.
+ */
+export class ReleaseDoor {
+  readonly #deps: ReleaseDoorDeps;
+
+  constructor(deps: ReleaseDoorDeps) {
+    this.#deps = deps;
+  }
+
+  #allowed(repo: string): boolean {
+    return REPO_NAME.test(repo) && this.#deps.allowList.includes(repo);
+  }
+
+  /**
+   * A read-only look. With an ask, the checks for it are included; the ask may be made from what was just read
+   * (the proposed version and notes depend on the merged work), so the project is read once.
+   */
+  async inspect(
+    repo: string,
+    ask?: ReleaseAsk | ((read: ReleaseFacts) => Promise<ReleaseAsk>),
+  ): Promise<ProjectView> {
+    const { github, history } = this.#deps;
+    const empty = {
+      repo,
+      connected: false,
+      mainChecks: "unknown" as const,
+      releaseWorkflows: [],
+      immutableReleases: false,
+    };
+    if (!this.#allowed(repo)) return { ...empty, missing: "This project is not connected to Rosa." };
+    try {
+      const facts = await github.inspect(repo);
+      const missing = missingStep(facts);
+      const asked = typeof ask === "function" ? await ask(facts) : ask;
+      history.add({ action: "inspect", repo, result: "ok" });
+      return {
+        repo,
+        connected: missing === "",
+        missing,
+        mainChecks: facts.mainChecks,
+        headSha: facts.headSha,
+        ...(facts.lastTag === undefined ? {} : { lastTag: facts.lastTag }),
+        releaseWorkflows: facts.releaseWorkflows,
+        immutableReleases: facts.immutableReleases,
+        ...(asked === undefined
+          ? {}
+          : {
+              checks: runChecks(facts, asked),
+              mergedPulls: facts.mergedPulls,
+              commitsSinceLastTag: facts.commitsSinceLastTag,
+            }),
+      };
+    } catch (error) {
+      history.add({ action: "inspect", repo, result: "stopped", reason: message(error) });
+      return { ...empty, missing: "GitHub did not answer." };
+    }
+  }
+
+  async publish(details: ReleaseDetails): Promise<PublishResult> {
+    const { github, ledger, history } = this.#deps;
+    const log = (
+      result: "published" | "drafted" | "stopped" | "refused",
+      approval: "card" | "thread" | undefined,
+      extra: { reason?: string; link?: string } = {},
+    ): void => {
+      history.add({
+        action: "publish",
+        repo: details.repo,
+        version: details.version,
+        sha: details.sha,
+        ...(approval === undefined ? {} : { approval }),
+        result,
+        ...extra,
+      });
+    };
+    const stop = (reason: string, checks?: readonly CheckResult[]): PublishResult => {
+      log("stopped", undefined, { reason });
+      return { status: "stopped", reason, ...(checks === undefined ? {} : { checks }) };
+    };
+
+    if (!this.#allowed(details.repo)) return stop("This project is not connected to Rosa.");
+    const approval = ledger.takeRecord(details);
+    if (approval === undefined) return stop("The owner has not approved this version, commit and notes.");
+
+    let facts;
+    try {
+      facts = await github.inspect(details.repo);
+    } catch (error) {
+      return this.#draft(details, approval.via, `GitHub did not answer: ${message(error)}`, log);
+    }
+    if (facts.headSha !== details.sha) {
+      return stop(
+        "The main line moved after the owner's OK, so the approved commit is not the latest. Asking again.",
+      );
+    }
+    const failed = failures(
+      runChecks(facts, { version: details.version, notes: details.notes, mustGoFirst: [] }),
+    );
+    if (failed.length > 0) return stop(failed.map((c) => c.reason).join(" "), failed);
+
+    try {
+      const { url } = await github.createRelease({ ...details, draft: false });
+      log("published", approval.via, { link: url });
+      return { status: "published", url };
+    } catch (error) {
+      if (error instanceof GitHubRefusal) {
+        log("refused", approval.via, { reason: error.message });
+        return { status: "stopped", reason: `GitHub refused: ${error.message}` };
+      }
+      return this.#draft(details, approval.via, `Publishing failed: ${message(error)}`, log);
+    }
+  }
+
+  async #draft(
+    details: ReleaseDetails,
+    via: "card" | "thread",
+    reason: string,
+    log: (
+      result: "drafted" | "stopped",
+      approval: "card" | "thread" | undefined,
+      extra: { reason?: string; link?: string },
+    ) => void,
+  ): Promise<PublishResult> {
+    try {
+      const { url } = await this.#deps.github.createRelease({ ...details, draft: true });
+      log("drafted", via, { reason, link: url });
+      return { status: "drafted", url, reason };
+    } catch (error) {
+      const why = `${reason} A draft could not be saved either: ${message(error)}`;
+      log("stopped", via, { reason: why });
+      return { status: "stopped", reason: why };
+    }
+  }
+}
+
+const message = (error: unknown): string => (error instanceof Error ? error.message : "unknown error");

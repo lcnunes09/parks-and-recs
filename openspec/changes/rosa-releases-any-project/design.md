@@ -82,3 +82,21 @@ than the job. The job is made small by the two outer walls (identity, rule) plus
 | Contents write is bigger than the job | The rule on the main line, the narrow door, and a test that proves what is refused. |
 | A release starts harmful automation | Shown on the card; the owner decides; Rosa has no workflow-changing access. |
 | Notes leak something | Built from public pull request text, scanned, edited by the owner before release. |
+
+## Build notes (part 1: the door and the flow, no screens)
+
+- Code lives in `apps/server/src/release/`: `release-door.ts` (two verbs), `checks.ts` (one small function per check),
+  `approval.ts` (the only writer of approvals), `github-api.ts` (the real GitHub, through a fixed allow-list of calls),
+  `release-desk.ts` (cards, held notes, edit, check again), `releases.ts` (what the office shows), `history.ts`.
+- **Where the owner's press comes from.** An HTTP route cannot prove who pressed, so there is none for Release. The
+  press arrives only as a message from an authenticated office window (like answering an approval). `POST /releases`
+  only opens a card.
+- **Thread approval is not wired.** `ApprovalLedger.approveFromThread` exists and refuses anyone but a principal
+  speaker, but the office's hooks send no message text, so the office cannot see who spoke. Until the owner decides
+  how to carry that (for example the thread pressing the card on her behalf is not enough), a request in a thread
+  opens the card and the owner presses Release.
+- **Unconfirmed until task 1.2 (needs a real App):** whether Workflows write is needed; whether the rule list is
+  readable with the permissions given (if not, the office treats the App as able to skip the rule and says so, which
+  fails closed); where GitHub reports immutable releases (shown as off for now).
+- Settings (`office.env`): `ROSA_GITHUB_APP_ID`, `ROSA_GITHUB_APP_KEY_FILE`, `ROSA_RELEASE_REPOS`. Steps in
+  `docs/release-setup.md`.

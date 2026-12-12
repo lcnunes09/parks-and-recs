@@ -21,6 +21,7 @@ import type { AppendResult, EventLog } from "../event-log/event-log.ts";
 import { applyHireAction, type HiresPort } from "../hires/hire-action.ts";
 import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
+import { parseReleaseRequest, type Releases } from "../release/releases.ts";
 import type { Behavior, QuestionDesk } from "../questions/question-desk.ts";
 import { dashboardView } from "./dashboard-view.ts";
 import { AGENT_ID, handleLiveWindow, type LiveSocket, type LiveWindowDeps } from "./live-window.ts";
@@ -95,6 +96,8 @@ export interface OfficeAppDeps {
   readonly alerts?: LiveWindowDeps["alerts"];
   /** The names you gave projects. Left out, windows keep the office's names. */
   readonly projectNames?: LiveWindowDeps["projectNames"];
+  /** Rosa's releases (rosa-releases-any-project). Left out, the office has no release routes. */
+  readonly releases?: Releases;
   /** Your hired agents (new-agents-join-office). Left out, the office has no hires routes. */
   readonly hires?: HiresPort;
   /** The office code card and requests to join (join-with-office-code). Left out, windows get none. */
@@ -270,6 +273,18 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
     });
   }
 
+  const { releases } = deps;
+  if (releases !== undefined) {
+    app.get("/releases", withKey, async (_request, reply) => reply.code(200).send(releases.view()));
+    // Rosa asks for a release here. This only opens a card: the owner's press in a window is the one approval.
+    app.post("/releases", withKey, async (request, reply) => {
+      const asked = parseReleaseRequest(request.body);
+      if (asked === undefined) return reply.code(400).send({ error: "not a release request" });
+      const { id, state, reason } = await releases.request(asked);
+      return reply.code(201).send({ id, state, ...(reason === undefined ? {} : { reason }) });
+    });
+  }
+
   const questions = deps.questions;
   if (questions !== undefined) {
     // The waiting hook asks here. Only office windows can answer (see live-window.ts): there is no route for it.
@@ -343,6 +358,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         ...(deps.alerts !== undefined ? { alerts: deps.alerts } : {}),
         ...(deps.features !== undefined ? { features: deps.features } : {}),
         ...(deps.projectNames !== undefined ? { projectNames: deps.projectNames } : {}),
+        ...(deps.releases !== undefined ? { releases: deps.releases } : {}),
         ...(deps.officeCode !== undefined ? { officeCode: deps.officeCode } : {}),
         ...(questions !== undefined
           ? {

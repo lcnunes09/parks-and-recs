@@ -164,6 +164,22 @@ level returns to Fine or the counts start again. It SHALL NOT start any work or 
 - **WHEN** the office restarts while the level is still Heads-up and you have already seen the alert
 - **THEN** it does not alert again for that day
 
+#### Scenario: Where it shows
+- **WHEN** the office alerts you
+- **THEN** the item shows in the Needs you list, drawn in the Threads panel as an orange row in a Relay group, and its Show me opens the Control tower's Relay health card
+
+#### Scenario: How loud it is
+- **WHEN** the item is in Needs you
+- **THEN** it counts in the Needs you number, and brings no lantern, no sound and no jump to a teammate, because no teammate is waiting
+
+#### Scenario: The level eases
+- **WHEN** the level goes from Unavailable to Heads-up on a day that already alerted for Heads-up
+- **THEN** the item shows the current level without a new alert, and Fine clears it
+
+#### Scenario: The refused key
+- **WHEN** the relay refuses the office's read key
+- **THEN** no relay item appears, because a refused key is not a level
+
 ### Requirement: The guide says what to do
 The guide SHALL say what each level means and what to do about it: how to open Cloudflare's own usage numbers,
 how to see which computers are asking, how to pause an office, when the counts start again, and when paying for a

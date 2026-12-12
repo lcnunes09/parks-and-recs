@@ -1,0 +1,29 @@
+import Database from "better-sqlite3";
+import { describe, expect, it } from "vitest";
+import { ReleaseHistory } from "./history.ts";
+
+describe("release history (spec: every action is written to a history)", () => {
+  it("keeps when, which project, which version, who approved, and the result, newest first", () => {
+    let time = 0;
+    const history = ReleaseHistory.open(new Database(":memory:"), () => ++time);
+    history.add({ action: "inspect", repo: "o/r", result: "ok" });
+    history.add({
+      action: "publish",
+      repo: "o/r",
+      version: "v1.1.0",
+      sha: "a",
+      approval: "card",
+      result: "published",
+      link: "https://x",
+    });
+    const [latest, first] = history.list();
+    expect(latest).toMatchObject({ at: 2, version: "v1.1.0", approval: "card", link: "https://x" });
+    expect(first).toMatchObject({ at: 1, action: "inspect" });
+  });
+
+  it("cuts a long reason so a history row can never carry a document", () => {
+    const history = ReleaseHistory.open(new Database(":memory:"), () => 1);
+    history.add({ action: "publish", repo: "o/r", result: "stopped", reason: "x".repeat(2000) });
+    expect(history.list()[0]?.reason?.length).toBeLessThanOrEqual(300);
+  });
+});
