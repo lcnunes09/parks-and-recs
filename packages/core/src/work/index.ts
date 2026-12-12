@@ -21,6 +21,7 @@ export {
   type FeatureStep,
   type FeatureView,
   type ThreadLive,
+  type ChatRow,
   type LoneRow,
 } from "./features.ts";
 export { waitingWords, type WaitingWords } from "./waiting-words.ts";

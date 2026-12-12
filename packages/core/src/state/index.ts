@@ -4,6 +4,7 @@ export { withChosenRoles } from "./chosen-roles.ts";
 export { applyEvent, ASKED_LINE, emptyEngineState, type EngineState, type SessionState } from "./engine.ts";
 export {
   agentStatesFrom,
+  chatSessionsFrom,
   deciderSessions,
   seatedSessionsFrom,
   type SeatedSession,

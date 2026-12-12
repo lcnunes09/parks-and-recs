@@ -8,6 +8,8 @@ export interface CloudOrigin {
   readonly startedFrom?: string;
   /** The id of the Claude cloud thread this session runs in, so the office can link to it. */
   readonly threadId?: string;
+  /** "chat" for the project's own chat; a work thread started from it is a child session and is not one. */
+  readonly sessionKind?: "chat";
 }
 
 /**
@@ -23,5 +25,19 @@ export function cloudOriginFrom(env: NodeJS.ProcessEnv): CloudOrigin {
     ...(name !== undefined && isDeviceName(name) ? { cloudEnv: name } : {}),
     ...(code !== undefined && isStartCode(code) ? { startedFrom: code } : {}),
     ...(thread !== undefined && isThreadId(thread) ? { threadId: thread } : {}),
+    ...(isProjectChat(env) ? { sessionKind: "chat" as const } : {}),
   };
+}
+
+/**
+ * Whether this cloud session is the project's own chat (fix-thread-names-and-status): started from a project, in the
+ * cloud, and not a child session. Work threads the chat starts run as child sessions. Read best effort, like the
+ * rest of this file: a wrong "no" only leaves the chat looking like a thread with no role, as before.
+ */
+function isProjectChat(env: NodeJS.ProcessEnv): boolean {
+  return (
+    env.CLAUDE_CODE_REMOTE === "true" &&
+    env.CLAUDE_CODE_ENTRYPOINT === "remote_projects" &&
+    env.CLAUDE_CODE_CHILD_SESSION !== "1"
+  );
 }

@@ -298,6 +298,8 @@ export function seatedSessionsFrom(
   for (const [key, shown] of engine.sessions.entries()) {
     const named = shown.feature === undefined ? featureNames.get(shown.sessionId) : undefined;
     const raw = named === undefined ? shown : { ...shown, feature: named };
+    // The project chat is not a work thread: it holds no teammate and asks for no role (it has a row of its own).
+    if (raw.chat === true) continue;
     // A cloud session silent for 30 minutes stops counting (spec: "Gone quiet").
     if (raw.runsIn === "cloud" && nowMs - raw.lastEventAt >= CLOUD_QUIET_MS) continue;
     // A thread gets its own teammate; one from an older cloud reporter with no seat is the main agent's (Sam's).
@@ -319,6 +321,14 @@ export function seatedSessionsFrom(
     });
   }
   return out;
+}
+
+/** The project's own chat sessions that are still open, oldest first (fix-thread-names-and-status). */
+export function chatSessionsFrom(engine: EngineState, clock: Clock): SessionState[] {
+  const nowMs = clock.now().getTime();
+  return [...engine.sessions.values()]
+    .filter((s) => s.chat === true && s.state !== "done" && seatEnd(s) > nowMs)
+    .sort((a, b) => a.sessionSince - b.sessionSince || a.sessionId.localeCompare(b.sessionId));
 }
 
 /** True while a thread's latest phase has not yet sat down (it started waiting and the seat opens later). */
@@ -423,6 +433,8 @@ function seatsOf(
   const inputs: SeatingInput[] = [];
   for (const raw of engine.sessions.values()) {
     const toolKind = tools.get(raw.agentId);
+    // The project chat is not a work thread: it takes no seat.
+    if (raw.chat === true) continue;
     if (toolKind === undefined && raw.agentId !== main && !isCloudCrew(raw.agentId)) continue;
     inputs.push({
       key: sessionKey(raw),

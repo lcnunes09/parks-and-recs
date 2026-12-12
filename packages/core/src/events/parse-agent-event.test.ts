@@ -379,6 +379,27 @@ describe("the branch fact (fix-thread-names-and-status)", () => {
   });
 });
 
+describe("the session kind fact (fix-thread-names-and-status)", () => {
+  const base = {
+    eventId: "e1",
+    agentId: "generalist",
+    sessionId: "s1",
+    project: "parks-and-recs",
+    type: "prompt_received",
+    occurredAt: "2026-12-07T10:00:00-07:00",
+    source: "claude_code_hook",
+  };
+  const kindOf = (sessionKind: unknown) => {
+    const result = parseAgentEvent({ ...base, sessionKind });
+    return result.ok ? result.event.sessionKind : "refused";
+  };
+
+  it("keeps chat, and drops anything else without refusing the note", () => {
+    expect(kindOf("chat")).toBe("chat");
+    for (const odd of ["Chat", "thread", "", 1, true]) expect(kindOf(odd)).toBeUndefined();
+  });
+});
+
 describe("the role fact (seat-threads-by-role)", () => {
   const base = {
     eventId: "e1",

@@ -208,6 +208,27 @@ describe("the title of a row with no name (fix-thread-names-and-status)", () => 
   });
 });
 
+describe("the project chat row (fix-thread-names-and-status)", () => {
+  const chats = [{ project: "parks-and-recs", sessionId: "c1", since: NOW - MIN, threadId: THREAD }];
+
+  it("is a quiet Project chat row with no role question and no teammate", () => {
+    const [chat] = panel({ threads: { lone: [], waiting: [], chats } }).groups[0]?.rows ?? [];
+    expect(chat).toMatchObject({
+      title: "Project chat",
+      state: "quiet",
+      stateWords: "Orchestrator",
+      steps: [],
+    });
+    expect(chat?.roleMissing).toBeUndefined();
+    expect(chat?.holder).toBeUndefined();
+  });
+
+  it("does not count as waiting on you", () => {
+    const board = panel({ threads: { lone: [], waiting: [], chats } });
+    expect(waitingIn(board.groups)).toBe(0);
+  });
+});
+
 describe("the links of a row", () => {
   it("has the pull request badge and one Thread link", () => {
     const cloud = changed("builder", { runsIn: "cloud" });

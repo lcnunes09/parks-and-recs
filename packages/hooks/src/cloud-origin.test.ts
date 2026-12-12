@@ -19,6 +19,14 @@ describe("where a cloud request came from", () => {
     expect(cloudOriginFrom({ CLAUDE_CODE_REMOTE_SESSION_ID: "https://x.example" })).toEqual({});
   });
 
+  it("says a project chat is the chat: a cloud project session that no chat started as a child", () => {
+    const chat = { CLAUDE_CODE_REMOTE: "true", CLAUDE_CODE_ENTRYPOINT: "remote_projects" };
+    expect(cloudOriginFrom(chat)).toMatchObject({ sessionKind: "chat" });
+    expect(cloudOriginFrom({ ...chat, CLAUDE_CODE_CHILD_SESSION: "1" })).not.toHaveProperty("sessionKind");
+    expect(cloudOriginFrom({ CLAUDE_CODE_ENTRYPOINT: "remote_projects" })).not.toHaveProperty("sessionKind");
+    expect(cloudOriginFrom({ ...chat, CLAUDE_CODE_ENTRYPOINT: "cli" })).not.toHaveProperty("sessionKind");
+  });
+
   it("leaves both out when neither is there", () => {
     expect(cloudOriginFrom({})).toEqual({});
   });
