@@ -169,6 +169,26 @@ describe("what a row waits for", () => {
     const [thread] = panel({ features: [between] }).groups[0]?.rows ?? [];
     expect(thread).toMatchObject({ state: "line", stateWords: "Waiting for a Reviewer" });
   });
+
+  it("keeps finished steps done and marks the step it waits for as next", () => {
+    const between = withoutHolder(
+      feature({
+        stage: "spec",
+        working: [],
+        waitingFor: "build",
+        steps: [
+          { stage: "spec", seen: true, teammate: "spec-writer", working: false },
+          { stage: "build", seen: false, working: false },
+          { stage: "review", seen: false, working: false },
+          { stage: "qa", seen: false, working: false },
+          { stage: "ship", seen: false, working: false },
+        ],
+      }),
+    );
+    const [thread] = panel({ features: [between] }).groups[0]?.rows ?? [];
+    expect(thread?.stateWords).toBe("Waiting for a Builder");
+    expect(thread?.steps.map((s) => s.tone)).toEqual(["done", "now", "todo", "todo", "todo"]);
+  });
 });
 
 describe("the links of a row", () => {

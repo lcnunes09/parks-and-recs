@@ -268,7 +268,8 @@ function featureRow(feature: FeatureView, rows: readonly AgentRow[], now: number
       : {}),
     steps: stepsOf(
       stages,
-      betweenFor === undefined ? current : undefined,
+      // Between two steps the step it waits for is the next one: everything before it stays done.
+      betweenFor ?? current,
       rows,
       feature.steps,
       holderRow === undefined ? undefined : modelOf(holderRow),
