@@ -28,11 +28,13 @@ test("A long chat: the Chat header stays at the top of its section, so you can f
     "release-keeper",
   ];
   for (const id of ids) {
-    await office.post("tool_started", id, { tool: "Read" });
-    await office.post("reply_ready", id);
+    // Chat keeps a step starting and wrapping up (slim-chat-lines), so each agent works one thread to its end.
+    const thread = { sessionId: `scroll-${id}`, sessionName: `Builder: Long chat ${id}` };
+    await office.post("prompt_received", id, thread);
+    await office.post("session_finished", id, thread);
   }
   const chat = page.getByRole("region", { name: "Office chat" });
-  // At least one line each for the tool and the reply; office life may add a move or two of its own.
+  // At least one line each for the start and the wrap-up; office life may add a move or two of its own.
   await expect.poll(() => chat.getByRole("listitem").count()).toBeGreaterThanOrEqual(ids.length * 2);
   expect(await chat.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
 

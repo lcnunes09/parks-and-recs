@@ -24,18 +24,33 @@ async function open(page: Page): Promise<void> {
   await expect(page.getByRole("status")).toBeVisible();
 }
 
+/** Every thread this file starts is new, so no line repeats an earlier one (the office skips repeats). */
+let steps = 0;
+
 /** Two chat lines per agent, so the chat is longer than its share of the column. */
 async function busyChat(page: Page, rounds = 2): Promise<Locator> {
   for (let round = 0; round < rounds; round += 1) {
     for (const id of IDS) {
-      await office.post("tool_started", id, { tool: "Read" });
-      await office.post("reply_ready", id);
+      // A step starting and wrapping up are the two lines Chat keeps (slim-chat-lines).
+      steps += 1;
+      const thread = { sessionId: `busy-${steps}`, sessionName: `Builder: Busy chat ${steps}` };
+      await office.post("prompt_received", id, thread);
+      await office.post("session_finished", id, thread);
     }
   }
   const chat = page.getByRole("region", { name: "Office chat" });
   // The office skips repeats, so wait for "plenty of lines" rather than an exact count.
   await expect.poll(() => chat.getByRole("listitem").count()).toBeGreaterThan(IDS.length * rounds);
   return chat;
+}
+
+/** A step starting is one of the three lines Chat keeps (slim-chat-lines); each call is a new thread. */
+async function startStep(agentId: string, sessionName: string): Promise<void> {
+  steps += 1;
+  const thread = { sessionId: `step-${steps}`, sessionName };
+  // Free first, so the agent starts a step rather than carrying on with one an earlier test left open.
+  await office.post("session_finished", agentId, thread);
+  await office.post("prompt_received", agentId, thread);
 }
 
 /** True when the element's bottom edge is inside its scrolling parent's visible area. */
@@ -100,17 +115,17 @@ test("The chat follows the newest line, and waits with '↓ N new' while you rea
   const chat = await busyChat(page, 1);
   // At the bottom: a new line scrolls into view by itself.
   await expect.poll(() => inView(chat.getByRole("listitem").last())).toBe(true);
-  const lines = await chat.getByRole("listitem").count();
-  await office.post("subagent_started", "builder", { helper: "qa-tester" });
-  await expect.poll(() => chat.getByRole("listitem").count()).toBeGreaterThan(lines);
+  await startStep("ux-designer", "UX designer: Follow the newest line");
+  // The chat keeps a window of lines, so its length may not grow: wait for the new line itself.
+  await expect(chat.getByRole("listitem").last()).toContainText("Follow the newest line");
   await expect.poll(() => inView(chat.getByRole("listitem").last())).toBe(true);
 
   // Reading back: the chat stays put and counts what arrived.
   await chat.evaluate((el) => {
     el.scrollTop = 0;
   });
-  await office.post("subagent_started", "spec-writer", { helper: "ux-designer" });
-  await office.post("subagent_started", "release-keeper", { helper: "generalist" });
+  await startStep("spec-writer", "Spec writer: Read back the chat");
+  await startStep("release-keeper", "Release keeper: Count new lines");
   const jump = chat.getByRole("button", { name: /new/ });
   // Long timeout: with CI's software 3D the page can stall for seconds before it shows the count.
   await expect(jump).toHaveText(/↓ [123] new/, { timeout: 45_000 });
