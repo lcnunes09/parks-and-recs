@@ -1,7 +1,7 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { nameOrId, projectColour } from "../office-model/index.ts";
 import { groupChat } from "../office-model/chat/conversations.ts";
-import type { ChatLine } from "@parks-and-recs/core";
+import { showMeTarget, type ChatLine } from "@parks-and-recs/core";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar } from "./Avatar.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
@@ -19,6 +19,8 @@ export interface ChatSectionProps {
   readonly chat: readonly ChatLine[];
   readonly open: boolean;
   readonly onToggle: () => void;
+  /** The projects the Threads panel shows; empty (or left out) means every project (slim-chat-lines). */
+  readonly projects?: readonly string[];
 }
 
 /** "10:42", in this computer's own time zone. */
@@ -40,25 +42,81 @@ function ChatProject({ name }: { readonly name: string }) {
   );
 }
 
-/** One line of the log: avatar, who to whom, when, fun mark and project, then the words. */
+/** The thread's title as it ends a work line: a quiet link when the office has an address, else plain text. */
+function ThreadTag({ line }: { readonly line: ChatLine }) {
+  const thread = line.thread;
+  if (thread === undefined) return null;
+  const target = showMeTarget({
+    ...(line.cloud === true ? { runsIn: "cloud" as const } : {}),
+    ...(thread.address === undefined ? {} : { threadId: thread.address }),
+  });
+  const hover = line.project === undefined ? thread.title : `${thread.title} · ${line.project}`;
+  const inner = (
+    <>
+      {line.project !== undefined && (
+        <span
+          className="chat-project-dot"
+          style={{ backgroundColor: projectColour(line.project) }}
+          aria-hidden="true"
+        />
+      )}
+      {thread.title}
+    </>
+  );
+  return target.kind === "thread" ? (
+    <a className="thread-tag" href={target.href} target="_blank" rel="noreferrer noopener" title={hover}>
+      {inner}
+    </a>
+  ) : (
+    <span className="thread-tag" title={hover}>
+      {inner}
+    </span>
+  );
+}
+
+/** The words of a work line, ending in its thread's title; a stop line adds "in <title>" itself. */
+function Words({ line }: { readonly line: ChatLine }) {
+  const title = line.thread?.title;
+  if (title === undefined) return <>{line.text}</>;
+  if (line.text.endsWith(title)) {
+    return (
+      <>
+        {line.text.slice(0, -title.length)}
+        <ThreadTag line={line} />
+      </>
+    );
+  }
+  return (
+    <>
+      {line.text} in <ThreadTag line={line} />
+    </>
+  );
+}
+
+/**
+ * One line of the log: avatar, who (to whom), when and the fun mark, then the words. A work line ends with its
+ * thread's title; a line about a thread that still waits on you has an orange bar. A café line is a soft bubble.
+ */
 function Message({
   line,
   rowOf,
+  needs,
 }: {
   readonly line: ChatLine;
   readonly rowOf: (id: string) => AgentRow | undefined;
+  readonly needs: boolean;
 }) {
   const from = rowOf(line.from);
   return (
-    <li className="msg">
+    <li className={`msg ${line.kind}${needs ? " needs" : ""}`}>
       {from ? <Avatar row={from} /> : <span className="avatar" aria-hidden="true" />}
       <div>
         <small>
           <b>{nameOrId(from, line.from)}</b>
           {line.to !== undefined && ` → ${nameOrId(rowOf(line.to), line.to)}`} · {clock(line.at)}
           {line.fun === true && <span className="fun-mark"> · fun tokens</span>}
-          {line.cloud === true && " · in the cloud"}
-          {line.project !== undefined && (
+          {line.cloud === true && line.thread === undefined && " · in the cloud"}
+          {line.project !== undefined && line.thread === undefined && (
             <>
               {" · "}
               <ChatProject name={line.project} />
@@ -66,7 +124,9 @@ function Message({
           )}
         </small>
         <div>
-          <span className={line.kind === "social" ? undefined : line.kind}>{line.text}</span>
+          <span className={line.kind === "social" ? "bubble" : line.kind}>
+            <Words line={line} />
+          </span>
         </div>
       </div>
     </li>
@@ -78,36 +138,68 @@ function Message({
  * the project when there is one. It follows the newest line unless you scrolled up to read (then "↓ N new"). A conversation's lines show together under its place ("at the café"), even
  * while another spot talks. All / Work / Social filter the log; the choice lives only in this component.
  */
-export function ChatSection({ rows, chat, open, onToggle }: ChatSectionProps) {
+export function ChatSection({ rows, chat: allChat, open, onToggle, projects = [] }: ChatSectionProps) {
   const [filter, setFilter] = useState<Filter>("all");
+  // A project the panel hides stops talking; a line with no project (café talk, clock in) always shows.
+  const chat = allChat.filter(
+    (line) => line.project === undefined || projects.length === 0 || projects.includes(line.project),
+  );
+  // The newest stop of each thread is the only one that can still wait on you.
+  const newestStop = new Map<string, ChatLine>();
+  for (const line of chat) {
+    if (line.stop === true && line.thread !== undefined) newestStop.set(line.thread.key, line);
+  }
+  // Folded, the header counts what arrived since Chat was last open.
+  const lastSeen = useRef(chat.reduce((latest, line) => Math.max(latest, line.at), 0));
+  const newest = chat.reduce((latest, line) => Math.max(latest, line.at), 0);
+  useEffect(() => {
+    if (open) lastSeen.current = newest;
+  }, [open, newest]);
+  const folded = open ? 0 : chat.filter((line) => line.at > lastSeen.current).length;
   // Social is free time: what really happened (life lines) and what the model wrote, together.
   const shown =
     filter === "all"
       ? chat
       : chat.filter((line) => (filter === "work" ? line.kind === "work" : line.kind !== "work"));
   const rowOf = (agentId: string) => rows.find((row) => row.agentId === agentId);
+  const waits = (line: ChatLine) =>
+    line.thread !== undefined &&
+    newestStop.get(line.thread.key) === line &&
+    rowOf(line.from)?.state === "blocked";
   // The section is what scrolls (its header stays on top), so it is what follows the newest line.
   const scroller = useRef<HTMLElement>(null);
   const { unread, jump } = useFollowNewest(scroller, shown, `${filter}-${String(open)}`);
   return (
     <section ref={scroller} className="team-section chat" aria-label="Office chat">
-      <FoldHeader title="Chat" open={open} onToggle={onToggle} />
+      <div className="chat-head">
+        <FoldHeader
+          title="Chat"
+          open={open}
+          onToggle={onToggle}
+          {...(folded > 0 ? { count: folded, countLabel: `${String(folded)} new` } : {})}
+        />
+        {open && (
+          <>
+            <div className="filters" role="group" aria-label="Show">
+              {FILTERS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={filter === id}
+                  onClick={() => {
+                    setFilter(id);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <span className="chat-note">{projects.length === 0 ? "All projects" : "Chosen projects"}</span>
+          </>
+        )}
+      </div>
       {open && (
         <>
-          <div className="filters" role="group" aria-label="Show">
-            {FILTERS.map(({ id, label }) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={filter === id}
-                onClick={() => {
-                  setFilter(id);
-                }}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
           {shown.length === 0 ? (
             <p className="note">Nothing said yet.</p>
           ) : (
@@ -115,14 +207,24 @@ export function ChatSection({ rows, chat, open, onToggle }: ChatSectionProps) {
               {/* Rows never reorder; a conversation's id, or the line's time and position, is a stable key. */}
               {groupChat(shown).map((item, index) =>
                 "line" in item ? (
-                  <Message key={`${String(item.line.at)}-${String(index)}`} line={item.line} rowOf={rowOf} />
+                  <Message
+                    key={`${String(item.line.at)}-${String(index)}`}
+                    line={item.line}
+                    rowOf={rowOf}
+                    needs={waits(item.line)}
+                  />
                 ) : (
                   <li key={item.conversation} className="conversation">
                     <div role="group" aria-label={`at ${item.place}`}>
                       <small className="at">at {item.place}</small>
                       <ol>
                         {item.lines.map((line, i) => (
-                          <Message key={`${String(line.at)}-${String(i)}`} line={line} rowOf={rowOf} />
+                          <Message
+                            key={`${String(line.at)}-${String(i)}`}
+                            line={line}
+                            rowOf={rowOf}
+                            needs={waits(line)}
+                          />
                         ))}
                       </ol>
                     </div>

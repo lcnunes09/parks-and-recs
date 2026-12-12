@@ -3274,3 +3274,151 @@ a.thread-link {
     background: var(--line);
   }
 }
+
+/*
+ * Chat as drawn (section 3 of the approved Threads prototype): a bordered card, one header row (title, filters,
+ * note), plain work lines that end in their thread's title, an orange bar for a thread that still waits on you,
+ * soft bubbles for café talk and small grey lines for office life.
+ */
+.chat {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 6px 8px;
+}
+
+.chat .chat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 2px;
+}
+
+.chat .chat-head .fold-header {
+  margin: 0;
+}
+
+.chat .chat-head .filters {
+  margin: 0;
+  gap: 2px;
+}
+
+.chat .chat-note {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.chat .log {
+  gap: 0;
+  padding: 0;
+}
+
+.chat .msg {
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 0 8px;
+  padding: 5px 3px;
+  border-bottom: 1px solid var(--line);
+}
+
+.chat .msg small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  font-size: 11px;
+}
+
+.chat .msg small b {
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chat .msg .work,
+.chat .msg .life,
+.chat .msg .bubble {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  padding: 0;
+  background: none;
+  font-size: 13px;
+  font-style: normal;
+}
+
+.chat .msg .bubble {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 10px;
+  background: var(--chat-bubble, rgb(127 127 127 / 14%));
+}
+
+.chat .msg.life {
+  padding: 2px 3px;
+  border-bottom: 0;
+}
+
+.chat .msg .life {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.chat .msg.needs {
+  border-left: 3px solid var(--orange);
+  background: rgb(232 84 26 / 8%);
+}
+
+.chat .msg.needs .work {
+  color: var(--orange);
+  font-weight: 600;
+}
+
+.chat .thread-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--green);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.chat a.thread-tag:hover {
+  text-decoration: underline;
+}
+
+.chat .thread-tag .chat-project-dot {
+  width: 9px;
+  height: 9px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 13%);
+}
+
+.chat .conversation {
+  padding: 3px 3px 3px 6px;
+  margin: 3px 0;
+  border-left: 2px solid var(--line);
+}
+
+.chat .conversation ol {
+  margin: 0;
+  padding: 0;
+  border-left: 0;
+}
+
+.chat .conversation .msg {
+  border-bottom: 0;
+  padding: 3px 0;
+}
+
+/* The squeezed strip keeps its header, filters and the newest two messages. */
+.floating .side > .team-section.chat {
+  min-height: 11.5rem;
+}
+
+.chat .chat-head .fold-header button {
+  background: none;
+  border: 0;
+}

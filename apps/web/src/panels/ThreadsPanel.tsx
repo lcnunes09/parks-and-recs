@@ -58,6 +58,9 @@ export interface ThreadsPanelProps {
   /** Whether the whole panel is unfolded, when the window decides. Left out, it starts open. */
   readonly open?: boolean;
   readonly onToggle?: () => void;
+  /** The projects the filter shows, kept by the page so Chat follows the same choice. Left out, the panel keeps its own. */
+  readonly chosen?: readonly string[];
+  readonly onChoose?: (next: string[]) => void;
   /** A phone-sized screen: threads that wait on you stay open, the rest fold under one line. */
   readonly narrow?: boolean;
   /** The line at the end about cloud work. Left out, no line. */
@@ -320,7 +323,9 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
   } = props;
   const [ownOpen, setOwnOpen] = useState(true);
   const open = openFromWindow ?? ownOpen;
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [ownChosen, setOwnChosen] = useState<string[]>([]);
+  const chosen = props.chosen ?? ownChosen;
+  const setChosen = props.onChoose ?? setOwnChosen;
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const panel = buildThreadPanel({ rows, features, threads, names, now });

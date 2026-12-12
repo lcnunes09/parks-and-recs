@@ -66,23 +66,20 @@ test("you walk on a click but not on a drag; an agent called back to work ends a
   expect(sent).toEqual([]);
 });
 
-test("No fun budget: free agents go to a spot and the chat logs it; nobody says a written line", async ({
+test("No fun budget: free agents walk to a spot without a chat line; nobody says a written line", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.locator(".room canvas")).toBeVisible({ timeout: 20_000 });
 
-  // Free agents get up after their rest and walk to a spot: a quiet log line says so.
+  // Free agents walk to a spot, and the room shows it; Chat adds no "went to" line for it (slim-chat-lines).
   const chat = page.getByRole("region", { name: "Office chat" });
-  const went = chat.locator(".life", { hasText: /went to the / }).first();
-  await expect(went).toBeVisible({ timeout: 200_000 });
 
   // The office holds no written lines: without the fun budget nobody talks, so no conversation and no fun mark.
   await page.waitForTimeout(30_000);
   await expect(chat.getByRole("group", { name: /^at the / })).toHaveCount(0);
   await expect(chat).not.toContainText("fun tokens");
-  await chat.getByRole("button", { name: "Social" }).click();
-  await expect(went).toBeVisible();
+  await expect(chat).not.toContainText("went to");
   await page.screenshot({ path: "design-shots/desktop-life-log.png" });
 });

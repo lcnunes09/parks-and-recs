@@ -160,21 +160,26 @@ test("A second Codex session brings an extra Codex teammate, who leaves when the
   await expect(extra).toHaveCount(0, { timeout: 30_000 });
 });
 
-test("A hand-off shows in the chat: the agent that starts a helper says so, by name", async ({ page }) => {
+test("Chat says a step started and a stop for you, naming the thread, and never a hand-over", async ({
+  page,
+}) => {
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
 
+  const mine = { sessionId: "chat-qa", sessionName: "QA tester: Check the phone layout", project: "website" };
+  await office.post("session_finished", "qa-tester", mine);
+  await office.post("prompt_received", "qa-tester", mine);
   await office.post("subagent_started", "builder", { helper: "qa-tester", project: "website" });
-  await office.post("tool_started", "qa-tester", { tool: "Read" });
   await office.post("approval_requested", "release-keeper", { tool: "Bash" });
 
   const chat = page.getByRole("region", { name: "Office chat" });
-  await expect(chat).toContainText("Leo → Kenji");
-  await expect(chat).toContainText("Over to you, Kenji");
-  await expect(chat).toContainText("I need your OK to run a command");
+  await expect(chat).toContainText("Started QA in Check the phone layout");
+  await expect(chat).toContainText("Allow this action · wants to run a command");
+  await expect(chat).not.toContainText("Over to you");
+  await expect(chat.getByRole("button", { name: "Allow" })).toHaveCount(0);
 
   await chat.getByRole("button", { name: "Social" }).click();
-  await expect(chat).not.toContainText("Over to you, Kenji");
+  await expect(chat).not.toContainText("Started QA in");
 });
 
 test("A thread on your phone: Sam works it at his own desk, thinking, then using tools, then Replied", async ({

@@ -85,6 +85,42 @@ describe("App", () => {
     ).toBeDefined();
   });
 
+  it("Chat follows the Threads panel's project filter", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "idle" }] });
+    const lone = (project: string, sessionId: string) => ({
+      project,
+      sessionId,
+      teammate: "builder",
+      working: false,
+      title: `Work in ${project}`,
+      since: NOW,
+    });
+    store.getState().apply({
+      type: "threads",
+      threads: { lone: [lone("parks", "s1"), lone("lakeshore", "s2")], waiting: [] },
+    });
+    for (const project of ["parks", "lakeshore"]) {
+      store.getState().apply({
+        type: "chat",
+        line: { at: NOW, from: "builder", text: `Started in ${project}`, kind: "work", project },
+      });
+    }
+    render(<App store={store} clock={() => NOW} />);
+    const chat = screen.getByRole("region", { name: "Office chat" });
+    expect(within(chat).getByText(/Started in lakeshore/)).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: /All projects/ }));
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Show projects" })).getByRole("checkbox", {
+        name: /lakeshore/,
+      }),
+    );
+
+    expect(within(chat).queryByText(/Started in lakeshore/)).toBeNull();
+    expect(within(chat).getByText(/Started in parks/)).toBeDefined();
+  });
+
   it("shows the offline banner and selects an agent from the team list", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [] });
