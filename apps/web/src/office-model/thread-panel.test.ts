@@ -1,7 +1,7 @@
 import type { FeatureView, LoneRow, ThreadBoard } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
 import type { AgentRow } from "../store/office-store.ts";
-import { buildThreadPanel, visibleGroups, waitingCount } from "./thread-panel.ts";
+import { buildThreadPanel, readableName, visibleGroups, waitingCount } from "./thread-panel.ts";
 
 const NOW = Date.UTC(2026, 11, 8, 12, 0);
 const MIN = 60_000;
@@ -75,7 +75,7 @@ describe("a row of a piece of work", () => {
   it("draws the steps its chain has, done before now and not started after", () => {
     const [group] = panel({ features: [feature()] }).groups;
     const [thread] = group?.rows ?? [];
-    expect(thread?.title).toBe("role-seating");
+    expect(thread?.title).toBe("Role seating");
     expect(thread?.steps.map((s) => [s.label, s.tone])).toEqual([
       ["Spec", "done"],
       ["Build", "now"],
@@ -191,6 +191,17 @@ describe("a thread with no feature", () => {
     const [thread] = panel({ threads: { lone: [l], waiting: [] } }).groups[0]?.rows ?? [];
     expect(thread?.title).toBe("Fix the typo");
     expect(thread?.steps.map((s) => s.label)).toEqual(["Build"]);
+  });
+
+  it("reads a feature's name as a title: words apart, first letter capital, as Chat says it", () => {
+    for (const [name, title] of [
+      ["role-seating", "Role seating"],
+      ["smoke_flake", "Smoke flake"],
+      ["Export CSV", "Export CSV"],
+      ["a--b", "A b"],
+    ] as const) {
+      expect(readableName(name)).toBe(title);
+    }
   });
 
   it("says Untitled thread and draws no steps when nothing is known", () => {
