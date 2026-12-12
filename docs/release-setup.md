@@ -36,8 +36,10 @@ code. So the limit is built in three layers (the third is the one that matters m
    **Generate a private key**. GitHub downloads a `.pem` file: that is the key for step 3.
 
 2. **Install the App** on each project you want her to release, and only those.
-3. **Save the key** as `~/.parks-and-recs/rosa.pem` on the computer where the office runs (`chmod 600`). Never commit
-   it, paste it in a chat or put it in a cloud environment.
+3. **Save the key** as `~/.parks-and-recs/rosa.pem` on the computer where the office runs (`chmod 600`). That
+   folder is the office's own settings folder in your home folder, outside the repository clone, so git never sees the
+   key. As a safety net, the repository also ignores every `*.pem` file. Never paste the key in a chat, copy it into the
+   clone or put it in a cloud environment.
 4. **Set the main-line rule** in each project (Settings, Rules, Rulesets): target the default branch, turn on
    **Require a pull request before merging**, and leave Rosa's App **off the bypass list**.
 5. **Tell the office** by adding three lines to `~/.parks-and-recs/office.env`, then `npm run office:restart`:
