@@ -46,8 +46,8 @@ describe("App", () => {
     });
 
     expect(screen.getByRole("status").textContent).toBe("1 working · 0 need you · 0 free");
-    const teamList = screen.getByRole("navigation", { name: "Team" });
-    expect(within(teamList).getByText("Editing a file")).toBeDefined();
+    const threads = screen.getByRole("complementary", { name: "Threads" });
+    expect(within(threads).getByText("Working")).toBeDefined();
     // The chat says it too, in the same words, once the office says the line.
     act(() => {
       store
@@ -92,7 +92,9 @@ describe("App", () => {
     store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "blocked" }] });
     render(<App store={store} clock={() => NOW} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Show me" }));
+    fireEvent.click(
+      within(screen.getByRole("complementary", { name: "Threads" })).getByRole("button", { name: "Builder" }),
+    );
     expect(screen.getByRole("dialog", { name: "Builder" })).toBeDefined();
 
     fireEvent.keyDown(window, { key: "Escape" });
@@ -109,9 +111,7 @@ describe("App", () => {
     render(<App store={store} clock={() => NOW} />);
 
     const tray = screen.getByRole("complementary", { name: "For you" });
-    expect(screen.getByRole("complementary", { name: "Needs you" }).textContent).toContain(
-      "Nothing needs you",
-    );
+    expect(screen.getByRole("complementary", { name: "Threads" }).textContent).toContain("Nothing needs you");
     fireEvent.click(within(tray).getByRole("button", { name: "Show me" }));
     expect(
       within(screen.getByRole("dialog", { name: "Builder" })).getByText("Started on Fable 5.2"),
@@ -143,26 +143,25 @@ describe("App", () => {
     expect(container.querySelector(".office")?.classList.contains("floating")).toBe(false);
   });
 
-  it("starts on the Office view, with the team in a card that folds away", () => {
+  it("starts on the Office view, with the Threads panel in a card that folds away", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [] });
     render(<App store={store} clock={() => NOW} />);
     expect(screen.getByRole("tab", { name: "Office" }).getAttribute("aria-selected")).toBe("true");
 
-    fireEvent.click(screen.getByRole("button", { name: /^Team/ }));
-    expect(screen.queryByRole("navigation", { name: "Team" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Threads/ }));
+    expect(screen.queryByRole("region", { name: "Free" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Team/ }));
-    expect(screen.getByRole("navigation", { name: "Team" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /^Threads/ }));
+    expect(screen.getByRole("region", { name: "Free" })).toBeDefined();
   });
 
-  it("starts with the team folded on a phone, but keeps Needs you open", () => {
+  it("keeps the threads that need you open on a phone", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "blocked" }] });
     render(<App store={store} clock={() => NOW} narrow />);
 
-    expect(screen.queryByRole("navigation", { name: "Team" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Show me" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Builder" })).toBeDefined();
   });
 
   it("names the Control tower tab 'Tower' on a phone so all five views fit on one line (polish-office-ux)", () => {
@@ -177,15 +176,15 @@ describe("App", () => {
     expect(screen.getByRole("tab", { name: "Control tower" })).toBeDefined();
   });
 
-  it("keeps the summary, Needs you and the team together in one column on the left (prototype v4)", () => {
+  it("keeps the summary and the Threads panel together in one column on the left (prototype v4)", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "blocked" }] });
     render(<App store={store} clock={() => NOW} />);
 
     const column = screen.getByRole("region", { name: "Office panels" });
     expect(within(column).getByRole("status")).toBeDefined();
-    expect(within(column).getByRole("complementary", { name: "Needs you" })).toBeDefined();
-    expect(within(column).getByRole("navigation", { name: "Team" })).toBeDefined();
+    expect(within(column).getByRole("complementary", { name: "Threads" })).toBeDefined();
+    expect(within(column).getByRole("region", { name: "Free" })).toBeDefined();
   });
 
   it("opens Projects and Board as full pages over the room, with no Needs you button while nothing waits", () => {
@@ -203,11 +202,11 @@ describe("App", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "blocked" }] });
     const { container } = render(<App store={store} clock={() => NOW} />);
-    const tray = screen.getByRole("complementary", { name: "Needs you" });
-    fireEvent.click(within(tray).getByRole("button", { name: /Needs you/ }));
+    const tray = screen.getByRole("complementary", { name: "Threads" });
+    fireEvent.click(within(tray).getByRole("button", { name: /^Threads/ }));
     expect(
       within(tray)
-        .getByRole("button", { name: /Needs you/ })
+        .getByRole("button", { name: /^Threads/ })
         .getAttribute("aria-expanded"),
     ).toBe("false");
     // No button on the office view itself: Needs you is right there.
@@ -219,7 +218,7 @@ describe("App", () => {
     expect(container.querySelector(".office")?.getAttribute("data-view")).toBe("office");
     expect(
       within(tray)
-        .getByRole("button", { name: /Needs you/ })
+        .getByRole("button", { name: /^Threads/ })
         .getAttribute("aria-expanded"),
     ).toBe("true");
   });
@@ -230,7 +229,7 @@ describe("App", () => {
     render(<App store={store} clock={() => NOW} has3D={false} />);
 
     expect(screen.getByText(/3D room is unavailable/)).toBeDefined();
-    expect(screen.getByRole("complementary", { name: "Needs you" })).toBeDefined();
+    expect(screen.getByRole("complementary", { name: "Threads" })).toBeDefined();
     expect(screen.getByRole("tablist")).toBeDefined();
   });
 
@@ -270,7 +269,7 @@ describe("App", () => {
     render(<App store={store} clock={() => NOW} life={life} />);
 
     fireEvent.click(
-      within(screen.getByRole("navigation", { name: "Team" })).getByRole("button", { name: /Builder/ }),
+      within(screen.getByRole("complementary", { name: "Threads" })).getByRole("button", { name: /Builder/ }),
     );
 
     const card = screen.getByRole("dialog");
@@ -287,7 +286,7 @@ describe("App", () => {
     expect(screen.getByText("Cloud work: not set up · see docs/cloud-crew.md")).toBeDefined();
   });
 
-  it("Change your hair: a red bun shows in the room and in your avatar in the team list", () => {
+  it("Change your hair: a red bun shows in the room and in your avatar in the panel", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [] });
     const Room = ({ ceoLook }: RoomProps) => <p>{`room: you have ${ceoLook.style} ${ceoLook.hair} hair`}</p>;
@@ -299,7 +298,7 @@ describe("App", () => {
     fireEvent.change(within(look).getByLabelText("Hair colour"), { target: { value: "#b4472d" } });
 
     expect(screen.getByText("room: you have bun #b4472d hair")).toBeDefined();
-    const you = within(screen.getByRole("navigation", { name: "Team" })).getByRole("button", { name: /You/ });
+    const you = within(screen.getByRole("region", { name: "Free" })).getByRole("button", { name: /You/ });
     expect([...you.querySelectorAll("[fill]")].map((e) => e.getAttribute("fill"))).toContain("#b4472d");
   });
 

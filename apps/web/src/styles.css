@@ -2432,3 +2432,389 @@ a.thread-link {
   border-left: 3px solid var(--orange);
   background: var(--orange-soft);
 }
+
+/*
+ * The Threads panel (prototype "Team Area Threads"): projects as folding headers, a card for each thread with its
+ * labelled steps, free teammates at the bottom. It replaces Needs you and Team in the left column.
+ */
+.side > .threads-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+
+.threads-panel.waiting {
+  margin: 0 -16px;
+  padding: 8px 16px 8px 12px;
+  border-left: 4px solid var(--orange);
+}
+
+.threads-body {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.threads-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 2px 0 4px;
+}
+
+.threads-panel .link-pill,
+.threads-panel .filter-button {
+  padding: 1px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.threads-panel .filter-button {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.threads-panel .link-pill:hover,
+.threads-panel .filter-button:hover {
+  border-color: var(--green);
+}
+
+.threads-panel :is(button, a, select, input):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.filter-wrap {
+  position: relative;
+}
+
+.filter-pop {
+  position: absolute;
+  right: 0;
+  top: 28px;
+  z-index: 5;
+  display: grid;
+  gap: 2px;
+  min-width: 210px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 18%);
+}
+
+.filter-opt {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.filter-opt:hover {
+  background: var(--bg);
+}
+
+.filter-opt .since {
+  margin-left: auto;
+}
+
+/* A checkbox in the prototype's look: a rounded box that fills with the accent colour and a tick. */
+.filter-opt input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1.5px solid #b9c0c5;
+  border-radius: 5px;
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.filter-opt input:checked {
+  border-color: var(--green);
+  background: var(--green);
+}
+
+.filter-opt input:checked::after {
+  content: "";
+  width: 8px;
+  height: 4px;
+  border: 2px solid #ffffff;
+  border-top: 0;
+  border-right: 0;
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+
+.threads-panel .show-all {
+  border: 0;
+  background: none;
+  color: var(--green);
+  font-size: 12px;
+  text-align: left;
+  padding: 4px 8px;
+}
+
+.threads-panel .legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 2px 4px 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.threads-panel .legend .orange,
+.threads-panel .orange {
+  color: var(--orange-ink);
+}
+
+.threads-panel .nonote {
+  margin: 0;
+  padding: 4px;
+  color: var(--muted);
+}
+
+.thread-group {
+  margin-top: 6px;
+}
+
+.threads-panel .proj-h {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+}
+
+.threads-panel .proj-h:hover {
+  background: var(--bg);
+}
+
+.thread-row {
+  margin: 5px 0;
+  padding: 8px 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.thread-row.needs {
+  border: 2px solid var(--orange);
+  background: var(--orange-soft);
+}
+
+.thread-row.line {
+  border-style: dashed;
+  background: none;
+}
+
+.thread-top {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.thread-top .link-pill {
+  flex: none;
+}
+
+.threads-panel .thread-title {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.thread-state {
+  margin: 3px 0 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.thread-state.needs {
+  color: var(--orange-ink);
+}
+
+.thread-state.working {
+  color: var(--green);
+}
+
+.ask-buttons {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.threads-panel .ask-buttons button {
+  min-height: 28px;
+  padding: 3px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  font-size: 12px;
+}
+
+.threads-panel .ask-buttons .approve {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--panel);
+}
+
+.steps-track {
+  display: flex;
+  gap: 3px;
+  margin: 7px 0 2px;
+  padding: 0;
+  list-style: none;
+}
+
+.steps-track li {
+  flex: 1;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.steps-track i {
+  display: block;
+  height: 6px;
+  margin-bottom: 2px;
+  border-radius: 4px;
+  background: #e4e1da;
+}
+
+.steps-track .step-done i {
+  background: #7fb58a;
+}
+
+.steps-track .step-done {
+  color: var(--green);
+}
+
+.steps-track .step-now i {
+  background: var(--green);
+}
+
+.steps-track .step-now {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.steps-track .step-now.at-needs i {
+  background: var(--orange);
+}
+
+.steps-track .step-now.at-needs {
+  color: var(--orange-ink);
+}
+
+.steps-track .step-now.at-quiet i {
+  background: #9aa3a9;
+}
+
+.threads-panel .holder {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 5px 0 0;
+  font-size: 12px;
+}
+
+.trail-list {
+  margin: 7px 0 0;
+  padding: 7px 0 0;
+  border-top: 1px dashed var(--line);
+  font-size: 12px;
+  list-style: none;
+}
+
+.trail-list .lbl {
+  display: inline-block;
+  width: 48px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.free-box {
+  margin-top: 8px;
+  padding: 8px 4px 2px;
+  border-top: 1px solid var(--line);
+}
+
+.free-box .grp {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.free-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.free-list button {
+  display: grid;
+  grid-template-columns: 26px auto 1fr;
+  gap: 0 8px;
+  align-items: center;
+  width: 100%;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+}
+
+.free-list button:hover {
+  background: var(--bg);
+}
+
+/* Always grows for threads that wait on you; Chat keeps room for its header and at least two lines. */
+.floating .side > .threads-panel {
+  flex: 0 1 auto;
+}
+
+.floating .side > .team-section.chat {
+  flex: 1 1 0;
+  min-height: 8.5rem;
+}

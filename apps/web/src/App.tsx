@@ -2,18 +2,17 @@ import { Suspense, useCallback, useEffect, useMemo, useState, type ComponentType
 import { useStore } from "zustand";
 import { AgentCard } from "./panels/AgentCard.tsx";
 import { ChatSection } from "./panels/ChatSection.tsx";
-import { FoldHeader } from "./panels/FoldHeader.tsx";
 import { BoardTab } from "./panels/BoardTab.tsx";
 import type { OfficeCodeActions } from "./panels/OfficeCodeCard.tsx";
 import { ControlTowerTab } from "./panels/ControlTowerTab.tsx";
 import { KeyHelp } from "./panels/KeyHelp.tsx";
 import { ForYouTray } from "./panels/ForYouTray.tsx";
-import { NeedsYouTray } from "./panels/NeedsYouTray.tsx";
 import { OfflineBanner } from "./panels/OfflineBanner.tsx";
 import { ProjectsTab } from "./panels/ProjectsTab.tsx";
 import { SummaryLine } from "./panels/SummaryLine.tsx";
 import { Tabs } from "./panels/Tabs.tsx";
-import { TeamList } from "./panels/TeamList.tsx";
+import { cloudWorkWords } from "./panels/TeamList.tsx";
+import { ThreadsPanel } from "./panels/ThreadsPanel.tsx";
 import { TokensTab } from "./panels/TokensTab.tsx";
 import { YouCard } from "./panels/YouCard.tsx";
 import type { AnswerWithAlways, ModelAction } from "./panels/ModelRule.tsx";
@@ -157,7 +156,7 @@ export function App({
   );
   const now = useNow(clock);
   const [view, setView] = useState("office");
-  const [teamOpen, setTeamOpen] = useState(!narrow);
+  const [boardStart, setBoardStart] = useState<"threads" | "teammates">("threads");
   const [chatOpen, setChatOpen] = useState(!narrow);
   const [needsOpen, setNeedsOpen] = useState(true);
   const closeCard = useCallback(() => {
@@ -209,48 +208,38 @@ export function App({
       )}
       <section className="card side" aria-label="Office panels">
         <SummaryLine rows={rows} now={now} version={version} />
-        <NeedsYouTray
+        <ThreadsPanel
           rows={rows}
+          features={features}
+          threads={threads}
+          names={projectNames}
           now={now}
-          onShow={select}
+          count={queue.count + officeCode.waiting.length}
+          onSelect={select}
+          onOpenYou={() => {
+            openYou(true);
+          }}
+          ceoLook={ceoLook}
           questions={questions}
           modelRules={modelRules}
           {...(onAnswer ? { onAnswer } : {})}
           {...(onModelAction ? { onModelAction } : {})}
-          jumpKey={alerts.jumpKey}
-          features={features}
           {...(onApproveFeature ? { onApproveFeature } : {})}
+          {...(onChooseRole ? { onChooseRole } : {})}
           joinRequests={officeCode.waiting}
           {...(officeCodeActions ? { onJoinAnswer: officeCodeActions.answer } : {})}
+          jumpKey={alerts.jumpKey}
           open={needsOpen}
           onToggle={() => {
             setNeedsOpen(!needsOpen);
           }}
+          onTeamDetails={() => {
+            setBoardStart("teammates");
+            setView("board");
+          }}
+          {...(cloudCrew ? { cloudWork: cloudWorkWords(cloudCrew) } : {})}
         />
         <ForYouTray rows={rows} now={now} seen={seen} onShow={select} onSeen={markSeen} />
-        <section className="team-section">
-          <FoldHeader
-            title="Team"
-            open={teamOpen}
-            onToggle={() => {
-              setTeamOpen(!teamOpen);
-            }}
-            count={rows.length}
-          />
-          {teamOpen && (
-            <TeamList
-              rows={rows}
-              now={now}
-              onSelect={select}
-              ceoLook={ceoLook}
-              onOpenYou={() => {
-                openYou(true);
-              }}
-              cloudCrew={cloudCrew}
-              modelRules={modelRules}
-            />
-          )}
-        </section>
         <ChatSection
           rows={rows}
           chat={chat}
@@ -285,6 +274,8 @@ export function App({
             label: "Board",
             panel: (
               <BoardTab
+                key={boardStart}
+                startView={boardStart}
                 rows={rows}
                 now={now}
                 onSelect={select}

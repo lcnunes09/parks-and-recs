@@ -33,6 +33,8 @@ export interface BoardTabProps {
   readonly threads?: ThreadBoard;
   /** Sends the role you chose for a thread with no role yet (seat-threads-by-role). */
   readonly onChooseRole?: (sessionId: string, role: string) => void;
+  /** Which view opens first: the Threads panel's "Team details" link opens the Teammates view. */
+  readonly startView?: "threads" | "teammates";
 }
 
 const NO_THREADS: ThreadBoard = { lone: [], waiting: [] };
@@ -52,8 +54,9 @@ export function BoardTab({
   features = [],
   threads = NO_THREADS,
   onChooseRole,
+  startView = "threads",
 }: BoardTabProps) {
-  const [view, setView] = useState<"threads" | "teammates">("threads");
+  const [view, setView] = useState<"threads" | "teammates">(startView);
   // When nobody has reported a number, say so once and show dashes (spec: polish-office-ux, Quiet pages say so once).
   const nobodyReported = rows.every((row) => row.work === undefined);
   return (

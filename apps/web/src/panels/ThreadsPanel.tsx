@@ -3,6 +3,7 @@ import { ROLE_NAMES, ROLE_TAGS, type FeatureView, type ThreadBoard } from "@park
 import {
   buildThreadPanel,
   gateWords,
+  inTheCloud,
   nameOf,
   NO_MODEL_RULES,
   projectColour,
@@ -16,6 +17,7 @@ import {
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, CeoAvatar } from "./Avatar.tsx";
+import { Star } from "./Star.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
 import { JoinRequests } from "./JoinRequests.tsx";
 import { ModelNeeds, type AnswerWithAlways, type ModelAction } from "./ModelRule.tsx";
@@ -161,7 +163,9 @@ function Row({
         <p className="holder">
           <Avatar row={holderRow} />
           <span className="name">{row.holder.name}</span>
+          <Star row={holderRow} />
           <span className="chip">{row.holder.role}</span>
+          {inTheCloud(holderRow) && <span className="chip chip-cloud">In the cloud</span>}
           {row.holder.model !== undefined && <span className="chip">{row.holder.model}</span>}
         </p>
       )}
@@ -406,6 +410,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
                     >
                       {row !== undefined && <Avatar row={row} />}
                       <span className="name">{row === undefined ? f.name : nameOf(row)}</span>
+                      {row !== undefined && <Star row={row} />}
                       <span className="role">{f.role}</span>
                     </button>
                   </li>
@@ -413,6 +418,19 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
               })}
             </ul>
           </section>
+          {count > 0 && (
+            <p className="hint">
+              {props.onAnswer === undefined
+                ? "Answer in Claude Code, where the agent asked."
+                : "Allow or Not now here, or answer in Claude Code."}
+              {props.jumpKey === true && (
+                <>
+                  {" "}
+                  <kbd>N</kbd> jumps to the next one.
+                </>
+              )}
+            </p>
+          )}
           {props.cloudWork !== undefined && <p className="cloud-work">{props.cloudWork}</p>}
         </div>
       )}
