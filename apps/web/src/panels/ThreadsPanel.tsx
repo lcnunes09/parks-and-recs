@@ -19,6 +19,7 @@ import {
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, CeoAvatar } from "./Avatar.tsx";
 import { Star } from "./Star.tsx";
+import { projectFilterWords } from "./project-filter-words.ts";
 import { OutsideToolChip } from "./HarnessIcons.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
 import { JoinRequests } from "./JoinRequests.tsx";
@@ -241,12 +242,7 @@ function Filter({
   readonly onChoose: (next: string[]) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const label =
-    chosen.length === 0 || chosen.length === groups.length
-      ? "All projects"
-      : chosen.length === 1
-        ? (groups.find((g) => g.project === chosen[0])?.name ?? "1 project")
-        : `${String(chosen.length)} projects`;
+  const label = projectFilterWords(chosen, groups);
   const shown = (project: string) => chosen.length === 0 || chosen.includes(project);
   return (
     <span className="filter-wrap">

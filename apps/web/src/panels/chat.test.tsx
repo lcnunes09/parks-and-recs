@@ -189,6 +189,17 @@ describe("ChatSection", () => {
     });
   });
 
+  describe("the note beside the filters", () => {
+    it("says what the Threads panel's project filter says, in the panel's own words", () => {
+      const { rerender } = render(<ChatSection rows={rows} chat={[]} open onToggle={vi.fn()} />);
+      expect(screen.getByText("All projects")).toBeTruthy();
+
+      rerender(<ChatSection rows={rows} chat={[]} open onToggle={vi.fn()} projectWords="2 projects" />);
+      expect(screen.getByText("2 projects")).toBeTruthy();
+      expect(screen.queryByText(/Chosen projects/)).toBeNull();
+    });
+  });
+
   describe("the look the drawing gives each kind of line", () => {
     it("a café line is a soft bubble; a work line is plain text", () => {
       const work: ChatLine = { at: AT, from: "builder", text: "Started Build", kind: "work" };
