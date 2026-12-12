@@ -6,10 +6,12 @@
   --muted: #5d6b63;
   --line: #d5e2d4;
   --green: #2f8a5b;
+  /* The drawing's red-orange: a waiting row's border, its fill and the Chat bar all use the same three. */
+  --orange: #e8541a;
+  --orange-soft: #fffaf7;
+  --ask-tint: #fdece4;
   /* Green for small text (a thread's title in Chat): at least 4.5 to 1 on the card in both colour schemes. */
   --green-ink: #1f7a4f;
-  --orange: #f08a24;
-  --orange-soft: #fff1e3;
   /* Orange for words and for the fill behind white words, both at 4.5:1 or better (polish-office-ux). */
   --orange-ink: #a8420a;
   --need-fill: #c2410c;
@@ -31,6 +33,7 @@
     --muted: #9fb0a6;
     --line: #2c3a32;
     --orange-soft: #3a2a1a;
+    --ask-tint: #4a2e1f;
     --orange-ink: #ffb27a;
     --low-ink: #ff8f8a;
     --teal-soft: #15302f;
@@ -2619,9 +2622,13 @@ a.thread-link {
   background: none;
 }
 
+.thread-row.holding {
+  border-color: var(--orange);
+}
+
 /* A thread with no role yet: a dashed row that holds a place on the generalist (the drawing's "holding place"). */
 .thread-row.holding .thread-state {
-  color: var(--muted);
+  color: var(--orange-ink);
 }
 
 .thread-row .holding-line {
@@ -2679,6 +2686,22 @@ a.thread-link {
 
 .thread-state.working {
   color: var(--green);
+}
+
+/* What a waiting row asks, with its buttons, in one tinted box (the drawing's ask). */
+.ask-box {
+  margin: 6px 0 2px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--ask-tint);
+}
+
+.ask-box .thread-state {
+  margin: 0;
+}
+
+.ask-box .ask-buttons {
+  margin-top: 5px;
 }
 
 .ask-buttons {
