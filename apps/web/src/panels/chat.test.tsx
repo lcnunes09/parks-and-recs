@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatLine } from "@parks-and-recs/core";
 import { named } from "../test-support/rows.ts";
 import { ChatSection } from "./ChatSection.tsx";
@@ -318,6 +318,76 @@ describe("ChatSection", () => {
 
       expect(section.scrollTop).toBe(0);
       expect(screen.getByRole("button", { name: "↓ 2 new" })).toBeTruthy();
+    });
+
+    describe("when the section is squeezed (a thread starts waiting and the Threads panel grows)", () => {
+      const watchers: (() => void)[] = [];
+      const resized = () => {
+        for (const callback of watchers) callback();
+      };
+      beforeEach(() => {
+        vi.stubGlobal(
+          "ResizeObserver",
+          class {
+            constructor(callback: () => void) {
+              watchers.push(callback);
+            }
+            observe(): void {}
+            disconnect(): void {}
+          },
+        );
+      });
+      afterEach(() => {
+        vi.unstubAllGlobals();
+        watchers.length = 0;
+      });
+
+      it("keeps following: still at the bottom after the squeeze, so the newest lines stay in view", () => {
+        render(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} />);
+        const section = screen.getByRole("region", { name: "Office chat" });
+        sized(section, 800); // at the bottom: 800 + 200 = 1000
+
+        Object.defineProperty(section, "clientHeight", { configurable: true, value: 120 });
+        resized();
+
+        expect(section.scrollTop).toBe(1000);
+      });
+
+      it("a line that arrives right after the squeeze is followed, not counted as unread", () => {
+        const { rerender } = render(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} />);
+        const section = screen.getByRole("region", { name: "Office chat" });
+        sized(section, 800);
+        // The squeeze comes first (no scroll event: the reader did not move), then the new line.
+        Object.defineProperty(section, "clientHeight", { configurable: true, value: 120 });
+
+        rerender(<ChatSection rows={rows} chat={[...chat, ...more(1)]} open onToggle={vi.fn()} />);
+
+        expect(section.scrollTop).toBe(1000);
+        expect(screen.queryByRole("button", { name: /new/ })).toBeNull();
+      });
+
+      it("a scroll event the squeeze causes, with no movement, does not end following", () => {
+        render(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} />);
+        const section = screen.getByRole("region", { name: "Office chat" });
+        sized(section, 800);
+
+        Object.defineProperty(section, "clientHeight", { configurable: true, value: 120 });
+        fireEvent.scroll(section); // the browser reports a scroll, but the reader did not move
+        resized();
+
+        expect(section.scrollTop).toBe(1000);
+      });
+
+      it("leaves a reader who scrolled back where they are", () => {
+        render(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} />);
+        const section = screen.getByRole("region", { name: "Office chat" });
+        sized(section, 100);
+
+        Object.defineProperty(section, "clientHeight", { configurable: true, value: 120 });
+        resized();
+
+        expect(section.scrollTop).toBe(100);
+      });
     });
 
     it("Scrolling back to the bottom clears the count", () => {
