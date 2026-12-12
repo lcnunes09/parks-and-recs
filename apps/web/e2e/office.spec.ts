@@ -25,14 +25,13 @@ test("the private link opens the office, clears the address bar and shows change
   await office.post("approval_requested", "reviewer");
 
   await expect(page.getByRole("status")).toHaveText(/^1 working · 1 needs you · /);
-  const team = page.getByRole("navigation", { name: "Team" }).getByRole("button");
-  // You come first (your own card), then the agents, most urgent first.
-  await expect(team.nth(0)).toContainText("You");
-  await expect(team.nth(1)).toContainText("Priya");
-  await expect(team.nth(1)).toContainText("Reviewer");
-  await expect(team.nth(2)).toContainText("Editing a file");
+  const threads = page.getByRole("complementary", { name: "Threads" });
+  // What waits on you comes first and says what it needs; the working teammate says what it is doing.
+  await expect(threads.locator(".thread-row").first()).toContainText("Priya");
+  await expect(threads.locator(".thread-row").first()).toContainText("Reviewer");
+  await expect(threads).toContainText("Editing a file");
 
-  await page.getByRole("button", { name: "Show me" }).click();
+  await threads.getByRole("button", { name: "Priya", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Priya" })).toContainText("Needs your OK");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -78,7 +77,7 @@ test("No command text: a command shows as running a command, and the command its
   // A note with an extra field the office does not allow: the office drops it before storing anything.
   await office.post("tool_started", "release-keeper", { tool: "Bash", command: "echo private-words-xyz" });
 
-  const team = page.getByRole("navigation", { name: "Team" });
+  const team = page.getByRole("complementary", { name: "Threads" });
   await expect(team).toContainText("Running a command");
   await page.getByRole("tab", { name: "Control tower" }).click();
   await expect(page.getByRole("heading", { name: "Control tower" })).toBeVisible();
@@ -94,9 +93,9 @@ test("Work on the laptop shows on the desk PC: a note from another computer show
   // The same note the relay hands over from your laptop (the relay itself is covered by its own tests).
   await office.post("tool_started", "builder", { tool: "Edit", device: "Laptop", runsIn: "terminal" });
 
-  const leo = page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Leo/ });
-  await expect(leo).toContainText("Editing a file");
-  await leo.click();
+  const threads = page.getByRole("complementary", { name: "Threads" });
+  await expect(threads.locator(".thread-row").filter({ hasText: "Leo" })).toContainText("Editing a file");
+  await threads.getByRole("button", { name: "Leo", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Leo" })).toContainText("Laptop");
 });
 
@@ -107,23 +106,29 @@ test("A Codex session shows on its teammate: Remy works at the Codex desk, marke
   await expect(page.getByRole("status")).toBeVisible();
 
   // The note the Codex reporter sends (the reporter itself is covered by the hooks package's tests).
-  const codex = { source: "codex_hook", model: "gpt-5.3-codex" };
+  const codex = {
+    source: "codex_hook",
+    model: "gpt-5.3-codex",
+    sessionId: "first",
+    sessionName: "Builder: Fix the tests",
+  };
   await office.post("session_started", "codex", codex);
   await office.post("tool_started", "codex", { ...codex, tool: "Bash" });
 
-  const remy = page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Remy/ });
+  const threads = page.getByRole("complementary", { name: "Threads" });
+  const remy = threads.locator(".thread-row").filter({ hasText: "Remy" });
   await expect(remy).toContainText("Running a command");
   await expect(remy.getByRole("img", { name: "Runs in OpenAI Codex" })).toHaveText("Codex");
   // The model chip states Codex's model as a fact, never "Not approved".
   await expect(remy).toContainText("gpt-5.3-codex");
   await expect(remy).not.toContainText("Not approved");
 
-  await remy.click();
+  await remy.getByRole("button", { name: "Remy", exact: true }).click();
   const card = page.getByRole("dialog", { name: "Remy" });
   await expect(card).toContainText("OpenAI Codex");
   await expect(card).toContainText("the Sonnet 5.5 rule is for the Claude team");
   // Your Sonnet 5.5 rule is for the Claude team: Codex's model raises nothing in Needs you.
-  await expect(page.getByRole("complementary", { name: "Needs you" })).not.toContainText("gpt-5.3-codex");
+  await expect(page.getByRole("complementary", { name: "Threads" })).not.toContainText("Not approved");
 });
 
 test("A second Codex session brings an extra Codex teammate, who leaves when the session ends (connect-codex-windows-app)", async ({
@@ -131,7 +136,7 @@ test("A second Codex session brings an extra Codex teammate, who leaves when the
 }) => {
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
-  const codex = { source: "codex_hook", model: "gpt-5.3-codex" };
+  const codex = { source: "codex_hook", model: "gpt-5.3-codex", sessionName: "Builder: Check the docs" };
 
   // Remy's session from the test above is still running; a second one, in the Windows desktop app, arrives.
   await office.post("tool_started", "codex", {
@@ -142,8 +147,8 @@ test("A second Codex session brings an extra Codex teammate, who leaves when the
   });
 
   const extra = page
-    .getByRole("navigation", { name: "Team" })
-    .getByRole("button")
+    .getByRole("complementary", { name: "Threads" })
+    .locator(".thread-row")
     .filter({ has: page.getByRole("img", { name: "Runs in OpenAI Codex" }) })
     .filter({ hasNotText: "Remy" });
   await expect(extra).toHaveCount(1);
@@ -181,8 +186,15 @@ test("A thread on your phone: Sam works it at his own desk, thinking, then using
   // The 3D room loads first: on a machine without a graphics card (CI) it keeps the page busy for seconds,
   // and office life only starts ticking (and fills the card's need bars) once it is done.
   await expect(page.locator(".room canvas")).toBeVisible({ timeout: 20_000 });
-  const cloud = { runsIn: "cloud", cloudEnv: "Default", startedFrom: "remote_projects" };
-  const sam = page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Sam/ });
+  const cloud = {
+    runsIn: "cloud",
+    cloudEnv: "Default",
+    startedFrom: "remote_projects",
+    sessionId: "phone-thread",
+    sessionName: "Generalist: Plan the week",
+  };
+  const threads = page.getByRole("complementary", { name: "Threads" });
+  const sam = threads.locator(".thread-row").filter({ hasText: "Plan the week" });
 
   await office.post("prompt_received", "generalist", cloud);
   await expect(sam).toContainText("Thinking");
@@ -193,13 +205,13 @@ test("A thread on your phone: Sam works it at his own desk, thinking, then using
 
   await office.post("tool_finished", "generalist", { ...cloud, tool: "Bash" });
   await office.post("reply_ready", "generalist", cloud);
-  await expect(sam).toContainText("Replied");
+  await expect(sam).toContainText("Has an answer for you");
   // Nobody new appears, and there is no patio or Cloud crew group any more.
   await expect(page.getByRole("group", { name: "Cloud crew" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Patio" })).toHaveCount(0);
   await expect(page.locator(".cloud-work")).toHaveText("Cloud work: not set up · see docs/cloud-crew.md");
 
-  await sam.click();
+  await sam.getByRole("button", { name: "Sam", exact: true }).click();
   const card = page.getByRole("dialog", { name: "Sam" });
   // Where the request came from: the environment you named and the surface it was started from.
   await expect(card).toContainText("Claude's cloud · Default");
@@ -214,15 +226,24 @@ test("Two cloud threads: each gets its own teammate, both in Claude's cloud (one
   await expect(page.getByRole("status")).toBeVisible();
   const cloud = { runsIn: "cloud", cloudEnv: "Default" };
 
-  await office.post("prompt_received", "generalist", { ...cloud, sessionId: "thread-one" });
-  await office.post("approval_requested", "generalist", { ...cloud, sessionId: "thread-two", tool: "Bash" });
+  await office.post("prompt_received", "generalist", {
+    ...cloud,
+    sessionId: "thread-one",
+    sessionName: "Generalist: First idea",
+  });
+  await office.post("approval_requested", "generalist", {
+    ...cloud,
+    sessionId: "thread-two",
+    sessionName: "Generalist: Second idea",
+    tool: "Bash",
+  });
 
-  const team = page.getByRole("navigation", { name: "Team" }).getByRole("button");
-  const waiting = team.filter({ hasText: "Waiting for you" }).filter({ hasText: "In the cloud" });
+  const team = page.getByRole("complementary", { name: "Threads" }).locator(".thread-row");
+  const waiting = team.filter({ hasText: "Allow this action" }).filter({ hasText: "In the cloud" });
   const thinking = team.filter({ hasText: "Thinking" }).filter({ hasText: "In the cloud" });
   await expect(waiting).toHaveCount(1);
   await expect(thinking).toHaveCount(1);
-  await waiting.click();
+  await waiting.locator(".thread-title").click();
   await expect(page.getByRole("dialog")).toContainText("Claude's cloud · Default");
   // A thread waiting for you holds its teammate for good, so end both: later tests share this office.
   await office.post("session_finished", "generalist", { ...cloud, sessionId: "thread-one" });
@@ -258,7 +279,7 @@ test("a browser that never had the key sees no activity and is told how to get t
   await page.goto(office.address);
 
   await expect(page.getByText("npm run office:open")).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Team" })).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Threads" })).toHaveCount(0);
 });
 
 test("a wrong key is forgotten and explained", async ({ page }) => {

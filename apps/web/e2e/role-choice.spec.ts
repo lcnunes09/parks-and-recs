@@ -27,11 +27,18 @@ test("choosing a role for a thread with no role seats it on that teammate and ke
   });
   await page.getByRole("tab", { name: "Board" }).click();
   await page.getByRole("button", { name: "Teammates", exact: true }).click();
-  await expect(page.getByText("No role yet", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("tabpanel", { name: "Board" }).getByText("No role yet", { exact: true }),
+  ).toBeVisible();
   await page.screenshot({ path: "design-shots/desktop-role-choice.png" });
 
-  await page.getByLabel("Choose a role").selectOption({ label: "Reviewer" });
-  await expect(page.getByText("No role yet", { exact: true })).toBeHidden();
+  await page
+    .getByRole("tabpanel", { name: "Board" })
+    .getByLabel("Choose a role")
+    .selectOption({ label: "Reviewer" });
+  await expect(
+    page.getByRole("tabpanel", { name: "Board" }).getByText("No role yet", { exact: true }),
+  ).toBeHidden();
   const reviewer = page.locator("table.teammates tbody tr", { hasText: "Reviewer" }).first();
   await expect(reviewer).toContainText("role-demo");
 
@@ -39,7 +46,9 @@ test("choosing a role for a thread with no role seats it on that teammate and ke
   await page.reload();
   await page.getByRole("tab", { name: "Board" }).click();
   await page.getByRole("button", { name: "Teammates", exact: true }).click();
-  await expect(page.getByText("No role yet", { exact: true })).toBeHidden();
+  await expect(
+    page.getByRole("tabpanel", { name: "Board" }).getByText("No role yet", { exact: true }),
+  ).toBeHidden();
   await expect(page.locator("table.teammates tbody tr", { hasText: "Reviewer" }).first()).toContainText(
     "role-demo",
   );

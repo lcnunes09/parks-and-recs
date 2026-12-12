@@ -53,51 +53,46 @@ function inView(item: Locator): Promise<boolean> {
 test("On another page Needs you is a button on the tabs, only while something waits", async ({ page }) => {
   await open(page);
   await page.getByRole("tab", { name: "Projects" }).click();
-  await expect(page.getByRole("complementary", { name: "Needs you" })).toBeHidden();
-  await expect(page.getByRole("button", { name: /Needs you/ })).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Threads" })).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Needs you/ })).toHaveCount(0);
 
   await office.post("approval_requested", "builder", { tool: "Bash" });
   await page.getByRole("tab", { name: "Board" }).click();
-  const back = page.getByRole("button", { name: /Needs you/ });
+  const back = page.getByRole("button", { name: /^Needs you/ });
   await expect(back).toBeVisible();
   await page.screenshot({ path: "design-shots/desktop-board-needs-you-button.png" });
 
   await back.click();
   await expect(page.getByRole("tab", { name: "Office" })).toHaveAttribute("aria-selected", "true");
-  const tray = page.getByRole("complementary", { name: "Needs you" });
-  await expect(tray.getByRole("button", { name: /Needs you/ })).toHaveAttribute("aria-expanded", "true");
+  const tray = page.getByRole("complementary", { name: "Threads" });
+  await expect(tray.getByRole("button", { name: /^Threads/ })).toHaveAttribute("aria-expanded", "true");
 });
 
-test("Needs you stays in sight: a long team and a busy chat never squeeze it", async ({ page }) => {
+test("The Threads panel grows for what waits on you, and Chat keeps its header and two lines", async ({
+  page,
+}) => {
   await open(page);
   await office.post("approval_requested", "reviewer", { tool: "Bash" });
   await busyChat(page);
 
-  const tray = page.getByRole("complementary", { name: "Needs you" });
-  await expect(tray.getByRole("button", { name: "Show me" }).first()).toBeVisible();
-  // The whole ask shows: the tray does not scroll, and its "Show me" is inside the window.
-  expect(await tray.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
-  expect(await inView(tray.getByRole("button", { name: "Show me" }).first())).toBe(true);
+  const tray = page.getByRole("complementary", { name: "Threads" });
+  const ask = tray.getByText(/Allow this action/).first();
+  await expect(ask).toBeVisible();
+  expect(await inView(ask)).toBe(true);
 
-  // Team and Chat share the rest, Team getting more (polish-office-ux): at least four people show without
-  // scrolling, and Chat is the shorter of the two.
-  const team = await page.locator(".side > .team-section:not(.chat)").boundingBox();
+  // Chat never shrinks below its header, its filters and two lines, however long the team and the chat are.
   const chat = await page.getByRole("region", { name: "Office chat" }).boundingBox();
-  expect(team && chat && team.height > 120 && chat.height >= 119).toBeTruthy();
-  expect(team && chat && team.height > chat.height).toBeTruthy();
-  const rows = page.getByRole("navigation", { name: "Team" }).getByRole("button");
-  let visible = 0;
-  for (let i = 0; i < (await rows.count()); i += 1) if (await inView(rows.nth(i))) visible += 1;
-  expect(visible).toBeGreaterThanOrEqual(4);
+  expect(chat && chat.height >= 119).toBeTruthy();
   await page.screenshot({ path: "design-shots/desktop-left-column.png" });
 });
 
-test("Chat folded: Team grows into the space", async ({ page }) => {
+test("Chat folded: the Threads panel shows all its rows without scrolling", async ({ page }) => {
   await open(page);
-  const before = await page.locator(".side > .team-section:not(.chat)").boundingBox();
+  const panel = page.locator(".side > .threads-panel");
   await page.getByRole("region", { name: "Office chat" }).getByRole("button", { name: /Chat/ }).click();
-  const after = await page.locator(".side > .team-section:not(.chat)").boundingBox();
-  expect(before && after && after.height >= before.height).toBeTruthy();
+  // The room Chat gave up goes to the panel: nothing in it is cut off. (Its rows change as the office lives, so
+  // the check is on what is cut off, not on one height measured twice.)
+  await expect.poll(() => panel.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
 });
 
 test("The chat follows the newest line, and waits with '↓ N new' while you read back", async ({ page }) => {

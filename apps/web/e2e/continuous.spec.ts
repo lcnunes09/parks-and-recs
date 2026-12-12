@@ -32,7 +32,7 @@ async function placeOf(page: Page, name: string) {
   // Only the tab in front gets animation frames; a tab behind it shows where people were when it lost the front,
   // so two windows read from behind can disagree for as long as you look.
   await page.bringToFront();
-  await page.getByRole("navigation", { name: "Team" }).getByRole("button", { name }).click();
+  await page.getByRole("complementary", { name: "Threads" }).getByRole("button", { name }).first().click();
   const card = page.getByRole("dialog", { name });
   // The card's "Where" line.
   const place = card.locator("dt", { hasText: /^Where$/ }).locator("xpath=following-sibling::dd[1]");

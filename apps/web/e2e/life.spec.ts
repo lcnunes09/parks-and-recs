@@ -50,8 +50,9 @@ test("you walk on a click but not on a drag; an agent called back to work ends a
 
   // A free agent is up and about, or gets up after its rest (the office's day was already running)…
   await page
-    .getByRole("navigation", { name: "Team" })
+    .getByRole("complementary", { name: "Threads" })
     .getByRole("button", { name: /Builder/ })
+    .first()
     .click();
   const card = page.getByRole("dialog", { name: "Leo" });
   await expect(card.getByRole("meter")).toHaveCount(5);

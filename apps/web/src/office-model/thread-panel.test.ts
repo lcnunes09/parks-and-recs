@@ -97,6 +97,20 @@ describe("a row of a piece of work", () => {
     expect(thread?.steps.map((s) => s.label)).toEqual(["Build", "Review", "Ship"]);
   });
 
+  it("lists who did each step that was seen, with the role and the model of its thread", () => {
+    const f = feature({
+      steps: [
+        { stage: "spec", seen: true, teammate: "spec-writer", model: "claude-sonnet-5-5", working: false },
+        { stage: "build", seen: true, teammate: "builder", working: true },
+        { stage: "review", seen: false, working: false },
+      ],
+    });
+    const [thread] = panel({ features: [f] }).groups[0]?.rows ?? [];
+    expect(thread?.steps[0]?.by).toEqual({ name: "Iris", role: "Spec writer", model: "Sonnet 5.5" });
+    expect(thread?.steps[1]?.by).toMatchObject({ name: "Leo", role: "Builder" });
+    expect(thread?.steps[2]?.by).toBeUndefined();
+  });
+
   it("names the teammate holding the current step, with their role", () => {
     const [thread] = panel({ features: [feature()] }).groups[0]?.rows ?? [];
     expect(thread?.holder).toMatchObject({ agentId: "builder", name: "Leo", role: "Builder" });
@@ -189,6 +203,16 @@ describe("a thread with no feature", () => {
     const l = lone({ roleMissing: true });
     const [thread] = panel({ threads: { lone: [l], waiting: [] } }).groups[0]?.rows ?? [];
     expect(thread).toMatchObject({ state: "needs", stateWords: "No role yet", sessionId: "s1" });
+  });
+
+  it("keeps a question open on a thread with no role, and still offers the role", () => {
+    const l = lone({
+      roleMissing: true,
+      waiting: { kind: "allow", text: "Allow this action", canAnswer: true },
+    });
+    const [thread] = panel({ threads: { lone: [l], waiting: [] } }).groups[0]?.rows ?? [];
+    expect(thread).toMatchObject({ state: "needs", stateWords: "Allow this action", roleMissing: true });
+    expect(thread?.ask?.kind).toBe("allow");
   });
 
   it("carries the pull request badge", () => {
@@ -298,5 +322,40 @@ describe("an agent that holds no thread row", () => {
       sessionName: "Builder: morning mail",
     });
     expect(panel({ rows }).groups[0]?.rows[0]?.title).toBe("morning mail");
+  });
+});
+
+describe("what a working row says it does", () => {
+  it("says what the teammate is doing, in the office's words for the tool", () => {
+    const rows = changed("builder", { state: "calling_tool", tool: "Edit", lastHeardAt: NOW - MIN });
+    const [thread] = panel({ rows, features: [feature()] }).groups[0]?.rows ?? [];
+    expect(thread).toMatchObject({ state: "working", stateWords: "Working", doing: "Editing a file" });
+  });
+
+  it("says there is no news when the office has not heard from a working teammate for a while", () => {
+    const rows = changed("builder", { state: "thinking", lastHeardAt: NOW - 12 * MIN });
+    const [thread] = panel({ rows, features: [feature()] }).groups[0]?.rows ?? [];
+    expect(thread).toMatchObject({ state: "quiet", stateWords: "No news for 12 min" });
+  });
+
+  it("keeps saying what the teammate was doing while there is no news", () => {
+    const rows = changed("builder", { state: "calling_tool", tool: "Bash", lastHeardAt: NOW - 12 * MIN });
+    const [thread] = panel({ rows, features: [feature()] }).groups[0]?.rows ?? [];
+    expect(thread).toMatchObject({ state: "quiet", doing: "Running a command" });
+  });
+});
+
+describe("a quiet row says how its teammate is", () => {
+  it("says Replied when the thread has an answer for you", () => {
+    const rows = changed("generalist", { state: "replied" });
+    const [thread] =
+      panel({ rows, threads: { lone: [lone({ working: false })], waiting: [] } }).groups[0]?.rows ?? [];
+    expect(thread).toMatchObject({ state: "quiet", stateWords: "Replied" });
+  });
+
+  it("says Thinking when that is all the office knows about the work", () => {
+    const rows = changed("builder", { state: "thinking", lastHeardAt: NOW - MIN });
+    const [thread] = panel({ rows, features: [feature()] }).groups[0]?.rows ?? [];
+    expect(thread).toMatchObject({ state: "working", doing: "Thinking" });
   });
 });

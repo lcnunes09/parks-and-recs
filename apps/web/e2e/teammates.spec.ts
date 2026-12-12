@@ -36,8 +36,12 @@ test("the Board switches to a Teammates view with a count line, extras and a hel
 
   await expect(page.getByRole("button", { name: "Teammates", pressed: true })).toBeVisible();
   await expect(page.locator(".teammate-count")).toContainText(/teammates · 4 extras · 1 waiting in line/);
-  await expect(page.getByText(/^Waiting .* for a Builder · first in line$/)).toBeVisible();
-  await expect(page.getByText("Builder, extra").first()).toBeVisible();
+  await expect(
+    page.getByRole("tabpanel", { name: "Board" }).getByText(/^Waiting .* for a Builder · first in line$/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("tabpanel", { name: "Board" }).getByText("Builder, extra").first(),
+  ).toBeVisible();
   await expect(page.getByText("No role yet · held here")).toBeVisible();
   // Tall enough to show the whole table and the rows for the thread in line and the one with no role.
   await page.setViewportSize({ width: 1280, height: 1250 });

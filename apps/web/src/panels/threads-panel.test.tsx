@@ -1,0 +1,233 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { FeatureView, LoneRow, ThreadBoard } from "@parks-and-recs/core";
+import { describe, expect, it, vi } from "vitest";
+import { CEO_LOOK } from "../office-model/index.ts";
+import { named } from "../test-support/rows.ts";
+import { ThreadsPanel, type ThreadsPanelProps } from "./ThreadsPanel.tsx";
+
+const NOW = Date.UTC(2026, 11, 8, 12, 0);
+const THREAD = "cse_01ABCDEFGHJKMNPQRSTVWXYZ12";
+
+const leo = named("builder", "Leo", "Builder", { state: "thinking", runsIn: "cloud" });
+const priya = named("reviewer", "Priya", "Reviewer", { state: "idle" });
+const iris = named("spec-writer", "Iris", "Spec writer", { state: "idle" });
+const otto = named("inbox", "Otto", "Inbox Manager", { state: "idle" });
+
+const feature = (over: Partial<FeatureView> = {}): FeatureView => ({
+  project: "parks-and-recs",
+  name: "role-seating",
+  stage: "build",
+  steps: [
+    { stage: "spec", seen: true, teammate: "spec-writer", model: "claude-sonnet-5-5", working: false },
+    { stage: "build", seen: true, teammate: "builder", working: true },
+    { stage: "review", seen: false, working: false },
+    { stage: "ship", seen: false, working: false },
+  ],
+  working: ["builder"],
+  holder: "builder",
+  lastSeenAt: NOW,
+  ...over,
+});
+const NO_THREADS: ThreadBoard = { lone: [], waiting: [] };
+
+function renderPanel(over: Partial<ThreadsPanelProps> = {}) {
+  const props: ThreadsPanelProps = {
+    rows: [leo, priya, iris, otto],
+    features: [feature()],
+    threads: NO_THREADS,
+    names: {},
+    now: NOW,
+    count: 0,
+    onSelect: () => undefined,
+    onOpenYou: () => undefined,
+    ceoLook: CEO_LOOK,
+    ...over,
+  };
+  return render(<ThreadsPanel {...props} />);
+}
+
+describe("the Threads panel", () => {
+  it("lists each project once as a header with its rows under it", () => {
+    renderPanel({ features: [feature(), feature({ name: "show-me" })] });
+    expect(screen.getAllByRole("button", { name: /parks-and-recs/ })).toHaveLength(1);
+    expect(screen.getByText("role-seating")).toBeTruthy();
+    expect(screen.getByText("show-me")).toBeTruthy();
+  });
+
+  it("labels each step, and draws three for a quick fix", () => {
+    const quick = feature({
+      steps: [
+        { stage: "build", seen: true, teammate: "builder", working: true },
+        { stage: "review", seen: false, working: false },
+        { stage: "ship", seen: false, working: false },
+      ],
+    });
+    renderPanel({ features: [quick] });
+    const steps = screen.getByRole("list", { name: "Steps of role-seating" });
+    expect(
+      within(steps)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      expect.stringContaining("Build"),
+      expect.stringContaining("Review"),
+      expect.stringContaining("Ship"),
+    ]);
+  });
+
+  it("shows the pull request badge and one Thread link, and tapping the row opens neither", () => {
+    renderPanel({
+      features: [feature({ pullRequest: "lcnunes09/parks-and-recs#246", threadId: THREAD })],
+    });
+    const pr = screen.getByRole("link", { name: "PR 246" });
+    expect(pr.getAttribute("href")).toBe("https://github.com/lcnunes09/parks-and-recs/pull/246");
+    const thread = screen.getAllByRole("link", { name: "Thread" });
+    expect(thread).toHaveLength(1);
+    expect(thread[0]?.getAttribute("href")).toBe("https://claude.ai/code/session_01ABCDEFGHJKMNPQRSTVWXYZ12");
+  });
+
+  it("puts a row that waits on you first and says what it asks, with Allow and Not now", () => {
+    const blocked = { ...leo, state: "blocked", tool: "Bash", runsIn: "terminal" } as typeof leo;
+    const onAnswer = vi.fn();
+    renderPanel({
+      rows: [blocked, priya],
+      features: [feature({ name: "calm", holder: "reviewer", working: [] }), feature()],
+      questions: [{ id: "q1", agentId: "builder", tool: "Bash", preview: "npm test" }],
+      onAnswer,
+      count: 1,
+    });
+    const rows = screen.getAllByRole("article");
+    expect(rows[0]?.textContent).toContain("role-seating");
+    expect(rows[0]?.textContent).toContain("Allow this action");
+    // What would be allowed is shown before you press anything.
+    expect(screen.getByText("npm test")).toBeTruthy();
+    expect(onAnswer).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+    expect(onAnswer).toHaveBeenCalledWith("q1", "allow");
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(onAnswer).toHaveBeenCalledWith("q1", "deny");
+  });
+
+  it("has no Allow when the office cannot answer, only the way to the thread", () => {
+    const blocked = { ...leo, state: "blocked", tool: "Bash", runsIn: "cloud" } as typeof leo;
+    renderPanel({ rows: [blocked], count: 1 });
+    expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
+    expect(screen.getByText("Allow this action")).toBeTruthy();
+  });
+
+  it("offers Approve only on a step with no pull request, and only on your press", () => {
+    const onApproveFeature = vi.fn();
+    const waiting = feature({ waiting: "spec", canApprove: true, working: [], stage: "spec" });
+    renderPanel({ features: [waiting], onApproveFeature, count: 1 });
+    expect(onApproveFeature).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Approve the proposal" }));
+    expect(onApproveFeature).toHaveBeenCalledWith("parks-and-recs", "role-seating", "spec");
+  });
+
+  it("has no Approve on a step with a pull request", () => {
+    const waiting = feature({
+      waiting: "build",
+      canApprove: false,
+      working: [],
+      pullRequest: "lcnunes09/parks-and-recs#9",
+    });
+    renderPanel({ features: [waiting], onApproveFeature: () => undefined, count: 1 });
+    expect(screen.queryByRole("button", { name: /^Approve/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "PR 9" })).toBeTruthy();
+  });
+
+  it("unfolds a row to its steps with Agent, Role and Model, and picks the holder", () => {
+    const onSelect = vi.fn();
+    renderPanel({ onSelect });
+    fireEvent.click(screen.getByRole("button", { name: /role-seating/ }));
+    expect(onSelect).toHaveBeenCalledWith("builder");
+    expect(screen.getByText(/Iris · Spec writer · Sonnet 5.5/)).toBeTruthy();
+  });
+
+  it("folds a project to its header", () => {
+    renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: /parks-and-recs/ }));
+    expect(screen.queryByText("role-seating")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /parks-and-recs/ }));
+    expect(screen.getByText("role-seating")).toBeTruthy();
+  });
+
+  it("filters by project with checkboxes and shows all again, never changing the waiting count", () => {
+    renderPanel({
+      features: [feature(), feature({ project: "lakeshore", name: "export" })],
+      count: 3,
+    });
+    fireEvent.click(screen.getByRole("button", { name: /All projects/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /lakeshore/ }));
+    expect(screen.queryByText("export")).toBeNull();
+    expect(screen.getByText("role-seating")).toBeTruthy();
+    expect(screen.getByText("3")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show all" }));
+    expect(screen.getByText("export")).toBeTruthy();
+  });
+
+  it("lists free teammates at the bottom and links to the Teammates view", () => {
+    const onTeamDetails = vi.fn();
+    renderPanel({ onTeamDetails });
+    const free = screen.getByRole("region", { name: "Free" });
+    expect(free.textContent).toContain("Priya");
+    expect(free.textContent).toContain("Otto");
+    fireEvent.click(screen.getByRole("button", { name: /Team details/ }));
+    expect(onTeamDetails).toHaveBeenCalled();
+  });
+
+  it("says so when nothing needs you", () => {
+    renderPanel();
+    expect(screen.getByText("Nothing needs you right now")).toBeTruthy();
+  });
+
+  it("offers a role for a thread that named none", () => {
+    const l: LoneRow = {
+      project: "parks-and-recs",
+      sessionId: "s9",
+      teammate: "builder",
+      working: false,
+      roleMissing: true,
+      since: NOW,
+    };
+    const onChooseRole = vi.fn();
+    renderPanel({ features: [], threads: { lone: [l], waiting: [] }, onChooseRole, count: 1 });
+    expect(screen.getByText("Untitled thread")).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Choose a role" }), {
+      target: { value: "builder" },
+    });
+    expect(onChooseRole).toHaveBeenCalledWith("s9", "builder");
+  });
+
+  it("opens your own card from the You row", () => {
+    const onOpenYou = vi.fn();
+    renderPanel({ onOpenYou });
+    fireEvent.click(screen.getByRole("button", { name: /You/ }));
+    expect(onOpenYou).toHaveBeenCalled();
+  });
+
+  it("on a phone keeps the threads that wait on you open and folds the rest under one line", () => {
+    const blocked = { ...leo, state: "blocked", tool: "Bash", runsIn: "terminal" } as typeof leo;
+    renderPanel({
+      rows: [blocked, priya],
+      features: [
+        feature(),
+        feature({ name: "calm-one", holder: "reviewer", working: [] }),
+        feature({ name: "calm-two", holder: "reviewer", working: [] }),
+      ],
+      count: 1,
+      narrow: true,
+    });
+    expect(screen.getByText("role-seating")).toBeTruthy();
+    expect(screen.queryByText("calm-one")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "2 more, folded" }));
+    expect(screen.getByText("calm-one")).toBeTruthy();
+    expect(screen.getByText("calm-two")).toBeTruthy();
+  });
+
+  it("on a phone with nothing waiting, folds everything under the one line", () => {
+    renderPanel({ features: [feature()], narrow: true });
+    expect(screen.queryByText("role-seating")).toBeNull();
+    expect(screen.getByRole("button", { name: "1 more, folded" })).toBeTruthy();
+  });
+});

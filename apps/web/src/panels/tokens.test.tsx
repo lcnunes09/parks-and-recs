@@ -175,7 +175,7 @@ describe("the budget on cards, names and the chat", () => {
     render(<App store={store} has3D={false} />);
 
     expect(
-      within(screen.getByRole("navigation", { name: "Team" })).getByRole("img", {
+      within(screen.getByRole("region", { name: "Free" })).getByRole("img", {
         name: "Agent of the Week",
       }),
     ).toBeDefined();

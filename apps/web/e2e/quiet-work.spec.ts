@@ -20,19 +20,31 @@ test("Quiet work: Sam running a command for 12 minutes with no news says so, and
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
   const twelveMinutesAgo = new Date(Date.now() - 12 * 60_000).toISOString();
-  await office.post("tool_started", "generalist", { tool: "Bash", occurredAt: twelveMinutesAgo });
+  await office.post("tool_started", "generalist", {
+    tool: "Bash",
+    occurredAt: twelveMinutesAgo,
+    sessionId: "quiet-1",
+    sessionName: "Generalist: Tidy the notes",
+  });
 
-  const row = page.getByRole("navigation", { name: "Team" }).getByRole("button", { name: /Sam/ });
+  const row = page
+    .getByRole("complementary", { name: "Threads" })
+    .locator(".thread-row")
+    .filter({ hasText: "Tidy the notes" });
   await expect(row).toContainText("Running a command");
-  await expect(row).toContainText(/no news for 1[12] min/);
-  await expect(row.locator(".dot")).toHaveClass(/stale/);
+  await expect(row).toContainText(/no news for 1[12] min/i);
+  await expect(row).toHaveClass(/quiet/);
   await page.screenshot({ path: "design-shots/desktop-quiet-work.png" });
 
-  await row.click();
+  await row.getByRole("button", { name: "Sam", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Sam" })).toContainText(/Last news\s*1[12] min ago/);
   await page.screenshot({ path: "design-shots/desktop-quiet-work-card.png" });
 
   // News arrives again: the words go away.
-  await office.post("tool_started", "generalist", { tool: "Edit" });
-  await expect(row).not.toContainText("no news");
+  await office.post("tool_started", "generalist", {
+    tool: "Edit",
+    sessionId: "quiet-1",
+    sessionName: "Generalist: Tidy the notes",
+  });
+  await expect(row).not.toContainText(/no news/i);
 });

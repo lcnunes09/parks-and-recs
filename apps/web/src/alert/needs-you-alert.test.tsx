@@ -126,7 +126,9 @@ describe("One key jumps to the next waiting agent (spec: needs-you-alert)", () =
     render(<App store={officeWith(["builder"], { ...ALERTS_ON, jumpKey: false })} clock={() => NOW} />);
     fireEvent.keyDown(window, { key: "n" });
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("complementary", { name: "Needs you" }).textContent).not.toContain("Press N");
+    expect(screen.getByRole("complementary", { name: "Threads" }).textContent).not.toContain(
+      "jumps to the next",
+    );
   });
 });
 
