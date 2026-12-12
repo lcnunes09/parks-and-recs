@@ -211,7 +211,7 @@ function Row({
           {done.map((step) => (
             <li key={step.stage}>
               <span className="lbl">{step.label}</span>{" "}
-              {[step.by?.name, step.by?.role, step.by?.model].filter((p) => p !== undefined).join(" · ")}
+              {[step.by?.name, step.by?.role, step.by?.model].filter((p) => p !== undefined).join(" | ")}
             </li>
           ))}
         </ul>
@@ -436,10 +436,22 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
       {open && (
         <div className="threads-body">
           <p className="legend" aria-label="What the steps mean">
-            <span>✓ done</span>
-            <span>● now</span>
-            <span className="orange">waiting on you</span>
-            <span>– not started</span>
+            <span>
+              <i className="bar done" aria-hidden="true" />
+              done
+            </span>
+            <span>
+              <i className="bar now" aria-hidden="true" />
+              now
+            </span>
+            <span className="orange">
+              <i className="bar needs" aria-hidden="true" />
+              waiting on you
+            </span>
+            <span>
+              <i className="bar todo" aria-hidden="true" />
+              not started
+            </span>
           </p>
           <ReleaseRows
             rosa={rows.find((r) => r.agentId === "release-keeper")}
