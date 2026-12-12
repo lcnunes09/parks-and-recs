@@ -6,10 +6,9 @@ import { named } from "../test-support/rows.ts";
 import { AgentCard } from "./AgentCard.tsx";
 import { BoardTab } from "./BoardTab.tsx";
 import { ControlTowerTab } from "./ControlTowerTab.tsx";
-import { NeedsYouTray } from "./NeedsYouTray.tsx";
-import { TeamList } from "./TeamList.tsx";
+import { ModelChip, ModelNeeds } from "./ModelRule.tsx";
 import { TokensTab } from "./TokensTab.tsx";
-import { CEO_LOOK, BUDGET_OFF } from "../office-model/index.ts";
+import { BUDGET_OFF } from "../office-model/index.ts";
 
 /** Spec: model-rules. Every place says the rule the same way, and words always go with colour. */
 
@@ -46,17 +45,16 @@ const RULES: ModelRules = {
   alerts: [{ agentId: "generalist", model: "claude-fable-5-2", where: "session" }],
 };
 
-describe("Team list", () => {
-  it("gives each agent a model chip, red with words when not approved, without the house rule line", () => {
+describe("Model chip", () => {
+  it("gives each agent a chip, red with words when not approved, without the house rule line", () => {
     render(
-      <TeamList
-        rows={rows}
-        now={NOW}
-        onSelect={() => undefined}
-        ceoLook={CEO_LOOK}
-        onOpenYou={() => undefined}
-        modelRules={RULES}
-      />,
+      <ul>
+        {rows.map((r) => (
+          <li key={r.agentId}>
+            <ModelChip row={r} rules={RULES} />
+          </li>
+        ))}
+      </ul>,
     );
 
     expect(screen.queryByText(/House rule/)).toBeNull();
@@ -66,18 +64,18 @@ describe("Team list", () => {
   });
 });
 
-describe("Needs you", () => {
+describe("Model asks in Needs you", () => {
   const question = { id: "q1", agentId: "spec-writer", tool: "UseModel", preview: "claude-fable-5-2" };
 
   it("asks before a helper starts on a bigger model: Approve once, Always for the agent, or Deny", () => {
     const onAnswer = vi.fn();
     render(
-      <NeedsYouTray
+      <ModelNeeds
         rows={rows}
-        now={NOW}
-        onShow={() => undefined}
         questions={[question]}
+        alerts={[]}
         onAnswer={onAnswer}
+        onModelAction={undefined}
       />,
     );
 
@@ -94,19 +92,26 @@ describe("Needs you", () => {
   });
 
   it("shows no model question when answering from the office is off (Claude Code asks instead)", () => {
-    render(<NeedsYouTray rows={rows} now={NOW} onShow={() => undefined} questions={[question]} />);
+    render(
+      <ModelNeeds
+        rows={rows}
+        questions={[question]}
+        alerts={[]}
+        onAnswer={undefined}
+        onModelAction={undefined}
+      />,
+    );
     expect(screen.queryByText(/wants to use/)).toBeNull();
-    expect(screen.getByText("Nothing needs you right now")).toBeDefined();
   });
 
   it("lists an alert with Approve, and Keep the rule says where to change it without stopping anything", () => {
     const onModelAction = vi.fn();
     render(
-      <NeedsYouTray
+      <ModelNeeds
         rows={rows}
-        now={NOW}
-        onShow={() => undefined}
-        modelRules={RULES}
+        questions={[]}
+        alerts={RULES.alerts}
+        onAnswer={undefined}
         onModelAction={onModelAction}
       />,
     );
@@ -123,11 +128,11 @@ describe("Needs you", () => {
   it("shows a model alert in the same shape as a gate: face, name and project (spec: polish-office-ux)", () => {
     const working = [{ ...sam, project: "parks-and-recs" }, leo, iris, otto];
     render(
-      <NeedsYouTray
+      <ModelNeeds
         rows={working}
-        now={NOW}
-        onShow={() => undefined}
-        modelRules={RULES}
+        questions={[]}
+        alerts={RULES.alerts}
+        onAnswer={undefined}
         onModelAction={vi.fn()}
       />,
     );
@@ -139,17 +144,15 @@ describe("Needs you", () => {
 
   it("words roster and shift alerts, and hides Approve when the office cannot take it", () => {
     render(
-      <NeedsYouTray
+      <ModelNeeds
         rows={rows}
-        now={NOW}
-        onShow={() => undefined}
-        modelRules={{
-          approvals: [],
-          alerts: [
-            { agentId: "builder", model: "claude-opus-5-5", where: "roster" },
-            { agentId: "inbox", model: "claude-fable-5-2", where: "shift", shift: "Daily report" },
-          ],
-        }}
+        questions={[]}
+        onAnswer={undefined}
+        onModelAction={undefined}
+        alerts={[
+          { agentId: "builder", model: "claude-opus-5-5", where: "roster" },
+          { agentId: "inbox", model: "claude-fable-5-2", where: "shift", shift: "Daily report" },
+        ]}
       />,
     );
 

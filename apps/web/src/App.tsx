@@ -7,12 +7,11 @@ import type { OfficeCodeActions } from "./panels/OfficeCodeCard.tsx";
 import { ReleaseCard, type ReleasePress } from "./panels/ReleaseCard.tsx";
 import { ControlTowerTab } from "./panels/ControlTowerTab.tsx";
 import { KeyHelp } from "./panels/KeyHelp.tsx";
-import { ForYouTray } from "./panels/ForYouTray.tsx";
 import { OfflineBanner } from "./panels/OfflineBanner.tsx";
 import { ProjectsTab } from "./panels/ProjectsTab.tsx";
 import { SummaryLine } from "./panels/SummaryLine.tsx";
 import { Tabs } from "./panels/Tabs.tsx";
-import { cloudWorkWords } from "./panels/TeamList.tsx";
+import { cloudWorkWords } from "./panels/cloud-work.ts";
 import { ThreadsPanel } from "./panels/ThreadsPanel.tsx";
 import { TokensTab } from "./panels/TokensTab.tsx";
 import { YouCard } from "./panels/YouCard.tsx";
@@ -135,7 +134,6 @@ export function App({
   const youOpen = useStore(store, (s) => s.youOpen);
   const openYou = useStore(store, (s) => s.openYou);
   const seen = useStore(store, (s) => s.seen);
-  const markSeen = useStore(store, (s) => s.markSeen);
   const questions = useStore(store, (s) => s.questions);
   const chat = useStore(store, (s) => s.chat);
   const budget = useStore(store, (s) => s.budget);
@@ -265,7 +263,6 @@ export function App({
           }}
           {...(cloudCrew.on && cloudCrew.refused !== true ? {} : { cloudWork: cloudWorkWords(cloudCrew) })}
         />
-        <ForYouTray rows={rows} now={now} seen={seen} onShow={select} onSeen={markSeen} />
         <ChatSection
           rows={rows}
           chat={chat}

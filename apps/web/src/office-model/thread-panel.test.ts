@@ -309,6 +309,18 @@ describe("an agent that holds no thread row", () => {
     expect(result.free.map((f) => f.agentId)).not.toContain("inbox");
   });
 
+  it("keeps a reply from an agent with no thread: a quiet row that says it has an answer", () => {
+    const rows = changed("inbox", { state: "replied", project: "mail", since: NOW - MIN });
+    const result = panel({ rows });
+    expect(result.groups.find((g) => g.project === "mail")?.rows[0]).toMatchObject({
+      state: "quiet",
+      stateWords: "Has an answer for you",
+      holder: { agentId: "inbox" },
+    });
+    expect(waitingCount(result.groups)).toBe(0);
+    expect(result.free.map((f) => f.agentId)).not.toContain("inbox");
+  });
+
   it("is not drawn twice when a thread row already holds it", () => {
     const rows = changed("builder", { state: "blocked", project: "parks-and-recs" });
     const result = panel({ rows, features: [feature()] });
