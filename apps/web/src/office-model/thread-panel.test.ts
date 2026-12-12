@@ -404,7 +404,7 @@ describe("each thread says what it does itself", () => {
     const [thread] =
       panel({ rows, threads: { lone: [lone({ live: live("replied") })], waiting: [] } }).groups[0]?.rows ??
       [];
-    expect(thread).toMatchObject({ state: "quiet", stateWords: "Replied" });
+    expect(thread).toMatchObject({ state: "quiet", stateWords: "Has an answer for you" });
     expect(thread?.doing).toBeUndefined();
   });
 
@@ -420,7 +420,7 @@ describe("each thread says what it does itself", () => {
 });
 
 describe("a quiet row says how its teammate is", () => {
-  it("says Replied when the thread has an answer for you", () => {
+  it("says it has an answer when the thread has an answer for you", () => {
     const rows = changed("generalist", { state: "replied" });
     const [thread] =
       panel({
@@ -430,7 +430,7 @@ describe("a quiet row says how its teammate is", () => {
           waiting: [],
         },
       }).groups[0]?.rows ?? [];
-    expect(thread).toMatchObject({ state: "quiet", stateWords: "Replied" });
+    expect(thread).toMatchObject({ state: "quiet", stateWords: "Has an answer for you" });
   });
 
   it("says Thinking when that is all the office knows about the work", () => {

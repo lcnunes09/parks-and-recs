@@ -273,7 +273,7 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): Panel
   let state: RowState = "quiet";
   // Its own notes decide, never the teammate's other threads (a teammate may hold several).
   const live = thread.live;
-  let stateWords = live?.state === "replied" ? "Replied" : "Quiet";
+  let stateWords = live?.state === "replied" ? "Has an answer for you" : "Quiet";
   let doing: string | undefined;
   if (thread.waiting !== undefined) {
     state = "needs";
