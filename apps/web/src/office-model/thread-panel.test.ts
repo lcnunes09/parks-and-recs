@@ -18,7 +18,7 @@ const row = (agentId: string, name: string, title: string, over: Partial<AgentRo
   }) as AgentRow;
 
 const team: AgentRow[] = [
-  row("builder", "Leo", "Builder", { state: "thinking" }),
+  row("builder", "Leo", "Builder"),
   row("reviewer", "Priya", "Reviewer"),
   row("spec-writer", "Iris", "Spec writer"),
   row("generalist", "Sam", "Generalist"),
@@ -261,5 +261,42 @@ describe("free teammates and the filter", () => {
   it("shows every project when none is chosen", () => {
     const result = panel({ features: [feature(), feature({ project: "other", name: "x" })] });
     expect(visibleGroups(result.groups, [])).toHaveLength(2);
+  });
+});
+
+describe("an agent that holds no thread row", () => {
+  it("still shows when it waits on you, so no ask is ever hidden", () => {
+    const rows = changed("inbox", { state: "blocked", tool: "Bash", runsIn: "terminal", project: "mail" });
+    const result = panel({ rows });
+    const group = result.groups.find((g) => g.project === "mail");
+    expect(group?.rows[0]).toMatchObject({
+      state: "needs",
+      title: "Inbox Manager",
+      ask: { kind: "allow", tool: "Bash" },
+      holder: { agentId: "inbox", name: "Otto" },
+    });
+    expect(waitingCount(result.groups)).toBe(1);
+  });
+
+  it("shows while it works, and then is not listed as free", () => {
+    const rows = changed("inbox", { state: "thinking", project: "mail" });
+    const result = panel({ rows });
+    expect(result.groups.find((g) => g.project === "mail")?.rows[0]).toMatchObject({ state: "working" });
+    expect(result.free.map((f) => f.agentId)).not.toContain("inbox");
+  });
+
+  it("is not drawn twice when a thread row already holds it", () => {
+    const rows = changed("builder", { state: "blocked", project: "parks-and-recs" });
+    const result = panel({ rows, features: [feature()] });
+    expect(result.groups.flatMap((g) => g.rows)).toHaveLength(1);
+  });
+
+  it("uses the name of the thread when it has one", () => {
+    const rows = changed("inbox", {
+      state: "thinking",
+      project: "mail",
+      sessionName: "Builder: morning mail",
+    });
+    expect(panel({ rows }).groups[0]?.rows[0]?.title).toBe("morning mail");
   });
 });

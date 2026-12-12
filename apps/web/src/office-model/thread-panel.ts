@@ -4,6 +4,7 @@ import {
   stageWord,
   STATUS,
   titleWithoutRole,
+  UNKNOWN_PROJECT,
   waitingForWords,
   waitingWords,
   type FeatureView,
@@ -222,6 +223,24 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[]): PanelRow {
   };
 }
 
+/** An agent that works or waits on you but holds no thread row (a scheduled agent): it still needs a place. */
+function agentRow(row: AgentRow, rows: readonly AgentRow[]): PanelRow {
+  const ask = waitingWords(row);
+  const named = titleWithoutRole(row.sessionName);
+  return {
+    key: `agent:${row.agentId}`,
+    title: named === undefined || named === "" ? row.title : named,
+    project: row.projectKey ?? row.project ?? UNKNOWN_PROJECT,
+    state: ask === undefined ? "working" : "needs",
+    stateWords: ask === undefined ? "Working" : ask.text,
+    ...(ask !== undefined ? { ask } : {}),
+    steps: [],
+    holder: holderOf(rows, row.agentId, row.model) as PanelHolder,
+    links: linksOf({ runsIn: row.runsIn, threadId: row.threadId, pullRequest: row.pullRequest }),
+    ...(row.since !== undefined ? { since: row.since } : {}),
+  };
+}
+
 function lineRows(threads: ThreadBoard, rows: readonly AgentRow[], now: number): PanelRow[] {
   return threads.waiting.map((thread, index) => ({
     key: `line:${thread.sessionId}`,
@@ -246,6 +265,13 @@ export function buildThreadPanel({ rows, features, threads, names, now }: Thread
     ...threads.lone.map((t) => loneRow(t, rows)),
     ...lineRows(threads, rows, now),
   ];
+  const held = new Set(all.flatMap((r) => (r.holder === undefined ? [] : [r.holder.agentId])));
+  const group = (r: AgentRow) => STATUS[r.state].group;
+  all.push(
+    ...rows
+      .filter((r) => !held.has(r.agentId) && (group(r) === "needs-you" || group(r) === "working"))
+      .map((r) => agentRow(r, rows)),
+  );
   const byProject = new Map<string, PanelRow[]>();
   for (const r of all) byProject.set(r.project, [...(byProject.get(r.project) ?? []), r]);
   const groups = [...byProject.entries()].map(([project, list]): ProjectGroup => {
