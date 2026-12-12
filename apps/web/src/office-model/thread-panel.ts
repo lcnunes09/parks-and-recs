@@ -64,6 +64,8 @@ export interface PanelRow {
   /** What the thread waits for when it asked for something. */
   readonly ask?: WaitingWords;
   readonly steps: readonly PanelStep[];
+  /** The thread named no role, so the row offers the choice of one (even while it also asks something). */
+  readonly roleMissing?: true;
   readonly holder?: PanelHolder;
   /** The badge with its number, and the one Thread link. Either is absent when the office has no address. */
   readonly links: {
@@ -174,13 +176,10 @@ function liveness(
   now: number,
 ): { state: "working" | "quiet"; stateWords: string; doing?: string } {
   const quiet = holder === undefined ? undefined : quietNews(holder, now);
-  if (quiet !== undefined) return { state: "quiet", stateWords: capital(quiet.words) };
   const doing = holder === undefined ? undefined : doingNow(holder);
-  return {
-    state: "working",
-    stateWords: "Working",
-    ...(doing === undefined || doing === "Working" ? {} : { doing }),
-  };
+  const said = doing === undefined || doing === "Working" ? {} : { doing };
+  if (quiet !== undefined) return { state: "quiet", stateWords: capital(quiet.words), ...said };
+  return { state: "working", stateWords: "Working", ...said };
 }
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -243,12 +242,12 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): Panel
   let state: RowState = "quiet";
   let stateWords = holderRow?.state === "replied" ? "Replied" : "Quiet";
   let doing: string | undefined;
-  if (thread.roleMissing === true) {
-    state = "needs";
-    stateWords = "No role yet";
-  } else if (thread.waiting !== undefined) {
+  if (thread.waiting !== undefined) {
     state = "needs";
     stateWords = thread.waiting.text;
+  } else if (thread.roleMissing === true) {
+    state = "needs";
+    stateWords = "No role yet";
   } else if (thread.working) {
     ({ state, stateWords, doing } = liveness(holderRow, now));
   }
@@ -264,6 +263,7 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): Panel
     ...(holder !== undefined ? { holder } : {}),
     links: linksOf({ runsIn: holderRow?.runsIn, threadId: thread.threadId, pullRequest: thread.pullRequest }),
     sessionId: thread.sessionId,
+    ...(thread.roleMissing === true ? { roleMissing: true as const } : {}),
     since: thread.since,
   };
 }

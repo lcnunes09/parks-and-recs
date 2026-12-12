@@ -160,7 +160,7 @@ function Row({
           </button>
         </div>
       )}
-      {row.state === "needs" && row.stateWords === "No role yet" && row.sessionId !== undefined && (
+      {row.roleMissing === true && row.sessionId !== undefined && (
         <RoleChoice sessionId={row.sessionId} onChooseRole={props.onChooseRole} />
       )}
       <Steps row={row} />

@@ -86,12 +86,13 @@ test("The Threads panel grows for what waits on you, and Chat keeps its header a
   await page.screenshot({ path: "design-shots/desktop-left-column.png" });
 });
 
-test("Chat folded: the Threads panel keeps its room", async ({ page }) => {
+test("Chat folded: the Threads panel shows all its rows without scrolling", async ({ page }) => {
   await open(page);
-  const before = await page.locator(".side > .threads-panel").boundingBox();
+  const panel = page.locator(".side > .threads-panel");
   await page.getByRole("region", { name: "Office chat" }).getByRole("button", { name: /Chat/ }).click();
-  const after = await page.locator(".side > .threads-panel").boundingBox();
-  expect(before && after && after.height >= before.height).toBeTruthy();
+  // The room Chat gave up goes to the panel: nothing in it is cut off. (Its rows change as the office lives, so
+  // the check is on what is cut off, not on one height measured twice.)
+  await expect.poll(() => panel.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
 });
 
 test("The chat follows the newest line, and waits with '↓ N new' while you read back", async ({ page }) => {

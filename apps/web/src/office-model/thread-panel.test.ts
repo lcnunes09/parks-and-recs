@@ -205,6 +205,16 @@ describe("a thread with no feature", () => {
     expect(thread).toMatchObject({ state: "needs", stateWords: "No role yet", sessionId: "s1" });
   });
 
+  it("keeps a question open on a thread with no role, and still offers the role", () => {
+    const l = lone({
+      roleMissing: true,
+      waiting: { kind: "allow", text: "Allow this action", canAnswer: true },
+    });
+    const [thread] = panel({ threads: { lone: [l], waiting: [] } }).groups[0]?.rows ?? [];
+    expect(thread).toMatchObject({ state: "needs", stateWords: "Allow this action", roleMissing: true });
+    expect(thread?.ask?.kind).toBe("allow");
+  });
+
   it("carries the pull request badge", () => {
     const l = lone({ pullRequest: "lcnunes09/parks-and-recs#9" });
     const [thread] = panel({ threads: { lone: [l], waiting: [] } }).groups[0]?.rows ?? [];
@@ -326,6 +336,12 @@ describe("what a working row says it does", () => {
     const rows = changed("builder", { state: "thinking", lastHeardAt: NOW - 12 * MIN });
     const [thread] = panel({ rows, features: [feature()] }).groups[0]?.rows ?? [];
     expect(thread).toMatchObject({ state: "quiet", stateWords: "No news for 12 min" });
+  });
+
+  it("keeps saying what the teammate was doing while there is no news", () => {
+    const rows = changed("builder", { state: "calling_tool", tool: "Bash", lastHeardAt: NOW - 12 * MIN });
+    const [thread] = panel({ rows, features: [feature()] }).groups[0]?.rows ?? [];
+    expect(thread).toMatchObject({ state: "quiet", doing: "Running a command" });
   });
 });
 
