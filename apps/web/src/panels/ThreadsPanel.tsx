@@ -1,0 +1,421 @@
+import { useState } from "react";
+import { ROLE_NAMES, ROLE_TAGS, type FeatureView, type ThreadBoard } from "@parks-and-recs/core";
+import {
+  buildThreadPanel,
+  gateWords,
+  nameOf,
+  NO_MODEL_RULES,
+  projectColour,
+  visibleGroups,
+  type FullLook,
+  type ModelRules,
+  type OfficeCodeView,
+  type PanelRow,
+  type ProjectGroup,
+  type Question,
+} from "../office-model/index.ts";
+import type { AgentRow } from "../store/office-store.ts";
+import { Avatar, CeoAvatar } from "./Avatar.tsx";
+import { FoldHeader } from "./FoldHeader.tsx";
+import { JoinRequests } from "./JoinRequests.tsx";
+import { ModelNeeds, type AnswerWithAlways, type ModelAction } from "./ModelRule.tsx";
+
+export interface ThreadsPanelProps {
+  readonly rows: readonly AgentRow[];
+  readonly features: readonly FeatureView[];
+  readonly threads: ThreadBoard;
+  /** Names you gave projects. */
+  readonly names: Readonly<Record<string, string>>;
+  readonly now: number;
+  /** Everything waiting on you, from the same queue as the tab and the N key (so a filter never changes it). */
+  readonly count: number;
+  /** Picks a teammate: their card opens and their bubble shows in the room. */
+  readonly onSelect: (agentId: string) => void;
+  /** Opens your own card. */
+  readonly onOpenYou: () => void;
+  readonly ceoLook: FullLook;
+  /** Open approvals you may answer here. Left out, rows only point to the thread. */
+  readonly questions?: readonly Question[];
+  readonly onAnswer?: AnswerWithAlways;
+  readonly onApproveFeature?: (project: string, feature: string, stage: string) => void;
+  readonly onChooseRole?: (sessionId: string, role: string) => void;
+  /** Opens the Board's Teammates view. Left out, there is no link. */
+  readonly onTeamDetails?: () => void;
+  /** Other things that wait on you, kept in this panel until they have their own group. */
+  readonly modelRules?: ModelRules;
+  readonly onModelAction?: ModelAction;
+  readonly joinRequests?: OfficeCodeView["waiting"];
+  readonly onJoinAnswer?: (id: string, answer: "approve" | "refuse") => void;
+  readonly jumpKey?: boolean;
+  /** Whether the whole panel is unfolded, when the window decides. Left out, it starts open. */
+  readonly open?: boolean;
+  readonly onToggle?: () => void;
+  /** The line at the end about cloud work. Left out, no line. */
+  readonly cloudWork?: string;
+}
+
+const MARK = { done: "✓", now: "●", todo: "–" } as const;
+
+function Steps({ row }: { readonly row: PanelRow }) {
+  if (row.steps.length === 0) return null;
+  return (
+    <ol className="steps-track" aria-label={`Steps of ${row.title}`}>
+      {row.steps.map((step) => (
+        <li key={step.stage} className={`step-${step.tone}${step.tone === "now" ? ` at-${row.state}` : ""}`}>
+          <i aria-hidden="true" />
+          <span>
+            {step.tone === "done" && <span aria-hidden="true">{MARK.done} </span>}
+            {step.label}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Row({
+  row,
+  rows,
+  open,
+  onToggle,
+  props,
+}: {
+  readonly row: PanelRow;
+  readonly rows: readonly AgentRow[];
+  readonly open: boolean;
+  readonly onToggle: () => void;
+  readonly props: ThreadsPanelProps;
+}) {
+  const holderRow = rows.find((r) => r.agentId === row.holder?.agentId);
+  const question =
+    props.onAnswer === undefined || row.ask?.canAnswer !== true
+      ? undefined
+      : props.questions?.find((q) => q.agentId === row.holder?.agentId);
+  const done = row.steps.filter((s) => s.by !== undefined);
+  return (
+    <article className={`thread-row ${row.state}`}>
+      <div className="thread-top">
+        <button type="button" className="thread-title" aria-expanded={open} onClick={onToggle}>
+          {row.title}
+        </button>
+        {row.links.pullRequest !== undefined && (
+          <a
+            className="link-pill"
+            href={row.links.pullRequest.href}
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            {row.links.pullRequest.badge}
+          </a>
+        )}
+        {row.links.thread !== undefined && (
+          <a className="link-pill" href={row.links.thread} target="_blank" rel="noreferrer noopener">
+            Thread
+          </a>
+        )}
+      </div>
+      <p className={`thread-state ${row.state}`}>
+        {row.stateWords}
+        {row.ask?.tool !== undefined && <span className="gate"> · {gateWords(row.ask.tool)}</span>}
+      </p>
+      {question !== undefined && props.onAnswer !== undefined && (
+        <div className="ask-buttons">
+          <button
+            type="button"
+            className="approve"
+            onClick={() => {
+              props.onAnswer?.(question.id, "allow");
+            }}
+          >
+            Allow
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              props.onAnswer?.(question.id, "deny");
+            }}
+          >
+            Not now
+          </button>
+        </div>
+      )}
+      {row.approve !== undefined && props.onApproveFeature !== undefined && (
+        <div className="ask-buttons">
+          <button
+            type="button"
+            className="approve"
+            onClick={() => {
+              if (row.approve !== undefined)
+                props.onApproveFeature?.(row.approve.project, row.approve.feature, row.approve.stage);
+            }}
+          >
+            {row.approve.button}
+          </button>
+        </div>
+      )}
+      {row.state === "needs" && row.stateWords === "No role yet" && row.sessionId !== undefined && (
+        <RoleChoice sessionId={row.sessionId} onChooseRole={props.onChooseRole} />
+      )}
+      <Steps row={row} />
+      {row.holder !== undefined && holderRow !== undefined && (
+        <p className="holder">
+          <Avatar row={holderRow} />
+          <span className="name">{row.holder.name}</span>
+          <span className="chip">{row.holder.role}</span>
+          {row.holder.model !== undefined && <span className="chip">{row.holder.model}</span>}
+        </p>
+      )}
+      {open && done.length > 0 && (
+        <ul className="trail-list" aria-label={`Who did each step of ${row.title}`}>
+          {done.map((step) => (
+            <li key={step.stage}>
+              <span className="lbl">{step.label}</span>{" "}
+              {[step.by?.name, step.by?.role, step.by?.model].filter((p) => p !== undefined).join(" · ")}
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
+  );
+}
+
+function RoleChoice({
+  sessionId,
+  onChooseRole,
+}: {
+  readonly sessionId: string;
+  readonly onChooseRole: ((sessionId: string, role: string) => void) | undefined;
+}) {
+  if (onChooseRole === undefined) return null;
+  return (
+    <select
+      aria-label="Choose a role"
+      value=""
+      onChange={(event) => {
+        if (event.target.value !== "") onChooseRole(sessionId, event.target.value);
+      }}
+    >
+      <option value="">Choose a role…</option>
+      {[...ROLE_TAGS.entries()].map(([key, role]) => (
+        <option key={key} value={key}>
+          {role.quick === true ? "Quick fix" : (ROLE_NAMES.get(role.skill) ?? key)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function Filter({
+  groups,
+  chosen,
+  onChoose,
+}: {
+  readonly groups: readonly ProjectGroup[];
+  readonly chosen: readonly string[];
+  readonly onChoose: (next: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const label =
+    chosen.length === 0 || chosen.length === groups.length
+      ? "All projects"
+      : chosen.length === 1
+        ? (groups.find((g) => g.project === chosen[0])?.name ?? "1 project")
+        : `${String(chosen.length)} projects`;
+  const shown = (project: string) => chosen.length === 0 || chosen.includes(project);
+  return (
+    <span className="filter-wrap">
+      <button
+        type="button"
+        className="filter-button"
+        aria-haspopup="true"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen(!open);
+        }}
+      >
+        {label} <span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="filter-pop" role="group" aria-label="Show projects">
+          {groups.map((g) => (
+            <label key={g.project} className="filter-opt">
+              <input
+                type="checkbox"
+                checked={shown(g.project)}
+                onChange={(event) => {
+                  const base = chosen.length === 0 ? groups.map((x) => x.project) : [...chosen];
+                  const next = event.target.checked
+                    ? [...base, g.project]
+                    : base.filter((p) => p !== g.project);
+                  // Nothing chosen means everything shows, so unchecking the last one keeps the list full.
+                  onChoose(next.length === 0 || next.length === groups.length ? [] : next);
+                }}
+              />
+              <span className="project" style={{ backgroundColor: projectColour(g.project) }}>
+                {g.name}
+              </span>
+              <span className="since">{g.rows.length}</span>
+            </label>
+          ))}
+          <button
+            type="button"
+            className="show-all"
+            onClick={() => {
+              onChoose([]);
+            }}
+          >
+            Show all
+          </button>
+        </div>
+      )}
+    </span>
+  );
+}
+
+/**
+ * The Threads panel (spec: name-the-ask-in-needs-you): projects listed once as folding headers, each with its
+ * threads, the ones waiting on you first. It shows only what the office knows, and nothing is answered or approved
+ * without your press. Replaces the Needs you and Team lists of the left column.
+ */
+export function ThreadsPanel(props: ThreadsPanelProps) {
+  const {
+    rows,
+    features,
+    threads,
+    names,
+    now,
+    count,
+    onSelect,
+    onOpenYou,
+    ceoLook,
+    onTeamDetails,
+    modelRules = NO_MODEL_RULES,
+    joinRequests = [],
+    open: openFromWindow,
+    onToggle,
+  } = props;
+  const [ownOpen, setOwnOpen] = useState(true);
+  const open = openFromWindow ?? ownOpen;
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+  const panel = buildThreadPanel({ rows, features, threads, names, now });
+  const shown = visibleGroups(panel.groups, chosen);
+  const flip = (set: ReadonlySet<string>, key: string): Set<string> => {
+    const next = new Set(set);
+    if (!next.delete(key)) next.add(key);
+    return next;
+  };
+  return (
+    <aside className={count > 0 ? "threads-panel waiting" : "threads-panel calm"} aria-label="Threads">
+      <FoldHeader
+        title="Threads"
+        open={open}
+        onToggle={
+          onToggle ??
+          (() => {
+            setOwnOpen(!ownOpen);
+          })
+        }
+        {...(count > 0 ? { count, urgent: true } : {})}
+      />
+      {open && (
+        <div className="threads-body">
+          <div className="threads-tools">
+            <Filter groups={panel.groups} chosen={chosen} onChoose={setChosen} />
+            {onTeamDetails !== undefined && (
+              <button type="button" className="link-pill" onClick={onTeamDetails}>
+                Team details ↗
+              </button>
+            )}
+          </div>
+          <p className="legend" aria-label="What the steps mean">
+            <span>✓ done</span>
+            <span>● now</span>
+            <span className="orange">waiting on you</span>
+            <span>– not started</span>
+          </p>
+          {count === 0 && <p className="nonote">Nothing needs you right now</p>}
+          <JoinRequests waiting={joinRequests} now={now} onAnswer={props.onJoinAnswer} />
+          <ModelNeeds
+            rows={rows}
+            questions={
+              props.onAnswer === undefined ? [] : (props.questions ?? []).filter((q) => q.tool === "model")
+            }
+            alerts={modelRules.alerts}
+            onAnswer={props.onAnswer}
+            onModelAction={props.onModelAction}
+          />
+          {shown.map((group) => (
+            <section key={group.project} className="thread-group" aria-label={group.name}>
+              <button
+                type="button"
+                className="proj-h"
+                aria-expanded={!folded.has(group.project)}
+                onClick={() => {
+                  setFolded(flip(folded, group.project));
+                }}
+              >
+                <span className="chevron" aria-hidden="true">
+                  {folded.has(group.project) ? "▸" : "▾"}
+                </span>
+                <span className="project" style={{ backgroundColor: projectColour(group.project) }}>
+                  {group.name}
+                </span>
+                <span className="since">
+                  {group.waiting > 0 && <b className="orange">{group.waiting} need you</b>}
+                  {group.waiting > 0 && group.working > 0 && " · "}
+                  {group.working > 0 && `${String(group.working)} working`}
+                </span>
+              </button>
+              {!folded.has(group.project) &&
+                group.rows.map((row) => (
+                  <Row
+                    key={row.key}
+                    row={row}
+                    rows={rows}
+                    open={unfolded.has(row.key)}
+                    onToggle={() => {
+                      setUnfolded(flip(unfolded, row.key));
+                      if (row.holder !== undefined) onSelect(row.holder.agentId);
+                    }}
+                    props={props}
+                  />
+                ))}
+            </section>
+          ))}
+          <section className="free-box" aria-label="Free">
+            <h3 className="grp">Free</h3>
+            <ul className="free-list">
+              <li>
+                <button type="button" className="ceo-row" onClick={onOpenYou}>
+                  <CeoAvatar look={ceoLook} />
+                  <span className="name">You</span>
+                  <span className="role">CEO</span>
+                </button>
+              </li>
+              {panel.free.map((f) => {
+                const row = rows.find((r) => r.agentId === f.agentId);
+                return (
+                  <li key={f.agentId}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelect(f.agentId);
+                      }}
+                    >
+                      {row !== undefined && <Avatar row={row} />}
+                      <span className="name">{row === undefined ? f.name : nameOf(row)}</span>
+                      <span className="role">{f.role}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+          {props.cloudWork !== undefined && <p className="cloud-work">{props.cloudWork}</p>}
+        </div>
+      )}
+    </aside>
+  );
+}

@@ -97,6 +97,20 @@ describe("a row of a piece of work", () => {
     expect(thread?.steps.map((s) => s.label)).toEqual(["Build", "Review", "Ship"]);
   });
 
+  it("lists who did each step that was seen, with the role and the model of its thread", () => {
+    const f = feature({
+      steps: [
+        { stage: "spec", seen: true, teammate: "spec-writer", model: "claude-sonnet-5-5", working: false },
+        { stage: "build", seen: true, teammate: "builder", working: true },
+        { stage: "review", seen: false, working: false },
+      ],
+    });
+    const [thread] = panel({ features: [f] }).groups[0]?.rows ?? [];
+    expect(thread?.steps[0]?.by).toEqual({ name: "Iris", role: "Spec writer", model: "Sonnet 5.5" });
+    expect(thread?.steps[1]?.by).toMatchObject({ name: "Leo", role: "Builder" });
+    expect(thread?.steps[2]?.by).toBeUndefined();
+  });
+
   it("names the teammate holding the current step, with their role", () => {
     const [thread] = panel({ features: [feature()] }).groups[0]?.rows ?? [];
     expect(thread?.holder).toMatchObject({ agentId: "builder", name: "Leo", role: "Builder" });

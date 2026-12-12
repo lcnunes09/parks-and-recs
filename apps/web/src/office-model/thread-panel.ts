@@ -1,4 +1,5 @@
 import {
+  modelWords,
   projectLabel,
   showMeTarget,
   stageWord,
@@ -35,6 +36,8 @@ export interface PanelStep {
   readonly label: string;
   /** Done is a tick, now is the step the work is in, todo has not started. */
   readonly tone: "done" | "now" | "todo";
+  /** Who did this step, once work was seen in it: for the row's unfolded list (Agent, Role, Model). */
+  readonly by?: { readonly name: string; readonly role: string; readonly model?: string };
 }
 
 export interface PanelHolder {
@@ -133,13 +136,31 @@ function linksOf(session: Parameters<typeof showMeTarget>[0]): PanelRow["links"]
   return target.kind === "thread" ? { thread: target.href } : {};
 }
 
-function stepsOf(stages: readonly Stage[], current: Stage | undefined): PanelStep[] {
+function stepsOf(
+  stages: readonly Stage[],
+  current: Stage | undefined,
+  rows: readonly AgentRow[],
+  seen: readonly FeatureView["steps"][number][] = [],
+): PanelStep[] {
   const at = current === undefined ? -1 : stages.indexOf(current);
-  return stages.map((stage, i) => ({
-    stage,
-    label: stageWord(stage),
-    tone: i < at ? "done" : i === at ? "now" : "todo",
-  }));
+  return stages.map((stage, i) => {
+    const done = seen.find((step) => step.stage === stage && step.seen);
+    const who = rows.find((r) => r.agentId === done?.teammate);
+    return {
+      stage,
+      label: stageWord(stage),
+      tone: i < at ? "done" : i === at ? "now" : "todo",
+      ...(who !== undefined
+        ? {
+            by: {
+              name: nameOf(who),
+              role: teammateRole(who, rows),
+              ...(done?.model !== undefined ? { model: modelWords(done.model) } : {}),
+            },
+          }
+        : {}),
+    };
+  });
 }
 
 function featureRow(feature: FeatureView, rows: readonly AgentRow[]): PanelRow {
@@ -173,7 +194,7 @@ function featureRow(feature: FeatureView, rows: readonly AgentRow[]): PanelRow {
     state,
     stateWords,
     ...(ask !== undefined ? { ask } : {}),
-    steps: stepsOf(stages, betweenFor === undefined ? current : undefined),
+    steps: stepsOf(stages, betweenFor === undefined ? current : undefined, rows, feature.steps),
     ...(holder !== undefined ? { holder } : {}),
     links: linksOf({
       runsIn: holderRow?.runsIn,
@@ -215,7 +236,7 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[]): PanelRow {
     state,
     stateWords,
     ...(thread.waiting !== undefined ? { ask: thread.waiting } : {}),
-    steps: thread.stage === undefined ? [] : stepsOf([thread.stage], thread.stage),
+    steps: thread.stage === undefined ? [] : stepsOf([thread.stage], thread.stage, rows),
     ...(holder !== undefined ? { holder } : {}),
     links: linksOf({ runsIn: holderRow?.runsIn, threadId: thread.threadId, pullRequest: thread.pullRequest }),
     sessionId: thread.sessionId,
