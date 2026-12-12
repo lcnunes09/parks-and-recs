@@ -1,0 +1,284 @@
+import {
+  projectLabel,
+  showMeTarget,
+  stageWord,
+  STATUS,
+  titleWithoutRole,
+  waitingForWords,
+  waitingWords,
+  type FeatureView,
+  type LoneRow,
+  type ProjectNames,
+  type Stage,
+  type ThreadBoard,
+  type WaitingWords,
+} from "@parks-and-recs/core";
+import type { AgentRow } from "../store/office-store.ts";
+import { nameOf } from "./names.ts";
+import { inLineWords, teammateRole } from "./queue.ts";
+
+/**
+ * The Threads panel as data (spec: name-the-ask-in-needs-you). One pure function turns what the office already knows
+ * (features, threads with no feature, threads in line, the team) into project groups of rows, so the panel, its
+ * filter and the alert counts can never disagree. Nothing here reads message text or guesses: a fact the office does
+ * not have is simply absent.
+ */
+
+/** Where a row is: waiting on you first, then working, quiet, and last waiting for a teammate. */
+export type RowState = "needs" | "working" | "quiet" | "line";
+const RANK: Readonly<Record<RowState, number>> = { needs: 0, working: 1, quiet: 2, line: 3 };
+
+export interface PanelStep {
+  readonly stage: Stage;
+  /** Design, Spec, Build, Review, QA or Ship: every step carries its name. */
+  readonly label: string;
+  /** Done is a tick, now is the step the work is in, todo has not started. */
+  readonly tone: "done" | "now" | "todo";
+}
+
+export interface PanelHolder {
+  readonly agentId: string;
+  readonly name: string;
+  /** "Builder", or "Builder, extra". */
+  readonly role: string;
+  readonly model?: string;
+}
+
+export interface PanelRow {
+  readonly key: string;
+  readonly title: string;
+  /** The office's own project name, which the filter and the groups are keyed by. */
+  readonly project: string;
+  readonly state: RowState;
+  /** What the row says in its state: "Working", "Needs you", "Waiting for a Reviewer". */
+  readonly stateWords: string;
+  /** What the thread waits for when it asked for something. */
+  readonly ask?: WaitingWords;
+  readonly steps: readonly PanelStep[];
+  readonly holder?: PanelHolder;
+  /** The badge with its number, and the one Thread link. Either is absent when the office has no address. */
+  readonly links: {
+    readonly pullRequest?: { readonly href: string; readonly badge: string };
+    readonly thread?: string;
+  };
+  /** Only on a finished step with no pull request, where the office can record the tap. */
+  readonly approve?: {
+    readonly project: string;
+    readonly feature: string;
+    readonly stage: Stage;
+    readonly button: string;
+  };
+  /** The thread that named no role, so the row can offer a role choice. */
+  readonly sessionId?: string;
+  /** When the row started waiting on you, to order the longest wait first. */
+  readonly since?: number;
+}
+
+export interface ProjectGroup {
+  readonly project: string;
+  /** What you named the project, else the office's name. */
+  readonly name: string;
+  /** How many rows wait on you. */
+  readonly waiting: number;
+  readonly working: number;
+  readonly rows: readonly PanelRow[];
+}
+
+export interface FreeTeammate {
+  readonly agentId: string;
+  readonly name: string;
+  readonly role: string;
+}
+
+export interface ThreadPanel {
+  readonly groups: readonly ProjectGroup[];
+  readonly free: readonly FreeTeammate[];
+}
+
+export interface ThreadPanelInput {
+  readonly rows: readonly AgentRow[];
+  readonly features: readonly FeatureView[];
+  readonly threads: ThreadBoard;
+  readonly names: ProjectNames;
+  readonly now: number;
+}
+
+const APPROVE_BUTTON = (stage: Stage): string => `Approve the ${stageWord(stage).toLowerCase()}`;
+
+function holderOf(
+  rows: readonly AgentRow[],
+  agentId: string | undefined,
+  model: string | undefined,
+): PanelHolder | undefined {
+  const row = rows.find((r) => r.agentId === agentId);
+  if (row === undefined || agentId === undefined) return undefined;
+  return {
+    agentId,
+    name: nameOf(row),
+    role: teammateRole(row, rows),
+    ...(model !== undefined ? { model } : {}),
+  };
+}
+
+/** The pull request badge and the Thread link, by the same rule as Show me, so no list can disagree with it. */
+function linksOf(session: Parameters<typeof showMeTarget>[0]): PanelRow["links"] {
+  const target = showMeTarget(session);
+  if (target.kind === "pull-request") {
+    return {
+      pullRequest: { href: target.href, badge: target.badge },
+      ...(target.threadHref !== undefined ? { thread: target.threadHref } : {}),
+    };
+  }
+  return target.kind === "thread" ? { thread: target.href } : {};
+}
+
+function stepsOf(stages: readonly Stage[], current: Stage | undefined): PanelStep[] {
+  const at = current === undefined ? -1 : stages.indexOf(current);
+  return stages.map((stage, i) => ({
+    stage,
+    label: stageWord(stage),
+    tone: i < at ? "done" : i === at ? "now" : "todo",
+  }));
+}
+
+function featureRow(feature: FeatureView, rows: readonly AgentRow[]): PanelRow {
+  const stages = feature.steps.map((s) => s.stage);
+  const current = feature.waiting ?? feature.stage;
+  const holderId = feature.holder ?? feature.steps.find((s) => s.stage === current)?.teammate;
+  const holderRow = rows.find((r) => r.agentId === holderId);
+  const ask = holderRow === undefined ? undefined : waitingWords(holderRow);
+  const model = feature.steps.find((s) => s.teammate === holderId && s.stage === current)?.model;
+  const approveStage =
+    feature.canApprove === true && feature.pullRequest === undefined ? feature.waiting : undefined;
+  const betweenFor =
+    feature.holder === undefined && feature.waiting === undefined ? feature.waitingFor : undefined;
+  let state: RowState = "quiet";
+  let stateWords = "Quiet";
+  if (ask !== undefined || feature.waiting !== undefined) {
+    state = "needs";
+    stateWords = ask?.text ?? "Waiting for your approval";
+  } else if (betweenFor !== undefined) {
+    state = "line";
+    stateWords = waitingForWords(betweenFor);
+  } else if (feature.working.length > 0) {
+    state = "working";
+    stateWords = "Working";
+  }
+  const holder = holderOf(rows, holderId, model);
+  return {
+    key: `feature:${feature.project}/${feature.name}`,
+    title: feature.name,
+    project: feature.project,
+    state,
+    stateWords,
+    ...(ask !== undefined ? { ask } : {}),
+    steps: stepsOf(stages, betweenFor === undefined ? current : undefined),
+    ...(holder !== undefined ? { holder } : {}),
+    links: linksOf({
+      runsIn: holderRow?.runsIn,
+      threadId: feature.threadId,
+      pullRequest: feature.pullRequest,
+    }),
+    ...(approveStage !== undefined
+      ? {
+          approve: {
+            project: feature.project,
+            feature: feature.name,
+            stage: approveStage,
+            button: APPROVE_BUTTON(approveStage),
+          },
+        }
+      : {}),
+  };
+}
+
+function loneRow(thread: LoneRow, rows: readonly AgentRow[]): PanelRow {
+  const holder = holderOf(rows, thread.teammate, thread.model);
+  const holderRow = rows.find((r) => r.agentId === thread.teammate);
+  let state: RowState = "quiet";
+  let stateWords = "Quiet";
+  if (thread.roleMissing === true) {
+    state = "needs";
+    stateWords = "No role yet";
+  } else if (thread.waiting !== undefined) {
+    state = "needs";
+    stateWords = thread.waiting.text;
+  } else if (thread.working) {
+    state = "working";
+    stateWords = "Working";
+  }
+  return {
+    key: `thread:${thread.sessionId}`,
+    title: thread.title ?? "Untitled thread",
+    project: thread.project,
+    state,
+    stateWords,
+    ...(thread.waiting !== undefined ? { ask: thread.waiting } : {}),
+    steps: thread.stage === undefined ? [] : stepsOf([thread.stage], thread.stage),
+    ...(holder !== undefined ? { holder } : {}),
+    links: linksOf({ runsIn: holderRow?.runsIn, threadId: thread.threadId, pullRequest: thread.pullRequest }),
+    sessionId: thread.sessionId,
+    since: thread.since,
+  };
+}
+
+function lineRows(threads: ThreadBoard, rows: readonly AgentRow[], now: number): PanelRow[] {
+  return threads.waiting.map((thread, index) => ({
+    key: `line:${thread.sessionId}`,
+    title:
+      (titleWithoutRole(thread.sessionName) ?? "") === ""
+        ? "Untitled thread"
+        : (titleWithoutRole(thread.sessionName) as string),
+    project: thread.project,
+    state: "line" as const,
+    stateWords: inLineWords(thread, index + 1, now, rows),
+    steps: [],
+    links: {},
+    sessionId: thread.sessionId,
+    since: thread.since,
+  }));
+}
+
+/** Every project once, with the rows in it ordered: waiting on you, working, quiet, then waiting for a teammate. */
+export function buildThreadPanel({ rows, features, threads, names, now }: ThreadPanelInput): ThreadPanel {
+  const all: PanelRow[] = [
+    ...features.map((f) => featureRow(f, rows)),
+    ...threads.lone.map((t) => loneRow(t, rows)),
+    ...lineRows(threads, rows, now),
+  ];
+  const byProject = new Map<string, PanelRow[]>();
+  for (const r of all) byProject.set(r.project, [...(byProject.get(r.project) ?? []), r]);
+  const groups = [...byProject.entries()].map(([project, list]): ProjectGroup => {
+    const sorted = [...list].sort(
+      (a, b) =>
+        RANK[a.state] - RANK[b.state] ||
+        (a.since ?? Number.MAX_SAFE_INTEGER) - (b.since ?? Number.MAX_SAFE_INTEGER) ||
+        a.key.localeCompare(b.key),
+    );
+    return {
+      project,
+      name: projectLabel(project, names),
+      waiting: sorted.filter((r) => r.state === "needs").length,
+      working: sorted.filter((r) => r.state === "working").length,
+      rows: sorted,
+    };
+  });
+  groups.sort(
+    (a, b) => b.waiting - a.waiting || a.name.localeCompare(b.name) || a.project.localeCompare(b.project),
+  );
+
+  const holding = new Set(all.flatMap((r) => (r.holder === undefined ? [] : [r.holder.agentId])));
+  const free = rows
+    .filter((r) => STATUS[r.state].group === "free" && !holding.has(r.agentId))
+    .map((r) => ({ agentId: r.agentId, name: nameOf(r), role: teammateRole(r, rows) }));
+  return { groups, free };
+}
+
+/** The groups the filter shows; an empty choice shows every project. */
+export function visibleGroups(groups: readonly ProjectGroup[], chosen: readonly string[]): ProjectGroup[] {
+  return chosen.length === 0 ? [...groups] : groups.filter((g) => chosen.includes(g.project));
+}
+
+/** Everything waiting on you, counted before any filter, so hiding a project never hides an ask. */
+export const waitingCount = (groups: readonly ProjectGroup[]): number =>
+  groups.reduce((n, g) => n + g.waiting, 0);

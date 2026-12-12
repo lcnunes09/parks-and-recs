@@ -1,0 +1,265 @@
+import type { FeatureView, LoneRow, ThreadBoard } from "@parks-and-recs/core";
+import { describe, expect, it } from "vitest";
+import type { AgentRow } from "../store/office-store.ts";
+import { buildThreadPanel, visibleGroups, waitingCount } from "./thread-panel.ts";
+
+const NOW = Date.UTC(2026, 11, 8, 12, 0);
+const MIN = 60_000;
+const THREAD = "cse_01ABCDEFGHJKMNPQRSTVWXYZ12";
+const THREAD_URL = "https://claude.ai/code/session_01ABCDEFGHJKMNPQRSTVWXYZ12";
+
+const row = (agentId: string, name: string, title: string, over: Partial<AgentRow> = {}): AgentRow =>
+  ({
+    agentId,
+    title,
+    member: { name, title },
+    state: "idle",
+    ...over,
+  }) as AgentRow;
+
+const team: AgentRow[] = [
+  row("builder", "Leo", "Builder", { state: "thinking" }),
+  row("reviewer", "Priya", "Reviewer"),
+  row("spec-writer", "Iris", "Spec writer"),
+  row("generalist", "Sam", "Generalist"),
+  row("inbox", "Otto", "Inbox Manager"),
+];
+
+/** The team with one teammate's facts changed. */
+const changed = (id: string, over: Partial<AgentRow>): AgentRow[] =>
+  team.map((r) => (r.agentId === id ? { ...r, ...over } : r));
+const NO_THREADS: ThreadBoard = { lone: [], waiting: [] };
+const feature = (over: Partial<FeatureView> = {}): FeatureView => ({
+  project: "parks-and-recs",
+  name: "role-seating",
+  stage: "build",
+  steps: [
+    { stage: "spec", seen: true, teammate: "spec-writer", working: false },
+    { stage: "build", seen: true, teammate: "builder", working: true },
+    { stage: "review", seen: false, working: false },
+    { stage: "qa", seen: false, working: false },
+    { stage: "ship", seen: false, working: false },
+  ],
+  working: ["builder"],
+  holder: "builder",
+  lastSeenAt: NOW,
+  ...over,
+});
+const withoutHolder = (f: FeatureView): FeatureView => {
+  const { holder: _holder, ...rest } = f;
+  return rest;
+};
+const lone = (over: Partial<LoneRow> = {}): LoneRow => ({
+  project: "parks-and-recs",
+  sessionId: "s1",
+  teammate: "generalist",
+  working: true,
+  since: NOW - MIN,
+  ...over,
+});
+const panel = (over: {
+  rows?: AgentRow[];
+  features?: FeatureView[];
+  threads?: ThreadBoard;
+  names?: Record<string, string>;
+}) =>
+  buildThreadPanel({
+    rows: over.rows ?? team,
+    features: over.features ?? [],
+    threads: over.threads ?? NO_THREADS,
+    names: over.names ?? {},
+    now: NOW,
+  });
+
+describe("a row of a piece of work", () => {
+  it("draws the steps its chain has, done before now and not started after", () => {
+    const [group] = panel({ features: [feature()] }).groups;
+    const [thread] = group?.rows ?? [];
+    expect(thread?.title).toBe("role-seating");
+    expect(thread?.steps.map((s) => [s.label, s.tone])).toEqual([
+      ["Spec", "done"],
+      ["Build", "now"],
+      ["Review", "todo"],
+      ["QA", "todo"],
+      ["Ship", "todo"],
+    ]);
+  });
+
+  it("draws only three steps for a quick fix", () => {
+    const quick = feature({
+      steps: [
+        { stage: "build", seen: true, teammate: "builder", working: true },
+        { stage: "review", seen: false, working: false },
+        { stage: "ship", seen: false, working: false },
+      ],
+    });
+    const [thread] = panel({ features: [quick] }).groups[0]?.rows ?? [];
+    expect(thread?.steps.map((s) => s.label)).toEqual(["Build", "Review", "Ship"]);
+  });
+
+  it("names the teammate holding the current step, with their role", () => {
+    const [thread] = panel({ features: [feature()] }).groups[0]?.rows ?? [];
+    expect(thread?.holder).toMatchObject({ agentId: "builder", name: "Leo", role: "Builder" });
+  });
+
+  it("shows the project the way you named it", () => {
+    const [group] = panel({ features: [feature()], names: { "parks-and-recs": "Parks" } }).groups;
+    expect(group?.name).toBe("Parks");
+  });
+});
+
+describe("what a row waits for", () => {
+  it("says a permission request in the office's words, with the tool", () => {
+    const blocked = changed("builder", { state: "blocked", tool: "Bash", runsIn: "terminal" });
+    const [thread] = panel({ rows: blocked, features: [feature()] }).groups[0]?.rows ?? [];
+    expect(thread).toMatchObject({
+      state: "needs",
+      ask: { kind: "allow", text: "Allow this action", tool: "Bash", canAnswer: true },
+    });
+  });
+
+  it("never says what the thread said: a plain wait is just 'Needs you'", () => {
+    const blocked = changed("builder", { state: "blocked" });
+    const [thread] = panel({ rows: blocked, features: [feature()] }).groups[0]?.rows ?? [];
+    expect(thread?.ask).toMatchObject({ kind: "needs-you", text: "Needs you" });
+    expect(JSON.stringify(thread)).not.toMatch(/ready|merge/i);
+  });
+
+  it("offers Approve only on a finished step with no pull request", () => {
+    const waiting = feature({ waiting: "spec", canApprove: true, working: [], stage: "spec" });
+    const [thread] = panel({ features: [waiting] }).groups[0]?.rows ?? [];
+    expect(thread).toMatchObject({
+      state: "needs",
+      approve: { project: "parks-and-recs", feature: "role-seating", stage: "spec" },
+    });
+  });
+
+  it("offers no Approve on a step that has a pull request, which its merge approves", () => {
+    const waiting = feature({
+      waiting: "build",
+      canApprove: false,
+      working: [],
+      pullRequest: "lcnunes09/parks-and-recs#246",
+    });
+    const [thread] = panel({ features: [waiting] }).groups[0]?.rows ?? [];
+    expect(thread?.state).toBe("needs");
+    expect(thread?.approve).toBeUndefined();
+    expect(thread?.links.pullRequest).toMatchObject({ badge: "PR 246" });
+  });
+
+  it("says a row between steps waits for a teammate", () => {
+    const between = withoutHolder(feature({ working: [], waitingFor: "review" }));
+    const [thread] = panel({ features: [between] }).groups[0]?.rows ?? [];
+    expect(thread).toMatchObject({ state: "line", stateWords: "Waiting for a Reviewer" });
+  });
+});
+
+describe("the links of a row", () => {
+  it("has the pull request badge and one Thread link", () => {
+    const cloud = changed("builder", { runsIn: "cloud" });
+    const f = feature({ pullRequest: "lcnunes09/parks-and-recs#246", threadId: THREAD });
+    const [thread] = panel({ rows: cloud, features: [f] }).groups[0]?.rows ?? [];
+    expect(thread?.links).toEqual({
+      pullRequest: { href: "https://github.com/lcnunes09/parks-and-recs/pull/246", badge: "PR 246" },
+      thread: THREAD_URL,
+    });
+  });
+
+  it("has no link when the office knows no address", () => {
+    const [thread] = panel({ features: [feature()] }).groups[0]?.rows ?? [];
+    expect(thread?.links).toEqual({});
+  });
+});
+
+describe("a thread with no feature", () => {
+  it("is a one-step row with the thread's name", () => {
+    const l = lone({ stage: "build", teammate: "builder", title: "Fix the typo" });
+    const [thread] = panel({ threads: { lone: [l], waiting: [] } }).groups[0]?.rows ?? [];
+    expect(thread?.title).toBe("Fix the typo");
+    expect(thread?.steps.map((s) => s.label)).toEqual(["Build"]);
+  });
+
+  it("says Untitled thread and draws no steps when nothing is known", () => {
+    const [thread] = panel({ threads: { lone: [lone()], waiting: [] } }).groups[0]?.rows ?? [];
+    expect(thread?.title).toBe("Untitled thread");
+    expect(thread?.steps).toEqual([]);
+  });
+
+  it("asks for a role when the thread named none", () => {
+    const l = lone({ roleMissing: true });
+    const [thread] = panel({ threads: { lone: [l], waiting: [] } }).groups[0]?.rows ?? [];
+    expect(thread).toMatchObject({ state: "needs", stateWords: "No role yet", sessionId: "s1" });
+  });
+
+  it("carries the pull request badge", () => {
+    const l = lone({ pullRequest: "lcnunes09/parks-and-recs#9" });
+    const [thread] = panel({ threads: { lone: [l], waiting: [] } }).groups[0]?.rows ?? [];
+    expect(thread?.links.pullRequest?.badge).toBe("PR 9");
+  });
+});
+
+describe("threads in line", () => {
+  it("say how long they wait for which role, first come first served", () => {
+    const waiting = [
+      {
+        project: "parks-and-recs",
+        sessionId: "w1",
+        skill: "builder",
+        since: NOW - 14 * MIN,
+        sessionName: "Builder: Export CSV",
+      },
+    ];
+    const [thread] = panel({ threads: { lone: [], waiting } }).groups[0]?.rows ?? [];
+    expect(thread).toMatchObject({ state: "line", title: "Export CSV" });
+    expect(thread?.stateWords).toBe("Waiting 14 min for a Builder · first in line");
+  });
+});
+
+describe("order", () => {
+  const two = (): ReturnType<typeof panel> =>
+    panel({
+      rows: changed("reviewer", { state: "blocked" }),
+      features: [
+        withoutHolder(feature({ project: "alpha", name: "calm", working: [] })),
+        feature({ project: "beta", name: "busy" }),
+        feature({ project: "beta", name: "asks", holder: "reviewer", working: [], stage: "review" }),
+      ],
+    });
+
+  it("lists the project with most waiting on you first, each project once", () => {
+    expect(two().groups.map((g) => [g.project, g.waiting])).toEqual([
+      ["beta", 1],
+      ["alpha", 0],
+    ]);
+  });
+
+  it("puts waiting on you before working before quiet within a project", () => {
+    const beta = two().groups.find((g) => g.project === "beta");
+    expect(beta?.rows.map((r) => r.state)).toEqual(["needs", "working"]);
+  });
+});
+
+describe("free teammates and the filter", () => {
+  it("lists free teammates who hold nothing, with their portrait data", () => {
+    const { free } = panel({ features: [feature()] });
+    expect(free.map((f) => f.name)).toEqual(["Priya", "Iris", "Sam", "Otto"]);
+  });
+
+  it("counts everything waiting before any filter, so a hidden project cannot hide an ask", () => {
+    const result = panel({
+      rows: changed("reviewer", { state: "blocked" }),
+      features: [
+        feature({ project: "alpha", name: "calm" }),
+        feature({ project: "beta", name: "asks", holder: "reviewer", working: [], stage: "review" }),
+      ],
+    });
+    const shown = visibleGroups(result.groups, ["alpha"]);
+    expect(shown.map((g) => g.project)).toEqual(["alpha"]);
+    expect(waitingCount(result.groups)).toBe(1);
+  });
+
+  it("shows every project when none is chosen", () => {
+    const result = panel({ features: [feature(), feature({ project: "other", name: "x" })] });
+    expect(visibleGroups(result.groups, [])).toHaveLength(2);
+  });
+});
