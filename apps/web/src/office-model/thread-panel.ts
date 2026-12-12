@@ -366,7 +366,3 @@ export function buildThreadPanel({ rows, features, threads, names, now }: Thread
 export function visibleGroups(groups: readonly ProjectGroup[], chosen: readonly string[]): ProjectGroup[] {
   return chosen.length === 0 ? [...groups] : groups.filter((g) => chosen.includes(g.project));
 }
-
-/** Everything waiting on you, counted before any filter, so hiding a project never hides an ask. */
-export const waitingCount = (groups: readonly ProjectGroup[]): number =>
-  groups.reduce((n, g) => n + g.waiting, 0);
