@@ -22,6 +22,8 @@ import {
   NO_OFFICE_CODE,
   type CodeResult,
   type OfficeCodeView,
+  NO_RELEASES,
+  type ReleasesView,
 } from "../office-model/index.ts";
 import {
   ALERTS_ON,
@@ -87,6 +89,8 @@ export interface OfficeState {
   readonly projectNames: ProjectNames;
   /** The Office code card and requests to join, as the office keeps them. Never the code. */
   readonly officeCode: OfficeCodeView;
+  /** Rosa's releases, as the office keeps them (rosa-releases-any-project). */
+  readonly releases: ReleasesView;
   /** What came of your last "Make a new code" or "Change the keys". */
   readonly codeResult: CodeResult | undefined;
   /** The office's last "no" to a rename (name taken or not allowed), until the next rename or news. */
@@ -166,6 +170,7 @@ export function createOfficeStore({
     projects: undefined,
     projectNames: {},
     officeCode: NO_OFFICE_CODE,
+    releases: NO_RELEASES,
     codeResult: undefined,
     renameRefused: undefined,
     markSeen: (key) => {
@@ -198,7 +203,11 @@ export function createOfficeStore({
             projects: event.projects,
             projectNames: event.projectNames ?? {},
             officeCode: event.officeCode ?? NO_OFFICE_CODE,
+            releases: event.releases ?? NO_RELEASES,
           });
+          return;
+        case "releases":
+          set({ releases: event.releases });
           return;
         case "office_code":
           set({ officeCode: event.officeCode });

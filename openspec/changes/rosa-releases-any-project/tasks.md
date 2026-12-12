@@ -19,12 +19,12 @@
 ## 4. Notes and flow
 
 - [x] 4.1 Notes builder from merged pull requests (built and tested; the Haiku 5.5 polish step is a plug-in point, not yet wired to the work-token budget)
-- [ ] 4.2 Release request, Needs-you card, Release / Not now, edit before release (server side done: `POST /releases`, window presses; the card itself is part of 5.x)
+- [x] 4.2 Release request, Needs-you card, Release / Not now, edit before release (`POST /releases`, window presses, the Release card and its orange Needs you row)
 - [ ] 4.3 Fallback: draft release and reason (done); offline queue (not yet)
 - [x] 4.4 Rosa's definition and sign-off list updated; docs for connecting a project and a checker command
 
 ## 5. Office
 
-- [ ] 5.1 Rosa's states (checking, waiting, publishing, done, stopped) and the Control tower project line
-- [ ] 5.2 Design check screenshots against the approved prototype
+- [ ] 5.1 (card and Needs you row done; Rosa's board, her walking states and the Control tower table are still to do) Rosa's states (checking, waiting, publishing, done, stopped) and the Control tower project line
+- [ ] 5.2 (card states done: `e2e/release-card.spec.ts`; board and tower still to do) Design check screenshots against the approved prototype
 - [ ] 5.3 Final check: a release in two projects; every refusal scenario produces a refusal

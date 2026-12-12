@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { MODEL_TOOL, ROLE_NAMES, ROLE_TAGS, type FeatureView, type ThreadBoard } from "@parks-and-recs/core";
 import {
+  type ReleaseEntry,
   buildThreadPanel,
   gateWords,
   inTheCloud,
@@ -21,6 +22,7 @@ import { Star } from "./Star.tsx";
 import { OutsideToolChip } from "./HarnessIcons.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
 import { JoinRequests } from "./JoinRequests.tsx";
+import { ReleaseRows } from "./ReleaseRows.tsx";
 import { ModelChip, ModelNeeds, type AnswerWithAlways, type ModelAction } from "./ModelRule.tsx";
 
 export interface ThreadsPanelProps {
@@ -48,6 +50,9 @@ export interface ThreadsPanelProps {
   readonly modelRules?: ModelRules;
   readonly onModelAction?: ModelAction;
   readonly joinRequests?: OfficeCodeView["waiting"];
+  /** Rosa's releases that wait for you (rosa-releases-any-project), each with a button that opens its card. */
+  readonly releases?: readonly ReleaseEntry[];
+  readonly onReviewRelease?: (id: string) => void;
   readonly onJoinAnswer?: (id: string, answer: "approve" | "refuse") => void;
   readonly jumpKey?: boolean;
   /** Whether the whole panel is unfolded, when the window decides. Left out, it starts open. */
@@ -309,6 +314,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
     onTeamDetails,
     modelRules = NO_MODEL_RULES,
     joinRequests = [],
+    releases = [],
     open: openFromWindow,
     onToggle,
   } = props;
@@ -360,6 +366,11 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
             <span>– not started</span>
           </p>
           {count === 0 && <p className="nonote">Nothing needs you right now</p>}
+          <ReleaseRows
+            rosa={rows.find((r) => r.agentId === "release-keeper")}
+            entries={releases}
+            onReview={props.onReviewRelease ?? (() => undefined)}
+          />
           <JoinRequests waiting={joinRequests} now={now} onAnswer={props.onJoinAnswer} />
           <ModelNeeds
             rows={rows}

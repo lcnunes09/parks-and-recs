@@ -1,0 +1,369 @@
+import { useState, type ReactNode } from "react";
+import {
+  cardKind,
+  nameOf,
+  NO_MODEL_RULES,
+  projectColour,
+  projectOf,
+  type ReleaseEntry,
+} from "../office-model/index.ts";
+import type { AgentRow } from "../store/office-store.ts";
+import { Avatar, ProjectChip } from "./Avatar.tsx";
+import { ModelChip } from "./ModelRule.tsx";
+
+/** What a press on the card can be. Release is the only one that publishes; the office checks everything again. */
+export type ReleasePress =
+  | { readonly action: "release" | "not-now" | "check-again"; readonly id: string }
+  | { readonly action: "edit"; readonly id: string; readonly version?: string; readonly notes?: string };
+
+export interface ReleaseCardProps {
+  readonly entry: ReleaseEntry;
+  /** Rosa's row, for her portrait and role; the card still works without it. */
+  readonly rosa?: AgentRow | undefined;
+  readonly onPress: (press: ReleasePress) => void;
+  readonly onClose: () => void;
+  /** False when the window cannot send presses (as in tests): the buttons that send are disabled. */
+  readonly canPress?: boolean;
+}
+
+const LINK = /\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g;
+
+/** One line of notes: the pull request links are real links, but only to https addresses. */
+function noteLine(text: string): ReactNode[] {
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const match of text.matchAll(LINK)) {
+    const at = match.index;
+    if (at > last) parts.push(text.slice(last, at));
+    parts.push(
+      <a key={at} href={match[2]} target="_blank" rel="noreferrer">
+        {(match[1] ?? "").replace(/^#/, "#")}
+      </a>,
+    );
+    last = at + match[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  // A link that was not https stays as plain words, brackets removed.
+  return parts.map((p) => (typeof p === "string" ? p.replaceAll(/\[([^\]]+)\]\([^)]*\)/g, "$1") : p));
+}
+
+/** The notes as plain groups and bullets. Anything else is shown as a plain line. */
+function Notes({ text }: { readonly text: string }) {
+  const lines = text.split("\n").filter((l) => l.trim() !== "");
+  const out: ReactNode[] = [];
+  let bullets: ReactNode[] = [];
+  const flush = (key: number) => {
+    if (bullets.length > 0) out.push(<ul key={`u${String(key)}`}>{bullets}</ul>);
+    bullets = [];
+  };
+  lines.forEach((line, i) => {
+    const bullet = /^[-*]\s+(.*)$/.exec(line);
+    if (bullet !== null) {
+      bullets.push(<li key={i}>{noteLine(bullet[1] ?? "")}</li>);
+      return;
+    }
+    flush(i);
+    out.push(
+      <h4 key={i} className="notes-group">
+        {line.replace(/^#+\s*/, "")}
+      </h4>,
+    );
+  });
+  flush(lines.length);
+  return <div className="release-notes">{out}</div>;
+}
+
+function Checks({ entry, title }: { readonly entry: ReleaseEntry; readonly title: string }) {
+  const bad = entry.checks.filter((c) => !c.ok).length;
+  return (
+    <section className="release-section" aria-label={title}>
+      <h3>
+        {title}
+        {entry.state === "ready" && (
+          <span className="aside">{bad === 0 ? "all passed" : `${String(bad)} not passed`}</span>
+        )}
+      </h3>
+      <ul className="release-checks">
+        {entry.checks.map((check) => (
+          <li key={check.id} className={check.ok ? "ok" : "no"}>
+            <span className="tick" aria-hidden="true">
+              {check.ok ? "✓" : "✗"}
+            </span>
+            <span>
+              <span className="sr-only">{check.ok ? "Passed: " : "Not passed: "}</span>
+              {check.reason}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const shortSha = (sha: string): string => sha.slice(0, 7);
+
+/**
+ * The Release card (rosa-releases-any-project, the approved prototype): who and what, the version, the notes,
+ * one line per check, what publishing will start, a plain promise, then the buttons. Release is the only way to
+ * publish from here and is disabled unless every check has a tick. The card only sends your press; the office
+ * runs every check again before it publishes anything.
+ */
+export function ReleaseCard({ entry, rosa, onPress, onClose, canPress = true }: ReleaseCardProps) {
+  const kind = cardKind(entry);
+  const [editing, setEditing] = useState(false);
+  const [version, setVersion] = useState(entry.version);
+  const [notes, setNotes] = useState(entry.notes);
+  const project = projectOf(entry.repo);
+  const press = (action: "release" | "not-now" | "check-again") => {
+    onPress({ action, id: entry.id });
+  };
+  const allPassed = entry.checks.length > 0 && entry.checks.every((c) => c.ok);
+  const title =
+    kind === "done"
+      ? `Released ${entry.version}`
+      : kind === "stopped"
+        ? `Release ${entry.version} · stopped`
+        : kind === "not-connected"
+          ? `Release ${entry.version} · not connected`
+          : `Release ${entry.version}`;
+  const chip =
+    kind === "ready"
+      ? "Needs you"
+      : kind === "done"
+        ? "Done"
+        : kind === "stopped"
+          ? "Stopped"
+          : "Not connected";
+
+  return (
+    <section className={`release-card ${kind}`} role="dialog" aria-label={title}>
+      <header className="release-head">
+        {rosa !== undefined && <Avatar row={rosa} />}
+        <div>
+          <h2>{title}</h2>
+          <p className="chips">
+            <ProjectChip name={project} colour={projectColour(project)} />
+            <span className="chip">
+              {rosa !== undefined ? `${nameOf(rosa)} · ${rosa.member.title}` : "Rosa · Release keeper"}
+            </span>
+            {rosa !== undefined && <ModelChip row={rosa} rules={NO_MODEL_RULES} />}
+          </p>
+        </div>
+        <span className={`state-chip ${kind}`}>{chip}</span>
+        <button type="button" className="close" aria-label="Close" onClick={onClose}>
+          ×
+        </button>
+      </header>
+
+      {kind === "done" && (
+        <>
+          <p className="release-box good">
+            <strong>Published.</strong> {entry.version} is out on GitHub.
+          </p>
+          {entry.link !== undefined && (
+            <p>
+              <a href={entry.link} target="_blank" rel="noreferrer">
+                Open the release ↗
+              </a>
+            </p>
+          )}
+          <div className="release-buttons">
+            <button type="button" className="primary" onClick={onClose}>
+              Done
+            </button>
+          </div>
+        </>
+      )}
+
+      {kind === "stopped" && (
+        <>
+          <p className="release-box bad">
+            <strong>Rosa published nothing.</strong> {entry.reason}
+          </p>
+          <Checks entry={entry} title="Checks" />
+          {entry.link !== undefined && (
+            <p className="release-box calm">
+              <strong>Saved as a draft</strong> on GitHub. It has no tag and publishes nothing until you press
+              Publish there.{" "}
+              <a href={entry.link} target="_blank" rel="noreferrer">
+                Open the draft ↗
+              </a>
+            </p>
+          )}
+          <div className="release-buttons">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                press("check-again");
+              }}
+            >
+              Check again
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                press("not-now");
+              }}
+            >
+              Not now
+            </button>
+          </div>
+        </>
+      )}
+
+      {kind === "not-connected" && (
+        <>
+          <p className="release-box bad">
+            <strong>{`Rosa cannot release in ${project} yet.`}</strong> One step is missing, so she published
+            nothing there.
+          </p>
+          <Checks entry={entry} title="To connect it" />
+          <p className="release-box calm">{`Her notes for ${entry.version} are ready to copy and paste into GitHub yourself.`}</p>
+          <div className="release-buttons">
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard.writeText(entry.notes);
+              }}
+            >
+              Copy notes
+            </button>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                press("check-again");
+              }}
+            >
+              Check again
+            </button>
+          </div>
+        </>
+      )}
+
+      {kind === "ready" && !editing && (
+        <>
+          <section className="release-section" aria-label="Version">
+            <h3>Version</h3>
+            <p className="release-version">{entry.version}</p>
+            <p className="quiet">
+              {entry.suggested ? "Suggested by Rosa from the kinds of change." : "Chosen by you."}
+              {entry.lastTag !== undefined && ` Last release ${entry.lastTag}.`}
+            </p>
+          </section>
+          <section className="release-section" aria-label="Notes">
+            <h3>Notes</h3>
+            <Notes text={entry.notes} />
+          </section>
+          <Checks entry={entry} title="Checks" />
+          {(entry.releaseWorkflows.length > 0 || entry.immutableReleases) && (
+            <section className="release-section" aria-label="What it will start">
+              <h3>What it will start</h3>
+              <p className="release-box warn">
+                {entry.releaseWorkflows.length > 0 && (
+                  <>
+                    <strong>Publishing will start these in the project:</strong>{" "}
+                    {entry.releaseWorkflows.map((w) => `"${w}"`).join(", ")}. Rosa cannot undo them.{" "}
+                  </>
+                )}
+                {entry.immutableReleases &&
+                  `This project's releases are immutable, so ${entry.version} can never be reused.`}
+              </p>
+            </section>
+          )}
+          <p className="release-box calm">
+            {`Rosa will add the tag ${entry.version} at commit ${shortSha(entry.sha)} and publish the release. She does nothing else: no merging, no code, no branches.`}
+          </p>
+          <div className="release-buttons">
+            <button
+              type="button"
+              className="primary"
+              disabled={!allPassed || !canPress}
+              onClick={() => {
+                press("release");
+              }}
+            >
+              {`Release ${entry.version}`}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(true);
+              }}
+            >
+              Edit notes or version
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                press("not-now");
+              }}
+            >
+              Not now
+            </button>
+          </div>
+        </>
+      )}
+
+      {kind === "ready" && editing && (
+        <>
+          <section className="release-section">
+            <label className="field">
+              <span className="label">Version</span>
+              <input
+                value={version}
+                maxLength={40}
+                onChange={(event) => {
+                  setVersion(event.target.value);
+                }}
+              />
+            </label>
+            <label className="field">
+              <span className="label">Notes</span>
+              <textarea
+                value={notes}
+                rows={10}
+                maxLength={20000}
+                onChange={(event) => {
+                  setNotes(event.target.value);
+                }}
+              />
+            </label>
+            <p className="quiet">
+              Rosa checks the new version and scans the notes again after you save. Release stays unavailable
+              until both pass.
+            </p>
+          </section>
+          <div className="release-buttons">
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                onPress({
+                  action: "edit",
+                  id: entry.id,
+                  ...(version !== entry.version ? { version } : {}),
+                  ...(notes !== entry.notes ? { notes } : {}),
+                });
+                setEditing(false);
+              }}
+            >
+              Save changes
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setVersion(entry.version);
+                setNotes(entry.notes);
+                setEditing(false);
+              }}
+            >
+              Back to the card
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

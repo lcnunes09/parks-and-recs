@@ -4,6 +4,7 @@ import { AgentCard } from "./panels/AgentCard.tsx";
 import { ChatSection } from "./panels/ChatSection.tsx";
 import { BoardTab } from "./panels/BoardTab.tsx";
 import type { OfficeCodeActions } from "./panels/OfficeCodeCard.tsx";
+import { ReleaseCard, type ReleasePress } from "./panels/ReleaseCard.tsx";
 import { ControlTowerTab } from "./panels/ControlTowerTab.tsx";
 import { KeyHelp } from "./panels/KeyHelp.tsx";
 import { ForYouTray } from "./panels/ForYouTray.tsx";
@@ -90,6 +91,8 @@ export interface AppProps {
   readonly onRenameProject?: (project: string, name: string) => void;
   /** What the Office code card and the join requests can ask of the office. Left out (as in tests), they only show. */
   readonly officeCodeActions?: OfficeCodeActions;
+  /** Sends your press on a Release card (Release, Not now, Check again, edit). Left out (as in tests), the card only reads. */
+  readonly onReleasePress?: (press: ReleasePress) => void;
   /** The office icon's own drawing, for the tab's waiting badge. Left out, only the tab title counts. */
   readonly iconSvg?: string;
 }
@@ -116,6 +119,7 @@ export function App({
   onChooseRole,
   onRenameProject,
   officeCodeActions,
+  onReleasePress,
   iconSvg,
 }: AppProps) {
   const status = useStore(store, (s) => s.status);
@@ -139,6 +143,8 @@ export function App({
   const modelRules = useStore(store, (s) => s.modelRules);
   const alerts = useStore(store, (s) => s.alerts);
   const officeCode = useStore(store, (s) => s.officeCode);
+  const releases = useStore(store, (s) => s.releases);
+  const [releaseOpen, setReleaseOpen] = useState<string | undefined>();
   const codeResult = useStore(store, (s) => s.codeResult);
   const work = useStore(store, (s) => s.work);
   const plan = useStore(store, (s) => s.plan);
@@ -185,6 +191,10 @@ export function App({
       rows.find((r) => r.agentId === agentId),
       agentId,
     );
+  // The open card follows the office: it shows the release wherever it is now, and closes when it is gone.
+  const releaseCard = [...releases.open, ...releases.held, ...releases.done].find(
+    (r) => r.id === releaseOpen,
+  );
   const floating = has3D && Room !== undefined;
   return (
     <div className={floating ? "office floating" : "office"} data-view={view}>
@@ -214,7 +224,7 @@ export function App({
           threads={threads}
           names={projectNames}
           now={now}
-          count={queue.count + officeCode.waiting.length}
+          count={queue.count + officeCode.waiting.length + releases.open.length}
           onSelect={select}
           onOpenYou={() => {
             openYou(true);
@@ -227,6 +237,8 @@ export function App({
           {...(onApproveFeature ? { onApproveFeature } : {})}
           {...(onChooseRole ? { onChooseRole } : {})}
           joinRequests={officeCode.waiting}
+          releases={releases.open}
+          onReviewRelease={setReleaseOpen}
           {...(officeCodeActions ? { onJoinAnswer: officeCodeActions.answer } : {})}
           jumpKey={alerts.jumpKey}
           narrow={narrow}
@@ -337,6 +349,17 @@ export function App({
         </button>
       )}
       <OfflineBanner status={status} />
+      {releaseCard !== undefined && (
+        <ReleaseCard
+          entry={releaseCard}
+          rosa={rows.find((r) => r.agentId === "release-keeper")}
+          onPress={onReleasePress ?? (() => undefined)}
+          canPress={onReleasePress !== undefined}
+          onClose={() => {
+            setReleaseOpen(undefined);
+          }}
+        />
+      )}
       {card && (
         <AgentCard
           row={card}

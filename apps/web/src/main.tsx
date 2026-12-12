@@ -107,6 +107,9 @@ const show = (iconSvg?: string) => {
         onRenameProject={(project, name) => {
           connection.renameProject(project, name);
         }}
+        onReleasePress={(press) => {
+          connection.pressRelease(press);
+        }}
         officeCodeActions={{
           reveal: async () => connection.revealCode(),
           setApproval: (on) => {
