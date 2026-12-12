@@ -22,6 +22,8 @@ export interface ChatSectionProps {
   readonly onToggle: () => void;
   /** The projects the Threads panel shows; empty (or left out) means every project (slim-chat-lines). */
   readonly projects?: readonly string[];
+  /** What the panel's project filter says ("All projects", a name, "N projects"); Chat's note says the same. */
+  readonly projectWords?: string;
 }
 
 /** "10:42", in this computer's own time zone. */
@@ -139,7 +141,14 @@ function Message({
  * the project when there is one. It follows the newest line unless you scrolled up to read (then "↓ N new"). A conversation's lines show together under its place ("at the café"), even
  * while another spot talks. All / Work / Social filter the log; the choice lives only in this component.
  */
-export function ChatSection({ rows, chat: allChat, open, onToggle, projects = [] }: ChatSectionProps) {
+export function ChatSection({
+  rows,
+  chat: allChat,
+  open,
+  onToggle,
+  projects = [],
+  projectWords = "All projects",
+}: ChatSectionProps) {
   const [filter, setFilter] = useState<Filter>("all");
   // A project the panel hides stops talking; a line with no project (café talk, clock in) always shows.
   const chat = allChat.filter(
@@ -196,7 +205,7 @@ export function ChatSection({ rows, chat: allChat, open, onToggle, projects = []
                 </button>
               ))}
             </div>
-            <span className="chat-note">{projects.length === 0 ? "All projects" : "Chosen projects"}</span>
+            <span className="chat-note">{projectWords}</span>
           </>
         )}
       </div>

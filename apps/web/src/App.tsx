@@ -2,6 +2,8 @@ import { Suspense, useCallback, useEffect, useMemo, useState, type ComponentType
 import { useStore } from "zustand";
 import { AgentCard } from "./panels/AgentCard.tsx";
 import { ChatSection } from "./panels/ChatSection.tsx";
+import { buildThreadPanel } from "./office-model/index.ts";
+import { projectFilterWords } from "./panels/project-filter-words.ts";
 import { BoardTab } from "./panels/BoardTab.tsx";
 import type { OfficeCodeActions } from "./panels/OfficeCodeCard.tsx";
 import { ReleaseCard, type ReleasePress } from "./panels/ReleaseCard.tsx";
@@ -267,6 +269,10 @@ export function App({
           rows={rows}
           chat={chat}
           projects={projectsShown}
+          projectWords={projectFilterWords(
+            projectsShown,
+            buildThreadPanel({ rows, features, threads, names: projectNames, now }).groups,
+          )}
           open={chatOpen}
           onToggle={() => {
             setChatOpen(!chatOpen);
