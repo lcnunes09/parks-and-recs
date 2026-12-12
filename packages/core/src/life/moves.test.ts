@@ -27,7 +27,7 @@ describe("movesBetween: what really happened in office life", () => {
   it("A coffee break: an agent arriving at a spot", () => {
     const moves = movesBetween(world(walking("spec-writer", "cafe")), world(at("spec-writer", "cafe")));
     expect(moves).toEqual([{ kind: "went", agent: "spec-writer", spot: "cafe" }]);
-    expect(moves.map((m) => moveWords(m, nameOf))).toEqual(["Iris went to the café"]);
+    expect(moves.map((m) => moveWords(m, nameOf))).toEqual([undefined]);
   });
 
   it("says nothing while someone stays put, or on the first picture", () => {

@@ -54,26 +54,74 @@ const lived = (at: number, moves: readonly Move[]): OfficeMessage => ({
 });
 
 describe("startOfficeChat", () => {
-  it("says what an agent starts doing, by name, and tells every window", () => {
-    const { chat, bus, told } = office();
-    bus.publish({
-      kind: "agent_changed",
-      agent: { agentId: "builder", state: "thinking", project: "parks" },
-    });
+  const thread = { sessionName: "Reviewer: Role seating", project: "parks" };
 
-    const line = { at: TEN_AM, from: "builder", text: "Thinking", kind: "work", project: "parks" };
+  it("says a step started, naming its thread, and tells every window", () => {
+    const { chat, bus, told } = office();
+    bus.publish({ kind: "agent_changed", agent: { agentId: "builder", state: "thinking", ...thread } });
+
+    const line = {
+      at: TEN_AM,
+      from: "builder",
+      text: "Started Review in Role seating",
+      kind: "work",
+      project: "parks",
+      thread: { key: "builder:Reviewer: Role seating", title: "Role seating" },
+    };
     expect(chat.newest()).toEqual([line]);
     expect(told).toEqual([line]);
   });
 
-  it("names the helper in a hand-off", () => {
+  it("says nothing for a helper hand-over", () => {
     const { chat, bus } = office();
     bus.publish({
       kind: "agent_changed",
-      agent: { agentId: "reviewer", state: "thinking", helperOf: "builder" },
+      agent: { agentId: "reviewer", state: "thinking", helperOf: "builder", ...thread },
     });
 
-    expect(chat.newest().at(0)?.text).toBe("Over to you, Iris");
+    expect(chat.newest()).toEqual([]);
+  });
+
+  it("A long thread wakes up again: its step already started, so no new line", () => {
+    const { chat, bus, at } = office();
+    bus.publish({ kind: "agent_changed", agent: { agentId: "builder", state: "thinking", ...thread } });
+    bus.publish({ kind: "agent_changed", agent: { agentId: "builder", state: "replied", ...thread } });
+    at(TEN_AM + 11 * 60_000);
+    bus.publish({ kind: "agent_changed", agent: { agentId: "builder", state: "idle", ...thread } });
+    bus.publish({ kind: "agent_changed", agent: { agentId: "builder", state: "thinking", ...thread } });
+
+    expect(chat.newest()).toHaveLength(1);
+  });
+
+  it("wraps a step up when the thread ends, and a later start is a new line", () => {
+    const { chat, bus, at } = office();
+    bus.publish({ kind: "agent_changed", agent: { agentId: "builder", state: "thinking", ...thread } });
+    bus.publish({ kind: "agent_changed", agent: { agentId: "builder", state: "done", ...thread } });
+    at(TEN_AM + 11 * 60_000);
+    bus.publish({ kind: "agent_changed", agent: { agentId: "builder", state: "thinking", ...thread } });
+
+    expect(chat.newest().map((line) => line.text)).toEqual([
+      "Started Review in Role seating",
+      "Wrapped up Review in Role seating",
+      "Started Review in Role seating",
+    ]);
+  });
+
+  it("One stop per thread until answered: a repeat adds no line, an answer clears it, a later stop adds one", () => {
+    const { chat, bus } = office();
+    const stop = { agentId: "builder", state: "blocked" as const, tool: "Bash", ...thread };
+    bus.publish({ kind: "agent_changed", agent: { agentId: "builder", state: "calling_tool", ...thread } });
+    bus.publish({ kind: "agent_changed", agent: stop });
+    bus.publish({ kind: "agent_changed", agent: { ...stop, tool: "Edit" } });
+    expect(chat.newest().filter((line) => line.stop === true)).toHaveLength(1);
+
+    bus.publish({ kind: "agent_changed", agent: { agentId: "builder", state: "calling_tool", ...thread } });
+    bus.publish({ kind: "agent_changed", agent: { ...stop, tool: "Edit" } });
+    const stops = chat.newest().filter((line) => line.stop === true);
+    expect(stops.map((line) => line.text)).toEqual([
+      "Allow this action · wants to run a command",
+      "Allow this action · wants to change files",
+    ]);
   });
 
   it("leaves out an echo: the same words from the same agent within ten minutes", () => {
@@ -86,13 +134,20 @@ describe("startOfficeChat", () => {
     expect(chat.newest()).toHaveLength(1);
   });
 
-  it("says where people went in their free time, at 0 tokens", () => {
+  it("adds no line when someone walks to a spot, so free time cannot fill the log", () => {
     const { chat, bus } = office();
-    bus.publish(lived(TEN_AM + 5_000, [{ kind: "went", agent: "builder", spot: "cafe" }]));
+    for (let i = 0; i < 20; i += 1) {
+      bus.publish(lived(TEN_AM + i * 1_000, [{ kind: "went", agent: "builder", spot: "cafe" }]));
+    }
 
-    expect(chat.newest()).toEqual([
-      { at: TEN_AM + 5_000, from: "builder", text: "Leo went to the café", kind: "life" },
-    ]);
+    expect(chat.newest()).toEqual([]);
+  });
+
+  it("still says a ping-pong game and a clock in or out as one quiet line", () => {
+    const { chat, bus } = office();
+    bus.publish(lived(TEN_AM, [{ kind: "clocked-in", agent: "builder" }]));
+
+    expect(chat.newest()).toEqual([{ at: TEN_AM, from: "builder", text: "Leo clocked in", kind: "life" }]);
   });
 
   it("keeps what was said at a meeting together, with where it was, marked fun tokens", () => {
@@ -174,11 +229,7 @@ describe("startOfficeChat", () => {
 
     bus.publish({ kind: "agent_changed", agent: { agentId: "builder", state: "thinking" } });
     at(TEN_AM + 86_400_000);
-    bus.publish({ kind: "agent_changed", agent: { agentId: "builder", state: "idle" } });
-    bus.publish({
-      kind: "agent_changed",
-      agent: { agentId: "builder", state: "calling_tool", tool: "Read" },
-    });
+    bus.publish({ kind: "agent_changed", agent: { agentId: "builder", state: "done" } });
 
     expect(chat.newest().map((line) => line.at)).toEqual([TEN_AM + 86_400_000]);
   });

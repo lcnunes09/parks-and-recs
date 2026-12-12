@@ -2,6 +2,7 @@ import {
   echoes,
   moveWords,
   spotWords,
+  threadOf,
   workLine,
   type AgentView,
   type ChatLine,
@@ -43,6 +44,10 @@ export function startOfficeChat(deps: OfficeChatDeps): OfficeChat {
   let today = localMidnight(deps.now());
   deps.book.forgetBefore(today);
   let recent = deps.book.newest(CHAT_SHOWN);
+  // Per thread: whether its step already started (a wake after a pause is not a new start), and whether a stop
+  // for you is still unanswered (a repeat stop adds no line). Both live only as long as the office runs.
+  const started = new Set<string>();
+  const openStops = new Set<string>();
 
   const add = (line: ChatLine | undefined) => {
     if (line === undefined) return;
@@ -63,8 +68,23 @@ export function startOfficeChat(deps: OfficeChatDeps): OfficeChat {
     switch (message.kind) {
       case "agent_changed": {
         const after = message.agent;
-        add(workLine(agents.get(after.agentId), after, nameOf, deps.now()));
+        const before = agents.get(after.agentId);
+        const key = threadOf(after)?.key ?? `${after.agentId}:`;
+        // Answered: the thread left the stop, so its next stop is a new line.
+        if (before?.state === "blocked" && after.state !== "blocked") openStops.delete(key);
+        const line = workLine(before, after, nameOf, deps.now());
         agents.set(after.agentId, after);
+        if (line === undefined) return;
+        if (line.stop === true) {
+          if (openStops.has(key)) return;
+          openStops.add(key);
+        } else if (after.state === "done") {
+          started.delete(key);
+        } else {
+          if (started.has(key)) return;
+          started.add(key);
+        }
+        add(line);
         return;
       }
       case "life_lived":
