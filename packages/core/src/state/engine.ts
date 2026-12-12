@@ -1,6 +1,7 @@
 import type { AgentEvent, PermissionMode, RunsIn, WorkKind } from "../events/index.ts";
 import { roleOfKey, roleOfTitle, type ThreadRole } from "../work/thread-role.ts";
 import { isAskingTool } from "./asking-tools.ts";
+import { handOverOf } from "./hand-over-tools.ts";
 import { isOvertakenByEnd, TRANSITIONS, type WorkState } from "./work-states.ts";
 
 export interface SessionState {
@@ -61,6 +62,11 @@ export const ASKED_LINE = "Asked you a question";
  * waiting for her (blocked), not replied. Kept apart from `applyEvent` so the engine never names a tool.
  */
 function afterTurnEnd(previous: SessionState | undefined, event: AgentEvent) {
+  // A thread that put a reply or a decision card in front of the owner has handed the turn over already, even if
+  // the note that ends its turn never arrives (fix-thread-names-and-status).
+  const handOver = event.type === "tool_finished" ? handOverOf(event.tool) : undefined;
+  if (handOver !== undefined)
+    return { state: handOver.state, statusLine: handOver.asks === true ? ASKED_LINE : undefined };
   if (event.type !== "reply_ready" || previous?.askedThisTurn !== true) return undefined;
   return { state: "blocked" as const, statusLine: event.label ?? ASKED_LINE };
 }
