@@ -3238,10 +3238,12 @@ a.thread-link {
  * note), plain work lines that end in their thread's title, an orange bar for a thread that still waits on you,
  * soft bubbles for café talk and small grey lines for office life.
  */
-.chat {
+/* As specific as the column's own section rule, so the card (border, corners, padding) really applies. */
+.side > .team-section.chat {
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 6px 8px;
+  background: var(--panel);
 }
 
 /* The whole header row sticks (not just its title), covering the card's top padding so no line shows above it. */
