@@ -127,7 +127,7 @@ describe("office store", () => {
   it("keeps the open questions from the picture and replaces them on each change", () => {
     const store = createOfficeStore();
     expect(store.getState().questions).toEqual([]);
-    const q = { id: "q1", agentId: "builder", tool: "Bash", preview: "npm test" };
+    const q = { id: "q1", agentId: "builder", sessionId: "s1", tool: "Bash", preview: "npm test" };
 
     store.getState().apply({ type: "snapshot", team, agents: [], questions: [q] });
     expect(store.getState().questions).toEqual([q]);

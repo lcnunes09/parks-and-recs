@@ -92,7 +92,7 @@ describe("the Threads panel", () => {
     renderPanel({
       rows: [blocked, priya],
       features: [feature({ name: "calm", holder: "reviewer", working: [] }), feature()],
-      questions: [{ id: "q1", agentId: "builder", tool: "Bash", preview: "npm test" }],
+      questions: [{ id: "q1", agentId: "builder", sessionId: "s1", tool: "Bash", preview: "npm test" }],
       onAnswer,
       count: 1,
     });
@@ -106,6 +106,64 @@ describe("the Threads panel", () => {
     expect(onAnswer).toHaveBeenCalledWith("q1", "allow");
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     expect(onAnswer).toHaveBeenCalledWith("q1", "deny");
+  });
+
+  describe("two threads on one teammate, one of them asking to run a command", () => {
+    const asking = (sessionId: string, title: string): LoneRow => ({
+      project: "parks-and-recs",
+      sessionId,
+      teammate: "builder",
+      title,
+      working: false,
+      waiting: { kind: "allow", text: "Allow this action", tool: "Bash", canAnswer: true },
+      since: NOW,
+    });
+    const blocked = { ...leo, state: "blocked", tool: "Bash", runsIn: "terminal" } as typeof leo;
+    const threads = {
+      lone: [asking("s-asker", "Clean the build"), asking("s-other", "Write the notes")],
+      waiting: [],
+    };
+    const rowOf = (title: string) => screen.getByText(title).closest("article") as HTMLElement;
+    const ask = (sessionId: string, id: string, preview: string) => ({
+      id,
+      agentId: "builder",
+      sessionId,
+      tool: "Bash",
+      preview,
+    });
+
+    it("shows the command and Allow only on the thread that asked, and answers only that ask", () => {
+      const onAnswer = vi.fn();
+      renderPanel({
+        rows: [blocked],
+        features: [],
+        threads,
+        questions: [ask("s-asker", "q-rm", "rm -rf build/")],
+        onAnswer,
+        count: 2,
+      });
+      expect(within(rowOf("Clean the build")).getByText("rm -rf build/")).toBeTruthy();
+      expect(within(rowOf("Write the notes")).queryByRole("button", { name: "Allow" })).toBeNull();
+      expect(within(rowOf("Write the notes")).queryByText("rm -rf build/")).toBeNull();
+      fireEvent.click(within(rowOf("Clean the build")).getByRole("button", { name: "Allow" }));
+      expect(onAnswer).toHaveBeenCalledWith("q-rm", "allow");
+      expect(onAnswer).toHaveBeenCalledTimes(1);
+    });
+
+    it("gives each thread its own ask when both asked", () => {
+      const onAnswer = vi.fn();
+      renderPanel({
+        rows: [blocked],
+        features: [],
+        threads,
+        questions: [ask("s-asker", "q-rm", "rm -rf build/"), ask("s-other", "q-test", "npm test")],
+        onAnswer,
+        count: 2,
+      });
+      fireEvent.click(within(rowOf("Write the notes")).getByRole("button", { name: "Allow" }));
+      expect(onAnswer).toHaveBeenCalledWith("q-test", "allow");
+      expect(within(rowOf("Write the notes")).queryByText("rm -rf build/")).toBeNull();
+    });
   });
 
   it("says N jumps to the next one only while the key is on (spec: needs-you-alert)", () => {
