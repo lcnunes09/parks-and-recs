@@ -6,18 +6,18 @@ section 3 of the Team Area Threads prototype. Build after pull requests 243, 246
 
 ## 1. Lines (core, pure)
 
-- [ ] 1.1 Failing tests: a thread's first working state says "Started <Step> in <title>"; a wake after a pause says nothing
-- [ ] 1.2 Failing tests: an ended thread says "Wrapped up <Step> in <title>"; Generalist and no-role threads say "Started" and "Wrapped up" with no step word
-- [ ] 1.3 Failing tests: a reply, a helper start, a helper end and a free-to-working change say nothing
-- [ ] 1.4 One shared phrase function for a stop ("Allow this action · tool", "Asked you a question", "Needs you", "Waiting for your approval"), used by the panel and Chat; failing tests that both give the same words
-- [ ] 1.5 `ChatLine.thread` and its validation; failing tests that a thread's title is length-limited and never holds a command or file name
-- [ ] 1.6 Failing tests: `moveWords` says nothing for `went`, and still words ping-pong and clock in and out
+- [x] 1.1 Failing tests: a thread's first working state says "Started <Step> in <title>"; a wake after a pause says nothing
+- [x] 1.2 Failing tests: an ended thread says "Wrapped up <Step> in <title>"; Generalist and no-role threads say "Started" and "Wrapped up" with no step word
+- [x] 1.3 Failing tests: a reply, a helper start, a helper end and a free-to-working change say nothing
+- [x] 1.4 One shared phrase function for a stop ("Allow this action · tool", "Asked you a question", "Needs you", "Waiting for your approval"), used by the panel and Chat; failing tests that both give the same words
+- [x] 1.5 `ChatLine.thread` and its validation; failing tests that a thread's title is length-limited and never holds a command or file name
+- [x] 1.6 Failing tests: `moveWords` says nothing for `went`, and still words ping-pong and clock in and out
 
 ## 2. The office's chat (server)
 
-- [ ] 2.1 Failing tests: one open stop per thread; a repeat stop adds no line; an answer clears it; a later stop adds a line
+- [x] 2.1 Failing tests: one open stop per thread; a repeat stop adds no line; an answer clears it; a later stop adds a line
 - [ ] 2.2 `chat_answered` message and snapshot field, so a window opened later sees the bar already gone or still there
-- [ ] 2.3 Failing tests: the 100-line log is no longer filled by arrival lines (a six-minute free-time sample)
+- [x] 2.3 Failing tests: the 100-line log is no longer filled by arrival lines (a six-minute free-time sample)
 
 ## 3. The page
 

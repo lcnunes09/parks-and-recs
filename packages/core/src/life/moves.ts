@@ -61,7 +61,8 @@ export const spotWords = (spot: SpotId): string => SPOTS.find((s) => s.id === sp
 export function moveWords(move: Move, nameOf: (agentId: string) => string): string | undefined {
   switch (move.kind) {
     case "went":
-      return `${nameOf(move.agent)} went to ${spotWords(move.spot)}`;
+      // Walking to a spot is drawn in the room and on the card; it is not a line (slim-chat-lines).
+      return undefined;
     case "ping-pong":
       return `${nameOf(move.agent)} and ${nameOf(move.with)} started ping-pong`;
     case "clocked-out":

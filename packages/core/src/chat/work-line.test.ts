@@ -16,81 +16,106 @@ const view = (agentId: string, rest: Partial<AgentView> = {}): AgentView => ({
 });
 
 describe("workLine", () => {
-  it("says a hand-off from the agent that started the helper (A hand-off)", () => {
-    const before = view("qa", { state: "idle" });
-    const after = view("qa", { state: "thinking", helperOf: "builder", project: "parks" });
-    expect(workLine(before, after, names, at)).toEqual({
+  const thread = (extra: Partial<AgentView> = {}) => ({
+    sessionName: "Reviewer: Role seating",
+    project: "parks-and-recs",
+    ...extra,
+  });
+
+  it("A step starts: a thread's first working state names the step and the thread", () => {
+    const line = workLine(view("qa"), view("qa", thread({ state: "thinking" })), names, at);
+    expect(line).toEqual({
       at,
-      from: "builder",
-      to: "qa",
-      text: "Over to you, Priya",
-      kind: "work",
-      project: "parks",
-    });
-  });
-
-  it("says when a helper hands back", () => {
-    const before = view("qa", { state: "calling_tool", helperOf: "builder" });
-    const after = view("qa", { state: "done" });
-    expect(workLine(before, after, names, at)).toMatchObject({
       from: "qa",
-      to: "builder",
-      text: "Done, back to you, Leo",
+      text: "Started Review in Role seating",
+      kind: "work",
+      project: "parks-and-recs",
+      thread: { key: "qa:Reviewer: Role seating", title: "Role seating" },
     });
   });
 
-  it("asks for your OK in gate words (Waiting for you)", () => {
-    const before = view("generalist", { state: "calling_tool", tool: "Bash" });
-    const after = view("generalist", { state: "blocked", tool: "Bash" });
-    expect(workLine(before, after, names, at)?.text).toBe("I need your OK to run a command");
-    expect(workLine(before, view("generalist", { state: "blocked" }), names, at)?.text).toBe(
-      "I need your OK",
-    );
-  });
-
-  it("never repeats the command or any label (Nothing private)", () => {
-    const after = view("generalist", {
-      state: "blocked",
-      tool: "Bash",
-      statusLine: "rm -rf build",
-      topic: "secret plan",
-    });
-    const line = workLine(view("generalist", { state: "calling_tool" }), after, names, at);
-    expect(JSON.stringify(line)).not.toMatch(/rm -rf|secret plan|Bash/);
-  });
-
-  it("says when it has a reply for you", () => {
+  it("A step wraps up: an ended thread says so, with the same step word", () => {
     const line = workLine(
-      view("builder", { state: "thinking" }),
-      view("builder", { state: "replied" }),
+      view("builder", thread({ sessionName: "Builder: Role seating", state: "calling_tool" })),
+      view("builder", thread({ sessionName: "Builder: Role seating", state: "done" })),
       names,
       at,
     );
-    expect(line?.text).toBe("I have a reply for you");
+    expect(line?.text).toBe("Wrapped up Build in Role seating");
   });
 
-  it("Starting in the cloud: says what the agent starts doing in status words, and marks cloud work", () => {
-    const started = view("generalist", {
-      state: "calling_tool",
-      tool: "Read",
-      project: "parks-and-recs",
-      runsIn: "cloud",
-    });
-    expect(workLine(view("generalist"), started, names, at)).toEqual({
+  it("A thread with no step name: a Generalist or a thread with no role says only Started / Wrapped up", () => {
+    const generalist = thread({ sessionName: "Generalist: Odd job", state: "thinking" });
+    expect(workLine(view("generalist"), view("generalist", generalist), names, at)?.text).toBe(
+      "Started in Odd job",
+    );
+    const bare = thread({ sessionName: "Fix login", state: "done" });
+    expect(
+      workLine(view("generalist", { state: "thinking" }), view("generalist", bare), names, at)?.text,
+    ).toBe("Wrapped up in Fix login");
+  });
+
+  it("A thread with no title still starts, with no thread attached", () => {
+    const line = workLine(view("qa"), view("qa", { state: "thinking" }), names, at);
+    expect(line?.text).toBe("Started");
+    expect(line?.thread).toBeUndefined();
+  });
+
+  it("A reply and a helper say nothing", () => {
+    expect(
+      workLine(
+        view("qa", thread({ state: "thinking" })),
+        view("qa", thread({ state: "replied" })),
+        names,
+        at,
+      ),
+    ).toBeUndefined();
+    expect(
+      workLine(view("qa"), view("qa", thread({ state: "thinking", helperOf: "builder" })), names, at),
+    ).toBeUndefined();
+    expect(
+      workLine(
+        view("qa", thread({ state: "calling_tool", helperOf: "builder" })),
+        view("qa", thread({ state: "done" })),
+        names,
+        at,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("A stop for you uses the panel's own words, marked as a stop, and never the command", () => {
+    const before = view("generalist", thread({ state: "calling_tool", tool: "Bash" }));
+    const after = view(
+      "generalist",
+      thread({ state: "blocked", tool: "Bash", statusLine: "rm -rf build", topic: "secret plan" }),
+    );
+    const line = workLine(before, after, names, at);
+    expect(line).toMatchObject({ text: "Allow this action · wants to run a command", stop: true });
+    expect(JSON.stringify(line)).not.toMatch(/rm -rf|secret plan|Bash/);
+    expect(workLine(before, view("generalist", thread({ state: "blocked" })), names, at)?.text).toBe(
+      "Needs you",
+    );
+  });
+
+  it("Starting in the cloud marks cloud work and carries the thread's address", () => {
+    const line = workLine(
+      view("qa"),
+      view("qa", thread({ state: "thinking", runsIn: "cloud", threadId: "cse_ABC" })),
+      names,
       at,
-      from: "generalist",
-      text: "Reading files",
-      kind: "work",
-      project: "parks-and-recs",
-      cloud: true,
-    });
+    );
+    expect(line).toMatchObject({ cloud: true, thread: { address: "cse_ABC" } });
   });
 
-  it("says the status word when the agent starts thinking, and never the session's name or topic", () => {
-    const started = view("builder", { state: "thinking", sessionName: "Fix login", topic: "the sofa" });
-    const line = workLine(undefined, started, names, at);
-    expect(line?.text).toBe("Thinking");
-    expect(line?.cloud).toBeUndefined();
+  it("limits a long title and keeps nothing else of the session", () => {
+    const long = "x".repeat(300);
+    const line = workLine(
+      view("qa"),
+      view("qa", thread({ sessionName: `Builder: ${long}`, state: "thinking" })),
+      names,
+      at,
+    );
+    expect(line?.thread?.title.length).toBeLessThanOrEqual(120);
   });
 
   it("stays quiet when nothing worth saying changed", () => {
@@ -144,7 +169,7 @@ describe("isChatLine", () => {
     at: 1_000,
     from: "builder",
     to: "qa",
-    text: "Over to you, Priya",
+    text: "Started Review in Role seating",
     kind: "work",
     project: "parks",
   };
@@ -169,5 +194,18 @@ describe("isChatLine", () => {
   it("refuses anything that is not a line", () => {
     expect(isChatLine(null)).toBe(false);
     expect(isChatLine("Hi")).toBe(false);
+  });
+});
+
+describe("isChatLine with a thread", () => {
+  const base: ChatLine = { at: 1, from: "qa", text: "Started", kind: "work" };
+  it("accepts a thread with a title and optional address, and a stop mark", () => {
+    expect(isChatLine({ ...base, thread: { key: "k", title: "T" }, stop: true })).toBe(true);
+    expect(isChatLine({ ...base, thread: { key: "k", title: "T", address: "cse_1" } })).toBe(true);
+  });
+  it("rejects a thread without a title, or a title that is too long", () => {
+    expect(isChatLine({ ...base, thread: { key: "k" } })).toBe(false);
+    expect(isChatLine({ ...base, thread: { key: "k", title: "x".repeat(500) } })).toBe(false);
+    expect(isChatLine({ ...base, stop: false })).toBe(false);
   });
 });
