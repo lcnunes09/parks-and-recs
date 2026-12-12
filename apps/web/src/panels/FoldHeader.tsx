@@ -15,7 +15,15 @@ export interface FoldHeaderProps {
  * The clickable header of a section in the left column (prototype v4): a chevron, the title and an
  * optional count. One component for every section, so they all fold the same way (no duplication).
  */
-export function FoldHeader({ title, open, onToggle, count, urgent = false, countLabel, countWord }: FoldHeaderProps) {
+export function FoldHeader({
+  title,
+  open,
+  onToggle,
+  count,
+  urgent = false,
+  countLabel,
+  countWord,
+}: FoldHeaderProps) {
   return (
     <h2 className="fold-header">
       <button type="button" aria-expanded={open} onClick={onToggle}>
