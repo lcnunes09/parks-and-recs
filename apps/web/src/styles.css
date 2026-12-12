@@ -3230,8 +3230,9 @@ a.thread-link {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  margin: -6px 0 2px;
-  padding-top: 6px;
+  /* Padding, not margin, below the row: the background covers it, so no line peeks in between row and messages. */
+  margin: -6px 0 0;
+  padding: 6px 0 2px;
   background: var(--panel);
 }
 
@@ -3358,7 +3359,8 @@ a.thread-link {
 
 /* The squeezed strip keeps its header, filters and the newest two messages. */
 .floating .side > .team-section.chat {
-  min-height: 11.5rem;
+  /* Measured: the header row and exactly the newest two messages (use-strip-height.ts); the rem is the fallback. */
+  min-height: var(--strip-min, 11.5rem);
 }
 
 .chat .chat-head .fold-header button {

@@ -6,6 +6,7 @@ import type { AgentRow } from "../store/office-store.ts";
 import { Avatar } from "./Avatar.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
 import { useFollowNewest } from "./use-follow-newest.ts";
+import { useStripHeight } from "./use-strip-height.ts";
 
 const FILTERS = [
   { id: "all", label: "All" },
@@ -169,6 +170,7 @@ export function ChatSection({ rows, chat: allChat, open, onToggle, projects = []
   // The section is what scrolls (its header stays on top), so it is what follows the newest line.
   const scroller = useRef<HTMLElement>(null);
   const { unread, jump } = useFollowNewest(scroller, shown, `${filter}-${String(open)}`);
+  useStripHeight(scroller, shown);
   return (
     <section ref={scroller} className="team-section chat" aria-label="Office chat">
       <div className="chat-head">
