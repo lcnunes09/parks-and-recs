@@ -16,7 +16,9 @@ import {
   type WaitingWords,
 } from "@parks-and-recs/core";
 import type { AgentRow } from "../store/office-store.ts";
+import { doingNow } from "./doing-now.ts";
 import { nameOf } from "./names.ts";
+import { quietNews } from "./quiet.ts";
 import { inLineWords, teammateRole } from "./queue.ts";
 
 /**
@@ -56,6 +58,8 @@ export interface PanelRow {
   readonly state: RowState;
   /** What the row says in its state: "Working", "Needs you", "Waiting for a Reviewer". */
   readonly stateWords: string;
+  /** What the teammate is doing right now, in the office's words for the tool; absent when it adds nothing. */
+  readonly doing?: string;
   /** What the thread waits for when it asked for something. */
   readonly ask?: WaitingWords;
   readonly steps: readonly PanelStep[];
@@ -163,7 +167,21 @@ function stepsOf(
   });
 }
 
-function featureRow(feature: FeatureView, rows: readonly AgentRow[]): PanelRow {
+/** A working row: "Working" with what it does, or quiet when the office has had no news from the teammate for a while. */
+function liveness(
+  holder: AgentRow | undefined,
+  now: number,
+): { state: "working" | "quiet"; stateWords: string; doing?: string } {
+  const quiet = holder === undefined ? undefined : quietNews(holder, now);
+  if (quiet !== undefined) return { state: "quiet", stateWords: capital(quiet.words) };
+  const doing = holder === undefined ? undefined : doingNow(holder);
+  const plain = holder === undefined || doing === STATUS[holder.state].word || doing === "Working";
+  return { state: "working", stateWords: "Working", ...(plain || doing === undefined ? {} : { doing }) };
+}
+
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+function featureRow(feature: FeatureView, rows: readonly AgentRow[], now: number): PanelRow {
   const stages = feature.steps.map((s) => s.stage);
   const current = feature.waiting ?? feature.stage;
   const holderId = feature.holder ?? feature.steps.find((s) => s.stage === current)?.teammate;
@@ -176,6 +194,7 @@ function featureRow(feature: FeatureView, rows: readonly AgentRow[]): PanelRow {
     feature.holder === undefined && feature.waiting === undefined ? feature.waitingFor : undefined;
   let state: RowState = "quiet";
   let stateWords = "Quiet";
+  let doing: string | undefined;
   if (ask !== undefined || feature.waiting !== undefined) {
     state = "needs";
     stateWords = ask?.text ?? "Waiting for your approval";
@@ -183,8 +202,7 @@ function featureRow(feature: FeatureView, rows: readonly AgentRow[]): PanelRow {
     state = "line";
     stateWords = waitingForWords(betweenFor);
   } else if (feature.working.length > 0) {
-    state = "working";
-    stateWords = "Working";
+    ({ state, stateWords, doing } = liveness(holderRow, now));
   }
   const holder = holderOf(rows, holderId, model);
   return {
@@ -193,6 +211,7 @@ function featureRow(feature: FeatureView, rows: readonly AgentRow[]): PanelRow {
     project: feature.project,
     state,
     stateWords,
+    ...(doing !== undefined ? { doing } : {}),
     ...(ask !== undefined ? { ask } : {}),
     steps: stepsOf(stages, betweenFor === undefined ? current : undefined, rows, feature.steps),
     ...(holder !== undefined ? { holder } : {}),
@@ -214,11 +233,12 @@ function featureRow(feature: FeatureView, rows: readonly AgentRow[]): PanelRow {
   };
 }
 
-function loneRow(thread: LoneRow, rows: readonly AgentRow[]): PanelRow {
+function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): PanelRow {
   const holder = holderOf(rows, thread.teammate, thread.model);
   const holderRow = rows.find((r) => r.agentId === thread.teammate);
   let state: RowState = "quiet";
   let stateWords = "Quiet";
+  let doing: string | undefined;
   if (thread.roleMissing === true) {
     state = "needs";
     stateWords = "No role yet";
@@ -226,8 +246,7 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[]): PanelRow {
     state = "needs";
     stateWords = thread.waiting.text;
   } else if (thread.working) {
-    state = "working";
-    stateWords = "Working";
+    ({ state, stateWords, doing } = liveness(holderRow, now));
   }
   return {
     key: `thread:${thread.sessionId}`,
@@ -235,6 +254,7 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[]): PanelRow {
     project: thread.project,
     state,
     stateWords,
+    ...(doing !== undefined ? { doing } : {}),
     ...(thread.waiting !== undefined ? { ask: thread.waiting } : {}),
     steps: thread.stage === undefined ? [] : stepsOf([thread.stage], thread.stage, rows),
     ...(holder !== undefined ? { holder } : {}),
@@ -282,8 +302,8 @@ function lineRows(threads: ThreadBoard, rows: readonly AgentRow[], now: number):
 /** Every project once, with the rows in it ordered: waiting on you, working, quiet, then waiting for a teammate. */
 export function buildThreadPanel({ rows, features, threads, names, now }: ThreadPanelInput): ThreadPanel {
   const all: PanelRow[] = [
-    ...features.map((f) => featureRow(f, rows)),
-    ...threads.lone.map((t) => loneRow(t, rows)),
+    ...features.map((f) => featureRow(f, rows, now)),
+    ...threads.lone.map((t) => loneRow(t, rows, now)),
     ...lineRows(threads, rows, now),
   ];
   const held = new Set(all.flatMap((r) => (r.holder === undefined ? [] : [r.holder.agentId])));

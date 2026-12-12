@@ -93,7 +93,9 @@ describe("App", () => {
     render(<App store={store} clock={() => NOW} />);
 
     fireEvent.click(
-      within(screen.getByRole("complementary", { name: "Threads" })).getByRole("button", { name: "Builder" }),
+      within(screen.getByRole("complementary", { name: "Threads" })).getAllByRole("button", {
+        name: "Builder",
+      })[0] as HTMLElement,
     );
     expect(screen.getByRole("dialog", { name: "Builder" })).toBeDefined();
 
@@ -161,7 +163,7 @@ describe("App", () => {
     store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "blocked" }] });
     render(<App store={store} clock={() => NOW} narrow />);
 
-    expect(screen.getByRole("button", { name: "Builder" })).toBeDefined();
+    expect(screen.getAllByRole("button", { name: "Builder" }).length).toBeGreaterThan(0);
   });
 
   it("names the Control tower tab 'Tower' on a phone so all five views fit on one line (polish-office-ux)", () => {
@@ -269,7 +271,9 @@ describe("App", () => {
     render(<App store={store} clock={() => NOW} life={life} />);
 
     fireEvent.click(
-      within(screen.getByRole("complementary", { name: "Threads" })).getByRole("button", { name: /Builder/ }),
+      within(screen.getByRole("complementary", { name: "Threads" })).getAllByRole("button", {
+        name: /Builder/,
+      })[0] as HTMLElement,
     );
 
     const card = screen.getByRole("dialog");

@@ -314,3 +314,17 @@ describe("an agent that holds no thread row", () => {
     expect(panel({ rows }).groups[0]?.rows[0]?.title).toBe("morning mail");
   });
 });
+
+describe("what a working row says it does", () => {
+  it("says what the teammate is doing, in the office's words for the tool", () => {
+    const rows = changed("builder", { state: "calling_tool", tool: "Edit", lastHeardAt: NOW - MIN });
+    const [thread] = panel({ rows, features: [feature()] }).groups[0]?.rows ?? [];
+    expect(thread).toMatchObject({ state: "working", stateWords: "Working", doing: "Editing a file" });
+  });
+
+  it("says there is no news when the office has not heard from a working teammate for a while", () => {
+    const rows = changed("builder", { state: "thinking", lastHeardAt: NOW - 12 * MIN });
+    const [thread] = panel({ rows, features: [feature()] }).groups[0]?.rows ?? [];
+    expect(thread).toMatchObject({ state: "quiet", stateWords: "No news for 12 min" });
+  });
+});

@@ -20,7 +20,7 @@ import { Avatar, CeoAvatar } from "./Avatar.tsx";
 import { Star } from "./Star.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
 import { JoinRequests } from "./JoinRequests.tsx";
-import { ModelNeeds, type AnswerWithAlways, type ModelAction } from "./ModelRule.tsx";
+import { ModelChip, ModelNeeds, type AnswerWithAlways, type ModelAction } from "./ModelRule.tsx";
 
 export interface ThreadsPanelProps {
   readonly rows: readonly AgentRow[];
@@ -118,6 +118,7 @@ function Row({
       </div>
       <p className={`thread-state ${row.state}`}>
         {row.stateWords}
+        {row.doing !== undefined && <span className="doing"> · {row.doing}</span>}
         {row.ask?.tool !== undefined && <span className="gate"> · {gateWords(row.ask.tool)}</span>}
       </p>
       {question !== undefined && props.onAnswer !== undefined && (
@@ -161,12 +162,20 @@ function Row({
       <Steps row={row} />
       {row.holder !== undefined && holderRow !== undefined && (
         <p className="holder">
-          <Avatar row={holderRow} />
-          <span className="name">{row.holder.name}</span>
+          <button
+            type="button"
+            className="holder-btn"
+            onClick={() => {
+              props.onSelect(holderRow.agentId);
+            }}
+          >
+            <Avatar row={holderRow} />
+            <span className="name">{row.holder.name}</span>
+          </button>
           <Star row={holderRow} />
           <span className="chip">{row.holder.role}</span>
           {inTheCloud(holderRow) && <span className="chip chip-cloud">In the cloud</span>}
-          {row.holder.model !== undefined && <span className="chip">{row.holder.model}</span>}
+          <ModelChip row={holderRow} rules={props.modelRules ?? NO_MODEL_RULES} />
         </p>
       )}
       {open && done.length > 0 && (
@@ -412,6 +421,9 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
                       <span className="name">{row === undefined ? f.name : nameOf(row)}</span>
                       {row !== undefined && <Star row={row} />}
                       <span className="role">{f.role}</span>
+                      {row !== undefined && (
+                        <ModelChip row={row} rules={props.modelRules ?? NO_MODEL_RULES} />
+                      )}
                     </button>
                   </li>
                 );

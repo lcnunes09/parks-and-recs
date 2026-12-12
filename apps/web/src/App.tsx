@@ -237,7 +237,7 @@ export function App({
             setBoardStart("teammates");
             setView("board");
           }}
-          {...(cloudCrew ? { cloudWork: cloudWorkWords(cloudCrew) } : {})}
+          cloudWork={cloudWorkWords(cloudCrew)}
         />
         <ForYouTray rows={rows} now={now} seen={seen} onShow={select} onSeen={markSeen} />
         <ChatSection
