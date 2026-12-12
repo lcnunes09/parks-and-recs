@@ -18,6 +18,10 @@ export interface ReleaseEntry {
   readonly link?: string;
   readonly releaseWorkflows: readonly string[];
   readonly immutableReleases: boolean;
+  /** The release before this one, so the card can say what the version follows. */
+  readonly lastTag?: string;
+  /** True when Rosa proposed the version; false when the owner chose or edited it. */
+  readonly suggested: boolean;
 }
 
 export interface ReleaseDeskDeps {
@@ -119,8 +123,11 @@ export class ReleaseDesk {
     const { door } = this.#deps;
     let notes = ask.notes ?? "";
     let version = ask.version ?? "";
+    const suggested = version === "";
+    let lastTag: string | undefined;
     const view = await door.inspect(repo, async (read) => {
       // The proposal and the notes come from the merged work just read, unless the owner already chose them.
+      lastTag = read.lastTag;
       if (version === "")
         version = proposeVersion(
           read.lastTag,
@@ -141,6 +148,7 @@ export class ReleaseDesk {
         reason: view.missing,
         releaseWorkflows: [],
         immutableReleases: false,
+        suggested,
       });
     }
     const failed = failures(view.checks ?? []);
@@ -152,6 +160,8 @@ export class ReleaseDesk {
       sha: view.headSha,
       releaseWorkflows: view.releaseWorkflows,
       immutableReleases: view.immutableReleases,
+      suggested,
+      ...(lastTag === undefined ? {} : { lastTag }),
       state: failed.length === 0 ? "ready" : "stopped",
       checks: view.checks ?? [],
       ...(failed.length === 0 ? {} : { reason: failed.map((c) => c.reason).join(" ") }),

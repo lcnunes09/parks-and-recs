@@ -195,3 +195,14 @@ export {
   type RowState,
   type ThreadPanel,
 } from "./thread-panel.ts";
+export {
+  cardKind,
+  NO_RELEASES,
+  parseReleasesView,
+  projectOf,
+  releaseNeedsYou,
+  type CardKind,
+  type ReleaseCheck,
+  type ReleaseEntry,
+  type ReleasesView,
+} from "./releases.ts";

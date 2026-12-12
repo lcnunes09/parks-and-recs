@@ -23,11 +23,13 @@ describe("the release request and card (spec: The owner approves each release)",
     const entry = await desk.request({ repo: "o/r" });
     expect(entry).toMatchObject({ state: "ready", repo: "o/r", version: "v1.1.0", sha: HEALTHY.headSha });
     expect(entry.notes).toContain("Add a thing");
+    expect(entry).toMatchObject({ lastTag: "v1.0.0", suggested: true });
     expect(desk.view().open).toHaveLength(1);
   });
 
   it("the owner's version overrides the proposal", async () => {
-    expect((await desk.request({ repo: "o/r", version: "v2.0.0" })).version).toBe("v2.0.0");
+    const chosen = await desk.request({ repo: "o/r", version: "v2.0.0" });
+    expect(chosen).toMatchObject({ version: "v2.0.0", suggested: false });
   });
 
   it("a failed check stops it with the reason and no Release button", async () => {

@@ -30,6 +30,8 @@ import {
   type WorkView,
   parseCodeResult,
   parseOfficeCodeView,
+  parseReleasesView,
+  type ReleasesView,
   type CodeResult,
   type OfficeCodeView,
 } from "../office-model/index.ts";
@@ -82,9 +84,13 @@ export type ConnectionEvent =
       readonly projectNames?: ProjectNames;
       /** The Office code card and the requests to join (join-with-office-code). Never the code itself. */
       readonly officeCode?: OfficeCodeView;
+      /** Rosa's releases: cards waiting for you, held notes and done (rosa-releases-any-project). */
+      readonly releases?: ReleasesView;
     }
   /** The card or the requests changed (a request came, was answered, a switch moved, the code changed). */
   | { readonly type: "office_code"; readonly officeCode: OfficeCodeView }
+  /** A release card opened, changed or closed. */
+  | { readonly type: "releases"; readonly releases: ReleasesView }
   /** What came of "Make a new code" or "Change the keys". */
   | ({ readonly type: "code_result" } & CodeResult)
   /** The code, in answer to your Show or Copy. Handled inside the connection; never reaches the store. */
@@ -230,6 +236,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     const projectNames = projectNamesOf(message.projectNames);
     const threads = threadBoardOf(message.threads);
     const officeCode = parseOfficeCodeView(message.officeCode);
+    const releases = parseReleasesView(message.releases);
     return {
       type: "snapshot",
       ...(isVersion(message.version) ? { version: message.version } : {}),
@@ -252,7 +259,12 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(Array.isArray(message.projects) ? { projects: message.projects.filter(isHeardProject) } : {}),
       ...(projectNames !== undefined ? { projectNames } : {}),
       ...(officeCode !== undefined ? { officeCode } : {}),
+      ...(releases !== undefined ? { releases } : {}),
     };
+  }
+  if (message.type === "releases") {
+    const releases = parseReleasesView(message.releases);
+    return releases === undefined ? undefined : { type: "releases", releases };
   }
   if (message.type === "office_code") {
     const officeCode = parseOfficeCodeView(message.officeCode);
@@ -461,6 +473,20 @@ export class OfficeConnection {
   renameProject(project: string, name: string): boolean {
     if (!this.live || this.socket === undefined) return false;
     this.socket.send(JSON.stringify({ type: "rename_project", project, name }));
+    return true;
+  }
+
+  /**
+   * Your press on a Release card: Release, Not now, Check again, or an edit of the version or notes. Only on a live
+   * connection. The office treats this window message as the owner's own press, and nothing else counts.
+   */
+  pressRelease(
+    press:
+      | { readonly action: "release" | "not-now" | "check-again"; readonly id: string }
+      | { readonly action: "edit"; readonly id: string; readonly version?: string; readonly notes?: string },
+  ): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "release", ...press }));
     return true;
   }
 
