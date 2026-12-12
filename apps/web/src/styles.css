@@ -6,6 +6,8 @@
   --muted: #5d6b63;
   --line: #d5e2d4;
   --green: #2f8a5b;
+  /* Green for small text (a thread's title in Chat): at least 4.5 to 1 on the card in both colour schemes. */
+  --green-ink: #1f7a4f;
   --orange: #f08a24;
   --orange-soft: #fff1e3;
   /* Orange for words and for the fill behind white words, both at 4.5:1 or better (polish-office-ux). */
@@ -34,6 +36,7 @@
     --teal-soft: #15302f;
     --cloud-soft: #1b2b3b;
     --cloud-ink: #a9cdf0;
+    --green-ink: #7fd6a4;
     color-scheme: dark;
   }
 }
@@ -3350,7 +3353,7 @@ a.thread-link {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--green);
+  color: var(--green-ink);
   font-weight: 600;
   text-decoration: none;
 }
@@ -3391,4 +3394,29 @@ a.thread-link {
 .chat .chat-head .fold-header button {
   background: none;
   border: 0;
+}
+
+/*
+ * Folded (the phone's default): one full-width bar, the title on the left and what is new on the right, as drawn.
+ * It is only as tall as its bar, so it never keeps an empty card open under it.
+ */
+.floating .side > .team-section.chat.folded {
+  flex: none;
+  min-height: 0;
+}
+
+.chat.folded .chat-head,
+.chat.folded .chat-head .fold-header {
+  flex: 1 1 auto;
+  min-height: 40px;
+}
+
+.chat.folded .chat-head .fold-header button {
+  min-height: 40px;
+}
+
+.chat.folded .chat-head .count {
+  margin-left: auto;
+  background: var(--ink);
+  color: #fff;
 }
