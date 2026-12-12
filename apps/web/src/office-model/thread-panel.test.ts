@@ -1,7 +1,7 @@
 import type { FeatureView, LoneRow, ThreadBoard } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
 import type { AgentRow } from "../store/office-store.ts";
-import { buildThreadPanel, readableName, visibleGroups, waitingCount } from "./thread-panel.ts";
+import { buildThreadPanel, readableName, visibleGroups } from "./thread-panel.ts";
 
 const NOW = Date.UTC(2026, 11, 8, 12, 0);
 const MIN = 60_000;
@@ -57,6 +57,9 @@ const lone = (over: Partial<LoneRow> = {}): LoneRow => ({
   since: NOW - MIN,
   ...over,
 });
+/** Everything waiting on you across the groups, before any filter. */
+const waitingIn = (groups: readonly { readonly waiting: number }[]): number =>
+  groups.reduce((n, g) => n + g.waiting, 0);
 const panel = (over: {
   rows?: AgentRow[];
   features?: FeatureView[];
@@ -305,7 +308,7 @@ describe("free teammates and the filter", () => {
     });
     const shown = visibleGroups(result.groups, ["alpha"]);
     expect(shown.map((g) => g.project)).toEqual(["alpha"]);
-    expect(waitingCount(result.groups)).toBe(1);
+    expect(waitingIn(result.groups)).toBe(1);
   });
 
   it("shows every project when none is chosen", () => {
@@ -325,7 +328,7 @@ describe("an agent that holds no thread row", () => {
       ask: { kind: "allow", tool: "Bash" },
       holder: { agentId: "inbox", name: "Otto" },
     });
-    expect(waitingCount(result.groups)).toBe(1);
+    expect(waitingIn(result.groups)).toBe(1);
   });
 
   it("shows while it works, and then is not listed as free", () => {
@@ -343,7 +346,7 @@ describe("an agent that holds no thread row", () => {
       stateWords: "Has an answer for you",
       holder: { agentId: "inbox" },
     });
-    expect(waitingCount(result.groups)).toBe(0);
+    expect(waitingIn(result.groups)).toBe(0);
     expect(result.free.map((f) => f.agentId)).not.toContain("inbox");
   });
 

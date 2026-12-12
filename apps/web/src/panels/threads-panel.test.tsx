@@ -76,9 +76,16 @@ describe("the Threads panel", () => {
   });
 
   it("shows the pull request badge and one Thread link, and tapping the row opens neither", () => {
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
     renderPanel({
       features: [feature({ pullRequest: "lcnunes09/parks-and-recs#246", threadId: THREAD })],
     });
+    // Tapping the row itself (its title, then its card) goes nowhere: only the two links open anything.
+    const row = screen.getByRole("article");
+    fireEvent.click(screen.getByText("Role seating"));
+    fireEvent.click(row);
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
     const pr = screen.getByRole("link", { name: "PR 246" });
     expect(pr.getAttribute("href")).toBe("https://github.com/lcnunes09/parks-and-recs/pull/246");
     const thread = screen.getAllByRole("link", { name: "Thread" });
@@ -244,7 +251,7 @@ describe("the Threads panel", () => {
     expect(screen.getByText("Role seating")).toBeTruthy();
   });
 
-  it("filters by project with checkboxes and shows all again, never changing the waiting count", () => {
+  it("filters by project with checkboxes and shows all again", () => {
     renderPanel({
       features: [feature(), feature({ project: "lakeshore", name: "export" })],
       count: 3,
@@ -253,7 +260,8 @@ describe("the Threads panel", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /lakeshore/ }));
     expect(screen.queryByText("Export")).toBeNull();
     expect(screen.getByText("Role seating")).toBeTruthy();
-    expect(screen.getByText("3")).toBeTruthy();
+    // The badge is the office's own count of asks (App passes it, unfiltered), so a filter never changes it.
+    expect(within(screen.getByRole("heading", { name: /Threads/ })).getByText("3")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show all" }));
     expect(screen.getByText("Export")).toBeTruthy();
   });
@@ -262,6 +270,10 @@ describe("the Threads panel", () => {
     const onTeamDetails = vi.fn();
     renderPanel({ onTeamDetails });
     const free = screen.getByRole("region", { name: "Free" });
+    // At the bottom: after every project's rows in the page.
+    for (const row of screen.getAllByRole("article")) {
+      expect(row.compareDocumentPosition(free) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
     expect(free.textContent).toContain("Priya");
     expect(free.textContent).toContain("Otto");
     fireEvent.click(screen.getByRole("button", { name: /Team details/ }));
@@ -273,7 +285,7 @@ describe("the Threads panel", () => {
     expect(screen.queryByText(/Nothing needs you/)).toBeNull();
   });
 
-  it("puts the title, the project filter and Team details on one heading row", () => {
+  it("keeps the project filter and Team details in the heading beside the title (one row is checked in the browser)", () => {
     renderPanel({ onTeamDetails: () => undefined });
     const head = screen.getByRole("heading", { name: /Threads/ }).closest(".threads-head");
     expect(head).not.toBeNull();

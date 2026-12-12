@@ -186,7 +186,6 @@ export {
 export {
   buildThreadPanel,
   visibleGroups,
-  waitingCount,
   type FreeTeammate,
   type PanelHolder,
   type PanelRow,
