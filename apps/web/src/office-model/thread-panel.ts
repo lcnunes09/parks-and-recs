@@ -170,13 +170,32 @@ function stepsOf(
   });
 }
 
-/** A working row: "Working" with what it does, or quiet when the office has had no news from the teammate for a while. */
+/** What one thread's own notes say: all the working words need, whether they come from a row or a thread. */
+interface LiveFacts {
+  readonly state: AgentRow["state"];
+  readonly tool?: string;
+  readonly statusLine?: string;
+  readonly lastHeardAt?: number;
+}
+
+/** The facts of a teammate's own row, for a feature (which the office tracks by teammate). */
+const factsOfRow = (row: AgentRow): LiveFacts => ({
+  state: row.state,
+  ...(row.tool !== undefined ? { tool: row.tool } : {}),
+  ...(row.statusLine !== undefined ? { statusLine: row.statusLine } : {}),
+  ...(row.lastHeardAt !== undefined ? { lastHeardAt: row.lastHeardAt } : {}),
+});
+
+/**
+ * A working row: "Working" with what it does, or quiet when the office has had no news for a while. What it does
+ * is only the tool or status line: never the thread's title or topic, because the row already shows its title.
+ */
 function liveness(
-  holder: AgentRow | undefined,
+  facts: LiveFacts | undefined,
   now: number,
 ): { state: "working" | "quiet"; stateWords: string; doing?: string } {
-  const quiet = holder === undefined ? undefined : quietNews(holder, now);
-  const doing = holder === undefined ? undefined : doingNow(holder);
+  const quiet = facts === undefined ? undefined : quietNews(facts, now);
+  const doing = facts === undefined ? undefined : doingNow(facts);
   const said = doing === undefined || doing === "Working" ? {} : { doing };
   if (quiet !== undefined) return { state: "quiet", stateWords: capital(quiet.words), ...said };
   return { state: "working", stateWords: "Working", ...said };
@@ -205,7 +224,10 @@ function featureRow(feature: FeatureView, rows: readonly AgentRow[], now: number
     state = "line";
     stateWords = waitingForWords(betweenFor);
   } else if (feature.working.length > 0) {
-    ({ state, stateWords, doing } = liveness(holderRow, now));
+    ({ state, stateWords, doing } = liveness(
+      holderRow === undefined ? undefined : factsOfRow(holderRow),
+      now,
+    ));
   }
   const holder = holderOf(rows, holderId, model);
   return {
@@ -240,7 +262,9 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): Panel
   const holder = holderOf(rows, thread.teammate, thread.model);
   const holderRow = rows.find((r) => r.agentId === thread.teammate);
   let state: RowState = "quiet";
-  let stateWords = holderRow?.state === "replied" ? "Replied" : "Quiet";
+  // Its own notes decide, never the teammate's other threads (a teammate may hold several).
+  const live = thread.live;
+  let stateWords = live?.state === "replied" ? "Replied" : "Quiet";
   let doing: string | undefined;
   if (thread.waiting !== undefined) {
     state = "needs";
@@ -248,8 +272,18 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): Panel
   } else if (thread.roleMissing === true) {
     state = "needs";
     stateWords = "No role yet";
-  } else if (thread.working) {
-    ({ state, stateWords, doing } = liveness(holderRow, now));
+  } else if (thread.working && live?.state !== "replied") {
+    ({ state, stateWords, doing } = liveness(
+      live === undefined
+        ? undefined
+        : {
+            state: live.state,
+            ...(live.tool !== undefined ? { tool: live.tool } : {}),
+            ...(live.statusLine !== undefined ? { statusLine: live.statusLine } : {}),
+            lastHeardAt: live.lastEventAt,
+          },
+      now,
+    ));
   }
   return {
     key: `thread:${thread.sessionId}`,

@@ -56,3 +56,22 @@ describe("a thread with no feature carries what its row shows", () => {
     expect(deriveLoneRows(events, clock(T0 + MINUTE), roster)[0]?.pullRequest).toBeUndefined();
   });
 });
+
+describe("a thread says what it does from its own notes only", () => {
+  it("keeps two threads of one teammate apart", () => {
+    const events = [
+      note("prompt_received", T0, { sessionId: "a" }),
+      note("tool_started", T0 + 1000, { sessionId: "a", tool: "Bash" }),
+      note("prompt_received", T0 + 2000, { sessionId: "b" }),
+      note("tool_started", T0 + 3000, { sessionId: "b", tool: "Edit" }),
+    ];
+    const rows = deriveLoneRows(events, clock(T0 + MINUTE), roster);
+    expect(rows.find((r) => r.sessionId === "a")?.live).toMatchObject({ tool: "Bash" });
+    expect(rows.find((r) => r.sessionId === "b")?.live).toMatchObject({ tool: "Edit" });
+  });
+
+  it("says when its own latest note arrived", () => {
+    const events = [note("prompt_received", T0, { sessionId: "a" })];
+    expect(deriveLoneRows(events, clock(T0 + MINUTE), roster)[0]?.live?.lastEventAt).toBe(T0);
+  });
+});
