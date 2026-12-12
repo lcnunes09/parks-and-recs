@@ -403,7 +403,7 @@ describe("parseMessage", () => {
   });
 
   it("keeps open questions from the picture and from each change, dropping broken ones", () => {
-    const good = { id: "q1", agentId: "builder", tool: "Bash", preview: "npm test" };
+    const good = { id: "q1", agentId: "builder", sessionId: "s1", tool: "Bash", preview: "npm test" };
     const snapshot = parseMessage(JSON.stringify({ ...JSON.parse(SNAPSHOT), questions: [good, { id: 3 }] }));
     expect(snapshot).toMatchObject({ type: "snapshot", questions: [good] });
     expect(parseMessage(JSON.stringify({ type: "questions", questions: [good, "x"] }))).toEqual({

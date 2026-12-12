@@ -203,6 +203,15 @@ function liveness(
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
+/**
+ * A feature's name as a row title: "role-seating" reads "Role seating". The name is what the work was called in its
+ * `Feature:` line, often a branch-style word, and the panel should read like Chat, which says it in words.
+ */
+export function readableName(name: string): string {
+  const words = name.replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 function featureRow(feature: FeatureView, rows: readonly AgentRow[], now: number): PanelRow {
   const stages = feature.steps.map((s) => s.stage);
   const current = feature.waiting ?? feature.stage;
@@ -232,7 +241,7 @@ function featureRow(feature: FeatureView, rows: readonly AgentRow[], now: number
   const holder = holderOf(rows, holderId, model);
   return {
     key: `feature:${feature.project}/${feature.name}`,
-    title: feature.name,
+    title: readableName(feature.name),
     project: feature.project,
     state,
     stateWords,

@@ -19,6 +19,7 @@ import {
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, CeoAvatar } from "./Avatar.tsx";
 import { Star } from "./Star.tsx";
+import { askForRow, type AskTarget } from "../office-model/questions.ts";
 import { projectFilterWords } from "./project-filter-words.ts";
 import { OutsideToolChip } from "./HarnessIcons.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
@@ -87,24 +88,30 @@ function Steps({ row }: { readonly row: PanelRow }) {
   );
 }
 
+const targetOf = (row: PanelRow): AskTarget => ({ holderId: row.holder?.agentId, sessionId: row.sessionId });
+
 function Row({
   row,
   rows,
+  allRows,
   open,
   onToggle,
   props,
 }: {
   readonly row: PanelRow;
   readonly rows: readonly AgentRow[];
+  /** Every row in the panel, so a row can tell whether its teammate holds other threads. */
+  readonly allRows: readonly PanelRow[];
   readonly open: boolean;
   readonly onToggle: () => void;
   readonly props: ThreadsPanelProps;
 }) {
   const holderRow = rows.find((r) => r.agentId === row.holder?.agentId);
+  // The ask this thread made, never another thread's on the same teammate (an Allow must reach only its own).
   const question =
     props.onAnswer === undefined || row.ask?.canAnswer !== true
       ? undefined
-      : props.questions?.find((q) => q.agentId === row.holder?.agentId);
+      : askForRow(targetOf(row), allRows.map(targetOf), props.questions ?? []);
   const done = row.steps.filter((s) => s.by !== undefined);
   return (
     <article className={`thread-row ${row.roleMissing === true ? "holding" : row.state}`}>
@@ -451,6 +458,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
                     key={row.key}
                     row={row}
                     rows={rows}
+                    allRows={panel.groups.flatMap(rowsOf)}
                     open={unfolded.has(row.key)}
                     onToggle={() => {
                       setUnfolded(flip(unfolded, row.key));

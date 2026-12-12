@@ -65,7 +65,13 @@ describe("Model chip", () => {
 });
 
 describe("Model asks in Needs you", () => {
-  const question = { id: "q1", agentId: "spec-writer", tool: "UseModel", preview: "claude-fable-5-2" };
+  const question = {
+    id: "q1",
+    agentId: "spec-writer",
+    sessionId: "s1",
+    tool: "UseModel",
+    preview: "claude-fable-5-2",
+  };
 
   it("asks before a helper starts on a bigger model: Approve once, Always for the agent, or Deny", () => {
     const onAnswer = vi.fn();
