@@ -515,14 +515,12 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
               })}
             </ul>
           </section>
-          {count > 0 && (
+          {count > 0 && (props.onAnswer === undefined || props.jumpKey === true) && (
             <p className="hint">
-              {props.onAnswer === undefined
-                ? "Answer in Claude Code, where the agent asked."
-                : "Allow or Not now here, or answer in Claude Code."}
+              {props.onAnswer === undefined && "Answer in Claude Code, where the agent asked."}
               {props.jumpKey === true && (
                 <>
-                  {" "}
+                  {props.onAnswer === undefined && " "}
                   <kbd>N</kbd> jumps to the next one.
                 </>
               )}

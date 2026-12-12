@@ -199,6 +199,23 @@ describe("the Threads panel", () => {
     expect(screen.queryByText(/jumps to the next one/)).toBeNull();
   });
 
+  it("does not repeat in a sentence what the Allow and Not now buttons already say", () => {
+    const blocked = { ...leo, state: "blocked", tool: "Bash", runsIn: "terminal" } as typeof leo;
+    const onAnswer = vi.fn();
+    const { unmount } = renderPanel({ rows: [blocked], count: 1, onAnswer, jumpKey: false });
+    expect(screen.queryByText(/Allow or Not now here/)).toBeNull();
+    unmount();
+    renderPanel({ rows: [blocked], count: 1, onAnswer, jumpKey: true });
+    expect(screen.queryByText(/Allow or Not now here/)).toBeNull();
+    expect(screen.getByText(/jumps to the next one/)).toBeTruthy();
+  });
+
+  it("still says where to answer when the page cannot answer", () => {
+    const blocked = { ...leo, state: "blocked", tool: "Bash", runsIn: "terminal" } as typeof leo;
+    renderPanel({ rows: [blocked], count: 1 });
+    expect(screen.getByText(/Answer in Claude Code, where the agent asked/)).toBeTruthy();
+  });
+
   it("ends with the cloud work line only when the office says it", () => {
     const { unmount } = renderPanel({ cloudWork: "Cloud work: on" });
     expect(screen.getByText("Cloud work: on")).toBeTruthy();
