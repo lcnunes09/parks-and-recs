@@ -266,6 +266,35 @@ describe("the Threads panel", () => {
     expect(screen.getByText("Export")).toBeTruthy();
   });
 
+  it("two features on one teammate: Allow and Not now show only on the one whose thread asked", () => {
+    const onAnswer = vi.fn();
+    const blocked = { ...leo, state: "blocked", tool: "Bash", runsIn: "terminal" } as typeof leo;
+    renderPanel({
+      rows: [blocked],
+      features: [
+        feature({
+          name: "alpha",
+          sessionId: "sa",
+          live: { state: "blocked", tool: "Bash", runsIn: "terminal", lastEventAt: NOW },
+        }),
+        feature({
+          name: "beta",
+          sessionId: "sb",
+          live: { state: "calling_tool", tool: "Edit", lastEventAt: NOW },
+        }),
+      ],
+      questions: [{ id: "qa", agentId: "builder", sessionId: "sa", tool: "Bash", preview: "rm -rf build/" }],
+      onAnswer,
+      count: 1,
+    });
+    const rowOf = (title: string) => screen.getByText(title).closest("article") as HTMLElement;
+    expect(within(rowOf("Alpha")).getByRole("button", { name: "Allow" })).toBeTruthy();
+    expect(within(rowOf("Beta")).queryByRole("button", { name: "Allow" })).toBeNull();
+    expect(within(rowOf("Beta")).queryByText("Allow this action")).toBeNull();
+    fireEvent.click(within(rowOf("Alpha")).getByRole("button", { name: "Allow" }));
+    expect(onAnswer).toHaveBeenCalledWith("qa", "allow");
+  });
+
   it("lists free teammates at the bottom and links to the Teammates view", () => {
     const onTeamDetails = vi.fn();
     renderPanel({ onTeamDetails });

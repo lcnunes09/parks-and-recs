@@ -39,6 +39,25 @@ export interface FeatureStep {
 }
 
 /** A feature of a project, where it is and what it waits for. */
+/** What one thread is doing, from its own notes only (never its teammate's other threads). */
+export interface ThreadLive {
+  readonly state: SessionState["state"];
+  readonly tool?: string;
+  readonly statusLine?: string;
+  readonly runsIn?: NonNullable<SessionState["runsIn"]>;
+  /** When the thread's latest note arrived, in milliseconds since the epoch. */
+  readonly lastEventAt: number;
+}
+
+/** The facts of one session that a row needs to say what its thread does and asks. */
+const liveOf = (state: SessionState): ThreadLive => ({
+  state: state.state,
+  ...(state.tool !== undefined ? { tool: state.tool } : {}),
+  ...(state.statusLine !== undefined ? { statusLine: state.statusLine } : {}),
+  ...(state.runsIn !== undefined ? { runsIn: state.runsIn } : {}),
+  lastEventAt: state.lastEventAt,
+});
+
 export interface FeatureView {
   readonly project: string;
   readonly name: string;
@@ -51,6 +70,10 @@ export interface FeatureView {
   readonly holder?: string;
   /** The thread of the current step, for the row's link. */
   readonly threadId?: string;
+  /** The session of the holder's thread: its asks and its activity belong to this thread, not to the teammate. */
+  readonly sessionId?: string;
+  /** What the holder's thread is doing, from its own notes. */
+  readonly live?: ThreadLive;
   /** The pull request of the current step, for the row's link. */
   readonly pullRequest?: string;
   /**
@@ -76,6 +99,8 @@ interface Sighting {
   readonly active: boolean;
   readonly model?: string;
   readonly threadId?: string;
+  readonly sessionId?: string;
+  readonly live?: ThreadLive;
   readonly pullRequest?: string;
   /** Set for a quick fix's thread: it decides the row's chain. */
   readonly quick?: true;
@@ -109,6 +134,8 @@ function sightingsOf(
       active: reviewed === undefined && endsAt > nowMs,
       ...(session.model !== undefined ? { model: session.model } : {}),
       ...(session.threadId !== undefined ? { threadId: session.threadId } : {}),
+      sessionId: session.sessionId,
+      live: liveOf(session),
       ...(session.pullRequest !== undefined ? { pullRequest: session.pullRequest } : {}),
       ...(session.role?.quick === true ? { quick: true as const } : {}),
     });
@@ -207,6 +234,8 @@ function viewOf(
     ...(waiting !== undefined ? { canApprove: waitingStep?.pullRequest === undefined } : {}),
     ...(holder !== undefined ? { holder: holder.teammate } : {}),
     ...(holder?.threadId !== undefined ? { threadId: holder.threadId } : {}),
+    ...(holder?.sessionId !== undefined ? { sessionId: holder.sessionId } : {}),
+    ...(holder?.live !== undefined ? { live: holder.live } : {}),
     ...(waitingFor !== undefined ? { waitingFor } : {}),
     ...(waiting !== undefined ? { waiting } : {}),
     ...(finished(current) && next !== undefined && approved(current) ? { readyFor: next } : {}),
@@ -294,13 +323,7 @@ export interface LoneRow {
    * What this one thread is doing, from its own notes only. The row says "Running a command" from this and never
    * from the teammate's other threads, which may be doing something else entirely.
    */
-  readonly live?: {
-    readonly state: SessionState["state"];
-    readonly tool?: string;
-    readonly statusLine?: string;
-    /** When the thread's latest note arrived, in milliseconds since the epoch. */
-    readonly lastEventAt: number;
-  };
+  readonly live?: ThreadLive;
   /** What it says when it waits on the owner. */
   readonly waiting?: WaitingWords;
   /** Set when the thread named no role, so it sits at a holding place and the owner can choose one. */
@@ -339,12 +362,7 @@ export function loneRowsFrom(
       ...(title !== undefined && title !== "" ? { title } : {}),
       ...(state.pullRequest !== undefined ? { pullRequest: state.pullRequest } : {}),
       working: waiting === undefined && state.state !== "idle" && state.state !== "done",
-      live: {
-        state: state.state,
-        ...(state.tool !== undefined ? { tool: state.tool } : {}),
-        ...(state.statusLine !== undefined ? { statusLine: state.statusLine } : {}),
-        lastEventAt: state.lastEventAt,
-      },
+      live: liveOf(state),
       ...(waiting !== undefined ? { waiting } : {}),
       ...(state.roleMissing === true ? { roleMissing: true as const } : {}),
       since: state.sessionSince,

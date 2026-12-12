@@ -386,6 +386,40 @@ describe("what a working row says it does", () => {
   });
 });
 
+describe("two features held by one teammate each keep their own thread's state", () => {
+  const two = () => [
+    feature({
+      name: "alpha",
+      sessionId: "sa",
+      live: { state: "blocked", tool: "Bash", lastEventAt: NOW - MIN },
+    }),
+    feature({
+      name: "beta",
+      sessionId: "sb",
+      live: { state: "calling_tool", tool: "Edit", lastEventAt: NOW - MIN },
+    }),
+  ];
+  const rowsOf = (result: ReturnType<typeof panel>) =>
+    new Map(result.groups.flatMap((g) => g.rows).map((r) => [r.title, r]));
+
+  it("shows the ask only on the feature whose thread asked", () => {
+    // The teammate's own row says blocked (one of its threads asks), which says nothing about which one.
+    const rows = changed("builder", { state: "blocked", tool: "Bash", runsIn: "terminal" });
+    const byTitle = rowsOf(panel({ rows, features: two() }));
+    expect(byTitle.get("Alpha")).toMatchObject({ state: "needs", sessionId: "sa", ask: { kind: "allow" } });
+    expect(byTitle.get("Beta")).toMatchObject({ state: "working", sessionId: "sb", doing: "Editing a file" });
+    expect(byTitle.get("Beta")?.ask).toBeUndefined();
+  });
+
+  it("a feature whose thread replied is a quiet row, not Working", () => {
+    const rows = changed("builder", { state: "thinking", lastHeardAt: NOW - MIN });
+    const replied = feature({ sessionId: "sr", live: { state: "replied", lastEventAt: NOW - MIN } });
+    const [row] = panel({ rows, features: [replied] }).groups[0]?.rows ?? [];
+    expect(row).toMatchObject({ state: "quiet", stateWords: "Has an answer for you" });
+    expect(row?.doing).toBeUndefined();
+  });
+});
+
 describe("each thread says what it does itself", () => {
   const live = (state: "calling_tool" | "thinking" | "replied", tool?: string) => ({
     state,
