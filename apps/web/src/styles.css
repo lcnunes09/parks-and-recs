@@ -1365,10 +1365,11 @@ code {
   font-size: 11px;
 }
 
+/* Ink on the card in both colour schemes: a fixed dark fill vanished on the dark card. */
 .chat .filters button[aria-pressed="true"] {
-  border-color: #1d2124;
-  background: #1d2124;
-  color: #ffffff;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--panel);
 }
 
 .chat .log {
