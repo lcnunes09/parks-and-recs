@@ -108,6 +108,23 @@ describe("the Threads panel", () => {
     expect(onAnswer).toHaveBeenCalledWith("q1", "deny");
   });
 
+  it("says N jumps to the next one only while the key is on (spec: needs-you-alert)", () => {
+    const blocked = { ...leo, state: "blocked", tool: "Bash" } as typeof leo;
+    const { unmount } = renderPanel({ rows: [blocked], count: 1, jumpKey: true });
+    expect(screen.getByText(/jumps to the next one/)).toBeTruthy();
+    unmount();
+    renderPanel({ rows: [blocked], count: 1, jumpKey: false });
+    expect(screen.queryByText(/jumps to the next one/)).toBeNull();
+  });
+
+  it("ends with the cloud work line only when the office says it", () => {
+    const { unmount } = renderPanel({ cloudWork: "Cloud work: on" });
+    expect(screen.getByText("Cloud work: on")).toBeTruthy();
+    unmount();
+    renderPanel();
+    expect(screen.queryByText(/Cloud work/)).toBeNull();
+  });
+
   it("has no Allow when the office cannot answer, only the way to the thread", () => {
     const blocked = { ...leo, state: "blocked", tool: "Bash", runsIn: "cloud" } as typeof leo;
     renderPanel({ rows: [blocked], count: 1 });
