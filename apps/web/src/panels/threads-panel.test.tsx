@@ -206,22 +206,53 @@ describe("the Threads panel", () => {
     expect(within(head as HTMLElement).getByRole("button", { name: /Team details/ })).toBeTruthy();
   });
 
-  it("offers a role for a thread that named none", () => {
-    const l: LoneRow = {
+  describe("a thread that named no role", () => {
+    const lone: LoneRow = {
       project: "parks-and-recs",
       sessionId: "s9",
-      teammate: "builder",
+      teammate: "generalist",
       working: false,
       roleMissing: true,
       since: NOW,
     };
-    const onChooseRole = vi.fn();
-    renderPanel({ features: [], threads: { lone: [l], waiting: [] }, onChooseRole, count: 1 });
-    expect(screen.getByText("Untitled thread")).toBeTruthy();
-    fireEvent.change(screen.getByRole("combobox", { name: "Choose a role" }), {
-      target: { value: "builder" },
+    const sam = named("generalist", "Sam", "Generalist", { state: "idle" });
+    const render9 = (onChooseRole = vi.fn()) => {
+      renderPanel({
+        rows: [sam, leo],
+        features: [],
+        threads: { lone: [lone], waiting: [] },
+        onChooseRole,
+        count: 1,
+      });
+      return onChooseRole;
+    };
+
+    it("is the drawing's dashed holding-place row, not an orange card", () => {
+      render9();
+      const row = screen.getByText("Untitled thread").closest("article") as HTMLElement;
+      expect(row.className).toContain("holding");
+      expect(row.className).not.toContain("needs");
+      expect(within(row).getByText("No role yet")).toBeTruthy();
+      expect(
+        within(row).getByRole("button", { name: "Holding place on Sam · tap to choose a role" }),
+      ).toBeTruthy();
+      expect(within(row).queryByRole("combobox")).toBeNull();
     });
-    expect(onChooseRole).toHaveBeenCalledWith("s9", "builder");
+
+    it("offers the roles once you tap the line, and sends the one you pick", () => {
+      const onChooseRole = render9();
+      fireEvent.click(screen.getByRole("button", { name: /Holding place on Sam/ }));
+      fireEvent.change(screen.getByRole("combobox", { name: "Choose a role" }), {
+        target: { value: "builder" },
+      });
+      expect(onChooseRole).toHaveBeenCalledWith("s9", "builder");
+    });
+
+    it("says only the holding place when the window cannot send a choice", () => {
+      renderPanel({ rows: [sam], features: [], threads: { lone: [lone], waiting: [] }, count: 1 });
+      expect(screen.getByText("Holding place on Sam")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: /tap to choose/ })).toBeNull();
+    });
   });
 
   it("opens your own card from the You row", () => {

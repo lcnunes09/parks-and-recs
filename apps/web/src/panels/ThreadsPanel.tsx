@@ -107,7 +107,7 @@ function Row({
       : props.questions?.find((q) => q.agentId === row.holder?.agentId);
   const done = row.steps.filter((s) => s.by !== undefined);
   return (
-    <article className={`thread-row ${row.state}`}>
+    <article className={`thread-row ${row.roleMissing === true ? "holding" : row.state}`}>
       <div className="thread-top">
         <button type="button" className="thread-title" aria-expanded={open} onClick={onToggle}>
           {row.title}
@@ -169,11 +169,15 @@ function Row({
           </button>
         </div>
       )}
-      {row.roleMissing === true && row.sessionId !== undefined && (
-        <RoleChoice sessionId={row.sessionId} onChooseRole={props.onChooseRole} />
+      {row.roleMissing === true && (
+        <HoldingPlace
+          holder={row.holder?.name ?? "Sam"}
+          sessionId={row.sessionId}
+          onChooseRole={props.onChooseRole}
+        />
       )}
       <Steps row={row} />
-      {row.holder !== undefined && holderRow !== undefined && (
+      {row.roleMissing !== true && row.holder !== undefined && holderRow !== undefined && (
         <p className="holder">
           <button
             type="button"
@@ -203,6 +207,40 @@ function Row({
         </ul>
       )}
     </article>
+  );
+}
+
+/**
+ * A thread that named no role holds a place on the generalist until you choose one (the drawing's dashed row).
+ * The line is a button that opens the roles, and only where the window can send the choice.
+ */
+function HoldingPlace({
+  holder,
+  sessionId,
+  onChooseRole,
+}: {
+  readonly holder: string;
+  readonly sessionId: string | undefined;
+  readonly onChooseRole: ((sessionId: string, role: string) => void) | undefined;
+}) {
+  const [choosing, setChoosing] = useState(false);
+  if (onChooseRole === undefined || sessionId === undefined) {
+    return <p className="holding-line">Holding place on {holder}</p>;
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className="holding-line"
+        aria-expanded={choosing}
+        onClick={() => {
+          setChoosing(!choosing);
+        }}
+      >
+        Holding place on {holder} · tap to choose a role
+      </button>
+      {choosing && <RoleChoice sessionId={sessionId} onChooseRole={onChooseRole} />}
+    </>
   );
 }
 
