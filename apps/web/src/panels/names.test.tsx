@@ -4,7 +4,6 @@ import { named } from "../test-support/rows.ts";
 import { AgentCard } from "./AgentCard.tsx";
 import { BoardTab } from "./BoardTab.tsx";
 import { ControlTowerTab } from "./ControlTowerTab.tsx";
-import { ForYouTray } from "./ForYouTray.tsx";
 import { ProjectsTab } from "./ProjectsTab.tsx";
 
 const NOW = Date.UTC(2026, 11, 4, 17, 30);
@@ -40,12 +39,7 @@ describe("Agent names", () => {
     expect(screen.getByText("Builder").className).toBe("role");
   });
 
-  it("the Control tower, Projects and For you use the name too", () => {
-    const replied = named("reviewer", "Priya", "Reviewer", {
-      state: "replied",
-      since: NOW,
-      project: "parks-and-recs",
-    });
+  it("the Control tower and Projects use the name too", () => {
     const { unmount } = render(<ControlTowerTab rows={[leo]} now={NOW} onSelect={noop} />);
     expect(screen.getByRole("button", { name: "Leo" })).toBeDefined();
     unmount();
@@ -53,11 +47,9 @@ describe("Agent names", () => {
     render(
       <>
         <ProjectsTab rows={[leo]} />
-        <ForYouTray rows={[replied]} now={NOW} seen={new Set()} onShow={noop} onSeen={noop} />
       </>,
     );
     expect(screen.getAllByText("Leo")).toHaveLength(1);
-    expect(screen.getByText("Priya")).toBeDefined();
     expect(screen.queryByText("Builder")).toBeNull();
   });
 });

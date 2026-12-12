@@ -7,7 +7,6 @@ import type { OfficeCodeActions } from "./panels/OfficeCodeCard.tsx";
 import { ReleaseCard, type ReleasePress } from "./panels/ReleaseCard.tsx";
 import { ControlTowerTab } from "./panels/ControlTowerTab.tsx";
 import { KeyHelp } from "./panels/KeyHelp.tsx";
-import { ForYouTray } from "./panels/ForYouTray.tsx";
 import { OfflineBanner } from "./panels/OfflineBanner.tsx";
 import { ProjectsTab } from "./panels/ProjectsTab.tsx";
 import { SummaryLine } from "./panels/SummaryLine.tsx";
@@ -135,7 +134,6 @@ export function App({
   const youOpen = useStore(store, (s) => s.youOpen);
   const openYou = useStore(store, (s) => s.openYou);
   const seen = useStore(store, (s) => s.seen);
-  const markSeen = useStore(store, (s) => s.markSeen);
   const questions = useStore(store, (s) => s.questions);
   const chat = useStore(store, (s) => s.chat);
   const budget = useStore(store, (s) => s.budget);
@@ -259,9 +257,8 @@ export function App({
             setBoardStart("teammates");
             setView("board");
           }}
-          cloudWork={cloudWorkWords(cloudCrew)}
+          {...(cloudCrew.on && cloudCrew.refused !== true ? {} : { cloudWork: cloudWorkWords(cloudCrew) })}
         />
-        <ForYouTray rows={rows} now={now} seen={seen} onShow={select} onSeen={markSeen} />
         <ChatSection
           rows={rows}
           chat={chat}

@@ -338,19 +338,19 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
   };
   return (
     <aside className={count > 0 ? "threads-panel waiting" : "threads-panel calm"} aria-label="Threads">
-      <FoldHeader
-        title="Threads"
-        open={open}
-        onToggle={
-          onToggle ??
-          (() => {
-            setOwnOpen(!ownOpen);
-          })
-        }
-        {...(count > 0 ? { count, urgent: true } : {})}
-      />
-      {open && (
-        <div className="threads-body">
+      <div className="threads-head">
+        <FoldHeader
+          title="Threads"
+          open={open}
+          onToggle={
+            onToggle ??
+            (() => {
+              setOwnOpen(!ownOpen);
+            })
+          }
+          {...(count > 0 ? { count, urgent: true } : {})}
+        />
+        {open && (
           <div className="threads-tools">
             <Filter groups={panel.groups} chosen={chosen} onChoose={setChosen} />
             {onTeamDetails !== undefined && (
@@ -359,13 +359,16 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
               </button>
             )}
           </div>
+        )}
+      </div>
+      {open && (
+        <div className="threads-body">
           <p className="legend" aria-label="What the steps mean">
             <span>✓ done</span>
             <span>● now</span>
             <span className="orange">waiting on you</span>
             <span>– not started</span>
           </p>
-          {count === 0 && <p className="nonote">Nothing needs you right now</p>}
           <ReleaseRows
             rosa={rows.find((r) => r.agentId === "release-keeper")}
             entries={releases}
