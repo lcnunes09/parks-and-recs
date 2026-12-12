@@ -53,3 +53,27 @@ test("choosing a role for a thread with no role seats it on that teammate and ke
     "role-demo",
   );
 });
+
+test("in the Threads panel a thread with no role is a dashed holding-place row you tap to choose a role", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+  await office.post("prompt_received", "generalist", {
+    sessionId: "rc-panel",
+    sessionName: "Look into the lantern colour",
+    project: "role-panel",
+  });
+  const panel = page.getByRole("complementary", { name: "Threads" });
+  const row = panel.locator("article.thread-row.holding");
+  await expect(row).toBeVisible();
+  await expect(row).toContainText("No role yet");
+  const border = await row.evaluate((el) => getComputedStyle(el).borderTopStyle);
+  expect(border).toBe("dashed");
+  await expect(row.getByLabel("Choose a role")).toHaveCount(0);
+
+  await row.getByRole("button", { name: /Holding place on .* tap to choose a role/ }).click();
+  await page.screenshot({ path: "design-shots/desktop-holding-place.png" });
+  await row.getByLabel("Choose a role").selectOption({ label: "Reviewer" });
+  await expect(panel.locator("article.thread-row.holding")).toHaveCount(0);
+});

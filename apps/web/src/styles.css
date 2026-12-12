@@ -2589,9 +2589,32 @@ a.thread-link {
   background: var(--orange-soft);
 }
 
-.thread-row.line {
+.thread-row.line,
+.thread-row.holding {
   border-style: dashed;
   background: none;
+}
+
+/* A thread with no role yet: a dashed row that holds a place on the generalist (the drawing's "holding place"). */
+.thread-row.holding .thread-state {
+  color: var(--muted);
+}
+
+.thread-row .holding-line {
+  display: block;
+  margin: 2px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+}
+
+.thread-row button.holding-line {
+  cursor: pointer;
+  text-decoration: underline dotted;
 }
 
 .thread-top {
