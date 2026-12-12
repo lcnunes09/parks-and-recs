@@ -139,7 +139,7 @@ describe("App", () => {
     render(<App store={store} clock={() => NOW} />);
 
     const tray = screen.getByRole("complementary", { name: "For you" });
-    expect(screen.getByRole("complementary", { name: "Threads" }).textContent).toContain("Nothing needs you");
+    expect(screen.getByRole("status").textContent).toContain("0 need you");
     fireEvent.click(within(tray).getByRole("button", { name: "Show me" }));
     expect(
       within(screen.getByRole("dialog", { name: "Builder" })).getByText("Started on Fable 5.2"),

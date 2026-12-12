@@ -259,7 +259,7 @@ export function App({
             setBoardStart("teammates");
             setView("board");
           }}
-          cloudWork={cloudWorkWords(cloudCrew)}
+          {...(cloudCrew.on && cloudCrew.refused !== true ? {} : { cloudWork: cloudWorkWords(cloudCrew) })}
         />
         <ForYouTray rows={rows} now={now} seen={seen} onShow={select} onSeen={markSeen} />
         <ChatSection
