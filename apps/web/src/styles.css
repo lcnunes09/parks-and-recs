@@ -3463,5 +3463,6 @@ a.thread-link {
 .chat.folded .chat-head .count {
   margin-left: auto;
   background: var(--ink);
-  color: #fff;
+  /* The inverse of the bar's ink, so it reads in light and dark mode alike. */
+  color: var(--panel);
 }
