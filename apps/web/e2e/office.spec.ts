@@ -257,10 +257,14 @@ test("Dark mode: work lines in the chat are light text on a dark bubble", async 
   await page.goto(`${office.address}#key=${office.key}`);
   await expect(page.getByRole("status")).toBeVisible();
 
-  await office.post("tool_started", "spec-writer", { tool: "Read", sessionId: "dark-mode", runsIn: "cloud" });
+  await office.post("prompt_received", "spec-writer", {
+    sessionId: "dark-mode",
+    sessionName: "Spec writer: Dark mode check",
+    runsIn: "cloud",
+  });
   const line = page
     .getByRole("region", { name: "Office chat" })
-    .locator(".work", { hasText: "Reading files" })
+    .locator(".work", { hasText: "Started Spec in Dark mode check" })
     // The newest: the office keeps today's chat, so earlier tests' lines are still there.
     .last();
   await expect(line).toBeVisible();
