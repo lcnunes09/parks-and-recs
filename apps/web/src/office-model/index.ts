@@ -183,3 +183,15 @@ export {
   type CodeResult,
   type OfficeCodeView,
 } from "./office-code.ts";
+export {
+  buildThreadPanel,
+  visibleGroups,
+  waitingCount,
+  type FreeTeammate,
+  type PanelHolder,
+  type PanelRow,
+  type PanelStep,
+  type ProjectGroup,
+  type RowState,
+  type ThreadPanel,
+} from "./thread-panel.ts";
