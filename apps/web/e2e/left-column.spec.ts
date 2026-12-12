@@ -54,7 +54,7 @@ async function startStep(agentId: string, sessionName: string): Promise<void> {
 }
 
 /** The chat messages under the Chat header row: how many sit whole in the section, and how many are cut off. */
-function messagesInStrip(page: Page): Promise<{ whole: number; cut: number }> {
+function messagesInStrip(page: Page): Promise<{ whole: number; cut: number; peeking: boolean }> {
   return page.getByRole("region", { name: "Office chat" }).evaluate((section) => {
     const head = section.querySelector(".chat-head")?.getBoundingClientRect();
     const box = section.getBoundingClientRect();
@@ -67,7 +67,9 @@ function messagesInStrip(page: Page): Promise<{ whole: number; cut: number }> {
       if (r.top >= top - 1 && r.bottom <= box.bottom + 1) whole += 1;
       else cut += 1;
     }
-    return { whole, cut };
+    // Nothing of a message shows in the card's top edge, above the header row.
+    const above = document.elementFromPoint(box.left + box.width / 2, box.top + 2);
+    return { whole, cut, peeking: above?.closest("li.msg") != null };
   });
 }
 
@@ -117,7 +119,7 @@ test("The Threads panel grows for what waits on you, and Chat keeps its header a
   // are: exactly two messages sit whole under the header and none is cut off.
   const chat = await page.getByRole("region", { name: "Office chat" }).boundingBox();
   expect(chat && chat.height >= 119).toBeTruthy();
-  expect(await messagesInStrip(page)).toEqual({ whole: 2, cut: 0 });
+  expect(await messagesInStrip(page)).toEqual({ whole: 2, cut: 0, peeking: false });
   await page.screenshot({ path: "design-shots/desktop-left-column.png" });
 });
 
@@ -170,6 +172,26 @@ test("Many threads wait on you: Chat keeps its header, filters and exactly the n
   await chat.evaluate((el) => {
     el.scrollTop = el.scrollHeight;
   });
-  await expect.poll(() => messagesInStrip(page)).toEqual({ whole: 2, cut: 0 });
+  await expect.poll(() => messagesInStrip(page)).toEqual({ whole: 2, cut: 0, peeking: false });
   await page.screenshot({ path: "design-shots/desktop-chat-strip.png" });
+});
+
+test("Many threads wait on you: the Free list can still be scrolled whole into view", async ({ page }) => {
+  await open(page);
+  const body = page.locator(".threads-panel .threads-body");
+  await body.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  const free = page.getByRole("region", { name: "Free" }).getByRole("listitem");
+  const last = free.last();
+  await expect(last).toBeVisible();
+  const [row, box, chat] = await Promise.all([
+    last.boundingBox(),
+    body.boundingBox(),
+    page.getByRole("region", { name: "Office chat" }).boundingBox(),
+  ]);
+  // The last teammate sits whole inside the panel's own area, above Chat: not cut off at either edge.
+  expect(row && box && row.y >= box.y && row.y + row.height <= box.y + box.height + 1).toBe(true);
+  expect(row && chat && row.y + row.height <= chat.y + 1).toBe(true);
+  await page.screenshot({ path: "design-shots/desktop-free-list-crowded.png" });
 });
