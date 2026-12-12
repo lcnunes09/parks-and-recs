@@ -266,6 +266,25 @@ describe("the Threads panel", () => {
     expect(screen.getByText("Export")).toBeTruthy();
   });
 
+  it("closes the project filter with Escape or a press outside it, but not a press inside it", () => {
+    renderPanel({ features: [feature(), feature({ project: "lakeshore", name: "export" })] });
+    const open = () => fireEvent.click(screen.getByRole("button", { name: /All projects/ }));
+    const pop = () => screen.queryByRole("group", { name: "Show projects" });
+
+    open();
+    expect(pop()).not.toBeNull();
+    fireEvent.pointerDown(screen.getByRole("checkbox", { name: /lakeshore/ }));
+    expect(pop()).not.toBeNull();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(pop()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Projects|projects/ }));
+
+    open();
+    fireEvent.pointerDown(document.body);
+    expect(pop()).toBeNull();
+  });
+
   it("lists free teammates at the bottom and links to the Teammates view", () => {
     const onTeamDetails = vi.fn();
     renderPanel({ onTeamDetails });
