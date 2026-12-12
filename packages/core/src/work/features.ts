@@ -315,6 +315,8 @@ export interface LoneRow {
   readonly threadId?: string;
   /** The thread's name without its role tag; absent when the thread was never named. */
   readonly title?: string;
+  /** The name of the thread's branch, shown when the thread was never named. */
+  readonly branch?: string;
   /** The pull request the thread opened ("owner/repo#12"), for the row's badge. */
   readonly pullRequest?: string;
   /** Whether the thread is working right now. */
@@ -360,6 +362,7 @@ export function loneRowsFrom(
       ...(state.model !== undefined ? { model: state.model } : {}),
       ...(state.threadId !== undefined ? { threadId: state.threadId } : {}),
       ...(title !== undefined && title !== "" ? { title } : {}),
+      ...(state.branch !== undefined ? { branch: state.branch } : {}),
       ...(state.pullRequest !== undefined ? { pullRequest: state.pullRequest } : {}),
       working: waiting === undefined && state.state !== "idle" && state.state !== "done",
       live: liveOf(state),

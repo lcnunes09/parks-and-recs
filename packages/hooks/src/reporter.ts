@@ -61,6 +61,8 @@ export interface ReporterDeps {
   readonly readKind?: (cwd: string) => WorkKind | undefined;
   /** The feature (branch topic) a folder's branch names (work-pipeline); left out, none is sent. */
   readonly readFeature?: (cwd: string) => string | undefined;
+  /** The name of the branch a folder is on (fix-thread-names-and-status); left out, none is sent. */
+  readonly readBranch?: (cwd: string) => string | undefined;
   /** The number of the signed note this cloud reporter came from (automatic-updates); left out, notes carry none. */
   readonly reporterBuild?: () => number | undefined;
   /** A log's token totals so far, per model (show-work-tokens); left out, notes carry no totals. */
@@ -105,6 +107,17 @@ function featureFrom(deps: ReporterDeps, payload: unknown): string | undefined {
   if (typeof cwd !== "string" || deps.readFeature === undefined) return undefined;
   try {
     return deps.readFeature(cwd);
+  } catch {
+    return undefined;
+  }
+}
+
+/** The name of the session's branch; nothing when it cannot be read. Never throws. */
+function branchFrom(deps: ReporterDeps, payload: unknown): string | undefined {
+  const cwd = typeof payload === "object" && payload !== null && "cwd" in payload ? payload.cwd : undefined;
+  if (typeof cwd !== "string" || deps.readBranch === undefined) return undefined;
+  try {
+    return deps.readBranch(cwd);
   } catch {
     return undefined;
   }
@@ -199,6 +212,7 @@ export async function runReporter(deps: ReporterDeps): Promise<void> {
         shareTopic: sharesTopic(officeEnv),
         kind: tool === CLAUDE_CODE ? kindFrom(deps, payload) : undefined,
         feature: tool === CLAUDE_CODE ? featureFrom(deps, payload) : undefined,
+        branch: tool === CLAUDE_CODE ? branchFrom(deps, payload) : undefined,
         pullRequest: tool === CLAUDE_CODE ? pullRequestOpened(deps.hookName, payload) : undefined,
         usage: usageFor(deps, tool, payload),
       },
@@ -227,6 +241,7 @@ async function reportFromTheCloud(deps: ReporterDeps, payload: unknown): Promise
     shareTopic: false,
     kind: kindFrom(deps, payload),
     feature: featureFrom(deps, payload),
+    branch: branchFrom(deps, payload),
     pullRequest: pullRequestOpened(deps.hookName, payload),
     usage: usageFor(deps, CLAUDE_CODE, payload),
   });

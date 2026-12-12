@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { featureFor, kindFor, realBranchReader } from "./branch-kind.ts";
+import { branchNameFor, featureFor, kindFor, realBranchReader } from "./branch-kind.ts";
 import { projectNameFor } from "./project-name.ts";
 import { runReporter } from "./reporter.ts";
 import { sendNote, sendToRelay } from "./send.ts";
@@ -34,6 +34,7 @@ await runReporter({
   readKind: (cwd) => kindFor(cwd, realBranchReader),
   // The branch's topic, letters, numbers and dashes only (work-pipeline).
   readFeature: (cwd) => featureFor(cwd, realBranchReader),
+  readBranch: (cwd) => branchNameFor(cwd, realBranchReader),
   // Token totals from the session's own log, numbers only (show-work-tokens).
   readUsage: (target) => readUsage(target, realUsageOptions(process.env, officeHome)),
   // The repository's committed hooks carry the cloud tag: they act only in a cloud session.

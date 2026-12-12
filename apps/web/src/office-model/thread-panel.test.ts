@@ -191,6 +191,23 @@ describe("what a row waits for", () => {
   });
 });
 
+describe("the title of a row with no name (fix-thread-names-and-status)", () => {
+  const titleOf = (over: Partial<LoneRow>) =>
+    panel({ threads: { lone: [lone(over)], waiting: [] } }).groups[0]?.rows[0]?.title;
+
+  it("uses the branch name instead of Untitled thread", () => {
+    expect(titleOf({ branch: "claude/project-thread-0p5qwz" })).toBe("claude/project-thread-0p5qwz");
+  });
+
+  it("says Untitled thread when there is no branch either", () => {
+    expect(titleOf({})).toBe("Untitled thread");
+  });
+
+  it("prefers the thread's name to its branch", () => {
+    expect(titleOf({ title: "Fix the typo", branch: "fix/typo" })).toBe("Fix the typo");
+  });
+});
+
 describe("the links of a row", () => {
   it("has the pull request badge and one Thread link", () => {
     const cloud = changed("builder", { runsIn: "cloud" });

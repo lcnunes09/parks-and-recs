@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { isFeatureName, WORK_KINDS, type WorkKind } from "@parks-and-recs/core";
+import { isBranchName, isFeatureName, WORK_KINDS, type WorkKind } from "@parks-and-recs/core";
 
 /**
  * The kind of work a session's branch names (one-teammate-per-thread): the one word before the first slash, only
@@ -43,6 +43,12 @@ export function kindFor(cwd: string, reader: BranchReader): WorkKind | undefined
 /** The feature for a session working in `cwd`, found the same way as its kind. */
 export function featureFor(cwd: string, reader: BranchReader): string | undefined {
   return featureOfBranch(branchFor(cwd, reader));
+}
+
+/** The name of the branch a session works on, only when it has a plain shape; nothing else leaves the session. */
+export function branchNameFor(cwd: string, reader: BranchReader): string | undefined {
+  const branch = branchFor(cwd, reader);
+  return branch !== undefined && isBranchName(branch) ? branch : undefined;
 }
 
 /** The branch of the folder a session works in, or of the one repository inside it. */

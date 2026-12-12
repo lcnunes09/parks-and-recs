@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { featureFor, kindFor, realBranchReader } from "./branch-kind.ts";
+import { branchNameFor, featureFor, kindFor, realBranchReader } from "./branch-kind.ts";
 import { installInCloud, trustFromEnv, type TeamAssets } from "./cloud-install.ts";
 import { projectNameFor } from "./project-name.ts";
 import { runReporter } from "./reporter.ts";
@@ -65,6 +65,7 @@ if (process.argv[2] === "install") {
     sendToRelay,
     readKind: (cwd) => kindFor(cwd, realBranchReader),
     readFeature: (cwd) => featureFor(cwd, realBranchReader),
+    readBranch: (cwd) => branchNameFor(cwd, realBranchReader),
     readUsage: (target) => readUsage(target, realUsageOptions(process.env, officeHome)),
     cloudOnly: true,
     reporterBuild: readBuild,

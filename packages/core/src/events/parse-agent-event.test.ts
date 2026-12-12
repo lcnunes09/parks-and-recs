@@ -353,6 +353,32 @@ describe("the feature fact (work-pipeline)", () => {
   });
 });
 
+describe("the branch fact (fix-thread-names-and-status)", () => {
+  const base = {
+    eventId: "e1",
+    agentId: "generalist",
+    sessionId: "s1",
+    project: "parks-and-recs",
+    type: "prompt_received",
+    occurredAt: "2026-12-07T10:00:00-07:00",
+    source: "claude_code_hook",
+  };
+  const branchOf = (branch: unknown) => {
+    const result = parseAgentEvent({ ...base, branch });
+    return result.ok ? result.event.branch : "refused";
+  };
+
+  it("keeps a plain branch name", () => {
+    expect(branchOf("claude/project-thread-0p5qwz")).toBe("claude/project-thread-0p5qwz");
+    expect(branchOf("release/v0.16.0")).toBe("release/v0.16.0");
+  });
+
+  it("drops anything else, and never refuses the note for it", () => {
+    for (const odd of ["has space", 'quo"te', "x".repeat(81), "", "-leading", "tab\tbed", "a;b", "../etc"])
+      expect(branchOf(odd)).toBeUndefined();
+  });
+});
+
 describe("the role fact (seat-threads-by-role)", () => {
   const base = {
     eventId: "e1",
