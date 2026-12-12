@@ -240,6 +240,68 @@ describe("the Threads panel", () => {
     expect(button.textContent).toBe("Approve");
   });
 
+  describe("a row that waits on you, as the drawing draws it", () => {
+    it("shows a question as plain orange text under the title, with no tinted box", () => {
+      const asked = {
+        ...leo,
+        state: "blocked",
+        statusLine: "Asked you a question",
+        runsIn: "terminal",
+      } as typeof leo;
+      renderPanel({ rows: [asked], count: 1 });
+      const row = screen.getByRole("article");
+      expect(row.querySelector(".ask-box")).toBeNull();
+      const words = within(row).getByText("Asked you a question");
+      expect(words.closest(".thread-state")?.classList.contains("needs")).toBe(true);
+      expect(words.tagName).not.toBe("B");
+    });
+
+    it("shows a plain 'Needs you' the same way, with no box", () => {
+      const calling = { ...leo, state: "blocked", runsIn: "terminal" } as typeof leo;
+      renderPanel({ rows: [calling], count: 1 });
+      const row = screen.getByRole("article");
+      expect(row.querySelector(".ask-box")).toBeNull();
+      expect(within(row).getByText("Needs you")).toBeTruthy();
+    });
+
+    it("keeps the permission request in its box, bold label then the action", () => {
+      const blocked = { ...leo, state: "blocked", tool: "Bash", runsIn: "terminal" } as typeof leo;
+      renderPanel({ rows: [blocked], count: 1 });
+      expect(screen.getByRole("article").querySelector(".ask-box")).not.toBeNull();
+    });
+
+    it("words a step waiting for your approval as 'Spec step · waiting for your approval', the step bold", () => {
+      const waiting = feature({ waiting: "spec", canApprove: true, working: [], stage: "spec" });
+      renderPanel({ features: [waiting], onApproveFeature: () => undefined, count: 1 });
+      const row = screen.getByRole("article");
+      const box = row.querySelector(".ask-box") as HTMLElement;
+      expect(box.querySelector("b")?.textContent).toBe("Spec step");
+      expect(box.textContent).toContain("Spec step · waiting for your approval");
+      expect(within(box).getByRole("button", { name: "Approve the proposal" })).toBeTruthy();
+    });
+
+    it("names the earlier step that still waits, even when a later step already started", () => {
+      const moved = feature({ waiting: "spec", canApprove: true, stage: "build" });
+      renderPanel({ features: [moved], onApproveFeature: () => undefined, count: 1 });
+      expect(screen.getByText("Spec step")).toBeTruthy();
+      expect(screen.getByRole("article").textContent).toContain("waiting for your approval");
+    });
+
+    it("words a step with a pull request the same way, with no button and no box", () => {
+      const waiting = feature({
+        waiting: "build",
+        canApprove: false,
+        working: [],
+        stage: "build",
+        pullRequest: "lcnunes09/parks-and-recs#9",
+      });
+      renderPanel({ features: [waiting], onApproveFeature: () => undefined, count: 1 });
+      const row = screen.getByRole("article");
+      expect(row.querySelector(".ask-box")).toBeNull();
+      expect(row.textContent).toContain("Build step · waiting for your approval");
+    });
+  });
+
   it("has no Allow when the office cannot answer, only the way to the thread", () => {
     const blocked = { ...leo, state: "blocked", tool: "Bash", runsIn: "cloud" } as typeof leo;
     renderPanel({ rows: [blocked], count: 1 });
@@ -276,6 +338,14 @@ describe("the Threads panel", () => {
     // The drawing's trail: step label, then "Agent | Role | Model" with bars between them.
     const trail = screen.getByRole("list", { name: /Who did each step/ });
     expect(trail.textContent).toContain("Iris | Spec writer | Sonnet 5.5");
+  });
+
+  it("gives the step in progress its holder's model in the unfolded list, as the drawing's trail does", () => {
+    const working = { ...leo, model: "claude-sonnet-5-5" } as typeof leo;
+    renderPanel({ rows: [working, priya, iris, otto] });
+    fireEvent.click(screen.getByRole("button", { name: /Role seating/ }));
+    const trail = screen.getByRole("list", { name: /Who did each step/ });
+    expect(trail.textContent).toContain("Leo | Builder | Sonnet 5.5");
   });
 
   it("draws the legend as the coloured bars of the step track, not text marks", () => {

@@ -55,7 +55,7 @@ button only as the next requirement says.
 
 #### Scenario: A question
 - **WHEN** a thread asked you a question and ended its turn
-- **THEN** its row reads "Asked you a question" and shows no summary of the question
+- **THEN** its row reads "Asked you a question" as plain text in the waiting colour, with no box, and shows no summary of the question
 
 #### Scenario: Waiting without a reason
 - **WHEN** Claude Code asks for you and gives no reason
@@ -66,15 +66,17 @@ button only as the next requirement says.
 - **THEN** the row reads one of the three wordings, never "ready" or "merge", and has no Approve button, because the pull request badge is its link
 
 ### Requirement: Approving a step that has no pull request
-An Approve button SHALL show only on a step with no pull request (for example a design or prototype step), and
-only where the office can act; with a pull request there SHALL be only the link. Where the office cannot act,
-the row SHALL show only the Thread link. The row's wording SHALL stay one of the three above ("Needs you" for a
-step waiting on your approval), with the step in the waiting colour and no extra ask text. Your press SHALL be
-the only thing that approves the step.
+An Approve button SHALL show only on a step with no pull request, and only where the office can act; with a pull
+request there SHALL be only the link, and where the office cannot act, only the Thread link. A step waiting on
+your approval SHALL name itself, as in "Design step · waiting for your approval". Only your press approves a step.
 
 #### Scenario: A prototype step waits for you
 - **WHEN** a design step with no pull request is finished and waits for your approval, and the office can record it
-- **THEN** its row reads "Needs you" with the step in the waiting colour and shows Approve, and pressing it approves that step and nothing else
+- **THEN** its row reads "Design step · waiting for your approval" in the waiting colour and shows Approve, and pressing it approves that step and nothing else
+
+#### Scenario: An earlier step still waits
+- **WHEN** a later step has started but an earlier finished step has not been approved
+- **THEN** the row names the earlier step ("Spec step · waiting for your approval"), so it is clear which step waits
 
 #### Scenario: The office cannot act
 - **WHEN** a step with no pull request waits for your approval and the office cannot record it
