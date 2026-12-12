@@ -2400,7 +2400,7 @@ a.thread-link {
 /* The heading row, as drawn: the title on the left, the project filter and Team details on the right. */
 .threads-head {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 2px 6px;
   align-items: center;
   justify-content: space-between;
@@ -2412,6 +2412,7 @@ a.thread-link {
   padding: 0;
   background: none;
   flex: 1 1 auto;
+  min-width: 0;
 }
 
 .threads-head .fold-header button {
@@ -2424,7 +2425,8 @@ a.thread-link {
 
 .threads-tools {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
+  flex-wrap: nowrap;
   gap: 6px;
   align-items: center;
   justify-content: flex-end;
@@ -3325,8 +3327,17 @@ a.thread-link {
 }
 
 .chat .msg.life {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   padding: 2px 3px;
   border-bottom: 0;
+}
+
+.chat .msg.life small {
+  min-height: 0;
+  margin-left: auto;
+  color: var(--muted);
 }
 
 .chat .msg .life {
@@ -3355,6 +3366,15 @@ a.thread-link {
 
 .chat a.thread-tag:hover {
   text-decoration: underline;
+}
+
+.chat .thread-tag .thread-arrow {
+  font-weight: 400;
+}
+
+/* A title with no address is only a label: it must not look like a link. */
+.chat .thread-tag.plain {
+  color: var(--ink);
 }
 
 .chat .thread-tag .chat-project-dot {

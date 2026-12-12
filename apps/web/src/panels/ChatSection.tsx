@@ -69,9 +69,12 @@ function ThreadTag({ line }: { readonly line: ChatLine }) {
   return target.kind === "thread" ? (
     <a className="thread-tag" href={target.href} target="_blank" rel="noreferrer noopener" title={hover}>
       {inner}
+      <span className="thread-arrow" aria-hidden="true">
+        ↗
+      </span>
     </a>
   ) : (
-    <span className="thread-tag" title={hover}>
+    <span className="thread-tag plain" title={hover}>
       {inner}
     </span>
   );
@@ -110,6 +113,15 @@ function Message({
   readonly needs: boolean;
 }) {
   const from = rowOf(line.from);
+  if (line.kind === "life") {
+    // A log of what happened ("Priya went to the café"): the words already say who, so no face and no name.
+    return (
+      <li className="msg life">
+        <span className="life">{line.text}</span>
+        <small>{clock(line.at)}</small>
+      </li>
+    );
+  }
   return (
     <li className={`msg ${line.kind}${needs ? " needs" : ""}`}>
       {from ? <Avatar row={from} /> : <span className="avatar" aria-hidden="true" />}
@@ -187,7 +199,7 @@ export function ChatSection({
           title="Chat"
           open={open}
           onToggle={onToggle}
-          {...(folded > 0 ? { count: folded, countLabel: `${String(folded)} new` } : {})}
+          {...(folded > 0 ? { count: folded, countLabel: `${String(folded)} new`, countWord: "new" } : {})}
         />
         {open && (
           <>

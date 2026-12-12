@@ -66,6 +66,11 @@ describe("ChatSection", () => {
     const line = screen.getByText("Priya went to the café");
     expect(line.className).toBe("life");
     expect(line.closest("li")?.textContent).not.toContain("fun tokens");
+    // A log line has no face and no name before it: the words already say who.
+    const item = line.closest("li");
+    expect(item?.querySelector(".avatar")).toBeNull();
+    expect(item?.querySelector("b")).toBeNull();
+    expect(item?.querySelector("small")?.textContent).toMatch(/\d/);
     fireEvent.click(screen.getByRole("button", { name: "Work" }));
     expect(screen.queryByText("Priya went to the café")).toBeNull();
   });
@@ -125,6 +130,10 @@ describe("ChatSection", () => {
       expect(within(item).getAllByRole("link")).toHaveLength(1);
       expect(link.querySelector(".chat-project-dot")).not.toBeNull();
       expect(link.getAttribute("title")).toContain("parks");
+      // The arrow tells you it leaves the office; it is decoration, so a screen reader skips it.
+      const arrow = link.querySelector(".thread-arrow");
+      expect(arrow?.textContent).toBe("↗");
+      expect(arrow?.getAttribute("aria-hidden")).toBe("true");
       expect(item.textContent).toContain("Started Build in");
     });
 
@@ -135,6 +144,9 @@ describe("ChatSection", () => {
       expect(within(item).queryByRole("link")).toBeNull();
       expect(item.textContent).toContain("Role seating");
       expect(item.querySelector(".thread-tag .chat-project-dot")).not.toBeNull();
+      // Plain text must not look like a link: no arrow, and a "plain" mark the style uses to drop the link colour.
+      expect(item.querySelector(".thread-arrow")).toBeNull();
+      expect(item.querySelector(".thread-tag")?.className).toContain("plain");
     });
 
     it("draws an orange bar while its thread still waits on you, and drops it once answered", () => {
@@ -233,7 +245,7 @@ describe("ChatSection", () => {
           onToggle={vi.fn()}
         />,
       );
-      expect(screen.getByLabelText("3 new").textContent).toBe("3");
+      expect(screen.getByLabelText("3 new").textContent).toBe("3 new");
 
       rerender(
         <ChatSection rows={rows} chat={[line(0), line(1), line(2), line(3)]} open onToggle={vi.fn()} />,
