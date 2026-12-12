@@ -1,7 +1,8 @@
 export interface FoldHeaderProps {
   readonly title: string;
-  readonly open: boolean;
-  readonly onToggle: () => void;
+  readonly open?: boolean;
+  /** Left out, the heading is only its title: no arrow, no count, nothing to press (the drawing's Threads and Chat). */
+  readonly onToggle?: () => void;
   /** A number badge after the title; orange when something waits for you. */
   readonly count?: number;
   readonly urgent?: boolean;
@@ -17,13 +18,20 @@ export interface FoldHeaderProps {
  */
 export function FoldHeader({
   title,
-  open,
+  open = true,
   onToggle,
   count,
   urgent = false,
   countLabel,
   countWord,
 }: FoldHeaderProps) {
+  if (onToggle === undefined) {
+    return (
+      <h2 className="fold-header">
+        <span className="fold-title">{title}</span>
+      </h2>
+    );
+  }
   return (
     <h2 className="fold-header">
       <button type="button" aria-expanded={open} onClick={onToggle}>

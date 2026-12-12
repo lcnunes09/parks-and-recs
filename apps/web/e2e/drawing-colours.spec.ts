@@ -71,10 +71,15 @@ test("The legend, project header and pill are drawn at the drawing's size", asyn
       weight: getComputedStyle(el).fontWeight,
       family: getComputedStyle(el).fontFamily,
       pill: pill === null ? null : getComputedStyle(pill).fontSize,
+      pillWeight: pill === null ? null : getComputedStyle(pill).fontWeight,
+      pillFamily: pill === null ? null : getComputedStyle(pill).fontFamily,
     };
   });
   expect(type.size).toBe("12px");
   expect(type.weight).toBe("600");
   expect(type.family).toContain("Outfit");
   expect(type.pill).toBe("11px");
+  // The project chip is Outfit like the header, not the body type.
+  expect(type.pillWeight).toBe("600");
+  expect(type.pillFamily).toContain("Outfit");
 });

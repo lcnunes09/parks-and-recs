@@ -224,6 +224,21 @@ describe("ChatSection", () => {
     });
   });
 
+  describe("the heading, as the drawing draws it", () => {
+    it("has no fold arrow on a computer: the log is always shown", () => {
+      render(<ChatSection rows={rows} chat={chat} open={false} onToggle={vi.fn()} foldable={false} />);
+      const heading = screen.getByRole("heading", { name: "Chat" });
+      expect(within(heading).queryByRole("button")).toBeNull();
+      expect(screen.getAllByRole("listitem").length).toBeGreaterThan(0);
+    });
+
+    it("keeps the fold button where the window can fold (the phone)", () => {
+      render(<ChatSection rows={rows} chat={chat} open={false} onToggle={vi.fn()} foldable />);
+      expect(screen.getByRole("button", { name: /^Chat/ }).getAttribute("aria-expanded")).toBe("false");
+      expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    });
+  });
+
   describe("the folded header counts new lines", () => {
     it("counts lines that arrive while folded, and clears when opened", () => {
       const line = (n: number): ChatLine => ({

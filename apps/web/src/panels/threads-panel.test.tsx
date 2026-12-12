@@ -190,38 +190,14 @@ describe("the Threads panel", () => {
     });
   });
 
-  it("says N jumps to the next one only while the key is on (spec: needs-you-alert)", () => {
-    const blocked = { ...leo, state: "blocked", tool: "Bash" } as typeof leo;
-    const { unmount } = renderPanel({ rows: [blocked], count: 1, jumpKey: true });
-    expect(screen.getByText(/jumps to the next one/)).toBeTruthy();
-    unmount();
-    renderPanel({ rows: [blocked], count: 1, jumpKey: false });
-    expect(screen.queryByText(/jumps to the next one/)).toBeNull();
-  });
-
-  it("does not repeat in a sentence what the Allow and Not now buttons already say", () => {
-    const blocked = { ...leo, state: "blocked", tool: "Bash", runsIn: "terminal" } as typeof leo;
-    const onAnswer = vi.fn();
-    const { unmount } = renderPanel({ rows: [blocked], count: 1, onAnswer, jumpKey: false });
-    expect(screen.queryByText(/Allow or Not now here/)).toBeNull();
-    unmount();
-    renderPanel({ rows: [blocked], count: 1, onAnswer, jumpKey: true });
-    expect(screen.queryByText(/Allow or Not now here/)).toBeNull();
-    expect(screen.getByText(/jumps to the next one/)).toBeTruthy();
-  });
-
-  it("still says where to answer when the page cannot answer", () => {
+  it("draws no hint lines under the list: the drawing has none", () => {
     const blocked = { ...leo, state: "blocked", tool: "Bash", runsIn: "terminal" } as typeof leo;
     renderPanel({ rows: [blocked], count: 1 });
-    expect(screen.getByText(/Answer in Claude Code, where the agent asked/)).toBeTruthy();
-  });
-
-  it("ends with the cloud work line only when the office says it", () => {
-    const { unmount } = renderPanel({ cloudWork: "Cloud work: on" });
-    expect(screen.getByText("Cloud work: on")).toBeTruthy();
-    unmount();
-    renderPanel();
-    expect(screen.queryByText(/Cloud work/)).toBeNull();
+    const panel = screen.getByRole("complementary", { name: "Threads" });
+    expect(panel.textContent).not.toMatch(/jumps to the next/);
+    expect(panel.textContent).not.toMatch(/Answer in Claude Code/);
+    expect(panel.textContent).not.toMatch(/Allow or Not now here/);
+    expect(panel.textContent).not.toMatch(/Cloud work/);
   });
 
   it("words an ask as the drawing does: the label bold, the action as a short plain label", () => {
@@ -330,6 +306,21 @@ describe("the Threads panel", () => {
     expect(screen.getByRole("link", { name: "PR 9" })).toBeTruthy();
   });
 
+  it("has a plain heading: no fold arrow and no count badge, as in the drawing", () => {
+    renderPanel({ count: 3 });
+    const heading = screen.getByRole("heading", { name: "Threads" });
+    expect(heading.textContent).toBe("Threads");
+    expect(within(heading).queryByRole("button")).toBeNull();
+  });
+
+  it("lists a free teammate as portrait, name and role only, with no model chip", () => {
+    renderPanel({ rows: [leo, priya, iris, { ...otto, model: "claude-sonnet-5-5" }] });
+    const free = screen.getByRole("region", { name: "Free" });
+    const row = within(free).getByRole("button", { name: /Otto/ });
+    expect(row.textContent).toContain("Inbox Manager");
+    expect(row.querySelector(".mchip")).toBeNull();
+  });
+
   it("unfolds a row to its steps with Agent, Role and Model, and picks the holder", () => {
     const onSelect = vi.fn();
     renderPanel({ onSelect });
@@ -373,7 +364,7 @@ describe("the Threads panel", () => {
     expect(screen.queryByText("Export")).toBeNull();
     expect(screen.getByText("Role seating")).toBeTruthy();
     // The badge is the office's own count of asks (App passes it, unfiltered), so a filter never changes it.
-    expect(within(screen.getByRole("heading", { name: /Threads/ })).getByText("3")).toBeTruthy();
+    expect(screen.getByRole("complementary", { name: "Threads" }).classList.contains("waiting")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Show all" }));
     expect(screen.getByText("Export")).toBeTruthy();
   });
