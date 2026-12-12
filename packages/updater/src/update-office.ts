@@ -38,7 +38,7 @@ async function switchTo(ports: UpdaterPorts, tag: string): Promise<HealthAnswer>
 /** Says plainly that another office holds the port, and how to free it. Never guesses which window it is. */
 function sayPortTaken(ports: UpdaterPorts, tag: string, answering: string): void {
   ports.log(
-    `Another office (${answering}) is using the office's port, so ${tag} could not start. ` +
+    `Another office (${answering}) is using the office's port, so ${tag} could not start and is not running yet. ` +
       "Stop that office: press Ctrl+C in the terminal running it, or run: fuser -k 4317/tcp " +
       "(use your OFFICE_PORT if you changed it). Then run: npm run office:restart",
   );

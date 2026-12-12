@@ -30,9 +30,13 @@ describe("shell helpers", () => {
 
     const zshrc = files.get("/home/me/.zshrc") ?? "";
     expect(zshrc.startsWith("export A=1\n")).toBe(true);
-    expect(zshrc).toContain(
-      'parks-update() { cd "/home/me/dev/parks-and-recs" && git pull && npx -y npm@12.2.3 ci',
-    );
+    // The command fetches its own steps from GitHub's main each time, so it never needs another shell change.
+    expect(zshrc).toContain('parks-update() { local s; cd "/home/me/dev/parks-and-recs" || return 1;');
+    expect(zshrc).toContain("git fetch -q origin main");
+    expect(zshrc).toContain("git show origin/main:packages/updater/src/launcher.ts");
+    expect(zshrc).toContain('node --input-type=module-typescript - "$PWD"');
+    expect(zshrc).toContain("printf '%s\\n' \"$s\" |");
+    expect(zshrc).not.toContain("git pull");
     expect(zshrc).toContain("parks-open()");
     expect(files.has("/home/me/.bashrc")).toBe(false);
     expect(results[0]?.status).toBe("done");

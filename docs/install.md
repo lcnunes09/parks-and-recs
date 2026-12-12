@@ -412,16 +412,34 @@ git rm -r --cached -q . && git reset --hard -q
 
 ### One command for every update
 
-[The setup command](#set-up-a-computer-with-one-command) adds `parks-update` and `parks-open` for you. To add
-them by hand instead, paste this once (in Ubuntu on Windows, or in your terminal on a Mac). It adds a short command, `parks-update`:
+[The setup command](#set-up-a-computer-with-one-command) adds `parks-update` and `parks-open` for you, and it
+replaces an older `parks-update` in place (your other shell lines are never touched). If your `parks-update` stops
+at `git pull` ("no tracking information", or a branch that is not `main`), it is the older command. Run this once,
+in Ubuntu on Windows or in your terminal on a Mac:
 
 ```bash
-echo 'parks-update() { cd ~/dev/parks-and-recs && git pull && npx -y npm@12.2.3 ci && npm run office:update; }' >> ~/.bashrc && source ~/.bashrc
+cd ~/dev/parks-and-recs && git switch main && git pull && npm run office:setup
 ```
 
-Change `~/dev/parks-and-recs` if your copy lives somewhere else, and use `~/.zshrc` instead of `~/.bashrc` on
-a Mac. After each release, type `parks-update`, then reload the office tab (Ctrl+Shift+R, or Cmd+Shift+R on a
-Mac). The `&&` stops at the first step that fails, so a stuck `git pull` never leads to a half-done update.
+Then open a new terminal. Change `~/dev/parks-and-recs` if your copy lives somewhere else. After each release, type
+`parks-update`, then reload the office tab (Ctrl+Shift+R, or Cmd+Shift+R on a Mac).
+
+**It works from whatever branch the folder was left on.** `parks-update` first brings your project folder to the
+latest `main`, and it never discards, resets, deletes or hides anything of yours:
+
+- On `main`: it catches up.
+- On another branch with nothing unsaved: it moves to `main`, catches up, and says which branch it left. The
+  branch is still there, and it tells you if that branch has changes GitHub does not have.
+- With unsaved changes, or a `main` that has changes GitHub does not have: your folder is left exactly as it is.
+  The update runs from a separate clean copy of `main` that the office keeps in `~/.parks-and-recs/main-copy`,
+  and one message tells you the one command to look at your folder (`git status`, or `git log origin/main..main`).
+- If GitHub cannot be reached, nothing is changed and it says so.
+
+The short command in your shell only fetches the update steps from GitHub's `main` each time, so changes to how
+updating works arrive with the project and never need another shell change. It ends by restarting the office. If
+another office already holds the port (for example one you started from your project folder), the last line says
+which one answered and the command that frees the port, and it says the new version is not running yet. It never
+stops that other office itself.
 
 `parks-update` does the whole round, so you don't deploy or publish anything by hand. After it updates the
 office it also:

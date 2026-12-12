@@ -235,6 +235,8 @@ describe("restartOffice", () => {
     expect(log).toContain("check v1.1.0");
     expect(log.join("\n")).not.toContain("running again");
     expect(log.join("\n")).toContain("Another office (dev) is using the office's port");
+    expect(log.join("\n")).toContain("not running yet");
+    expect(log.join("\n")).not.toMatch(/running again/);
   });
 
   it("says so when the office does not come back healthy", async () => {

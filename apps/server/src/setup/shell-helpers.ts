@@ -23,7 +23,9 @@ export function helpersBlock(repoDir: string): string {
     throw new Error(`The project folder's name has a character a shell would read as code: ${repoDir}`);
   return [
     START,
-    `parks-update() { cd "${repoDir}" && git pull && npx -y npm@12.2.3 ci && npm run office:update; }`,
+    // One short line: the update steps themselves are fetched from GitHub's main each time (see launcher.ts), so
+    // this line works from any branch and never needs another change. `git fetch` never touches your files.
+    `parks-update() { local s; cd "${repoDir}" || return 1; git fetch -q origin main || { echo "Could not reach GitHub, so nothing was changed. Check your connection and run parks-update again."; return 1; }; s=$(git show origin/main:packages/updater/src/launcher.ts) || { echo "The update steps were not found on GitHub's main, so nothing was changed."; return 1; }; printf '%s\\n' "$s" | node --input-type=module-typescript - "$PWD"; }`,
     `parks-open() { (cd "${repoDir}" && npm run --silent office:open); }`,
     END,
   ].join("\n");
