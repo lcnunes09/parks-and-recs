@@ -194,6 +194,7 @@ describe("GitHubApi", () => {
   it("creates a release on the exact commit, as a draft or not", async () => {
     const { github, calls } = api(
       healthyRoutes({
+        "GET /repos/o/r/releases/latest": { name: "Our Project v1.0.0" },
         "POST /repos/o/r/releases": {
           status: 201,
           body: { html_url: "https://github.com/o/r/releases/tag/v1.1.0" },
@@ -212,10 +213,17 @@ describe("GitHubApi", () => {
     expect(JSON.parse(post?.body ?? "{}")).toEqual({
       tag_name: "v1.1.0",
       target_commitish: SHA,
-      name: "v1.1.0",
+      name: "Our Project v1.1.0",
       body: "- a",
       draft: false,
     });
+  });
+
+  it("with no earlier release to copy, the name is the project's name and the version", async () => {
+    const { github, calls } = api(healthyRoutes({ "POST /repos/o/r/releases": { status: 201, body: {} } }));
+    await github.createRelease({ repo: "o/r", version: "v1.1.0", sha: SHA, notes: "x", draft: false });
+    const post = calls.find((c) => c.method === "POST" && c.path === "/repos/o/r/releases");
+    expect(JSON.parse(post?.body ?? "{}")).toMatchObject({ name: "R v1.1.0" });
   });
 
   it("GitHub saying no is a final refusal", async () => {

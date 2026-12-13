@@ -52,6 +52,14 @@ describe("the release request and card (spec: The owner approves each release)",
     expect(github.published).toHaveLength(1);
   });
 
+  it("pressing Release twice at once publishes one release and both presses see it done", async () => {
+    const { id } = await desk.request({ repo: "o/r" });
+    const [first, second] = await Promise.all([desk.release(id), desk.release(id)]);
+    expect(github.published).toHaveLength(1);
+    expect(first?.state).toBe("done");
+    expect(second?.state).toBe("done");
+  });
+
   it("if the main line moved, Release stops and asks again", async () => {
     const { id } = await desk.request({ repo: "o/r" });
     github.facts = { ...HEALTHY, headSha: "d".repeat(40) };

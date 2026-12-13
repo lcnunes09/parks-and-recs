@@ -8,6 +8,7 @@ import {
   type ReleaseFacts,
 } from "./github-port.ts";
 import { VERSION_STYLE } from "./checks.ts";
+import { releaseTitle } from "./release-title.ts";
 
 const API = "https://api.github.com";
 
@@ -21,7 +22,7 @@ const ALLOWED: readonly { method: string; path: RegExp }[] = [
   {
     method: "GET",
     path: new RegExp(
-      `^${R}(/installation|/commits/[A-Za-z0-9._-]+|/rules/branches/${SEG}|/rulesets|/rulesets/\\d+|/tags|/pulls|/compare/[A-Za-z0-9._-]+\\.\\.\\.[a-f0-9]{40}|/contents/\\.github/workflows(/[A-Za-z0-9._-]+)?|/commits/[a-f0-9]{40}/(check-runs|status))?$`,
+      `^${R}(/installation|/commits/[A-Za-z0-9._-]+|/rules/branches/${SEG}|/rulesets|/rulesets/\\d+|/tags|/releases/latest|/pulls|/compare/[A-Za-z0-9._-]+\\.\\.\\.[a-f0-9]{40}|/contents/\\.github/workflows(/[A-Za-z0-9._-]+)?|/commits/[a-f0-9]{40}/(check-runs|status))?$`,
     ),
   },
   { method: "POST", path: /^\/app\/installations\/\d+\/access_tokens$/ },
@@ -251,10 +252,11 @@ export class GitHubApi implements GitHubPort {
     const access = await this.#installationToken(call.repo);
     if (access === undefined) throw new GitHubRefusal("Rosa's App is not installed on this project");
     const token = access;
+    const last = await this.#get<{ name?: string | null }>(`/repos/${call.repo}/releases/latest`, token);
     const answer = await this.#call("POST", `/repos/${call.repo}/releases`, token, {
       tag_name: call.version,
       target_commitish: call.sha,
-      name: call.version,
+      name: releaseTitle(last?.name ?? undefined, call.version, call.repo),
       body: call.notes,
       draft: call.draft,
     });
