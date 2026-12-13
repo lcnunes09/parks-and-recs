@@ -11,6 +11,7 @@ import {
   doingNow,
   workBubble,
   drawnAgent,
+  boardFlags,
   foodBubble,
   handOffs,
   lightFor,
@@ -28,8 +29,10 @@ import {
   WING_WIDTH,
   wingsFor,
   type AgentLife,
+  type BoardFlag,
   type DeskEffect,
   type FullLook,
+  type ReleasesView,
 } from "../office-model/index.ts";
 import { createLifeStore, type LifeStore } from "../store/life-store.ts";
 import type { AgentRow } from "../store/office-store.ts";
@@ -38,6 +41,7 @@ import { TokenPill } from "../panels/TokenPill.tsx";
 import { Building } from "./Building.tsx";
 import { Character } from "./Character.tsx";
 import { Desk } from "./Desk.tsx";
+import { ReleaseBoardProp } from "./ReleaseBoardProp.tsx";
 import { DeskEffects } from "./DeskEffects.tsx";
 import { Lot } from "./Lot.tsx";
 import { Mover } from "./Mover.tsx";
@@ -169,9 +173,12 @@ function Agent({
   titleOf,
   lanternOn,
   picked,
+  board,
 }: {
   readonly row: AgentRow;
   readonly picked: boolean;
+  /** Rosa's cork board (only her desk has one): the flags to draw and what a click does. */
+  readonly board?: { readonly flags: readonly BoardFlag[]; readonly onOpen: () => void } | undefined;
   /** Answers you marked "Got it", so a seen answer stops glowing. */
   readonly seen: ReadonlySet<string>;
   readonly titleOf: (agentId: string) => string;
@@ -208,6 +215,7 @@ function Agent({
           reducedMotion={reducedMotion}
         />
         <DeskEffects effect={effect} reducedMotion={reducedMotion} />
+        {board !== undefined && <ReleaseBoardProp flags={board.flags} onOpen={board.onOpen} />}
         {!drawn.pose.present && <Tag row={row} onSelect={onSelect} titleOf={titleOf} picked={picked} />}
       </group>
       {drawn.pose.present && (
@@ -406,6 +414,10 @@ export interface OfficeSceneProps {
   readonly lantern?: boolean;
   /** The agent whose card is open; only it (and anyone who needs you) has a speech bubble. */
   readonly picked?: string | undefined;
+  /** Rosa's releases: her cork board by the desk shows a flag per project. Left out, there is no board. */
+  readonly releases?: ReleasesView;
+  /** A click on the cork board opens the release board panel. */
+  readonly onOpenReleaseBoard?: () => void;
 }
 
 const NOTHING_SEEN: ReadonlySet<string> = new Set();
@@ -420,6 +432,8 @@ export default function OfficeScene({
   seen = NOTHING_SEEN,
   lantern = true,
   picked,
+  releases,
+  onOpenReleaseBoard,
 }: OfficeSceneProps) {
   const controls = useRef<Controls | null>(null);
   const roomRef = useRef<HTMLElement>(null);
@@ -427,6 +441,7 @@ export default function OfficeScene({
   const still = useMemo(() => createLifeStore(), []);
   const lifeStore = life ?? still;
   const wings = wingsFor(rows.map((r) => r.member.seat));
+  const flags = useMemo(() => (releases === undefined ? [] : boardFlags(releases)), [releases]);
   const titleOf = (agentId: string) =>
     nameOrId(
       rows.find((r) => r.agentId === agentId),
@@ -479,6 +494,11 @@ export default function OfficeScene({
             titleOf={titleOf}
             lanternOn={lantern}
             picked={picked === row.agentId}
+            board={
+              row.agentId === "release-keeper" && releases !== undefined && onOpenReleaseBoard !== undefined
+                ? { flags, onOpen: onOpenReleaseBoard }
+                : undefined
+            }
           />
         ))}
         <HandOffLines rows={rows} />

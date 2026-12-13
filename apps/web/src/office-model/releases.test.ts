@@ -3,6 +3,7 @@ import {
   cardKind,
   NO_RELEASES,
   parseReleasesView,
+  boardFlags,
   releaseHistory,
   releaseNeedsYou,
   releaseProjects,
@@ -183,5 +184,49 @@ describe("each project Rosa may release, for the Control tower (spec: The office
     expect(releaseHistory(view)).toEqual([
       { at: 2_000, repo: "o/parks-and-recs", version: "v0.16.1", approval: "card" },
     ]);
+  });
+});
+
+describe("the flags on Rosa's cork board (spec: The office shows what Rosa is doing)", () => {
+  it("a project with a ready release waits for you, a stopped one is grey, a held one is held", () => {
+    const view = {
+      ...NO_RELEASES,
+      projects: ["o/parks-and-recs", "o/lakeshore-app", "o/third"],
+      open: [entry(), entry({ id: "r9", repo: "o/lakeshore-app", state: "stopped", checks: [] })],
+      held: [entry({ id: "r8", repo: "o/third", state: "held" })],
+    };
+    expect(boardFlags(view)).toEqual([
+      { repo: "o/parks-and-recs", kind: "waiting" },
+      { repo: "o/lakeshore-app", kind: "stopped" },
+      { repo: "o/third", kind: "held" },
+    ]);
+  });
+
+  it("a project whose last release is out and nothing else waits shows a green flag; a project never released shows none", () => {
+    const view = {
+      ...NO_RELEASES,
+      projects: ["o/parks-and-recs", "o/new-one"],
+      history: [
+        {
+          at: 1,
+          action: "publish",
+          repo: "o/parks-and-recs",
+          version: "v1.0.0",
+          approval: "card",
+          result: "published",
+        },
+      ],
+    };
+    expect(boardFlags(view)).toEqual([{ repo: "o/parks-and-recs", kind: "done" }]);
+  });
+
+  it("waiting beats everything else when a project has several", () => {
+    const view = {
+      ...NO_RELEASES,
+      projects: ["o/parks-and-recs"],
+      open: [entry({ state: "stopped", checks: [] }), entry({ id: "r2" })],
+      held: [entry({ id: "r3", state: "held" })],
+    };
+    expect(boardFlags(view)).toEqual([{ repo: "o/parks-and-recs", kind: "waiting" }]);
   });
 });
