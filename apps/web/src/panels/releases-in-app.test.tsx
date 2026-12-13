@@ -34,7 +34,7 @@ function office() {
     type: "snapshot",
     team,
     agents: [{ agentId: "release-keeper", state: "idle" }],
-    releases: { open: [entry], held: [], done: [], history: [] },
+    releases: { open: [entry], held: [], done: [], history: [], projects: [] },
   });
   const onReleasePress = vi.fn();
   render(<App store={store} clock={() => NOW} onReleasePress={onReleasePress} />);
@@ -64,6 +64,7 @@ describe("a release in the office window", () => {
           held: [],
           done: [{ ...entry, state: "done", link: "https://github.com/o/r/releases/tag/v0.16.0" }],
           history: [],
+          projects: [],
         },
       });
     });
@@ -76,7 +77,9 @@ describe("a release in the office window", () => {
     const { store } = office();
     fireEvent.click(screen.getByRole("button", { name: "Review release" }));
     act(() => {
-      store.getState().apply({ type: "releases", releases: { open: [], held: [], done: [], history: [] } });
+      store
+        .getState()
+        .apply({ type: "releases", releases: { open: [], held: [], done: [], history: [], projects: [] } });
     });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -87,7 +90,7 @@ describe("a release in the office window", () => {
       type: "snapshot",
       team,
       agents: [],
-      releases: { open: [entry], held: [], done: [], history: [] },
+      releases: { open: [entry], held: [], done: [], history: [], projects: [] },
     });
     render(<App store={store} clock={() => NOW} />);
     fireEvent.click(screen.getByRole("button", { name: "Review release" }));

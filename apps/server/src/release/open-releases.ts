@@ -31,5 +31,5 @@ export function openReleases(
   const github = new GitHubApi({ appId: rosa.appId, privateKeyPem, fetch: fetchFn, now });
   const door = new ReleaseDoor({ github, ledger, history, allowList: rosa.repos });
   const desk = new ReleaseDesk({ door, ledger, newId: () => randomBytes(8).toString("hex") });
-  return new Releases({ desk, history, bus });
+  return new Releases({ desk, history, bus, projects: rosa.repos });
 }

@@ -27,6 +27,7 @@ async function setup() {
     desk: new ReleaseDesk({ door, ledger, newId: () => `r${String((n += 1))}` }),
     history,
     bus,
+    projects: ["o/r"],
   });
   const office = await liveOffice({ releases, bus });
   apps.push(office.app);
@@ -54,6 +55,11 @@ describe("releases over HTTP and in the window (spec: The owner approves each re
       expect(attempt.status).toBeGreaterThanOrEqual(400);
     }
     expect(github.published).toEqual([]);
+  });
+
+  it("the view names the projects on Rosa's list, so the Control tower can show each one", async () => {
+    const { releases } = await setup();
+    expect(releases.view().projects).toEqual(["o/r"]);
   });
 
   it("needs the key, and refuses anything that is not exactly a request", async () => {

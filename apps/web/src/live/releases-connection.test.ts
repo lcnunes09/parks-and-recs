@@ -25,6 +25,7 @@ const VIEW = {
   held: [],
   done: [],
   history: [],
+  projects: [],
 };
 
 function live() {

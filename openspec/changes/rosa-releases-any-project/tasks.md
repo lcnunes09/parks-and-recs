@@ -1,6 +1,6 @@
 ## 1. Learn before building
 
-- [ ] 1.1 (With you, 15 minutes) Create the GitHub App, install it on one test repository, add the branch rule; record the steps in `docs/release-setup.md`
+- [x] 1.1 (With you, 15 minutes; done 2026-12-12, first real release v0.16.1) Create the GitHub App, install it on one test repository, add the branch rule; record the steps in `docs/release-setup.md`
 - [ ] 1.2 Call GitHub for real on a throw-away repository: confirm the permissions a release needs (including whether Workflows is needed), that a draft with a new tag makes no tag, and which actions the app is refused with the rule on (push to main, merge, branch delete); record in `design.md`
 - [ ] 1.3 Confirm a fine-grained token page's mapping; note it in `design.md`
 
@@ -25,6 +25,6 @@
 
 ## 5. Office
 
-- [ ] 5.1 (card and Needs you row done; Rosa's board, her walking states and the Control tower table are still to do) Rosa's states (checking, waiting, publishing, done, stopped) and the Control tower project line
-- [ ] 5.2 (card states done: `e2e/release-card.spec.ts`; board and tower still to do) Design check screenshots against the approved prototype
+- [ ] 5.1 (card, Needs you row, the release board panel and the Control tower table done; Rosa's cork board in the room and her walking states are still to do) Rosa's states (checking, waiting, publishing, done, stopped) and the Control tower project line
+- [ ] 5.2 (card states: `e2e/release-card.spec.ts`; board panel and tower table: `e2e/release-board.spec.ts`; the cork board in the room still to do) Design check screenshots against the approved prototype
 - [ ] 5.3 Final check: a release in two projects; every refusal scenario produces a refusal

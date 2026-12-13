@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { cardKind, NO_RELEASES, parseReleasesView, releaseNeedsYou, type ReleaseEntry } from "./releases.ts";
+import {
+  cardKind,
+  NO_RELEASES,
+  parseReleasesView,
+  releaseHistory,
+  releaseNeedsYou,
+  releaseProjects,
+  type ReleaseEntry,
+} from "./releases.ts";
 
 const entry = (change: Partial<ReleaseEntry> = {}): ReleaseEntry => ({
   id: "r1",
@@ -17,7 +25,7 @@ const entry = (change: Partial<ReleaseEntry> = {}): ReleaseEntry => ({
 
 describe("reading the releases the office sends", () => {
   it("keeps a well-formed view", () => {
-    const view = { open: [entry()], held: [], done: [], history: [] };
+    const view = { open: [entry()], held: [], done: [], history: [], projects: [] };
     expect(parseReleasesView(view)).toEqual(view);
   });
 
@@ -29,6 +37,7 @@ describe("reading the releases the office sends", () => {
       held: [],
       done: [],
       history: [],
+      projects: [],
     });
     expect(view?.open).toHaveLength(1);
   });
@@ -39,12 +48,13 @@ describe("reading the releases the office sends", () => {
       held: [],
       done: [],
       history: [],
+      projects: [],
     });
     expect(view?.open[0]?.notes.length).toBeLessThanOrEqual(20_000);
   });
 
   it("starts with nothing", () => {
-    expect(NO_RELEASES).toEqual({ open: [], held: [], done: [], history: [] });
+    expect(NO_RELEASES).toEqual({ open: [], held: [], done: [], history: [], projects: [] });
   });
 });
 
@@ -74,7 +84,104 @@ describe("which releases need you", () => {
       held: [entry({ id: "r3", state: "held" })],
       done: [entry({ id: "r4", state: "done" })],
       history: [],
+      projects: [],
     };
     expect(releaseNeedsYou(view).map((e) => e.id)).toEqual(["r1", "r2"]);
+  });
+});
+
+describe("each project Rosa may release, for the Control tower (spec: The office shows what Rosa is doing)", () => {
+  const history = (change: Record<string, unknown>) => ({
+    at: 1_000,
+    action: "publish",
+    repo: "o/parks-and-recs",
+    result: "published",
+    ...change,
+  });
+
+  it("lists every project on her list, even before she has looked at it", () => {
+    const rows = releaseProjects({ ...NO_RELEASES, projects: ["o/parks-and-recs"] });
+    expect(rows).toEqual([
+      {
+        repo: "o/parks-and-recs",
+        connected: "unknown",
+        mainLine: "unknown",
+        held: [],
+      },
+    ]);
+  });
+
+  it("reads connection and the main line from her latest card for the project", () => {
+    const view = {
+      ...NO_RELEASES,
+      projects: ["o/parks-and-recs"],
+      open: [
+        entry({
+          checks: [
+            { id: "connected", ok: true, reason: "" },
+            { id: "main-green", ok: false, reason: "red" },
+          ],
+        }),
+      ],
+    };
+    expect(releaseProjects(view)[0]).toMatchObject({ connected: "yes", mainLine: "failing" });
+  });
+
+  it("a failed connection check shows not connected", () => {
+    const view = {
+      ...NO_RELEASES,
+      projects: ["o/parks-and-recs"],
+      open: [entry({ state: "stopped", checks: [{ id: "connected", ok: false, reason: "no rule" }] })],
+    };
+    expect(releaseProjects(view)[0]).toMatchObject({ connected: "no", missing: "no rule" });
+  });
+
+  it("a good look in the history counts as connected when no card is open", () => {
+    const view = {
+      ...NO_RELEASES,
+      projects: ["o/parks-and-recs"],
+      history: [history({ action: "inspect", result: "ok" })],
+    };
+    expect(releaseProjects(view)[0]).toMatchObject({ connected: "yes" });
+  });
+
+  it("shows the last release with who approved it, and the notes she is holding", () => {
+    const view = {
+      ...NO_RELEASES,
+      projects: ["o/parks-and-recs"],
+      held: [entry({ id: "h", state: "held", version: "v0.17.0" })],
+      history: [
+        history({ at: 3_000, action: "inspect", result: "ok" }),
+        history({
+          at: 2_000,
+          version: "v0.16.1",
+          approval: "card",
+          link: "https://github.com/o/p/releases/tag/v0.16.1",
+        }),
+        history({ at: 1_000, version: "v0.16.0", approval: "thread" }),
+      ],
+    };
+    expect(releaseProjects(view)[0]).toMatchObject({
+      last: {
+        version: "v0.16.1",
+        at: 2_000,
+        approval: "card",
+        link: "https://github.com/o/p/releases/tag/v0.16.1",
+      },
+      held: ["v0.17.0"],
+    });
+  });
+
+  it("the history list keeps only releases and holds no notes", () => {
+    const view = {
+      ...NO_RELEASES,
+      history: [
+        history({ at: 3_000, action: "inspect", result: "ok" }),
+        history({ at: 2_000, version: "v0.16.1", approval: "card" }),
+      ],
+    };
+    expect(releaseHistory(view)).toEqual([
+      { at: 2_000, repo: "o/parks-and-recs", version: "v0.16.1", approval: "card" },
+    ]);
   });
 });
