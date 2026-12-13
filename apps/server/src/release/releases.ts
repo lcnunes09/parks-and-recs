@@ -9,6 +9,8 @@ export interface ReleasesView {
   readonly held: readonly ReleaseEntry[];
   readonly done: readonly ReleaseEntry[];
   readonly history: readonly HistoryRow[];
+  /** The projects on Rosa's list. */
+  readonly projects: readonly string[];
 }
 
 /** What Rosa may ask: a project, and optionally a version and the pull requests that must go in first. */
@@ -66,15 +68,22 @@ export class Releases {
   readonly #desk: ReleaseDesk;
   readonly #history: ReleaseHistory;
   readonly #bus: EventBus<OfficeMessage>;
+  readonly #projects: readonly string[];
 
-  constructor(deps: { desk: ReleaseDesk; history: ReleaseHistory; bus: EventBus<OfficeMessage> }) {
+  constructor(deps: {
+    desk: ReleaseDesk;
+    history: ReleaseHistory;
+    bus: EventBus<OfficeMessage>;
+    projects: readonly string[];
+  }) {
+    this.#projects = deps.projects;
     this.#desk = deps.desk;
     this.#history = deps.history;
     this.#bus = deps.bus;
   }
 
   view(): ReleasesView {
-    return { ...this.#desk.view(), history: this.#history.list(50) };
+    return { ...this.#desk.view(), history: this.#history.list(50), projects: this.#projects };
   }
 
   async request(body: ReleaseRequestBody): Promise<ReleaseEntry> {

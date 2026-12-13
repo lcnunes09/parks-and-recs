@@ -33,9 +33,11 @@ export interface ReleasesView {
   readonly held: readonly ReleaseEntry[];
   readonly done: readonly ReleaseEntry[];
   readonly history: readonly Record<string, unknown>[];
+  /** The projects on Rosa's list ("owner/name"), looked at or not. */
+  readonly projects: readonly string[];
 }
 
-export const NO_RELEASES: ReleasesView = { open: [], held: [], done: [], history: [] };
+export const NO_RELEASES: ReleasesView = { open: [], held: [], done: [], history: [], projects: [] };
 
 const MAX_NOTES = 20_000;
 const STATES: readonly string[] = ["ready", "stopped", "held", "done"];
@@ -91,6 +93,11 @@ export function parseReleasesView(value: unknown): ReleasesView | undefined {
     held: entries(value.held),
     done: entries(value.done),
     history: Array.isArray(value.history) ? value.history.filter(isObject).slice(0, 50) : [],
+    projects: Array.isArray(value.projects)
+      ? value.projects
+          .filter((p): p is string => typeof p === "string" && /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(p))
+          .slice(0, 50)
+      : [],
   };
 }
 
@@ -111,3 +118,78 @@ export function releaseNeedsYou(view: ReleasesView): readonly ReleaseEntry[] {
 
 /** The project's own name: what follows the owner in "owner/name". */
 export const projectOf = (repo: string): string => repo.split("/")[1] ?? repo;
+
+export type Approval = "card" | "thread";
+
+/** One release in the history: when, which project, which version, who approved. No notes, no tokens. */
+export interface ReleaseHistoryRow {
+  readonly at: number;
+  readonly repo: string;
+  readonly version: string;
+  readonly approval?: Approval;
+  readonly link?: string;
+}
+
+const APPROVALS: readonly unknown[] = ["card", "thread"];
+
+function historyRow(v: Record<string, unknown>): ReleaseHistoryRow | undefined {
+  if (v.action !== "publish" || (v.result !== "published" && v.result !== "drafted")) return undefined;
+  if (typeof v.at !== "number" || typeof v.repo !== "string" || typeof v.version !== "string")
+    return undefined;
+  const approval = APPROVALS.includes(v.approval) ? (v.approval as Approval) : undefined;
+  const link = typeof v.link === "string" && /^https:\/\//.test(v.link) ? v.link.slice(0, 300) : undefined;
+  return {
+    at: v.at,
+    repo: v.repo.slice(0, 140),
+    version: v.version.slice(0, 40),
+    ...(approval === undefined ? {} : { approval }),
+    ...(link === undefined ? {} : { link }),
+  };
+}
+
+/** Every release Rosa made, newest first. Looks that changed nothing are left out. */
+export function releaseHistory(view: ReleasesView): readonly ReleaseHistoryRow[] {
+  return view.history.map(historyRow).filter((r): r is ReleaseHistoryRow => r !== undefined);
+}
+
+export interface ProjectRelease {
+  readonly repo: string;
+  /** Whether Rosa's App is installed and the main line needs a pull request. */
+  readonly connected: "yes" | "no" | "unknown";
+  /** The words of the failed connection check, to show what to fix. */
+  readonly missing?: string;
+  readonly mainLine: "green" | "failing" | "unknown";
+  readonly last?: ReleaseHistoryRow;
+  /** Versions Rosa holds notes for. */
+  readonly held: readonly string[];
+}
+
+/** One line per project on Rosa's list, from what she last saw there. Nothing here is guessed. */
+export function releaseProjects(view: ReleasesView): readonly ProjectRelease[] {
+  const cards = [...view.open, ...view.held, ...view.done];
+  const releases = releaseHistory(view);
+  return view.projects.map((repo) => {
+    // The cards are newest last in each list; the most recent open one is the freshest look.
+    const card = [...view.open].reverse().find((e) => e.repo === repo) ?? cards.find((e) => e.repo === repo);
+    const connection = card?.checks.find((c) => c.id === "connected");
+    const main = card?.checks.find((c) => c.id === "main-green");
+    const looked = view.history.some((h) => h.repo === repo && h.action === "inspect" && h.result === "ok");
+    const connected: ProjectRelease["connected"] =
+      connection !== undefined
+        ? connection.ok
+          ? "yes"
+          : "no"
+        : looked || releases.some((r) => r.repo === repo)
+          ? "yes"
+          : "unknown";
+    const last = releases.find((r) => r.repo === repo);
+    return {
+      repo,
+      connected,
+      ...(connection !== undefined && !connection.ok ? { missing: connection.reason } : {}),
+      mainLine: main === undefined ? "unknown" : main.ok ? "green" : "failing",
+      ...(last === undefined ? {} : { last }),
+      held: view.held.filter((e) => e.repo === repo).map((e) => e.version),
+    };
+  });
+}

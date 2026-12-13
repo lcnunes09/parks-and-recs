@@ -8,6 +8,7 @@ import {
   type ModelRules,
   type OfficeCodeView,
   type PlanView,
+  type ReleasesView,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { JobTag } from "./JobTag.tsx";
@@ -15,6 +16,7 @@ import { Avatar } from "./Avatar.tsx";
 import { BadgeIcon, OutsideToolChip } from "./HarnessIcons.tsx";
 import { runBadge } from "../office-model/index.ts";
 import { OfficeCodeCard, type OfficeCodeActions } from "./OfficeCodeCard.tsx";
+import { ReleasesTable } from "./ReleasesTable.tsx";
 import { ModelChip, ModelRulesPanel, type ModelAction } from "./ModelRule.tsx";
 
 export interface ControlTowerTabProps {
@@ -33,6 +35,9 @@ export interface ControlTowerTabProps {
   readonly codeResult?: CodeResult | undefined;
   /** A phone shows the card without Show or Copy. */
   readonly phone?: boolean;
+  /** Rosa's releases: the Releases table shows each project she may release. Left out, there is no table. */
+  readonly releases?: ReleasesView;
+  readonly onOpenReleaseBoard?: () => void;
 }
 
 /**
@@ -50,6 +55,8 @@ export function ControlTowerTab({
   officeCodeActions,
   codeResult,
   phone = false,
+  releases,
+  onOpenReleaseBoard,
 }: ControlTowerTabProps) {
   const titleOf = (agentId: string) => rows.find((r) => r.agentId === agentId)?.title ?? agentId;
   return (
@@ -142,6 +149,9 @@ export function ControlTowerTab({
           </tbody>
         </table>
       </div>
+      {releases !== undefined && onOpenReleaseBoard !== undefined && (
+        <ReleasesTable view={releases} onOpenBoard={onOpenReleaseBoard} />
+      )}
     </section>
   );
 }

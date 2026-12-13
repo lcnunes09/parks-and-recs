@@ -6,6 +6,7 @@ import { buildThreadPanel } from "./office-model/index.ts";
 import { projectFilterWords } from "./panels/project-filter-words.ts";
 import { BoardTab } from "./panels/BoardTab.tsx";
 import type { OfficeCodeActions } from "./panels/OfficeCodeCard.tsx";
+import { ReleaseBoard } from "./panels/ReleaseBoard.tsx";
 import { ReleaseCard, type ReleasePress } from "./panels/ReleaseCard.tsx";
 import { ControlTowerTab } from "./panels/ControlTowerTab.tsx";
 import { KeyHelp } from "./panels/KeyHelp.tsx";
@@ -149,6 +150,7 @@ export function App({
   const officeCode = useStore(store, (s) => s.officeCode);
   const releases = useStore(store, (s) => s.releases);
   const [releaseOpen, setReleaseOpen] = useState<string | undefined>();
+  const [boardOpen, setBoardOpen] = useState(false);
   const codeResult = useStore(store, (s) => s.codeResult);
   const work = useStore(store, (s) => s.work);
   const plan = useStore(store, (s) => s.plan);
@@ -378,6 +380,10 @@ export function App({
                 officeCode={officeCode}
                 codeResult={codeResult}
                 phone={narrow}
+                releases={releases}
+                onOpenReleaseBoard={() => {
+                  setBoardOpen(true);
+                }}
                 {...(officeCodeActions ? { officeCodeActions } : {})}
                 {...(onModelAction ? { onModelAction } : {})}
               />
@@ -398,6 +404,19 @@ export function App({
         </button>
       )}
       <OfflineBanner status={status} />
+      {boardOpen && releaseCard === undefined && (
+        <ReleaseBoard
+          view={releases}
+          onReview={setReleaseOpen}
+          onRelease={(id) => {
+            onReleasePress?.({ action: "check-again", id });
+            setReleaseOpen(id);
+          }}
+          onClose={() => {
+            setBoardOpen(false);
+          }}
+        />
+      )}
       {releaseCard !== undefined && (
         <ReleaseCard
           entry={releaseCard}

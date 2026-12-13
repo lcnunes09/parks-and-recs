@@ -20,6 +20,6 @@ describe("opening Rosa's door", () => {
     writeFileSync(keyFile, "not a real key", { mode: 0o600 });
     const fetchFn = (() => Promise.reject(new Error("no network in tests"))) as unknown as typeof fetch;
     const releases = openReleases({ appId: "1", keyFile, repos: ["o/r"] }, ":memory:", bus, () => 1, fetchFn);
-    expect(releases?.view()).toEqual({ open: [], held: [], done: [], history: [] });
+    expect(releases?.view()).toEqual({ open: [], held: [], done: [], history: [], projects: ["o/r"] });
   });
 });
