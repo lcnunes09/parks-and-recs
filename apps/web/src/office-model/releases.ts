@@ -193,3 +193,33 @@ export function releaseProjects(view: ReleasesView): readonly ProjectRelease[] {
     };
   });
 }
+
+export type FlagKind = "waiting" | "stopped" | "held" | "done";
+
+export interface BoardFlag {
+  readonly repo: string;
+  readonly kind: FlagKind;
+}
+
+/**
+ * One flag per project on Rosa's cork board, from what the office knows now. Waiting (a ready release needs you)
+ * beats stopped, held, and done; a project she has never released in and has nothing open for has no flag.
+ */
+export function boardFlags(view: ReleasesView): readonly BoardFlag[] {
+  const released = new Set(releaseHistory(view).map((r) => r.repo));
+  const flags: BoardFlag[] = [];
+  for (const repo of view.projects) {
+    const open = view.open.filter((e) => e.repo === repo);
+    const kind: FlagKind | undefined = open.some((e) => e.state === "ready")
+      ? "waiting"
+      : open.length > 0
+        ? "stopped"
+        : view.held.some((e) => e.repo === repo)
+          ? "held"
+          : released.has(repo)
+            ? "done"
+            : undefined;
+    if (kind !== undefined) flags.push({ repo, kind });
+  }
+  return flags;
+}

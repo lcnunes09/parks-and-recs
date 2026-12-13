@@ -25,6 +25,6 @@
 
 ## 5. Office
 
-- [ ] 5.1 (card, Needs you row, the release board panel and the Control tower table done; Rosa's cork board in the room and her walking states are still to do) Rosa's states (checking, waiting, publishing, done, stopped) and the Control tower project line
-- [ ] 5.2 (card states: `e2e/release-card.spec.ts`; board panel and tower table: `e2e/release-board.spec.ts`; the cork board in the room still to do) Design check screenshots against the approved prototype
+- [ ] 5.1 (card, Needs you row, the release board panel, the Control tower table and Rosa's cork board in the room done; her walking states are still to do) Rosa's states (checking, waiting, publishing, done, stopped) and the Control tower project line
+- [ ] 5.2 (card states: `e2e/release-card.spec.ts`; board panel, tower table and cork board: `e2e/release-board.spec.ts`) Design check screenshots against the approved prototype
 - [ ] 5.3 Final check: a release in two projects; every refusal scenario produces a refusal

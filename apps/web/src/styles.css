@@ -3626,3 +3626,15 @@ a.thread-link {
   color: var(--ink);
   font-weight: 600;
 }
+
+/* The label under Rosa's cork board in the room. */
+.board-tag {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  padding: 2px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}

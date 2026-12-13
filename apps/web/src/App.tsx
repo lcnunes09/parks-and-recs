@@ -28,6 +28,7 @@ import {
   nameOrId,
   needsYouQueue,
   type FullLook,
+  type ReleasesView,
 } from "./office-model/index.ts";
 import { createLifeStore, type LifeStore } from "./store/life-store.ts";
 import { rowsOf, type AgentRow, type OfficeStore } from "./store/office-store.ts";
@@ -47,6 +48,10 @@ export interface RoomProps {
   readonly lantern?: boolean;
   /** The agent whose card is open: only it, and anyone who needs you, has a speech bubble. */
   readonly picked?: string | undefined;
+  /** Rosa's releases, for the cork board by her desk (rosa-releases-any-project). */
+  readonly releases?: ReleasesView;
+  /** A click on the cork board opens the release board panel. */
+  readonly onOpenReleaseBoard?: () => void;
 }
 
 const TICK_MS = 15_000;
@@ -263,6 +268,10 @@ export function App({
             {...(life ? { life } : {})}
             lantern={alerts.lantern}
             picked={selected}
+            releases={releases}
+            onOpenReleaseBoard={() => {
+              setBoardOpen(true);
+            }}
           />
         </Suspense>
       ) : (

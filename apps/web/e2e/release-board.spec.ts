@@ -63,7 +63,7 @@ const RELEASES = {
   projects: ["lcnunes09/parks-and-recs", "lcnunes09/lakeshore-app"],
 };
 
-async function openTower(page: Page, releases: Record<string, unknown>) {
+async function openOffice(page: Page, releases: Record<string, unknown>) {
   await page.routeWebSocket(/\/live$/, (ws) => {
     const server = ws.connectToServer();
     ws.onMessage((message) => {
@@ -78,6 +78,10 @@ async function openTower(page: Page, releases: Record<string, unknown>) {
     });
   });
   await page.goto(`${office.address}#key=${office.key}`);
+}
+
+async function openTower(page: Page, releases: Record<string, unknown>) {
+  await openOffice(page, releases);
   await page.getByRole("tab", { name: /^(Control tower|Tower)$/ }).click();
 }
 
@@ -87,6 +91,18 @@ for (const [name, viewport] of [
 ] as const) {
   test.describe(name, () => {
     test.use({ viewport });
+
+    test("Rosa's cork board in the room names what waits and opens the release board", async ({ page }) => {
+      // On a phone the team panel covers the room; the tower and the Needs you row open the board there.
+      test.skip(name === "phone", "the room is behind the team panel on a phone");
+      await openOffice(page, RELEASES);
+      const label = page.getByRole("button", { name: "Release board · 1 waiting" });
+      await expect(label).toBeVisible({ timeout: 45_000 });
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `${SHOTS}/${name}-release-cork-board.png` });
+      await label.click();
+      await expect(page.getByRole("dialog", { name: "Release board" })).toBeVisible();
+    });
 
     test("the tower lists each project Rosa may release, and the board opens from it", async ({ page }) => {
       await openTower(page, RELEASES);
