@@ -48,6 +48,8 @@ export class ReleaseDesk {
   readonly #mustGoFirst = new Map<string, readonly number[]>();
   /** Notes the owner wrote themselves: kept when the checks run again. */
   readonly #ownNotes = new Set<string>();
+  /** Presses of Release still waiting for GitHub: a second press (double click, two windows) joins the first. */
+  readonly #pressing = new Map<string, Promise<ReleaseEntry | undefined>>();
 
   constructor(deps: ReleaseDeskDeps) {
     this.#deps = deps;
@@ -78,7 +80,15 @@ export class ReleaseDesk {
   }
 
   /** The owner's press of Release. Only a ready card can be released. */
-  async release(id: string): Promise<ReleaseEntry | undefined> {
+  release(id: string): Promise<ReleaseEntry | undefined> {
+    const running = this.#pressing.get(id);
+    if (running !== undefined) return running;
+    const press = this.#publish(id).finally(() => this.#pressing.delete(id));
+    this.#pressing.set(id, press);
+    return press;
+  }
+
+  async #publish(id: string): Promise<ReleaseEntry | undefined> {
     const entry = this.#entries.get(id);
     if (entry === undefined || entry.state !== "ready") return entry;
     const { door, ledger } = this.#deps;

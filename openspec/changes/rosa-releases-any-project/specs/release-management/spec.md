@@ -66,6 +66,14 @@ from the owner in a thread to release a named version SHALL count as the approva
 - **WHEN** the owner asks in a thread for version v1.4.0 to be released
 - **THEN** Rosa runs her checks and, if they pass, publishes v1.4.0 without a card; if they do not, she does not
 
+#### Scenario: Pressed twice
+- **WHEN** the owner presses Release twice in a row, or in two office windows
+- **THEN** Rosa publishes the release once, and the card shows it as published
+
+#### Scenario: The release is named like the earlier ones
+- **WHEN** Rosa publishes a release in a project that already has releases
+- **THEN** its name follows the pattern of the project's latest release, with the new version in place of the old one, and a project with no earlier release is named after the project followed by the version
+
 #### Scenario: A different version than approved
 - **WHEN** the version or the commit being released differs from what the owner approved
 - **THEN** Rosa stops and asks again
