@@ -340,7 +340,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
       live.on("close", () => {
         windows.delete(live);
       });
-      handleLiveWindow(socket as LiveSocket, {
+      handleLiveWindow(socket, {
         token: deps.token,
         projection: deps.projection,
         team: deps.team,
