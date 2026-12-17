@@ -85,6 +85,8 @@ describe("the project folder's git state (one-step-update)", () => {
       {
         cwd,
         encoding: "utf8",
+        // Throwaway repos must not pick up the machine's git config, such as a global commit-msg hook.
+        env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" },
       },
     ).trim();
 
