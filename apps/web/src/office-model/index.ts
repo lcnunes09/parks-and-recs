@@ -186,8 +186,10 @@ export {
   type OfficeCodeView,
 } from "./office-code.ts";
 export {
+  archivedSets,
   buildThreadPanel,
   visibleGroups,
+  type ArchivedRow,
   type FreeTeammate,
   type PanelHolder,
   type PanelRow,

@@ -34,3 +34,15 @@ export {
   type ThreadRole,
 } from "./thread-role.ts";
 export { deriveThreadBoard, threadBoardFrom, type ThreadBoard } from "./thread-board.ts";
+export {
+  ARCHIVE_AFTER_MS,
+  archiveReasonOf,
+  featureCandidate,
+  loneCandidate,
+  openItems,
+  type Archived,
+  type ArchiveReason,
+  type OpenCandidate,
+  type PullRequestFact,
+  type PullRequestFacts,
+} from "./open-items.ts";
