@@ -44,3 +44,17 @@ plain feature name, and never the message, the title or any other line.
 #### Scenario: A long message
 - **WHEN** a first message of tens of thousands of characters holds the two lines among other text
 - **THEN** the note carries only the role word and the feature name
+
+### Requirement: Finding the role works the same in every project
+Reading the role from a thread's first message SHALL NOT depend on the project, its repository or its branch. The same
+search SHALL apply to every thread the reporter sees, on every computer and cloud environment where the current
+reporter is installed. A thread whose first message states neither labelled lines nor a title tag SHALL show as having
+no role yet in every project alike.
+
+#### Scenario: Two unrelated projects
+- **WHEN** a thread in a project with no repository and a thread in this repository both have the two lines deep inside a long first message
+- **THEN** both are seated by their stated roles
+
+#### Scenario: Reporter not updated yet
+- **WHEN** a cloud environment still runs an older reporter
+- **THEN** its threads keep the old behaviour until the owner republishes and updates, and the office says the reporter is out of date where it already can
