@@ -22,20 +22,18 @@ We looked at why (details in design.md). There are three causes, and they stack:
 
 ## What Changes
 
-- **Each kind of ask has a clear moment when it stops needing the owner**: its pull request is merged or closed,
-  its thread is resolved or has ended, a newer note from the same thread shows it moved on, or the owner clears
-  it. A merged pull request approves its step (this reuses the rule from `read-pr-state-for-phases`; nothing is
-  built twice).
-- **An ask that nobody has touched for a long time is shown as old, not as waiting.** After 4 hours with no
-  news from its thread, an ask leaves the count and the alerts (lantern, tab number, the N key) and moves to an
-  "Old" group in the panel, labelled with how long it has been. It is never deleted silently: it stays visible
-  until the owner clears it or the thread speaks again.
-- **One tap clears the leftovers.** "Clear old" in the panel header dismisses every old item at once, and each old
-  row has its own Dismiss. Clearing hides the item; if the same thread sends a new ask, that new ask shows
-  normally. Clearing is remembered across restarts and across her computers.
-- **The header count only includes truly open items.** An item counts only while its pull request is still open
-  (or it has none) and its thread is live and not old. The panel, the header, the tab number, the lantern and the
-  N key all read the same list, so they cannot disagree.
+- **An Archive menu in the Threads panel.** Work that no longer needs the owner moves there by itself; nothing is
+  deleted and nothing needs a tap. The home list shows only work that is still alive.
+- **Work goes to the Archive on its own** when its pull request is merged or closed, when its thread is resolved
+  or has ended, or when an ask has had no news for 4 hours. A merged pull request counts as the owner's approval of
+  its step.
+- **Work comes back home by itself.** Threads can start again after their pull request is merged. The moment an
+  archived thread sends news, or asks something new, it leaves the Archive and shows at home again as in progress
+  or waiting.
+- **The header count only includes truly open items.** Archived work is never counted. The panel, the header, the
+  tab number, the lantern and the N key all read the same list, so they cannot disagree.
+- **Nothing to clear by hand.** There are no Clear or Dismiss buttons: archiving is automatic, and the Archive
+  keeps everything visible if the owner wants to look.
 
 ## Out of scope
 
@@ -43,13 +41,12 @@ We looked at why (details in design.md). There are three causes, and they stack:
 - Changing what a live ask looks like or how Allow and Not now work.
 - Reading pull request titles, comments or code (only state, as in `read-pr-state-for-phases`).
 - Closing threads or pull requests on the owner's behalf.
+- A manual "archive this now" tap (can be added later if wanted).
 
 ## Sign-off points for the owner
 
-- 4 hours as the moment an unanswered ask becomes "Old" (shorter hides real asks sooner; longer keeps stale ones
-  in the count longer).
-- Old asks leave the count and alerts but stay listed until cleared.
-- "Clear old" is shared across her computers, like the other office settings.
+- 4 hours with no news as the moment a leftover ask moves to the Archive.
+- The Archive stays visible with a count, and never hides work that is still in progress.
 
 ## Capabilities
 
@@ -59,10 +56,10 @@ We looked at why (details in design.md). There are three causes, and they stack:
 
 ### Modified Capabilities
 
-- `office-view`: what counts as waiting for the owner, the Old group, clearing, and the header count.
-- `agent-state`: a wait is no longer endless; an ask can age into "old".
+- `office-view`: what counts as waiting for the owner, the Archive menu, and the header count.
+- `agent-state`: a wait is no longer endless; a leftover ask moves to the Archive.
 
 ## Impact
 
 - Builds on `read-pr-state-for-phases` (merged pull request approves its step). If that change is built first, only
-  the expiry, the Old group and Clear old remain; if this one is built first, it includes the merge rule.
+  the archiving rules and the Archive menu remain; if this one is built first, it includes the merge rule.

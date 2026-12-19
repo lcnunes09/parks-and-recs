@@ -2,75 +2,68 @@
 
 ## ADDED Requirements
 
-### Requirement: An item stops needing the owner when it is settled
-The office SHALL stop counting an item as waiting for the owner as soon as any of these is true: its pull request is
-merged or closed; its thread is resolved or has ended; its thread has sent a newer note that shows it moved on;
-or the owner cleared it. A merged pull request SHALL count as the owner's approval of its step.
+### Requirement: Finished work moves to the Archive by itself
+The Threads panel SHALL have an Archive menu. Work SHALL move there without any tap when its pull request is merged
+or closed, or when its thread is resolved or has ended. A merged pull request SHALL count as the owner's approval of
+its step. Archived work SHALL NOT be counted as waiting for the owner.
 
 #### Scenario: The owner merged the pull request
 - **WHEN** the pull request of a finished step is merged
-- **THEN** the step no longer waits for the owner and the header count goes down by one
+- **THEN** the step counts as approved, moves to the Archive and the header count goes down by one
 
 #### Scenario: The pull request was closed without merging
 - **WHEN** the pull request of a finished step is closed without being merged
-- **THEN** the step no longer waits for approval, and it is not counted as approved
+- **THEN** the step moves to the Archive and is not counted as approved
 
 #### Scenario: The thread ended
 - **WHEN** a thread that asked something is resolved or ends
-- **THEN** its ask leaves the panel's waiting rows and the count
-
-#### Scenario: Answered somewhere else
-- **WHEN** the owner answers an ask in the Claude app, and the thread then sends its next note
-- **THEN** the ask no longer shows as waiting, wherever it was answered
+- **THEN** it moves to the Archive and leaves the count
 
 #### Scenario: The office cannot tell
 - **WHEN** the office has no pull request facts for a step that has a pull request
-- **THEN** the row keeps only its link, shows no Approve button, and does not claim the step waits
+- **THEN** the row keeps only its link, shows no Approve button, and is not moved on a guess
 
-### Requirement: An ask nobody has touched becomes old
-An ask whose thread has sent no news for 4 hours SHALL be shown as old: it leaves the header count, the lantern, the
-tab number and the N key, and appears in an "Old" group of the Threads panel with how long ago it was asked. It
-SHALL NOT disappear on its own. A new note from the same thread SHALL bring it back as a normal row.
+### Requirement: A leftover ask moves to the Archive
+An ask whose thread has sent no news for 4 hours SHALL move to the Archive, leave the header count, the lantern, the
+tab number and the N key, and show how long ago it was asked. It SHALL stay listed there, never deleted.
 
 #### Scenario: An ask ages
 - **WHEN** a question has had no news from its thread for 4 hours
-- **THEN** it shows in the Old group, says how long ago it was asked, and is not in the count
+- **THEN** it moves to the Archive, says how long ago it was asked, and is not counted
 
-#### Scenario: The thread speaks again
-- **WHEN** a thread shown in the Old group sends a new note
-- **THEN** its row returns to its normal place and state
+#### Scenario: A recent ask stays
+- **WHEN** a question has waited for 2 hours
+- **THEN** it still shows at home as waiting
 
-#### Scenario: An old ask is never silent
-- **WHEN** the office has items in the Old group
-- **THEN** the panel shows how many, so nothing is hidden without the owner being able to see it
+### Requirement: Archived work returns home when it starts again
+When archived work sends news or asks something new, it SHALL leave the Archive at once and show at home in its real
+state (in progress or waiting), even if its pull request was merged earlier.
 
-### Requirement: The owner can clear leftover items
-The Threads panel SHALL offer "Clear old", which clears every item in the Old group at once, and a Dismiss on each
-old row. A cleared item SHALL stay hidden after a restart and on the owner's other computers. A new ask from the
-same thread after it was cleared SHALL show as a normal row.
+#### Scenario: A merged thread starts again
+- **WHEN** a thread in the Archive because its pull request was merged sends new work notes
+- **THEN** it shows at home as in progress and is no longer in the Archive
 
-#### Scenario: Clear everything old
-- **WHEN** the owner taps Clear old with three items in the Old group
-- **THEN** the Old group empties and the three do not come back after a restart
+#### Scenario: An archived thread asks again
+- **WHEN** a thread in the Archive asks a new question
+- **THEN** it shows at home as waiting and counts
 
-#### Scenario: Dismiss one
-- **WHEN** the owner dismisses one old row
-- **THEN** only that row leaves the Old group
+### Requirement: The Archive is visible but quiet
+The Archive menu SHALL show how many items it holds and list them with their last state and age. Opening it SHALL
+NOT change the header count.
 
-#### Scenario: A cleared thread asks again
-- **WHEN** a thread whose old ask was cleared asks something new
-- **THEN** the new ask shows as waiting and counts
+#### Scenario: Look inside
+- **WHEN** the owner opens the Archive
+- **THEN** each item shows its title, project and when it was archived
 
 ### Requirement: The header count only includes open items
-The header count of items that need the owner SHALL include only items that are still open: a live ask, a finished
-step whose pull request is open or that has none, and a role-less thread that is still live. It SHALL NOT include
-old items, settled items or cleared items. The panel, the header, the tab number, the lantern and the N key SHALL
-all read the same list.
+The header count SHALL include only items that are still open: a live ask, a finished step whose pull request is
+open or that has none, and a role-less thread that is still live. It SHALL NOT include archived items. The panel,
+the header, the tab number, the lantern and the N key SHALL all read the same list.
 
 #### Scenario: Count matches the panel
-- **WHEN** the panel shows four waiting rows and two old rows
-- **THEN** the header says 4, and the tab number says 4
+- **WHEN** the panel shows four waiting rows and two archived rows
+- **THEN** the header and the tab number say 4
 
 #### Scenario: Everything settled
-- **WHEN** every waiting item is merged, ended, old or cleared
+- **WHEN** every waiting item is archived
 - **THEN** the header shows no count and the lantern is off
