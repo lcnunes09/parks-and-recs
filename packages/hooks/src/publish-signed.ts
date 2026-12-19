@@ -31,27 +31,35 @@ export interface Published {
   /** True when this publish made a new key, so the setup line is a new one. */
   readonly keyCreated: boolean;
   readonly line: string;
+  /** True when the note online already named this exact reporter, so nothing was sent and the number did not move. */
+  readonly unchanged: boolean;
 }
 
-/** The number of the note online now, or 0. */
-async function onlineNumber(relay: RelayCalls): Promise<number> {
+/** The note online now (its number and the checksum it names), or undefined when there is none. */
+async function onlineNote(relay: RelayCalls): Promise<{ n: number; sha256: string } | undefined> {
   const body = await relay.get("/reporter/current");
-  if (body === undefined) return 0;
+  if (body === undefined) return undefined;
   try {
     const { manifest } = JSON.parse(body) as { manifest?: unknown };
-    return typeof manifest === "string" ? (readManifest(manifest)?.n ?? 0) : 0;
+    return typeof manifest === "string" ? readManifest(manifest) : undefined;
   } catch {
-    return 0;
+    return undefined;
   }
 }
 
 export async function publishSigned(input: PublishInput): Promise<Published> {
   const key = loadOrCreateSigningKey(input.keyFolder);
+  const line = stableSetupLine(input.relayUrl, key.publicKey);
+  const online = await onlineNote(input.relay);
+  // The same reporter again: a new note would only raise the number and make every cloud thread fetch it for nothing.
+  if (online?.sha256 === input.hash && !key.created) {
+    return { n: online.n, publicKey: key.publicKey, keyCreated: false, line, unchanged: true };
+  }
   const fileStatus = await input.relay.put(`/reporter/${input.hash}`, input.bundle, input.computerKey);
   if (fileStatus !== 201) {
     throw new Error(`The relay did not take the file (it answered ${String(fileStatus)}).`);
   }
-  const n = (await onlineNumber(input.relay)) + 1;
+  const n = (online?.n ?? 0) + 1;
   const note = signManifest(key, { n, sha256: input.hash });
   const noteStatus = await input.relay.put("/reporter/current", JSON.stringify(note), input.computerKey);
   if (noteStatus !== 201) {
@@ -61,6 +69,7 @@ export async function publishSigned(input: PublishInput): Promise<Published> {
     n,
     publicKey: key.publicKey,
     keyCreated: key.created,
-    line: stableSetupLine(input.relayUrl, key.publicKey),
+    line,
+    unchanged: false,
   };
 }

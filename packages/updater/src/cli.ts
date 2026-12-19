@@ -1,3 +1,4 @@
+import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ClonePath, FileAutoState, StatusFile } from "./auto-files.ts";
@@ -14,6 +15,7 @@ import { gatherFacts } from "./gather-facts.ts";
 import { updateRepoFor } from "./update-repo-source.ts";
 import { followOriginalProject } from "./update-source-setting.ts";
 import { LocalHealthCheck, officeHome, runGh, SystemService, tarExtractor } from "./system-adapters.ts";
+import { missingShellCommandHintIn } from "./shell-hint.ts";
 import { syncCloud, type SyncCloudPorts } from "./sync-cloud.ts";
 import { updateEverything } from "./update-everything.ts";
 import { restartOffice, rollbackOffice, updateOffice } from "./update-office.ts";
@@ -86,6 +88,9 @@ async function runCommand() {
         },
         { restartNow: process.argv.includes("--restart-now") },
       );
+      // A computer without the parks-update command is told the one setup command, not left with "command not found".
+      const hint = missingShellCommandHintIn(homedir());
+      if (hint !== undefined) console.log(hint);
       return { status: "checked" as const };
     }
     // `auto-update on|off` is the switch for automatic updates on this computer. Off until you turn it on.
