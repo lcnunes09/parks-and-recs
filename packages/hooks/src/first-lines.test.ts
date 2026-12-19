@@ -32,8 +32,8 @@ describe("firstLinesOf (seat-threads-by-role)", () => {
     expect(firstLinesOf("Role: Builder: extra words\nFeature: a/b")).toEqual({});
   });
 
-  it("reads only the start of the message, never the same words later on", () => {
-    expect(firstLinesOf("Please fix this.\nRole: Builder\nFeature: x")).toEqual({});
+  it("reads a lone labelled line only at the start of the message", () => {
+    expect(firstLinesOf("Please fix this.\nRole: Builder\nPlease go on.")).toEqual({});
     expect(firstLinesOf("\n\nRole: Builder\nFeature: x")).toEqual({ role: "builder", feature: "x" });
     expect(firstLinesOf("Hello\n\n\nRole: Builder")).toEqual({});
   });
@@ -47,5 +47,65 @@ describe("firstLinesOf (seat-threads-by-role)", () => {
     const found = firstLinesOf("Role: Builder\nFeature: x\nMy password is hunter2 and the key is sk-abc");
     expect(JSON.stringify(found)).not.toContain("hunter2");
     expect(Object.keys(found).sort()).toEqual(["feature", "role"]);
+  });
+
+  describe("in a wrapped first message (find-thread-role-reliably)", () => {
+    const wrapper = `@"/tmp/image.png" <session-context nonce="x">\nBackground about the project.\n${"filler line\n".repeat(2000)}Thread title: "Builder: Fix export"\n</session-context>\n<wake>\n`;
+    const note = (body: string) => `${wrapper}<relay>\n  <note>\n${body}\n  </note>\n</relay>`;
+
+    it("finds an indented pair deep inside a long message", () => {
+      const found = firstLinesOf(
+        note("      Role: Reviewer\n      Feature: thread-role-detection\n\n      Rule from the owner."),
+      );
+      expect(found).toEqual({ role: "reviewer", feature: "thread-role-detection" });
+    });
+
+    it("finds the pair in either order, behind quote marks or list dashes", () => {
+      expect(firstLinesOf(note("> Feature: typo\n> Role: Quick fix"))).toEqual({
+        role: "quick fix",
+        feature: "typo",
+      });
+      expect(firstLinesOf(note("- Role: QA tester\n- Feature: none"))).toEqual({ role: "qa tester" });
+    });
+
+    it("ignores a lone labelled line that is not at the very start", () => {
+      expect(firstLinesOf("Some text\nRole: Builder\nmore text, no feature")).toEqual({});
+      expect(firstLinesOf(note("Role: Builder\nPlease do the thing"))).toEqual({ role: "builder" });
+    });
+
+    it("skips a pair whose role is not on the list and uses the next valid pair", () => {
+      const found = firstLinesOf(note("Role: Janitor\nFeature: a\n\nRole: Reviewer\nFeature: b"));
+      expect(found).toEqual({ role: "reviewer", feature: "b" });
+    });
+
+    it("reads the role from the title line when there are no labelled lines", () => {
+      expect(
+        firstLinesOf(`<session-context>\nThread title: "Spec writer: Plan the export"\n</session-context>`),
+      ).toEqual({
+        role: "spec writer",
+      });
+    });
+
+    it("reads a title whose quotes are escaped, and ignores a title with no role tag", () => {
+      expect(firstLinesOf("Thread title: &quot;UX designer: Look&quot;")).toEqual({ role: "ux designer" });
+      expect(firstLinesOf('Thread title: "Fix the export"')).toEqual({});
+      expect(firstLinesOf('Thread title: "Janitor: Fix"')).toEqual({});
+    });
+
+    it("prefers the labelled lines to the title", () => {
+      expect(firstLinesOf(note("Role: Reviewer\nFeature: x"))).toEqual({ role: "reviewer", feature: "x" });
+    });
+
+    it("stops looking after 64,000 characters", () => {
+      const far = `${"x\n".repeat(33_000)}Role: Builder\nFeature: late`;
+      expect(firstLinesOf(far)).toEqual({});
+    });
+
+    it("sends only the matched values from a long message", () => {
+      const found = firstLinesOf(note("Role: Builder\nFeature: x\nMy password is hunter2"));
+      expect(JSON.stringify(found)).not.toContain("hunter2");
+      expect(JSON.stringify(found)).not.toContain("Background");
+      expect(Object.keys(found).sort()).toEqual(["feature", "role"]);
+    });
   });
 });
