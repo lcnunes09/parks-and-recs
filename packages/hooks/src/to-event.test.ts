@@ -125,6 +125,13 @@ describe("toEvent", () => {
       );
       expect(note?.role).toBeUndefined();
     });
+
+    it("finds the lines in a wrapped project-thread message and sends nothing else of it", () => {
+      const wrapped = `<session-context>\nsecret background hunter2\nThread title: "Builder: Fix"\n</session-context>\n<note>\n      Role: Reviewer\n      Feature: thread-role-detection\n</note>`;
+      const note = toEvent("UserPromptSubmit", { ...samples.UserPromptSubmit, prompt: wrapped }, context);
+      expect(note).toMatchObject({ role: "reviewer", feature: "thread-role-detection" });
+      expect(JSON.stringify(note)).not.toContain("hunter2");
+    });
   });
 
   it("names the tool and nothing about what it runs", () => {

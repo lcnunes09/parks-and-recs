@@ -8,40 +8,81 @@ export interface FirstLines {
   readonly feature?: string;
 }
 
-/** Only the first lines of a message are looked at, so the same words later in a request never count. */
+/** Only the first lines of a message count when a labelled line stands alone. */
 const LINES_LOOKED_AT = 2;
 
-/** One labelled line: `Role: Builder` or `Feature: seat-threads`, with any capitals and spacing. */
-const LABELLED = /^\s*(role|feature)\s*:\s*(.*?)\s*$/i;
+/** How much of a message is searched for the pair or the title line (find-thread-role-reliably). */
+const CHARACTERS_LOOKED_AT = 64_000;
 
-/**
- * Reads the `Role:` and `Feature:` lines a thread's first message starts with (seat-threads-by-role). The role must
- * be one of the closed list and the feature a plain topic name; anything else is ignored, and `Feature: none` says
- * there is none. It looks at the first two non-empty lines only and returns just the matched values, so the rest
- * of the message never leaves the computer.
- */
-export function firstLinesOf(message: string | undefined): FirstLines {
-  const lines = (message ?? "")
-    .split(/\r?\n/)
-    .filter((line) => line.trim().length > 0)
-    .slice(0, LINES_LOOKED_AT);
+/** What may stand before a labelled line: spaces, quote marks and list dashes. */
+const LINE_PREFIX = /^[\s>*-]+/;
+
+/** One labelled line: `Role: Builder` or `Feature: seat-threads`, with any capitals and spacing. */
+const LABELLED = /^(role|feature)\s*:\s*(.*?)\s*$/i;
+
+/** The title line the project chat's background text carries: `Thread title: "Builder: Fix export"`. */
+const TITLE_LINE = /^thread title:\s*(?:"|&quot;)(.*?)(?:"|&quot;)\s*$/im;
+
+type Labelled = { readonly label: "role" | "feature"; readonly value: string };
+
+/** The labelled line a text line is, or nothing. Indent, quote marks and list dashes in front are ignored. */
+function labelledOf(line: string): Labelled | undefined {
+  const match = LABELLED.exec(line.replace(LINE_PREFIX, ""));
+  const label = match?.[1]?.toLowerCase();
+  const value = match?.[2];
+  return (label === "role" || label === "feature") && value !== undefined ? { label, value } : undefined;
+}
+
+/** Only matched values come out: a role of the closed list, a plain topic name, never `none`. */
+function matched(lines: readonly Labelled[]): FirstLines {
   let role: string | undefined;
   let feature: string | undefined;
-  for (const line of lines) {
-    const match = LABELLED.exec(line);
-    const label = match?.[1]?.toLowerCase();
-    const value = match?.[2];
-    // The message must start with the labelled lines: the first line that is not one ends the reading.
-    if (label === undefined || value === undefined) break;
+  for (const { label, value } of lines) {
     const plain = value.replace(/\s+/g, " ").toLowerCase();
     if (label === "role" && role === undefined && ROLE_TAGS.has(plain)) role = plain;
-    if (
-      label === "feature" &&
-      feature === undefined &&
-      value.toLowerCase() !== "none" &&
-      isFeatureName(value)
-    )
+    if (label === "feature" && feature === undefined && plain !== "none" && isFeatureName(value))
       feature = value;
   }
   return { ...(role === undefined ? {} : { role }), ...(feature === undefined ? {} : { feature }) };
+}
+
+/**
+ * Reads the `Role:` and `Feature:` lines a thread's first message names (seat-threads-by-role,
+ * find-thread-role-reliably), in this order:
+ * 1. labelled lines at the very start of the message (the first two non-empty lines);
+ * 2. a pair of neighbouring `Role:` and `Feature:` lines anywhere in the first 64,000 characters, in either order
+ *    (a project thread's message is wrapped in background text, so the pair comes late);
+ * 3. the role tag at the start of the `Thread title:` line, when the lines gave no role.
+ * The role must be one of the closed list and the feature a plain topic name; `Feature: none` says there is none.
+ * Only the matched values are returned, so the rest of the message never leaves the computer.
+ */
+export function firstLinesOf(message: string | undefined): FirstLines {
+  const text = (message ?? "").slice(0, CHARACTERS_LOOKED_AT);
+  const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
+
+  const start: Labelled[] = [];
+  for (const line of lines.slice(0, LINES_LOOKED_AT)) {
+    const found = labelledOf(line);
+    // The message must start with the labelled lines: the first line that is not one ends the reading.
+    if (found === undefined) break;
+    start.push(found);
+  }
+  const atStart = matched(start);
+  if (atStart.role !== undefined) return atStart;
+
+  for (let index = 0; index + 1 < lines.length; index += 1) {
+    const first = labelledOf(lines.at(index) ?? "");
+    const second = labelledOf(lines.at(index + 1) ?? "");
+    if (first === undefined || second === undefined || first.label === second.label) continue;
+    const pair = matched([first, second]);
+    if (pair.role !== undefined) return pair;
+    // A pair that did not match is used up: its second line never starts another pair.
+    index += 1;
+  }
+
+  const title = TITLE_LINE.exec(text)?.[1];
+  const tag = title === undefined ? undefined : /^\s*([A-Za-z ]{1,20}?)\s*:/.exec(title)?.[1];
+  const plain = tag?.trim().replace(/\s+/g, " ").toLowerCase();
+  const fromTitle = plain !== undefined && ROLE_TAGS.has(plain) ? { role: plain } : {};
+  return { ...atStart, ...fromTitle };
 }
