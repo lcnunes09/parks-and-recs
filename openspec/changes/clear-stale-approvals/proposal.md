@@ -22,8 +22,9 @@ We looked at why (details in design.md). There are three causes, and they stack:
 
 ## What Changes
 
-- **An Archive menu in the Threads panel.** Work that no longer needs the owner moves there by itself; nothing is
-  deleted and nothing needs a tap. The home list shows only work that is still alive.
+- **An Archive page, a tab beside Board.** Work that no longer needs the owner moves there by itself; nothing is
+  deleted and nothing needs a tap. The home list shows only work that is still alive. The left column keeps only one
+  quiet link to the page.
 - **Work goes to the Archive on its own** when its pull request is merged or closed, when its thread is resolved
   or has ended, or when an ask has had no news for 4 hours. A merged pull request counts as the owner's approval of
   its step.
@@ -56,10 +57,10 @@ We looked at why (details in design.md). There are three causes, and they stack:
 
 ### Modified Capabilities
 
-- `office-view`: what counts as waiting for the owner, the Archive menu, and the header count.
+- `office-view`: what counts as waiting for the owner, the Archive page and its link in the column, and the header count.
 - `agent-state`: a wait is no longer endless; a leftover ask moves to the Archive.
 
 ## Impact
 
 - Builds on `read-pr-state-for-phases` (merged pull request approves its step). If that change is built first, only
-  the archiving rules and the Archive menu remain; if this one is built first, it includes the merge rule.
+  the archiving rules and the Archive page remain; if this one is built first, it includes the merge rule.

@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Finished work moves to the Archive by itself
-The Threads panel SHALL have an Archive menu. Work SHALL move there without any tap when its pull request is merged
+The office SHALL have an Archive, shown as a page of its own (a tab beside Board). Work SHALL move there without any tap when its pull request is merged
 or closed, or when its thread is resolved or has ended. A merged pull request SHALL count as the owner's approval of
 its step. Archived work SHALL NOT be counted as waiting for the owner.
 
@@ -47,33 +47,53 @@ state (in progress or waiting), even if its pull request was merged earlier.
 - **WHEN** a thread in the Archive asks a new question
 - **THEN** it shows at home as waiting and counts
 
-### Requirement: The Archive is visible but quiet
-The Archive menu SHALL show how many items it holds and list them with their last state and age. Opening it SHALL
-NOT change the header count.
+### Requirement: The Archive is a page of its own
+The Archive SHALL be a tab beside Board. The page SHALL say what it is ("Work that no longer needs you. It comes back
+by itself if its thread speaks again."), list its items newest first under Today, Yesterday and Earlier, and show how
+many it holds. The tab SHALL carry no number and no colour. Opening the page SHALL NOT change the header count.
 
 #### Scenario: Look inside
-- **WHEN** the owner opens the Archive
-- **THEN** each item shows its title, project, what it was waiting for, why it is there and when it was archived
+- **WHEN** the owner opens the Archive tab
+- **THEN** each item shows its title, its project, "Was:" what it was waiting for, why it is there and when it was archived
 
 #### Scenario: Links only
 - **WHEN** an archived item has a pull request or a thread address
 - **THEN** its row links to them, and offers no Approve, Allow, Clear or Dismiss
 
 #### Scenario: A long Archive
-- **WHEN** more than 8 items are archived
-- **THEN** the newest 8 show and the rest are behind one "Show N more" link
+- **WHEN** more than 20 items are archived
+- **THEN** the newest 20 show and the rest are behind one "Show N more" link, which adds the next 20
 
-#### Scenario: The project filter
-- **WHEN** the owner narrows the Threads panel to some projects
-- **THEN** the Archive and its count show only those projects
+#### Scenario: Filters belong to the page
+- **WHEN** the owner chooses a project or a reason (thread ended, no news for 4 hours, pull request merged, pull
+  request closed) on the Archive page
+- **THEN** the list and its count show only those items, and both filters start on All every time the page opens
 
 #### Scenario: Nothing archived
 - **WHEN** nothing is archived
-- **THEN** no Archive menu is drawn
+- **THEN** the page says "Nothing archived. Work that no longer needs you will show here."
+
+#### Scenario: Nothing matches
+- **WHEN** the filters match no item
+- **THEN** the page says "Nothing matches these filters" and offers "Show all"
 
 #### Scenario: Chat agrees
 - **WHEN** an ask is archived
 - **THEN** Chat shows its old line as history, without the orange bar that marks a live ask
+
+### Requirement: The left column links to the Archive without taking room
+When something is archived, the last line of the Threads area SHALL be one quiet link, "Archive" with its count, that
+opens the Archive page. The link SHALL sit inside the scrolling Threads area, SHALL add no height floor to the
+fixed-height column and SHALL NOT be drawn when nothing is archived. The Archive SHALL NOT be a part of the column
+that opens or folds.
+
+#### Scenario: Link in the column
+- **WHEN** four items are archived
+- **THEN** the Threads area ends with "Archive 4", and opening it shows the Archive page
+
+#### Scenario: Nothing archived
+- **WHEN** nothing is archived
+- **THEN** no link is drawn in the column
 
 ### Requirement: The header count only includes open items
 The header count SHALL include only items that are still open: a live ask, a finished step whose pull request is

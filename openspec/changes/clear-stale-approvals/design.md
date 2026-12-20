@@ -42,7 +42,7 @@ task 4.2 has her confirm in her office.
 
 - A fixed 4 hours is simple and visible; a smarter guess (watching the owner's other activity) would be wrong more
   often and hard to explain. The owner can change the number.
-- Archiving a leftover ask could hide a truly forgotten one. That is why the Archive shows a count and ages, and a
+- Archiving a leftover ask could hide a truly forgotten one. That is why the Archive page shows ages and why the column keeps a link with a count, and a
   thread that speaks again returns home.
 
 ## Following SOLID
