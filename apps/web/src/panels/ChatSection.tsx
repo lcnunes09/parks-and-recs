@@ -36,14 +36,27 @@ function clock(at: number): string {
 
 /** The project in the small print: a colour dot and the name in quiet text, so it never outweighs who spoke. */
 function ChatProject({ name }: { readonly name: string }) {
+  // One unbroken tag: the stylesheet keeps it whole and cuts it with an ellipsis only if it is wider than the
+  // line, so its full name stays on hover and for screen readers.
   return (
-    <span className="chat-project">
+    <span className="chat-project" title={name} aria-label={name}>
       <span
         className="chat-project-dot"
         style={{ backgroundColor: projectColour(name) }}
         aria-hidden="true"
       />
       {name}
+    </span>
+  );
+}
+
+/** A small cloud, right after the name, for a teammate working in the cloud; its name shows on hover. */
+function CloudIcon() {
+  return (
+    <span className="chat-cloud" title="In the cloud">
+      <svg viewBox="0 0 16 16" width="13" height="13" role="img" aria-label="In the cloud">
+        <path fill="currentColor" d="M4.5 12.5a3 3 0 0 1-.3-6 4.2 4.2 0 0 1 8 .9 2.6 2.6 0 0 1-.2 5.1z" />
+      </svg>
     </span>
   );
 }
@@ -103,8 +116,10 @@ function Words({ line }: { readonly line: ChatLine }) {
 }
 
 /**
- * One line of the log: avatar, who (to whom), when and the fun mark, then the words. A work line ends with its
- * thread's title; a line about a thread that still waits on you has an orange bar. A café line is a soft bubble.
+ * One line of the log, in one flow (compact-chat-entries): the face, then name (to whom), a cloud icon for cloud
+ * work, the words, the project tag and the time. The tag and time follow the words on the same line and move to a
+ * second line only when the first is full. A work line ends with its thread's title; a line about a thread that
+ * still waits on you has an orange bar. A café line is a soft bubble with no project tag.
  */
 function Message({
   line,
@@ -128,24 +143,21 @@ function Message({
   return (
     <li className={`msg ${line.kind}${needs ? " needs" : ""}`}>
       {from ? <Avatar row={from} /> : <span className="avatar" aria-hidden="true" />}
-      <div>
-        <small>
-          <b>{nameOrId(from, line.from)}</b>
-          {line.to !== undefined && ` → ${nameOrId(rowOf(line.to), line.to)}`} · {clock(line.at)}
-          {line.fun === true && <span className="fun-mark"> · fun tokens</span>}
-          {line.cloud === true && line.thread === undefined && " · in the cloud"}
-          {line.project !== undefined && line.thread === undefined && (
-            <>
-              {" · "}
-              <ChatProject name={line.project} />
-            </>
-          )}
-        </small>
-        <div>
-          <span className={line.kind === "social" ? "bubble" : line.kind}>
-            <Words line={line} />
-          </span>
-        </div>
+      <div className="entry">
+        <b>{nameOrId(from, line.from)}</b>
+        {line.to !== undefined && <span className="to">{` → ${nameOrId(rowOf(line.to), line.to)}`}</span>}
+        {line.cloud === true && <CloudIcon />}
+        {line.fun === true && <span className="fun-mark">fun tokens</span>}{" "}
+        <span className={line.kind === "social" ? "bubble" : line.kind}>
+          <Words line={line} />
+        </span>
+        {line.project !== undefined && line.kind !== "social" && (
+          <>
+            {" "}
+            <ChatProject name={line.project} />
+          </>
+        )}{" "}
+        <time dateTime={new Date(line.at).toISOString()}>{clock(line.at)}</time>
       </div>
     </li>
   );

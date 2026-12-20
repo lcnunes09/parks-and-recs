@@ -26,6 +26,7 @@ export const E2E_GROUPS: Readonly<Record<string, readonly string[]>> = {
     "fixed-column.spec.ts",
     "answers.spec.ts",
     "filter-popup.spec.ts",
+    "compact-chat-entries.spec.ts",
   ],
 };
 
