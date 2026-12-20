@@ -47,9 +47,9 @@ export function extraNameFromId(agentId: string): string | undefined {
   return words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
 }
 
-/** The role in small print for an extra: "Extra Builder". With no role known: "Extra teammate". */
+/** The role in small print for an extra: "Extra Builder". With no role known: "Extra, role not known". */
 export function extraRoleLabel(roleName: string | undefined): string {
-  return roleName === undefined ? "Extra teammate" : `Extra ${roleName}`;
+  return roleName === undefined ? "Extra, role not known" : `Extra ${roleName}`;
 }
 
 const SKINS = ["#f1c9a5", "#c68b5e", "#8d5a3b", "#e8b48a", "#a8714a", "#f6d2b5"];

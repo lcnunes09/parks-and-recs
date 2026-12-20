@@ -37,8 +37,8 @@ describe("who is speaking in Chat", () => {
     expect(who.member?.look).toEqual(extraLookFor("extra:ada"));
   });
 
-  it("says 'Extra teammate' for an old line from a departed extra with no role kept", () => {
-    expect(chatSpeaker(line("extra:ada"), [leo]).role).toBe("Extra teammate");
+  it("says 'Extra, role not known' for an old line from a departed extra with no role kept", () => {
+    expect(chatSpeaker(line("extra:ada"), [leo]).role).toBe("Extra, role not known");
   });
 
   it("falls back to the id only for someone the office has never known", () => {

@@ -71,6 +71,30 @@ describe("startOfficeChat", () => {
     expect(told[0]).toMatchObject({ from: "extra:ada", skill: "builder" });
   });
 
+  it("keeps an extra's role on the lines they say in free time, so Chat words it after they leave", () => {
+    const { bus, told } = office();
+    bus.publish({
+      kind: "agent_changed",
+      agent: {
+        agentId: "extra:ada",
+        state: "thinking",
+        ...thread,
+        extra: { name: "Ada", look: {}, desk: [], skill: "builder" },
+      },
+    });
+    bus.publish({
+      kind: "life_lived",
+      life: { ...VIEW, tick: 1 },
+      at: TEN_AM + 1000,
+      moves: [],
+      said: [
+        { speaker: "extra:ada", text: "Nice weather.", fun: false, spot: "cafe", conversation: "cafe-1" },
+      ],
+    } as OfficeMessage);
+    const social = told.find((line) => line.kind === "social");
+    expect(social).toMatchObject({ from: "extra:ada", skill: "builder" });
+  });
+
   it("says a step started, naming its thread, and tells every window", () => {
     const { chat, bus, told } = office();
     bus.publish({ kind: "agent_changed", agent: { agentId: "builder", state: "thinking", ...thread } });

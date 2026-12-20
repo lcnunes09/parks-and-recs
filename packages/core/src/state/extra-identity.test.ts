@@ -28,7 +28,7 @@ describe("extra teammates' identity (one place for every screen)", () => {
 
   it("words the role as 'Extra Builder', never with a comma or a raw id", () => {
     expect(extraRoleLabel("Builder")).toBe("Extra Builder");
-    expect(extraRoleLabel(undefined)).toBe("Extra teammate");
+    expect(extraRoleLabel(undefined)).toBe("Extra, role not known");
   });
 
   it("has more spare names than the extras cap, all different", () => {

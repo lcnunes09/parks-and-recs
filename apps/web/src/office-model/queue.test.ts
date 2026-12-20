@@ -24,9 +24,9 @@ describe("who a role is (seat-threads-by-role)", () => {
 });
 
 describe("an extra's role in every screen's words", () => {
-  it("says 'Extra Builder', and 'Extra teammate' only when no role is known", () => {
+  it("says 'Extra Builder', and 'Extra, role not known' only when no role is known", () => {
     const noRole = { ...nova, extra: {} };
-    expect(teammateRole(noRole, rows)).toBe("Extra teammate");
+    expect(teammateRole(noRole, rows)).toBe("Extra, role not known");
   });
 });
 

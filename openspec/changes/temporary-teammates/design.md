@@ -32,7 +32,7 @@ For the developer. Product language is in `proposal.md` and the specs.
 
 `office-model/queue.ts` builds the label ("Builder, extra") and falls back to "Extra teammate" when the extra has no
 `skill`. Make the label one function used by the card, the joined line, the roster rows, the chat and the queue rows,
-returning only the role part ("Extra Builder", from the shared `extraRoleLabel()` in core that every screen, Chat included, calls), and no silent fallback ("Extra teammate" in the normal text colour). A Chat line from an extra who has left is drawn from the extra id alone: name, face and role label are all rebuilt by the same functions. Each screen keeps its own arrangement of name and role; the pipe is the step trail's separator and is not used here.
+returning only the role part ("Extra Builder", from the shared `extraRoleLabel()` in core that every screen, Chat included, calls), and no silent fallback ("Extra, role not known" in the normal text colour). A Chat line from an extra who has left is drawn from the extra id alone: name, face and role label are all rebuilt by the same functions. Each screen keeps its own arrangement of name and role; the pipe is the step trail's separator and is not used here.
 
 ## Joining and leaving
 

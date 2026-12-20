@@ -132,4 +132,4 @@ and their face, so no screen can disagree with another.
 
 #### Scenario: The role is not known
 - **WHEN** an extra's role cannot be read, which is not expected in normal use
-- **THEN** the role part reads "Extra teammate" in the normal text colour
+- **THEN** the role part reads "Extra, role not known" in the normal text colour, and never a bare "Extra teammate"
