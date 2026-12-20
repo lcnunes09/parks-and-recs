@@ -69,6 +69,14 @@ describe("refreshing the block when the office is updated", () => {
     expect(readFileSync(`${path}.parks-and-recs-backup`, "utf8")).toBe(older);
   });
 
+  it("refreshes a file with Windows line endings instead of skipping it", () => {
+    const path = fresh();
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, older.replaceAll("\n", "\r\n"));
+    expect(refreshNoteInFile(path)).toBe("refreshed");
+    expect(readFileSync(path, "utf8")).toBe(`before\n\n${noteBlock()}\nafter\n`.replaceAll("\n", "\r\n"));
+  });
+
   it("does not add a block where there is none, and does not create a file", () => {
     const path = fresh();
     expect(refreshNoteInFile(path)).toBe("absent");
@@ -77,6 +85,16 @@ describe("refreshing the block when the office is updated", () => {
     writeFileSync(path, "mine\n");
     expect(refreshNoteInFile(path)).toBe("absent");
     expect(readFileSync(path, "utf8")).toBe("mine\n");
+  });
+
+  it("keeps the first backup, which may hold her file from before the office touched it", () => {
+    const path = fresh();
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, "my original\n");
+    addNoteToFile(path);
+    writeFileSync(path, older);
+    expect(refreshNoteInFile(path)).toBe("refreshed");
+    expect(readFileSync(`${path}.parks-and-recs-backup`, "utf8")).toBe("my original\n");
   });
 
   it("writes nothing when the block is already current", () => {

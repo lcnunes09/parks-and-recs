@@ -135,10 +135,11 @@ only those links.
 Claude session on this computer follows the same standing rules: start a thread with its role, subscribe to a pull
 request's check and review activity after opening it instead of polling, report only when checks have passed on the
 current head and it merges cleanly, re-check at once when told a pull request is green, and never ask you to check
-status, and, for a project that has a build step, to have a Reviewer check each build before you hear about it and a QA tester check main before each release. The block sits between two marker lines (`<!-- parks-and-recs:start ... -->` and
-`<!-- parks-and-recs:end -->`), never touches your other lines, is added only once however often you run the
-command, keeps a backup of your file, and `office:disconnect-claude` removes exactly that block. When the rules change,
-`parks-update` brings a block that is already there up to date in place (with a backup); it never adds one where you
+status. For a project that has a build step, they also have a Reviewer check each build before you hear about it
+and a QA tester check main before each release. The block sits between two marker lines
+(`<!-- parks-and-recs:start ... -->` and `<!-- parks-and-recs:end -->`), never touches your other lines, is added only once however often you run the
+command, keeps a backup of your file (the first backup is never overwritten), and `office:disconnect-claude` removes exactly
+that block. When the rules change, `parks-update` brings a block that is already there up to date in place (with a backup); it never adds one where you
 have none, and leaves a damaged block alone.
 
 **Claude threads that run in the cloud do not read this file.** For a cloud project, paste the same rules into that

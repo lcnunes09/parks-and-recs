@@ -43,7 +43,9 @@ export function refreshNoteInFile(path: string): "refreshed" | "current" | "abse
   }
   const plan = planAddNote(original);
   if (!plan.changed) return "current";
-  writeBackup(`${path}.parks-and-recs-backup`, original);
+  // Keep the first backup: it may hold her file as it was before the office ever touched it.
+  const backup = `${path}.parks-and-recs-backup`;
+  if (readIfThere(backup) === undefined) writeBackup(backup, original);
   writeAtomically(path, plan.newText);
   return "refreshed";
 }

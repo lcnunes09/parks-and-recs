@@ -27,12 +27,20 @@ const lineStart = (text: string, marker: string, from = 0): number => {
   let at = text.indexOf(marker, from);
   while (at !== -1) {
     const before = at === 0 || text.charAt(at - 1) === "\n";
-    const after = text.slice(at + marker.length).startsWith("\n") || at + marker.length === text.length;
+    const rest = text.slice(at + marker.length);
+    const after = rest.startsWith("\n") || rest.startsWith("\r\n") || rest === "";
     if (before && after) return at;
     at = text.indexOf(marker, at + 1);
   }
   return -1;
 };
+
+/** The line break at that place ("\r\n" for a file saved on Windows, "\n", or nothing at the end). */
+const lineBreakAt = (text: string, at: number): string =>
+  text.startsWith("\r\n", at) ? "\r\n" : text.startsWith("\n", at) ? "\n" : "";
+
+/** The file's own line ending, so replacing the block never mixes the two kinds. */
+const lineEnding = (text: string): string => (text.includes("\r\n") ? "\r\n" : "\n");
 
 interface Found {
   readonly from: number;
@@ -51,7 +59,7 @@ function find(text: string): Found | undefined {
     );
   }
   const after = end + NOTE_END.length;
-  return { from: start, to: text.charAt(after) === "\n" ? after + 1 : after };
+  return { from: start, to: after + lineBreakAt(text, after).length };
 }
 
 export const hasNote = (text: string): boolean => {
@@ -70,13 +78,15 @@ export interface NotePlan {
 /** Adds the block at the end (after a blank line), or brings an existing one up to date where it is. */
 export function planAddNote(original: string | undefined): NotePlan {
   const text = original ?? "";
+  const eol = lineEnding(text);
+  const block = noteBlock().replaceAll("\n", eol);
   const found = find(text);
   if (found !== undefined) {
-    const newText = `${text.slice(0, found.from)}${noteBlock()}${text.slice(found.to)}`;
+    const newText = `${text.slice(0, found.from)}${block}${text.slice(found.to)}`;
     return { newText, changed: newText !== text };
   }
-  const gap = text === "" ? "" : text.endsWith("\n\n") ? "" : text.endsWith("\n") ? "\n" : "\n\n";
-  return { newText: `${text}${gap}${noteBlock()}`, changed: true };
+  const gap = text === "" ? "" : text.endsWith(eol + eol) ? "" : text.endsWith(eol) ? eol : eol + eol;
+  return { newText: `${text}${gap}${block}`, changed: true };
 }
 
 /**
@@ -87,9 +97,11 @@ export function planRemoveNote(text: string): string {
   const found = find(text);
   if (found === undefined) return text;
   const { from, to } = found;
+  const eol = lineEnding(text);
   if (to >= text.length) {
-    const gap = from >= 2 && text.slice(from - 2, from) === "\n\n" ? 1 : 0;
+    const gap =
+      from >= 2 * eol.length && text.slice(from - 2 * eol.length, from) === eol + eol ? eol.length : 0;
     return text.slice(0, from - gap);
   }
-  return `${text.slice(0, from)}${text.slice(text.charAt(to) === "\n" ? to + 1 : to)}`;
+  return `${text.slice(0, from)}${text.slice(to + lineBreakAt(text, to).length)}`;
 }
