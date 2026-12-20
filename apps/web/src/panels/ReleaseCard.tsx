@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   askedLineWords,
   askedWhen,
@@ -19,7 +19,6 @@ import { ModelChip } from "./ModelRule.tsx";
 /** What a press on the card can be. Release is the only one that publishes; the office checks everything again. */
 export type ReleasePress =
   | { readonly action: "release" | "not-now" | "check-again"; readonly id: string }
-  | AskedPress
   | { readonly action: "edit"; readonly id: string; readonly version?: string; readonly notes?: string };
 
 /** What a press can be, from the card or from the board's held list. Only the owner's own press counts. */
@@ -35,6 +34,23 @@ export interface ReleaseCardProps {
   readonly canPress?: boolean;
   /** The time now, for "Today 10:41 AM". Left out, the clock. */
   readonly now?: number;
+}
+
+/** How long the card waits for the office's answer before it gives the buttons back (the office is slow, never silent). */
+const GIVE_UP_MS = 60_000;
+
+/** What each press says while the office works on it: the button's new label and the line under the card. */
+function working(action: ReleasePress["action"]): { readonly label: string; readonly line: string } {
+  switch (action) {
+    case "check-again":
+      return { label: "Checking…", line: "Checking with GitHub. This can take a few seconds." };
+    case "release":
+      return { label: "Publishing…", line: "Publishing the release on GitHub. This can take a few seconds." };
+    case "not-now":
+      return { label: "Putting aside…", line: "Putting this release aside." };
+    case "edit":
+      return { label: "Saving…", line: "Saving your changes and checking them again." };
+  }
 }
 
 const LINK = /\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g;
@@ -180,6 +196,16 @@ function AskedByBlock({
   );
 }
 
+/** A button's words, with a small spinner in front while it is the press the office is working on. */
+function Label({ busy, text }: { readonly busy: boolean; readonly text: string }) {
+  return (
+    <>
+      {busy && <span className="spinner" aria-hidden="true" />}
+      {text}
+    </>
+  );
+}
+
 const shortSha = (sha: string): string => sha.slice(0, 7);
 
 /**
@@ -194,9 +220,32 @@ export function ReleaseCard({ entry, rosa, onPress, onClose, canPress = true, no
   const [version, setVersion] = useState(entry.version);
   const [notes, setNotes] = useState(entry.notes);
   const project = projectOf(entry.repo);
-  const press = (action: "release" | "not-now" | "check-again") => {
-    onPress({ action, id: entry.id });
+  // A press waits for the office's answer, which arrives as a fresh card (a new `entry`). Until then the card is busy.
+  const [waiting, setWaiting] = useState<{
+    readonly action: ReleasePress["action"];
+    readonly entry: ReleaseEntry;
+  }>();
+  const busy = waiting !== undefined && waiting.entry === entry ? waiting.action : undefined;
+  useEffect(() => {
+    if (busy === undefined) return undefined;
+    const timer = setTimeout(() => {
+      setWaiting(undefined);
+    }, GIVE_UP_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [busy]);
+  const send = (next: ReleasePress) => {
+    if (busy !== undefined) return;
+    setWaiting({ action: next.action, entry });
+    onPress(next);
   };
+  const press = (action: "release" | "not-now" | "check-again") => {
+    send({ action, id: entry.id });
+  };
+  /** One button's label: its own words, or what is happening when it is the one that was pressed. */
+  const label = (action: ReleasePress["action"], idle: string): string =>
+    busy === action ? working(action).label : idle;
   const allPassed = entry.checks.length > 0 && entry.checks.every((c) => c.ok);
   const title =
     kind === "done"
@@ -216,7 +265,12 @@ export function ReleaseCard({ entry, rosa, onPress, onClose, canPress = true, no
           : "Not connected";
 
   return (
-    <section className={`release-card ${kind}`} role="dialog" aria-label={title}>
+    <section
+      className={`release-card ${kind}${busy === undefined ? "" : " busy"}`}
+      role="dialog"
+      aria-label={title}
+      aria-busy={busy !== undefined}
+    >
       <header className="release-head">
         {rosa !== undefined && <Avatar row={rosa} />}
         <div>
@@ -278,19 +332,21 @@ export function ReleaseCard({ entry, rosa, onPress, onClose, canPress = true, no
             <button
               type="button"
               className="primary"
+              disabled={busy !== undefined}
               onClick={() => {
                 press("check-again");
               }}
             >
-              Check again
+              <Label busy={busy === "check-again"} text={label("check-again", "Check again")} />
             </button>
             <button
               type="button"
+              disabled={busy !== undefined}
               onClick={() => {
                 press("not-now");
               }}
             >
-              Not now
+              <Label busy={busy === "not-now"} text={label("not-now", "Not now")} />
             </button>
           </div>
         </>
@@ -307,6 +363,7 @@ export function ReleaseCard({ entry, rosa, onPress, onClose, canPress = true, no
           <div className="release-buttons">
             <button
               type="button"
+              disabled={busy !== undefined}
               onClick={() => {
                 void navigator.clipboard.writeText(entry.notes);
               }}
@@ -316,11 +373,12 @@ export function ReleaseCard({ entry, rosa, onPress, onClose, canPress = true, no
             <button
               type="button"
               className="primary"
+              disabled={busy !== undefined}
               onClick={() => {
                 press("check-again");
               }}
             >
-              Check again
+              <Label busy={busy === "check-again"} text={label("check-again", "Check again")} />
             </button>
           </div>
         </>
@@ -363,15 +421,16 @@ export function ReleaseCard({ entry, rosa, onPress, onClose, canPress = true, no
             <button
               type="button"
               className="primary"
-              disabled={!allPassed || !canPress}
+              disabled={!allPassed || !canPress || busy !== undefined}
               onClick={() => {
                 press("release");
               }}
             >
-              {`Release ${entry.version}`}
+              <Label busy={busy === "release"} text={label("release", `Release ${entry.version}`)} />
             </button>
             <button
               type="button"
+              disabled={busy !== undefined}
               onClick={() => {
                 setEditing(true);
               }}
@@ -380,11 +439,12 @@ export function ReleaseCard({ entry, rosa, onPress, onClose, canPress = true, no
             </button>
             <button
               type="button"
+              disabled={busy !== undefined}
               onClick={() => {
                 press("not-now");
               }}
             >
-              Not now
+              <Label busy={busy === "not-now"} text={label("not-now", "Not now")} />
             </button>
           </div>
         </>
@@ -423,8 +483,9 @@ export function ReleaseCard({ entry, rosa, onPress, onClose, canPress = true, no
             <button
               type="button"
               className="primary"
+              disabled={busy !== undefined}
               onClick={() => {
-                onPress({
+                send({
                   action: "edit",
                   id: entry.id,
                   ...(version !== entry.version ? { version } : {}),
@@ -433,10 +494,11 @@ export function ReleaseCard({ entry, rosa, onPress, onClose, canPress = true, no
                 setEditing(false);
               }}
             >
-              Save changes
+              <Label busy={busy === "edit"} text={label("edit", "Save changes")} />
             </button>
             <button
               type="button"
+              disabled={busy !== undefined}
               onClick={() => {
                 setVersion(entry.version);
                 setNotes(entry.notes);
@@ -447,6 +509,12 @@ export function ReleaseCard({ entry, rosa, onPress, onClose, canPress = true, no
             </button>
           </div>
         </>
+      )}
+      {busy !== undefined && (
+        <p className="release-working" role="status">
+          <span className="spinner" aria-hidden="true" />
+          {working(busy).line}
+        </p>
       )}
     </section>
   );

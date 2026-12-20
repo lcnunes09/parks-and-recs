@@ -20,6 +20,7 @@ import { gatherFacts, type FactPorts } from "./gather-facts.ts";
 import { GitHubReleases, localTime } from "./github-releases.ts";
 import { updateRepoFor } from "./update-repo-source.ts";
 import { classifyPull } from "./pull-result.ts";
+import { pinnedNpm } from "./pinned-npm.ts";
 import { officeHome, runGh, SystemService, LocalHealthCheck, tarExtractor } from "./system-adapters.ts";
 import { sha256File } from "./checksum.ts";
 import { syncCloud } from "./sync-cloud.ts";
@@ -166,7 +167,8 @@ export function realAutoPorts(
       },
       installDependencies: async () => {
         try {
-          await run("npx", ["-y", "npm@12.2.3", "ci"], { cwd: root, timeout: 600_000 });
+          const { command, args } = pinnedNpm(["ci"]);
+          await run(command, args, { cwd: root, timeout: 600_000 });
           return true;
         } catch {
           return false;

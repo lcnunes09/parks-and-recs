@@ -98,6 +98,7 @@ export interface OfficeAppDeps {
   readonly alerts?: LiveWindowDeps["alerts"];
   /** The names you gave projects. Left out, windows keep the office's names. */
   readonly projectNames?: LiveWindowDeps["projectNames"];
+  readonly connections?: LiveWindowDeps["connections"];
   /** Rosa's releases (rosa-releases-any-project). Left out, the office has no release routes. */
   readonly releases?: Releases;
   /** Your hired agents (new-agents-join-office). Left out, the office has no hires routes. */
@@ -361,6 +362,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         ...(deps.features !== undefined ? { features: deps.features } : {}),
         ...(deps.pullRequests !== undefined ? { pullRequests: deps.pullRequests } : {}),
         ...(deps.projectNames !== undefined ? { projectNames: deps.projectNames } : {}),
+        ...(deps.connections !== undefined ? { connections: deps.connections } : {}),
         ...(deps.releases !== undefined ? { releases: deps.releases } : {}),
         ...(deps.officeCode !== undefined ? { officeCode: deps.officeCode } : {}),
         ...(questions !== undefined

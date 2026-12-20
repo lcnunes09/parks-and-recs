@@ -54,7 +54,7 @@ test("choosing a role for a thread with no role seats it on that teammate and ke
   );
 });
 
-test("in the Threads panel a thread with no role is a dashed holding-place row you tap to choose a role", async ({
+test("in the Threads panel a thread with no role is a slate dashed row with the role buttons always visible", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -70,10 +70,8 @@ test("in the Threads panel a thread with no role is a dashed holding-place row y
   await expect(row).toContainText("Role not chosen");
   const border = await row.evaluate((el) => getComputedStyle(el).borderTopStyle);
   expect(border).toBe("dashed");
-  await expect(row.getByLabel("Choose a role")).toHaveCount(0);
-
-  await row.getByRole("button", { name: /Holding place on .* tap to choose a role/ }).click();
+  await expect(row.getByRole("button", { name: "Reviewer" })).toBeVisible();
   await page.screenshot({ path: "design-shots/desktop-holding-place.png" });
-  await row.getByLabel("Choose a role").selectOption({ label: "Reviewer" });
+  await row.getByRole("button", { name: "Reviewer" }).click();
   await expect(panel.locator("article.thread-row.holding")).toHaveCount(0);
 });

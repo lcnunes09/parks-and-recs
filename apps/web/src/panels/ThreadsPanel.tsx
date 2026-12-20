@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { MODEL_TOOL, ROLE_NAMES, ROLE_TAGS, type FeatureView, type ThreadBoard } from "@parks-and-recs/core";
+import { MODEL_TOOL, type FeatureView, type ThreadBoard } from "@parks-and-recs/core";
 import {
   type ReleaseEntry,
   buildThreadPanel,
@@ -156,7 +156,7 @@ function Row({
             </>
           )}
           {row.doing !== undefined && <span className="doing"> · {row.doing}</span>}
-          {row.roleMissing === true && <span className="needs-role"> · Role not chosen</span>}
+          {row.roleMissing === true && <span className="role-mark">Role not chosen</span>}
           {row.ask?.tool !== undefined && <span className="gate"> · {toolActionWords(row.ask.tool)}</span>}
         </p>
         {question !== undefined && props.onAnswer !== undefined && (
@@ -197,15 +197,11 @@ function Row({
           </div>
         )}
       </div>
-      {row.roleMissing === true && (
-        <HoldingPlace
-          holder={row.holder?.name ?? "Sam"}
-          sessionId={row.sessionId}
-          onChooseRole={props.onChooseRole}
-        />
+      {row.roleMissing === true && props.onChooseRole !== undefined && row.sessionId !== undefined && (
+        <RolePicker title={row.title} sessionId={row.sessionId} onChooseRole={props.onChooseRole} />
       )}
       <Steps row={row} />
-      {row.roleMissing !== true && row.holder !== undefined && holderRow !== undefined && (
+      {row.holder !== undefined && holderRow !== undefined && (
         <p className="holder">
           <button
             type="button"
@@ -238,63 +234,52 @@ function Row({
   );
 }
 
+/** The six roles you can choose for a thread that named none, as the closed list keys them (never guessed). */
+const ROLE_CHOICES: readonly (readonly [key: string, name: string])[] = [
+  ["spec writer", "Spec writer"],
+  ["builder", "Builder"],
+  ["reviewer", "Reviewer"],
+  ["qa tester", "QA tester"],
+  ["release keeper", "Release keeper"],
+  ["ux designer", "UX designer"],
+];
+
 /**
- * A thread that named no role holds a place on the generalist until you choose one (the drawing's dashed row).
- * The line is a button that opens the roles, and only where the window can send the choice.
+ * One tap per role, always visible on a "Role not chosen" row however many there are (section 13 of the Team Area
+ * Threads design). A tap sends the choice and the row says so at once; the office then seats the thread on that
+ * teammate and keeps the choice on every computer.
  */
-function HoldingPlace({
-  holder,
+function RolePicker({
+  title,
   sessionId,
   onChooseRole,
 }: {
-  readonly holder: string;
-  readonly sessionId: string | undefined;
-  readonly onChooseRole: ((sessionId: string, role: string) => void) | undefined;
+  readonly title: string;
+  readonly sessionId: string;
+  readonly onChooseRole: (sessionId: string, role: string) => void;
 }) {
-  const [choosing, setChoosing] = useState(false);
-  if (onChooseRole === undefined || sessionId === undefined) {
-    return <p className="holding-line">Holding place on {holder}</p>;
+  const [chose, setChose] = useState<string | undefined>(undefined);
+  if (chose !== undefined) {
+    return <p className="role-chose">You chose {chose}. The same on your other computers.</p>;
   }
   return (
-    <>
-      <button
-        type="button"
-        className="holding-line"
-        aria-expanded={choosing}
-        onClick={() => {
-          setChoosing(!choosing);
-        }}
-      >
-        Holding place on {holder} · tap to choose a role
-      </button>
-      {choosing && <RoleChoice sessionId={sessionId} onChooseRole={onChooseRole} />}
-    </>
-  );
-}
-
-function RoleChoice({
-  sessionId,
-  onChooseRole,
-}: {
-  readonly sessionId: string;
-  readonly onChooseRole: ((sessionId: string, role: string) => void) | undefined;
-}) {
-  if (onChooseRole === undefined) return null;
-  return (
-    <select
-      aria-label="Choose a role"
-      value=""
-      onChange={(event) => {
-        if (event.target.value !== "") onChooseRole(sessionId, event.target.value);
-      }}
-    >
-      <option value="">Choose a role…</option>
-      {[...ROLE_TAGS.entries()].map(([key, role]) => (
-        <option key={key} value={key}>
-          {role.quick === true ? "Quick fix" : (ROLE_NAMES.get(role.skill) ?? key)}
-        </option>
-      ))}
-    </select>
+    <div className="role-pick" role="group" aria-label={`Choose a role for ${title}`}>
+      <span className="role-pick-label">Choose a role</span>
+      <div className="role-buttons">
+        {ROLE_CHOICES.map(([key, name]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => {
+              setChose(name);
+              onChooseRole(sessionId, key);
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -415,10 +400,11 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
   useThreadsCap(panelRef, props.turn ?? "chat");
   const folding = props.narrow === true && !showFolded;
   const rowsOf = (group: ProjectGroup) =>
-    folding ? group.rows.filter((r) => r.state === "needs") : group.rows;
+    folding ? group.rows.filter((r) => r.state === "needs" || r.roleMissing === true) : group.rows;
   const visible = visibleGroups(panel.groups, chosen);
   const hidden = visible.reduce((n, g) => n + g.rows.length - rowsOf(g).length, 0);
   const shown = visible.filter((g) => rowsOf(g).length > 0);
+  const needRole = panel.groups.reduce((n, g) => n + g.rows.filter((r) => r.roleMissing === true).length, 0);
   const flip = (set: ReadonlySet<string>, key: string): Set<string> => {
     const next = new Set(set);
     if (!next.delete(key)) next.add(key);
@@ -452,6 +438,9 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
         </div>
       </div>
       <div className="threads-body">
+        {needRole > 0 && (
+          <p className="role-line">{`${String(needRole)} thread${needRole === 1 ? " needs" : "s need"} a role`}</p>
+        )}
         <p className="legend" aria-label="What the steps mean">
           <span>
             <i className="bar done" aria-hidden="true" />

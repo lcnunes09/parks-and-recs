@@ -1,0 +1,83 @@
+import {
+  connectionRows,
+  isDeviceName,
+  type Clock,
+  type Connections,
+  cloudSourcesFrom,
+  type SessionSource,
+} from "@parks-and-recs/core";
+import type { EventBus } from "../bus/event-bus.ts";
+import type { OfficeMessage } from "../bus/office-messages.ts";
+
+/** How many environments you can name: a short list, not a database. */
+export const MAX_ENVIRONMENTS = 20;
+/** How long a named environment may be quiet before the card calls it silent (connect-every-project). */
+export const SILENCE_DAYS = 3;
+
+export interface ConnectionSettingsDeps {
+  readonly book: { load(): readonly string[]; add(name: string): void };
+  readonly bus: EventBus<OfficeMessage>;
+  readonly clock: Clock;
+  /** What the office has heard from: only where each session ran, never what it said. */
+  readonly sessions: () => Iterable<SessionSource>;
+  /** The signed setup line for a cloud environment, when the office has one. */
+  readonly setupLine?: () => string | undefined;
+}
+
+export type AddEnvironmentResult =
+  { readonly ok: true } | { readonly ok: false; readonly reason: "invalid" | "full" };
+
+/**
+ * What the Connections card shows, and the list of cloud environments you named. The office only reports what it has
+ * heard: computer apps and project folders join the card when their checks are built (tasks 2.3 and 3.x of the change).
+ * An environment is added only by your own tap, never because it was seen.
+ */
+export class ConnectionSettings {
+  private readonly deps: ConnectionSettingsDeps;
+  private expected: readonly string[];
+  private told = "";
+
+  constructor(deps: ConnectionSettingsDeps) {
+    this.deps = deps;
+    this.expected = deps.book.load();
+    this.told = JSON.stringify(this.view());
+  }
+
+  view(): Connections {
+    const sources = cloudSourcesFrom(this.deps.sessions());
+    const setupLine = this.deps.setupLine?.();
+    return connectionRows({
+      now: this.deps.clock.now().getTime(),
+      silenceDays: SILENCE_DAYS,
+      computerApps: [],
+      localProjects: [],
+      reportedProjects: [],
+      hooksOffProjects: [],
+      expectedEnvironments: this.expected,
+      environmentLastHeard: sources.environmentLastHeard,
+      seenEnvironments: sources.seenEnvironments,
+      cloudProjects: sources.cloudProjects,
+      ...(setupLine === undefined ? {} : { setupLine }),
+    });
+  }
+
+  addEnvironment(input: string): AddEnvironmentResult {
+    const name = input.trim();
+    // The same plain-name rule the reporter's own environment name follows, so a named one can match what it sends.
+    if (name === "" || name.length > 60 || !isDeviceName(name)) return { ok: false, reason: "invalid" };
+    if (this.expected.includes(name)) return { ok: true };
+    if (this.expected.length >= MAX_ENVIRONMENTS) return { ok: false, reason: "full" };
+    this.deps.book.add(name);
+    this.expected = [...this.expected, name];
+    this.refresh();
+    return { ok: true };
+  }
+
+  /** Tells every window when what it would show has changed: not for seconds of chatter. */
+  refresh(): void {
+    const now = JSON.stringify(this.view());
+    if (now === this.told) return;
+    this.told = now;
+    this.deps.bus.publish({ kind: "connections_changed" });
+  }
+}

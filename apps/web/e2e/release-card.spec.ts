@@ -69,6 +69,58 @@ async function openWithRelease(page: Page, entry: Record<string, unknown>) {
   return presses;
 }
 
+/** Contrast ratio (WCAG) of every note box's words on its own background, read from the real page. */
+async function boxContrasts(page: Page): Promise<number[]> {
+  return page.evaluate(() => {
+    const channels = (css: string): number[] => (css.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+    const luminance = ([r = 0, g = 0, b = 0]: number[]): number => {
+      const lin = (v: number) => {
+        const x = v / 255;
+        return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    };
+    return [...document.querySelectorAll(".release-card .release-box")].map((box) => {
+      const style = getComputedStyle(box);
+      const a = luminance(channels(style.color));
+      const b = luminance(channels(style.backgroundColor));
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
+  });
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  test.describe(`${scheme} theme`, () => {
+    test.use({ viewport: { width: 1440, height: 900 }, colorScheme: scheme });
+
+    test("every note box on the card is readable", async ({ page }) => {
+      await openWithRelease(page, READY);
+      await expect(page.getByRole("dialog", { name: "Release v0.16.0" })).toBeVisible();
+      const ratios = await boxContrasts(page);
+      expect(ratios.length).toBeGreaterThanOrEqual(2);
+      for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
+    });
+
+    test("a press shows progress, dims the card and keeps the buttons off until the answer", async ({
+      page,
+    }) => {
+      const presses = await openWithRelease(page, READY);
+      const card = page.getByRole("dialog", { name: "Release v0.16.0" });
+      await card.getByRole("button", { name: "Release v0.16.0" }).click();
+      await expect(card.getByRole("button", { name: /Publishing/ })).toBeDisabled();
+      await expect(card.getByRole("button", { name: "Not now" })).toBeDisabled();
+      await expect(card.getByRole("status")).toContainText("Publishing the release on GitHub");
+      await expect(card).toHaveAttribute("aria-busy", "true");
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${SHOTS}/${scheme}-release-busy.png` });
+      // Another press while it works is not sent.
+      await card.getByRole("button", { name: /Publishing/ }).click({ force: true });
+      await page.waitForTimeout(300);
+      expect(presses).toHaveLength(1);
+    });
+  });
+}
+
 test.describe("desktop", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -120,6 +172,26 @@ test.describe("desktop", () => {
     await page.screenshot({ path: `${SHOTS}/desktop-release-not-connected.png` });
   });
 });
+
+for (const scheme of ["light", "dark"] as const) {
+  test.describe(`phone, ${scheme} theme`, () => {
+    test.use({ viewport: { width: 390, height: 844 }, colorScheme: scheme });
+
+    test("a press on a stopped card shows Checking… and stays readable", async ({ page }) => {
+      await openWithRelease(page, {
+        ...READY,
+        state: "stopped",
+        reason: "The main line's checks are running.",
+        checks: [{ id: "main-green", ok: false, reason: "The main line's checks are running." }],
+      });
+      const card = page.getByRole("dialog", { name: "Release v0.16.0 · stopped" });
+      await card.getByRole("button", { name: "Check again" }).click();
+      await expect(card.getByRole("button", { name: /Checking/ })).toBeDisabled();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${SHOTS}/phone-${scheme}-release-busy.png` });
+    });
+  });
+}
 
 test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });

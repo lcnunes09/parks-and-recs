@@ -5,6 +5,8 @@ export interface Tab {
   readonly label: string;
   /** What the tab shows. `null` for a view drawn elsewhere, such as the 3D room behind the tabs. */
   readonly panel: ReactNode;
+  /** A small quiet count beside the label (slate, not orange); nothing is drawn at zero. */
+  readonly count?: { readonly value: number; readonly label: string };
 }
 
 export interface TabsProps {
@@ -51,6 +53,11 @@ export function Tabs({ tabs, selected, onSelect }: TabsProps) {
             }}
           >
             {tab.label}
+            {tab.count !== undefined && tab.count.value > 0 && (
+              <span className="tab-count" aria-label={`${String(tab.count.value)} ${tab.count.label}`}>
+                {tab.count.value}
+              </span>
+            )}
           </button>
         ))}
       </div>

@@ -45,7 +45,7 @@
 - [x] 6.1 UX designer prototype of the Connections card and the "Role not chosen" row, approved before the screens are built
       (drawn as section 13 of the Team Area Threads drawing; the owner chose: Windows row with no folder counts as not
       connected, role buttons always visible, a folded "What it says" preview of the rules)
-- [ ] 6.2 Build the card and row to match it; design check screenshots in light and dark, desktop and phone
+- [x] 6.2 Build the card and row to match it; design check screenshots in light and dark, desktop and phone
 - [ ] 6.3 Update `docs/cloud-crew.md`, `docs/install.md` and `docs/thread-seating.md`: what to do once, what cannot be automated
 
 ## 7. Check
