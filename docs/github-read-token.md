@@ -25,8 +25,18 @@ link to GitHub.
 ## Which repositories are read
 
 You do not list anything for the repository you cloned: the office reads that one by itself, from the address the
-clone came from (`git remote get-url origin`). To read others, such as another project you work on, run this in a
-terminal in the office folder, once per repository (or several names at once):
+clone came from (`git remote get-url origin`). To read the others you already keep on this computer, run this in a
+terminal in the office folder, with nothing after it:
+
+```
+npm run office:github-repos
+```
+
+It looks one level down in `~/dev` (add `-- --root /full/path` for another folder), reads only each project's git
+`origin` address (never your files), shows the github.com repositories it found that are not read yet, and saves them
+only after you answer `y`. The Control tower card also names any it has found but is not reading yet.
+
+To add one by hand instead, once per repository (or several names at once):
 
 ```
 npm run office:github-repos -- add owner/name

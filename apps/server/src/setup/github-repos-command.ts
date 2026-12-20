@@ -24,7 +24,7 @@ export interface ReposOutcome {
 const PRIVATE = 0o600;
 const NAME = "GITHUB_REPOS";
 const USAGE =
-  "Usage: npm run office:github-repos -- add owner/name [owner/name ...]\n       npm run office:github-repos -- remove owner/name\n       npm run office:github-repos -- list";
+  "Usage: npm run office:github-repos            (finds the repositories in ~/dev and asks before saving)\n       npm run office:github-repos -- add owner/name [owner/name ...]\n       npm run office:github-repos -- remove owner/name\n       npm run office:github-repos -- list";
 const RESTART = "Then restart the office to use it: npm run office:restart";
 const TOKEN_HINT =
   "Reading also needs a read-only GitHub token: see docs/github-read-token.md (one line in office.env, then restart).";

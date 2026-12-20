@@ -1,10 +1,11 @@
-import type {
-  PullRequestReading,
-  PullRequestRecord,
-  PullRequestSource,
-  ReadRepo,
-  RepoReading,
-  RepoReadState,
+import {
+  unreadRepos,
+  type PullRequestReading,
+  type PullRequestRecord,
+  type PullRequestSource,
+  type ReadRepo,
+  type RepoReading,
+  type RepoReadState,
 } from "@parks-and-recs/core";
 import { GithubRefusedError } from "./github-pull-requests.ts";
 
@@ -22,6 +23,8 @@ export interface PullRequestWatchDeps {
   readonly hasToken: boolean;
   /** Called when what windows should show changed. */
   readonly changed: () => void;
+  /** Names of repositories found on this computer (names only). Those not already read are passed on to windows. */
+  readonly found?: () => readonly string[];
 }
 
 /**
@@ -50,7 +53,20 @@ export class PullRequestWatch {
       source: r.source,
       state: this.states.get(r.repo) ?? "not-yet",
     }));
-    return { status: this.status, records: this.records, repos, hasToken: this.deps.hasToken };
+    const found =
+      this.deps.found === undefined
+        ? undefined
+        : unreadRepos(
+            this.deps.found(),
+            this.deps.repos.map((r) => r.repo),
+          );
+    return {
+      status: this.status,
+      records: this.records,
+      repos,
+      hasToken: this.deps.hasToken,
+      ...(found !== undefined ? { found } : {}),
+    };
   }
 
   /** Reads once and returns how long to wait before the next read. */

@@ -21,4 +21,5 @@
 
 - [x] 4.1 `docs/`: how to make the read-only token and list the repositories
 - [x] 4.3 The clone's own repository is read from its git origin; others are added with `npm run office:github-repos`; the Control tower shows which repositories are read
+- [x] 4.4 `npm run office:github-repos` with no argument finds the repositories kept in ~/dev (or `--root` folders, one level down) from each git config's origin, asks, then saves; the Control tower names those found but not read
 - [ ] 4.2 `npm test`, `npm run typecheck`, `npm run spec:validate`, `npm run lint`

@@ -44,6 +44,8 @@ export interface PullRequestReading {
   readonly repos?: readonly RepoReading[];
   /** Whether a read token is set on this computer (never the token itself). */
   readonly hasToken?: boolean;
+  /** Repositories found in the folders you keep projects in (names only) that are not read yet. */
+  readonly found?: readonly string[];
 }
 
 /** The same "owner/repo#12" name a thread's note carries for the pull request it opened. */

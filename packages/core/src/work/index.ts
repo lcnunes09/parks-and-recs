@@ -38,11 +38,13 @@ export {
   type RepoReadState,
 } from "./pull-requests.ts";
 export {
+  originUrlFromGitConfig,
   parseRepoList,
   parseRepoName,
   repoWithout,
   reposWith,
   resolveReadRepos,
+  unreadRepos,
   type ReadRepo,
   type ReadRepoSource,
 } from "./github-repos.ts";

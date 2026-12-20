@@ -106,6 +106,8 @@ export interface OfficeDeps {
    * has to be typed for it. Others are added on this computer with `npm run office:github-repos`.
    */
   readonly githubOriginUrl?: string;
+  /** Names of GitHub repositories found on this computer (names only); those not read yet are shown to the owner. */
+  readonly foundRepos?: () => readonly string[];
   /** Stands in for GitHub in tests. Left out, the real reader is used once a read token is set. */
   readonly pullRequestSource?: PullRequestSource;
 }
@@ -150,6 +152,7 @@ export async function startOffice({
   updateChecks,
   githubRepos = [],
   githubOriginUrl,
+  foundRepos,
   pullRequestSource,
 }: OfficeDeps): Promise<RunningOffice> {
   const token = ensureToken(config.tokenPath);
@@ -234,6 +237,7 @@ export async function startOffice({
       roster: githubRepos,
     }),
     hasToken: readToken !== undefined && readToken.length > 0,
+    ...(foundRepos !== undefined ? { found: foundRepos } : {}),
     changed: () => {
       projection.refresh();
       bus.publish({ kind: "pull_requests_changed" });

@@ -221,7 +221,9 @@ describe("startOffice", () => {
 });
 
 describe("the repositories the office reads for pull request state", () => {
-  async function pullRequestsSeen(port: number): Promise<{ repos: unknown; hasToken: unknown }> {
+  async function pullRequestsSeen(
+    port: number,
+  ): Promise<{ repos: unknown; hasToken: unknown; found?: unknown }> {
     const socket = new WebSocket(`ws://127.0.0.1:${String(port)}/live`);
     const first = new Promise<string>((resolve) => {
       socket.addEventListener("message", (event) => {
@@ -232,7 +234,9 @@ describe("the repositories the office reads for pull request state", () => {
       socket.addEventListener("open", resolve, { once: true });
     });
     socket.send("t".repeat(43));
-    const message = JSON.parse(await first) as { pullRequests: { repos: unknown; hasToken: unknown } };
+    const message = JSON.parse(await first) as {
+      pullRequests: { repos: unknown; hasToken: unknown; found?: unknown };
+    };
     socket.close();
     return message.pullRequests;
   }
@@ -258,6 +262,14 @@ describe("the repositories the office reads for pull request state", () => {
   it("reads nothing when there is no origin, nothing added and no roster list", async () => {
     const { office } = await start(TOKEN);
     expect((await pullRequestsSeen(office.address.port)).repos).toEqual([]);
+  });
+
+  it("tells windows which repositories were found on this computer but are not read", async () => {
+    const { office } = await start(`${TOKEN}GITHUB_READ_TOKEN=github_pat_x\n`, undefined, {
+      githubOriginUrl: "git@github.com:me/office.git",
+      foundRepos: () => ["me/office", "acme/hub"],
+    });
+    expect((await pullRequestsSeen(office.address.port)).found).toEqual(["acme/hub"]);
   });
 });
 

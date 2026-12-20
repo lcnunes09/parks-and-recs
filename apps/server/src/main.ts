@@ -2,6 +2,9 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { parseGithubRepos, parseMaxExtras, parseRoster, parseThreadOrder } from "@parks-and-recs/core";
+import { join } from "node:path";
+import { scanLocalRepos } from "./setup/local-repos.ts";
+import { realFolders } from "./setup/real-folders.ts";
 import { loadConfig } from "./config.ts";
 import { startOffice } from "./office.ts";
 import { runUpdateCheck } from "./updates/run-update-check.ts";
@@ -27,6 +30,20 @@ const originUrl = (() => {
   }
 })();
 const config = loadConfig(process.env, homedir());
+// Repositories already kept in ~/dev (names only; each git config's origin line is all that is read), looked at
+// again at most once a minute so the Control tower can offer the ones not read yet.
+const foundRepos = (() => {
+  const ttl = 60_000;
+  let at = 0;
+  let names: string[] = [];
+  return () => {
+    if (Date.now() - at > ttl) {
+      names = scanLocalRepos(realFolders, [join(homedir(), "dev")]).map((f) => f.repo);
+      at = Date.now();
+    }
+    return names;
+  };
+})();
 
 const office = await startOffice({
   config,
@@ -39,6 +56,7 @@ const office = await startOffice({
   readDefinition: definitionReader(new URL("../../../team/agents/", import.meta.url)),
   // Looks for waiting updates when the office starts and a few times a day (read-only unless you turned auto on).
   githubRepos,
+  foundRepos,
   ...(originUrl !== undefined ? { githubOriginUrl: originUrl } : {}),
   updateChecks: { run: runUpdateCheck(config.home) },
   say: (message) => {
