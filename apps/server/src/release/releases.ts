@@ -2,7 +2,8 @@ import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import { REPO_NAME } from "./github-port.ts";
 import type { HistoryRow, ReleaseHistory } from "./history.ts";
-import type { ReleaseDesk, ReleaseEntry } from "./release-desk.ts";
+import type { ReleaseAsks, HeldView } from "./release-asks.ts";
+import type { AskedBy, ReleaseDesk, ReleaseEntry } from "./release-desk.ts";
 
 export interface ReleasesView {
   readonly open: readonly ReleaseEntry[];
@@ -11,7 +12,14 @@ export interface ReleasesView {
   readonly history: readonly HistoryRow[];
   /** The projects on Rosa's list. */
   readonly projects: readonly string[];
+  /** Requests through the relay that were not recognised and wait for the owner (release-requests). */
+  readonly asked: readonly HeldView[];
+  /** How many held requests were dropped because the list is full. */
+  readonly askedDropped: number;
 }
+
+/** What Releases needs from the release requests: the held list, the two window presses, and card changes. */
+export type AskDesk = Pick<ReleaseAsks, "held" | "heldDropped" | "openAnyway" | "dismiss" | "entryChanged">;
 
 /** What Rosa may ask: a project, and optionally a version and the pull requests that must go in first. */
 export interface ReleaseRequestBody {
@@ -22,7 +30,10 @@ export interface ReleaseRequestBody {
 
 /** What the owner presses in an office window. Only a window can send these (never an HTTP route). */
 export type ReleasePress =
-  | { readonly action: "release" | "not-now" | "check-again"; readonly id: string }
+  | {
+      readonly action: "release" | "not-now" | "check-again" | "open-anyway" | "dismiss";
+      readonly id: string;
+    }
   | { readonly action: "edit"; readonly id: string; readonly version?: string; readonly notes?: string };
 
 const MAX_NOTES = 20_000;
@@ -51,7 +62,14 @@ export function parseReleaseRequest(body: unknown): ReleaseRequestBody | undefin
 export function parseReleasePress(message: Record<string, unknown>): ReleasePress | undefined {
   const { type, id, action, version, notes } = message;
   if (type !== "release" || typeof id !== "string" || id.length === 0 || id.length > 64) return undefined;
-  if (action === "release" || action === "not-now" || action === "check-again") return { action, id };
+  if (
+    action === "release" ||
+    action === "not-now" ||
+    action === "check-again" ||
+    action === "open-anyway" ||
+    action === "dismiss"
+  )
+    return { action, id };
   if (action !== "edit") return undefined;
   if (version !== undefined && (typeof version !== "string" || version.length > 40)) return undefined;
   if (notes !== undefined && (typeof notes !== "string" || notes.length > MAX_NOTES)) return undefined;
@@ -69,6 +87,7 @@ export class Releases {
   readonly #history: ReleaseHistory;
   readonly #bus: EventBus<OfficeMessage>;
   readonly #projects: readonly string[];
+  #asks: AskDesk | undefined;
 
   constructor(deps: {
     desk: ReleaseDesk;
@@ -82,25 +101,57 @@ export class Releases {
     this.#bus = deps.bus;
   }
 
-  view(): ReleasesView {
-    return { ...this.#desk.view(), history: this.#history.list(50), projects: this.#projects };
+  /** Connects the requests that come through the relay (release-requests); without them nothing changes. */
+  attachAsks(asks: AskDesk): void {
+    this.#asks = asks;
   }
 
-  async request(body: ReleaseRequestBody): Promise<ReleaseEntry> {
+  /** The id of the card open for a project, if any. */
+  openCardFor(repo: string): string | undefined {
+    return this.#desk.openCardFor(repo);
+  }
+
+  /** Whether a card is still on the desk (a restart empties it). */
+  has(id: string): boolean {
+    const { open, held, done } = this.#desk.view();
+    return [...open, ...held, ...done].some((entry) => entry.id === id);
+  }
+
+  view(): ReleasesView {
+    return {
+      ...this.#desk.view(),
+      history: this.#history.list(50),
+      projects: this.#projects,
+      asked: this.#asks?.held() ?? [],
+      askedDropped: this.#asks?.heldDropped() ?? 0,
+    };
+  }
+
+  async request(body: ReleaseRequestBody & { readonly askedBy?: AskedBy }): Promise<ReleaseEntry> {
     const entry = await this.#desk.request(body);
     this.#bus.publish({ kind: "releases_changed" });
     return entry;
   }
 
   async press(press: ReleasePress): Promise<void> {
+    if (press.action === "open-anyway" || press.action === "dismiss") {
+      // Opening a card is not an approval: the card still waits for the owner's own press of Release.
+      if (press.action === "open-anyway") await this.#asks?.openAnyway(press.id);
+      else await this.#asks?.dismiss(press.id);
+      this.#bus.publish({ kind: "releases_changed" });
+      return;
+    }
+    let entry: ReleaseEntry | undefined;
     if (press.action === "edit") {
-      await this.#desk.edit(press.id, {
+      entry = await this.#desk.edit(press.id, {
         ...(press.version === undefined ? {} : { version: press.version }),
         ...(press.notes === undefined ? {} : { notes: press.notes }),
       });
-    } else if (press.action === "release") await this.#desk.release(press.id);
-    else if (press.action === "check-again") await this.#desk.checkAgain(press.id);
-    else this.#desk.notNow(press.id);
+    } else if (press.action === "release") entry = await this.#desk.release(press.id);
+    else if (press.action === "check-again") entry = await this.#desk.checkAgain(press.id);
+    else entry = this.#desk.notNow(press.id);
     this.#bus.publish({ kind: "releases_changed" });
+    // The request's own card changed, so its asker hears of it. A card the office opened itself is not told.
+    if (entry !== undefined) await this.#asks?.entryChanged(entry);
   }
 }

@@ -22,6 +22,21 @@ export interface ReleaseEntry {
   readonly lastTag?: string;
   /** True when Rosa proposed the version; false when the owner chose or edited it. */
   readonly suggested: boolean;
+  /** Who asked for this card through the relay (release-requests). Left out for a card opened on this computer. */
+  readonly askedBy?: AskedBy;
+}
+
+/** The asker of a card. `line` is what the thread wrote about itself: unchecked, shown as "said by the thread". */
+export interface AskedBy {
+  /** The thread's session id, as the office heard it. */
+  readonly thread: string;
+  /** The role the request claimed. */
+  readonly role: string;
+  /** When the relay took the request, in milliseconds since the epoch. */
+  readonly at: number;
+  /** False when the office did not recognise the asker and the owner opened the card anyway. */
+  readonly recognised: boolean;
+  readonly line?: string;
 }
 
 export interface ReleaseDeskDeps {
@@ -36,6 +51,7 @@ export interface ReleaseRequest {
   readonly version?: string;
   /** Pull requests the owner said must go in first. */
   readonly mustGoFirst?: readonly number[];
+  readonly askedBy?: AskedBy;
 }
 
 /**
@@ -46,6 +62,7 @@ export class ReleaseDesk {
   readonly #deps: ReleaseDeskDeps;
   readonly #entries = new Map<string, ReleaseEntry>();
   readonly #mustGoFirst = new Map<string, readonly number[]>();
+  readonly #askedBy = new Map<string, AskedBy>();
   /** Notes the owner wrote themselves: kept when the checks run again. */
   readonly #ownNotes = new Set<string>();
   /** Presses of Release still waiting for GitHub: a second press (double click, two windows) joins the first. */
@@ -58,6 +75,7 @@ export class ReleaseDesk {
   async request(request: ReleaseRequest): Promise<ReleaseEntry> {
     const id = this.#deps.newId();
     this.#mustGoFirst.set(id, request.mustGoFirst ?? []);
+    if (request.askedBy !== undefined) this.#askedBy.set(id, request.askedBy);
     return this.#refresh(id, request.repo, { version: request.version });
   }
 
@@ -120,9 +138,16 @@ export class ReleaseDesk {
     };
   }
 
+  /** The id of the card open for a project (ready or stopped), if any. */
+  openCardFor(repo: string): string | undefined {
+    return this.view().open.find((entry) => entry.repo === repo)?.id;
+  }
+
   #put(entry: ReleaseEntry): ReleaseEntry {
-    this.#entries.set(entry.id, entry);
-    return entry;
+    const askedBy = this.#askedBy.get(entry.id);
+    const kept = askedBy === undefined ? entry : { ...entry, askedBy };
+    this.#entries.set(entry.id, kept);
+    return kept;
   }
 
   async #refresh(
