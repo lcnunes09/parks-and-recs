@@ -46,3 +46,48 @@ for (const [name, width, height] of [
     expect(right).toBeLessThanOrEqual((panelBox?.x ?? 0) + (panelBox?.width ?? 0) + 1);
   });
 }
+
+for (const [name, width, height] of [
+  ["desktop", 1440, 900],
+  ["laptop", 1024, 600],
+  ["phone", 390, 844],
+  ["narrow phone", 320, 640],
+] as const) {
+  test(`A project heading keeps the project name on one line, whatever the counts say (${name})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(`${office.address}#key=${office.key}`);
+    await expect(page.getByRole("status")).toBeVisible();
+    // Several threads in one project with a hyphenated name, so the counts line is as long as it gets.
+    for (const id of ["one", "two", "three"]) {
+      await office.post("prompt_received", "builder", {
+        sessionId: `proj-${id}`,
+        sessionName: `Build part ${id}`,
+        project: "parks-and-recs",
+      });
+    }
+    const panel = page.getByRole("complementary", { name: "Threads" });
+    // On a short screen the column folds the quieter threads under one line; open it to see the heading.
+    const folded = panel.getByRole("button", { name: /more, folded/ });
+    if (await folded.isVisible()) await folded.click();
+    const heading = panel.locator(".proj-h", { hasText: "parks-and-recs" }).first();
+    await expect(heading).toBeVisible();
+    // Make the counts as long as they get in real use ("1 need you · 1 working · 5 answered").
+    await heading.locator(".since").evaluate((el) => {
+      el.innerHTML = '<b class="orange">1 need you</b> · 1 working · 5 answered';
+    });
+    const chip = heading.locator(".project");
+    // One line: the name's text takes a single line box (a wrapped name has two).
+    const lines = await chip.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+    });
+    expect(lines).toBe(1);
+    // The counts never push the chip out of the heading, and the heading stays one row tall.
+    const headBox = await heading.boundingBox();
+    expect(headBox?.height ?? 999).toBeLessThan(44);
+    await page.screenshot({ path: `design-shots/${name.replace(" ", "-")}-project-heading.png` });
+  });
+}

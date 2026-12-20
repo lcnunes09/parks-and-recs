@@ -538,7 +538,13 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
               <span className="project" style={{ backgroundColor: projectColour(group.project) }}>
                 {group.name}
               </span>
-              <span className="since">
+              <span
+                className="since"
+                title={[
+                  ...(group.waiting > 0 ? [`${group.waiting} need you`] : []),
+                  ...phaseWords(group.counts),
+                ].join(" · ")}
+              >
                 {group.waiting > 0 && <b className="orange">{group.waiting} need you</b>}
                 {group.waiting > 0 && phaseWords(group.counts).length > 0 && " · "}
                 {phaseWords(group.counts).join(" · ")}
