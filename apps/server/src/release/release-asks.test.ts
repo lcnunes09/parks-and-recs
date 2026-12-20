@@ -428,6 +428,25 @@ describe("telling the asker what became of the card", () => {
   });
 });
 
+describe("two requests for the same open card", () => {
+  it("tells both askers when the card is released, and a restart brings back neither", async () => {
+    // The first request opens a card that stops; the second finds that card still open and shares it.
+    s.state.entry = entry({ state: "stopped", reason: "The main line's checks are running." });
+    await s.asks.take([row("a")]);
+    s.state.open = "e1";
+    await s.asks.take([row("b", { at: NOW - HOUR / 2 })]);
+
+    const released = entry({ state: "done", link: "https://github.com/o/project/releases/tag/v1.1.0" });
+    await s.asks.entryChanged(released);
+
+    expect(s.answers.filter((a) => a.status === "released").map((a) => a.id)).toEqual(["a", "b"]);
+    const restarted = build();
+    restarted.state.cards = new Set();
+    await restarted.asks.recover();
+    expect(restarted.opened).toEqual([]);
+  });
+});
+
 describe("after a restart", () => {
   it("opens the card again for a request whose card was lost, once, and not for one already answered", async () => {
     await s.asks.take([row("a")]);
