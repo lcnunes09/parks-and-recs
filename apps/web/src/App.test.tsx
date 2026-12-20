@@ -486,13 +486,12 @@ describe("App", () => {
       );
     });
 
-    it("does not list you in Free; your card opens from the You button in the Threads heading", () => {
+    it("does not list you in Free, and the Threads heading carries no portrait of you", () => {
       render(<App store={busy()} clock={() => NOW} />);
       fireEvent.click(within(free()).getByRole("button", { name: /free/ }));
       expect(within(free()).queryByRole("button", { name: /^You/ })).toBeNull();
       const panel = screen.getByRole("complementary", { name: "Threads" });
-      fireEvent.click(within(panel).getByRole("button", { name: /^You/ }));
-      expect(screen.getByRole("dialog", { name: /You/ })).toBeDefined();
+      expect(within(panel).queryByRole("button", { name: /^You/ })).toBeNull();
     });
   });
 
@@ -615,16 +614,16 @@ describe("App", () => {
     const Room = ({ ceoLook }: RoomProps) => <p>{`room: you have ${ceoLook.style} ${ceoLook.hair} hair`}</p>;
     render(<App store={store} clock={() => NOW} Room={Room} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /^You/ }));
+    act(() => {
+      store.getState().openYou(true);
+    });
     const look = screen.getByRole("group", { name: "Your look" });
     fireEvent.change(within(look).getByLabelText("Hair style"), { target: { value: "bun" } });
     fireEvent.change(within(look).getByLabelText("Hair colour"), { target: { value: "#b4472d" } });
 
     expect(screen.getByText("room: you have bun #b4472d hair")).toBeDefined();
-    const you = within(screen.getByRole("complementary", { name: "Threads" })).getByRole("button", {
-      name: /^You/,
-    });
-    expect([...you.querySelectorAll("[fill]")].map((e) => e.getAttribute("fill"))).toContain("#b4472d");
+    const card = screen.getByRole("dialog", { name: /You/ });
+    expect([...card.querySelectorAll("[fill]")].map((e) => e.getAttribute("fill"))).toContain("#b4472d");
   });
 
   it("Walk without a mouse: Walk to: Café from your card asks the office, and you walk when it says so", () => {
@@ -635,7 +634,9 @@ describe("App", () => {
     life.getState().show(lifeView(officeDay));
     render(<App store={store} clock={() => NOW} life={life} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /^You/ }));
+    act(() => {
+      store.getState().openYou(true);
+    });
     expect(screen.getByText("At your desk")).toBeDefined();
     fireEvent.click(
       within(screen.getByRole("group", { name: "Walk to" })).getByRole("button", { name: "Café" }),

@@ -16,7 +16,6 @@ import {
   NO_MODEL_RULES,
   projectColour,
   visibleGroups,
-  type FullLook,
   type ModelRules,
   type OfficeCodeView,
   type PanelRow,
@@ -24,7 +23,7 @@ import {
   type Question,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
-import { Avatar, CeoAvatar } from "./Avatar.tsx";
+import { Avatar } from "./Avatar.tsx";
 import { Star } from "./Star.tsx";
 import { SplitHandle } from "./SplitHandle.tsx";
 import { useColumnSplit } from "./use-column-split.ts";
@@ -50,9 +49,6 @@ export interface ThreadsPanelProps {
   readonly count: number;
   /** Picks a teammate: their card opens and their bubble shows in the room. */
   readonly onSelect: (agentId: string) => void;
-  /** Opens your own card. */
-  readonly onOpenYou: () => void;
-  readonly ceoLook: FullLook;
   /** Open approvals you may answer here. Left out, rows only point to the thread. */
   readonly questions?: readonly Question[];
   readonly onAnswer?: AnswerQuestion;
@@ -447,8 +443,6 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
     now,
     count,
     onSelect,
-    onOpenYou,
-    ceoLook,
     onTeamDetails,
     pullRequestFacts,
     modelRules = NO_MODEL_RULES,
@@ -474,6 +468,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
   const panelRef = useRef<HTMLElement>(null);
   const turn = props.turn ?? "chat";
   const split = useColumnSplit(panelRef, turn);
+  const sizes = split.sizes;
   const folding = props.narrow === true && !showFolded;
   const rowsOf = (group: ProjectGroup) =>
     folding ? group.rows.filter((r) => r.state === "needs" || r.roleMissing === true) : group.rows;
@@ -486,7 +481,6 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
     if (!next.delete(key)) next.add(key);
     return next;
   };
-  const sizes = split.sizes;
   return (
     <>
       <aside
@@ -502,15 +496,6 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
           <FoldHeader title="Threads" />
           <div className="threads-tools">
             <Filter groups={panel.groups} chosen={chosen} onChoose={setChosen} />
-            <button
-              type="button"
-              className="you-button"
-              aria-label="You, CEO"
-              title="You · CEO"
-              onClick={onOpenYou}
-            >
-              <CeoAvatar look={ceoLook} />
-            </button>
             {onTeamDetails !== undefined && (
               <button type="button" className="link-pill" onClick={onTeamDetails}>
                 Team details ↗

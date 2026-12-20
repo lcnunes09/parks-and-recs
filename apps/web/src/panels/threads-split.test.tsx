@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ThreadBoard } from "@parks-and-recs/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CEO_LOOK } from "../office-model/index.ts";
 import { named } from "../test-support/rows.ts";
 import { ThreadsPanel, type ThreadsPanelProps } from "./ThreadsPanel.tsx";
 import { SPLIT_KEY } from "./split-storage.ts";
@@ -27,8 +26,6 @@ function renderPanel(over: Partial<ThreadsPanelProps> = {}) {
     now: Date.UTC(2026, 11, 20, 12, 0),
     count: 0,
     onSelect: () => undefined,
-    onOpenYou: () => undefined,
-    ceoLook: CEO_LOOK,
     ...over,
   };
   return render(
@@ -93,8 +90,6 @@ describe("the Threads panel and its split handle", () => {
           now={Date.UTC(2026, 11, 20, 12, 0)}
           count={0}
           onSelect={() => undefined}
-          onOpenYou={() => undefined}
-          ceoLook={CEO_LOOK}
           turn="free"
         />
       </div>,
@@ -116,8 +111,6 @@ describe("the Threads panel and its split handle", () => {
           now={Date.UTC(2026, 11, 20, 12, 0)}
           count={1}
           onSelect={() => undefined}
-          onOpenYou={() => undefined}
-          ceoLook={CEO_LOOK}
         />
       </div>,
     );

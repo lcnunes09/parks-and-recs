@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { TestOffice } from "./office.ts";
+import { openYouCard, TestOffice } from "./office.ts";
 
 /**
  * Office life in a real browser. The office runs life (from a fixed seed, starting at 10:00, see office.ts), so the
@@ -33,7 +33,7 @@ test("you walk on a click but not on a drag; an agent called back to work ends a
   page.on("request", (request) => sent.push(request.url()));
 
   // Dragging is not walking.
-  await page.getByRole("button", { name: /^You/ }).click();
+  await openYouCard(page);
   const you = page.getByRole("dialog", { name: "You" });
   await expect(you).toContainText("At your desk");
   await page.mouse.move(900, 450);

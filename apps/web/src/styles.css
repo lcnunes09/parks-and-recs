@@ -37,6 +37,11 @@
   --pr-ready-fill: #e8f2ea;
   /* A row that needs fixing (no title or no role): yellow, dashed and marked, never the orange of an ask. */
   --radius: 12px;
+  /* The Board's Threads | Teammates switch: track and pill, each with words that read on it. */
+  --seg-track: #ece9e1;
+  --seg-ink: #1f2a24;
+  --seg-on-fill: #ffffff;
+  --seg-on-ink: #1f2a24;
   color-scheme: light;
 }
 
@@ -66,6 +71,10 @@
     --pr-failing-fill: #38301f;
     --pr-ready-ink: #8fd1a5;
     --pr-ready-fill: #1f3a2c;
+    --seg-track: #26332b;
+    --seg-ink: #e6efe8;
+    --seg-on-fill: #3f6b52;
+    --seg-on-ink: #ffffff;
     color-scheme: dark;
   }
 }
@@ -2299,7 +2308,7 @@ a.answer-place {
   padding: 3px;
   margin: 0 0 10px;
   border-radius: 999px;
-  background: #ece9e1;
+  background: var(--seg-track);
 }
 
 .board-page .seg button {
@@ -2308,13 +2317,14 @@ a.answer-place {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: inherit;
+  color: var(--seg-ink);
   font: inherit;
   cursor: pointer;
 }
 
 .board-page .seg button[aria-pressed="true"] {
-  background: #fff;
+  background: var(--seg-on-fill);
+  color: var(--seg-on-ink);
   box-shadow: 0 1px 4px #0002;
   font-weight: 600;
 }
@@ -3377,24 +3387,6 @@ a.thread-link {
   color: var(--muted);
 }
 
-/* Your own card: a small portrait in the Threads heading, since you are not listed in Free. */
-.threads-panel .you-button {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: none;
-}
-
-.threads-panel .you-button .avatar {
-  width: 22px;
-  height: 22px;
-}
-
 .threads-panel .folded-line {
   width: 100%;
   min-height: 32px;
@@ -4203,10 +4195,6 @@ a.thread-link {
   align-items: baseline;
   flex-wrap: wrap;
   gap: 10px;
-}
-
-.archive-head h2 {
-  margin: 0;
 }
 
 .archive-note {
