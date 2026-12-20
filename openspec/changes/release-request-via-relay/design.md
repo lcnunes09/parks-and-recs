@@ -63,7 +63,9 @@ secret `RELEASE_KEY`, with the relay accepting only that key on the request rout
    - `GET /release-requests/<id>`: cloud key or read key. Returns only `status`, `reason` and `link`. Nothing a caller
      sent is repeated, as for `/join`.
    Status words, a closed list: `waiting`, `card-open`, `released`, `not-now`, `held`, `dismissed`, `stopped`,
-   `expired`, `refused`. A `waiting` row older than 24 h reads as `expired` (computed at read time, as `joinStatus`
+   `expired`, `refused`, `replaced`. The asker's text for each is a fixed sentence (the status table in section 15.4 of the
+   Team Area Threads design and the capability scenarios); `held` never carries the reason code, and `waiting` carries the hours left.
+   `replaced` is written when a newer request for the same repo takes the place of a waiting one. A `waiting` row older than 24 h reads as `expired` (computed at read time, as `joinStatus`
    does; `expireJoins` style sweep on the write path, not a table scan on reads).
 3. **Table.** `release_requests(id PRIMARY KEY, repo, status, json, updated_seq)` plus an index on `updated_seq`.
    One more kind of change number in the same shelf pattern as hires. An `EXPLAIN QUERY PLAN` test proves no
@@ -92,11 +94,25 @@ secret `RELEASE_KEY`, with the relay accepting only that key on the request rout
       (they are the existing checks) and shows a stopped card with the reason when one fails. A request never
       bypasses or weakens a check; the press runs them again as today.
 7. **Held list.** `held` requests are kept in the office table with the claim shown (session, role, project, line,
-   time), exposed by `GET /releases` as `asked` and sent to windows with `releases_changed`. Two window presses
+   time) and a **reason code** (`never-heard`, `role-differs`, `project-differs`) plus what the thread really
+   reported (role or project) when only one differs. They are exposed by `GET /releases` as `asked` and sent to
+   windows with `releases_changed`. A sweep expires held rows after 24 h (outcome `expired`, a History entry,
+   status written back) and keeps at most 20 (oldest dropped with a `dropped` count, status `dismissed` written
+   back for each). Held rows and the refused-today count (a day counter in the office database, reset at local
+   midnight) are **not** inputs to the Needs you count, lantern, N key or tab counts; a test pins this. The board and
+   the Control tower's Releases table read them. Two window presses
    (never HTTP): `open-anyway` (calls `Releases.request()` with `askedBy.recognised = false`, so the card says so) and
    `dismiss` (`dismissed`, status written back). Extend `parseReleasePress` with those two actions; unknown
    actions are still refused.
-8. **The card's "asked by".** `ReleaseEntry` gets an optional `askedBy: { thread, role, at, recognised, line? }`.
+8. **The card's "asked by".** `ReleaseEntry` gets an optional
+   `askedBy: { thread, threadTitle?, teammate?, role, at, askedFor?, waitedMs, recognised, shortId, line? }`.
+   `threadTitle` and `teammate` are filled only when `recognised` is true; for a held request opened anyway they are
+   left out and the window shows `shortId` (the first six characters of the session id) with no thread link.
+   `askedFor` is the version or absent (shown as "any version"); `waitedMs` is the time from the request's own
+   `at` to the moment the card opened, and the window shows it only above five minutes. The same fields feed the
+   column row's one quiet line. Window copy lives in one place (a words table in `apps/web`), including the banned
+   words list ("verified", "trusted", "authenticated", "unauthorised", "suspicious", "blocked", "rejected",
+   "attacker"), which a test greps. Previous field list: `{ thread, role, at, recognised, line? }`.
    `POST /releases` locally leaves it out, so the card looks as today. The line is rendered as text, never HTML or
    markdown, and always prefixed "said by the thread".
 9. **Sending a request, the agent's side.** The cloud reporter (one bundled file the thread already has) gets one

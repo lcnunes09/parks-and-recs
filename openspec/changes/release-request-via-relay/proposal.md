@@ -18,11 +18,12 @@ pressing **Release**.
 - **The card says who asked.** It shows the thread, the role and the time of the request, next to the version, the
   notes and the checks you already see. A line the asker wrote is shown as "said by the thread", never as a fact.
 - **Strangers are held aside.** A request that does not come from a thread your office knows is **never turned into
-  a card by itself**. It sits in a small "Asked, not recognised" list where you can look at it and decide.
+  a card by itself**. It sits in a small "Asked, not recognised" list on Rosa's release board where you can look at
+  it and decide. It is quiet: it never counts toward Needs you, never sounds an alert and never appears in the column.
 - **While your computer is off, requests wait.** The relay keeps them for a day. If your computer is back within a
   day, the card opens. If not, the request expires and the agent can see that it did.
-- **The agent can see what happened to its request**: waiting, card open, released, "not now", held, expired or
-  refused with a plain reason. Only public facts are shared back (never notes, never your answers' wording).
+- **The agent can see what happened to its request**: waiting, card open, released, "not now", held, not accepted,
+  stopped, expired, replaced or refused with a plain reason. A stranger's request reads only "held". Only public facts are shared back (never notes, never your answers' wording).
 - **Pressing Release stays yours alone**, on your computer, in an office window. The GitHub identity that publishes
   also stays on your computer.
 
