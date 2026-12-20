@@ -1,4 +1,5 @@
 import type { FeatureView, LoneRow } from "./features.ts";
+import { RELEASE_GRACE_MS } from "./release-publish.ts";
 
 /**
  * What still needs the owner, in one place (spec: clear-stale-approvals). The panel, the header count, the tab
@@ -21,8 +22,11 @@ export interface PullRequestFact {
 /** Facts keyed by "owner/repo#12". Absent means the office could not tell, and then it makes no claim. */
 export type PullRequestFacts = ReadonlyMap<string, PullRequestFact>;
 
-/** Why work left the home list: its pull request ended, its thread ended, or it went quiet while asking. */
-export type ArchiveReason = "merged" | "closed" | "ended" | "quiet";
+/**
+ * Why work left the home list: its pull request ended, its release was published, its thread ended, or it went
+ * quiet while asking.
+ */
+export type ArchiveReason = "merged" | "closed" | "published" | "ended" | "quiet";
 
 /** The few facts the rules need about one piece of work. Plain data, so any list can be turned into candidates. */
 export interface OpenCandidate {
@@ -35,6 +39,8 @@ export interface OpenCandidate {
   readonly pullRequest?: string;
   /** Its thread is resolved or ended. */
   readonly ended?: boolean;
+  /** When the release it asked for was published, in milliseconds since the epoch (finish-release-row-when-published). */
+  readonly publishedAt?: number;
 }
 
 export interface Archived<T extends OpenCandidate> {
@@ -51,7 +57,7 @@ export function archiveReasonOf(
   facts: PullRequestFacts,
 ): { readonly reason: ArchiveReason; readonly at: number } | undefined {
   // Work that is going on is still alive, whatever its pull request says: a merged thread may start again.
-  if (!item.waiting) return undefined;
+  if (!item.waiting && item.publishedAt === undefined) return undefined;
 
   const pr = item.pullRequest === undefined ? undefined : facts.get(item.pullRequest.toLowerCase());
   // News after the merge or close means the thread is working on something new, so it is home again.
@@ -59,6 +65,13 @@ export function archiveReasonOf(
   if (pr !== undefined && pr.state !== "open" && !newer) {
     return { reason: pr.state, at: pr.at ?? now };
   }
+  // A published release is the real reason, so it wins over the thread ending or going quiet. Closing remarks from
+  // the thread within the grace window are part of finishing the release; later news means new work.
+  if (item.publishedAt !== undefined) {
+    const again = item.lastNewsAt !== undefined && item.lastNewsAt > item.publishedAt + RELEASE_GRACE_MS;
+    if (!again) return { reason: "published", at: item.publishedAt };
+  }
+  if (!item.waiting) return undefined;
   if (item.ended === true) return { reason: "ended", at: item.lastNewsAt ?? now };
   if (item.lastNewsAt !== undefined && now - item.lastNewsAt >= ARCHIVE_AFTER_MS) {
     return { reason: "quiet", at: item.lastNewsAt + ARCHIVE_AFTER_MS };
@@ -91,6 +104,7 @@ export function featureCandidate(feature: FeatureView): OpenCandidate {
     key: `feature:${feature.project}/${feature.name}`,
     waiting,
     lastNewsAt: Math.max(feature.lastSeenAt, feature.live?.lastEventAt ?? 0),
+    ...(feature.published !== undefined ? { publishedAt: feature.published.at } : {}),
     ...(pullRequest !== undefined ? { pullRequest } : {}),
   };
 }

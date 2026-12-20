@@ -1,7 +1,7 @@
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import { REPO_NAME } from "./github-port.ts";
-import type { HistoryEntry, HistoryRow, ReleaseHistory } from "./history.ts";
+import type { HistoryEntry, HistoryRow, PublishedRelease, ReleaseHistory } from "./history.ts";
 import type { ReleaseAsks, HeldView } from "./release-asks.ts";
 import type { AskedBy, ReleaseDesk, ReleaseEntry } from "./release-desk.ts";
 
@@ -111,6 +111,16 @@ export class Releases {
   /** Connects the requests that come through the relay (release-requests); without them nothing changes. */
   attachAsks(asks: AskDesk): void {
     this.#asks = asks;
+  }
+
+  /** What the release door published, from its own record (finish-release-row-when-published). */
+  published(): PublishedRelease[] {
+    return this.#history.published();
+  }
+
+  /** The requests a thread made that are still on the desk, so a newer one brings a finished row home. */
+  asks(): { thread: string; at: number }[] {
+    return this.#desk.asks();
   }
 
   /** The id of the card open for a project, if any. */

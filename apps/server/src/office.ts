@@ -27,6 +27,7 @@ import { ensureInstallId, ensureToken, type OfficeConfig } from "./config.ts";
 import { SqliteEventLog } from "./event-log/sqlite-event-log.ts";
 import Database from "better-sqlite3";
 import { openReleases } from "./release/open-releases.ts";
+import type { Releases } from "./release/releases.ts";
 import { startReleaseAsks } from "./release/start-release-asks.ts";
 import { rosaSettings } from "./release/rosa-setup.ts";
 import { funKeyFrom } from "./budget/anthropic-writer.ts";
@@ -247,6 +248,8 @@ export async function startOffice({
       bus.publish({ kind: "pull_requests_changed" });
     },
   });
+  // Rosa's door is opened further down; the projection reads what it published through this holder.
+  const releasesNow: { current: Releases | undefined } = { current: undefined };
   const projection: OfficeProjection = new OfficeProjection({
     log,
     bus,
@@ -257,12 +260,15 @@ export async function startOffice({
       names: () => featureDesk.names(),
       roles: () => featureDesk.roles(),
       merged: () => mergedPullRequests(pullRequestWatch.reading().records),
+      published: () => releasesNow.current?.published() ?? [],
+      asks: () => releasesNow.current?.asks() ?? [],
     },
   });
   projection.start();
   // A hire or let-go changes who is on the team, so what every window shows is worked out again.
   const stopTeamWatch = bus.subscribe((message) => {
-    if (message.kind === "team_changed") projection.refresh();
+    // A published release can finish a row, so the board is worked out again when releases change too.
+    if (message.kind === "team_changed" || message.kind === "releases_changed") projection.refresh();
   });
   // The model rule: the owner's standing approvals live in the same database; alerts are worked out live.
   const approvals = SqliteModelApprovals.open(config.dbPath);
@@ -441,7 +447,10 @@ export async function startOffice({
   const rosa = rosaSettings(officeEnv);
   const releases =
     rosa === undefined ? undefined : openReleases(rosa, config.dbPath, bus, () => clock.now().getTime());
+  releasesNow.current = releases;
   if (releases !== undefined) say("Rosa's release door is on.");
+  // Releases published before this start finish their rows as soon as the door is open.
+  if (releases !== undefined) projection.refresh();
   // The Release keeper may ask for a card through the relay: only when this office has a relay and Rosa's door.
   if (releases !== undefined && relayLine !== undefined && computerKey !== undefined) {
     releasesDb = new Database(config.dbPath);
