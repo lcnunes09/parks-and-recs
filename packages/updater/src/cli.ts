@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,6 +38,18 @@ function realPorts(): UpdaterPorts {
   };
 }
 
+/**
+ * Asks the connect command to put back hooks a settings reset removed. It acts only where the owner connected before,
+ * prints at most one line, and never throws.
+ */
+function repairClaudeConnection(): Promise<void> {
+  spawnSync(process.execPath, [resolve(codeRoot, "packages", "hooks", "src", "connect-cli.ts"), "repair"], {
+    stdio: "inherit",
+    timeout: 20_000,
+  });
+  return Promise.resolve();
+}
+
 /** The relay and cloud reporter steps, wired to git, wrangler and the reporter scripts (one-step-update). */
 function cloudPorts(): SyncCloudPorts {
   const root = codeRoot;
@@ -66,6 +79,7 @@ async function runCommand() {
       await new ClonePath(officeHome()).save(repoRoot()).catch(() => undefined);
       return await updateEverything({
         update: () => updateOffice(ports),
+        repairConnection: () => repairClaudeConnection(),
         syncCloud: () => syncCloud(cloudPorts()),
         restart: () => restartOffice(ports),
         log: (message) => {

@@ -5,6 +5,7 @@ import { answersOn } from "./answer-hook.ts";
 import { ask, readIfThere as read, writeAtomically, writeBackup } from "./cli-io.ts";
 import { addNoteToFile, noteIsInFile, removeNoteFromFile } from "./personal-notes-files.ts";
 import { NOTE_RULES } from "./personal-notes.ts";
+import { clearApproval, recordApproval, repairConnection } from "./repair.ts";
 import { linkTeam, planTeamLinks, unlinkTeam } from "./team-links.ts";
 import { withoutPlanLine } from "./plan-line-settings.ts";
 import { answerCommand, gateCommand, planConnect, planDisconnect, reporterCommand } from "./settings.ts";
@@ -85,6 +86,7 @@ async function connect(): Promise<number> {
   const plan = currentPlan();
   const { answering } = plan;
   if (plan.added.length === 0) {
+    recordApproval(officeHome);
     console.log("Claude Code is already connected to the office. Nothing to change.");
     await offerTeam();
     await offerNote();
@@ -106,13 +108,37 @@ async function connect(): Promise<number> {
   }
   writeBackup(backupPath, original);
   writeAtomically(settingsPath, plan.newText);
+  recordApproval(officeHome);
   console.log("Connected. New Claude Code sessions will show up in the office.");
   await offerTeam();
   await offerNote();
   return 0;
 }
 
+/** `repair`: run by parks-update. Puts back hooks a settings reset removed, only where you connected before. */
+function repair(): number {
+  const result = repairConnection({
+    settingsPath,
+    backupPath,
+    officeHome,
+    command,
+    answer: currentPlan().answering ? answer : undefined,
+    gate,
+  });
+  if (result.status === "repaired") {
+    console.log(
+      `Repaired the Claude Code connection: put back ${String(result.restored)} office hooks in ${settingsPath} (backup: ${backupPath}).`,
+    );
+  } else if (result.status === "unreadable") {
+    console.log(
+      `Left ${settingsPath} alone: it is not valid settings. Fix it, then run npm run office:connect-claude.`,
+    );
+  }
+  return 0;
+}
+
 function disconnect(): number {
+  clearApproval(officeHome);
   const unlinked = unlinkTeam(teamSource, teamTarget);
   if (unlinked.length > 0) console.log(`Removed ${String(unlinked.length)} team helper links.`);
   if (removeNoteFromFile(notePath) === "removed") console.log("Removed the standing rules block.");
@@ -136,4 +162,6 @@ process.exitCode =
       ? disconnect()
       : action === "status"
         ? status()
-        : (console.error("Usage: connect-cli <connect|disconnect|status>"), 2);
+        : action === "repair"
+          ? repair()
+          : (console.error("Usage: connect-cli <connect|disconnect|status|repair>"), 2);

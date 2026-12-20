@@ -7,6 +7,8 @@
  */
 export interface EverythingSteps {
   update(): Promise<{ status: string }>;
+  /** Puts back the Claude Code hooks a settings reset removed, where the owner connected before (connect-every-project). */
+  repairConnection?(): Promise<void>;
   syncCloud(): Promise<void>;
   restart(): Promise<{ status: string }>;
   log(message: string): void;
@@ -20,6 +22,14 @@ export async function updateEverything(steps: EverythingSteps): Promise<{ status
     // A failed step prints one plain line (for example GitHub's rate limit), not a stack trace.
     steps.log(error instanceof Error ? error.message : String(error));
     result = { status: "failed" };
+  }
+  // Only a previously approved connection is repaired; a problem here never blocks the cloud steps or the restart.
+  try {
+    await steps.repairConnection?.();
+  } catch (error) {
+    steps.log(
+      `Could not check the Claude Code connection: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
   await steps.syncCloud();
   return result.status === "up_to_date" ? steps.restart() : result;

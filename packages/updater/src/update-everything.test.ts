@@ -15,6 +15,10 @@ function fakes(updateResult: { status: string } | Error | string, restartStatus 
         if (typeof updateResult === "string") return Promise.reject(new Error(updateResult));
         return Promise.resolve(updateResult);
       },
+      repairConnection: () => {
+        order.push("repair");
+        return Promise.resolve();
+      },
       syncCloud: () => {
         order.push("cloud");
         return Promise.resolve();
@@ -32,14 +36,14 @@ describe("updateEverything (one-step-update)", () => {
   it("Nothing changed: updates, does the cloud steps, then restarts once so a changed setting takes effect", async () => {
     const { order, steps } = fakes({ status: "up_to_date" });
     const result = await updateEverything(steps);
-    expect(order).toEqual(["update", "cloud", "restart"]);
+    expect(order).toEqual(["update", "repair", "cloud", "restart"]);
     expect(result.status).toBe("restarted");
   });
 
   it("A new release: the update already restarted the office, so it is not restarted a second time", async () => {
     const { order, steps } = fakes({ status: "updated" });
     const result = await updateEverything(steps);
-    expect(order).toEqual(["update", "cloud"]);
+    expect(order).toEqual(["update", "repair", "cloud"]);
     expect(result.status).toBe("updated");
   });
 
@@ -47,7 +51,7 @@ describe("updateEverything (one-step-update)", () => {
     for (const status of ["failed", "rolled_back", "port_taken", "checksum_mismatch"]) {
       const { order, steps } = fakes({ status });
       expect((await updateEverything(steps)).status).toBe(status);
-      expect(order).toEqual(["update", "cloud"]);
+      expect(order).toEqual(["update", "repair", "cloud"]);
     }
   });
 
@@ -56,11 +60,29 @@ describe("updateEverything (one-step-update)", () => {
     const result = await updateEverything(steps);
     expect(result.status).toBe("failed");
     expect(logs).toContain("GitHub said slow down");
-    expect(order).toEqual(["update", "cloud"]);
+    expect(order).toEqual(["update", "repair", "cloud"]);
   });
 
   it("A restart that fails is the result you get, so the command exits with an error", async () => {
     const { steps } = fakes({ status: "up_to_date" }, "failed");
     expect((await updateEverything(steps)).status).toBe("failed");
+  });
+
+  it("A failing repair never stops the cloud steps or the restart; it prints one plain line", async () => {
+    const { order, logs, steps } = fakes({ status: "up_to_date" });
+    const result = await updateEverything({
+      ...steps,
+      repairConnection: () => Promise.reject(new Error("settings are locked")),
+    });
+    expect(order).toEqual(["update", "cloud", "restart"]);
+    expect(result.status).toBe("restarted");
+    expect(logs).toEqual(["Could not check the Claude Code connection: settings are locked"]);
+  });
+
+  it("Works without a repair step (older callers)", async () => {
+    const { order, steps } = fakes({ status: "up_to_date" });
+    const { repairConnection: _unused, ...withoutRepair } = steps;
+    await updateEverything(withoutRepair);
+    expect(order).toEqual(["update", "cloud", "restart"]);
   });
 });
