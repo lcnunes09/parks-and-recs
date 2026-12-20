@@ -17,7 +17,7 @@ earlier holding place on the Generalist labelled "no role yet".
 - **THEN** the second is an extra Generalist, and both rows say "Role not chosen"
 
 ### Requirement: One tap chooses the role
-Each "Role not chosen" row SHALL offer one tap per role. Choosing one SHALL seat the thread on that role's teammate
+Each "Role not chosen" row SHALL show one tap per role, always visible on the row however many such rows there are. Choosing one SHALL seat the thread on that role's teammate
 for the rest of its life, remove the "Role not chosen" mark, and be remembered on every computer. A role found
 later in the thread's own title or first message SHALL NOT override a role she chose.
 
@@ -26,8 +26,8 @@ later in the thread's own title or first message SHALL NOT override a role she c
 - **THEN** the thread moves to the reviewer, the mark goes, and the choice is the same on her other computers
 
 ### Requirement: Untagged threads are never silent
-The Threads panel SHALL show how many threads have no role chosen, in one quiet line, so an untagged thread cannot
-go unnoticed. That line SHALL NOT raise the Needs you count.
+The Threads panel SHALL show how many threads have no role chosen, in one quiet line between the panel header and the first
+project, so an untagged thread cannot go unnoticed. The line SHALL be hidden at zero and SHALL NOT raise the Needs you count.
 
 #### Scenario: Three untagged threads
 - **WHEN** three threads have no role chosen
