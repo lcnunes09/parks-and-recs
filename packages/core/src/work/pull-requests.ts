@@ -1,0 +1,60 @@
+/**
+ * What the office knows about pull requests (spec: read-pr-state-for-phases). Only the state is ever kept: no title,
+ * text, author, comment or file, so nothing a pull request says can reach the office or steer it.
+ */
+
+export type PullRequestState = "draft" | "open" | "merged" | "closed";
+
+/** One pull request as the reader keeps it. `at` is when it was merged or closed (ms since the epoch), when known. */
+export interface PullRequestRecord {
+  readonly repo: string;
+  readonly number: number;
+  readonly branch: string;
+  readonly state: PullRequestState;
+  readonly at?: number;
+}
+
+/**
+ * The read-only port the server's GitHub reader fills. Core never imports the reader (dependency inversion), so
+ * tests use a fake that returns canned records.
+ */
+export interface PullRequestSource {
+  list(repo: string): Promise<readonly PullRequestRecord[]>;
+}
+
+/** Whether the office can read GitHub right now: not set up, reading fine, or the last good answer has gone stale. */
+export type PullRequestStatus = "connected" | "not_connected" | "old";
+
+/** What windows are told: the records and how far to trust them. */
+export interface PullRequestReading {
+  readonly status: PullRequestStatus;
+  readonly records: readonly PullRequestRecord[];
+}
+
+/** The same "owner/repo#12" name a thread's note carries for the pull request it opened. */
+export function pullRequestKey(record: Pick<PullRequestRecord, "repo" | "number">): string {
+  return `${record.repo}#${String(record.number)}`;
+}
+
+/** The state of one pull request as the Archive rule reads it; a draft is still open. */
+export interface PullRequestFactOf {
+  readonly state: "open" | "merged" | "closed";
+  readonly at?: number;
+}
+
+/** Facts keyed by "owner/repo#12". A pull request that is absent is one the office could not tell about. */
+export function pullRequestFactsOf(records: readonly PullRequestRecord[]): Map<string, PullRequestFactOf> {
+  const facts = new Map<string, PullRequestFactOf>();
+  for (const r of records) {
+    facts.set(pullRequestKey(r), {
+      state: r.state === "draft" ? "open" : r.state,
+      ...(r.at !== undefined ? { at: r.at } : {}),
+    });
+  }
+  return facts;
+}
+
+/** The pull requests the owner has merged: a merge is the approval of the step that opened it. Closed approves nothing. */
+export function mergedPullRequests(records: readonly PullRequestRecord[]): ReadonlySet<string> {
+  return new Set(records.filter((r) => r.state === "merged").map(pullRequestKey));
+}

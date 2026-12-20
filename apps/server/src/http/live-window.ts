@@ -12,6 +12,7 @@ import {
   type NeedsYouAlerts,
   type SeatedMember,
   type PlanView,
+  type PullRequestReading,
   type WalkTo,
   type WorkView,
 } from "@parks-and-recs/core";
@@ -79,6 +80,8 @@ export interface LiveWindowDeps {
   readonly modelRules?: Pick<ModelRules, "view" | "approveAlert" | "approveAsked" | "remove">;
   /** Your feature approvals and thread names (work-pipeline). Left out, windows get no features and cannot approve. */
   readonly features?: Pick<FeatureDesk, "approve" | "name" | "chooseRole">;
+  /** What the office can read of pull requests (read-pr-state-for-phases). Left out, windows are told nothing. */
+  readonly pullRequests?: () => PullRequestReading;
   /** Your "Needs you alerts" switches, kept by the office for every window (spec: needs-you-alert). */
   readonly alerts?: Pick<AlertSettings, "view" | "set">;
   /** The names you gave projects, kept by the office for every window (spec: tidy-office-panels). */
@@ -269,6 +272,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       ...(deps.modelRules !== undefined ? { modelRules: deps.modelRules.view() } : {}),
       ...(deps.alerts !== undefined ? { alerts: deps.alerts.view() } : {}),
       features: deps.projection.features(),
+      ...(deps.pullRequests !== undefined ? { pullRequests: deps.pullRequests() } : {}),
       threads: deps.projection.threads(),
       ...(deps.projectNames !== undefined ? { projectNames: deps.projectNames.view() } : {}),
       ...(deps.work !== undefined ? { work: deps.work() } : {}),
@@ -291,6 +295,8 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       }
       if (message.kind === "team_changed") send({ type: "team", team: deps.team });
       if (message.kind === "threads_changed") send({ type: "threads", threads: message.threads });
+      if (message.kind === "pull_requests_changed" && deps.pullRequests !== undefined)
+        send({ type: "pull_requests", pullRequests: deps.pullRequests() });
       if (message.kind === "features_changed") send({ type: "features", features: message.features });
       if (message.kind === "alerts_changed") send({ type: "alerts", alerts: message.alerts });
       if (message.kind === "releases_changed" && deps.releases !== undefined)

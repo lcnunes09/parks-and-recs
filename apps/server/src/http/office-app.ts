@@ -92,6 +92,8 @@ export interface OfficeAppDeps {
   readonly modelRules?: ModelRules;
   /** Your feature approvals and thread names (work-pipeline). Left out, windows cannot approve or name. */
   readonly features?: LiveWindowDeps["features"];
+  /** What the office can read of pull requests (read-pr-state-for-phases). Left out, windows are told nothing. */
+  readonly pullRequests?: LiveWindowDeps["pullRequests"];
   /** Your "Needs you alerts" switches. Left out, windows get none and keep every part on. */
   readonly alerts?: LiveWindowDeps["alerts"];
   /** The names you gave projects. Left out, windows keep the office's names. */
@@ -357,6 +359,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         ...(modelRules !== undefined ? { modelRules } : {}),
         ...(deps.alerts !== undefined ? { alerts: deps.alerts } : {}),
         ...(deps.features !== undefined ? { features: deps.features } : {}),
+        ...(deps.pullRequests !== undefined ? { pullRequests: deps.pullRequests } : {}),
         ...(deps.projectNames !== undefined ? { projectNames: deps.projectNames } : {}),
         ...(deps.releases !== undefined ? { releases: deps.releases } : {}),
         ...(deps.officeCode !== undefined ? { officeCode: deps.officeCode } : {}),

@@ -24,6 +24,17 @@ export {
   type ChatRow,
   type LoneRow,
 } from "./features.ts";
+export {
+  mergedPullRequests,
+  pullRequestFactsOf,
+  pullRequestKey,
+  type PullRequestFactOf,
+  type PullRequestReading,
+  type PullRequestRecord,
+  type PullRequestSource,
+  type PullRequestState,
+  type PullRequestStatus,
+} from "./pull-requests.ts";
 export { waitingWords, type WaitingWords } from "./waiting-words.ts";
 export {
   roleOfKey,

@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import type { AgentEvent, EventType } from "../events/index.ts";
+import type { Clock, Roster, RosterAgent } from "../state/index.ts";
+import { deriveFeatures } from "./features.ts";
+import {
+  mergedPullRequests,
+  pullRequestFactsOf,
+  pullRequestKey,
+  type PullRequestRecord,
+} from "./pull-requests.ts";
+
+const REPO = "lcnunes09/parks-and-recs";
+const record = (number: number, state: PullRequestRecord["state"], at?: number): PullRequestRecord => ({
+  repo: REPO,
+  number,
+  branch: "feat/topic",
+  state,
+  ...(at !== undefined ? { at } : {}),
+});
+
+describe("pull request facts", () => {
+  it("names a pull request the same way a thread's note does", () => {
+    expect(pullRequestKey(record(300, "open"))).toBe("lcnunes09/parks-and-recs#300");
+  });
+
+  it("keeps only the state and the time, and counts a draft as open", () => {
+    const facts = pullRequestFactsOf([record(1, "draft"), record(2, "merged", 50), record(3, "closed", 60)]);
+    expect(facts.get(`${REPO}#1`)).toEqual({ state: "open" });
+    expect(facts.get(`${REPO}#2`)).toEqual({ state: "merged", at: 50 });
+    expect(facts.get(`${REPO}#3`)).toEqual({ state: "closed", at: 60 });
+    expect(facts.get(`${REPO}#4`)).toBeUndefined();
+  });
+
+  it("lists only merged pull requests as approving", () => {
+    const merged = mergedPullRequests([
+      record(1, "open"),
+      record(2, "merged"),
+      record(3, "closed"),
+      record(4, "draft"),
+    ]);
+    expect([...merged]).toEqual([`${REPO}#2`]);
+  });
+});
+
+const T0 = Date.parse("2026-12-08T10:00:00-07:00");
+const MINUTE = 60_000;
+const clock = (ms: number): Clock => ({ now: () => new Date(ms) });
+const team: RosterAgent[] = [
+  { id: "generalist", scheduled: false, kind: "main-session" },
+  { id: "spec-writer", scheduled: false, kind: "claude-code-subagent" },
+  { id: "builder", scheduled: false, kind: "claude-code-subagent" },
+];
+const roster: Roster = { agents: () => team };
+let counter = 0;
+function note(type: EventType, at: number, extra: Partial<AgentEvent> = {}): AgentEvent {
+  counter += 1;
+  return {
+    eventId: `merge-${String(counter)}`,
+    agentId: "generalist",
+    sessionId: "s1",
+    project: "parks-and-recs",
+    type,
+    occurredAt: new Date(at).toISOString(),
+    source: "claude_code_hook",
+    feature: "topic",
+    sessionName: "Spec writer: Topic",
+    pullRequest: `${REPO}#300`,
+    ...extra,
+  };
+}
+const finishedSpec = [
+  note("session_started", T0),
+  note("prompt_received", T0 + 1_000),
+  note("session_finished", T0 + MINUTE),
+];
+const board = (merged: ReadonlySet<string>) =>
+  deriveFeatures(finishedSpec, clock(T0 + 10 * MINUTE), roster, [], new Map(), merged)[0];
+
+describe("a merged pull request approves its step", () => {
+  it("keeps waiting while the pull request is open", () => {
+    expect(board(new Set())?.waiting).toBe("spec");
+  });
+
+  it("counts the step as approved once its pull request is merged, with no tap", () => {
+    const view = board(new Set([`${REPO}#300`]));
+    expect(view?.waiting).toBeUndefined();
+    expect(view?.readyFor).toBe("build");
+  });
+
+  it("ignores a merge of some other pull request", () => {
+    expect(board(new Set([`${REPO}#301`]))?.waiting).toBe("spec");
+  });
+});

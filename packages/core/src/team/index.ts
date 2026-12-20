@@ -6,6 +6,7 @@ export {
   parseRoster,
   parseMaxExtras,
   parseQuickFixModel,
+  parseGithubRepos,
   parseThreadOrder,
   teamFrom,
   type TeamMember,

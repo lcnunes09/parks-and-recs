@@ -31,6 +31,8 @@ export interface OfficeProjectionDeps {
     names(): ReadonlyMap<string, string>;
     /** The roles the owner chose for threads that named none, by thread. */
     roles?(): ReadonlyMap<string, string>;
+    /** The pull requests the owner has merged ("owner/repo#12"): a merge approves the step that opened it. */
+    merged?(): ReadonlySet<string>;
   };
 }
 
@@ -112,7 +114,14 @@ export class OfficeProjection {
 
   private featuresNow(): FeatureView[] {
     const notes = this.deps.featureNotes;
-    return featuresFrom(this.seated(), this.deps.clock, this.deps.roster, notes?.approvals(), notes?.names());
+    return featuresFrom(
+      this.seated(),
+      this.deps.clock,
+      this.deps.roster,
+      notes?.approvals(),
+      notes?.names(),
+      notes?.merged?.(),
+    );
   }
 
   private threadsNow(): ThreadBoard {

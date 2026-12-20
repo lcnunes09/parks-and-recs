@@ -12,6 +12,8 @@ import {
   type HireRecord,
   type PlanLimits,
   type PlanView,
+  mergedPullRequests,
+  type PullRequestSource,
   type Roster,
   type SeatedMember,
 } from "@parks-and-recs/core";
@@ -59,6 +61,8 @@ import { FeatureDesk } from "./work/feature-desk.ts";
 import { SqliteFeatureBook } from "./work/sqlite-feature-book.ts";
 import { SqliteSeatBook } from "./seats/sqlite-seat-book.ts";
 import { startTicker } from "./ticker.ts";
+import { githubPullRequestSource } from "./github/github-pull-requests.ts";
+import { PullRequestWatch } from "./github/pull-request-watch.ts";
 import { SqlitePlanBook } from "./work/sqlite-plan-book.ts";
 import { WorkTokens } from "./work/work-tokens.ts";
 
@@ -91,6 +95,13 @@ export interface OfficeDeps {
    * tests), the office never checks; main.ts supplies the real one.
    */
   readonly updateChecks?: { readonly run: () => Promise<void> };
+  /**
+   * The repositories whose pull request state the office may read (read-pr-state-for-phases). Left out or empty, the
+   * office reads nothing and works from its threads alone.
+   */
+  readonly githubRepos?: readonly string[];
+  /** Stands in for GitHub in tests. Left out, the real reader is used once a read token is set. */
+  readonly pullRequestSource?: PullRequestSource;
 }
 
 export interface RunningOffice {
@@ -131,6 +142,8 @@ export async function startOffice({
   hostname = machineHostname(),
   funWriter,
   updateChecks,
+  githubRepos = [],
+  pullRequestSource,
 }: OfficeDeps): Promise<RunningOffice> {
   const token = ensureToken(config.tokenPath);
   // A second, read-only key for widgets: it opens the dashboard summary and nothing else.
@@ -200,7 +213,21 @@ export async function startOffice({
     ...(roster.threadOrder !== undefined ? { threadOrder: () => roster.threadOrder?.() ?? [] } : {}),
     ...(roster.maxExtras !== undefined ? { maxExtras: () => roster.maxExtras?.() ?? 0 } : {}),
   };
-  const projection = new OfficeProjection({
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
+  const officeEnv = readFileSync(config.tokenPath, "utf8");
+  // What the office can read of pull requests, read-only (read-pr-state-for-phases). The token stays in this file's
+  // settings: it goes to GitHub and nowhere else, never to a window, a log or the database.
+  const readToken = settingOf(officeEnv, "GITHUB_READ_TOKEN");
+  const pullRequestWatch = new PullRequestWatch({
+    source: pullRequestSource ?? githubPullRequestSource({ token: readToken ?? "" }),
+    repos: githubRepos,
+    hasToken: readToken !== undefined && readToken.length > 0,
+    changed: () => {
+      projection.refresh();
+      bus.publish({ kind: "pull_requests_changed" });
+    },
+  });
+  const projection: OfficeProjection = new OfficeProjection({
     log,
     bus,
     clock,
@@ -209,6 +236,7 @@ export async function startOffice({
       approvals: () => featureDesk.approvals(),
       names: () => featureDesk.names(),
       roles: () => featureDesk.roles(),
+      merged: () => mergedPullRequests(pullRequestWatch.reading().records),
     },
   });
   projection.start();
@@ -226,8 +254,6 @@ export async function startOffice({
     today: () => localDate(clock.now()),
   });
   modelRules.start();
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's config
-  const officeEnv = readFileSync(config.tokenPath, "utf8");
   // A setting on two lines is how a replaced key can linger. Say so (names only), so it is easy to tidy up.
   for (const name of repeatedSettings(officeEnv))
     say(
@@ -487,6 +513,7 @@ export async function startOffice({
     modelRules,
     alerts,
     features: featureDesk,
+    pullRequests: () => pullRequestWatch.reading(),
     projectNames,
   });
   await app.listen({ host: LOOPBACK, port: config.port });
@@ -506,6 +533,8 @@ export async function startOffice({
           },
         });
 
+  const pullRequestPolling = repeat(() => pullRequestWatch.poll(), 5_000);
+
   const bound = app.server.address();
   const port = bound && typeof bound === "object" ? bound.port : config.port;
   const host = bound && typeof bound === "object" ? bound.address : LOOPBACK;
@@ -513,6 +542,7 @@ export async function startOffice({
   return {
     address: { host, port },
     async stop() {
+      pullRequestPolling.stop();
       checks?.stop();
       relay?.stop();
       joinSync?.stop();

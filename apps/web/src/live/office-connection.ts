@@ -5,6 +5,8 @@ import {
   parseAlerts,
   type ChatLine,
   type FeatureView,
+  type PullRequestReading,
+  type PullRequestRecord,
   type ChatRow,
   type LoneRow,
   type ThreadBoard,
@@ -59,6 +61,8 @@ export type ConnectionEvent =
       readonly team: readonly SeatedMember[];
       /** Open approvals you may answer here; only when answering from the office is on. */
       readonly questions?: readonly Question[];
+      /** What the office can read of pull requests, read-only. Left out by an older office. */
+      readonly pullRequests?: PullRequestReading;
       /** The office's own token budget (numbers only). Left out by an older office. */
       readonly budget?: Budget;
       /** Whether this office is set up to hear the Cloud crew; never the relay's address or keys. */
@@ -110,6 +114,8 @@ export type ConnectionEvent =
   | { readonly type: "team"; readonly team: readonly SeatedMember[] }
   /** The board of features changed (work-pipeline). */
   | { readonly type: "features"; readonly features: readonly FeatureView[] }
+  /** What the office can read of pull requests changed (read-pr-state-for-phases). */
+  | { readonly type: "pull_requests"; readonly pullRequests: PullRequestReading }
   /** The threads in line, or with no role, changed (seat-threads-by-role). */
   | { readonly type: "threads"; readonly threads: ThreadBoard }
   /** You (in this or another window) changed a "Needs you alerts" switch. */
@@ -174,6 +180,31 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 /** Only a release tag or "dev" is shown, so the title can never carry anything else. */
 const isVersion = (value: unknown): value is string =>
   typeof value === "string" && /^(v\d{1,4}\.\d{1,4}\.\d{1,4}|dev)$/.test(value);
+const PULL_REQUEST_STATES: readonly unknown[] = ["draft", "open", "merged", "closed"];
+/** One pull request, rebuilt from only the five facts the office keeps, so nothing else a message carries is held. */
+function pullRequestRecordOf(value: unknown): PullRequestRecord | undefined {
+  if (!isObject(value)) return undefined;
+  const { repo, number, branch, state, at } = value;
+  if (typeof repo !== "string" || typeof number !== "number" || typeof branch !== "string") return undefined;
+  if (!PULL_REQUEST_STATES.includes(state)) return undefined;
+  return {
+    repo,
+    number,
+    branch,
+    state: state as PullRequestRecord["state"],
+    ...(typeof at === "number" ? { at } : {}),
+  };
+}
+function pullRequestReadingOf(value: unknown): PullRequestReading | undefined {
+  if (!isObject(value) || !Array.isArray(value.records)) return undefined;
+  const status = value.status;
+  if (status !== "connected" && status !== "not_connected" && status !== "old") return undefined;
+  const records = value.records.flatMap((r: unknown) => {
+    const record = pullRequestRecordOf(r);
+    return record === undefined ? [] : [record];
+  });
+  return { status, records };
+}
 const isFeatureView = (value: unknown): value is FeatureView =>
   isObject(value) &&
   typeof value.project === "string" &&
@@ -245,6 +276,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     const alerts = parseAlerts(message.alerts);
     const projectNames = projectNamesOf(message.projectNames);
     const threads = threadBoardOf(message.threads);
+    const pullRequests = pullRequestReadingOf(message.pullRequests);
     const officeCode = parseOfficeCodeView(message.officeCode);
     const releases = parseReleasesView(message.releases);
     return {
@@ -265,6 +297,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(isWorkView(message.work) ? { work: message.work } : {}),
       ...(isPlanView(message.plan) ? { plan: message.plan } : {}),
       ...(Array.isArray(message.features) ? { features: message.features.filter(isFeatureView) } : {}),
+      ...(pullRequests !== undefined ? { pullRequests } : {}),
       ...(threads !== undefined ? { threads } : {}),
       ...(Array.isArray(message.projects) ? { projects: message.projects.filter(isHeardProject) } : {}),
       ...(projectNames !== undefined ? { projectNames } : {}),
@@ -295,6 +328,10 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     return { type: "team", team: message.team.filter(isSeatedMember) };
   if (message.type === "features" && Array.isArray(message.features))
     return { type: "features", features: message.features.filter(isFeatureView) };
+  if (message.type === "pull_requests") {
+    const pullRequests = pullRequestReadingOf(message.pullRequests);
+    return pullRequests === undefined ? undefined : { type: "pull_requests", pullRequests };
+  }
   if (message.type === "threads") {
     const threads = threadBoardOf(message.threads);
     return threads === undefined ? undefined : { type: "threads", threads };
