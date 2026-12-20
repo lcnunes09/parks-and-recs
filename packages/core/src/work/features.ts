@@ -12,7 +12,7 @@ import {
 import { chainOf, KIND_TO_STAGE, nextStage, ROLE_TO_STAGE, STAGES, type Stage } from "./stages.ts";
 import { waitingWords, type WaitingWords } from "./waiting-words.ts";
 import { titleWithoutRole } from "./thread-role.ts";
-import { pullRequestToShow, type PullRequestRecord } from "./pull-requests.ts";
+import { pullRequestOnBranch, pullRequestToShow, type PullRequestRecord } from "./pull-requests.ts";
 import { tiePublishes, type NewerAsk, type PublishRecord, type ReleaseTie } from "./release-publish.ts";
 
 /** The owner's tap that a stage of a feature is approved. Recorded by the office, never inferred from a note. */
@@ -37,6 +37,11 @@ export interface FeatureStep {
   readonly threadId?: string;
   /** The pull request that thread opened ("owner/repo#12"), so the row can link to it. */
   readonly pullRequest?: string;
+  /**
+   * A pull request found by the thread's branch when its notes named none. It only shows on the row and settles it
+   * in the Archive; it never approves a step or hides the Approve tap, because the thread did not report it.
+   */
+  readonly branchPullRequest?: string;
   /** Whether someone is working here right now. */
   readonly working: boolean;
   /** The Ship step only: its release was published, so the step is finished. */
@@ -111,6 +116,7 @@ interface Sighting {
   readonly since?: number;
   readonly live?: ThreadLive;
   readonly pullRequest?: string;
+  readonly branchPullRequest?: string;
   /** Set for a quick fix's thread: it decides the row's chain. */
   readonly quick?: true;
 }
@@ -126,7 +132,15 @@ function sightingsOf(
   nowMs: number,
   records: readonly PullRequestRecord[],
 ): readonly Sighting[] {
-  const pullRequest = pullRequestToShow(session.pullRequest, session.branch, records);
+  // The thread's own report decides approvals; a pull request found only by its branch is for display (see FeatureStep).
+  const pullRequest =
+    session.pullRequest === undefined
+      ? undefined
+      : pullRequestToShow(session.pullRequest, session.branch, records);
+  const branchPullRequest =
+    session.pullRequest === undefined && session.branch !== undefined
+      ? pullRequestOnBranch(session.branch, records)
+      : undefined;
   const out: Sighting[] = [];
   const stage =
     session.role !== undefined
@@ -149,6 +163,7 @@ function sightingsOf(
       since: session.sessionSince,
       live: liveOf(session),
       ...(pullRequest !== undefined ? { pullRequest } : {}),
+      ...(branchPullRequest !== undefined ? { branchPullRequest } : {}),
       ...(session.role?.quick === true ? { quick: true as const } : {}),
     });
   }
@@ -199,6 +214,7 @@ function viewOf(
       ...(last?.model !== undefined ? { model: last.model } : {}),
       ...(last?.threadId !== undefined ? { threadId: last.threadId } : {}),
       ...(last?.pullRequest !== undefined ? { pullRequest: last.pullRequest } : {}),
+      ...(last?.branchPullRequest !== undefined ? { branchPullRequest: last.branchPullRequest } : {}),
       working: here.some((s) => s.active),
     };
   });
@@ -247,7 +263,9 @@ function viewOf(
   return {
     ...base,
     stage: current,
-    ...(currentStep?.pullRequest !== undefined ? { pullRequest: currentStep.pullRequest } : {}),
+    ...(currentStep?.pullRequest !== undefined || currentStep?.branchPullRequest !== undefined
+      ? { pullRequest: currentStep.pullRequest ?? currentStep.branchPullRequest }
+      : {}),
     ...(waiting !== undefined ? { canApprove: waitingStep?.pullRequest === undefined } : {}),
     ...(holder !== undefined ? { holder: holder.teammate } : {}),
     ...(holder?.threadId !== undefined ? { threadId: holder.threadId } : {}),

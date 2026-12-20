@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AgentEvent, EventType, WorkKind } from "../events/index.ts";
 import type { Clock, Roster, RosterAgent } from "../state/index.ts";
 import { deriveFeatures, type FeatureApproval } from "./features.ts";
+import type { PullRequestRecord } from "./pull-requests.ts";
 import type { PublishRecord } from "./release-publish.ts";
 
 const T0 = Date.parse("2026-12-07T10:00:00-07:00");
@@ -285,5 +286,44 @@ describe("a published release finishes the Ship step (finish-release-row-when-pu
   it("a row that is not at the Ship step is never finished by a publish", () => {
     const [feature] = view(thread("b", "feat", "next-release", T0));
     expect(feature?.published).toBeUndefined();
+  });
+});
+
+describe("a pull request found by the thread's branch only shows and archives (never approves)", () => {
+  const BRANCH = "feat/show-it";
+  const onBranch = (state: PullRequestRecord["state"]): PullRequestRecord => ({
+    repo: "me/lib",
+    number: 402,
+    branch: BRANCH,
+    state,
+  });
+  // A finished Build step whose notes never named a pull request.
+  const finished = (records: PullRequestRecord[], merged: ReadonlySet<string> = new Set()) => {
+    const events = [
+      note("b1", "session_started", T0, {
+        agentId: "builder",
+        workKind: "feat",
+        feature: "show-it",
+        branch: BRANCH,
+      }),
+      note("b1", "session_finished", T0 + 5 * MINUTE, {
+        agentId: "builder",
+        workKind: "feat",
+        feature: "show-it",
+        branch: BRANCH,
+      }),
+    ];
+    return deriveFeatures(events, clock(T0 + 10 * MINUTE), roster, [], new Map(), merged, [], [], records)[0];
+  };
+
+  it("shows the branch's pull request on the row", () => {
+    expect(finished([onBranch("open")])?.pullRequest).toBe("me/lib#402");
+  });
+
+  it("does not turn a merged one into the owner's approval of the step", () => {
+    const view = finished([onBranch("merged")], new Set(["me/lib#402"]));
+    expect(view?.pullRequest).toBe("me/lib#402");
+    expect(view?.waiting).toBe("build");
+    expect(view?.canApprove).toBe(true);
   });
 });

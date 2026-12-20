@@ -40,6 +40,11 @@ export interface OpenCandidate {
   readonly key: string;
   /** It asks something or waits for approval. Work that is just going on is never archived. */
   readonly waiting: boolean;
+  /**
+   * It shows as quiet: nothing is going on and nothing is asked. Quiet time never archives it, but its pull request
+   * being merged or closed does (a finished piece of work must not stay at home just because it asks nothing).
+   */
+  readonly idle?: boolean;
   /** When its thread last sent news, in milliseconds since the epoch; absent when never heard. */
   readonly lastNewsAt?: number;
   /** The pull request it opened ("owner/repo#12"). */
@@ -62,7 +67,7 @@ export function archiveReasonOf(
   facts: PullRequestFacts,
 ): { readonly reason: ArchiveReason; readonly at: number } | undefined {
   // Work that is going on is still alive, whatever its pull request says: a merged thread may start again.
-  if (!item.waiting && item.publishedAt === undefined) return undefined;
+  if (!item.waiting && item.idle !== true && item.publishedAt === undefined) return undefined;
 
   const pr = item.pullRequest === undefined ? undefined : facts.get(item.pullRequest.toLowerCase());
   // News well after the merge or close means the thread is working on something new, so it is home again. A closing
@@ -105,7 +110,7 @@ export function openItems<T extends OpenCandidate>(
 export function featureCandidate(feature: FeatureView): OpenCandidate {
   const waiting = feature.waiting !== undefined || feature.live?.state === "blocked";
   const step = feature.steps.find((s) => s.stage === feature.waiting);
-  const pullRequest = step?.pullRequest ?? feature.pullRequest;
+  const pullRequest = step?.pullRequest ?? step?.branchPullRequest ?? feature.pullRequest;
   return {
     key: `feature:${feature.project}/${feature.name}`,
     waiting,
