@@ -54,14 +54,14 @@ test("the Board switches to a Teammates view with a count line, extras and a hel
   await expect(page.getByRole("dialog", { name: "Leo" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // The phone: one card per teammate, the same five tabs.
+  // The phone: one card per teammate, the same six tabs.
   await page.setViewportSize({ width: 390, height: 800 });
   await expect(page.locator("table.teammates thead")).toBeHidden();
-  await expect(page.getByRole("tab")).toHaveCount(5);
+  await expect(page.getByRole("tab")).toHaveCount(6);
   await page.screenshot({ path: "design-shots/phone-board-teammates.png", fullPage: true });
   await page.setViewportSize({ width: 1280, height: 720 });
 
-  // Back to Threads: today's Board, with no sixth tab added.
+  // Back to Threads: today's Board, with no extra tab added.
   await page.getByRole("button", { name: "Threads", exact: true }).click();
-  await expect(page.getByRole("tab")).toHaveCount(5);
+  await expect(page.getByRole("tab")).toHaveCount(6);
 });
