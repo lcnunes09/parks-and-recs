@@ -21,6 +21,12 @@
       back" note after newer news changes nothing
 - [ ] 2.7 Add the clamp and the "latest note only" rule; tests pass
 
+- [ ] 2.8 Failing tests for the QA replay: five own-computer threads on permission prompts, archived as quiet, then
+      a sixth Builder thread starts and is seated with no line row; a prompt at 3 h keeps its seat and at 4 h frees
+      it; cloud blocked still lets go at 30 min; a late answer sits down again
+- [ ] 2.9 Replace the infinite end with the 4-hour period (derived from the Archive's), pass `archivedAt` into the
+      seating; tests pass
+
 ## 3. Work layer and web
 
 - [ ] 3.1 Failing test: a resolved thread and a merged pull request give the seating an end time; absent facts give

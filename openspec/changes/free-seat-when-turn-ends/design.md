@@ -34,6 +34,25 @@ pairs; an unfinished helper keeps `handoff` as the session's state and holds the
 layer (`open-items.ts`: `ended`, `pullRequest`, `PullRequestFacts`). They are passed to the seating as an optional
 `endedAt` per thread. When absent, the seating works exactly as today (fails closed to the 30 min fallback).
 
+## Threads left waiting on the owner, and archived rows
+
+The QA replay found two more ways a seat is held for nobody:
+
+1. **Own computer, waiting for the owner:** `seatEnd` returns `Number.POSITIVE_INFINITY` for a blocked session that
+   does not run in the cloud. Replace it with `lastEventAt + WAIT_FOR_OWNER_MS` (4 h, next to the other periods in
+   `work-states.ts`, equal to `ARCHIVE_AFTER_MS` so both clocks agree; derive one from the other, not two numbers).
+   Any new note restarts it. Cloud blocked stays `lastEventAt + 30 min`. The `SeatingInput.end` comment ("`Infinity`
+   while it waits for the owner") and the temporary-teammates note that an extra stays "however long" are updated.
+2. **Archived rows hold seats.** Seating never reads the Archive today, so rows archived as "no news" still count as
+   holders. Pass the archive facts the work layer already computes (`archiveReasonOf`: merged, closed, ended, quiet)
+   into seating as `archivedAt?: number`; `end = min(end, archivedAt)`. The Archive stays the source of truth and
+   seating only reads it; the Archive does not read seats (no loop). A row that comes home has no `archivedAt`, so
+   its seat comes from its own latest note as for any thread.
+
+Because the work layer decides "archived" from lines that include the thread's latest news, a thread that speaks
+again is both un-archived and seated in the same pass; no flicker. Tests replay the five-prompt case from the QA
+report: five Builder threads on permission prompts, archived as quiet, then a sixth Builder thread starts.
+
 ## Purity and late notes
 
 Seating stays a pure function of the notes, so every computer shows the same picture. Notes carry the time they
@@ -80,7 +99,8 @@ Seat holding never reads the Archive, and the Archive never reads seats, so ther
 | --- | --- | --- |
 | 2 min grace only for plain reports | Covers quick follow-ups and late/out-of-order end notes | A waiting row waits up to 2 more minutes |
 | No grace for ended/resolved/merged | Those are final, nobody continues | Relies on the work layer's facts being correct (fails closed) |
-| Cloud only | Terminal threads can be continued silently by the owner at the keyboard | Local lines can still be long (a later change) |
+| 2-minute rule for cloud only | Terminal threads can be continued silently by the owner at the keyboard | Local plain reports still hold 30 minutes (a later change) |
+| 4 h for unanswered prompts, tied to the Archive | One clock for a row and its seat | A thread answered later queues if the role is full |
 | Keep the 30 min fallback | Not every cloud thread sends an ending (lost hook, older reporter) | Those threads still hold seats up to 30 min |
 
 ## SOLID
