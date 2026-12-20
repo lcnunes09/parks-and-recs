@@ -23,6 +23,10 @@ only read, SHALL NOT read the names, logs or reasons of checks, and SHALL use no
 - **WHEN** the office reads an open pull request's checks
 - **THEN** it keeps only whether they have passed, failed or are still running, and not their names or logs
 
+#### Scenario: Checks still queued or in progress
+- **WHEN** at least one check of an open pull request is queued or in progress
+- **THEN** the office keeps that the checks are still running, and nothing else about them
+
 #### Scenario: Merged and closed pull requests
 - **WHEN** a pull request is merged or closed
 - **THEN** the office does not read its checks or whether it merges cleanly

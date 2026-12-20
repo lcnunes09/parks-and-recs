@@ -1,4 +1,4 @@
-# Proposal: Show on a pull request's row when it needs an update, fails its checks or is ready to merge
+# Proposal: Show on a pull request's row when it needs an update, fails its checks, is running them or is ready to merge
 
 ## Why
 
@@ -15,8 +15,11 @@ this one more piece of the picture and say it quietly on the row.
   - **Needs an update from main**: the pull request has merge conflicts with the main line of work.
   - **Checks failing**: one or more of its automatic checks has failed.
   - **Ready to merge**: its checks have passed and it merges cleanly.
-  A pull request whose checks are still running, or whose state GitHub has not worked out yet, shows no status. A
-  draft shows none either.
+  - **Checks running**: at least one check is queued or in progress, with no conflict and no failure. Slate with a
+    dashed edge and a still clock icon; no count, no orange. After 5 minutes without a new reading it adds a quiet
+    "· read N min ago".
+  A pull request with no checks, or whose state GitHub has not worked out yet, shows no status. A draft shows none
+  either. When several are true the order is: needs an update, failing, running, ready.
 - **Where it shows.** On a new "pull request line" under the title of the thread row in the Threads panel: the
   badge first, the chip right after it, with the Thread link staying alone at the top right. On Board, the
   teammate's "Doing now" entry (a card on a phone) gains the same line under the thread's title. Board has no pull
@@ -31,10 +34,11 @@ this one more piece of the picture and say it quietly on the row.
   ("PR 243, Ready to merge"), and a change is not announced.
 - **It clears by itself.** When the next reading shows something else, the status changes or goes away. A merged or
   closed pull request has no status and moves to the Archive as it does today.
-- **It never nags.** None of the three adds to Needs you, lights the lantern, makes a sound or changes the tab
+- **It never nags.** None of the four adds to Needs you, lights the lantern, makes a sound or changes the tab
   count. Conflicts and failing checks are the agent's to fix, so they never ask anything of the owner. "Ready to
   merge" is a result she can act on: it adds no new item, and where the pull request is already on her list as
-  something to look at, that line reads "Ready to merge" and the chip is not repeated on that row.
+  something to look at, that line reads "Ready to merge" and the chip is not repeated on that row. "Checks running" on such a row keeps
+  the line "Look at this pull request" and adds the chip.
 - **It fails closed.** If the office cannot read GitHub, or its last reading is old, every status goes away at once;
   none is dimmed or kept as "last known". It never claims "Ready to merge" without having read the checks. A row
   without a chip never means the checks are fine, so when checks cannot be read the Control tower says what is
