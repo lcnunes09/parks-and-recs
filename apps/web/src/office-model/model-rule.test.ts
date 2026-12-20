@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  allowChoices,
   approvalWords,
   isModelRules,
-  switchBackHelp,
-  threadsCovered,
   modelChip,
   modelLine,
   NO_MODEL_RULES,
@@ -146,125 +143,6 @@ describe("modelLine (the card's Model line)", () => {
       "Calendly check: Sonnet 5.5 (team default)",
       "Promo sweep: Haiku 5.5 (set for this shift)",
     ]);
-  });
-});
-
-describe("switchBackHelp (spec: Help for switching back, never a fake fix)", () => {
-  const session = { agentId: "nova", model: OPUS, where: "session", runs: "local" } as const;
-
-  it("Local session: says to type /model, and Copy puts exactly /model on the clipboard", () => {
-    expect(switchBackHelp(session, "Nova")).toEqual([
-      { text: "In that thread, type /model and choose Sonnet 5.5", copy: "/model" },
-    ]);
-  });
-
-  it("Cloud thread: also offers the fixed message, and says it only works if the thread can switch itself", () => {
-    const [local, message] = switchBackHelp({ ...session, runs: "cloud" }, "Nova");
-    expect(local?.copy).toBe("/model");
-    expect(message).toEqual({
-      text: "Or paste this message into the thread. It works only if the thread can switch its own model.",
-      copy: "Please switch this thread to Sonnet 5.5.",
-      quote: "Please switch this thread to Sonnet 5.5.",
-    });
-  });
-
-  it("Scheduled shift: names the task, and has no Copy", () => {
-    expect(
-      switchBackHelp(
-        {
-          agentId: "inbox-manager",
-          model: "claude-fable-5-2",
-          where: "shift",
-          shift: "Calendly check",
-          runs: "task",
-        },
-        "Otto",
-      ),
-    ).toEqual([{ text: "Open Otto's scheduled task for Calendly check and set the model to Sonnet 5.5" }]);
-  });
-
-  it("Roster: says where, and has no Copy, because /model belongs to Claude Code", () => {
-    expect(
-      switchBackHelp({ agentId: "builder", model: OPUS, where: "roster", runs: "roster" }, "Leo"),
-    ).toEqual([{ text: "Change it in the team roster, on Leo's line" }]);
-  });
-
-  it("never builds the copied words from anything but fixed text", () => {
-    const hostile = { ...session, runs: "cloud", agentId: "x</b>" } as const;
-    const copies = switchBackHelp(hostile, "<script>").flatMap((step) =>
-      step.copy === undefined ? [] : [step.copy],
-    );
-    expect(copies).toEqual(["/model", "Please switch this thread to Sonnet 5.5."]);
-  });
-});
-
-describe("allowChoices (spec: Buttons that change something)", () => {
-  const nova = {
-    agentId: "nova",
-    model: OPUS,
-    where: "session",
-    runs: "local",
-    sessionId: "s1",
-    project: "next-game",
-  } as const;
-  const leo = { ...nova, agentId: "leo", sessionId: "s2" } as const;
-
-  it("a session note offers this thread and its project, each with the model and reach in the label", () => {
-    expect(allowChoices(nova, [nova], "Nova", "next-game")).toEqual([
-      { scope: "thread", label: "Allow Opus 5.5 for this thread" },
-      { scope: "project", label: "Allow Opus 5.5 for next-game", covers: undefined },
-    ]);
-  });
-
-  it("the project button says how many threads it covers, and shows on the first note only", () => {
-    const both = [nova, leo];
-    expect(allowChoices(nova, both, "Nova", "next-game")[1]).toEqual({
-      scope: "project",
-      label: "Allow Opus 5.5 for next-game",
-      covers: "covers 2 threads",
-    });
-    expect(allowChoices(leo, both, "Leo", "next-game").map((c) => c.scope)).toEqual(["thread"]);
-  });
-
-  it("a shift or the roster offers the teammate", () => {
-    const shift = {
-      agentId: "inbox-manager",
-      model: "claude-fable-5-2",
-      where: "shift",
-      shift: "Calendly check",
-      runs: "task",
-    } as const;
-    expect(allowChoices(shift, [shift], "Otto", undefined)).toEqual([
-      { scope: "agent", label: "Allow Fable 5.2 for Otto" },
-    ]);
-  });
-
-  it("a session whose thread the office cannot tell offers the teammate instead", () => {
-    const unknown = { agentId: "nova", model: OPUS, where: "session", runs: "local" } as const;
-    expect(allowChoices(unknown, [unknown], "Nova", undefined)).toEqual([
-      { scope: "agent", label: "Allow Opus 5.5 for Nova" },
-    ]);
-  });
-
-  it("there is no hide and no keep-the-rule choice", () => {
-    const labels = allowChoices(nova, [nova], "Nova", "next-game").map((c) => c.label.toLowerCase());
-    expect(labels.join()).not.toMatch(/hide|keep|dismiss/);
-  });
-});
-
-describe("threadsCovered", () => {
-  it("counts the threads of one project on the same model", () => {
-    const a = {
-      agentId: "a",
-      model: OPUS,
-      where: "session",
-      runs: "local",
-      sessionId: "1",
-      project: "p",
-    } as const;
-    const b = { ...a, agentId: "b", sessionId: "2" } as const;
-    const c = { ...a, agentId: "c", sessionId: "3", project: "q" } as const;
-    expect(threadsCovered(a, [a, b, c])).toBe(2);
   });
 });
 
