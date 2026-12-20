@@ -93,7 +93,12 @@ export function ControlTowerTab({
       )}
       {githubReading !== undefined && <GithubReadCard reading={githubReading} />}
       {connections?.hearing !== undefined && (
-        <HearingLine hearing={connections.hearing} names={projectNames} hiddenByChoice={hiddenByChoice} />
+        <HearingLine
+          hearing={connections.hearing}
+          names={projectNames}
+          hiddenByChoice={hiddenByChoice}
+          now={now}
+        />
       )}
       {connections !== undefined && (
         <ConnectionsCard

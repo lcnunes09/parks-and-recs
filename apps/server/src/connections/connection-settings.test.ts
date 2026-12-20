@@ -42,7 +42,15 @@ describe("the Connections the office keeps (connect-every-project)", () => {
       heard: 3,
       hidden: { quiet: 1, chat: 1 },
       projects: [{ project: "other-app", heard: 3, hidden: 2 }],
+      silent: [],
     });
+  });
+
+  it("lists a project with cloud threads heard before but none in the last hour as silent", () => {
+    const { settings } = setup([{ project: "next-game", runsIn: "cloud", lastEventAt: NOW - 7 * 3_600_000 }]);
+    expect(settings.view().hearing?.silent).toEqual([
+      { project: "next-game", lastHeardAt: NOW - 7 * 3_600_000 },
+    ]);
   });
 
   it("is calm and empty when nothing is named and no cloud thread has reported", () => {

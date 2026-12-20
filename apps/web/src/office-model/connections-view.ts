@@ -73,7 +73,19 @@ function parseHearing(value: unknown): CloudHearing | undefined {
       return undefined;
     projects.push({ project: entry.project, heard: entry.heard, hidden: entry.hidden });
   }
-  return { heard: value.heard, hidden: { quiet, chat }, projects };
+  if (!Array.isArray(value.silent) || value.silent.length > 20) return undefined;
+  const silent: CloudHearing["silent"][number][] = [];
+  for (const entry of value.silent as unknown[]) {
+    if (
+      !isObject(entry) ||
+      !isText(entry.project, 128) ||
+      typeof entry.lastHeardAt !== "number" ||
+      !Number.isFinite(entry.lastHeardAt)
+    )
+      return undefined;
+    silent.push({ project: entry.project, lastHeardAt: entry.lastHeardAt });
+  }
+  return { heard: value.heard, hidden: { quiet, chat }, projects, silent };
 }
 
 /** The Connections card's rows as the office sends them, or nothing when they are not that shape. */

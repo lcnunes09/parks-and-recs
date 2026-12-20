@@ -9,6 +9,12 @@ export interface HiddenByChoice {
 
 const plural = (count: number, word: string): string => `${String(count)} ${word}${count === 1 ? "" : "s"}`;
 
+/** "7 hours", "1 hour", "2 days": whole units, rounded down, never less than one hour (the line only speaks after one). */
+function agoWords(ms: number): string {
+  const hours = Math.max(1, Math.floor(ms / 3_600_000));
+  return hours >= 48 ? plural(Math.floor(hours / 24), "day") : plural(hours, "hour");
+}
+
 /**
  * The quiet line in the Control tower (find-why-threads-hide): how many cloud threads from which projects the office
  * heard in the last hour, and how many of them are not drawn, with the reason. Counts and project names only.
@@ -17,7 +23,8 @@ export function hearingWords(
   hearing: CloudHearing,
   names: Readonly<Record<string, string>>,
   hiddenByChoice: HiddenByChoice,
-): { readonly heard: string; readonly hidden?: string } {
+  now: number = Date.now(),
+): { readonly heard: string; readonly hidden?: string; readonly silent: readonly string[] } {
   const heard =
     hearing.heard === 0
       ? "In the last hour the office heard no cloud threads."
@@ -33,5 +40,11 @@ export function hearingWords(
         ]
       : []),
   ];
-  return reasons.length === 0 ? { heard } : { heard, hidden: `Not drawn: ${reasons.join(", ")}.` };
+  const silent = hearing.silent.map(
+    (s) =>
+      `No cloud thread heard from ${projectLabel(s.project, names)} in ${agoWords(now - s.lastHeardAt)}.`,
+  );
+  return reasons.length === 0
+    ? { heard, silent }
+    : { heard, hidden: `Not drawn: ${reasons.join(", ")}.`, silent };
 }

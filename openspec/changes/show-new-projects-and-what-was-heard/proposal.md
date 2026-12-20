@@ -15,5 +15,7 @@ or was heard and left out.
 - The Control tower gets one quiet line: how many cloud threads from which projects the office heard in the last hour,
   and how many are not drawn with the reason (quiet for 30 minutes or more, a project's own chat, or hidden by your
   project choice). Counts and project names only; it never counts toward Needs you.
+- The same place says, for each project whose cloud threads were heard before but not in the last hour, "No cloud
+  thread heard from <project> in N hours", so a project whose cloud sessions send nothing is no longer silent.
 
 Nothing changes in what the reporter sends, what the relay keeps or how threads are seated.

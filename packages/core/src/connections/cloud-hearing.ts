@@ -13,6 +13,12 @@ export interface ProjectHearing {
   readonly hidden: number;
 }
 
+/** A project with cloud threads heard before, none in the last hour, and when the newest was heard. */
+export interface SilentProject {
+  readonly project: string;
+  readonly lastHeardAt: number;
+}
+
 /**
  * What the office heard from cloud threads in the last hour (find-why-threads-hide). A closed list of reasons a
  * heard thread is not drawn by the office itself; the project choice in the browser is added by the page.
@@ -22,6 +28,8 @@ export interface CloudHearing {
   /** Heard but not drawn, by reason: gone quiet for 30 minutes, or a project's own chat (not a thread). */
   readonly hidden: { readonly quiet: number; readonly chat: number };
   readonly projects: readonly ProjectHearing[];
+  /** Projects whose cloud threads were heard before but not in the last hour, so a quiet project is never silent. */
+  readonly silent: readonly SilentProject[];
 }
 
 /**
@@ -33,11 +41,15 @@ export function cloudHearing(
   now: number,
 ): CloudHearing {
   const perProject = new Map<string, { heard: number; hidden: number }>();
+  const newest = new Map<string, number>();
   let heard = 0;
   let quiet = 0;
   let chat = 0;
   for (const session of sessions) {
-    if (session.runsIn !== "cloud" || now - session.lastEventAt >= HEARING_WINDOW_MS) continue;
+    if (session.runsIn !== "cloud") continue;
+    // Rounded down to the minute, so seconds of chatter are never news.
+    newest.set(session.project, Math.max(newest.get(session.project) ?? 0, session.lastEventAt));
+    if (now - session.lastEventAt >= HEARING_WINDOW_MS) continue;
     heard += 1;
     const entry = perProject.get(session.project) ?? { heard: 0, hidden: 0 };
     entry.heard += 1;
@@ -54,5 +66,10 @@ export function cloudHearing(
     .sort(([a], [b]) => a.localeCompare(b))
     .slice(0, MAX_PROJECTS)
     .map(([project, counts]) => ({ project, ...counts }));
-  return { heard, hidden: { quiet, chat }, projects };
+  const silent = [...newest]
+    .filter(([project, at]) => !perProject.has(project) && now - at >= HEARING_WINDOW_MS)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(0, MAX_PROJECTS)
+    .map(([project, at]) => ({ project, lastHeardAt: Math.floor(at / 60_000) * 60_000 }));
+  return { heard, hidden: { quiet, chat }, projects, silent };
 }

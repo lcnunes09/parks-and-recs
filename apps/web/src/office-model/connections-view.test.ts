@@ -26,6 +26,7 @@ describe("reading the connections the office sends", () => {
       heard: 2,
       hidden: { quiet: 1, chat: 0 },
       projects: [{ project: "hub", heard: 2, hidden: 1 }],
+      silent: [{ project: "next-game", lastHeardAt: 5 }],
     };
     expect(parseConnections(JSON.parse(JSON.stringify({ ...real, hearing })))?.hearing).toEqual(hearing);
     expect(parseConnections({ ...real, hearing: { ...hearing, heard: -1 } })?.hearing).toBeUndefined();

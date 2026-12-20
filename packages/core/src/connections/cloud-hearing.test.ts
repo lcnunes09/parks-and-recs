@@ -21,6 +21,7 @@ describe("cloudHearing: what the office heard from cloud threads in the last hou
       { project: "kitchen", heard: 1, hidden: 0 },
     ]);
     expect(hearing.hidden).toEqual({ quiet: 0, chat: 0 });
+    expect(hearing.silent).toEqual([]);
   });
 
   it("leaves out work on a computer and threads not heard for an hour", () => {
@@ -34,6 +35,19 @@ describe("cloudHearing: what the office heard from cloud threads in the last hou
     );
     expect(hearing.heard).toBe(0);
     expect(hearing.projects).toEqual([]);
+  });
+
+  it("lists a project heard before but not in the last hour as silent, with when it was last heard", () => {
+    const hearing = cloudHearing(
+      [
+        { project: "next-game", runsIn: "cloud", lastEventAt: ago(300) },
+        { project: "next-game", runsIn: "cloud", lastEventAt: ago(200) },
+        { project: "garden", runsIn: "cloud", lastEventAt: ago(2) },
+        { project: "desk", runsIn: "local", lastEventAt: ago(500) },
+      ],
+      NOW,
+    );
+    expect(hearing.silent).toEqual([{ project: "next-game", lastHeardAt: NOW - 200 * MINUTE }]);
   });
 
   it("says a thread silent for 30 minutes is heard but not drawn, and why", () => {
@@ -74,6 +88,6 @@ describe("cloudHearing: what the office heard from cloud threads in the last hou
     const hearing = cloudHearing(many, NOW);
     expect(hearing.heard).toBe(40);
     expect(hearing.projects).toHaveLength(20);
-    expect(Object.keys(hearing).sort()).toEqual(["heard", "hidden", "projects"]);
+    expect(Object.keys(hearing).sort()).toEqual(["heard", "hidden", "projects", "silent"]);
   });
 });
