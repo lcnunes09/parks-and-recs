@@ -108,8 +108,10 @@ export interface AppProps {
   readonly iconSvg?: string;
   /** The projects the Threads panel showed last time (empty means every project), so a reload keeps your choice. */
   readonly shownProjects?: readonly string[];
-  /** Called with each new choice, to remember it in this browser. Left out (as in tests), nothing is saved. */
-  readonly onShownProjects?: (projects: string[]) => void;
+  /** The projects that existed when that choice was made: one that is not here is new, and shows. */
+  readonly knownProjects?: readonly string[];
+  /** Called with each new choice and the projects that exist now, to remember them in this browser. Left out (as in tests), nothing is saved. */
+  readonly onShownProjects?: (projects: string[], known: string[]) => void;
 }
 
 /**
@@ -138,6 +140,7 @@ export function App({
   onReleasePress,
   iconSvg,
   shownProjects = [],
+  knownProjects = [],
   onShownProjects,
 }: AppProps) {
   const status = useStore(store, (s) => s.status);
@@ -184,13 +187,7 @@ export function App({
   const now = useNow(clock);
   // The projects the Threads panel shows; Chat follows the same choice (empty means every project).
   const [chosenProjects, setChosenProjects] = useState<string[]>([...shownProjects]);
-  const chooseProjects = useCallback(
-    (next: string[]) => {
-      setChosenProjects(next);
-      onShownProjects?.(next);
-    },
-    [onShownProjects],
-  );
+  const [knownAtChoice, setKnownAtChoice] = useState<string[]>([...knownProjects]);
   const [view, setView] = useState("office");
   const [boardStart, setBoardStart] = useState<"threads" | "teammates">("threads");
   // Free and Chat take turns: one is open, the other is one row. Chat is open at the start every time, and only your
@@ -307,7 +304,30 @@ export function App({
   const panelGroups = builtPanel.groups;
   const panelFree = builtPanel.free;
   const present = new Set(panelGroups.map((g) => g.project));
-  const projectsShown = chosenProjects.filter((project) => present.has(project));
+  const chosenPresent = chosenProjects.filter((project) => present.has(project));
+  // A project that was not there when you chose is new, and shows: an old choice never hides what you had not met.
+  const projectsShown =
+    chosenPresent.length === 0
+      ? []
+      : [
+          ...chosenPresent,
+          ...[...present].filter(
+            (project) => !chosenProjects.includes(project) && !knownAtChoice.includes(project),
+          ),
+        ];
+  // What your project choice is hiding, for the Control tower's line about cloud threads.
+  const hiddenGroups =
+    projectsShown.length === 0 ? [] : panelGroups.filter((g) => !projectsShown.includes(g.project));
+  const hiddenByChoice = {
+    projects: hiddenGroups.map((g) => g.name),
+    threads: hiddenGroups.reduce((sum, g) => sum + g.rows.length, 0),
+  };
+  const chooseProjects = (next: string[]) => {
+    const known = [...present].sort();
+    setChosenProjects(next);
+    setKnownAtChoice(known);
+    onShownProjects?.(next, known);
+  };
   return (
     <div className={floating ? "office floating" : "office"} data-view={view}>
       {floating ? (
@@ -473,6 +493,8 @@ export function App({
                 phone={narrow}
                 releases={releases}
                 githubReading={pullRequests}
+                projectNames={projectNames}
+                hiddenByChoice={hiddenByChoice}
                 {...(connections ? { connections } : {})}
                 {...(onAddEnvironment ? { onAddEnvironment } : {})}
                 onOpenReleaseBoard={() => {

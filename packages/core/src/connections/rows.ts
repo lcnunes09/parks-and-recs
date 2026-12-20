@@ -1,3 +1,5 @@
+import type { CloudHearing } from "./cloud-hearing.ts";
+
 /*
  * The Connections card's read model (connect-every-project): a pure function from what the office knows to the rows
  * the card shows. No file or network access, so every scenario is a plain test. Reasons and fixes come from closed
@@ -70,6 +72,8 @@ export interface ConnectionInputs {
 }
 
 export interface Connections {
+  /** What the office heard from cloud threads in the last hour (counts only); the office adds it to what it sends. */
+  readonly hearing?: CloudHearing;
   readonly rows: readonly ConnectionRow[];
   readonly notConnectedCount: number;
   readonly everythingConnected: boolean;

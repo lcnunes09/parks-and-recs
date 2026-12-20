@@ -4,6 +4,8 @@ export interface SessionSource {
   readonly runsIn?: string;
   readonly cloudEnv?: string;
   readonly lastEventAt: number;
+  /** True for a project's own chat, which is not a work thread. */
+  readonly chat?: boolean;
 }
 
 export interface CloudSources {
