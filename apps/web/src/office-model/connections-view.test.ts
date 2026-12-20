@@ -1,0 +1,40 @@
+import { connectionRows } from "@parks-and-recs/core";
+import { describe, expect, it } from "vitest";
+import { parseConnections } from "./connections-view.ts";
+
+const real = connectionRows({
+  now: 1_000_000,
+  silenceDays: 3,
+  computerApps: [{ name: "Windows app", connected: false, settingsFolderFound: false }],
+  localProjects: [{ name: "hub", lastUsed: 900_000 }],
+  reportedProjects: [],
+  hooksOffProjects: [],
+  expectedEnvironments: ["Hub cloud"],
+  environmentLastHeard: {},
+  seenEnvironments: ["lab-env"],
+  cloudProjects: ["Hub site"],
+  setupLine: "SIGNED",
+});
+
+describe("reading the connections the office sends", () => {
+  it("accepts exactly what the office builds, through JSON", () => {
+    expect(parseConnections(JSON.parse(JSON.stringify(real)))).toEqual(real);
+  });
+
+  it("refuses anything that is not that shape", () => {
+    expect(parseConnections(undefined)).toBeUndefined();
+    expect(parseConnections({ rows: "x" })).toBeUndefined();
+    expect(parseConnections({ ...real, rows: [{ ...real.rows[0], state: "green" }] })).toBeUndefined();
+    expect(parseConnections({ ...real, rows: [{ ...real.rows[0], kind: "other" }] })).toBeUndefined();
+    expect(parseConnections({ ...real, rows: [{ ...real.rows[0], reason: "because" }] })).toBeUndefined();
+    expect(parseConnections({ ...real, notConnectedCount: -1 })).toBeUndefined();
+    expect(
+      parseConnections({ ...real, rows: [{ ...real.rows[0], label: "x".repeat(300) }] }),
+    ).toBeUndefined();
+  });
+
+  it("refuses a fix whose text is not text", () => {
+    const row = { ...real.rows[1], fix: { where: "In Ubuntu", text: 5 } };
+    expect(parseConnections({ ...real, rows: [row] })).toBeUndefined();
+  });
+});

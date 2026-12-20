@@ -107,6 +107,9 @@ const show = (iconSvg?: string) => {
         onNameFeature={(agentId, name) => {
           connection.nameFeature(agentId, name);
         }}
+        onAddEnvironment={(name) => {
+          connection.addEnvironment(name);
+        }}
         onChooseRole={(sessionId, role) => {
           connection.chooseRole(sessionId, role);
         }}

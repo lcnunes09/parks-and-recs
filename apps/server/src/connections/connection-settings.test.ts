@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { InProcessEventBus } from "../bus/in-process-event-bus.ts";
+import type { OfficeMessage } from "../bus/office-messages.ts";
+import { ConnectionSettings } from "./connection-settings.ts";
+import { SqliteEnvironmentBook } from "./sqlite-environment-book.ts";
+
+const NOW = Date.UTC(2026, 11, 20, 12, 0);
+const DAY = 86_400_000;
+
+function setup(
+  sessions: { project: string; runsIn?: string; cloudEnv?: string; lastEventAt: number }[] = [],
+) {
+  const bus = new InProcessEventBus<OfficeMessage>();
+  const messages: OfficeMessage[] = [];
+  bus.subscribe((m) => messages.push(m));
+  const book = SqliteEnvironmentBook.open(":memory:");
+  const settings = new ConnectionSettings({
+    book,
+    bus,
+    clock: { now: () => new Date(NOW) },
+    sessions: () => sessions,
+    setupLine: () => "SIGNED-LINE",
+  });
+  return { settings, messages, sessions, book };
+}
+
+describe("the Connections the office keeps (connect-every-project)", () => {
+  it("is calm and empty when nothing is named and no cloud thread has reported", () => {
+    const { settings } = setup();
+    expect(settings.view()).toMatchObject({ rows: [], notConnectedCount: 0, everythingConnected: true });
+  });
+
+  it("lists an environment seen reporting as not on your list, and never adds it by itself", () => {
+    const { settings, book } = setup([
+      { project: "hub", runsIn: "cloud", cloudEnv: "lab-env", lastEventAt: NOW - 1000 },
+    ]);
+    const row = settings.view().rows.find((r) => r.label === "lab-env");
+    expect(row).toMatchObject({ state: "not-on-list", canAdd: true });
+    expect(book.load()).toEqual([]);
+  });
+
+  it("puts it on your list when you add it, tells every window, and keeps it across a restart", () => {
+    const { settings, messages, book } = setup([
+      { project: "hub", runsIn: "cloud", cloudEnv: "lab-env", lastEventAt: NOW - 1000 },
+    ]);
+    expect(settings.addEnvironment("lab-env")).toEqual({ ok: true });
+    expect(settings.view().rows.find((r) => r.label === "lab-env")?.state).toBe("connected");
+    expect(messages).toContainEqual({ kind: "connections_changed" });
+    expect(book.load()).toEqual(["lab-env"]);
+  });
+
+  it("calls a named environment silent after three days, and never heard when it never reported, with the signed line", () => {
+    const { settings } = setup([
+      { project: "hub", runsIn: "cloud", cloudEnv: "Old", lastEventAt: NOW - 4 * DAY },
+    ]);
+    settings.addEnvironment("Old");
+    settings.addEnvironment("Never");
+    const rows = settings.view().rows;
+    expect(rows.find((r) => r.label === "Old")).toMatchObject({
+      state: "silent",
+      fix: { text: "SIGNED-LINE" },
+    });
+    expect(rows.find((r) => r.label === "Never")).toMatchObject({ state: "never-heard" });
+    expect(settings.view().notConnectedCount).toBe(2);
+  });
+
+  it("offers the standing rules for each cloud project heard from", () => {
+    const { settings } = setup([{ project: "hub-site", runsIn: "cloud", lastEventAt: NOW }]);
+    expect(settings.view().rows.find((r) => r.kind === "cloud-project")?.label).toBe("hub-site");
+  });
+
+  it("refuses names that are not plain, and keeps at most twenty", () => {
+    const { settings } = setup();
+    expect(settings.addEnvironment("")).toEqual({ ok: false, reason: "invalid" });
+    expect(settings.addEnvironment("bad name; rm -rf")).toEqual({ ok: false, reason: "invalid" });
+    expect(settings.addEnvironment("x".repeat(80))).toEqual({ ok: false, reason: "invalid" });
+    for (let i = 0; i < 20; i += 1) expect(settings.addEnvironment(`env-${String(i)}`)).toEqual({ ok: true });
+    expect(settings.addEnvironment("one-more")).toEqual({ ok: false, reason: "full" });
+  });
+
+  it("adding a name twice changes nothing and tells nobody twice", () => {
+    const { settings, messages } = setup();
+    settings.addEnvironment("Default");
+    const before = messages.length;
+    expect(settings.addEnvironment("Default")).toEqual({ ok: true });
+    expect(messages).toHaveLength(before);
+  });
+
+  it("tells windows on refresh only when what they would see changed", () => {
+    const { settings, messages, sessions } = setup();
+    settings.refresh();
+    expect(messages).toHaveLength(0);
+    sessions.push({ project: "hub", runsIn: "cloud", cloudEnv: "lab-env", lastEventAt: NOW });
+    settings.refresh();
+    expect(messages).toEqual([{ kind: "connections_changed" }]);
+    settings.refresh();
+    expect(messages).toHaveLength(1);
+  });
+});

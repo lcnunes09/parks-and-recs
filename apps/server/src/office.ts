@@ -41,6 +41,8 @@ import { startOfficeLife } from "./life/office-life.ts";
 import { AlertSettings } from "./alerts/alert-settings.ts";
 import { SqliteAlertBook } from "./alerts/sqlite-alert-book.ts";
 import { ProjectNameSettings } from "./project-names/project-names.ts";
+import { ConnectionSettings } from "./connections/connection-settings.ts";
+import { SqliteEnvironmentBook } from "./connections/sqlite-environment-book.ts";
 import { SqliteProjectNameBook } from "./project-names/sqlite-project-name-book.ts";
 import { localDate, ModelRules } from "./models/model-rules.ts";
 import { SqliteModelApprovals } from "./models/sqlite-model-approvals.ts";
@@ -327,6 +329,7 @@ export async function startOffice({
 
   const stopTicker = startTicker(() => {
     projection.refresh();
+    connections.refresh();
     work.tick();
     void fun?.tick();
   });
@@ -480,6 +483,14 @@ export async function startOffice({
     ],
   });
 
+  // The cloud environments you named, and the Connections card built from what the office has heard.
+  const connections = new ConnectionSettings({
+    book: SqliteEnvironmentBook.open(config.dbPath),
+    bus,
+    clock,
+    sessions: () => projection.sessionSources(),
+  });
+
   // With sharing on, every computer plays the day from the relay's seed; otherwise (or if the relay cannot say) from
   // this computer's own. The browser tests pin their own (OFFICE_LIFE_SEED).
   const ownSeed = lifeSeedFrom(officeEnv, hostname);
@@ -553,6 +564,7 @@ export async function startOffice({
     features: featureDesk,
     pullRequests: () => pullRequestWatch.reading(),
     projectNames,
+    connections,
   });
   await app.listen({ host: LOOPBACK, port: config.port });
   const checks =

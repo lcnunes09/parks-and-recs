@@ -21,9 +21,11 @@ export type ConnectionReason =
   | "never-reported"
   | "hooks-off-in-project"
   | "environment-never-heard"
-  | "environment-silent";
+  | "environment-silent"
+  | "windows-no-folder";
 
-export type ConnectionState = "connected" | "not-connected" | "never-heard" | "silent";
+/** The five states the card draws (each has its own shape as well as its own words). */
+export type ConnectionState = "connected" | "not-connected" | "never-heard" | "silent" | "not-on-list";
 
 export interface ConnectionFix {
   /** Where to run or paste it. */
@@ -39,19 +41,28 @@ export interface ConnectionRow {
   readonly lastHeard?: number;
   readonly fix?: ConnectionFix;
   readonly note?: string;
+  /** An environment seen reporting that is not on the list: the card offers "Add to my list". */
+  readonly canAdd?: true;
 }
 
 export interface ConnectionInputs {
   readonly now: number;
   readonly silenceDays: number;
   /** Each Claude app on this computer and whether its hooks are in place. */
-  readonly computerApps: readonly { readonly name: string; readonly connected: boolean }[];
+  readonly computerApps: readonly {
+    readonly name: string;
+    readonly connected: boolean;
+    /** False when the app's own settings folder was not found: nothing can be written, so no command is offered. */
+    readonly settingsFolderFound?: boolean;
+  }[];
   /** Folder names and last-use times from the computer's own session records: nothing else. */
   readonly localProjects: readonly { readonly name: string; readonly lastUsed: number }[];
   readonly reportedProjects: readonly string[];
   readonly hooksOffProjects: readonly string[];
   readonly expectedEnvironments: readonly string[];
   readonly environmentLastHeard: Readonly<Record<string, number>>;
+  /** Environments seen reporting. Those not in `expectedEnvironments` become "Not on your list"; the office never adds one itself. */
+  readonly seenEnvironments?: readonly string[];
   /** Cloud projects the office has heard from. */
   readonly cloudProjects: readonly string[];
   /** The signed setup line to paste into a cloud environment, when there is one. */
@@ -72,21 +83,33 @@ export const CONNECTIONS_FOOTNOTE =
 
 const SETUP_COMMAND: ConnectionFix = { where: "In Ubuntu", text: "npm run office:connect-claude" };
 
+const NO_FOLDER_NOTE =
+  "Start a thread in the app: if it shows in the office within a minute, nothing more is needed.";
+
 export function connectionRows(input: ConnectionInputs): Connections {
   const rows: ConnectionRow[] = [];
 
   for (const app of input.computerApps) {
-    rows.push(
-      app.connected
-        ? { kind: "computer-app", label: app.name, state: "connected" }
-        : {
-            kind: "computer-app",
-            label: app.name,
-            state: "not-connected",
-            reason: "app-not-connected",
-            fix: SETUP_COMMAND,
-          },
-    );
+    if (app.connected) {
+      rows.push({ kind: "computer-app", label: app.name, state: "connected" });
+    } else if (app.settingsFolderFound === false) {
+      // Nothing can be written to a folder that was not found, so there is no command and no Copy.
+      rows.push({
+        kind: "computer-app",
+        label: app.name,
+        state: "not-connected",
+        reason: "windows-no-folder",
+        note: NO_FOLDER_NOTE,
+      });
+    } else {
+      rows.push({
+        kind: "computer-app",
+        label: app.name,
+        state: "not-connected",
+        reason: "app-not-connected",
+        fix: SETUP_COMMAND,
+      });
+    }
   }
 
   const reported = new Set(input.reportedProjects);
@@ -142,6 +165,19 @@ export function connectionRows(input: ConnectionInputs): Connections {
     }
   }
 
+  const named = new Set(input.expectedEnvironments);
+  for (const name of input.seenEnvironments ?? []) {
+    if (named.has(name)) continue;
+    const heard = heardAt.get(name);
+    rows.push({
+      kind: "cloud-environment",
+      label: name,
+      state: "not-on-list",
+      canAdd: true,
+      ...(heard === undefined ? {} : { lastHeard: heard }),
+    });
+  }
+
   for (const name of input.cloudProjects) {
     rows.push({
       kind: "cloud-project",
@@ -155,11 +191,14 @@ export function connectionRows(input: ConnectionInputs): Connections {
     });
   }
 
-  const notConnectedCount = rows.filter((row) => row.state !== "connected").length;
+  // "Not on your list" is news, not a fault: it is never counted, but it keeps the rows open so Add stays in reach.
+  const notConnectedCount = rows.filter(
+    (row) => row.state !== "connected" && row.state !== "not-on-list",
+  ).length;
   return {
     rows,
     notConnectedCount,
-    everythingConnected: notConnectedCount === 0,
+    everythingConnected: notConnectedCount === 0 && !rows.some((row) => row.state === "not-on-list"),
     footnote: CONNECTIONS_FOOTNOTE,
   };
 }

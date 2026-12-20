@@ -124,6 +124,19 @@ export class OfficeProjection {
     };
   }
 
+  /**
+   * Where each session ran, for the Connections card: its project, whether it ran in the cloud, the name of the
+   * environment and when it was last heard. Never anything the session said.
+   */
+  sessionSources(): readonly { project: string; runsIn?: string; cloudEnv?: string; lastEventAt: number }[] {
+    return [...this.engine.sessions.values()].map((session) => ({
+      project: session.project,
+      ...(session.runsIn === undefined ? {} : { runsIn: session.runsIn }),
+      ...(session.cloudEnv === undefined ? {} : { cloudEnv: session.cloudEnv }),
+      lastEventAt: session.lastEventAt,
+    }));
+  }
+
   /** The engine as the office shows it: the roles the owner chose are added to threads that named none. */
   private seated(): EngineState {
     return withChosenRoles(this.engine, this.deps.featureNotes?.roles?.() ?? new Map());

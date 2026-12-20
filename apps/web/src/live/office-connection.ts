@@ -11,6 +11,7 @@ import {
   type LoneRow,
   type ThreadBoard,
   type WaitingThread,
+  type Connections,
   type HeardProject,
   type LifeView,
   type NeedsYouAlerts,
@@ -18,6 +19,7 @@ import {
   type SeatedMember,
   type WalkTo,
 } from "@parks-and-recs/core";
+import { parseConnections } from "../office-model/connections-view.ts";
 import {
   isBudget,
   isModelRules,
@@ -91,11 +93,15 @@ export type ConnectionEvent =
       readonly officeCode?: OfficeCodeView;
       /** Rosa's releases: cards waiting for you, held notes and done (rosa-releases-any-project). */
       readonly releases?: ReleasesView;
+      /** What is and is not connected (connect-every-project). Left out by an older office. */
+      readonly connections?: Connections;
     }
   /** The card or the requests changed (a request came, was answered, a switch moved, the code changed). */
   | { readonly type: "office_code"; readonly officeCode: OfficeCodeView }
   /** A release card opened, changed or closed. */
   | { readonly type: "releases"; readonly releases: ReleasesView }
+  /** A source connected, went quiet or was put on your list (connect-every-project). */
+  | { readonly type: "connections"; readonly connections: Connections }
   /** What came of "Make a new code" or "Change the keys". */
   | ({ readonly type: "code_result" } & CodeResult)
   /** The code, in answer to your Show or Copy. Handled inside the connection; never reaches the store. */
@@ -279,6 +285,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     const pullRequests = pullRequestReadingOf(message.pullRequests);
     const officeCode = parseOfficeCodeView(message.officeCode);
     const releases = parseReleasesView(message.releases);
+    const connections = parseConnections(message.connections);
     return {
       type: "snapshot",
       ...(isVersion(message.version) ? { version: message.version } : {}),
@@ -303,7 +310,12 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(projectNames !== undefined ? { projectNames } : {}),
       ...(officeCode !== undefined ? { officeCode } : {}),
       ...(releases !== undefined ? { releases } : {}),
+      ...(connections !== undefined ? { connections } : {}),
     };
+  }
+  if (message.type === "connections") {
+    const connections = parseConnections(message.connections);
+    return connections === undefined ? undefined : { type: "connections", connections };
   }
   if (message.type === "releases") {
     const releases = parseReleasesView(message.releases);
@@ -503,6 +515,13 @@ export class OfficeConnection {
   chooseRole(sessionId: string, role: string): boolean {
     if (!this.live || this.socket === undefined) return false;
     this.socket.send(JSON.stringify({ type: "role_choose", sessionId, role }));
+    return true;
+  }
+
+  /** Puts a cloud environment on your list, so the office can tell you if it goes quiet. Only on a live connection. */
+  addEnvironment(name: string): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "environment_add", name }));
     return true;
   }
 

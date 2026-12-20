@@ -27,6 +27,28 @@ function TabsHarness() {
 }
 
 describe("Tabs", () => {
+  it("shows a small count on a tab, named in words for a screen reader, and none at zero", () => {
+    const { rerender } = render(
+      <Tabs
+        selected="tower"
+        onSelect={() => undefined}
+        tabs={[{ id: "tower", label: "Tower", panel: <p>x</p>, count: { value: 3, label: "not connected" } }]}
+      />,
+    );
+    const tab = screen.getByRole("tab", { name: /Tower/ });
+    const badge = within(tab).getByLabelText("3 not connected");
+    expect(badge.textContent).toBe("3");
+    expect(badge.className).toContain("tab-count");
+    rerender(
+      <Tabs
+        selected="tower"
+        onSelect={() => undefined}
+        tabs={[{ id: "tower", label: "Tower", panel: <p>x</p>, count: { value: 0, label: "not connected" } }]}
+      />,
+    );
+    expect(document.querySelector(".tab-count")).toBeNull();
+  });
+
   it("shows only the chosen panel and switches on click", () => {
     render(<TabsHarness />);
     expect(screen.getByRole("tabpanel").textContent).toBe("team panel");
