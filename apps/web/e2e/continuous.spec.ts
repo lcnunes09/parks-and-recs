@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { TestOffice } from "./office.ts";
+import { openYouCard, TestOffice } from "./office.ts";
 
 /**
  * One continuous office (continuous-office): the office runs life, so a refresh and a second tab show the same
@@ -117,7 +117,7 @@ test("Two tabs: both show the same day, and you walk in both when you click in o
   await agreedPlace(first, second, "Rosa");
 
   // You walk: Walk to: Café in the first tab…
-  await first.getByRole("button", { name: /^You/ }).click();
+  await openYouCard(first);
   await first
     .getByRole("dialog", { name: "You" })
     .getByRole("group", { name: "Walk to" })
@@ -125,7 +125,7 @@ test("Two tabs: both show the same day, and you walk in both when you click in o
     .click();
 
   // …and the second tab shows you on your way there too.
-  await second.getByRole("button", { name: /^You/ }).click();
+  await openYouCard(second);
   await expect(second.getByRole("dialog", { name: "You" })).toContainText(/(Walking to|At) the café/, {
     timeout: 5_000,
   });

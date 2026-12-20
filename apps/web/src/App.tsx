@@ -408,10 +408,6 @@ export function App({
           onSelect={select}
           chosen={projectsShown}
           onChoose={chooseProjects}
-          onOpenYou={() => {
-            openYou(true);
-          }}
-          ceoLook={ceoLook}
           questions={openQuestions}
           modelRules={modelRules}
           {...(onAnswer ? { onAnswer: answer } : {})}
@@ -487,6 +483,10 @@ export function App({
                 features={features}
                 threads={threads}
                 pullRequestHealth={pullRequestHealth}
+                ceoLook={ceoLook}
+                onOpenYou={() => {
+                  openYou(true);
+                }}
                 {...(onChooseRole ? { onChooseRole } : {})}
               />
             ),
