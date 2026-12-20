@@ -20,6 +20,10 @@ max_extras: 4
 # quick_fix_model: the model Quick fix threads run on (the starter reads it). The Release keeper below runs on the same
 # cheapest model. Every other role stays on Sonnet 5.5; a stronger model still needs the owner's approval.
 quick_fix_model: claude-haiku-5-5
+# github_repos: the repositories whose pull request state the office may read, read-only (owner/name). It reads
+# nothing outside this list, and nothing at all until GITHUB_READ_TOKEN is set in office.env (docs/github-read-token.md).
+github_repos:
+  - lcnunes09/parks-and-recs
 agents:
   - id: generalist
     name: Sam

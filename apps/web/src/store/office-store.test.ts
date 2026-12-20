@@ -114,6 +114,23 @@ describe("office store", () => {
     expect(store.getState().features).toEqual([]);
   });
 
+  it("keeps what the office can read of pull requests, not connected until it says", () => {
+    const store = createOfficeStore();
+    expect(store.getState().pullRequests).toEqual({ status: "not_connected", records: [] });
+    const reading = {
+      status: "connected" as const,
+      records: [{ repo: "o/r", number: 3, branch: "b", state: "merged" as const }],
+    };
+    store.getState().apply({ type: "snapshot", team, agents: [], pullRequests: reading });
+    expect(store.getState().pullRequests).toEqual(reading);
+    store
+      .getState()
+      .apply({ type: "pull_requests", pullRequests: { status: "old", records: reading.records } });
+    expect(store.getState().pullRequests.status).toBe("old");
+    store.getState().apply({ type: "snapshot", team, agents: [] });
+    expect(store.getState().pullRequests).toEqual({ status: "not_connected", records: [] });
+  });
+
   it("keeps the threads in line from the picture and replaces them on each change (seat-threads-by-role)", () => {
     const store = createOfficeStore();
     expect(store.getState().threads).toEqual({ lone: [], waiting: [] });

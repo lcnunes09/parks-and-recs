@@ -243,3 +243,23 @@ export function teamFrom(
     ...(agent.shifts !== undefined ? { shifts: agent.shifts } : {}),
   }));
 }
+
+const GITHUB_REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
+
+/**
+ * The repositories the office may read pull request state from: the roster's top-level `github_repos` list of
+ * `owner/name`. Anything that is not a plain `owner/name` is dropped, and a missing list means "not connected":
+ * the office reads nothing it was not told to read (read-pr-state-for-phases).
+ */
+export function parseGithubRepos(text: string): string[] {
+  let document: unknown;
+  try {
+    document = parse(text);
+  } catch {
+    return [];
+  }
+  const raw: unknown = (document as { github_repos?: unknown } | null)?.github_repos;
+  if (!Array.isArray(raw)) return [];
+  const repos = raw.filter((r): r is string => typeof r === "string" && GITHUB_REPO.test(r));
+  return [...new Set(repos)];
+}

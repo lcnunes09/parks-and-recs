@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { parseMaxExtras, parseRoster, parseThreadOrder } from "@parks-and-recs/core";
+import { parseGithubRepos, parseMaxExtras, parseRoster, parseThreadOrder } from "@parks-and-recs/core";
 import { loadConfig } from "./config.ts";
 import { startOffice } from "./office.ts";
 import { runUpdateCheck } from "./updates/run-update-check.ts";
@@ -12,6 +12,8 @@ const rosterText = readFileSync(new URL("../../../team/roster.yaml", import.meta
 const roster = parseRoster(rosterText);
 const threadOrder = parseThreadOrder(rosterText);
 const maxExtras = parseMaxExtras(rosterText);
+// The repositories whose pull request state the office may read, read-only (none listed means not connected).
+const githubRepos = parseGithubRepos(rosterText);
 const config = loadConfig(process.env, homedir());
 
 const office = await startOffice({
@@ -24,6 +26,7 @@ const office = await startOffice({
   },
   readDefinition: definitionReader(new URL("../../../team/agents/", import.meta.url)),
   // Looks for waiting updates when the office starts and a few times a day (read-only unless you turned auto on).
+  githubRepos,
   updateChecks: { run: runUpdateCheck(config.home) },
   say: (message) => {
     console.log(message);

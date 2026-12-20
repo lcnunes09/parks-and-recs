@@ -168,6 +168,7 @@ function viewOf(
   workers: readonly string[],
   approvals: readonly FeatureApproval[],
   lastSeenAt: number,
+  merged: ReadonlySet<string>,
 ): FeatureView {
   const inStage = (stage: Stage) => sightings.filter((s) => s.stage === stage);
   // The row's chain: a quick fix runs Build, Review and Ship; anything else runs Spec to Ship, plus Design once seen.
@@ -200,14 +201,18 @@ function viewOf(
 
   const finished = (stage: Stage) => !inStage(stage).some((s) => s.active);
   // A tap counts only if no work came back to the stage after it.
-  const approved = (stage: Stage) =>
-    approvals.some(
+  // A merged pull request approves the step that opened it, with no tap (read-pr-state-for-phases).
+  const approved = (stage: Stage) => {
+    const pullRequest = latest(inStage(stage))?.pullRequest;
+    if (pullRequest !== undefined && merged.has(pullRequest)) return true;
+    return approvals.some(
       (a) =>
         a.project === project &&
         a.feature === name &&
         a.stage === stage &&
         a.at >= (latest(inStage(stage))?.at ?? 0),
     );
+  };
   const next = nextStage(current, chain);
   // Moving on is not approving: an earlier finished stage the owner has not approved keeps asking, even once the
   // next phase has started (seat-threads-by-role).
@@ -253,6 +258,7 @@ export function featuresFrom(
   roster: Roster,
   approvals: readonly FeatureApproval[] = [],
   names: ReadonlyMap<string, string> = new Map(),
+  merged: ReadonlySet<string> = new Set(),
 ): FeatureView[] {
   const nowMs = clock.now().getTime();
   const groups = new Map<
@@ -286,6 +292,7 @@ export function featuresFrom(
         [...g.workers].sort(),
         approvals,
         Math.max(0, ...g.sightings.map((s) => s.at)),
+        merged,
       ),
     )
     .sort((a, b) => a.project.localeCompare(b.project) || a.name.localeCompare(b.name));
@@ -298,10 +305,11 @@ export function deriveFeatures(
   roster: Roster,
   approvals: readonly FeatureApproval[] = [],
   names: ReadonlyMap<string, string> = new Map(),
+  merged: ReadonlySet<string> = new Set(),
 ): FeatureView[] {
   let engine = emptyEngineState();
   for (const event of events) engine = applyEvent(engine, event);
-  return featuresFrom(engine, clock, roster, approvals, names);
+  return featuresFrom(engine, clock, roster, approvals, names, merged);
 }
 
 /** A thread with no feature, shown as its own one-step row so no active thread is hidden (never a feature). */

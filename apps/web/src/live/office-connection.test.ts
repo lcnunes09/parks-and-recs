@@ -255,6 +255,32 @@ describe("your walks", () => {
   });
 });
 
+describe("parseMessage: pull requests (read-pr-state-for-phases)", () => {
+  const pr = { repo: "o/r", number: 3, branch: "b", state: "merged", at: 5 };
+
+  it("reads what the office can read of pull requests, from the snapshot and from news", () => {
+    const reading = { status: "connected", records: [pr] };
+    const snapshot = JSON.stringify({ type: "snapshot", agents: [], team: [], pullRequests: reading });
+    expect(parseMessage(snapshot)).toMatchObject({ pullRequests: reading });
+    expect(parseMessage(JSON.stringify({ type: "pull_requests", pullRequests: reading }))).toEqual({
+      type: "pull_requests",
+      pullRequests: reading,
+    });
+  });
+
+  it("keeps only the five facts and drops anything else a message carries", () => {
+    const reading = { status: "old", records: [{ ...pr, title: "SECRET" }, { number: "x" }, 4] };
+    const message = parseMessage(JSON.stringify({ type: "pull_requests", pullRequests: reading }));
+    expect(message).toEqual({ type: "pull_requests", pullRequests: { status: "old", records: [pr] } });
+  });
+
+  it("ignores a reading with an unknown status", () => {
+    expect(
+      parseMessage(JSON.stringify({ type: "pull_requests", pullRequests: { status: "wat", records: [] } })),
+    ).toBeUndefined();
+  });
+});
+
 describe("parseMessage: features (work-pipeline)", () => {
   const feature = { project: "p", name: "x", steps: [], working: [] };
 

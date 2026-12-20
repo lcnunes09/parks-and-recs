@@ -41,6 +41,8 @@ export type OfficeMessage =
   | { readonly kind: "chat_said"; readonly line: ChatLine }
   /** New work-token counts arrived, or a new day started: windows get the new figures (show-work-tokens). */
   | { readonly kind: "work_changed" }
+  /** What the office can read of pull requests changed (read-pr-state-for-phases): the records or how far to trust them. */
+  | { readonly kind: "pull_requests_changed" }
   /** A plan meter reading arrived: windows get the new meters (show-work-tokens). */
   | { readonly kind: "plan_changed" }
   /** The model rule's alerts or the owner's standing approvals changed: windows get the new view. */

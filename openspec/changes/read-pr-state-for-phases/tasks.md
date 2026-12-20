@@ -6,12 +6,12 @@
 - [ ] 1.2 Add `PullRequestFact`, the `PullRequestSource` port and `phaseOfFeature`
 - [ ] 1.3 Failing tests, then code: `nextNeeded` on a feature, shown as "Waiting N min for a <Role>"; it clears when a thread with the role appears; no wording from old or missing facts; an open spec pull request waits for the owner, not a Reviewer
 
-- [ ] 1.4 Failing tests, then code: a merged pull request approves its step; open or closed approves nothing; no facts means a step with a pull request keeps only its link (no Approve, no extra text)
+- [x] 1.4 Failing tests, then code: a merged pull request approves its step; open or closed approves nothing; no facts means a step with a pull request keeps only its link (no Approve, no extra text)
 
 ## 2. Reading GitHub (server)
 
-- [ ] 2.1 Failing tests with a fake GitHub: only listed repositories are read; only `GET`; only the allowed fields are kept; a refused token means "not connected"
-- [ ] 2.2 The reader, the polling with back-off and the old-facts mark; `github_repos` in the team list; `GITHUB_READ_TOKEN` in `.env.example` (no real value)
+- [x] 2.1 Failing tests with a fake GitHub: only listed repositories are read; only `GET`; only the allowed fields are kept; a refused token means "not connected"
+- [x] 2.2 The reader, the polling with back-off and the old-facts mark; `github_repos` in the team list; `GITHUB_READ_TOKEN` in `.env.example` (no real value)
 
 ## 3. Screens
 
@@ -19,5 +19,5 @@
 
 ## 4. Docs and check
 
-- [ ] 4.1 `docs/`: how to make the read-only token and list the repositories
+- [x] 4.1 `docs/`: how to make the read-only token and list the repositories
 - [ ] 4.2 `npm test`, `npm run typecheck`, `npm run spec:validate`, `npm run lint`

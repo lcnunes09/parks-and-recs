@@ -4,6 +4,7 @@ import { frontMatter } from "./harness.ts";
 import { outsideToolOf } from "./outside-tools.ts";
 import {
   DESK_ITEMS,
+  parseGithubRepos,
   parseMaxExtras,
   parseQuickFixModel,
   parseRoster,
@@ -413,5 +414,26 @@ describe("parseMaxExtras", () => {
       ": :",
     ])
       expect(parseMaxExtras(text)).toBeUndefined();
+  });
+});
+
+describe("parseGithubRepos", () => {
+  it("lists plain owner/name repositories once each", () => {
+    expect(
+      parseGithubRepos(
+        "github_repos:\n  - lcnunes09/parks-and-recs\n  - lcnunes09/parks-and-recs\n  - a/b\n",
+      ),
+    ).toEqual(["lcnunes09/parks-and-recs", "a/b"]);
+  });
+
+  it("drops anything that is not owner/name, so nothing odd is ever requested", () => {
+    const text = "github_repos:\n  - ../etc/passwd\n  - owner/name/extra\n  - 12\n  - 'a b/c'\n  - ok/fine\n";
+    expect(parseGithubRepos(text)).toEqual(["ok/fine"]);
+  });
+
+  it("means not connected when the list is missing or broken", () => {
+    expect(parseGithubRepos("version: 1\n")).toEqual([]);
+    expect(parseGithubRepos("github_repos: nope\n")).toEqual([]);
+    expect(parseGithubRepos(": : :")).toEqual([]);
   });
 });
