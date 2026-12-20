@@ -1,4 +1,4 @@
-import type { HeardProject, PullRequestReading, SeatedMember } from "@parks-and-recs/core";
+import type { Connections, HeardProject, PullRequestReading, SeatedMember } from "@parks-and-recs/core";
 import { createStore } from "zustand/vanilla";
 import type { CloudCrewFlag, ConnectionEvent, ConnectionStatus } from "../live/office-connection.ts";
 import {
@@ -94,6 +94,8 @@ export interface OfficeState {
   readonly officeCode: OfficeCodeView;
   /** Rosa's releases, as the office keeps them (rosa-releases-any-project). */
   readonly releases: ReleasesView;
+  /** What is and is not connected, for the Connections card. Nothing until an office that knows sends it. */
+  readonly connections: Connections | undefined;
   /** What came of your last "Make a new code" or "Change the keys". */
   readonly codeResult: CodeResult | undefined;
   /** The office's last "no" to a rename (name taken or not allowed), until the next rename or news. */
@@ -175,6 +177,7 @@ export function createOfficeStore({
     projectNames: {},
     officeCode: NO_OFFICE_CODE,
     releases: NO_RELEASES,
+    connections: undefined,
     codeResult: undefined,
     renameRefused: undefined,
     markSeen: (key) => {
@@ -209,10 +212,14 @@ export function createOfficeStore({
             projectNames: event.projectNames ?? {},
             officeCode: event.officeCode ?? NO_OFFICE_CODE,
             releases: event.releases ?? NO_RELEASES,
+            connections: event.connections,
           });
           return;
         case "releases":
           set({ releases: event.releases });
+          return;
+        case "connections":
+          set({ connections: event.connections });
           return;
         case "office_code":
           set({ officeCode: event.officeCode });

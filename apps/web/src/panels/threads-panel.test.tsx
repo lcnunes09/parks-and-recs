@@ -455,31 +455,78 @@ describe("the Threads panel", () => {
       return onChooseRole;
     };
 
-    it("is the drawing's dashed holding-place row, not an orange card", () => {
+    const SIX = ["Spec writer", "Builder", "Reviewer", "QA tester", "Release keeper", "UX designer"];
+    const rowOf9 = () => screen.getByText("Untitled thread").closest("article") as HTMLElement;
+
+    it("is a slate dashed row marked Role not chosen, in its project, and never an orange waiting row", () => {
       render9();
-      const row = screen.getByText("Untitled thread").closest("article") as HTMLElement;
+      const row = rowOf9();
       expect(row.className).toContain("holding");
       expect(row.className).not.toContain("needs");
-      expect(within(row).getByText(/Role not chosen/)).toBeTruthy();
+      expect(row.hasAttribute("data-waiting")).toBe(false);
+      const mark = within(row).getByText("Role not chosen");
+      expect(mark.className).toContain("role-mark");
+      expect(mark.className).not.toMatch(/orange|needs/);
+    });
+
+    it("shows the holder, and one tap per role that is always visible without opening anything", () => {
+      render9();
+      const row = rowOf9();
+      expect(within(row).getByText("Generalist")).toBeTruthy();
+      const group = within(row).getByRole("group", { name: "Choose a role for Untitled thread" });
       expect(
-        within(row).getByRole("button", { name: "Holding place on Sam · tap to choose a role" }),
-      ).toBeTruthy();
+        within(group)
+          .getAllByRole("button")
+          .map((b) => b.textContent),
+      ).toEqual(SIX);
       expect(within(row).queryByRole("combobox")).toBeNull();
     });
 
-    it("offers the roles once you tap the line, and sends the one you pick", () => {
+    it("sends the role you tap, and says the choice is the same on your other computers", () => {
       const onChooseRole = render9();
-      fireEvent.click(screen.getByRole("button", { name: /Holding place on Sam/ }));
-      fireEvent.change(screen.getByRole("combobox", { name: "Choose a role" }), {
-        target: { value: "builder" },
-      });
-      expect(onChooseRole).toHaveBeenCalledWith("s9", "builder");
+      fireEvent.click(within(rowOf9()).getByRole("button", { name: "Reviewer" }));
+      expect(onChooseRole).toHaveBeenCalledWith("s9", "reviewer");
+      expect(
+        within(rowOf9()).getByText("You chose Reviewer. The same on your other computers."),
+      ).toBeTruthy();
+      expect(within(rowOf9()).queryByRole("group", { name: /Choose a role/ })).toBeNull();
     });
 
-    it("says only the holding place when the window cannot send a choice", () => {
+    it("shows the mark and no buttons when the window cannot send a choice", () => {
       renderPanel({ rows: [sam], features: [], threads: { lone: [lone], waiting: [] }, count: 1 });
-      expect(screen.getByText("Holding place on Sam")).toBeTruthy();
-      expect(screen.queryByRole("button", { name: /tap to choose/ })).toBeNull();
+      expect(screen.getByText("Role not chosen")).toBeTruthy();
+      expect(screen.queryByRole("group", { name: /Choose a role/ })).toBeNull();
+    });
+
+    it("says in one quiet line how many threads need a role, and leaves the Needs you count alone", () => {
+      render9();
+      const line = screen.getByText("1 thread needs a role");
+      expect(line.className).toContain("role-line");
+      expect(line.className).not.toMatch(/orange|needs/);
+      expect(screen.queryByText(/need you/)).toBeNull();
+    });
+
+    it("says threads in the plural, and hides the line at zero", () => {
+      const other: LoneRow = { ...lone, sessionId: "s10" };
+      renderPanel({ rows: [sam], features: [], threads: { lone: [lone, other], waiting: [] }, count: 0 });
+      expect(screen.getByText("2 threads need a role")).toBeTruthy();
+      renderPanel({ features: [feature()] });
+      expect(document.querySelectorAll(".role-line")).toHaveLength(1);
+    });
+
+    it("keeps the row open on a phone, where other calm rows are folded", () => {
+      renderPanel({
+        rows: [sam, leo],
+        features: [feature()],
+        threads: { lone: [lone], waiting: [] },
+        onChooseRole: vi.fn(),
+        narrow: true,
+        count: 0,
+      });
+      expect(screen.getByText("Untitled thread")).toBeTruthy();
+      expect(screen.getByRole("group", { name: "Choose a role for Untitled thread" })).toBeTruthy();
+      expect(screen.queryByText("Role seating")).toBeNull();
+      expect(screen.getByRole("button", { name: "1 more, folded" })).toBeTruthy();
     });
   });
 

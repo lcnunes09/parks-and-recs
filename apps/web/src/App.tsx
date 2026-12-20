@@ -100,6 +100,8 @@ export interface AppProps {
   readonly onRenameProject?: (project: string, name: string) => void;
   /** What the Office code card and the join requests can ask of the office. Left out (as in tests), they only show. */
   readonly officeCodeActions?: OfficeCodeActions;
+  /** Puts a cloud environment on your list (connect-every-project). */
+  readonly onAddEnvironment?: (name: string) => void;
   /** Sends your press on a Release card (Release, Not now, Check again, edit). Left out (as in tests), the card only reads. */
   readonly onReleasePress?: (press: ReleasePress) => void;
   /** The office icon's own drawing, for the tab's waiting badge. Left out, only the tab title counts. */
@@ -132,6 +134,7 @@ export function App({
   onChooseRole,
   onRenameProject,
   officeCodeActions,
+  onAddEnvironment,
   onReleasePress,
   iconSvg,
   shownProjects = [],
@@ -160,6 +163,7 @@ export function App({
   // What GitHub says about each pull request, so merged or closed work moves to the Archive (and is never counted).
   const pullRequestFacts = useMemo(() => pullRequestFactsOf(pullRequests.records), [pullRequests.records]);
   const releases = useStore(store, (s) => s.releases);
+  const connections = useStore(store, (s) => s.connections);
   const [releaseOpen, setReleaseOpen] = useState<string | undefined>();
   const [boardOpen, setBoardOpen] = useState(false);
   const codeResult = useStore(store, (s) => s.codeResult);
@@ -447,6 +451,10 @@ export function App({
           {
             id: "tower",
             label: narrow ? "Tower" : "Control tower",
+            // A quiet slate count of what is not connected: never part of Needs you, and none at zero.
+            ...(connections !== undefined && connections.notConnectedCount > 0
+              ? { count: { value: connections.notConnectedCount, label: "not connected" } }
+              : {}),
             panel: (
               <ControlTowerTab
                 rows={rows}
@@ -459,6 +467,8 @@ export function App({
                 phone={narrow}
                 releases={releases}
                 githubReading={pullRequests}
+                {...(connections ? { connections } : {})}
+                {...(onAddEnvironment ? { onAddEnvironment } : {})}
                 onOpenReleaseBoard={() => {
                   setBoardOpen(true);
                 }}

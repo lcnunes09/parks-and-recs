@@ -23,6 +23,7 @@ import type { AlertSettings } from "../alerts/alert-settings.ts";
 import type { FeatureDesk } from "../work/feature-desk.ts";
 import { parseReleasePress, type Releases } from "../release/releases.ts";
 import type { ProjectNameSettings } from "../project-names/project-names.ts";
+import type { ConnectionSettings } from "../connections/connection-settings.ts";
 import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
 import type { Behavior, QuestionDesk } from "../questions/question-desk.ts";
@@ -86,6 +87,8 @@ export interface LiveWindowDeps {
   readonly alerts?: Pick<AlertSettings, "view" | "set">;
   /** The names you gave projects, kept by the office for every window (spec: tidy-office-panels). */
   readonly projectNames?: Pick<ProjectNameSettings, "view" | "rename">;
+  /** What is and is not connected, and the environments you named (connect-every-project). */
+  readonly connections?: Pick<ConnectionSettings, "view" | "addEnvironment">;
   /** The office code: the card, the requests to join and the owner's answers (join-with-office-code). */
   readonly officeCode?: Pick<OfficeCodeCard, "view" | "reveal" | "answer" | "setApproval" | "make">;
 }
@@ -195,6 +198,14 @@ export function parseRoleChoice(
   return typeof role === "string" && roleOfKey(role) !== undefined ? { sessionId, role } : undefined;
 }
 
+/** Your tap on "Add to my list" or a name you typed for a cloud environment: only a short plain string gets through. */
+export function parseEnvironmentAdd(text: string): string | undefined {
+  const message = parseJson(text);
+  if (message?.type !== "environment_add") return undefined;
+  const { name } = message;
+  return typeof name === "string" && name.length > 0 && name.length <= 100 ? name : undefined;
+}
+
 /** Your new name for a project (empty clears it). Anything but two plain strings is ignored. */
 export function parseRenameMessage(text: string): { project: string; name: string } | undefined {
   const message = parseJson(text);
@@ -278,6 +289,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       ...(deps.work !== undefined ? { work: deps.work() } : {}),
       ...(deps.plan !== undefined ? { plan: deps.plan() } : {}),
       ...(deps.officeCode !== undefined ? { officeCode: deps.officeCode.view() } : {}),
+      ...(deps.connections !== undefined ? { connections: deps.connections.view() } : {}),
     });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
@@ -303,6 +315,8 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
         send({ type: "releases", releases: deps.releases.view() });
       if (message.kind === "joins_changed" && deps.officeCode !== undefined)
         send({ type: "office_code", officeCode: deps.officeCode.view() });
+      if (message.kind === "connections_changed" && deps.connections !== undefined)
+        send({ type: "connections", connections: deps.connections.view() });
       if (message.kind === "project_names_changed") send({ type: "project_names", names: message.names });
     });
     socket.on("close", unsubscribe);
@@ -369,6 +383,11 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       const roleChoice = deps.features === undefined ? undefined : parseRoleChoice(text);
       if (roleChoice !== undefined) {
         deps.features?.chooseRole(roleChoice.sessionId, roleChoice.role);
+        return;
+      }
+      const environment = deps.connections === undefined ? undefined : parseEnvironmentAdd(text);
+      if (environment !== undefined) {
+        deps.connections?.addEnvironment(environment);
         return;
       }
       const rename = deps.projectNames === undefined ? undefined : parseRenameMessage(text);

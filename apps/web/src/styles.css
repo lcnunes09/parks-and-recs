@@ -21,6 +21,9 @@
   /* Cloud work: the small cloud chip and the chat's work bubbles. */
   --cloud-soft: #e3f0fb;
   --cloud-ink: #2f5f8a;
+  /* Housekeeping, not a request: the Connections card and "Role not chosen" use slate, never the orange of an ask. */
+  --slate: #3f5a75;
+  --slate-soft: #e8eef4;
   --radius: 12px;
   color-scheme: light;
 }
@@ -40,6 +43,8 @@
     --cloud-soft: #1b2b3b;
     --cloud-ink: #a9cdf0;
     --green-ink: #7fd6a4;
+    --slate: #a9c3dc;
+    --slate-soft: #34424e;
     color-scheme: dark;
   }
 }
@@ -2622,12 +2627,78 @@ a.thread-link {
 }
 
 .thread-row.holding {
-  border-color: var(--orange);
+  border-color: var(--slate);
 }
 
-/* A thread with no role yet: a dashed row that holds a place on the generalist (the drawing's "holding place"). */
-.thread-row.holding .thread-state {
-  color: var(--orange-ink);
+/* A thread with no role chosen: a slate dashed row, a normal row in its project and never a waiting row. */
+.role-mark {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 0 8px;
+  border: 1px dashed var(--slate);
+  border-radius: 999px;
+  background: var(--slate-soft);
+  color: var(--slate);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.role-line {
+  margin: 0 0 4px;
+  padding: 2px 6px;
+  color: var(--slate);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.role-pick {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+}
+
+.role-pick-label,
+.role-chose {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.role-chose {
+  margin: 6px 0 0;
+}
+
+.role-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.role-buttons button {
+  min-height: 30px;
+  padding: 3px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.role-buttons button:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+/* On a phone the taps are 44px tall and wrap onto two rows. */
+@media (max-width: 640px) {
+  .role-buttons button {
+    min-height: 44px;
+    padding: 6px 14px;
+  }
 }
 
 .thread-row .holding-line {
@@ -3257,18 +3328,41 @@ a.thread-link {
   color: var(--low-ink);
 }
 
+/* The card's note boxes take their colours from the theme, so words stay readable in light and dark (4.5:1 or better). */
+.release-card {
+  --box-bg: #f1efe9;
+  --box-ink: #2b2a26;
+  --box-warn-bg: #fff6d6;
+  --box-warn-line: #e8cf73;
+  --box-warn-ink: #4a3b00;
+  --box-good-bg: #e3f3e8;
+  --box-good-ink: #1f5a3a;
+}
+
+@media (prefers-color-scheme: dark) {
+  .release-card {
+    --box-bg: #26322b;
+    --box-ink: var(--ink);
+    --box-warn-bg: #3a3217;
+    --box-warn-line: #7a6a2a;
+    --box-warn-ink: #f3e3a0;
+    --box-good-bg: #1d3a2a;
+    --box-good-ink: #9fe0b8;
+  }
+}
+
 .release-box {
   margin: 10px 0 0;
   padding: 8px 10px;
   border-radius: 8px;
-  background: #f1efe9;
-  color: #2b2a26;
+  background: var(--box-bg);
+  color: var(--box-ink);
 }
 
 .release-box.warn {
-  background: #fff6d6;
-  border: 1px solid #e8cf73;
-  color: #4a3b00;
+  background: var(--box-warn-bg);
+  border: 1px solid var(--box-warn-line);
+  color: var(--box-warn-ink);
 }
 
 .release-box.bad {
@@ -3277,8 +3371,8 @@ a.thread-link {
 }
 
 .release-box.good {
-  background: #e3f3e8;
-  color: #1f5a3a;
+  background: var(--box-good-bg);
+  color: var(--box-good-ink);
 }
 
 .release-buttons {
@@ -3305,6 +3399,54 @@ a.thread-link {
 
 .release-buttons button:disabled {
   opacity: 0.45;
+}
+
+/* Waiting for the office (release-card-busy-state): the card dims, the pressed button names what is happening. */
+.release-card.busy {
+  cursor: progress;
+}
+
+.release-card.busy > :not(.release-head, .release-buttons, .release-working) {
+  opacity: 0.55;
+}
+
+.release-buttons button:disabled:has(.spinner) {
+  opacity: 1;
+  cursor: progress;
+}
+
+.spinner {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.5em;
+  vertical-align: -0.12em;
+  border: 2px solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: release-spin 0.8s linear infinite;
+}
+
+@keyframes release-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+    border-right-color: currentcolor;
+    border-style: dotted;
+  }
+}
+
+.release-working {
+  display: flex;
+  align-items: center;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 .release-card .field {
@@ -3923,4 +4065,302 @@ a.thread-link {
   .archive-link {
     min-height: 44px;
   }
+}
+
+/* The Connections card (connect-every-project, section 13 of the Team Area Threads design). Slate, never orange. */
+.connections-card {
+  margin: 12px 0;
+  padding: 12px 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.conn-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.conn-head h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.conn-sum {
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--slate-soft);
+  color: var(--slate);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.conn-sum.ok {
+  color: var(--green-ink);
+}
+
+.conn-priv,
+.conn-gnote,
+.conn-foot,
+.conn-l2 {
+  margin: 2px 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.conn-calm {
+  margin: 6px 0 2px;
+}
+
+.conn-group h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.conn-group h4::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+
+.conn-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conn-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 0 10px;
+  padding: 8px 2px;
+  border-top: 1px solid var(--line);
+}
+
+.conn-row:first-child {
+  border-top: 0;
+}
+
+.conn-mark {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  color: var(--slate);
+}
+
+.conn-mark .mark-ok {
+  color: var(--green);
+}
+
+.conn-l1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.conn-l1 b {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.conn-state,
+.conn-why {
+  color: var(--slate);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.conn-row[data-state="connected"] .conn-state {
+  color: var(--green-ink);
+  font-weight: 500;
+}
+
+.conn-fix {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--slate-soft);
+  font-size: 12px;
+}
+
+.conn-fix.quiet {
+  display: block;
+}
+
+.conn-where {
+  color: var(--slate);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.conn-code {
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  font:
+    12px/1.35 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.conn-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.conn-fix .conn-act {
+  margin-top: 0;
+}
+
+.conn-copy,
+.conn-more {
+  min-height: 32px;
+  padding: 4px 14px;
+  border: 1px solid var(--slate);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.conn-copy[aria-pressed="true"] {
+  background: var(--slate);
+  color: var(--panel);
+}
+
+.conn-more {
+  margin-top: 6px;
+  border-color: var(--line);
+  color: var(--slate);
+  font-weight: 500;
+}
+
+.conn-copy:focus-visible,
+.conn-more:focus-visible,
+.conn-link:focus-visible,
+.conn-form input:focus-visible,
+.conn-sample summary:focus-visible,
+.conn-code:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.conn-after {
+  margin: 0;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.conn-sample {
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.conn-sample summary {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  color: var(--slate);
+  cursor: pointer;
+}
+
+.conn-sample pre {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font: inherit;
+  white-space: pre-wrap;
+}
+
+.conn-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 2px;
+}
+
+.conn-form input {
+  flex: 1 1 140px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.conn-foot {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.conn-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--slate);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* The count on the Control tower tab: slate, small, and never next to the Needs you number. */
+.tab-count {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--slate-soft);
+  color: var(--slate);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.connections-card.phone .conn-copy,
+.connections-card.phone .conn-more,
+.connections-card.phone .conn-form input,
+.connections-card.phone .conn-link,
+.connections-card.phone .conn-sample summary {
+  min-height: 44px;
+}
+
+.connections-card.phone .conn-fix .conn-copy {
+  justify-content: center;
+  width: 100%;
 }

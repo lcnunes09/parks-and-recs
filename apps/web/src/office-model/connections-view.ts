@@ -1,0 +1,65 @@
+import type { ConnectionReason, ConnectionRow, ConnectionState, Connections } from "@parks-and-recs/core";
+
+const KINDS: readonly ConnectionRow["kind"][] = [
+  "computer-app",
+  "project",
+  "cloud-environment",
+  "cloud-project",
+];
+const STATES: readonly ConnectionState[] = [
+  "connected",
+  "not-connected",
+  "never-heard",
+  "silent",
+  "not-on-list",
+];
+const REASONS: readonly ConnectionReason[] = [
+  "app-not-connected",
+  "never-reported",
+  "hooks-off-in-project",
+  "environment-never-heard",
+  "environment-silent",
+  "windows-no-folder",
+];
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const isText = (value: unknown, max: number): value is string =>
+  typeof value === "string" && value.length <= max;
+
+function parseRow(value: unknown): ConnectionRow | undefined {
+  if (!isObject(value)) return undefined;
+  const { kind, label, state, reason, lastHeard, fix, note, canAdd } = value;
+  if (!KINDS.some((k) => k === kind) || !STATES.some((s) => s === state)) return undefined;
+  if (!isText(label, 200)) return undefined;
+  if (reason !== undefined && !REASONS.some((r) => r === reason)) return undefined;
+  if (lastHeard !== undefined && (typeof lastHeard !== "number" || !Number.isFinite(lastHeard)))
+    return undefined;
+  if (note !== undefined && !isText(note, 400)) return undefined;
+  if (canAdd !== undefined && canAdd !== true) return undefined;
+  if (fix !== undefined && !(isObject(fix) && isText(fix.where, 200) && isText(fix.text, 4000)))
+    return undefined;
+  // Rebuilt field by field so nothing extra from the wire is carried into the page.
+  return {
+    kind: kind as ConnectionRow["kind"],
+    label,
+    state: state as ConnectionState,
+    ...(reason === undefined ? {} : { reason: reason as ConnectionReason }),
+    ...(lastHeard === undefined ? {} : { lastHeard }),
+    ...(isObject(fix) ? { fix: { where: fix.where as string, text: fix.text as string } } : {}),
+    ...(note === undefined ? {} : { note }),
+    ...(canAdd === true ? { canAdd: true as const } : {}),
+  };
+}
+
+/** The Connections card's rows as the office sends them, or nothing when they are not that shape. */
+export function parseConnections(value: unknown): Connections | undefined {
+  if (!isObject(value) || !Array.isArray(value.rows) || value.rows.length > 200) return undefined;
+  const { notConnectedCount, everythingConnected, footnote } = value;
+  if (typeof notConnectedCount !== "number" || !Number.isInteger(notConnectedCount) || notConnectedCount < 0)
+    return undefined;
+  if (typeof everythingConnected !== "boolean" || !isText(footnote, 400)) return undefined;
+  const rows = value.rows.map(parseRow);
+  if (rows.some((row) => row === undefined)) return undefined;
+  return { rows: rows as ConnectionRow[], notConnectedCount, everythingConnected, footnote };
+}

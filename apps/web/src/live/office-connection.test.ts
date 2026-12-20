@@ -602,3 +602,38 @@ describe("project names (tidy-office-panels)", () => {
     expect(parseMessage(JSON.stringify({ ...refused, reason: "because" }))).toBeUndefined();
   });
 });
+
+describe("parseMessage: connections (connect-every-project)", () => {
+  const connections = {
+    rows: [{ kind: "computer-app", label: "Claude Code in Ubuntu", state: "connected" }],
+    notConnectedCount: 0,
+    everythingConnected: true,
+    footnote: "Environments that were never named or heard from cannot be listed.",
+  };
+
+  it("reads the rows from the picture and from each change", () => {
+    const snapshot = JSON.stringify({ type: "snapshot", agents: [], team: [], connections });
+    expect(parseMessage(snapshot)).toMatchObject({ type: "snapshot", connections });
+    expect(parseMessage(JSON.stringify({ type: "connections", connections }))).toEqual({
+      type: "connections",
+      connections,
+    });
+  });
+
+  it("drops rows that are not in the closed shape", () => {
+    const bad = { ...connections, rows: [{ kind: "computer-app", label: "x", state: "fine" }] };
+    expect(parseMessage(JSON.stringify({ type: "connections", connections: bad }))).toBeUndefined();
+    expect(
+      parseMessage(JSON.stringify({ type: "snapshot", agents: [], team: [], connections: bad })),
+    ).not.toHaveProperty("connections");
+  });
+});
+
+describe("naming a cloud environment", () => {
+  it("sends the name only on a live connection", () => {
+    const h = harness();
+    h.connection.start();
+    h.last().handlers.onOpen();
+    expect(h.connection.addEnvironment("Hub cloud")).toBe(false);
+  });
+});
