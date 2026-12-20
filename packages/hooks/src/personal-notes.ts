@@ -1,3 +1,5 @@
+import { STANDING_RULES } from "@parks-and-recs/core";
+
 /*
  * A short managed block in the owner's personal Claude instructions (`~/.claude/CLAUDE.md`), holding the office's
  * standing rules for sessions on this computer (connect-every-project). It sits between two marker lines, so adding
@@ -12,14 +14,8 @@ export const NOTE_START =
   "<!-- parks-and-recs:start (managed block, removed by office:disconnect-claude) -->";
 export const NOTE_END = "<!-- parks-and-recs:end -->";
 
-/** The rules, in plain sentences a session can follow. Kept in one place so the Connections card copies the same text. */
-export const NOTE_RULES: readonly string[] = [
-  "When you start a thread, begin its title with its role (for example `Builder: ...`) and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of its instructions.",
-  "After you open a pull request, subscribe to its check and review activity and wait for the event instead of polling.",
-  "Report to the owner only once checks have passed on the current head and the pull request merges cleanly.",
-  "If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status.",
-  "Never ask the owner to check whether checks are green.",
-];
+/** The rules live once, in core, so the Connections card copies exactly what this block holds. */
+export const NOTE_RULES: readonly string[] = STANDING_RULES;
 
 /** The whole block, markers included, ending with one newline. */
 export function noteBlock(): string {

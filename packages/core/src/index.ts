@@ -13,3 +13,4 @@ export * from "./work/index.ts";
 export * from "./updates/index.ts";
 export * from "./hires/index.ts";
 export * from "./join/index.ts";
+export * from "./connections/index.ts";

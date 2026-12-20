@@ -10,9 +10,9 @@
 
 ## 2. Connections read model (core, pure)
 
-- [ ] 2.1 Failing tests for every `office-view` and `cloud-crew` scenario: connected, never-heard, silent after the
+- [x] 2.1 Failing tests for every `office-view` and `cloud-crew` scenario: connected, never-heard, silent after the
       limit, hooks-off, never-reported project, calm "everything connected"
-- [ ] 2.2 Add the row builder and the closed list of reasons and fixes; make the tests pass
+- [x] 2.2 Add the row builder and the closed list of reasons and fixes; make the tests pass
 - [ ] 2.3 Failing test: only folder names and times are used; no other session text is read
 
 ## 3. Computer connection
@@ -28,7 +28,7 @@
 
 ## 4. Cloud environments
 
-- [ ] 4.0 Connections read model: one "copy the rules" fix per cloud project the office has heard from
+- [x] 4.0 Connections read model: one "copy the rules" fix per cloud project the office has heard from
 - [ ] 4.1 Settings for the expected environments and the silence limit; "Add this environment" for one seen reporting
 - [ ] 4.2 Failing server test: a named environment that stops reporting becomes silent, without changing the Needs you count
 
