@@ -1,10 +1,21 @@
+import { isSettled, latestPublished } from "@parks-and-recs/core";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import { REPO_NAME } from "./github-port.ts";
 import type { InstallView, InstallWatch } from "./install-watch.ts";
 import type { HistoryEntry, HistoryRow, PublishedRelease, ReleaseHistory } from "./history.ts";
 import type { ReleaseAsks, HeldView } from "./release-asks.ts";
-import type { AskedBy, ReleaseDesk, ReleaseEntry } from "./release-desk.ts";
+import type { AskedBy, ReleaseDesk, ReleaseEntry, SettledInfo } from "./release-desk.ts";
+
+/** One project's latest published release, with the install line for this computer (release-board-cleanup). */
+export interface LatestRelease {
+  readonly version: string;
+  /** When it was published, in milliseconds since the epoch. */
+  readonly at: number;
+  readonly link?: string;
+  /** The install status of this very release on this computer. Left out until the office has looked. */
+  readonly install?: InstallView;
+}
 
 export interface ReleasesView {
   readonly open: readonly ReleaseEntry[];
@@ -19,6 +30,8 @@ export interface ReleasesView {
   readonly askedDropped: number;
   /** How many requests were refused today. Counted, never listed. */
   readonly refusedToday: number;
+  /** The latest published release of each project that has one. A project with none has no entry. */
+  readonly latest: Readonly<Record<string, LatestRelease>>;
   /** The install status of each project's latest release (release-install-status): the table's cell. */
   readonly installs: Readonly<Record<string, InstallView>>;
   /** This computer's own name, for "Installed on {name}". Left out when none is set. */
@@ -29,7 +42,8 @@ export interface ReleasesView {
 export type AskDesk = Pick<
   ReleaseAsks,
   "held" | "heldDropped" | "refusedToday" | "expireHeld" | "openAnyway" | "dismiss" | "entryChanged"
->;
+> &
+  Partial<Pick<ReleaseAsks, "closeSettled">>;
 
 /** What Rosa may ask: a project, and optionally a version and the pull requests that must go in first. */
 export interface ReleaseRequestBody {
@@ -41,7 +55,8 @@ export interface ReleaseRequestBody {
 /** What the owner presses in an office window. Only a window can send these (never an HTTP route). */
 export type ReleasePress =
   | {
-      readonly action: "release" | "not-now" | "check-again" | "check-install" | "open-anyway" | "dismiss";
+      readonly action:
+        "release" | "not-now" | "check-again" | "check-install" | "open-anyway" | "dismiss" | "close-settled";
       readonly id: string;
     }
   | { readonly action: "edit"; readonly id: string; readonly version?: string; readonly notes?: string };
@@ -78,7 +93,8 @@ export function parseReleasePress(message: Record<string, unknown>): ReleasePres
     action === "check-again" ||
     action === "check-install" ||
     action === "open-anyway" ||
-    action === "dismiss"
+    action === "dismiss" ||
+    action === "close-settled"
   )
     return { action, id };
   if (action !== "edit") return undefined;
@@ -167,8 +183,35 @@ export class Releases {
     await installs.tick();
   }
 
+  /** What the record shows was published, or nothing when it cannot be read (then nothing is settled or closed). */
+  #record(): PublishedRelease[] | undefined {
+    try {
+      return this.#history.published();
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Whether a version is already out in a project, by the record alone. */
+  isSettled(repo: string, version: string): boolean {
+    const record = this.#record();
+    return record !== undefined && isSettled(record, repo, version);
+  }
+
+  /** When a settled version went out: its own line in the record, else the project's latest. */
+  #settledInfo(record: readonly PublishedRelease[], repo: string, version: string): SettledInfo | undefined {
+    if (!isSettled(record, repo, version)) return undefined;
+    const own = [...record].reverse().find((row) => row.repo === repo && row.version === version);
+    const latestTag = latestPublished(record, repo);
+    const row = own ?? [...record].reverse().find((one) => one.repo === repo && one.version === latestTag);
+    return row === undefined
+      ? undefined
+      : { at: row.at, ...(row.link === undefined ? {} : { link: row.link }) };
+  }
+
   view(): ReleasesView {
     const installs = this.#installs;
+    const record = this.#record();
     const byRepo = Object.fromEntries(
       (installs?.repos() ?? []).flatMap((repo) => {
         const view = installs?.view(repo);
@@ -176,8 +219,31 @@ export class Releases {
       }),
     );
     const desk = this.#desk.view();
+    const latest = new Map<string, LatestRelease>();
+    for (const repo of record === undefined ? [] : new Set(record.map((row) => row.repo))) {
+      const tag = latestPublished(record ?? [], repo);
+      const row = [...(record ?? [])].reverse().find((one) => one.repo === repo && one.version === tag);
+      if (row === undefined) continue;
+      const install = new Map(Object.entries(byRepo)).get(repo);
+      latest.set(repo, {
+        version: row.version,
+        at: row.at,
+        ...(row.link === undefined ? {} : { link: row.link }),
+        ...(install?.tag === row.version ? { install } : {}),
+      });
+    }
+    const outThere = (repo: string, version: string): boolean =>
+      record !== undefined && isSettled(record, repo, version);
     return {
       ...desk,
+      // A card whose version is already out shows that, and a held version that is out leaves the list.
+      open: desk.open.map((entry) => {
+        const settled =
+          record === undefined ? undefined : this.#settledInfo(record, entry.repo, entry.version);
+        return settled === undefined ? entry : { ...entry, settled };
+      }),
+      held: desk.held.filter((entry) => !outThere(entry.repo, entry.version)),
+      latest: Object.fromEntries(latest),
       // The card of a release shows the status of that same release, and only while it is the project's latest.
       done: desk.done.map((entry) => {
         const install = byRepo[entry.repo];
@@ -187,10 +253,21 @@ export class Releases {
       ...(this.#computerName === undefined ? {} : { computerName: this.#computerName }),
       history: this.#history.list(50),
       projects: this.#projects,
-      asked: this.#asks?.held() ?? [],
+      asked: (this.#asks?.held() ?? []).filter(
+        (row) => row.version === undefined || !outThere(row.repo, row.version),
+      ),
       askedDropped: this.#asks?.heldDropped() ?? 0,
       refusedToday: this.#asks?.refusedToday() ?? 0,
     };
+  }
+
+  /** Takes a settled card off the desk, once. A card that is not settled stays. */
+  async #closeSettledCard(id: string): Promise<void> {
+    const entry = this.view().open.find((one) => one.id === id);
+    if (entry?.settled === undefined) return;
+    this.#desk.close(id);
+    this.#bus.publish({ kind: "releases_changed" });
+    await this.#asks?.entryChanged(entry);
   }
 
   /** Tells every window when the held list or the refused count differs from what it was last told. */
@@ -215,6 +292,7 @@ export class Releases {
   /** Held requests more than a day old leave the list. Returns how many left. */
   async expireHeldAsks(): Promise<number> {
     const left = (await this.#asks?.expireHeld()) ?? 0;
+    await this.#asks?.closeSettled?.();
     this.askListsChanged();
     return left;
   }
@@ -240,6 +318,13 @@ export class Releases {
       this.#bus.publish({ kind: "releases_changed" });
       return;
     }
+    if (press.action === "close-settled") {
+      await this.#closeSettledCard(press.id);
+      return;
+    }
+    // A version that is already out is never released again; the door would refuse it, and the card says so.
+    const current = this.view().open.find((one) => one.id === press.id);
+    if (current?.settled !== undefined) return;
     let entry: ReleaseEntry | undefined;
     if (press.action === "edit") {
       entry = await this.#desk.edit(press.id, {

@@ -24,6 +24,8 @@ export interface AskFacts {
   readonly notNow: (repo: string, version: string) => boolean;
   /** The id of the card already open for the project, if any. */
   readonly openCard: (repo: string) => string | undefined;
+  /** Whether this version is already out in this project (release-board-cleanup). Left out, nothing is. */
+  readonly settled?: (repo: string, version: string) => boolean;
 }
 
 /**
@@ -41,7 +43,8 @@ export type AskOutcome =
   | { readonly kind: "refused"; readonly reason: string }
   | { readonly kind: "held"; readonly reason: HeldReason }
   | { readonly kind: "not-now"; readonly reason: string }
-  | { readonly kind: "already-open"; readonly entryId: string };
+  | { readonly kind: "already-open"; readonly entryId: string }
+  | { readonly kind: "already-published" };
 
 /** Only the Release keeper may ask by itself; every other asker is held for the owner to look at. */
 const ASKER_ROLE = "release-keeper";
@@ -57,6 +60,7 @@ export function decideAsk(facts: AskFacts): AskOutcome {
   const steps: ((facts: AskFacts) => AskOutcome | undefined)[] = [
     expiry,
     connectedProject,
+    alreadyPublished,
     knownThread,
     declinedVersion,
     existingCard,
@@ -74,6 +78,12 @@ function expiry({ askedAt, now }: AskFacts): AskOutcome | undefined {
 
 function connectedProject({ request, connected }: AskFacts): AskOutcome | undefined {
   return connected(request.repo) ? undefined : { kind: "refused", reason: "this project is not connected" };
+}
+
+function alreadyPublished({ request, settled }: AskFacts): AskOutcome | undefined {
+  if (request.version === undefined || settled === undefined || !settled(request.repo, request.version))
+    return undefined;
+  return { kind: "already-published" };
 }
 
 function knownThread({ request, thread, now }: AskFacts): AskOutcome | undefined {
