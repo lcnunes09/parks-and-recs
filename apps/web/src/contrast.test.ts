@@ -57,4 +57,16 @@ describe("contrast", () => {
   it("the label on the orange Needs you button and the count is white on a fill dark enough to read", () => {
     expect(ratio("#ffffff", token("need-fill", "light"))).toBeGreaterThanOrEqual(MIN);
   });
+
+  for (const scheme of ["light", "dark"] as const) {
+    for (const status of ["conflicts", "failing", "ready"] as const) {
+      it(`the pull request ${status} chip's words are readable on their tint (${scheme})`, () => {
+        const ink = token(`pr-${status}-ink`, scheme);
+        const fill = token(`pr-${status}-fill`, scheme);
+        expect(ratio(ink, fill)).toBeGreaterThanOrEqual(MIN);
+        // Never the orange of something waiting on her.
+        expect(ink.toLowerCase()).not.toBe(token("orange-ink", scheme).toLowerCase());
+      });
+    }
+  }
 });

@@ -28,6 +28,13 @@
   --install-green: #2f6f4f;
   --install-green-soft: #e8f2ea;
   --install-green-line: #8fd1a5;
+  /* Pull request health chips (show-pull-request-health): words on tint, 4.5:1 or better, never the orange of an ask. */
+  --pr-conflicts-ink: #3f4a54;
+  --pr-conflicts-fill: #e9edf1;
+  --pr-failing-ink: #6a5326;
+  --pr-failing-fill: #f3ece0;
+  --pr-ready-ink: #2f6f4f;
+  --pr-ready-fill: #e8f2ea;
   --radius: 12px;
   color-scheme: light;
 }
@@ -52,6 +59,12 @@
     --install-green: #8fd1a5;
     --install-green-soft: #1f3a2c;
     --install-green-line: #3f7a58;
+    --pr-conflicts-ink: #c9d1d7;
+    --pr-conflicts-fill: #2a3138;
+    --pr-failing-ink: #e6d5ab;
+    --pr-failing-fill: #38301f;
+    --pr-ready-ink: #8fd1a5;
+    --pr-ready-fill: #1f3a2c;
     color-scheme: dark;
   }
 }
@@ -4877,4 +4890,96 @@ a.thread-link {
   .install-cell {
     min-width: 0;
   }
+}
+
+/* The pull request line under a title (show-pull-request-health): the badge, then one quiet chip. It wraps under the
+   badge on a narrow screen and its words are never cut. No animation, so a status coming or going moves nothing. */
+.pr-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+  margin: 3px 0 0;
+}
+
+.pr-line .link-pill {
+  padding: 1px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pr-line .link-pill:hover {
+  border-color: var(--green);
+}
+
+.pr-line :is(a):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.pr-chip {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  cursor: default;
+  user-select: none;
+}
+
+.pr-chip svg {
+  flex: none;
+}
+
+.pr-conflicts {
+  background: var(--pr-conflicts-fill);
+  color: var(--pr-conflicts-ink);
+}
+
+.pr-failing {
+  background: var(--pr-failing-fill);
+  color: var(--pr-failing-ink);
+}
+
+.pr-ready {
+  background: var(--pr-ready-fill);
+  color: var(--pr-ready-ink);
+}
+
+/* On Board the line sits under what the agent is doing now. */
+.board td .pr-line {
+  margin-top: 4px;
+}
+
+/* One quiet slate note on the "Pull requests on GitHub" card: housekeeping, never an ask. */
+.checks-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--slate);
+  border-radius: 10px;
+  background: var(--slate-soft);
+  color: var(--slate);
+  font-size: 13px;
+}
+
+.checks-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.checks-note code {
+  font-size: 12px;
 }

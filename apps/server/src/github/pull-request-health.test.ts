@@ -1,0 +1,284 @@
+import { describe, expect, it } from "vitest";
+import { githubPullRequestSource } from "./github-pull-requests.ts";
+
+const SHA = "a".repeat(40);
+const REPO = "o/r";
+
+interface Route {
+  readonly status?: number;
+  readonly body?: unknown;
+  readonly headers?: Record<string, string>;
+}
+
+/** A fake GitHub: answers by address, and remembers every call so tests can see what was (not) asked. */
+function fakeGithub(routes: Record<string, Route>) {
+  const calls: { url: string; method: string }[] = [];
+  const fetchFn = (url: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const href = typeof url === "string" ? url : url instanceof URL ? url.href : url.url;
+    calls.push({ url: href, method: init?.method ?? "GET" });
+    const path = href.replace("https://api.github.com", "").replace(/\?.*$/, "");
+    const route = new Map(Object.entries(routes)).get(path) ?? { status: 404, body: { message: "none" } };
+    return Promise.resolve(
+      new Response(JSON.stringify(route.body ?? {}), {
+        status: route.status ?? 200,
+        ...(route.headers ? { headers: route.headers } : {}),
+      }),
+    );
+  };
+  return { calls, fetchFn };
+}
+
+const listed = (number: number, extra: Record<string, unknown> = {}) => ({
+  number,
+  state: "open",
+  draft: false,
+  merged_at: null,
+  closed_at: null,
+  updated_at: "2026-12-20T10:00:00Z",
+  head: { ref: `feat/${String(number)}`, sha: SHA },
+  title: "SECRET TITLE",
+  ...extra,
+});
+
+const detail = (mergeable: boolean | null, state = "clean") => ({
+  body: { mergeable, mergeable_state: state, head: { sha: SHA }, title: "SECRET" },
+});
+const runs = (...conclusions: (string | null)[]) => ({
+  body: {
+    check_runs: conclusions.map((c) => ({
+      name: "SECRET CHECK NAME",
+      status: c === null ? "in_progress" : "completed",
+      conclusion: c,
+    })),
+  },
+});
+const statuses = (...states: string[]) => ({
+  body: { statuses: states.map((state) => ({ state, context: "SECRET CTX" })) },
+});
+
+const PULLS = `/repos/${REPO}/pulls`;
+const ONE = `${PULLS}/7`;
+const RUNS = `/repos/${REPO}/commits/${SHA}/check-runs`;
+const STATUS = `/repos/${REPO}/commits/${SHA}/status`;
+
+function routesFor(pr: Record<string, Route>, list: unknown[] = [listed(7)]): Record<string, Route> {
+  return { [PULLS]: { body: list }, ...pr };
+}
+
+const source = (fetchFn: typeof fetch, now = () => 0) =>
+  githubPullRequestSource({ token: "t", fetch: fetchFn, now });
+
+describe("reading pull request health", () => {
+  it("reads only with GET, and only a clean merge and checks that passed", async () => {
+    const { calls, fetchFn } = fakeGithub(
+      routesFor({
+        [ONE]: detail(true),
+        [RUNS]: runs("success", "skipped", "neutral"),
+        [STATUS]: statuses("success"),
+      }),
+    );
+    const [record] = await source(fetchFn).list(REPO);
+    expect(record?.health).toEqual({ merge: "clean", checks: "passing" });
+    expect(calls.every((c) => c.method === "GET")).toBe(true);
+    expect(calls.map((c) => c.url.replace("https://api.github.com", "").replace(/\?.*/, ""))).toEqual([
+      PULLS,
+      ONE,
+      RUNS,
+      STATUS,
+    ]);
+  });
+
+  it("never keeps a title, a check name or a log", async () => {
+    const { fetchFn } = fakeGithub(
+      routesFor({ [ONE]: detail(true), [RUNS]: runs("failure"), [STATUS]: statuses("success") }),
+    );
+    const records = await source(fetchFn).list(REPO);
+    expect(JSON.stringify(records)).not.toContain("SECRET");
+  });
+
+  it("reads conflicts from a dirty merge state", async () => {
+    const { fetchFn } = fakeGithub(
+      routesFor({ [ONE]: detail(false, "dirty"), [RUNS]: runs("success"), [STATUS]: statuses() }),
+    );
+    expect((await source(fetchFn).list(REPO))[0]?.health?.merge).toBe("conflicts");
+  });
+
+  it("reads failing when any run failed, timed out, was cancelled or needs action, or a status failed", async () => {
+    for (const bad of ["failure", "timed_out", "cancelled", "action_required"]) {
+      const { fetchFn } = fakeGithub(
+        routesFor({ [ONE]: detail(true), [RUNS]: runs("success", bad), [STATUS]: statuses() }),
+      );
+      expect((await source(fetchFn).list(REPO))[0]?.health?.checks).toBe("failing");
+    }
+    for (const bad of ["failure", "error"]) {
+      const { fetchFn } = fakeGithub(
+        routesFor({ [ONE]: detail(true), [RUNS]: runs("success"), [STATUS]: statuses(bad) }),
+      );
+      expect((await source(fetchFn).list(REPO))[0]?.health?.checks).toBe("failing");
+    }
+  });
+
+  it("reads running when a run or a status has not finished, and failing still wins over running", async () => {
+    const running = fakeGithub(
+      routesFor({ [ONE]: detail(true), [RUNS]: runs("success", null), [STATUS]: statuses() }),
+    );
+    expect((await source(running.fetchFn).list(REPO))[0]?.health?.checks).toBe("running");
+    const pending = fakeGithub(
+      routesFor({ [ONE]: detail(true), [RUNS]: runs("success"), [STATUS]: statuses("pending") }),
+    );
+    expect((await source(pending.fetchFn).list(REPO))[0]?.health?.checks).toBe("running");
+    const both = fakeGithub(
+      routesFor({ [ONE]: detail(true), [RUNS]: runs("failure", null), [STATUS]: statuses() }),
+    );
+    expect((await source(both.fetchFn).list(REPO))[0]?.health?.checks).toBe("failing");
+  });
+
+  it("reads a repository with no checks at all as passing", async () => {
+    const { fetchFn } = fakeGithub(routesFor({ [ONE]: detail(true), [RUNS]: runs(), [STATUS]: statuses() }));
+    expect((await source(fetchFn).list(REPO))[0]?.health).toEqual({ merge: "clean", checks: "passing" });
+  });
+
+  it("reads merge as unknown while GitHub has not worked it out", async () => {
+    const { fetchFn } = fakeGithub(
+      routesFor({ [ONE]: detail(null, "unknown"), [RUNS]: runs("success"), [STATUS]: statuses() }),
+    );
+    expect((await source(fetchFn).list(REPO))[0]?.health?.merge).toBe("unknown");
+  });
+
+  it("notes checks as unreadable when only the checks are refused, and keeps the merge reading", async () => {
+    const { fetchFn } = fakeGithub(
+      routesFor({ [ONE]: detail(false, "dirty"), [RUNS]: { status: 403 }, [STATUS]: { status: 403 } }),
+    );
+    const [record] = await source(fetchFn).list(REPO);
+    expect(record?.health).toEqual({ merge: "conflicts", checks: "unreadable" });
+  });
+
+  it("reads nothing extra for drafts, merged and closed pull requests", async () => {
+    const { calls, fetchFn } = fakeGithub(
+      routesFor({}, [
+        listed(1, { draft: true }),
+        listed(2, { state: "closed", merged_at: "2026-12-19T10:00:00Z" }),
+        listed(3, { state: "closed", closed_at: "2026-12-19T10:00:00Z" }),
+      ]),
+    );
+    const records = await source(fetchFn).list(REPO);
+    expect(calls).toHaveLength(1);
+    expect(records.every((r) => r.health === undefined)).toBe(true);
+  });
+
+  it("gives a pull request no health when its detail cannot be read, without failing the reading", async () => {
+    const { fetchFn } = fakeGithub(routesFor({ [ONE]: { status: 502 } }));
+    const records = await source(fetchFn).list(REPO);
+    expect(records).toHaveLength(1);
+    expect(records[0]?.health).toBeUndefined();
+  });
+
+  it("refuses an odd commit id rather than putting it in an address", async () => {
+    const { calls, fetchFn } = fakeGithub(
+      routesFor({ [ONE]: { body: { mergeable: true, mergeable_state: "clean", head: { sha: "../x" } } } }),
+    );
+    const [record] = await source(fetchFn).list(REPO);
+    expect(record?.health).toBeUndefined();
+    expect(calls.some((c) => c.url.includes(".."))).toBe(false);
+  });
+});
+
+describe("how often health is read", () => {
+  const full = { [ONE]: detail(true), [RUNS]: runs("success"), [STATUS]: statuses() };
+
+  it("re-reads a pull request at most every two minutes unless it changed", async () => {
+    let t = 0;
+    const { calls, fetchFn } = fakeGithub(routesFor(full));
+    const src = source(fetchFn, () => t);
+    await src.list(REPO);
+    const first = calls.length;
+    t = 60_000;
+    const again = await src.list(REPO);
+    expect(calls.length).toBe(first + 1); // only the list call
+    expect(again[0]?.health).toEqual({ merge: "clean", checks: "passing" });
+    t = 121_000;
+    await src.list(REPO);
+    expect(calls.length).toBe(first + 1 + 1 + 3);
+  });
+
+  it("re-reads at once when the head commit or updated time changed", async () => {
+    let t = 0;
+    let updated = "2026-12-20T10:00:00Z";
+    const routes = routesFor(full);
+    const { calls, fetchFn } = fakeGithub(routes);
+    const wrapped = ((url: string | URL | Request, init?: RequestInit) => {
+      if (typeof url === "string" && url.includes("/pulls?"))
+        return Promise.resolve(
+          new Response(JSON.stringify([listed(7, { updated_at: updated })]), { status: 200 }),
+        );
+      return fetchFn(url, init);
+    }) as typeof fetch;
+    const src = source(wrapped, () => t);
+    await src.list(REPO);
+    const first = calls.length;
+    t = 30_000;
+    updated = "2026-12-20T10:00:30Z";
+    await src.list(REPO);
+    expect(calls.length).toBe(first + 3);
+  });
+
+  it("asks again at the next reading while the merge is unknown", async () => {
+    const t = 0;
+    const { calls, fetchFn } = fakeGithub(
+      routesFor({ ...{ [ONE]: detail(null, "unknown") }, [RUNS]: runs("success"), [STATUS]: statuses() }),
+    );
+    const src = source(fetchFn, () => t);
+    await src.list(REPO);
+    const first = calls.length;
+    await src.list(REPO);
+    expect(calls.length).toBeGreaterThan(first + 1);
+  });
+
+  it("reads at most 20 open pull requests per reading", async () => {
+    const list = Array.from({ length: 25 }, (_, i) => listed(i + 1));
+    const routes: Record<string, Route> = {
+      [PULLS]: { body: list },
+      ...Object.fromEntries(
+        Array.from({ length: 25 }, (_, i) => [`${PULLS}/${String(i + 1)}`, detail(true)]),
+      ),
+      [RUNS]: runs("success"),
+      [STATUS]: statuses(),
+    };
+    const { calls, fetchFn } = fakeGithub(routes);
+    const records = await source(fetchFn).list(REPO);
+    expect(calls.filter((c) => /\/pulls\/\d+$/.test(c.url))).toHaveLength(20);
+    expect(records.filter((r) => r.health !== undefined)).toHaveLength(20);
+  });
+
+  it("slows down to once every ten minutes when the allowance is low, and waits for the reset at zero", async () => {
+    let t = 0;
+    const low = { "x-ratelimit-remaining": "400", "x-ratelimit-reset": String(Math.floor(3_600_000 / 1000)) };
+    const routes = routesFor({ ...full, [ONE]: { ...detail(true), headers: low } });
+    const { calls, fetchFn } = fakeGithub(routes);
+    const src = source(fetchFn, () => t);
+    await src.list(REPO);
+    const first = calls.length;
+    t = 5 * 60_000;
+    await src.list(REPO);
+    expect(calls.length).toBe(first + 1); // no detail reads at 5 minutes
+    t = 11 * 60_000;
+    await src.list(REPO);
+    expect(calls.length).toBeGreaterThan(first + 1 + 1);
+  });
+
+  it("makes no detail reads at all until the reset when the allowance is spent", async () => {
+    let t = 0;
+    const empty = { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1800" };
+    const routes = routesFor({ ...full, [ONE]: { ...detail(true), headers: empty } });
+    const { calls, fetchFn } = fakeGithub(routes);
+    const src = source(fetchFn, () => t);
+    await src.list(REPO);
+    const first = calls.length;
+    t = 10 * 60_000;
+    await src.list(REPO);
+    expect(calls.length).toBe(first + 1);
+    t = 31 * 60_000;
+    await src.list(REPO);
+    expect(calls.length).toBeGreaterThan(first + 1 + 1);
+  });
+});

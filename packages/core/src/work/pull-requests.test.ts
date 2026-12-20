@@ -5,7 +5,10 @@ import { deriveFeatures } from "./features.ts";
 import {
   mergedPullRequests,
   pullRequestFactsOf,
+  healthByPullRequest,
+  pullRequestHealth,
   pullRequestKey,
+  type PullRequestHealth,
   pullRequestToShow,
   type PullRequestRecord,
 } from "./pull-requests.ts";
@@ -145,5 +148,55 @@ describe("which pull request a thread's row shows (cleanup-gaps)", () => {
   it("looks only in the repository the thread named, never a same-numbered one elsewhere", () => {
     const elsewhere: PullRequestRecord[] = [{ repo: "me/other", number: 900, branch: BRANCH, state: "open" }];
     expect(pullRequestToShow(`${REPO}#343`, BRANCH, [...real.slice(0, 1), ...elsewhere])).toBe(`${REPO}#343`);
+  });
+});
+
+describe("pull request health (show-pull-request-health)", () => {
+  const open = (health?: PullRequestHealth): PullRequestRecord => ({
+    ...record(1, "open"),
+    ...(health !== undefined ? { health } : {}),
+  });
+
+  it("says conflicts first, then failing, then ready", () => {
+    expect(pullRequestHealth(open({ merge: "conflicts", checks: "failing" }))).toBe("conflicts");
+    expect(pullRequestHealth(open({ merge: "conflicts", checks: "passing" }))).toBe("conflicts");
+    expect(pullRequestHealth(open({ merge: "clean", checks: "failing" }))).toBe("failing");
+    expect(pullRequestHealth(open({ merge: "unknown", checks: "failing" }))).toBe("failing");
+    expect(pullRequestHealth(open({ merge: "clean", checks: "passing" }))).toBe("ready");
+  });
+
+  it("says nothing while checks run, when GitHub has not worked out the merge, or without a reading", () => {
+    expect(pullRequestHealth(open({ merge: "clean", checks: "running" }))).toBeUndefined();
+    expect(pullRequestHealth(open({ merge: "unknown", checks: "passing" }))).toBeUndefined();
+    expect(pullRequestHealth(open())).toBeUndefined();
+  });
+
+  it("never says failing or ready when checks cannot be read, but still says conflicts", () => {
+    expect(pullRequestHealth(open({ merge: "clean", checks: "unreadable" }))).toBeUndefined();
+    expect(pullRequestHealth(open({ merge: "unknown", checks: "unreadable" }))).toBeUndefined();
+    expect(pullRequestHealth(open({ merge: "conflicts", checks: "unreadable" }))).toBe("conflicts");
+  });
+
+  it("says nothing for a draft, a merged or a closed pull request, even with a reading", () => {
+    const health = { merge: "conflicts", checks: "failing" } as const;
+    for (const state of ["draft", "merged", "closed"] as const) {
+      expect(pullRequestHealth({ ...record(2, state), health })).toBeUndefined();
+    }
+  });
+});
+
+describe("which pull requests health is shown for", () => {
+  const health = { merge: "clean", checks: "passing" } as const;
+  const records: PullRequestRecord[] = [{ ...record(1, "open"), health }, record(2, "open")];
+
+  it("looks up by the same key as the badge, in a fresh reading only", () => {
+    const map = healthByPullRequest({ status: "connected", records });
+    expect(map.get(`${REPO}#1`)).toBe("ready");
+    expect(map.has(`${REPO}#2`)).toBe(false);
+  });
+
+  it("gives nothing from an old or not-connected reading", () => {
+    expect(healthByPullRequest({ status: "old", records }).size).toBe(0);
+    expect(healthByPullRequest({ status: "not_connected", records }).size).toBe(0);
   });
 });
