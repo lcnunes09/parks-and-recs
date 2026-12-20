@@ -157,7 +157,10 @@ test.describe("phone", () => {
     await open(page);
     await office.post("approval_requested", "builder", { tool: "Bash" });
     await expect(
-      page.getByRole("complementary", { name: "Threads" }).getByText(/Allow this action/),
+      page
+        .getByRole("complementary", { name: "Threads" })
+        .getByText(/Allow this action/)
+        .first(),
     ).toBeVisible();
     // The others fold under one summary line, which sits whole under the waiting thread.
     const summary = page.getByRole("button", { name: /more, folded/ });
