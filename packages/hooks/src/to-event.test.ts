@@ -134,6 +134,44 @@ describe("toEvent", () => {
     });
   });
 
+  describe("the first message read from the session log (find-thread-role-reliably)", () => {
+    const firstMessage = `<session-context>\nsecret background hunter2\nThread title: "Builder: Fix"\n</session-context>\n<note>\n      Role: Builder\n      Feature: thread-role-detection\n</note>`;
+
+    it("a later note carries the role and feature the first message named", () => {
+      const note = toEvent("PreToolUse", samples.PreToolUse, { ...context, firstMessage });
+      expect(note).toMatchObject({ role: "builder", feature: "thread-role-detection" });
+    });
+
+    it("sends only the matched values, never the rest of the message", () => {
+      const sent = JSON.stringify(toEvent("PreToolUse", samples.PreToolUse, { ...context, firstMessage }));
+      for (const word of ["hunter2", "secret", "background"]) expect(sent).not.toContain(word);
+    });
+
+    it("the prompt itself wins when it names a role", () => {
+      const prompt = "Role: Reviewer\nFeature: seat-threads";
+      const note = toEvent(
+        "UserPromptSubmit",
+        { ...samples.UserPromptSubmit, prompt },
+        { ...context, firstMessage },
+      );
+      expect(note).toMatchObject({ role: "reviewer", feature: "seat-threads" });
+    });
+
+    it("a message with no role leaves the note without one", () => {
+      const note = toEvent("PreToolUse", samples.PreToolUse, { ...context, firstMessage: "Please fix it." });
+      expect(note?.role).toBeUndefined();
+    });
+
+    it("a roster helper's own note never takes the thread's role", () => {
+      const note = toEvent(
+        "SubagentStart",
+        { ...samples.SubagentStart, agent_type: "reviewer" },
+        { ...context, firstMessage },
+      );
+      expect(note?.role).toBeUndefined();
+    });
+  });
+
   it("names the tool and nothing about what it runs", () => {
     expect(toEvent("PreToolUse", samples.PreToolUse, context)).toEqual({
       eventId: "evt-fixed",

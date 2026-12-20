@@ -240,6 +240,106 @@ describe("runReporter", () => {
       expect(sendToRelay.mock.calls[0]?.[0]).toMatchObject({ agentId: DEFAULT_AGENT });
     });
 
+    describe("a thread's role from its session log (find-thread-role-reliably)", () => {
+      const message = 'Thread title: "Builder: Fix"\n  Role: Builder\n  Feature: fix-it\nsecret hunter2';
+      const sessionLog = (read: string | undefined = message) => {
+        const seen = new Set<string>();
+        return {
+          seen,
+          firstMessage: vi.fn((): string | undefined => read),
+          isRead: (id: string) => seen.has(id),
+          markRead: (id: string) => void seen.add(id),
+        };
+      };
+      const later = (
+        log: Omit<ReturnType<typeof sessionLog>, "firstMessage"> &
+          Pick<NonNullable<ReporterDeps["sessionLog"]>, "firstMessage">,
+        hookName = "PreToolUse",
+      ) =>
+        cloud({
+          hookName,
+          readStdin: () => Promise.resolve(JSON.stringify(payloads[hookName as "PreToolUse"])),
+          sessionLog: log,
+        });
+
+      it("a later note names the role, for a thread whose first prompt was handled by an older reporter", async () => {
+        const { d, sendToRelay } = later(sessionLog());
+        await runReporter(d);
+        expect(sendToRelay.mock.calls[0]?.[0]).toMatchObject({ role: "builder", feature: "fix-it" });
+        expect(JSON.stringify(sendToRelay.mock.calls[0]?.[0])).not.toContain("hunter2");
+      });
+
+      it("reads the log once: after the role is sent, later notes do not read it again", async () => {
+        const log = sessionLog();
+        await runReporter(later(log).d);
+        await runReporter(later(log).d);
+        expect(log.firstMessage).toHaveBeenCalledTimes(1);
+      });
+
+      it("a thread that named no role is looked at once on a later note, then left alone", async () => {
+        const log = sessionLog("Please fix it.");
+        await runReporter(later(log).d);
+        await runReporter(later(log).d);
+        expect(log.firstMessage).toHaveBeenCalledTimes(1);
+      });
+
+      it("a prompt that names the role needs no log, and later notes do not read it", async () => {
+        const log = sessionLog();
+        const prompt = cloud({
+          hookName: "UserPromptSubmit",
+          readStdin: () =>
+            Promise.resolve(
+              JSON.stringify({ ...payloads.UserPromptSubmit, prompt: "Role: Builder\nFeature: fix-it" }),
+            ),
+          sessionLog: log,
+        });
+        await runReporter(prompt.d);
+        await runReporter(later(log).d);
+        expect(log.firstMessage).not.toHaveBeenCalled();
+      });
+
+      it("a prompt without a role does not use up the one look: the log may not be written yet", async () => {
+        const log = sessionLog();
+        const prompt = cloud({
+          hookName: "UserPromptSubmit",
+          readStdin: () => Promise.resolve(JSON.stringify({ ...payloads.UserPromptSubmit, prompt: "hello" })),
+          sessionLog: log,
+        });
+        await runReporter(prompt.d);
+        expect(log.seen.size).toBe(0);
+        await runReporter(later(log).d);
+        expect(log.firstMessage).toHaveBeenCalledOnce();
+      });
+
+      it("the session's first note comes before the log holds the prompt: it never looks", async () => {
+        const log = sessionLog();
+        const { d } = later(log, "SessionStart");
+        await runReporter(d);
+        expect(log.firstMessage).not.toHaveBeenCalled();
+      });
+
+      it("a log with nothing in it yet is tried again on the next note", async () => {
+        const log = { ...sessionLog(), firstMessage: vi.fn((): string | undefined => undefined) };
+        await runReporter(later(log).d);
+        await runReporter(later(log).d);
+        expect(log.firstMessage).toHaveBeenCalledTimes(2);
+        expect(log.seen.size).toBe(0);
+      });
+
+      it("a log that cannot be read never stops the note", async () => {
+        const log = {
+          ...sessionLog(),
+          firstMessage: () => {
+            throw new Error("EACCES");
+          },
+        };
+        const { d, sendToRelay } = later(log);
+        await runReporter(d);
+        expect(sendToRelay).toHaveBeenCalledOnce();
+        expect(sendToRelay.mock.calls[0]?.[0]).not.toHaveProperty("role");
+      });
+    });
+
     it("says which reporter build made the note, as a number and nothing more", async () => {
       const { d, sendToRelay } = cloud({ reporterBuild: () => 7 });
       await runReporter(d);

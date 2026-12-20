@@ -8,6 +8,7 @@ import { runReporter } from "./reporter.ts";
 import { refreshReporter } from "./reporter-refresh.ts";
 import { realRefreshPorts } from "./reporter-refresh-real.ts";
 import { sendNote, sendToRelay } from "./send.ts";
+import { realSessionLog } from "./session-log-role.ts";
 import { readStdin } from "./stdin.ts";
 import { readUsage } from "./usage/read-usage.ts";
 import { realUsageOptions } from "./usage/real-files.ts";
@@ -69,6 +70,8 @@ if (process.argv[2] === "install") {
     readUsage: (target) => readUsage(target, realUsageOptions(process.env, officeHome)),
     cloudOnly: true,
     reporterBuild: readBuild,
+    // A later note names the thread's role from its log when the first prompt could not (find-thread-role-reliably).
+    sessionLog: realSessionLog(installedFolder),
     // Stays quiet when the session's own folder already reports (the repository's committed hooks), so nothing is sent twice.
     outside: true,
     readProjectSettings: () => {
