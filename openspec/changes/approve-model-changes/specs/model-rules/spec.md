@@ -114,121 +114,64 @@ office's own fun lines are written by Haiku 5.5 on your separate key.
 - **WHEN** you open the Tokens tab
 - **THEN** each agent's row names its model, and a note says "Fun lines: Haiku 5.5, on the office's own key"
 
-### Requirement: A calm note for a model you did not approve
-When a session reports, or the roster or a shift sets, Opus or Fable and nothing allows it, the office SHALL show
-a note in its own "Models" group above the projects, saying "Nothing is stopped". A note is information: it SHALL
-NOT count toward the Needs you number, lantern, N key or tab title, and SHALL NOT appear in Needs you. Nothing in
-the flow is red. The teammate's row carries a calm dashed chip, "<model> · not approved".
+### Requirement: A small warning for a different model
+When a session reports, or the roster or a shift sets, Opus or Fable and nothing allows it, the office SHALL show a small warning in its own "Models" group above the projects. The warning says only which thread uses which model and that it differs from your default, and has one **Dismiss** button. It SHALL NOT count toward the Needs you number, lantern, N key or tab title, and SHALL NOT appear in Needs you. The teammate's row carries a calm dashed chip, "<model> · not approved".
 
-#### Scenario: What a note says
-- **WHEN** a note is showing
-- **THEN** it names the thread (title, project, pull request and a link; "Untitled session" if it has no title),
-  the teammate and role, "Using: <model>" (or "Set to:" for a shift or the roster), "Your rule: Sonnet 5.5", and one
-  sentence saying bigger models use your plan limit faster and nothing has stopped, with no price or amount
+#### Scenario: What a warning says
+- **WHEN** a warning is showing
+- **THEN** it names the thread (title, project; "Untitled session" if it has none) and the teammate, says "Using <model>, not your default <default>", and offers Dismiss; it has no help text, no Copy, no allow button and no line about plan limits
 
 #### Scenario: A session switched model
 - **WHEN** Nova's session on "Sync visibility" reports Opus 5.5 and nothing allows it
-- **THEN** the Models group shows a note naming "Sync visibility", its project and pull request, "Using: Opus 5.5"
-  and "Your rule: Sonnet 5.5", Nova's row carries "Opus 5.5 · not approved", and Nova keeps working
+- **THEN** the Models group shows a warning naming "Sync visibility", "Using Opus 5.5, not your default Sonnet 5.5", and Dismiss; Nova's row carries "Opus 5.5 · not approved" and Nova keeps working
 
 #### Scenario: Not counted
-- **WHEN** one note is showing and nothing else waits on you
+- **WHEN** one warning is showing and nothing else waits on you
 - **THEN** the Needs you number, the lantern, the N key and the tab title show nothing waiting
 
 #### Scenario: A scheduled shift on Fable
 - **WHEN** the roster sets Otto's Calendly check to Fable 5.2 and you have not approved it
-- **THEN** the Models group shows a note that says "Set to: Fable 5.2", Otto's chip reads "Fable 5.2 · not approved"
-  and the Control tower says so
+- **THEN** the Models group shows a warning that says "Set to Fable 5.2, not your default Sonnet 5.5", and Otto's chip reads "Fable 5.2 · not approved"
 
-#### Scenario: Thread without a title
-- **WHEN** a thread on an unapproved model has no title
-- **THEN** its note reads "Untitled session"
-
-#### Scenario: Nothing to note
+#### Scenario: Nothing to warn about
 - **WHEN** every agent is on a model your rule allows or you have approved
 - **THEN** no Models group, no empty heading and no zero is drawn
 
-#### Scenario: Back on the rule
+#### Scenario: Back on the default
 - **WHEN** Nova's next report says Sonnet 5.5
-- **THEN** the note goes away by itself and the chip reads "Sonnet 5.5"
+- **THEN** the warning goes away by itself and the chip reads "Sonnet 5.5"
 
 #### Scenario: The thread ends or is archived
-- **WHEN** a thread with a note ends, or you archive it
-- **THEN** its note goes away by itself
+- **WHEN** a thread with a warning ends, or you archive it
+- **THEN** its warning goes away by itself
 
-### Requirement: Buttons that change something
-Each note SHALL offer only buttons that record an approval, with the model and the reach in the label: **Allow
-<model> for this thread** and **Allow <model> for <project>**, or for a shift or the roster **Allow <model> for
-<teammate>**. A line under them says it is saved in the Control tower. There is no hide and no "Keep the rule":
-a note leaves when the model is back on the rule, the thread ends or is archived, or you allow it.
+### Requirement: Dismiss
+Each warning SHALL have one **Dismiss** button and no other button. Dismiss means "I know, and I want this". It SHALL hide that warning for that thread on that model until the thread ends or its model changes, and SHALL NOT allow anything or change any model. The row chip stays.
 
-#### Scenario: Allow for this thread
-- **WHEN** you press Allow Opus 5.5 for this thread on Nova's note
-- **THEN** the note goes away, the chip no longer says "not approved", the Models group shows the quiet line, and
-  the Control tower lists the approval
+#### Scenario: Dismissing
+- **WHEN** you press Dismiss on Nova's warning for Opus 5.5
+- **THEN** the warning goes away, the chip stays, and nothing is recorded in the Control tower
 
-#### Scenario: Allow for the project
-- **WHEN** Nova and Leo are both in next-game on Opus 5.5 and you press Allow Opus 5.5 for next-game
-- **THEN** both notes go away at once, and the button had said "covers 2 threads"
+#### Scenario: The model changes again
+- **WHEN** Nova's dismissed thread later reports Fable 5.2
+- **THEN** a new warning appears for Fable 5.2
 
-#### Scenario: One project button
-- **WHEN** two threads of one project are on the same model
-- **THEN** the project button appears on the first note only, and says how many threads it covers
+#### Scenario: Another thread
+- **WHEN** you dismissed Nova's warning and Leo's thread is on Opus 5.5
+- **THEN** Leo's warning still shows
 
-#### Scenario: A quiet line after allowing
-- **WHEN** you allow a model from a note
-- **THEN** one line stays in the group ("Allowed for this thread. Nova may use Opus 5.5 until it ends. Remove it
-  in the Control tower.") until the next change
+### Requirement: Several warnings at once
+Two warnings SHALL show whole. From a third, the rest SHALL wait behind "Show N more". The group heading SHALL count
+the warnings ("2 warnings").
 
-#### Scenario: A button for a shift
-- **WHEN** a note is about Otto's Calendly check
-- **THEN** its button reads "Allow Fable 5.2 for Otto"
-
-#### Scenario: No way to hide
-- **WHEN** a note is showing
-- **THEN** there is no button that hides it while the model stays unapproved
-
-### Requirement: Help for switching back, never a fake fix
-The office SHALL NOT claim to change a session's model, message a thread or stop work, because it only listens.
-Each note SHALL show plain help, never a fix button, saying where the model is set. A **Copy** appears only where
-there are words to type or paste, then reads "Copied" for two seconds. Pasted text is fixed, never built from
-thread text. From the second note in a stack the help folds under "How to switch it back".
-
-#### Scenario: Local session
-- **WHEN** a note is about a session on your computer
-- **THEN** it says "In that thread, type /model and choose Sonnet 5.5", and Copy puts exactly "/model" on the
-  clipboard
-
-#### Scenario: Cloud thread
-- **WHEN** a note is about a cloud thread
-- **THEN** it also offers the fixed message "Please switch this thread to Sonnet 5.5." with a Copy, and says it
-  only works if the thread can switch its own model
-
-#### Scenario: Scheduled shift
-- **WHEN** a note is about a scheduled shift
-- **THEN** it says to open Otto's scheduled task for Calendly check and set the model to Sonnet 5.5, and has no
-  Copy
-
-#### Scenario: Roster, Codex or another tool
-- **WHEN** a note is about the roster, Codex or another tool
-- **THEN** it says where to change the model there, and has no Copy, because /model belongs to Claude Code
-
-#### Scenario: Nothing is sent
-- **WHEN** you press Copy
-- **THEN** only your clipboard changes; nothing is sent to any thread and nothing is stopped
-
-### Requirement: Several notes at once
-Two notes SHALL show whole. From a third, the rest SHALL wait behind "Show N more". The group heading SHALL count
-the notes ("2 notes").
-
-#### Scenario: Three notes
+#### Scenario: Three warnings
 - **WHEN** three threads are on unapproved models
-- **THEN** two notes show whole, the third waits behind "Show 1 more", and the heading says "3 notes"
+- **THEN** two warnings show whole, the third waits behind "Show 1 more", and the heading says "3 warnings"
 
 ### Requirement: The office never stops the work
-A note SHALL NOT stop or change the running work. Sending a message to a thread from the office, so that it
+A warning SHALL NOT stop or change the running work. Sending a message to a thread from the office, so that it
 switches its own model, is out of scope here and would be its own proposal.
 
-#### Scenario: A note leaves the work alone
-- **WHEN** a note is showing for Nova
+#### Scenario: A warning leaves the work alone
+- **WHEN** a warning is showing for Nova
 - **THEN** Nova keeps working, and nothing in the office ends or changes her session
