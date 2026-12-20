@@ -4,7 +4,7 @@ import { AgentCard } from "./panels/AgentCard.tsx";
 import { ChatSection } from "./panels/ChatSection.tsx";
 import { FreeSection } from "./panels/FreeSection.tsx";
 import type { Turn } from "./panels/left-column-sizes.ts";
-import { archivedSets, buildThreadPanel } from "./office-model/index.ts";
+import { archivedSets, buildThreadPanel, workingIn } from "./office-model/index.ts";
 import { projectFilterWords } from "./panels/project-filter-words.ts";
 import { ArchiveTab } from "./panels/ArchiveTab.tsx";
 import { BoardTab } from "./panels/BoardTab.tsx";
@@ -323,7 +323,13 @@ export function App({
         )
       )}
       <section ref={column} className="card side" aria-label="Office panels">
-        <SummaryLine rows={shownRows} now={now} version={version} waitingOnYou={waitingOnYou} />
+        <SummaryLine
+          rows={shownRows}
+          now={now}
+          version={version}
+          waitingOnYou={waitingOnYou}
+          working={workingIn(threadPanel)}
+        />
         <ThreadsPanel
           rows={rows}
           features={features}

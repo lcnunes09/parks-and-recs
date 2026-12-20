@@ -65,12 +65,13 @@ export const STATUS: Readonly<Record<WorkState, StatusEntry>> = {
   clocked_out: { word: "Off shift", colour: "#5d6763", group: "off", tag: "back later" },
 };
 
-/** "2 working · 1 needs you · 5 free" (the "needs you" number can be given, so it agrees with the panel), plus "· 1 off shift" only when someone is. */
-export function summaryLine(team: readonly AgentView[], waitingOnYou?: number): string {
+/** "2 working · 1 needs you · 5 free" (the "working" and "needs you" numbers can be given, so they agree with the panel), plus "· 1 off shift" only when someone is. */
+export function summaryLine(team: readonly AgentView[], waitingOnYou?: number, working?: number): string {
   const count = (group: StatusGroup) => team.filter((a) => STATUS[a.state].group === group).length;
   // The page passes the same number as the panel and the tab, which also counts threads no agent state shows.
   const needs = waitingOnYou ?? count("needs-you");
-  const parts = [`${count("working")} working`, `${needs} ${needs === 1 ? "needs" : "need"} you`];
+  // The same goes for "working": a teammate may hold several threads, and the panel counts threads.
+  const parts = [`${working ?? count("working")} working`, `${needs} ${needs === 1 ? "needs" : "need"} you`];
   parts.push(`${count("free")} free`);
   const off = count("off");
   if (off > 0) parts.push(`${off} off shift`);

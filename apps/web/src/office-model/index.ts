@@ -198,6 +198,8 @@ export {
 export {
   archivedSets,
   buildThreadPanel,
+  isWorkingRow,
+  workingIn,
   visibleGroups,
   type ArchivedRow,
   type FreeTeammate,

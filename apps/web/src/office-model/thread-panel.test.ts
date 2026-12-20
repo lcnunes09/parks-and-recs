@@ -1,7 +1,7 @@
 import type { FeatureView, LoneRow, ThreadBoard } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
 import type { AgentRow } from "../store/office-store.ts";
-import { buildThreadPanel, readableName, visibleGroups } from "./thread-panel.ts";
+import { buildThreadPanel, isWorkingRow, readableName, visibleGroups, workingIn } from "./thread-panel.ts";
 
 const NOW = Date.UTC(2026, 11, 8, 12, 0);
 const MIN = 60_000;
@@ -641,5 +641,47 @@ describe("the Archive (clear-stale-approvals)", () => {
     const result = panel({ features: [feature({ lastSeenAt: NOW - 9 * HOUR })] });
     expect(result.groups[0]?.rows[0]?.state).toBe("working");
     expect(result.archived).toHaveLength(0);
+  });
+});
+
+describe("the working count (one rule for the group header, the rows and the top line)", () => {
+  const busy = { state: "calling_tool", tool: "Bash", lastEventAt: NOW } as const;
+  /** Five working threads of mixed kinds: two features, two threads with no feature, and a scheduled agent. */
+  const five = () =>
+    panel({
+      rows: changed("builder", { state: "calling_tool", tool: "Bash" }).map((r) =>
+        r.agentId === "inbox" ? { ...r, state: "thinking" as const, project: "parks-and-recs" } : r,
+      ),
+      features: [feature({ name: "one", live: busy }), feature({ name: "two", live: busy })],
+      threads: {
+        lone: [
+          lone({ sessionId: "a", teammate: "builder", live: busy }),
+          lone({ sessionId: "b", teammate: "generalist", live: { ...busy, state: "thinking" } }),
+        ],
+        waiting: [],
+      },
+    });
+
+  it("counts every row shown as working, whatever its kind", () => {
+    const group = five().groups[0];
+    expect(group?.rows.filter(isWorkingRow)).toHaveLength(group?.working ?? -1);
+    expect(group?.working).toBe(5);
+  });
+
+  it("gives the top line the same number as the groups added together", () => {
+    const shown = five();
+    expect(workingIn(shown)).toBe(shown.groups.reduce((n, g) => n + g.working, 0));
+    expect(workingIn(shown)).toBe(5);
+  });
+
+  it("leaves a row that waits on you or has gone quiet out of the count", () => {
+    const shown = panel({
+      features: [feature({ name: "one", live: busy })],
+      threads: {
+        lone: [lone({ sessionId: "a", working: false, live: { ...busy, state: "idle" } })],
+        waiting: [],
+      },
+    });
+    expect(workingIn(shown)).toBe(1);
   });
 });
