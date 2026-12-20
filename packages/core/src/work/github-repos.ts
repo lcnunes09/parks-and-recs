@@ -42,8 +42,11 @@ export function repoWithout(value: string | undefined, repo: string): string {
     .join(",");
 }
 
-/** Where a repository on the list came from: this clone, added on this computer, or the shared roster file. */
-export type ReadRepoSource = "clone" | "added" | "roster";
+/**
+ * Where a repository on the list came from: this clone, added on this computer, the shared roster file, or heard
+ * from the office's own notes (every note names the repository of its pull request).
+ */
+export type ReadRepoSource = "clone" | "added" | "roster" | "notes";
 
 export interface ReadRepo {
   readonly repo: string;
@@ -95,4 +98,25 @@ export function unreadRepos(found: readonly string[], read: readonly string[]): 
     if (![...read, ...kept].some((r) => same(r, repo))) kept.push(repo);
   }
   return kept;
+}
+
+/** At most this many repositories are read only because notes named them, so a flood of notes cannot grow the reading. */
+export const MAX_HEARD_REPOS = 10;
+
+/**
+ * The saved list plus the repositories heard from notes (cleanup-gaps). The saved ones keep their place and their
+ * source; a heard name is kept only when it is a plain `owner/name` that is not already there, up to a small cap.
+ * Only names are used, so nothing a note says can change an address beyond the repository it points at.
+ */
+export function withHeardRepos(saved: readonly ReadRepo[], heard: readonly string[]): ReadRepo[] {
+  const result = [...saved];
+  let added = 0;
+  for (const raw of heard) {
+    if (added >= MAX_HEARD_REPOS) break;
+    const repo = parseRepoName(raw);
+    if (repo === undefined || result.some((r) => same(r.repo, repo))) continue;
+    result.push({ repo, source: "notes" });
+    added += 1;
+  }
+  return result;
 }

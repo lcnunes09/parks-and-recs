@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ARCHIVE_AFTER_MS,
+  MERGE_GRACE_MS,
   archiveReasonOf,
   featureCandidate,
   loneCandidate,
@@ -45,10 +46,6 @@ describe("what is settled (no clock needed)", () => {
     expect(archiveReasonOf(ask({ pullRequest: "o/r#1" }), NOW, noFacts)).toBeUndefined();
   });
 
-  it("an ended thread settles its ask", () => {
-    expect(archiveReasonOf(ask({ ended: true }), NOW, noFacts)?.reason).toBe("ended");
-  });
-
   it("news newer than the merge brings the work home", () => {
     const facts: PullRequestFacts = new Map([["o/r#1", { state: "merged", at: NOW - 2 * HOUR }]]);
     expect(
@@ -59,6 +56,38 @@ describe("what is settled (no clock needed)", () => {
   it("work that is still going is never archived by a merged pull request", () => {
     const facts: PullRequestFacts = new Map([["o/r#1", { state: "merged" }]]);
     expect(archiveReasonOf(ask({ waiting: false, pullRequest: "o/r#1" }), NOW, facts)).toBeUndefined();
+  });
+});
+
+describe("a note shortly after the merge (cleanup-gaps)", () => {
+  const MIN = 60_000;
+  const merged = (at: number): PullRequestFacts => new Map([["o/r#1", { state: "merged", at }]]);
+
+  it("is a closing note: the row stays archived within the 15-minute grace", () => {
+    expect(MERGE_GRACE_MS).toBe(15 * MIN);
+    const found = archiveReasonOf(
+      ask({ pullRequest: "o/r#1", lastNewsAt: NOW - 2 * HOUR + 10 * MIN }),
+      NOW,
+      merged(NOW - 2 * HOUR),
+    );
+    expect(found?.reason).toBe("merged");
+  });
+
+  it("counts as new work once the grace has passed", () => {
+    expect(
+      archiveReasonOf(
+        ask({ pullRequest: "o/r#1", lastNewsAt: NOW - 2 * HOUR + 20 * MIN }),
+        NOW,
+        merged(NOW - 2 * HOUR),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("applies to a pull request closed without merging too", () => {
+    const facts: PullRequestFacts = new Map([["o/r#1", { state: "closed", at: NOW - HOUR }]]);
+    expect(
+      archiveReasonOf(ask({ pullRequest: "o/r#1", lastNewsAt: NOW - HOUR + MIN }), NOW, facts)?.reason,
+    ).toBe("closed");
   });
 });
 

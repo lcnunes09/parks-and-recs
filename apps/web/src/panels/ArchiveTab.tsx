@@ -16,7 +16,6 @@ const DAYS: readonly ArchiveDay[] = ["Today", "Yesterday", "Earlier"];
 
 /** The reason filter's words are the short ones from the drawing; the rows keep the full words. */
 const REASON_CHIPS: readonly (readonly [ArchiveReason, string])[] = [
-  ["ended", "Thread ended"],
   ["quiet", "No news for 4 hours"],
   ["merged", "Pull request merged"],
   ["closed", "Pull request closed"],

@@ -33,6 +33,7 @@ const WORDS: Record<ReadRepoSource, string> = {
   clone: "this clone",
   added: "added on this computer",
   roster: "listed in team/roster.yaml",
+  notes: "from notes",
 };
 
 export function githubReposCommand(

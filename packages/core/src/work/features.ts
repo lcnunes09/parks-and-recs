@@ -12,6 +12,7 @@ import {
 import { chainOf, KIND_TO_STAGE, nextStage, ROLE_TO_STAGE, STAGES, type Stage } from "./stages.ts";
 import { waitingWords, type WaitingWords } from "./waiting-words.ts";
 import { titleWithoutRole } from "./thread-role.ts";
+import { pullRequestToShow, type PullRequestRecord } from "./pull-requests.ts";
 
 /** The owner's tap that a stage of a feature is approved. Recorded by the office, never inferred from a note. */
 export interface FeatureApproval {
@@ -116,7 +117,9 @@ function sightingsOf(
   teammate: string,
   endsAt: number,
   nowMs: number,
+  records: readonly PullRequestRecord[],
 ): readonly Sighting[] {
+  const pullRequest = pullRequestToShow(session.pullRequest, session.branch, records);
   const out: Sighting[] = [];
   const stage =
     session.role !== undefined
@@ -137,7 +140,7 @@ function sightingsOf(
       ...(session.threadId !== undefined ? { threadId: session.threadId } : {}),
       sessionId: session.sessionId,
       live: liveOf(session),
-      ...(session.pullRequest !== undefined ? { pullRequest: session.pullRequest } : {}),
+      ...(pullRequest !== undefined ? { pullRequest } : {}),
       ...(session.role?.quick === true ? { quick: true as const } : {}),
     });
   }
@@ -259,6 +262,7 @@ export function featuresFrom(
   approvals: readonly FeatureApproval[] = [],
   names: ReadonlyMap<string, string> = new Map(),
   merged: ReadonlySet<string> = new Set(),
+  records: readonly PullRequestRecord[] = [],
 ): FeatureView[] {
   const nowMs = clock.now().getTime();
   const groups = new Map<
@@ -275,7 +279,7 @@ export function featuresFrom(
       sightings: [],
       workers: new Set<string>(),
     };
-    const sightings = sightingsOf(state, agentId, session.endsAt, nowMs);
+    const sightings = sightingsOf(state, agentId, session.endsAt, nowMs, records);
     group.sightings.push(...sightings);
     // Working now: the thread's own teammate while it is live, and the reviewer while a hand-off is open.
     const live = session.endsAt > nowMs && state.state !== "idle" && state.state !== "done";
@@ -306,10 +310,11 @@ export function deriveFeatures(
   approvals: readonly FeatureApproval[] = [],
   names: ReadonlyMap<string, string> = new Map(),
   merged: ReadonlySet<string> = new Set(),
+  records: readonly PullRequestRecord[] = [],
 ): FeatureView[] {
   let engine = emptyEngineState();
   for (const event of events) engine = applyEvent(engine, event);
-  return featuresFrom(engine, clock, roster, approvals, names, merged);
+  return featuresFrom(engine, clock, roster, approvals, names, merged, records);
 }
 
 /** A thread with no feature, shown as its own one-step row so no active thread is hidden (never a feature). */
@@ -349,6 +354,7 @@ export function loneRowsFrom(
   clock: Clock,
   roster: Roster,
   names: ReadonlyMap<string, string> = new Map(),
+  records: readonly PullRequestRecord[] = [],
 ): LoneRow[] {
   const nowMs = clock.now().getTime();
   const rows: LoneRow[] = [];
@@ -363,6 +369,7 @@ export function loneRowsFrom(
           : KIND_TO_STAGE.get(state.kind);
     const waiting = waitingWords(state);
     const title = titleWithoutRole(state.sessionName);
+    const shown = pullRequestToShow(state.pullRequest, state.branch, records);
     rows.push({
       project: state.project,
       sessionId: state.sessionId,
@@ -372,7 +379,7 @@ export function loneRowsFrom(
       ...(state.threadId !== undefined ? { threadId: state.threadId } : {}),
       ...(title !== undefined && title !== "" ? { title } : {}),
       ...(state.branch !== undefined ? { branch: state.branch } : {}),
-      ...(state.pullRequest !== undefined ? { pullRequest: state.pullRequest } : {}),
+      ...(shown !== undefined ? { pullRequest: shown } : {}),
       working: waiting === undefined && state.state !== "idle" && state.state !== "done",
       live: liveOf(state),
       ...(waiting !== undefined ? { waiting } : {}),
@@ -392,10 +399,11 @@ export function deriveLoneRows(
   clock: Clock,
   roster: Roster,
   names: ReadonlyMap<string, string> = new Map(),
+  records: readonly PullRequestRecord[] = [],
 ): LoneRow[] {
   let engine = emptyEngineState();
   for (const event of events) engine = applyEvent(engine, event);
-  return loneRowsFrom(engine, clock, roster, names);
+  return loneRowsFrom(engine, clock, roster, names, records);
 }
 
 /** The project's own chat: a row of its own, never a work thread (fix-thread-names-and-status). */

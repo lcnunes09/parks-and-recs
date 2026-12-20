@@ -17,7 +17,6 @@ describe("the Archive in words", () => {
   it("says why, in the owner's terms and never as an approval it did not see", () => {
     expect(archiveReasonWords("merged")).toBe("Pull request merged");
     expect(archiveReasonWords("closed")).toBe("Pull request closed without merging");
-    expect(archiveReasonWords("ended")).toBe("Thread ended");
     expect(archiveReasonWords("quiet")).toBe("No news for 4 hours");
   });
 
@@ -55,7 +54,7 @@ describe("the Archive page: days, filters and pages", () => {
       links: {},
     },
   });
-  const rows = [item("a", "quiet"), item("a", "merged"), item("b", "quiet"), item("b", "ended")];
+  const rows = [item("a", "quiet"), item("a", "merged"), item("b", "quiet"), item("b", "closed")];
 
   it("filters by project and by reason, and both start on All", () => {
     expect(filterArchived(rows, { project: "all", reason: "all" })).toHaveLength(4);

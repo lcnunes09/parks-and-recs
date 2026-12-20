@@ -8,8 +8,6 @@ export function archiveReasonWords(reason: ArchiveReason): string {
       return "Pull request merged";
     case "closed":
       return "Pull request closed without merging";
-    case "ended":
-      return "Thread ended";
     case "quiet":
       return `No news for ${String(ARCHIVE_AFTER_MS / 3_600_000)} hours`;
   }

@@ -90,21 +90,17 @@ describe("the Archive page", () => {
     expect(screen.getByText("Thing 2")).toBeTruthy();
   });
 
-  it("offers the four reasons in the owner's words", () => {
+  it("offers the three reasons in the owner's words", () => {
     render(view([make(1)]));
-    for (const name of [
-      "Thread ended",
-      "No news for 4 hours",
-      "Pull request merged",
-      "Pull request closed",
-    ]) {
+    expect(screen.queryByRole("button", { name: "Thread ended" })).toBeNull();
+    for (const name of ["No news for 4 hours", "Pull request merged", "Pull request closed"]) {
       expect(chip(name)).toBeTruthy();
     }
   });
 
   it("says when nothing matches and Show all puts both filters back on All", () => {
     render(view([make(1, at(19, 10), "quiet", { project: "a" })]));
-    fireEvent.click(chip("Thread ended"));
+    fireEvent.click(chip("Pull request closed"));
     expect(screen.getByText("Nothing matches these filters")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show all" }));
     expect(screen.getByText("Thing 1")).toBeTruthy();

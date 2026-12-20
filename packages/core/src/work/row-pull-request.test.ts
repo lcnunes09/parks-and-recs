@@ -86,3 +86,33 @@ describe("a row carries its pull request", () => {
     expect(view?.canApprove).toBeUndefined();
   });
 });
+
+describe("a row with several pull requests (cleanup-gaps)", () => {
+  const BRANCH = "claude/project-thread-abc123";
+  const REPO = "lcnunes09/parks-and-recs";
+  const records = [343, 345, 347, 359, 368, 369].map((number) => ({
+    repo: REPO,
+    number,
+    branch: BRANCH,
+    state: number >= 368 ? ("open" as const) : ("merged" as const),
+  }));
+  const events = (() => {
+    const extra = {
+      sessionName: "Builder: connect every project",
+      branch: BRANCH,
+      pullRequest: `${REPO}#343`,
+    };
+    return [note("s1", "session_started", T0, extra), note("s1", "prompt_received", T0 + 1_000, extra)];
+  })();
+
+  it("shows the newest open pull request on the row and its build step", () => {
+    const view = deriveFeatures(events, clock(T0 + MINUTE), roster, [], new Map(), new Set(), records)[0];
+    expect(view?.pullRequest).toBe(`${REPO}#369`);
+    expect(view?.steps.find((s) => s.stage === "build")?.pullRequest).toBe(`${REPO}#369`);
+  });
+
+  it("still shows the noted one while the office reads nothing", () => {
+    const view = deriveFeatures(events, clock(T0 + MINUTE), roster, [], new Map())[0];
+    expect(view?.pullRequest).toBe(`${REPO}#343`);
+  });
+});
