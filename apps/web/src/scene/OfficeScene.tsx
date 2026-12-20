@@ -13,6 +13,7 @@ import {
   drawnAgent,
   boardFlags,
   foodBubble,
+  glanceAim,
   handOffs,
   lightFor,
   inTheCloud,
@@ -34,6 +35,7 @@ import {
   type FullLook,
   type ReleasesView,
 } from "../office-model/index.ts";
+import { QueueCounter, type QueueCounterProps } from "./QueueCounter.tsx";
 import { createLifeStore, type LifeStore } from "../store/life-store.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { BadgeIcon, OutsideToolChip, ToolIcon } from "../panels/HarnessIcons.tsx";
@@ -277,16 +279,20 @@ function Ceo({
   look,
   life,
   reducedMotion,
+  glancing,
 }: {
   readonly look: FullLook;
   readonly life: LifeStore;
   readonly reducedMotion: boolean;
+  /** She is looking at the wall screen (office-siren). */
+  readonly glancing: boolean;
 }) {
   const ceo = useStore(life, (s) => s.ceo);
   const drawn = ceoDrawn(ceo);
+  const aim = glanceAim(ceo, glancing, reducedMotion);
   return (
-    <Mover at={ceo.at} facing={drawn.facing} snap={reducedMotion}>
-      <Character look={look} pose={drawn.pose} reducedMotion={reducedMotion} />
+    <Mover at={ceo.at} facing={aim.facing ?? drawn.facing} snap={reducedMotion}>
+      <Character look={look} pose={drawn.pose} reducedMotion={reducedMotion} headTurn={aim.head ?? 0} />
       <Html position={[0, 2.4, 0]} center zIndexRange={[20, 0]}>
         <div className="tag tag-ceo">You · CEO</div>
       </Html>
@@ -418,6 +424,8 @@ export interface OfficeSceneProps {
   readonly releases?: ReleasesView;
   /** A click on the cork board opens the release board panel. */
   readonly onOpenReleaseBoard?: () => void;
+  /** The queue counter, wall screen and lamps, and whether she is glancing at the screen (office-siren). */
+  readonly queue?: Omit<QueueCounterProps, "reducedMotion"> & { readonly glancing: boolean };
 }
 
 const NOTHING_SEEN: ReadonlySet<string> = new Set();
@@ -434,6 +442,7 @@ export default function OfficeScene({
   picked,
   releases,
   onOpenReleaseBoard,
+  queue,
 }: OfficeSceneProps) {
   const controls = useRef<Controls | null>(null);
   const roomRef = useRef<HTMLElement>(null);
@@ -502,7 +511,20 @@ export default function OfficeScene({
           />
         ))}
         <HandOffLines rows={rows} />
-        <Ceo look={ceoLook} life={lifeStore} reducedMotion={reducedMotion} />
+        <Ceo
+          look={ceoLook}
+          life={lifeStore}
+          reducedMotion={reducedMotion}
+          glancing={queue?.glancing ?? false}
+        />
+        {queue && (
+          <QueueCounter
+            count={queue.count}
+            screen={queue.screen}
+            green={queue.green}
+            reducedMotion={reducedMotion}
+          />
+        )}
         <Pets life={lifeStore} reducedMotion={reducedMotion} />
         <WalkableFloor life={lifeStore} />
         <PingPongBall life={lifeStore} reducedMotion={reducedMotion} />

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  ALERTS_ON,
   seatTeam,
   teamFrom,
   tickOf,
@@ -106,7 +107,7 @@ describe("startOfficeLife", () => {
     expect(life.frame().pixelAlert).toBe(true);
     bus.publish({
       kind: "alerts_changed",
-      alerts: { lantern: true, pixel: false, jumpKey: true, tabCount: true },
+      alerts: { ...ALERTS_ON, pixel: false },
     });
     time.moveTo(T0 + 1_000);
 

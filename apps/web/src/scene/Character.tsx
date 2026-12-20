@@ -94,6 +94,8 @@ export interface CharacterProps {
   readonly phase?: number;
   /** How the person feels, shown on the face; a gentle smile when left out. */
   readonly mood?: Mood;
+  /** Turns only the head, in radians (to glance at something while the body stays put). */
+  readonly headTurn?: number;
 }
 
 /**
@@ -107,6 +109,7 @@ export function Character({
   pants = "#38414b",
   phase = 0,
   mood = "happy",
+  headTurn = 0,
 }: CharacterProps) {
   const body = useRef<Group>(null);
   const leftArm = useRef<Group>(null);
@@ -151,7 +154,7 @@ export function Character({
         </group>
       ))}
       <Box size={[0.5, 0.58, 0.3]} at={[0, 0.92, 0]} color={look.shirt} />
-      <group position={[0, 1.44, 0]}>
+      <group position={[0, 1.44, 0]} rotation-y={headTurn}>
         <Head look={look} mood={mood} />
       </group>
       {[

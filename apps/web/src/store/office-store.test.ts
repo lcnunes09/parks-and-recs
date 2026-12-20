@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { CEO_LOOK } from "../office-model/index.ts";
-import type { ChatLine } from "@parks-and-recs/core";
+import { ALERTS_ON, type ChatLine } from "@parks-and-recs/core";
 import { createOfficeStore, rowsOf } from "./office-store.ts";
 
 const team = [
@@ -96,8 +96,8 @@ describe("office store", () => {
 
   it("keeps the office's alert switches, all on until the office says otherwise", () => {
     const store = createOfficeStore();
-    expect(store.getState().alerts).toEqual({ lantern: true, pixel: true, jumpKey: true, tabCount: true });
-    const off = { lantern: true, pixel: true, jumpKey: true, tabCount: false };
+    expect(store.getState().alerts).toEqual(ALERTS_ON);
+    const off = { ...ALERTS_ON, tabCount: false };
     store.getState().apply({ type: "snapshot", team, agents: [], alerts: off });
     expect(store.getState().alerts).toEqual(off);
     store.getState().apply({ type: "alerts", alerts: { ...off, lantern: false } });

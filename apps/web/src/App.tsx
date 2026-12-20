@@ -35,10 +35,14 @@ import {
   MODEL_TOOL,
   healthByPullRequest,
   healthReadAtByPullRequest,
+  lampStates,
   pullRequestFactsOf,
+  screenView,
   type NeedsYouAlerts,
+  type ScreenView,
 } from "@parks-and-recs/core";
 import { useJumpKey } from "./alert/use-jump-key.ts";
+import { useQueueSiren } from "./alert/use-queue-siren.ts";
 import { useTabAlert } from "./alert/use-tab-alert.ts";
 import {
   ceoWords,
@@ -46,6 +50,7 @@ import {
   nameOf,
   nameOrId,
   needsYouQueue,
+  screenAsksOf,
   readyCount,
   readyOwners,
   type FullLook,
@@ -73,6 +78,13 @@ export interface RoomProps {
   readonly releases?: ReleasesView;
   /** A click on the cork board opens the release board panel. */
   readonly onOpenReleaseBoard?: () => void;
+  /** The queue counter, wall screen and lamps, and whether she is glancing at the screen (office-siren). */
+  readonly queue?: {
+    readonly count: number;
+    readonly screen: ScreenView;
+    readonly green: boolean;
+    readonly glancing: boolean;
+  };
 }
 
 const TICK_MS = 15_000;
@@ -310,6 +322,22 @@ export function App({
   const readyOwnersByKey = useMemo(() => readyOwners(threadPanel), [threadPanel]);
   useTabAlert(queue.count, alerts.tabCount && status !== "no-key", iconSvg, readyCount(readyToMerge.list));
   useJumpKey(queue.agents, selected, select, alerts.jumpKey && status !== "no-key");
+  // The queue counter, wall screen and lamps in the room (office-siren): the same count as the tab and the N key.
+  // The green lamp reads only the pill's list and its own switch; it is never part of the count.
+  const siren = useQueueSiren({ count: queue.count, settings: alerts, clock });
+  const queueScene = useMemo(
+    () => ({
+      count: queue.count,
+      screen: screenView(queue.count, screenAsksOf(threadPanel.groups)),
+      green: lampStates({
+        count: queue.count,
+        ready: readyCount(readyToMerge.list),
+        greenLamp: alerts.greenLamp,
+      }).green,
+      glancing: siren.glancing,
+    }),
+    [queue.count, threadPanel, readyToMerge.list, alerts.greenLamp, siren.glancing],
+  );
 
   if (status === "no-key") return <KeyHelp />;
 
@@ -383,6 +411,7 @@ export function App({
             seen={seen}
             {...(life ? { life } : {})}
             lantern={alerts.lantern}
+            queue={queueScene}
             picked={selected}
             releases={releases}
             onOpenReleaseBoard={() => {
