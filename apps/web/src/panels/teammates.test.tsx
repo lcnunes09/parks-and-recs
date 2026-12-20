@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ThreadBoard } from "@parks-and-recs/core";
 import { describe, expect, it, vi } from "vitest";
+import { CEO_LOOK } from "../office-model/index.ts";
 import { named } from "../test-support/rows.ts";
 import { BoardTab } from "./BoardTab.tsx";
 import { NoRoleRow, WaitingRow } from "./QueueRows.tsx";
@@ -32,6 +33,30 @@ describe("the Teammates view (seat-threads-by-role)", () => {
   it("counts the teammates, the extras and the threads in line", () => {
     render(<TeammatesCount rows={rows} threads={inLine} />);
     expect(screen.getByText("4 teammates · 1 extra · 1 waiting in line")).toBeDefined();
+  });
+
+  it("has a You row first that opens your own card", () => {
+    const onOpenYou = vi.fn();
+    render(
+      <TeammatesView
+        rows={rows}
+        now={NOW}
+        onSelect={noop}
+        threads={empty}
+        onOpenYou={onOpenYou}
+        ceoLook={CEO_LOOK}
+      />,
+    );
+    const heads = within(screen.getByRole("table")).getAllByRole("rowheader");
+    expect(heads[0]?.textContent).toContain("You");
+    expect(heads[0]?.textContent).toContain("CEO");
+    fireEvent.click(within(heads[0] as HTMLElement).getByRole("button", { name: /^You/ }));
+    expect(onOpenYou).toHaveBeenCalledOnce();
+  });
+
+  it("shows no You row where nothing can open your card", () => {
+    render(<TeammatesView rows={rows} now={NOW} onSelect={noop} threads={empty} />);
+    expect(screen.queryByRole("button", { name: /^You/ })).toBeNull();
   });
 
   it("lists everyone, with those who are free last", () => {

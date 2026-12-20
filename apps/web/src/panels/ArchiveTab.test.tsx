@@ -30,6 +30,16 @@ const view = (archived: readonly ArchivedRow[]) => <ArchiveTab archived={archive
 const chip = (name: string) => screen.getByRole("button", { name });
 
 describe("the Archive page", () => {
+  it("puts its title above the box, like the other pages, with the box holding the filters and rows", () => {
+    const { container } = render(view([make(1)]));
+    const heading = screen.getByRole("heading", { name: "Archive" });
+    const card = container.querySelector(".archive-card");
+    expect(card).not.toBeNull();
+    expect(card?.contains(heading)).toBe(false);
+    expect(card?.contains(screen.getByText(/1 item, newest first/))).toBe(false);
+    expect(card?.contains(chip("All projects"))).toBe(true);
+  });
+
   it("says what it is, how many it holds, and what each row was, why and when", () => {
     render(view([make(1)]));
     expect(screen.getByRole("heading", { name: "Archive" })).toBeTruthy();

@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { FeatureView, LoneRow, ThreadBoard } from "@parks-and-recs/core";
 import { describe, expect, it, vi } from "vitest";
-import { CEO_LOOK } from "../office-model/index.ts";
 import { named } from "../test-support/rows.ts";
 import { ThreadsPanel, type ThreadsPanelProps } from "./ThreadsPanel.tsx";
 
@@ -39,8 +38,6 @@ function renderPanel(over: Partial<ThreadsPanelProps> = {}) {
     now: NOW,
     count: 0,
     onSelect: () => undefined,
-    onOpenYou: () => undefined,
-    ceoLook: CEO_LOOK,
     ...over,
   };
   return render(<ThreadsPanel {...props} />);
@@ -555,11 +552,10 @@ describe("the Threads panel", () => {
     });
   });
 
-  it("opens your own card from the You button in the heading", () => {
-    const onOpenYou = vi.fn();
-    renderPanel({ onOpenYou });
-    fireEvent.click(screen.getByRole("button", { name: /^You/ }));
-    expect(onOpenYou).toHaveBeenCalled();
+  it("keeps the heading to the filter and the Team details link, with no portrait of you between them", () => {
+    renderPanel({ onTeamDetails: () => undefined });
+    expect(screen.queryByRole("button", { name: /^You/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Team details ↗" })).toBeTruthy();
   });
 
   it("on a phone keeps the threads that wait on you open and folds the rest under one line", () => {

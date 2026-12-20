@@ -9,10 +9,11 @@ import {
   projectColour,
   STATUS,
   teammateRole,
+  type FullLook,
   type ModelRules,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
-import { Avatar, ProjectChip } from "./Avatar.tsx";
+import { Avatar, CeoAvatar, ProjectChip } from "./Avatar.tsx";
 import { ModelChip } from "./ModelRule.tsx";
 import { NoRoleRow, WaitingRow } from "./QueueRows.tsx";
 import { Star } from "./Star.tsx";
@@ -27,6 +28,9 @@ export interface TeammatesViewProps {
   readonly modelRules?: ModelRules;
   /** Sends the role you chose for a thread with no role yet. Left out, the row only says it has none. */
   readonly onChooseRole?: (sessionId: string, role: string) => void;
+  /** Opens your own card (look, Walk to, alert switches). With your look it adds a You row; left out, no row. */
+  readonly onOpenYou?: () => void;
+  readonly ceoLook?: FullLook;
 }
 
 /** The row with its thread title minus the role tag, which the role beside the name already says. */
@@ -62,6 +66,8 @@ export function TeammatesView({
   threads,
   modelRules = NO_MODEL_RULES,
   onChooseRole,
+  onOpenYou,
+  ceoLook,
 }: TeammatesViewProps) {
   // A thread with no role holds Sam, so Sam is not free while one waits for a role.
   const noRole = new Map(threads.lone.filter((t) => t.roleMissing === true).map((t) => [t.teammate, t]));
@@ -87,6 +93,24 @@ export function TeammatesView({
             </tr>
           </thead>
           <tbody>
+            {onOpenYou !== undefined && ceoLook !== undefined && (
+              <tr className="you-row">
+                <th scope="row">
+                  <span className="who">
+                    <CeoAvatar look={ceoLook} />
+                    <button type="button" onClick={onOpenYou} title="Your card: look, walk, alerts">
+                      You
+                    </button>
+                    <span className="job">
+                      <span className="role">CEO</span>
+                    </span>
+                  </span>
+                </th>
+                <td colSpan={3}>
+                  <span className="quiet">Your card: look, walk and alerts</span>
+                </td>
+              </tr>
+            )}
             {ordered.map((row) => (
               <tr key={row.agentId}>
                 <th scope="row">
