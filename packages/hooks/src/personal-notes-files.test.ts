@@ -1,8 +1,16 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { addNoteToFile, noteIsInFile, removeNoteFromFile } from "./personal-notes-files.ts";
+import { NOTE_END, NOTE_START, noteBlock } from "./personal-notes.ts";
+import {
+  addNoteToFile,
+  noteIsInFile,
+  refreshApprovedNote,
+  refreshNoteInFile,
+  removeNoteFromFile,
+} from "./personal-notes-files.ts";
+import { recordApproval } from "./repair.ts";
 
 const fresh = () => join(mkdtempSync(join(tmpdir(), "personal-notes-")), ".claude", "CLAUDE.md");
 
@@ -46,5 +54,55 @@ describe("the managed block on disk", () => {
     writeFileSync(path, broken);
     expect(() => addNoteToFile(path)).toThrow(/left untouched/);
     expect(readFileSync(path, "utf8")).toBe(broken);
+  });
+});
+
+describe("refreshing the block when the office is updated", () => {
+  const older = `before\n\n${NOTE_START}\nold text\n${NOTE_END}\n\nafter\n`;
+
+  it("brings an older block up to date in place, keeps every other line and backs the file up", () => {
+    const path = fresh();
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, older);
+    expect(refreshNoteInFile(path)).toBe("refreshed");
+    expect(readFileSync(path, "utf8")).toBe(`before\n\n${noteBlock()}\nafter\n`);
+    expect(readFileSync(`${path}.parks-and-recs-backup`, "utf8")).toBe(older);
+  });
+
+  it("does not add a block where there is none, and does not create a file", () => {
+    const path = fresh();
+    expect(refreshNoteInFile(path)).toBe("absent");
+    expect(existsSync(path)).toBe(false);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, "mine\n");
+    expect(refreshNoteInFile(path)).toBe("absent");
+    expect(readFileSync(path, "utf8")).toBe("mine\n");
+  });
+
+  it("writes nothing when the block is already current", () => {
+    const path = fresh();
+    addNoteToFile(path);
+    expect(refreshNoteInFile(path)).toBe("current");
+    expect(existsSync(`${path}.parks-and-recs-backup`)).toBe(false);
+  });
+
+  it("leaves a damaged block untouched and says so", () => {
+    const path = fresh();
+    mkdirSync(dirname(path), { recursive: true });
+    const broken = `mine\n${NOTE_START}\nno end\n`;
+    writeFileSync(path, broken);
+    expect(refreshNoteInFile(path)).toBe("damaged");
+    expect(readFileSync(path, "utf8")).toBe(broken);
+  });
+
+  it("refreshes only on a computer she connected, and never after she disconnected", () => {
+    const path = fresh();
+    const home = mkdtempSync(join(tmpdir(), "office-home-"));
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, older);
+    expect(refreshApprovedNote(path, home)).toBe("not connected");
+    expect(readFileSync(path, "utf8")).toBe(older);
+    recordApproval(home);
+    expect(refreshApprovedNote(path, home)).toBe("refreshed");
   });
 });
