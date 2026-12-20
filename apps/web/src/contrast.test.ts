@@ -69,4 +69,12 @@ describe("contrast", () => {
       });
     }
   }
+
+  // The Board's Threads | Teammates switch: words on the track, and on the lifted pill of the chosen view.
+  for (const scheme of ["light", "dark"] as const) {
+    it(`the Board switch's words are readable, chosen or not (${scheme})`, () => {
+      expect(ratio(token("seg-ink", scheme), token("seg-track", scheme))).toBeGreaterThanOrEqual(MIN);
+      expect(ratio(token("seg-on-ink", scheme), token("seg-on-fill", scheme))).toBeGreaterThanOrEqual(MIN);
+    });
+  }
 });
