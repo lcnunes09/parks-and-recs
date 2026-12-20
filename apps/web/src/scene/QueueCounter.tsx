@@ -50,10 +50,10 @@ export function paintNumber(g: CanvasRenderingContext2D, count: number): void {
   g.fillRect(0, 0, width, height);
   g.textAlign = "center";
   g.fillStyle = "#9aa3ad";
-  g.font = `600 ${String(Math.round(height * 0.17))}px ${FONT}`;
+  g.font = `600 ${String(Math.round(height * 0.15))}px ${FONT}`;
   g.fillText("WAITING FOR YOU", width / 2, height * 0.22);
   g.fillStyle = count > 0 ? ORANGE : "#6b737c";
-  g.font = `800 ${String(Math.round(height * 0.62))}px ${FONT}`;
+  g.font = `800 ${String(Math.round(height * 0.66))}px ${FONT}`;
   g.fillText(count > 99 ? "99+" : String(count), width / 2, height * 0.88);
 }
 
@@ -64,27 +64,27 @@ export function paintScreen(g: CanvasRenderingContext2D, view: ScreenView): void
   g.fillRect(0, 0, width, height);
   g.textAlign = "left";
   g.fillStyle = "#9aa3ad";
-  g.font = `700 ${String(Math.round(height * 0.085))}px ${FONT}`;
+  g.font = `700 ${String(Math.round(height * 0.1))}px ${FONT}`;
   g.fillText("NEEDS YOU", width * 0.05, height * 0.13);
   if (view.empty) {
     g.fillStyle = GREEN;
-    g.font = `600 ${String(Math.round(height * 0.11))}px ${FONT}`;
+    g.font = `600 ${String(Math.round(height * 0.15))}px ${FONT}`;
     g.fillText("Nothing is waiting", width * 0.05, height * 0.55);
     return;
   }
   view.lines.forEach((line, i) => {
-    const y = height * (0.3 + i * 0.22);
+    const y = height * (0.33 + i * 0.25);
     g.fillStyle = "#f2f4f6";
-    g.font = `600 ${String(Math.round(height * 0.095))}px ${FONT}`;
+    g.font = `600 ${String(Math.round(height * 0.125))}px ${FONT}`;
     g.fillText(line.title, width * 0.05, y);
     g.fillStyle = ORANGE;
-    g.font = `500 ${String(Math.round(height * 0.07))}px ${FONT}`;
-    g.fillText(line.kind, width * 0.05, y + height * 0.08);
+    g.font = `500 ${String(Math.round(height * 0.085))}px ${FONT}`;
+    g.fillText(line.kind, width * 0.05, y + height * 0.095);
   });
   if (view.more > 0) {
     g.fillStyle = "#9aa3ad";
-    g.font = `600 ${String(Math.round(height * 0.085))}px ${FONT}`;
-    g.fillText(`+${String(view.more)} more`, width * 0.05, height * 0.95);
+    g.font = `600 ${String(Math.round(height * 0.095))}px ${FONT}`;
+    g.fillText(`+${String(view.more)} more`, width * 0.05, height * 0.96);
   }
 }
 
@@ -109,8 +109,8 @@ export function QueueCounter({ count, screen, green, reducedMotion }: QueueCount
     },
     [screen],
   );
-  const numberTexture = usePainted(256, 160, paintN);
-  const screenTexture = usePainted(512, 288, paintS);
+  const numberTexture = usePainted(320, 200, paintN);
+  const screenTexture = usePainted(640, 360, paintS);
 
   useFrame(({ clock }) => {
     const glow = sirenGlow(count, clock.elapsedTime, reducedMotion);
@@ -120,37 +120,37 @@ export function QueueCounter({ count, screen, green, reducedMotion }: QueueCount
 
   return (
     <group position={[x, 0.16, z]} rotation-y={QUEUE_COUNTER.facing}>
-      <Box size={[1.8, 0.9, 0.7]} at={[0, 0.45, 0]} color="#8a6a4a" />
-      <Box size={[1.9, 0.07, 0.8]} at={[0, 0.93, 0]} color="#6e5039" />
-      <Box size={[1.1, 0.7, 0.08]} at={[0, 1.34, 0.05]} color="#2a2e33" />
+      <Box size={[2.2, 0.9, 0.8]} at={[0, 0.45, 0]} color="#8a6a4a" />
+      <Box size={[2.3, 0.07, 0.9]} at={[0, 0.93, 0]} color="#6e5039" />
+      <Box size={[1.7, 1.1, 0.08]} at={[0, 1.55, 0.05]} color="#2a2e33" />
       {numberTexture && (
-        <mesh position={[0, 1.34, 0.095]}>
-          <planeGeometry args={[1.02, 0.64]} />
+        <mesh position={[0, 1.55, 0.095]}>
+          <planeGeometry args={[1.62, 1.02]} />
           <meshBasicMaterial map={numberTexture} toneMapped={false} />
         </mesh>
       )}
-      <Box size={[0.08, 1.9, 0.08]} at={[0, 1.0, -0.28]} color="#3a3f45" />
-      <Box size={[2.3, 1.3, 0.08]} at={[0, 2.6, -0.28]} color="#2a2e33" />
+      <Box size={[0.1, 2.3, 0.1]} at={[0, 1.2, -0.32]} color="#3a3f45" />
+      <Box size={[3.3, 1.86, 0.1]} at={[0, 3.0, -0.32]} color="#2a2e33" />
       {screenTexture && (
-        <mesh position={[0, 2.6, -0.235]}>
-          <planeGeometry args={[2.2, 1.2]} />
+        <mesh position={[0, 3.0, -0.265]}>
+          <planeGeometry args={[3.2, 1.8]} />
           <meshBasicMaterial map={screenTexture} toneMapped={false} />
         </mesh>
       )}
       {/* Siren lamp: dark housing, orange glow only while asks wait. No sound, ever. */}
-      <Box size={[0.3, 0.3, 0.3]} at={[-0.9, 3.45, -0.28]} color={OFF} />
-      <mesh ref={siren} position={[-0.9, 3.45, -0.28]}>
+      <Box size={[0.3, 0.3, 0.3]} at={[-1.4, 4.12, -0.32]} color={OFF} />
+      <mesh ref={siren} position={[-1.4, 4.12, -0.32]}>
         <boxGeometry args={[0.34, 0.34, 0.34]} />
         <meshBasicMaterial color={ORANGE} transparent opacity={0} depthWrite={false} />
       </mesh>
-      <mesh ref={halo} position={[-0.9, 3.45, -0.28]}>
+      <mesh ref={halo} position={[-1.4, 4.12, -0.32]}>
         <boxGeometry args={[0.6, 0.6, 0.6]} />
         <meshBasicMaterial color={ORANGE} transparent opacity={0} depthWrite={false} />
       </mesh>
       {/* Green lamp: steady, small, never pulses. */}
-      <Box size={[0.2, 0.2, 0.2]} at={[1.0, 3.4, -0.28]} color={green ? GREEN : OFF} shadow={false} />
+      <Box size={[0.2, 0.2, 0.2]} at={[1.5, 4.07, -0.32]} color={green ? GREEN : OFF} shadow={false} />
       {green && (
-        <mesh position={[1.0, 3.4, -0.28]}>
+        <mesh position={[1.5, 4.07, -0.32]}>
           <boxGeometry args={[0.24, 0.24, 0.24]} />
           <meshBasicMaterial color={GREEN} />
         </mesh>

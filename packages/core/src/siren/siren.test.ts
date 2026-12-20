@@ -12,6 +12,7 @@ import {
   glanceLooking,
   lampStates,
   screenView,
+  screenWords,
   shouldChime,
   sirenGlow,
   type ScreenAsk,
@@ -58,6 +59,24 @@ describe("the wall screen (spec: office-siren, A wall screen lists the first thr
     const title = screenView(1, [ask(long)]).lines.at(0)?.title ?? "";
     expect(title.length).toBeLessThanOrEqual(30);
     expect(title.endsWith("…")).toBe(true);
+  });
+});
+
+describe("the screen in words (for a screen reader)", () => {
+  it("says the count and the lines, then '+N more'", () => {
+    const view = screenView(
+      5,
+      ["a", "b", "c", "d"].map((t) => ask(t, "Has a question")),
+    );
+    expect(screenWords(5, view)).toBe(
+      "5 asks waiting: a, Has a question; b, Has a question; c, Has a question; +2 more",
+    );
+  });
+  it("says one ask in the singular", () => {
+    expect(screenWords(1, screenView(1, [ask("a")]))).toBe("1 ask waiting: a, Needs your OK");
+  });
+  it("says nothing is waiting", () => {
+    expect(screenWords(0, screenView(0, []))).toBe("Nothing is waiting");
   });
 });
 

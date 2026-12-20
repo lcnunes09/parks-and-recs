@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PanelRow, ProjectGroup } from "./thread-panel.ts";
-import { askKindWords, screenAsksOf, waitingSince } from "./queue-screen.ts";
+import { askKindWords, screenAsksOf } from "./queue-screen.ts";
 
 const row = (over: Partial<PanelRow>): PanelRow => ({
   key: "k",
@@ -59,16 +59,5 @@ describe("what the wall screen lists (spec: office-siren)", () => {
 
   it("uses a stand-in title for a row that has none", () => {
     expect(screenAsksOf([group([row({ title: "", titleMissing: true })])])[0]?.title).toBe("Untitled thread");
-  });
-});
-
-describe("how long asks have waited, in this window", () => {
-  it("starts when the count goes up from 0 and counts from there", () => {
-    expect(waitingSince(undefined, 0, 1000)).toBeUndefined();
-    expect(waitingSince(undefined, 2, 1000)).toBe(1000);
-    expect(waitingSince(1000, 3, 5000)).toBe(1000);
-  });
-  it("stops when nothing waits", () => {
-    expect(waitingSince(1000, 0, 5000)).toBeUndefined();
   });
 });

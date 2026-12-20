@@ -9,7 +9,7 @@
  * is the square the turned counter fits in; it is also a piece of furniture people walk round (see `life/obstacles.ts`), and a test keeps it clear of every seat.
  */
 export const QUEUE_COUNTER = {
-  footprint: { x: 4.7, z: 7.8, w: 2.1, d: 2.1 },
+  footprint: { x: 4.6, z: 7.8, w: 2.5, d: 2.5 },
   /**
    * The turn (radians) of the counter's front. It faces mostly towards her (+x) and a little towards the camera's
    * start angle (a quarter turn towards +z), so the number and screen read from the first view of the room.
@@ -32,7 +32,7 @@ export interface ScreenView {
 }
 
 export const SCREEN_LINES = 3;
-const TITLE_LIMIT = 30;
+const TITLE_LIMIT = 24;
 
 const cut = (text: string): string =>
   text.length <= TITLE_LIMIT ? text : `${text.slice(0, TITLE_LIMIT - 1).trimEnd()}…`;
@@ -45,6 +45,14 @@ export function screenView(count: number, asks: readonly ScreenAsk[]): ScreenVie
   if (count <= 0) return { empty: true, lines: [], more: 0 };
   const lines = asks.slice(0, SCREEN_LINES).map((a) => ({ title: cut(a.title), kind: a.kind }));
   return { empty: false, lines, more: Math.max(0, count - lines.length) };
+}
+
+/** The counter and screen as one plain sentence, so the same facts reach a screen reader as the 3D picture shows. */
+export function screenWords(count: number, view: ScreenView): string {
+  if (view.empty) return "Nothing is waiting";
+  const lines = view.lines.map((l) => `${l.title}, ${l.kind}`);
+  const more = view.more > 0 ? [`+${String(view.more)} more`] : [];
+  return `${String(count)} ${count === 1 ? "ask" : "asks"} waiting: ${[...lines, ...more].join("; ")}`;
 }
 
 /** The slow pulse: once a second. */

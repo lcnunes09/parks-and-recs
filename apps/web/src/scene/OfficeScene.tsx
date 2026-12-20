@@ -35,6 +35,7 @@ import {
   type FullLook,
   type ReleasesView,
 } from "../office-model/index.ts";
+import { QueueStatus } from "./QueueStatus.tsx";
 import { QueueCounter, type QueueCounterProps } from "./QueueCounter.tsx";
 import { createLifeStore, type LifeStore } from "../store/life-store.ts";
 import type { AgentRow } from "../store/office-store.ts";
@@ -474,6 +475,7 @@ export default function OfficeScene({
 
   return (
     <section className="room" aria-label="The office" ref={roomRef}>
+      {queue && <QueueStatus count={queue.count} screen={queue.screen} />}
       <Canvas shadows="percentage" dpr={[1, 2]} frameloop={reducedMotion ? "demand" : "always"}>
         <color attach="background" args={["#86bd62"]} />
         <OrthographicCamera

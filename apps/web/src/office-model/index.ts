@@ -186,7 +186,7 @@ export {
   type NeedsYouQueue,
 } from "./needs-you-alert.ts";
 export { glanceAim, HEAD_LIMIT } from "./glance.ts";
-export { askKindWords, screenAsksOf, waitingSince } from "./queue-screen.ts";
+export { askKindWords, screenAsksOf } from "./queue-screen.ts";
 export {
   archiveDay,
   archivedAgoWords,

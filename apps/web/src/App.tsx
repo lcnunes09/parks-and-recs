@@ -42,6 +42,7 @@ import {
   type ScreenView,
 } from "@parks-and-recs/core";
 import { useJumpKey } from "./alert/use-jump-key.ts";
+import { useStable } from "./alert/use-stable.ts";
 import { useQueueSiren } from "./alert/use-queue-siren.ts";
 import { useTabAlert } from "./alert/use-tab-alert.ts";
 import {
@@ -324,11 +325,13 @@ export function App({
   useJumpKey(queue.agents, selected, select, alerts.jumpKey && status !== "no-key");
   // The queue counter, wall screen and lamps in the room (office-siren): the same count as the tab and the N key.
   // The green lamp reads only the pill's list and its own switch; it is never part of the count.
-  const siren = useQueueSiren({ count: queue.count, settings: alerts, clock });
+  // `heard`: the office has sent its first picture; before that the count is only a placeholder.
+  const siren = useQueueSiren({ count: queue.count, heard: team.length > 0, settings: alerts, clock });
+  const screen = useStable(screenView(queue.count, screenAsksOf(threadPanel.groups)));
   const queueScene = useMemo(
     () => ({
       count: queue.count,
-      screen: screenView(queue.count, screenAsksOf(threadPanel.groups)),
+      screen,
       green: lampStates({
         count: queue.count,
         ready: readyCount(readyToMerge.list),
@@ -336,7 +339,7 @@ export function App({
       }).green,
       glancing: siren.glancing,
     }),
-    [queue.count, threadPanel, readyToMerge.list, alerts.greenLamp, siren.glancing],
+    [queue.count, screen, readyToMerge.list, alerts.greenLamp, siren.glancing],
   );
 
   if (status === "no-key") return <KeyHelp />;

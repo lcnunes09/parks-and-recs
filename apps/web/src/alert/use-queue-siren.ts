@@ -1,6 +1,5 @@
-import { glanceLooking, shouldChime, type NeedsYouAlerts } from "@parks-and-recs/core";
+import { GLANCE_FIRST_SECONDS, glanceLooking, shouldChime, type NeedsYouAlerts } from "@parks-and-recs/core";
 import { useEffect, useRef, useState } from "react";
-import { waitingSince } from "../office-model/index.ts";
 
 /** One soft, short two-note chime. Silent where the browser has no audio (and until the page has been used). */
 export function playChime(): void {
@@ -29,6 +28,8 @@ export function playChime(): void {
 export interface QueueSirenInput {
   /** The Needs you count, the one number everything reads. */
   readonly count: number;
+  /** The office has sent its first picture. Before that the count is a placeholder, so it is ignored. */
+  readonly heard: boolean;
   readonly settings: NeedsYouAlerts;
   readonly clock?: () => number;
   /** Plays the chime; replaced in tests. */
@@ -38,38 +39,53 @@ export interface QueueSirenInput {
 /**
  * What the page adds to the siren lamp: whether her avatar is looking at the screen (about 20 seconds when asks
  * first wait, then a few seconds each minute) and the optional chime on a rise. The timing is this window's own,
- * from the moment it saw the count leave 0; nothing is stored or sent.
+ * from the moment it saw the count leave 0; nothing is stored or sent. A page load is not news: asks already
+ * waiting at the first reading neither chime nor make her stare, she just glances at the next minute.
+ * `glancing` is its own state, so the page draws again only when it changes, not every second.
  */
-export function useQueueSiren({ count, settings, clock = Date.now, play = playChime }: QueueSirenInput): {
+export function useQueueSiren({
+  count,
+  heard,
+  settings,
+  clock = Date.now,
+  play = playChime,
+}: QueueSirenInput): {
   readonly glancing: boolean;
 } {
-  const [since, setSince] = useState<number | undefined>(() => waitingSince(undefined, count, clock()));
-  // Only a once-a-second nudge to draw again, so the glance starts and ends on time.
-  const [, setTick] = useState(0);
+  const [glancing, setGlancing] = useState(false);
   const before = useRef<number | undefined>(undefined);
+  const first = useRef(true);
   const latest = useRef({ settings, play });
   latest.current = { settings, play };
+  const waiting = heard && count > 0;
 
   useEffect(() => {
-    setSince((was) => waitingSince(was, count, clock()));
-  }, [count, clock]);
-
-  useEffect(() => {
+    if (!heard) return;
     if (shouldChime({ before: before.current, now: count, settings: latest.current.settings, at: clock() })) {
       latest.current.play();
     }
     before.current = count;
-  }, [count, clock]);
+  }, [count, heard, clock]);
 
   useEffect(() => {
-    if (count <= 0) return;
-    const timer = setInterval(() => {
-      setTick((n) => n + 1);
-    }, 1000);
+    if (!waiting) {
+      // The first picture showed nothing waiting: whatever comes next is news.
+      if (heard) first.current = false;
+      setGlancing(false);
+      return;
+    }
+    // Asks that were already waiting when the page opened count as having waited past the first look.
+    const start = first.current ? clock() - GLANCE_FIRST_SECONDS * 1000 : clock();
+    first.current = false;
+    const update = () => {
+      setGlancing(glanceLooking(clock() - start));
+    };
+    update();
+    const timer = setInterval(update, 1000);
     return () => {
       clearInterval(timer);
     };
-  }, [count]);
+  }, [waiting, heard, clock]);
 
-  return { glancing: count > 0 && since !== undefined && glanceLooking(clock() - since) };
+  return { glancing };
 }

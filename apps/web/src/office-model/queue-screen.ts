@@ -24,12 +24,3 @@ export function screenAsksOf(groups: readonly ProjectGroup[]): ScreenAsk[] {
       kind: askKindWords(r),
     }));
 }
-
-/**
- * When asks started waiting, as this window saw it: set the moment the count rises from nothing, kept while it stays
- * above nothing, cleared when nothing waits. Nothing is stored; a refreshed window starts counting again.
- */
-export function waitingSince(before: number | undefined, count: number, now: number): number | undefined {
-  if (count <= 0) return undefined;
-  return before ?? now;
-}

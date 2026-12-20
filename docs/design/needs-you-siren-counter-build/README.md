@@ -21,6 +21,12 @@ door and the plant. The unit test `QUEUE_COUNTER` keeps it clear of all seats, p
 the counter is now a piece of furniture that people and pets walk round. It is turned a little towards the camera's
 first view so the number and the screen read from the start.
 
+## After review
+
+The number and the screen were enlarged (bigger counter display, a wide wall screen, bigger text; titles are cut at 24
+characters), and the shots were taken again. The same facts are also in a hidden polite status line in the room, for
+screen readers.
+
 ## Deliberate differences from the drawing
 
 1. **Drawn from the live scene, not the screenshot the drawing used.** The counter stands where the open floor is in

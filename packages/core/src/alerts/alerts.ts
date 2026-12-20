@@ -45,7 +45,7 @@ export const ALERT_PARTS: readonly { readonly part: AlertPart; readonly label: s
 /** How long "Quiet for 1 h" silences the chime. */
 export const QUIET_MS = 3_600_000;
 
-/** The switches, or undefined for . */
+/** The switches, or undefined for anything that does not read as them (a broken row falls back to defaults). */
 export function parseAlerts(value: unknown): NeedsYouAlerts | undefined {
   const parsed = NeedsYouAlertsSchema.safeParse(value);
   return parsed.success ? parsed.data : undefined;
