@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReleaseEntry } from "../office-model/index.ts";
 import { ReleaseCard } from "./ReleaseCard.tsx";
 import { ReleaseRows } from "./ReleaseRows.tsx";
@@ -55,10 +55,14 @@ describe("the Release card, ready (spec: The owner approves each release)", () =
     expect(screen.getByText(/no merging, no code, no branches/)).toBeTruthy();
   });
 
-  it("Release sends your press, Not now sends Not now", () => {
+  it("Release sends your press", () => {
     const { onPress } = setup(entry());
     fireEvent.click(screen.getByRole("button", { name: "Release v0.17.0" }));
     expect(onPress).toHaveBeenCalledWith({ action: "release", id: "r1" });
+  });
+
+  it("Not now sends Not now", () => {
+    const { onPress } = setup(entry());
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     expect(onPress).toHaveBeenCalledWith({ action: "not-now", id: "r1" });
   });
@@ -183,6 +187,100 @@ describe("the Release card, done", () => {
   it("never makes a link from an address that is not https", () => {
     setup(entry({ notes: "- bad ([#1](javascript:alert(1)))" }));
     expect(screen.queryByRole("link", { name: "#1" })).toBeNull();
+  });
+});
+
+describe("while the office waits for GitHub (release-card-busy-state)", () => {
+  const stopped = entry({
+    state: "stopped",
+    reason: "The main line's checks are running.",
+    checks: [
+      { id: "main-green", ok: false, reason: "The main line's checks are running." },
+      ok("notes", "ok"),
+    ],
+  });
+
+  const renderCard = (e: ReleaseEntry) => {
+    const onPress = vi.fn();
+    const view = render(<ReleaseCard entry={e} onPress={onPress} onClose={vi.fn()} />);
+    const again = (next: ReleaseEntry) => {
+      view.rerender(<ReleaseCard entry={next} onPress={onPress} onClose={vi.fn()} />);
+    };
+    return { onPress, again };
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("Check again: shows Checking…, disables every button, and counts one press however often it is clicked", () => {
+    const { onPress } = renderCard(stopped);
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Check again" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(onPress).toHaveBeenCalledTimes(1);
+    const busy = screen.getByRole<HTMLButtonElement>("button", { name: /Checking/ });
+    expect(busy.disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Not now" }).disabled).toBe(true);
+    expect(screen.getByRole("dialog").getAttribute("aria-busy")).toBe("true");
+    expect(screen.getByRole("status").textContent).toMatch(/Checking with GitHub/);
+  });
+
+  it("Release: shows Publishing… and cannot be pressed twice", () => {
+    const { onPress } = renderCard(entry());
+    fireEvent.click(screen.getByRole("button", { name: "Release v0.17.0" }));
+    fireEvent.click(screen.getByRole("button", { name: /Publishing/ }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Edit notes or version" }).disabled).toBe(
+      true,
+    );
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Not now" }).disabled).toBe(true);
+  });
+
+  it("Save changes: shows Saving… while the notes are checked again", () => {
+    const { onPress } = renderCard(entry());
+    fireEvent.click(screen.getByRole("button", { name: "Edit notes or version" }));
+    fireEvent.change(screen.getByLabelText("Version"), { target: { value: "v0.17.1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status").textContent).toMatch(/Saving/);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: /Publishing|Release v/ }).disabled).toBe(
+      true,
+    );
+  });
+
+  it("shows the result when the office answers: a changed card ends the waiting", () => {
+    const { again } = renderCard(stopped);
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    again({ ...stopped, reason: "The main line's checks are failing." });
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Check again" }).disabled).toBe(false);
+    expect(screen.getByRole("dialog").getAttribute("aria-busy")).not.toBe("true");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("an answer with the same words still ends the waiting (the office sent a fresh card)", () => {
+    const { again } = renderCard(stopped);
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    again({ ...stopped });
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Check again" }).disabled).toBe(false);
+  });
+
+  it("never waits for ever: after a minute without an answer the buttons come back", () => {
+    vi.useFakeTimers();
+    renderCard(stopped);
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: /Checking/ }).disabled).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Check again" }).disabled).toBe(false);
+  });
+
+  it("does not dim or disable anything before a press", () => {
+    renderCard(stopped);
+    expect(screen.getByRole("dialog").getAttribute("aria-busy")).not.toBe("true");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Check again" }).disabled).toBe(false);
   });
 });
 
