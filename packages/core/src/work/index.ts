@@ -54,10 +54,12 @@ export {
 } from "./github-repos.ts";
 export { waitingWords, type WaitingWords } from "./waiting-words.ts";
 export {
+  roleKeyOfTag,
   roleOfKey,
   roleOfTitle,
   ROLE_NAMES,
   ROLE_TAGS,
+  TITLE_TAG,
   titleWithoutRole,
   type ThreadRole,
 } from "./thread-role.ts";

@@ -19,7 +19,7 @@
 
 - [ ] 3.1 Failing tests (temp home): the Windows app target is offered, shows its file, keeps a backup, is removed
       by disconnect
-- [ ] 3.2 Update repairs only previously approved targets, says so in one line, and does nothing when complete
+- [x] 3.2 Update repairs only previously approved targets, says so in one line, and does nothing when complete
 - [x] 3.3 Optional personal-instructions note: asked first, tagged, removed cleanly by disconnect
 - [x] 3.4 The note carries the standing rules (role at thread start, subscribe to a pull request's checks, report
       only when green on the current head); the cloud guide lists the same text (a test keeps them equal)

@@ -4,7 +4,7 @@ import { AgentCard } from "./panels/AgentCard.tsx";
 import { ChatSection } from "./panels/ChatSection.tsx";
 import { FreeSection } from "./panels/FreeSection.tsx";
 import type { Turn } from "./panels/left-column-sizes.ts";
-import { archivedSets, buildThreadPanel, workingIn } from "./office-model/index.ts";
+import { archivedSets, buildThreadPanel, panelCounts, phaseWords } from "./office-model/index.ts";
 import { projectFilterWords } from "./panels/project-filter-words.ts";
 import { ArchiveTab } from "./panels/ArchiveTab.tsx";
 import { BoardTab } from "./panels/BoardTab.tsx";
@@ -367,7 +367,7 @@ export function App({
           now={now}
           version={version}
           waitingOnYou={waitingOnYou}
-          working={workingIn(threadPanel)}
+          work={phaseWords(panelCounts(threadPanel))}
         />
         <ThreadsPanel
           rows={rows}

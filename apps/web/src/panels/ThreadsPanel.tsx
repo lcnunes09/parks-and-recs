@@ -4,6 +4,7 @@ import {
   type ReleaseEntry,
   type ReleasesView,
   buildThreadPanel,
+  phaseWords,
   toolActionWords,
   inTheCloud,
   NO_MODEL_RULES,
@@ -506,8 +507,8 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
               </span>
               <span className="since">
                 {group.waiting > 0 && <b className="orange">{group.waiting} need you</b>}
-                {group.waiting > 0 && group.working > 0 && " · "}
-                {group.working > 0 && `${String(group.working)} working`}
+                {group.waiting > 0 && phaseWords(group.counts).length > 0 && " · "}
+                {phaseWords(group.counts).join(" · ")}
               </span>
             </button>
             {!folded.has(group.project) &&
