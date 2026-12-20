@@ -648,6 +648,53 @@ describe("the Archive (clear-stale-approvals)", () => {
     });
   });
 
+  describe("rows that only say 'Has an answer for you'", () => {
+    const HOUR_MS = 60 * MIN;
+    const answered = (lastEventAt: number, pullRequest?: string): FeatureView =>
+      withoutHolder(
+        feature({
+          working: ["builder"],
+          ...(pullRequest !== undefined ? { pullRequest } : {}),
+          steps: [
+            {
+              stage: "build",
+              seen: true,
+              teammate: "builder",
+              working: false,
+              ...(pullRequest !== undefined ? { pullRequest } : {}),
+            },
+          ],
+          live: { state: "replied", lastEventAt },
+          lastSeenAt: lastEventAt,
+        }),
+      );
+    const build = (f: FeatureView, facts = new Map<string, { state: "merged" | "open" }>()) =>
+      buildThreadPanel({
+        rows: team,
+        features: [f],
+        threads: NO_THREADS,
+        names: {},
+        now: NOW,
+        pullRequestFacts: facts,
+      });
+
+    it("archives an answered row once its pull request is merged", () => {
+      const result = build(answered(NOW - 10 * MIN, "o/r#363"), new Map([["o/r#363", { state: "merged" }]]));
+      expect(result.groups).toHaveLength(0);
+      expect(result.archived[0]).toMatchObject({ reason: "merged" });
+    });
+
+    it("keeps a fresh answer at home while its pull request is open", () => {
+      const result = build(answered(NOW - 10 * MIN, "o/r#363"), new Map([["o/r#363", { state: "open" }]]));
+      expect(result.archived).toHaveLength(0);
+    });
+
+    it("archives an answer nobody has opened for 4 hours, with no pull request at all", () => {
+      expect(build(answered(NOW - 5 * HOUR_MS)).archived[0]).toMatchObject({ reason: "quiet" });
+      expect(build(answered(NOW - HOUR_MS)).archived).toHaveLength(0);
+    });
+  });
+
   it("makes no claim about a pull request it knows nothing about", () => {
     const done = withoutHolder(
       feature({
