@@ -8,7 +8,7 @@
 - [ ] 1.5 Make them pass
 
 ## 2. Office
-- [ ] 2.1 Failing tests: no title gives "Title missing · <project> · <code>" with the warning, never a branch or one-word label, on rows, line rows, Chat and Archive
+- [ ] 2.1 Failing tests: no title gives the warning, never a branch or one-word label, on rows, line rows, Chat and Archive
 - [ ] 2.2 Failing test: Control tower counts untitled threads and names the fix
 - [ ] 2.3 Make them pass; check the design screenshots against the approved prototype (needs a drawing first)
 
