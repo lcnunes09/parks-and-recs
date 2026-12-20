@@ -90,10 +90,15 @@ describe("the Archive page", () => {
     expect(screen.getByText("Thing 2")).toBeTruthy();
   });
 
-  it("offers the three reasons in the owner's words", () => {
+  it("offers the four reasons in the owner's words", () => {
     render(view([make(1)]));
     expect(screen.queryByRole("button", { name: "Thread ended" })).toBeNull();
-    for (const name of ["No news for 4 hours", "Pull request merged", "Pull request closed"]) {
+    for (const name of [
+      "No news for 4 hours",
+      "Release published",
+      "Pull request merged",
+      "Pull request closed",
+    ]) {
       expect(chip(name)).toBeTruthy();
     }
   });

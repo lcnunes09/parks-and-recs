@@ -1,7 +1,14 @@
 import type { FeatureView, LoneRow, ThreadBoard } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
 import type { AgentRow } from "../store/office-store.ts";
-import { buildThreadPanel, isWorkingRow, readableName, visibleGroups, workingIn } from "./thread-panel.ts";
+import {
+  buildThreadPanel,
+  isWorkingRow,
+  readableName,
+  visibleGroups,
+  workingIn,
+  type ThreadPanelInput,
+} from "./thread-panel.ts";
 
 const NOW = Date.UTC(2026, 11, 8, 12, 0);
 const MIN = 60_000;
@@ -837,5 +844,136 @@ describe("the working count (one rule for the group header, the rows and the top
       },
     });
     expect(workingIn(shown)).toBe(1);
+  });
+});
+
+describe("a row finished by a published release (finish-release-row-when-published)", () => {
+  const shipSteps: FeatureView["steps"] = [
+    { stage: "build", seen: true, teammate: "builder", working: false },
+    { stage: "review", seen: true, teammate: "reviewer", working: false },
+    { stage: "ship", seen: true, teammate: "release-keeper", working: false, done: true },
+  ];
+  const PUBLISHED_AT = NOW - 20 * MIN;
+  const rosaRow = (over: Partial<FeatureView> = {}): FeatureView =>
+    withoutHolder(
+      feature({
+        name: "next-release",
+        stage: "ship",
+        steps: shipSteps,
+        working: [],
+        live: { state: "replied", lastEventAt: PUBLISHED_AT + 2 * MIN },
+        lastSeenAt: PUBLISHED_AT + 2 * MIN,
+        sessionId: "rosa",
+        published: {
+          version: "v0.17.0",
+          at: PUBLISHED_AT,
+          link: "https://github.com/o/r/releases/tag/v0.17.0",
+        },
+        ...over,
+      }),
+    );
+  const build = (f: FeatureView) =>
+    buildThreadPanel({ rows: team, features: [f], threads: NO_THREADS, names: {}, now: NOW });
+
+  it("moves to the Archive as Published v0.17.0, with Ship done, not asking for anything", () => {
+    const result = build(rosaRow());
+    expect(result.groups).toHaveLength(0);
+    const [archived] = result.archived;
+    expect(archived).toMatchObject({ reason: "published", at: PUBLISHED_AT });
+    expect(archived?.row.stateWords).toBe("Published v0.17.0");
+    expect(archived?.row.steps.map((s) => [s.label, s.tone]).pop()).toEqual(["Ship", "done"]);
+    expect(archived?.row.approve).toBeUndefined();
+    expect(archived?.row.ask).toBeUndefined();
+  });
+
+  it("links to the published release and its thread", () => {
+    const [archived] = build(
+      rosaRow({
+        steps: shipSteps.map((s) => (s.stage === "ship" ? { ...s, threadId: THREAD } : s)),
+        live: { state: "replied", runsIn: "cloud", lastEventAt: PUBLISHED_AT + 2 * MIN },
+      }),
+    ).archived;
+    expect(archived?.row.links.release).toBe("https://github.com/o/r/releases/tag/v0.17.0");
+    expect(archived?.row.links.thread).toBeDefined();
+  });
+
+  it("never links an address that is not secure", () => {
+    const [archived] = build(
+      rosaRow({ published: { version: "v0.17.0", at: PUBLISHED_AT, link: "javascript:alert(1)" } }),
+    ).archived;
+    expect(archived?.row.links.release).toBeUndefined();
+  });
+
+  it("is quiet: nothing counts as waiting and no row is left at home", () => {
+    const result = build(rosaRow());
+    expect(waitingIn(result.groups)).toBe(0);
+    expect(result.groups.flatMap((g) => g.rows)).toHaveLength(0);
+  });
+
+  it("closing news within 15 minutes of the publish keeps it archived", () => {
+    const result = build(rosaRow({ live: { state: "replied", lastEventAt: PUBLISHED_AT + 14 * MIN } }));
+    expect(result.archived[0]?.reason).toBe("published");
+  });
+
+  it("news an hour later brings it home, as ordinary work", () => {
+    const f = rosaRow({
+      published: { version: "v0.17.0", at: NOW - 3 * 60 * MIN },
+      live: { state: "replied", lastEventAt: NOW - 60 * MIN },
+      lastSeenAt: NOW - 60 * MIN,
+    });
+    const result = build(f);
+    expect(result.archived).toHaveLength(0);
+    expect(result.groups[0]?.rows[0]?.stateWords).toBe("Has an answer for you");
+  });
+});
+
+describe("what a release row says before it is finished (finish-release-row-when-published)", () => {
+  const asked = (state: "ready" | "held" | "stopped", extra: { reason?: string; link?: string } = {}) =>
+    ({
+      open: state === "ready" || state === "stopped" ? [entry(state, extra)] : [],
+      held: state === "held" ? [entry(state, extra)] : [],
+      done: [],
+    }) as unknown as NonNullable<ThreadPanelInput["releases"]>;
+  const entry = (state: string, extra: object) => ({
+    id: "e1",
+    repo: "o/parks-and-recs",
+    version: "v0.17.0",
+    state,
+    askedBy: { thread: "rosa", role: "release keeper", at: 1, pickedUpAt: 2, recognised: true },
+    ...extra,
+  });
+  const rosaRow = withoutHolder(
+    feature({
+      name: "next-release",
+      stage: "ship",
+      steps: [{ stage: "ship", seen: true, teammate: "release-keeper", working: false }],
+      working: [],
+      live: { state: "replied", lastEventAt: NOW - MIN },
+      lastSeenAt: NOW - MIN,
+      sessionId: "rosa",
+    }),
+  );
+  const words = (releases?: ThreadPanelInput["releases"]) =>
+    buildThreadPanel({
+      rows: team,
+      features: [rosaRow],
+      threads: NO_THREADS,
+      names: {},
+      now: NOW,
+      ...(releases === undefined ? {} : { releases }),
+    }).groups[0]?.rows[0]?.stateWords;
+
+  it("says the release waits for you, is on hold, was stopped with the reason, or saved as a draft", () => {
+    expect(words(asked("ready"))).toBe("Release is waiting for you");
+    expect(words(asked("held"))).toBe("Release on hold");
+    expect(words(asked("stopped", { reason: "A check failed." }))).toBe("Release stopped: A check failed.");
+    expect(words(asked("stopped", { reason: "GitHub did not answer.", link: "https://x" }))).toBe(
+      "Saved as a draft",
+    );
+  });
+
+  it("keeps its usual words when no card belongs to the row", () => {
+    expect(words(undefined)).toBe("Has an answer for you");
+    expect(words({ open: [], held: [], done: [] })).toBe("Has an answer for you");
   });
 });

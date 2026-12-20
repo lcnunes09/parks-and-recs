@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MODEL_TOOL, type FeatureView, type PullRequestFacts, type ThreadBoard } from "@parks-and-recs/core";
 import {
   type ReleaseEntry,
+  type ReleasesView,
   buildThreadPanel,
   toolActionWords,
   inTheCloud,
@@ -69,6 +70,8 @@ export interface ThreadsPanelProps {
   readonly turn?: Turn;
   /** What GitHub says about pull requests, so work whose pull request ended moves to the Archive. */
   readonly pullRequestFacts?: PullRequestFacts;
+  /** The release cards on the desk, so a Ship row says where its release stands. */
+  readonly releaseCards?: Pick<ReleasesView, "open" | "held" | "done">;
 }
 
 const MARK = { done: "✓", now: "●", todo: "–" } as const;
@@ -404,6 +407,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
     names,
     now,
     ...(pullRequestFacts !== undefined ? { pullRequestFacts } : {}),
+    ...(props.releaseCards !== undefined ? { releases: props.releaseCards } : {}),
   });
   const [showFolded, setShowFolded] = useState(false);
   const panelRef = useRef<HTMLElement>(null);

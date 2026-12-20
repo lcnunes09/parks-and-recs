@@ -117,12 +117,10 @@ export class ReleaseDesk {
     if (entry === undefined || entry.state !== "ready") return entry;
     const { door, ledger } = this.#deps;
     ledger.approveFromCard({ repo: entry.repo, version: entry.version, sha: entry.sha, notes: entry.notes });
-    const result = await door.publish({
-      repo: entry.repo,
-      version: entry.version,
-      sha: entry.sha,
-      notes: entry.notes,
-    });
+    const result = await door.publish(
+      { repo: entry.repo, version: entry.version, sha: entry.sha, notes: entry.notes },
+      entry.askedBy === undefined ? undefined : { thread: entry.askedBy.thread },
+    );
     if (result.status === "published") return this.#put({ ...entry, state: "done", link: result.url });
     if (result.status === "drafted")
       return this.#put({ ...entry, state: "stopped", reason: result.reason, link: result.url });
@@ -142,6 +140,13 @@ export class ReleaseDesk {
       held: all.filter((e) => e.state === "held"),
       done: all.filter((e) => e.state === "done"),
     };
+  }
+
+  /** Who asked for each card still on the desk, so a newer ask can bring a finished row home. */
+  asks(): { thread: string; at: number }[] {
+    return [...this.#entries.values()].flatMap((entry) =>
+      entry.askedBy === undefined ? [] : [{ thread: entry.askedBy.thread, at: entry.askedBy.at }],
+    );
   }
 
   /** The id of the card open for a project (ready or stopped), if any. */

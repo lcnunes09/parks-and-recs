@@ -9,6 +9,7 @@ import {
   type OpenCandidate,
   type PullRequestFacts,
 } from "./open-items.ts";
+import { RELEASE_GRACE_MS } from "./release-publish.ts";
 
 const HOUR = 3_600_000;
 const NOW = Date.parse("2026-12-19T12:00:00Z");
@@ -179,5 +180,59 @@ describe("candidates from the work rows", () => {
       live: { state: "idle" as const, lastEventAt: NOW - 9 * HOUR },
     };
     expect(loneCandidate(row).waiting).toBe(false);
+  });
+});
+
+describe("a published release settles its row (finish-release-row-when-published)", () => {
+  const PUBLISHED = NOW - 2 * HOUR;
+  const replied = (extra: Partial<OpenCandidate> = {}): OpenCandidate => ({
+    key: "feature:p/ship",
+    waiting: false,
+    lastNewsAt: PUBLISHED + 2 * 60_000,
+    publishedAt: PUBLISHED,
+    ...extra,
+  });
+
+  it("archives a row that only has an answer, as published, at the time of the publish", () => {
+    expect(archiveReasonOf(replied(), NOW, noFacts)).toEqual({ reason: "published", at: PUBLISHED });
+  });
+
+  it("closing news within 15 minutes does not bring the row back", () => {
+    const item = replied({ lastNewsAt: PUBLISHED + RELEASE_GRACE_MS });
+    expect(archiveReasonOf(item, NOW, noFacts)?.reason).toBe("published");
+  });
+
+  it("news later than 15 minutes brings it home", () => {
+    const item = replied({ lastNewsAt: PUBLISHED + RELEASE_GRACE_MS + 1 });
+    expect(archiveReasonOf(item, NOW, noFacts)).toBeUndefined();
+  });
+
+  it("a publish wins over four quiet hours", () => {
+    const item = replied({ waiting: true, lastNewsAt: NOW - 5 * HOUR, publishedAt: NOW - 5 * HOUR });
+    expect(archiveReasonOf(item, NOW, noFacts)?.reason).toBe("published");
+  });
+
+  it("a merged pull request on the same row is still checked first", () => {
+    const facts: PullRequestFacts = new Map([["o/r#1", { state: "merged", at: PUBLISHED - HOUR }]]);
+    const item = replied({ pullRequest: "o/r#1", lastNewsAt: PUBLISHED - 2 * HOUR });
+    expect(archiveReasonOf(item, NOW, facts)?.reason).toBe("merged");
+  });
+
+  it("work with no publish that is not waiting is unchanged", () => {
+    expect(
+      archiveReasonOf({ key: "x", waiting: false, lastNewsAt: NOW - 9 * HOUR }, NOW, noFacts),
+    ).toBeUndefined();
+  });
+
+  it("a feature candidate carries the publish time", () => {
+    const candidate = featureCandidate({
+      project: "p",
+      name: "ship",
+      steps: [],
+      working: [],
+      lastSeenAt: 1,
+      published: { version: "v1", at: PUBLISHED },
+    });
+    expect(candidate.publishedAt).toBe(PUBLISHED);
   });
 });

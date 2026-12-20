@@ -75,3 +75,11 @@ export {
   type PullRequestFact,
   type PullRequestFacts,
 } from "./open-items.ts";
+export {
+  RELEASE_GRACE_MS,
+  tiePublishes,
+  type NewerAsk,
+  type PublishRecord,
+  type ReleaseTie,
+  type ShipRow,
+} from "./release-publish.ts";

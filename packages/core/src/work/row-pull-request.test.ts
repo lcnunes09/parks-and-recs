@@ -106,7 +106,17 @@ describe("a row with several pull requests (cleanup-gaps)", () => {
   })();
 
   it("shows the newest open pull request on the row and its build step", () => {
-    const view = deriveFeatures(events, clock(T0 + MINUTE), roster, [], new Map(), new Set(), records)[0];
+    const view = deriveFeatures(
+      events,
+      clock(T0 + MINUTE),
+      roster,
+      [],
+      new Map(),
+      new Set(),
+      [],
+      [],
+      records,
+    )[0];
     expect(view?.pullRequest).toBe(`${REPO}#369`);
     expect(view?.steps.find((s) => s.stage === "build")?.pullRequest).toBe(`${REPO}#369`);
   });

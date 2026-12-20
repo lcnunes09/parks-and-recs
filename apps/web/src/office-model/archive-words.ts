@@ -1,13 +1,16 @@
 import { ARCHIVE_AFTER_MS, type ArchiveReason } from "@parks-and-recs/core";
+import { publishedWords } from "./release-row-words.ts";
 import type { ArchivedRow } from "./thread-panel.ts";
 
 /** Why work is in the Archive, in plain words (clear-stale-approvals). */
-export function archiveReasonWords(reason: ArchiveReason): string {
+export function archiveReasonWords(reason: ArchiveReason, version?: string): string {
   switch (reason) {
     case "merged":
       return "Pull request merged";
     case "closed":
       return "Pull request closed without merging";
+    case "published":
+      return version === undefined ? "Release published" : publishedWords(version);
     case "quiet":
       return `No news for ${String(ARCHIVE_AFTER_MS / 3_600_000)} hours`;
   }

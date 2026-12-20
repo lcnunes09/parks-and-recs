@@ -4,6 +4,8 @@ import {
   deciderSessions,
   emptyEngineState,
   featuresFrom,
+  type NewerAsk,
+  type PublishRecord,
   threadBoardFrom,
   withChosenRoles,
   type ThreadBoard,
@@ -36,6 +38,10 @@ export interface OfficeProjectionDeps {
     merged?(): ReadonlySet<string>;
     /** Every pull request the office reads, so a row shows its thread's newest open one (cleanup-gaps). */
     records?(): readonly PullRequestRecord[];
+    /** The releases the release door published, from its own record: a publish finishes the row that asked. */
+    published?(): readonly PublishRecord[];
+    /** The requests for a release that threads made and that are still on the desk. */
+    asks?(): readonly NewerAsk[];
   };
 }
 
@@ -181,6 +187,8 @@ export class OfficeProjection {
       notes?.approvals(),
       notes?.names(),
       notes?.merged?.(),
+      notes?.published?.(),
+      notes?.asks?.(),
       notes?.records?.(),
     );
   }

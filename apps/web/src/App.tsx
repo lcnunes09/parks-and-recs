@@ -246,8 +246,16 @@ export function App({
   );
   const threadPanel = useMemo(
     () =>
-      buildThreadPanel({ rows: panelRows, features, threads, names: projectNames, now, pullRequestFacts }),
-    [panelRows, features, threads, projectNames, now, pullRequestFacts],
+      buildThreadPanel({
+        rows: panelRows,
+        features,
+        threads,
+        names: projectNames,
+        now,
+        pullRequestFacts,
+        releases,
+      }),
+    [panelRows, features, threads, projectNames, now, pullRequestFacts, releases],
   );
   const archive = useMemo(() => archivedSets(threadPanel), [threadPanel]);
   const openQuestions = useMemo(
@@ -300,6 +308,7 @@ export function App({
     names: projectNames,
     now,
     pullRequestFacts,
+    releases,
   });
   const panelGroups = builtPanel.groups;
   const panelFree = builtPanel.free;
@@ -383,6 +392,7 @@ export function App({
           {...(onChooseRole ? { onChooseRole } : {})}
           joinRequests={officeCode.waiting}
           releases={releases.open}
+          releaseCards={releases}
           onReviewRelease={setReleaseOpen}
           {...(officeCodeActions ? { onJoinAnswer: officeCodeActions.answer } : {})}
           narrow={narrow}

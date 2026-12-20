@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import Database from "better-sqlite3";
 import type { AgentDisplayState, Roster } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
 import { InProcessEventBus } from "../bus/in-process-event-bus.ts";
@@ -5,6 +9,7 @@ import type { OfficeMessage } from "../bus/office-messages.ts";
 import { SqliteEventLog } from "../event-log/sqlite-event-log.ts";
 import { recordActivity } from "../record-activity.ts";
 import { MINUTE, makeEvent, manualClock, SECOND, T0, testRoster } from "../test-support/events.ts";
+import { ReleaseHistory } from "../release/history.ts";
 import { OfficeProjection } from "./office-projection.ts";
 
 /** The same team, with the builder as the main-session agent (Sam's stand-in), so cloud work has a desk. */
@@ -316,5 +321,57 @@ describe("OfficeProjection.threadFacts (what the office heard from a thread, for
     record(makeEvent("prompt_received", { sessionId: "s3", pullRequest: "me/next-game#317" }));
     record(makeEvent("prompt_received", { sessionId: "s4" }));
     expect(projection.pullRequestRepos()).toEqual(["me/next-game", "me/office"]);
+  });
+});
+
+describe("a published release finishes the row (finish-release-row-when-published)", () => {
+  const ship = {
+    sessionId: "rosa",
+    agentId: "release-keeper",
+    project: "parks-and-recs",
+    workKind: "release" as const,
+    feature: "next-release",
+  };
+
+  it("the real case: Rosa's Next release row with v0.17.0 published once, kept across a restart", () => {
+    const dir = mkdtempSync(join(tmpdir(), "release-row-"));
+    try {
+      const dbPath = join(dir, "office.db");
+      const { log, bus, clock, record } = setup();
+      record(makeEvent("session_started", { ...ship, at: T0 }));
+      record(makeEvent("session_finished", { ...ship, at: T0 + 5 * MINUTE }));
+      clock.advance(30 * MINUTE);
+
+      // The door publishes, and writes its own record after GitHub says yes.
+      const history = ReleaseHistory.open(new Database(dbPath), () => T0 + 10 * MINUTE);
+      history.add({
+        action: "publish",
+        repo: "lcnunes09/parks-and-recs",
+        version: "v0.17.0",
+        result: "published",
+        link: "https://github.com/lcnunes09/parks-and-recs/releases/tag/v0.17.0",
+      });
+
+      // A restart: a new projection and a reopened history (nothing is held in memory).
+      const reopened = ReleaseHistory.open(new Database(dbPath), () => T0 + 99 * MINUTE);
+      const restarted = new OfficeProjection({
+        log,
+        bus,
+        clock,
+        roster: testRoster,
+        featureNotes: { approvals: () => [], names: () => new Map(), published: () => reopened.published() },
+      });
+      restarted.start();
+      expect(restarted.features()[0]?.published).toMatchObject({ version: "v0.17.0", at: T0 + 10 * MINUTE });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("with no record of a publish the row is as it was", () => {
+    const { record, projection } = setup();
+    projection.start();
+    record(makeEvent("session_started", { ...ship, at: T0 }));
+    expect(projection.features()[0]?.published).toBeUndefined();
   });
 });

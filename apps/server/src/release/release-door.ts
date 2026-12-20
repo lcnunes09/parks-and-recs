@@ -100,7 +100,7 @@ export class ReleaseDoor {
     }
   }
 
-  async publish(details: ReleaseDetails): Promise<PublishResult> {
+  async publish(details: ReleaseDetails, asker?: { readonly thread?: string }): Promise<PublishResult> {
     const { github, ledger, history } = this.#deps;
     const log = (
       result: "published" | "drafted" | "stopped" | "refused",
@@ -115,6 +115,8 @@ export class ReleaseDoor {
         ...(approval === undefined ? {} : { approval }),
         result,
         ...extra,
+        // Only a real publish is tied to a thread, so the history never claims an ask for a stop or a draft.
+        ...(result === "published" && asker?.thread !== undefined ? { thread: asker.thread } : {}),
       });
     };
     const stop = (reason: string, checks?: readonly CheckResult[]): PublishResult => {

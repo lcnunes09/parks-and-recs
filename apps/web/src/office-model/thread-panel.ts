@@ -30,6 +30,8 @@ import { nameOf } from "./names.ts";
 import { quietNews } from "./quiet.ts";
 import { modelOf } from "./model-rule.ts";
 import { inLineWords, teammateRole } from "./queue.ts";
+import type { ReleaseEntry, ReleasesView } from "./releases.ts";
+import { publishedWords, releaseRowWords } from "./release-row-words.ts";
 
 /**
  * The Threads panel as data (spec: name-the-ask-in-needs-you). One pure function turns what the office already knows
@@ -84,6 +86,8 @@ export interface PanelRow {
   readonly links: {
     readonly pullRequest?: { readonly href: string; readonly badge: string };
     readonly thread?: string;
+    /** The published release, for a row that a release finished. */
+    readonly release?: string;
   };
   /** Only on a finished step with no pull request, where the office can record the tap. */
   readonly approve?: {
@@ -137,6 +141,8 @@ export interface ThreadPanelInput {
   readonly now: number;
   /** What GitHub says about pull requests; absent until the office can read them, and then nothing is claimed. */
   readonly pullRequestFacts?: PullRequestFacts;
+  /** The release cards on the desk, so a Ship row can say where its release stands. Absent: the usual words. */
+  readonly releases?: Pick<ReleasesView, "open" | "held" | "done">;
 }
 
 const NO_FACTS: PullRequestFacts = new Map();
@@ -236,12 +242,14 @@ function stepsOf(
   const at = current === undefined ? -1 : stages.indexOf(current);
   return stages.map((stage, i) => {
     const done = seen.find((step) => step.stage === stage && step.seen);
+    // A step the office knows is finished (its release was published) is done even when it is the one the row is at.
+    const finished = seen.some((step) => step.stage === stage && step.done === true);
     const who = rows.find((r) => r.agentId === done?.teammate);
     const model = done?.model ?? (stage === current ? currentModel : undefined);
     return {
       stage,
       label: stageWord(stage),
-      tone: i < at ? "done" : i === at ? "now" : "todo",
+      tone: finished || i < at ? "done" : i === at ? "now" : "todo",
       ...(who !== undefined
         ? {
             by: {
@@ -288,7 +296,12 @@ function liveness(
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-function featureRow(feature: FeatureView, rows: readonly AgentRow[], now: number): PanelRow {
+function featureRow(
+  feature: FeatureView,
+  rows: readonly AgentRow[],
+  now: number,
+  releases?: readonly ReleaseEntry[],
+): PanelRow {
   const stages = feature.steps.map((s) => s.stage);
   const current = feature.waiting ?? feature.stage;
   const holderId = feature.holder ?? feature.steps.find((s) => s.stage === current)?.teammate;
@@ -325,7 +338,9 @@ function featureRow(feature: FeatureView, rows: readonly AgentRow[], now: number
     stateWords = waitingForWords(betweenFor);
   } else if (facts?.state === "replied") {
     state = "quiet";
-    stateWords = ANSWERED_WORDS;
+    // A Ship row says where its release stands, instead of "has an answer", when a card of its thread is on the desk.
+    stateWords =
+      (feature.stage === "ship" ? releaseRowWords(feature.sessionId, releases) : undefined) ?? ANSWERED_WORDS;
   } else if (feature.working.length > 0) {
     ({ state, stateWords, doing } = liveness(facts, now));
   }
@@ -351,11 +366,16 @@ function featureRow(feature: FeatureView, rows: readonly AgentRow[], now: number
       holderRow === undefined ? undefined : modelOf(holderRow),
     ),
     ...(holder !== undefined ? { holder } : {}),
-    links: linksOf({
-      runsIn: holderRow?.runsIn,
-      threadId: feature.threadId,
-      pullRequest: feature.pullRequest,
-    }),
+    links: linksOf(
+      feature.published === undefined
+        ? { runsIn: holderRow?.runsIn, threadId: feature.threadId, pullRequest: feature.pullRequest }
+        : {
+            // A finished release row has no open thread, so its link comes from the thread that did the Ship step.
+            runsIn: holderRow?.runsIn ?? feature.live?.runsIn,
+            threadId: feature.threadId ?? feature.steps.find((s) => s.stage === "ship")?.threadId,
+            pullRequest: feature.pullRequest,
+          },
+    ),
     ...(approveStage !== undefined
       ? {
           approve: {
@@ -489,6 +509,29 @@ function lineRows(
   }));
 }
 
+/** What a published release adds to the row it finished, found by the row's key. */
+function publishedOf(features: readonly FeatureView[], key: string): FeatureView["published"] {
+  return features.find((f) => `feature:${f.project}/${f.name}` === key)?.published;
+}
+
+/**
+ * The row as the Archive shows it once its release is published: "Published v0.17.0", links to the release and the
+ * thread, and nothing to approve, allow or clear.
+ */
+function finishedRow(row: PanelRow, release: NonNullable<FeatureView["published"]>): PanelRow {
+  const { approve: _approve, ask: _ask, ...rest } = row;
+  const thread = row.links.thread;
+  return {
+    ...rest,
+    stateWords: publishedWords(release.version),
+    links: {
+      ...(thread !== undefined ? { thread } : {}),
+      // Only a secure address is ever linked, whatever the record holds.
+      ...(release.link?.startsWith("https://") === true ? { release: release.link } : {}),
+    },
+  };
+}
+
 /** The one rule for "working": a row drawn as working. The group headers and the top line both count with it. */
 export const isWorkingRow = (row: PanelRow): boolean => row.state === "working";
 
@@ -503,9 +546,11 @@ export function buildThreadPanel({
   names,
   now,
   pullRequestFacts = NO_FACTS,
+  releases,
 }: ThreadPanelInput): ThreadPanel {
+  const cards = releases === undefined ? undefined : [...releases.open, ...releases.held, ...releases.done];
   const every: PanelRow[] = [
-    ...features.map((f) => featureRow(f, rows, now)),
+    ...features.map((f) => featureRow(f, rows, now, cards)),
     ...threads.lone.map((t) => loneRow(t, rows, now, names)),
     ...lineRows(threads, rows, now, names),
     ...(threads.chats ?? []).map(chatRow),
@@ -532,7 +577,9 @@ export function buildThreadPanel({
   const all = every.filter((r) => !archivedKeys.has(r.key));
   const archived: ArchivedRow[] = every.flatMap((r) => {
     const found = archivedKeys.get(r.key);
-    return found === undefined ? [] : [{ row: r, reason: found.reason, at: found.at }];
+    if (found === undefined) return [];
+    const release = found.reason === "published" ? publishedOf(features, r.key) : undefined;
+    return [{ row: release === undefined ? r : finishedRow(r, release), reason: found.reason, at: found.at }];
   });
   archived.sort((a, b) => b.at - a.at || a.row.key.localeCompare(b.row.key));
   const byProject = new Map<string, PanelRow[]>();

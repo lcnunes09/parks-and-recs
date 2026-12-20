@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { hostname as machineHostname } from "node:os";
+import { homedir, hostname as machineHostname } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -27,6 +27,7 @@ import { ensureInstallId, ensureToken, type OfficeConfig } from "./config.ts";
 import { SqliteEventLog } from "./event-log/sqlite-event-log.ts";
 import Database from "better-sqlite3";
 import { openReleases } from "./release/open-releases.ts";
+import type { Releases } from "./release/releases.ts";
 import { startReleaseAsks } from "./release/start-release-asks.ts";
 import { rosaSettings } from "./release/rosa-setup.ts";
 import { funKeyFrom } from "./budget/anthropic-writer.ts";
@@ -41,6 +42,7 @@ import { startOfficeLife } from "./life/office-life.ts";
 import { AlertSettings } from "./alerts/alert-settings.ts";
 import { SqliteAlertBook } from "./alerts/sqlite-alert-book.ts";
 import { ProjectNameSettings } from "./project-names/project-names.ts";
+import { REAL_SCAN_FILES, scanComputer } from "./connections/computer-scan.ts";
 import { ConnectionSettings } from "./connections/connection-settings.ts";
 import { SqliteEnvironmentBook } from "./connections/sqlite-environment-book.ts";
 import { SqliteProjectNameBook } from "./project-names/sqlite-project-name-book.ts";
@@ -249,6 +251,8 @@ export async function startOffice({
       bus.publish({ kind: "pull_requests_changed" });
     },
   });
+  // Rosa's door is opened further down; the projection reads what it published through this holder.
+  const releasesNow: { current: Releases | undefined } = { current: undefined };
   const projection: OfficeProjection = new OfficeProjection({
     log,
     bus,
@@ -260,12 +264,15 @@ export async function startOffice({
       roles: () => featureDesk.roles(),
       merged: () => mergedPullRequests(pullRequestWatch.reading().records),
       records: () => pullRequestWatch.reading().records,
+      published: () => releasesNow.current?.published() ?? [],
+      asks: () => releasesNow.current?.asks() ?? [],
     },
   });
   projection.start();
   // A hire or let-go changes who is on the team, so what every window shows is worked out again.
   const stopTeamWatch = bus.subscribe((message) => {
-    if (message.kind === "team_changed") projection.refresh();
+    // A published release can finish a row, so the board is worked out again when releases change too.
+    if (message.kind === "team_changed" || message.kind === "releases_changed") projection.refresh();
   });
   // The model rule: the owner's standing approvals live in the same database; alerts are worked out live.
   const approvals = SqliteModelApprovals.open(config.dbPath);
@@ -444,7 +451,10 @@ export async function startOffice({
   const rosa = rosaSettings(officeEnv);
   const releases =
     rosa === undefined ? undefined : openReleases(rosa, config.dbPath, bus, () => clock.now().getTime());
+  releasesNow.current = releases;
   if (releases !== undefined) say("Rosa's release door is on.");
+  // Releases published before this start finish their rows as soon as the door is open.
+  if (releases !== undefined) projection.refresh();
   // The Release keeper may ask for a card through the relay: only when this office has a relay and Rosa's door.
   if (releases !== undefined && relayLine !== undefined && computerKey !== undefined) {
     releasesDb = new Database(config.dbPath);
@@ -492,6 +502,15 @@ export async function startOffice({
     bus,
     clock,
     sessions: () => projection.sessionSources(),
+    // This computer's own checks (apps wired, session folders, hooks switched off): names and times only.
+    scan: (reportedProjects) =>
+      scanComputer({
+        files: REAL_SCAN_FILES,
+        home: homedir(),
+        env: process.env,
+        now: clock.now().getTime(),
+        reportedProjects,
+      }),
   });
 
   // With sharing on, every computer plays the day from the relay's seed; otherwise (or if the relay cannot say) from

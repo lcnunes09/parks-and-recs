@@ -13,6 +13,7 @@ import { chainOf, KIND_TO_STAGE, nextStage, ROLE_TO_STAGE, STAGES, type Stage } 
 import { waitingWords, type WaitingWords } from "./waiting-words.ts";
 import { titleWithoutRole } from "./thread-role.ts";
 import { pullRequestToShow, type PullRequestRecord } from "./pull-requests.ts";
+import { tiePublishes, type NewerAsk, type PublishRecord, type ReleaseTie } from "./release-publish.ts";
 
 /** The owner's tap that a stage of a feature is approved. Recorded by the office, never inferred from a note. */
 export interface FeatureApproval {
@@ -38,6 +39,8 @@ export interface FeatureStep {
   readonly pullRequest?: string;
   /** Whether someone is working here right now. */
   readonly working: boolean;
+  /** The Ship step only: its release was published, so the step is finished. */
+  readonly done?: true;
 }
 
 /** A feature of a project, where it is and what it waits for. */
@@ -91,6 +94,8 @@ export interface FeatureView {
   readonly readyFor?: Stage;
   /** When work was last seen on the feature, in milliseconds since the epoch. */
   readonly lastSeenAt: number;
+  /** The release this row asked for was published (finish-release-row-when-published). */
+  readonly published?: { readonly version: string; readonly at: number; readonly link?: string };
 }
 
 /** One piece of work seen on a feature. */
@@ -102,6 +107,8 @@ interface Sighting {
   readonly model?: string;
   readonly threadId?: string;
   readonly sessionId?: string;
+  /** When the thread began, in milliseconds since the epoch. */
+  readonly since?: number;
   readonly live?: ThreadLive;
   readonly pullRequest?: string;
   /** Set for a quick fix's thread: it decides the row's chain. */
@@ -139,6 +146,7 @@ function sightingsOf(
       ...(session.model !== undefined ? { model: session.model } : {}),
       ...(session.threadId !== undefined ? { threadId: session.threadId } : {}),
       sessionId: session.sessionId,
+      since: session.sessionSince,
       live: liveOf(session),
       ...(pullRequest !== undefined ? { pullRequest } : {}),
       ...(session.role?.quick === true ? { quick: true as const } : {}),
@@ -262,6 +270,8 @@ export function featuresFrom(
   approvals: readonly FeatureApproval[] = [],
   names: ReadonlyMap<string, string> = new Map(),
   merged: ReadonlySet<string> = new Set(),
+  publishes: readonly PublishRecord[] = [],
+  asks: readonly NewerAsk[] = [],
   records: readonly PullRequestRecord[] = [],
 ): FeatureView[] {
   const nowMs = clock.now().getTime();
@@ -287,19 +297,58 @@ export function featuresFrom(
     if (sightings.some((s) => s.stage === "review" && s.active)) group.workers.add("reviewer");
     groups.set(key, group);
   }
-  return [...groups.values()]
-    .map((g) =>
-      viewOf(
-        g.project,
-        g.name,
-        g.sightings,
-        [...g.workers].sort(),
-        approvals,
-        Math.max(0, ...g.sightings.map((s) => s.at)),
-        merged,
-      ),
-    )
+  const built = [...groups.values()].map((g) => ({
+    group: g,
+    view: viewOf(
+      g.project,
+      g.name,
+      g.sightings,
+      [...g.workers].sort(),
+      approvals,
+      Math.max(0, ...g.sightings.map((s) => s.at)),
+      merged,
+    ),
+  }));
+  const ties = publishedRows(built, publishes, asks);
+  return built
+    .map(({ view }) => finished(view, ties.get(featureKey(view))))
     .sort((a, b) => a.project.localeCompare(b.project) || a.name.localeCompare(b.name));
+}
+
+const featureKey = (view: Pick<FeatureView, "project" | "name">): string =>
+  JSON.stringify([view.project, view.name]);
+
+/** The rows sitting at Ship, with the threads that worked there, tied to the releases the door published. */
+function publishedRows(
+  built: readonly { group: { sightings: readonly Sighting[] }; view: FeatureView }[],
+  publishes: readonly PublishRecord[],
+  asks: readonly NewerAsk[],
+): ReadonlyMap<string, ReleaseTie> {
+  if (publishes.length === 0) return new Map();
+  const rows = built
+    .filter(({ view }) => view.stage === "ship")
+    .map(({ group, view }) => {
+      const ship = group.sightings.filter((s) => s.stage === "ship");
+      const sessions = ship.flatMap((s) => (s.sessionId === undefined ? [] : [s.sessionId]));
+      const starts = ship.flatMap((s) => (s.since === undefined ? [] : [s.since]));
+      return {
+        key: featureKey(view),
+        project: view.project,
+        sessions,
+        since: starts.length === 0 ? 0 : Math.min(...starts),
+      };
+    });
+  return tiePublishes(rows, publishes, asks);
+}
+
+/** A view with its Ship step finished by the release it asked for. */
+function finished(view: FeatureView, tie: ReleaseTie | undefined): FeatureView {
+  if (tie === undefined) return view;
+  return {
+    ...view,
+    steps: view.steps.map((step) => (step.stage === "ship" ? { ...step, done: true as const } : step)),
+    published: { version: tie.version, at: tie.at, ...(tie.link !== undefined ? { link: tie.link } : {}) },
+  };
 }
 
 /** The same answer from a list of notes, for tests and replays. */
@@ -310,11 +359,13 @@ export function deriveFeatures(
   approvals: readonly FeatureApproval[] = [],
   names: ReadonlyMap<string, string> = new Map(),
   merged: ReadonlySet<string> = new Set(),
+  publishes: readonly PublishRecord[] = [],
+  asks: readonly NewerAsk[] = [],
   records: readonly PullRequestRecord[] = [],
 ): FeatureView[] {
   let engine = emptyEngineState();
   for (const event of events) engine = applyEvent(engine, event);
-  return featuresFrom(engine, clock, roster, approvals, names, merged, records);
+  return featuresFrom(engine, clock, roster, approvals, names, merged, publishes, asks, records);
 }
 
 /** A thread with no feature, shown as its own one-step row so no active thread is hidden (never a feature). */
