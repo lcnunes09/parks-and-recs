@@ -57,14 +57,14 @@ jobs:
     name: Browser smoke test (${{ matrix.group }})
     runs-on: ubuntu-latest
     # The 3D room is drawn in software on CI, so the browser tests are slow, and some wait in real time. They run
-    # in three groups on three machines at once (see apps/web/scripts/e2e-groups.ts). The slowest group takes
+    # in four groups on four machines at once (see apps/web/scripts/e2e-groups.ts). The slowest group should take
     # about 5 minutes, so 12 leaves room to grow without a slow run being cut off and shown as failing.
     timeout-minutes: 12
     strategy:
       # Let the other groups finish, so one red group still shows what the rest did.
       fail-fast: false
       matrix:
-        group: [design, life, rest]
+        group: [design, life, panels, rest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
