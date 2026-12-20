@@ -15,7 +15,7 @@ const make = (n: number, over: Partial<PanelRow> = {}): ArchivedRow => ({
     steps: [],
     links: {},
     ...over,
-  } as PanelRow,
+  },
   reason: "quiet",
   at: NOW - 2 * HOUR - n * 60_000,
 });
