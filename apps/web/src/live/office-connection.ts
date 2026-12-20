@@ -7,6 +7,7 @@ import {
   type FeatureView,
   type PullRequestReading,
   type PullRequestProblem,
+  type PullRequestHealth,
   type PullRequestRecord,
   type RepoReading,
   type ChatRow,
@@ -195,12 +196,24 @@ function pullRequestRecordOf(value: unknown): PullRequestRecord | undefined {
   const { repo, number, branch, state, at } = value;
   if (typeof repo !== "string" || typeof number !== "number" || typeof branch !== "string") return undefined;
   if (!PULL_REQUEST_STATES.includes(state)) return undefined;
+  const health = pullRequestHealthOf(value.health);
   return {
     repo,
     number,
     branch,
     state: state as PullRequestRecord["state"],
     ...(typeof at === "number" ? { at } : {}),
+    ...(health !== undefined ? { health } : {}),
+  };
+}
+const MERGES: readonly unknown[] = ["clean", "conflicts", "unknown"];
+const CHECKS: readonly unknown[] = ["passing", "failing", "running", "unreadable"];
+/** The two words a pull request's health is made of; anything else is dropped (show-pull-request-health). */
+function pullRequestHealthOf(value: unknown): PullRequestHealth | undefined {
+  if (!isObject(value) || !MERGES.includes(value.merge) || !CHECKS.includes(value.checks)) return undefined;
+  return {
+    merge: value.merge as PullRequestHealth["merge"],
+    checks: value.checks as PullRequestHealth["checks"],
   };
 }
 function pullRequestReadingOf(value: unknown): PullRequestReading | undefined {
@@ -220,6 +233,9 @@ function pullRequestReadingOf(value: unknown): PullRequestReading | undefined {
   const found = Array.isArray(value.found)
     ? value.found.filter((f: unknown): f is string => typeof f === "string")
     : undefined;
+  const unreadable = Array.isArray(value.checksUnreadable)
+    ? value.checksUnreadable.filter((f: unknown): f is string => typeof f === "string")
+    : undefined;
   return {
     status,
     records,
@@ -227,6 +243,7 @@ function pullRequestReadingOf(value: unknown): PullRequestReading | undefined {
     ...(typeof value.hasToken === "boolean" ? { hasToken: value.hasToken } : {}),
     ...(found !== undefined ? { found } : {}),
     ...(typeof value.checkedAt === "number" ? { checkedAt: value.checkedAt } : {}),
+    ...(unreadable !== undefined && unreadable.length > 0 ? { checksUnreadable: unreadable } : {}),
     ...(PROBLEMS.includes(value.problem) ? { problem: value.problem as PullRequestProblem } : {}),
   };
 }

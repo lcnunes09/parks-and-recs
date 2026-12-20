@@ -25,9 +25,13 @@ export {
   type LoneRow,
 } from "./features.ts";
 export {
+  healthByPullRequest,
   mergedPullRequests,
   pullRequestFactsOf,
+  pullRequestHealth,
   pullRequestKey,
+  type PullRequestHealth,
+  type PullRequestHealthStatus,
   type PullRequestFactOf,
   type PullRequestReading,
   type PullRequestRecord,

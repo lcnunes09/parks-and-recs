@@ -59,6 +59,31 @@ export function GithubReadCard({ reading }: { readonly reading: PullRequestReadi
           docs/github-read-token.md.
         </p>
       )}
+      {reading.checksUnreadable !== undefined && reading.checksUnreadable.length > 0 && (
+        <div className="checks-note">
+          <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+            <circle
+              cx="10"
+              cy="10"
+              r="8"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeDasharray="3.6 2.6"
+            />
+            <path d="M10 6v4.6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+            <circle cx="10" cy="13.7" r="1.2" fill="currentColor" />
+          </svg>
+          <div>
+            <b>Checks cannot be read for {reading.checksUnreadable.join(", ")}.</b>
+            <div>
+              Only “Needs an update from main” can show there, never “Checks failing” or “Ready to merge”. To
+              allow it, give the read token the read-only Checks and Commit statuses permissions. The steps
+              are in <code>docs/github-read-token.md</code>.
+            </div>
+          </div>
+        </div>
+      )}
       {reading.repos.length === 0 ? (
         <p className="lede">No repository is read yet.</p>
       ) : (

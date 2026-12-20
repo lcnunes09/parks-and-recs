@@ -268,6 +268,32 @@ describe("parseMessage: pull requests (read-pr-state-for-phases)", () => {
     });
   });
 
+  it("keeps the health of an open pull request, and only its two known words each", () => {
+    const open = { repo: "o/r", number: 4, branch: "b", state: "open" };
+    const reading = {
+      status: "connected",
+      checksUnreadable: ["o/r", 7],
+      records: [
+        { ...open, health: { merge: "conflicts", checks: "failing", names: ["SECRET"] } },
+        { ...open, number: 5, health: { merge: "weird", checks: "passing" } },
+        { ...open, number: 6, health: "SECRET" },
+      ],
+    };
+    const message = parseMessage(JSON.stringify({ type: "pull_requests", pullRequests: reading }));
+    expect(message).toEqual({
+      type: "pull_requests",
+      pullRequests: {
+        status: "connected",
+        checksUnreadable: ["o/r"],
+        records: [
+          { ...open, health: { merge: "conflicts", checks: "failing" } },
+          { ...open, number: 5 },
+          { ...open, number: 6 },
+        ],
+      },
+    });
+  });
+
   it("keeps only the five facts and drops anything else a message carries", () => {
     const reading = { status: "old", records: [{ ...pr, title: "SECRET" }, { number: "x" }, 4] };
     const message = parseMessage(JSON.stringify({ type: "pull_requests", pullRequests: reading }));

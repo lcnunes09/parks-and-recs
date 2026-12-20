@@ -1,4 +1,9 @@
-import type { PullRequestRecord, PullRequestSource, ReadRepo } from "@parks-and-recs/core";
+import {
+  healthByPullRequest,
+  type PullRequestRecord,
+  type PullRequestSource,
+  type ReadRepo,
+} from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
 import { GithubRefusedError } from "./github-pull-requests.ts";
 import { PullRequestWatch, WATCH_MAX_MS, WATCH_MIN_MS } from "./pull-request-watch.ts";
@@ -183,6 +188,64 @@ describe("the pull request watch", () => {
       const { watch } = setup([new Error("offline")]);
       await watch.poll();
       expect(watch.reading()).toMatchObject({ problem: "unreachable" });
+    });
+  });
+
+  describe("pull request health (show-pull-request-health)", () => {
+    const withHealth = (
+      number: number,
+      health: NonNullable<PullRequestRecord["health"]>,
+      repo = "o/r",
+    ): PullRequestRecord => ({ ...rec(number), repo, health });
+
+    it("hands the health of each record to windows and tells them when it changes", async () => {
+      const { watch, changes } = setup([
+        [withHealth(1, { merge: "clean", checks: "running" })],
+        [withHealth(1, { merge: "clean", checks: "passing" })],
+      ]);
+      await watch.poll();
+      const first = changes.length;
+      await watch.poll();
+      expect(changes.length).toBe(first + 1);
+      expect(watch.reading().records[0]?.health).toEqual({ merge: "clean", checks: "passing" });
+    });
+
+    it("names the repositories where checks cannot be read, and none when they can", async () => {
+      const { watch } = setup([
+        [
+          withHealth(1, { merge: "conflicts", checks: "unreadable" }),
+          withHealth(2, { merge: "clean", checks: "unreadable" }),
+        ],
+      ]);
+      await watch.poll();
+      expect(watch.reading().checksUnreadable).toEqual(["o/r"]);
+      const fine = setup([[withHealth(1, { merge: "clean", checks: "passing" })]]);
+      await fine.watch.poll();
+      expect(fine.watch.reading().checksUnreadable).toBeUndefined();
+    });
+
+    it("clears the statuses once a reading says the pull request is different or gone", async () => {
+      const { watch } = setup([
+        [withHealth(1, { merge: "conflicts", checks: "failing" })],
+        [rec(1, "merged")],
+      ]);
+      await watch.poll();
+      await watch.poll();
+      expect(watch.reading().records[0]?.health).toBeUndefined();
+    });
+
+    it("shows no status from a reading that went old", async () => {
+      const { watch } = setup([
+        [withHealth(1, { merge: "clean", checks: "passing" })],
+        new Error("down"),
+        new Error("down"),
+        new Error("down"),
+      ]);
+      await watch.poll();
+      for (let i = 0; i < 3; i += 1) await watch.poll();
+      const reading = watch.reading();
+      expect(reading.status).toBe("old");
+      expect(healthByPullRequest(reading).size).toBe(0);
     });
   });
 });

@@ -21,7 +21,12 @@ import { ThreadsPanel } from "./panels/ThreadsPanel.tsx";
 import { TokensTab } from "./panels/TokensTab.tsx";
 import { YouCard } from "./panels/YouCard.tsx";
 import type { AnswerWithAlways, ModelAction } from "./panels/ModelRule.tsx";
-import { MODEL_TOOL, pullRequestFactsOf, type NeedsYouAlerts } from "@parks-and-recs/core";
+import {
+  MODEL_TOOL,
+  healthByPullRequest,
+  pullRequestFactsOf,
+  type NeedsYouAlerts,
+} from "@parks-and-recs/core";
 import { useJumpKey } from "./alert/use-jump-key.ts";
 import { useTabAlert } from "./alert/use-tab-alert.ts";
 import {
@@ -165,6 +170,8 @@ export function App({
   const pullRequests = useStore(store, (s) => s.pullRequests);
   // What GitHub says about each pull request, so merged or closed work moves to the Archive (and is never counted).
   const pullRequestFacts = useMemo(() => pullRequestFactsOf(pullRequests.records), [pullRequests.records]);
+  // Only from a fresh reading: an old or not-connected one gives no status, so a stale "Ready to merge" cannot show.
+  const pullRequestHealth = useMemo(() => healthByPullRequest(pullRequests), [pullRequests]);
   const releases = useStore(store, (s) => s.releases);
   const connections = useStore(store, (s) => s.connections);
   const [releaseOpen, setReleaseOpen] = useState<string | undefined>();
@@ -253,9 +260,10 @@ export function App({
         names: projectNames,
         now,
         pullRequestFacts,
+        pullRequestHealth,
         releases,
       }),
-    [panelRows, features, threads, projectNames, now, pullRequestFacts, releases],
+    [panelRows, features, threads, projectNames, now, pullRequestFacts, pullRequestHealth, releases],
   );
   const archive = useMemo(() => archivedSets(threadPanel), [threadPanel]);
   const openQuestions = useMemo(
@@ -308,6 +316,7 @@ export function App({
     names: projectNames,
     now,
     pullRequestFacts,
+    pullRequestHealth,
     releases,
   });
   const panelGroups = builtPanel.groups;
@@ -376,6 +385,7 @@ export function App({
           names={projectNames}
           now={now}
           pullRequestFacts={pullRequestFacts}
+          pullRequestHealth={pullRequestHealth}
           count={waitingOnYou}
           onSelect={select}
           chosen={projectsShown}
@@ -458,6 +468,7 @@ export function App({
                 modelRules={modelRules}
                 features={features}
                 threads={threads}
+                pullRequestHealth={pullRequestHealth}
                 {...(onChooseRole ? { onChooseRole } : {})}
               />
             ),

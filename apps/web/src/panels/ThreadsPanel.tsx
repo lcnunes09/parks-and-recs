@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { MODEL_TOOL, type FeatureView, type PullRequestFacts, type ThreadBoard } from "@parks-and-recs/core";
+import {
+  MODEL_TOOL,
+  type FeatureView,
+  type PullRequestFacts,
+  type PullRequestHealthStatus,
+  type ThreadBoard,
+} from "@parks-and-recs/core";
 import {
   type ReleaseEntry,
   type ReleasesView,
@@ -25,6 +31,7 @@ import type { Turn } from "./left-column-sizes.ts";
 import { askForRow, type AskTarget } from "../office-model/questions.ts";
 import { projectFilterWords } from "./project-filter-words.ts";
 import { OutsideToolChip } from "./HarnessIcons.tsx";
+import { PullRequestLine } from "./PullRequestLine.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
 import { JoinRequests } from "./JoinRequests.tsx";
 import { ReleaseRows } from "./ReleaseRows.tsx";
@@ -71,6 +78,8 @@ export interface ThreadsPanelProps {
   readonly turn?: Turn;
   /** What GitHub says about pull requests, so work whose pull request ended moves to the Archive. */
   readonly pullRequestFacts?: PullRequestFacts;
+  /** The status of each open pull request by "owner/repo#12", from a reading that can be trusted. */
+  readonly pullRequestHealth?: ReadonlyMap<string, PullRequestHealthStatus>;
   /** The release cards on the desk, so a Ship row says where its release stands. */
   readonly releaseCards?: Pick<ReleasesView, "open" | "held" | "done">;
 }
@@ -131,25 +140,28 @@ function Row({
         <button type="button" className="thread-title" aria-expanded={open} onClick={onToggle}>
           {row.title}
         </button>
-        {row.links.pullRequest !== undefined && (
-          <a
-            className="link-pill"
-            href={row.links.pullRequest.href}
-            target="_blank"
-            rel="noreferrer noopener"
-          >
-            {row.links.pullRequest.badge}
-          </a>
-        )}
         {row.links.thread !== undefined && (
           <a className="link-pill" href={row.links.thread} target="_blank" rel="noreferrer noopener">
             Thread
           </a>
         )}
       </div>
+      {row.links.pullRequest !== undefined && (
+        <PullRequestLine
+          pullRequest={row.links.pullRequest}
+          status={row.health}
+          hideReady={row.readyToMerge === true}
+        />
+      )}
       <div className={boxed ? "ask-box" : undefined}>
         <p className={`thread-state ${row.state}`}>
-          {row.approvalStep === undefined ? (
+          {row.readyToMerge === true ? (
+            boxed ? (
+              <b>Ready to merge</b>
+            ) : (
+              "Ready to merge"
+            )
+          ) : row.approvalStep === undefined ? (
             boxed ? (
               <b>{row.stateWords}</b>
             ) : (
@@ -408,6 +420,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
     names,
     now,
     ...(pullRequestFacts !== undefined ? { pullRequestFacts } : {}),
+    ...(props.pullRequestHealth !== undefined ? { pullRequestHealth: props.pullRequestHealth } : {}),
     ...(props.releaseCards !== undefined ? { releases: props.releaseCards } : {}),
   });
   const [showFolded, setShowFolded] = useState(false);

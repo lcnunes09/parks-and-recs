@@ -61,7 +61,10 @@ describe("the Archive page", () => {
 
   it("links to the pull request and the thread, and has no button but the filters and Show more", () => {
     const linked = make(1, at(19, 10), "merged", {
-      links: { pullRequest: { href: "https://github.com/o/r/pull/7", badge: "PR 7" }, thread: "https://t/1" },
+      links: {
+        pullRequest: { href: "https://github.com/o/r/pull/7", badge: "PR 7", key: "o/r#7" },
+        thread: "https://t/1",
+      },
     });
     render(view([linked]));
     expect(screen.getByRole("link", { name: "PR 7" }).getAttribute("href")).toBe(

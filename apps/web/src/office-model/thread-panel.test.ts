@@ -262,7 +262,11 @@ describe("the links of a row", () => {
     const f = feature({ pullRequest: "lcnunes09/parks-and-recs#246", threadId: THREAD });
     const [thread] = panel({ rows: cloud, features: [f] }).groups[0]?.rows ?? [];
     expect(thread?.links).toEqual({
-      pullRequest: { href: "https://github.com/lcnunes09/parks-and-recs/pull/246", badge: "PR 246" },
+      pullRequest: {
+        href: "https://github.com/lcnunes09/parks-and-recs/pull/246",
+        badge: "PR 246",
+        key: "lcnunes09/parks-and-recs#246",
+      },
       thread: THREAD_URL,
     });
   });
@@ -934,5 +938,97 @@ describe("what a release row says before it is finished (finish-release-row-when
   it("keeps its usual words when no card belongs to the row", () => {
     expect(words(undefined)).toBe("Has an answer for you");
     expect(words({ open: [], held: [], done: [] })).toBe("Has an answer for you");
+  });
+});
+
+describe("pull request health on rows (show-pull-request-health)", () => {
+  const REF = "o/r#7";
+  const withPr = (over: Partial<FeatureView> = {}) => feature({ pullRequest: REF, ...over });
+  const build = (
+    features: FeatureView[],
+    health: ReadonlyMap<string, "conflicts" | "failing" | "ready">,
+    facts?: Map<string, { state: "open" | "merged" }>,
+    threads: ThreadBoard = NO_THREADS,
+  ) =>
+    buildThreadPanel({
+      rows: team,
+      features,
+      threads,
+      names: {},
+      now: NOW,
+      pullRequestHealth: health,
+      ...(facts !== undefined ? { pullRequestFacts: facts } : {}),
+    });
+  const firstRow = (result: ReturnType<typeof build>) => result.groups[0]?.rows[0];
+
+  it("puts the status of its pull request on a row that has the badge", () => {
+    const result = build([withPr()], new Map([["o/r#7", "failing"]]));
+    expect(firstRow(result)?.health).toBe("failing");
+    expect(firstRow(result)?.links.pullRequest?.badge).toBe("PR 7");
+  });
+
+  it("finds the status by the badge's key in any letter case", () => {
+    const result = build([withPr({ pullRequest: "O/R#7" })], new Map([["o/r#7", "conflicts"]]));
+    expect(firstRow(result)?.health).toBe("conflicts");
+  });
+
+  it("shows no status on a row without a pull request, or for a pull request nothing was read for", () => {
+    expect(firstRow(build([feature()], new Map([["o/r#7", "ready"]])))?.health).toBeUndefined();
+    expect(firstRow(build([withPr()], new Map()))?.health).toBeUndefined();
+  });
+
+  it("gives every row with the same pull request the same status", () => {
+    const threads: ThreadBoard = { lone: [lone({ pullRequest: REF, sessionId: "s2" })], waiting: [] };
+    const result = build([withPr()], new Map([["o/r#7", "ready"]]), undefined, threads);
+    const rows = result.groups.flatMap((g) => g.rows);
+    expect(rows).toHaveLength(2);
+    expect(rows.map((r) => r.health)).toEqual(["ready", "ready"]);
+  });
+
+  it("gives archived work no status", () => {
+    const merged = new Map([["o/r#7", { state: "merged" as const }]]);
+    const done = withoutHolder(withPr({ waiting: "spec", canApprove: false, working: [], stage: "spec" }));
+    const result = build([done], new Map([["o/r#7", "ready"]]), merged);
+    expect(result.archived).toHaveLength(1);
+    expect(result.archived[0]?.row.health).toBeUndefined();
+  });
+
+  describe("on her list", () => {
+    const waitingOnPr = (): FeatureView =>
+      withoutHolder(withPr({ waiting: "build", canApprove: false, working: [], stage: "build" }));
+
+    it("rewords the approval line to Ready to merge, and leaves the chip off that row", () => {
+      const result = build([waitingOnPr()], new Map([["o/r#7", "ready"]]));
+      expect(firstRow(result)).toMatchObject({ state: "needs", readyToMerge: true, health: "ready" });
+    });
+
+    it("leaves the line alone for conflicts and failing checks, which keep their chip", () => {
+      for (const status of ["conflicts", "failing"] as const) {
+        const result = build([waitingOnPr()], new Map([["o/r#7", status]]));
+        expect(firstRow(result)?.readyToMerge).toBeUndefined();
+        expect(firstRow(result)?.health).toBe(status);
+      }
+    });
+
+    it("never rewords a row that is not waiting on her", () => {
+      const result = build([withPr()], new Map([["o/r#7", "ready"]]));
+      expect(firstRow(result)?.readyToMerge).toBeUndefined();
+      expect(firstRow(result)?.health).toBe("ready");
+    });
+  });
+
+  it("changes no count, no waiting state and no order for any status", () => {
+    const features = [
+      withoutHolder(withPr({ waiting: "build", canApprove: false, working: [], stage: "build" })),
+    ];
+    const plain = build(features, new Map());
+    for (const status of ["conflicts", "failing", "ready"] as const) {
+      const result = build(features, new Map([["o/r#7", status]]));
+      expect(panelCounts(result)).toEqual(panelCounts(plain));
+      expect(waitingIn(result.groups)).toBe(waitingIn(plain.groups));
+      expect(result.groups.map((g) => g.rows.map((r) => [r.key, r.state]))).toEqual(
+        plain.groups.map((g) => g.rows.map((r) => [r.key, r.state])),
+      );
+    }
   });
 });
