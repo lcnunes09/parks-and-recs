@@ -11,6 +11,9 @@
 - [x] 2.1 Update `docs/thread-seating.md` (lines anywhere in the first message, title as a working fallback, how starters write them)
 - [x] 2.2 Update the Threads line in `CLAUDE.md` and the agent instructions under `team/agents/` that start threads
 
+## 2b. Late read from the session log (follow-up fix)
+- [x] 2b.1 Failing tests, then fix: a cloud thread whose first prompt reached an older reporter still gets its role from a later note, read once from its own session log, matched values only
+
 ## 3. Check
 - [x] 3.1 `npm test`, `npm run typecheck`, `npm run spec:validate`
 - [ ] 3.2 After merge: release keeper republishes the cloud reporter (`npm run office:publish-reporter`); owner runs `parks-update` on each computer

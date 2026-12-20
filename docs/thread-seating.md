@@ -54,6 +54,14 @@ on every computer and cloud environment that has the current reporter. After you
 office:publish-reporter` for cloud threads, then `parks-update` on each computer), new threads use it. A thread with
 neither lines nor a title tag still shows "no role yet".
 
+**A cloud thread whose first prompt was read by an older reporter.** A cloud environment keeps its setup between
+threads, so a new thread can start with the reporter that was installed before your last update, and that one only
+swaps itself for the new one a moment later. The first prompt is the only note that carries the role, so it would be
+lost. To close that gap, the current reporter looks once at the start of the thread's own session log on a later
+note (never at the session start or the first prompt itself), reads the same lines the same way, and sends only the
+matched role and feature. The log must be a `.jsonl` file inside the Claude folder; nothing else is read, and nothing
+of it is kept.
+
 ## A feature is a chain of threads
 
 Each phase is its own thread held by its own specialist. A real feature runs prototype (only with screens), spec,

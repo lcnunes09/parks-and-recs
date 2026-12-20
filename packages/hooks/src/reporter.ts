@@ -65,6 +65,17 @@ export interface ReporterDeps {
   readonly readBranch?: (cwd: string) => string | undefined;
   /** The number of the signed note this cloud reporter came from (automatic-updates); left out, notes carry none. */
   readonly reporterBuild?: () => number | undefined;
+  /**
+   * The session's own log, for a cloud thread's role (find-thread-role-reliably): the first prompt can reach an older
+   * reporter, which cannot name the role, so a later note reads the first message from the log once and names it.
+   */
+  readonly sessionLog?: {
+    /** The session's first message, from the log the hook's payload points to; nothing when it cannot be read. */
+    readonly firstMessage: (payload: unknown) => string | undefined;
+    /** Whether this session's log was already looked at (or its role already sent). */
+    readonly isRead: (sessionId: string) => boolean;
+    readonly markRead: (sessionId: string) => void;
+  };
   /** A log's token totals so far, per model (show-work-tokens); left out, notes carry no totals. */
   readonly readUsage?: (target: UsageTarget) => UsageReading | undefined;
 }
@@ -226,12 +237,61 @@ export async function runReporter(deps: ReporterDeps): Promise<void> {
   }
 }
 
+const SESSION_ID = /^[A-Za-z0-9_-]{1,100}$/;
+
+/** The session's id when it is plain enough to name a file; nothing otherwise. */
+function sessionIdOf(payload: unknown): string | undefined {
+  const id =
+    typeof payload === "object" && payload !== null && "session_id" in payload
+      ? payload.session_id
+      : undefined;
+  return typeof id === "string" && SESSION_ID.test(id) ? id : undefined;
+}
+
+/** The notes that come before the first prompt is in the log, or are that prompt: they never look at the log. */
+const BEFORE_THE_LOG = new Set(["SessionStart", "UserPromptSubmit"]);
+
+/**
+ * The session's first message from its log, once per session and never at the first prompt itself (the log may not
+ * hold it yet, and the prompt already carries it). The look is used up once a message was read, whether or not it
+ * names a role; a log that gave nothing is tried again on the next note.
+ */
+function firstMessageFrom(
+  deps: ReporterDeps,
+  payload: unknown,
+  sessionId: string | undefined,
+): string | undefined {
+  const log = deps.sessionLog;
+  if (log === undefined || sessionId === undefined || BEFORE_THE_LOG.has(deps.hookName)) return undefined;
+  try {
+    if (log.isRead(sessionId)) return undefined;
+    const message = log.firstMessage(payload);
+    if (message !== undefined) log.markRead(sessionId);
+    return message;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Remembers that this session's role is settled; a failure to remember only means one more look later. */
+function markRead(deps: ReporterDeps, sessionId: string): void {
+  try {
+    deps.sessionLog?.markRead(sessionId);
+  } catch {
+    // Nothing to do: the next note looks again.
+  }
+}
+
 /** A cloud session has no office next to it: its notes go to the relay, as cloud work, never with a topic. */
 async function reportFromTheCloud(deps: ReporterDeps, payload: unknown): Promise<void> {
   const target = relayTarget(deps.env);
   if (target === undefined || deps.sendToRelay === undefined) return;
+  const sessionId = sessionIdOf(payload);
+  // A note that is not the first prompt looks once at the log's first message, for the role an older reporter missed.
+  const firstMessage = firstMessageFrom(deps, payload, sessionId);
   // Cloud work shows as the team at their own desks: a main session is Sam, as on your computers.
   const event = toEvent(deps.hookName, payload, {
+    firstMessage,
     defaultAgent: CLAUDE_CODE.agent,
     rosterIds: new Set(parseRoster(deps.readRoster()).map((agent) => agent.id)),
     now: deps.now(),
@@ -246,6 +306,8 @@ async function reportFromTheCloud(deps: ReporterDeps, payload: unknown): Promise
     usage: usageFor(deps, CLAUDE_CODE, payload),
   });
   if (event === null) return;
+  // The role is said once: a note that names it, from the prompt or the log, ends the looking.
+  if (event.role !== undefined && sessionId !== undefined) markRead(deps, sessionId);
   const build = buildOf(deps);
   await deps.sendToRelay(
     { ...event, ...cloudOriginFrom(deps.env), ...(build !== undefined ? { reporterBuild: build } : {}) },

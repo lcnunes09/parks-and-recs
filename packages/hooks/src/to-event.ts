@@ -32,6 +32,11 @@ export interface ReporterContext {
   readonly pullRequest?: string | undefined;
   /** The log's token totals, numbers only, for the hooks that end a turn, a helper or a session (show-work-tokens). */
   readonly usage?: WorkUsage | undefined;
+  /**
+   * The session's first message, read from its log, for a note that is not the first prompt itself (find-thread-role-reliably).
+   * Only the role and feature it names are kept.
+   */
+  readonly firstMessage?: string | undefined;
 }
 
 /** The topic is the first words of a prompt: one line, at most 60 characters. */
@@ -109,10 +114,10 @@ export function toEvent(
   const toolIsPlainName = tool !== undefined && tool === textField(fields, "tool_name");
   // The two labelled lines a thread's first message starts with, from a prompt only, and only for Claude Code (a
   // Codex prompt is never read). Only the matched values are kept; the message itself is dropped here.
+  // A later note reads the first message from the log instead, when the reporter passes it in; the prompt wins.
+  const message = hookName === "UserPromptSubmit" ? textField(fields, "prompt") : context.firstMessage;
   const lines =
-    table.topics && hookName === "UserPromptSubmit" && helperOnRoster === undefined
-      ? firstLinesOf(textField(fields, "prompt"))
-      : {};
+    table.topics && helperOnRoster === undefined && message !== undefined ? firstLinesOf(message) : {};
   // Soft facts: the rules in core drop any that are not in the expected shape.
   const facts = {
     model: textField(fields, "model"),
