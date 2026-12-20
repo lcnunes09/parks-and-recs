@@ -62,3 +62,50 @@ describe("scripts/scan-staged-secrets.sh (the commit check's secret scan)", () =
     expect(run.stdout).toContain("bash scripts/setup.sh");
   });
 });
+
+/** A throwaway git project with `files` created; `staged` of them are added to the next commit. */
+function projectWith(files: readonly string[], staged: readonly string[]) {
+  const dir = mkdtempSync(join(tmpdir(), "parks-stray-"));
+  const git = (...args: string[]) => spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+  git("init", "-q");
+  for (const name of files) writeFileSync(join(dir, name), "OFFICE_TOKEN=not-a-real-key\n");
+  if (staged.length > 0) git("add", "-f", ...staged);
+  const bin = join(dir, "..", "bin-" + String(Date.now()) + String(Math.random()).slice(2, 6));
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(join(bin, "gitleaks"), "#!/bin/sh\nexit 0\n");
+  chmodSync(join(bin, "gitleaks"), 0o755);
+  return spawnSync("sh", [SCRIPT], {
+    cwd: dir,
+    env: { HOME: dir, PATH: `${bin}:/usr/bin:/bin` },
+    encoding: "utf8",
+  });
+}
+
+describe("scripts/scan-staged-secrets.sh and key files inside the project", () => {
+  it("stops a commit that includes office.env, and says where the real file goes", () => {
+    const run = projectWith(["office.env"], ["office.env"]);
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("~/.parks-and-recs/office.env");
+    expect(run.stderr).toContain("sh scripts/move-office-env.sh");
+    expect(run.stderr).not.toContain("not-a-real-key");
+  });
+
+  it("stops other key files too, but not the example", () => {
+    expect(projectWith(["prod.env"], ["prod.env"]).status).toBe(1);
+    expect(projectWith(["local.env.example"], ["local.env.example"]).status).toBe(0);
+    expect(projectWith([".env.example"], [".env.example"]).status).toBe(0);
+  });
+
+  it("warns, but lets the commit through, when an office.env sits unstaged in the project", () => {
+    const run = projectWith(["office.env"], []);
+    expect(run.status).toBe(0);
+    expect(run.stderr).toContain("office.env");
+    expect(run.stderr).toContain("sh scripts/move-office-env.sh");
+  });
+
+  it("is quiet when the project has no key file", () => {
+    const run = projectWith([], []);
+    expect(run.status).toBe(0);
+    expect(run.stderr).toBe("");
+  });
+});

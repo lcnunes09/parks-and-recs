@@ -5,6 +5,7 @@ import {
   planMeterStep,
   restartStep,
   serviceStep,
+  strayKeyFileStep,
   wslStep,
 } from "./office-steps.ts";
 import type { SetupStep } from "./setup-system.ts";
@@ -16,6 +17,7 @@ import { shellHelpersStep } from "./shell-helpers.ts";
  */
 export const SETUP_STEPS: readonly SetupStep[] = [
   officeInstalledStep,
+  strayKeyFileStep,
   officeSettingsStep,
   serviceStep,
   wslStep,

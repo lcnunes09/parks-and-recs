@@ -30,3 +30,6 @@ link to GitHub.
   starts nothing new from it.
 - If GitHub refuses the token (expired or too narrow), the office treats GitHub as not connected until you fix it.
 - The token stays in `office.env` (never committed, never sent to the browser, never logged).
+- That file lives in your home folder, **never inside the project folder**. If you made one in the project by hand,
+  move it with `sh scripts/move-office-env.sh` (it never overwrites, makes the file private and shows no values).
+  Git ignores it there, and the commit check stops it, but the safest place is the home folder.

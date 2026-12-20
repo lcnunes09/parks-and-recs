@@ -6,7 +6,11 @@ coverage/
 # Local data and secrets never leave the owner's computer
 .env
 .env.*
+*.env
 !.env.example
+!*.env.example
+# The office's own key file lives in ~/.parks-and-recs; a copy inside the project must never be committed
+office.env
 data/
 *.db
 *.db-journal

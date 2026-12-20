@@ -6,6 +6,7 @@ import {
   officeInstalledStep,
   planMeterStep,
   restartStep,
+  strayKeyFileStep,
   serviceStep,
   wslStep,
 } from "./office-steps.ts";
@@ -261,5 +262,29 @@ describe("Plan meter (spec: The office's status line)", () => {
     expect(results[0]?.note).toContain("your own status line");
     expect(lines).toEqual([`${PLAN} status`]);
     expect(questions).toEqual([]);
+  });
+});
+
+describe("key file inside the project folder", () => {
+  const STRAY = "/home/me/dev/parks-and-recs/office.env";
+
+  it("says nothing is wrong when the project has no office.env", async () => {
+    const { results } = await run(strayKeyFileStep, {});
+    expect(results).toEqual([{ name: "Keys file location", status: "already" }]);
+  });
+
+  it("asks you to move it, names the real place and the command, and shows no value", async () => {
+    const { results, shown } = await run(strayKeyFileStep, {
+      files: { [STRAY]: "OFFICE_TOKEN=secret-xyz\n" },
+    });
+    expect(results[0]?.status).toBe("needs_you");
+    expect(results[0]?.note).toContain("~/.parks-and-recs/office.env");
+    expect(results[0]?.note).toContain("sh scripts/move-office-env.sh");
+    expect(JSON.stringify([results, shown])).not.toContain("secret-xyz");
+  });
+
+  it("changes nothing on its own", async () => {
+    const { files } = await run(strayKeyFileStep, { files: { [STRAY]: "OFFICE_TOKEN=secret-xyz\n" } });
+    expect(files.get(STRAY)).toBe("OFFICE_TOKEN=secret-xyz\n");
   });
 });
