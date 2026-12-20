@@ -6,7 +6,7 @@
  * share anything, and different groups can safely run at the same time on different machines.
  *
  * The groups are balanced by measured CI time per file (release-requests alone takes about 4.5 minutes, so it stays in "rest"):
- *   design 1 file · life 3 files · panels 8 files (the release, token and column screens) · everything else.
+ *   design 1 file · life 3 files · panels 10 files (the release, token and column screens) · everything else.
  * The old single catch-all took 11 of its 12 minutes, so the release, token and column screens moved to "panels".
  * A file nobody has named lands in the "rest" group, so a new test file can never be skipped by accident.
  */
@@ -16,6 +16,7 @@ export const E2E_GROUPS: Readonly<Record<string, readonly string[]>> = {
   panels: [
     "release-card.spec.ts",
     "install-status-design.spec.ts",
+    "heading-row.spec.ts",
     "release-board.spec.ts",
     "release-row-finished.spec.ts",
     "tokens.spec.ts",
