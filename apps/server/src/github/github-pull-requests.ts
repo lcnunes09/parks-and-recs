@@ -146,9 +146,11 @@ export function githubPullRequestSource(settings: GithubSettings): PullRequestSo
     ];
     // A refusal on checks only (the pull request itself read fine) means this token cannot see checks.
     const refused = (r: Response) => r.status === 401 || r.status === 403 || r.status === 404;
-    if (refused(runs) || refused(statuses)) return { merge, checks: "unreadable" };
+    // `readAt` is when this look happened; a reused reading keeps it, so a chip can say how old it is.
+    const readAt = now();
+    if (refused(runs) || refused(statuses)) return { merge, checks: "unreadable", readAt };
     if (!runs.ok || !statuses.ok) return undefined;
-    return { merge, checks: checksOf(await runs.json(), await statuses.json()) };
+    return { merge, checks: checksOf(await runs.json(), await statuses.json()), readAt };
   }
 
   return {

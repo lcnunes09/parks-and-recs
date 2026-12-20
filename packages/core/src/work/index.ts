@@ -26,6 +26,9 @@ export {
 } from "./features.ts";
 export {
   healthByPullRequest,
+  healthReadAtByPullRequest,
+  minutesBehind,
+  READ_BEHIND_MS,
   mergedPullRequests,
   pullRequestFactsOf,
   pullRequestHealth,

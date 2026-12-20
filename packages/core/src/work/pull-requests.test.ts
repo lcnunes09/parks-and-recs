@@ -6,6 +6,8 @@ import {
   mergedPullRequests,
   pullRequestFactsOf,
   healthByPullRequest,
+  healthReadAtByPullRequest,
+  minutesBehind,
   pullRequestHealth,
   pullRequestKey,
   type PullRequestHealth,
@@ -188,8 +190,14 @@ describe("pull request health (show-pull-request-health)", () => {
     expect(pullRequestHealth(open({ merge: "clean", checks: "passing" }))).toBe("ready");
   });
 
-  it("says nothing while checks run, when GitHub has not worked out the merge, or without a reading", () => {
-    expect(pullRequestHealth(open({ merge: "clean", checks: "running" }))).toBeUndefined();
+  it("says running after conflicts and failing, and before ready, with no count", () => {
+    expect(pullRequestHealth(open({ merge: "clean", checks: "running" }))).toBe("running");
+    expect(pullRequestHealth(open({ merge: "unknown", checks: "running" }))).toBe("running");
+    expect(pullRequestHealth(open({ merge: "conflicts", checks: "running" }))).toBe("conflicts");
+    expect(pullRequestHealth(open({ merge: "clean", checks: "failing" }))).toBe("failing");
+  });
+
+  it("says nothing when GitHub has not worked out the merge, or without a reading", () => {
     expect(pullRequestHealth(open({ merge: "unknown", checks: "passing" }))).toBeUndefined();
     expect(pullRequestHealth(open())).toBeUndefined();
   });
@@ -216,6 +224,29 @@ describe("which pull requests health is shown for", () => {
     const map = healthByPullRequest({ status: "connected", records });
     expect(map.get(`${REPO}#1`)).toBe("ready");
     expect(map.has(`${REPO}#2`)).toBe(false);
+  });
+
+  it("lists running pull requests with the time of their own reading, and only those", () => {
+    const running = { merge: "clean", checks: "running", readAt: 1_000 } as const;
+    const list: PullRequestRecord[] = [
+      { ...record(1, "open"), health: running },
+      { ...record(2, "open"), health: { merge: "clean", checks: "passing", readAt: 2_000 } },
+      { ...record(3, "open"), health: { merge: "clean", checks: "running" } },
+    ];
+    const reading = { status: "connected", records: list } as const;
+    expect(healthByPullRequest(reading).get(`${REPO}#1`)).toBe("running");
+    const at = healthReadAtByPullRequest(reading);
+    expect([...at.entries()]).toEqual([[`${REPO}#1`, 1_000]]);
+    expect(healthReadAtByPullRequest({ status: "old", records: list }).size).toBe(0);
+  });
+
+  it("names the age of a reading only once it is more than 5 minutes behind", () => {
+    const at = 10 * MINUTE;
+    expect(minutesBehind(at, at + 4 * MINUTE)).toBeUndefined();
+    expect(minutesBehind(at, at + 5 * MINUTE)).toBeUndefined();
+    expect(minutesBehind(at, at + 7 * MINUTE + 20_000)).toBe(7);
+    expect(minutesBehind(undefined, at)).toBeUndefined();
+    expect(minutesBehind(at + MINUTE, at)).toBeUndefined();
   });
 
   it("gives nothing from an old or not-connected reading", () => {
