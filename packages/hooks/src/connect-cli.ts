@@ -60,7 +60,7 @@ async function offerNote(): Promise<void> {
   console.log(
     "\nIt sits between two marker lines, never touches your other lines, a backup is kept, and disconnecting removes\n" +
       "exactly that block. Claude threads that run in the cloud do not read this file; paste the same rules into each\n" +
-      "cloud project's own instructions (the office's Connections card and docs/cloud-crew.md show them).",
+      "cloud project's own instructions (the office's Connections card and docs/working-with-parks-and-recs.md show them).",
   );
   if (!(await ask("Add the standing rules? [y/N] "))) {
     console.log("The standing rules were not added.");
