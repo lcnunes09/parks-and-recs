@@ -110,7 +110,7 @@ export function openItems<T extends OpenCandidate>(
 export function featureCandidate(feature: FeatureView): OpenCandidate {
   const waiting = feature.waiting !== undefined || feature.live?.state === "blocked";
   const step = feature.steps.find((s) => s.stage === feature.waiting);
-  const pullRequest = step?.pullRequest ?? feature.pullRequest;
+  const pullRequest = step?.pullRequest ?? step?.branchPullRequest ?? feature.pullRequest;
   return {
     key: `feature:${feature.project}/${feature.name}`,
     waiting,

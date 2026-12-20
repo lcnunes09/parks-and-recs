@@ -142,7 +142,10 @@ const SHARED_BRANCHES: ReadonlySet<string> = new Set(["main", "master", "develop
  * link: the newest open pull request on it wins, else the newest ended one. It makes no guess for a shared branch
  * name such as main, or when the branch has pull requests in more than one repository.
  */
-function pullRequestOnBranch(branch: string, records: readonly PullRequestRecord[]): string | undefined {
+export function pullRequestOnBranch(
+  branch: string,
+  records: readonly PullRequestRecord[],
+): string | undefined {
   if (SHARED_BRANCHES.has(branch)) return undefined;
   const onBranch = records.filter((r) => r.branch === branch);
   if (onBranch.length === 0 || new Set(onBranch.map((r) => r.repo.toLowerCase())).size > 1) return undefined;

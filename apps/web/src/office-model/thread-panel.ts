@@ -352,6 +352,10 @@ function liveness(
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** Whether the current step's thread reported a pull request (one found only by branch never hides the tap). */
+const notedPullRequest = (feature: FeatureView): boolean =>
+  feature.steps.find((s) => s.stage === feature.stage)?.pullRequest !== undefined;
+
 function featureRow(
   feature: FeatureView,
   rows: readonly AgentRow[],
@@ -380,7 +384,7 @@ function featureRow(
     live !== undefined ? waitingWords(live) : holderRow === undefined ? undefined : waitingWords(holderRow);
   const model = feature.steps.find((s) => s.teammate === holderId && s.stage === current)?.model;
   const approveStage =
-    feature.canApprove === true && feature.pullRequest === undefined ? feature.waiting : undefined;
+    feature.canApprove === true && !notedPullRequest(feature) ? feature.waiting : undefined;
   const betweenFor =
     feature.holder === undefined && feature.waiting === undefined ? feature.waitingFor : undefined;
   let state: RowState = "quiet";
