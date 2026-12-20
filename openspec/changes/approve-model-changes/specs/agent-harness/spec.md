@@ -25,11 +25,11 @@ approved by you on a date) and whether it follows the house rule. A fact the off
 - **THEN** the card says "Last heard: Never" and permission mode "Unknown"
 
 ### Requirement: Control tower
-A "Control tower" tab, next to Projects and Board, SHALL list every agent with: where
-it runs, model, permission mode, the tools it can use, what needs your OK, and when the office last heard from
-it. A model that breaks the rule SHALL be marked "Not approved" in words. Below the agents it SHALL list your
-standing model approvals. Clicking a name SHALL open the agent card. Agents not heard from for over an hour SHALL
-be marked "Quiet".
+A "Control tower" tab, next to Projects and Board, SHALL list every agent with: where it runs, model, permission
+mode, the tools it can use, what needs your OK, and when the office last heard from it. A model that breaks the
+rule is marked "Not approved" in words, calm and never red. Below the agents it lists your standing model
+approvals in words, each with its reach and a **Remove** button. Clicking a name opens the agent card. Agents not
+heard from for over an hour are marked "Quiet".
 
 #### Scenario: Overview
 - **WHEN** you open the Control tower tab
@@ -41,4 +41,14 @@ be marked "Quiet".
 
 #### Scenario: Model off the rule
 - **WHEN** Otto's Daily report is set to Fable 5.2 without your approval
-- **THEN** Otto's row shows "Fable 5.2, Not approved"
+- **THEN** Otto's row shows "Fable 5.2, Not approved" in the calm style
+
+#### Scenario: Calm line, not a pointer
+- **WHEN** a thread is on a model you have not approved
+- **THEN** the tower says "1 thread is on a model you have not approved" in a calm line that does not send you to
+  Needs you, because notes are not there
+
+#### Scenario: Approvals in words
+- **WHEN** you allow Opus 5.5 for a project and for one thread
+- **THEN** the list shows one line for each in words, each with Remove, and the thread line disappears when that
+  thread ends
