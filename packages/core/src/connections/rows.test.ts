@@ -156,18 +156,18 @@ describe("connection rows", () => {
     expect(text).toMatch(/without being asked/i);
   });
 
-  it("is the same list the cloud guide shows, so an edit in one place cannot be forgotten in the other", () => {
-    const guide = readFileSync(new URL("../../../../docs/cloud-crew.md", import.meta.url), "utf8");
-    const shown = guide
-      .split("\n")
-      .filter((line) => line.startsWith("- "))
-      .map((line) => line.slice(2));
-    for (const rule of STANDING_RULES) expect(shown).toContain(rule);
+  it("is the same list the public guide shows, so an edit in one place cannot be forgotten in the other", () => {
+    const guide = readFileSync(
+      new URL("../../../../docs/working-with-parks-and-recs.md", import.meta.url),
+      "utf8",
+    );
+    for (const line of rulesToPaste().split("\n")) expect(guide.split("\n")).toContain(line);
   });
 
   it("holds the same rules the setup command writes", () => {
     expect(STANDING_RULES.length).toBeGreaterThan(3);
-    expect(rulesToPaste().split("\n")).toHaveLength(STANDING_RULES.length);
+    // The version line and the kept-differences line surround the rules.
+    expect(rulesToPaste().split("\n")).toHaveLength(STANDING_RULES.length + 2);
   });
 });
 

@@ -2,7 +2,8 @@
 
 Rosa, the Release keeper, can add a tag and publish a release with notes for any project you connect to her. She
 cannot merge, change code or touch branches. This page is the one-time setup, about 15 minutes. Nothing here is
-secret except the key file in step 3.
+secret except the key file in step 3. What a project's own agents do to ask for a release is in
+[Working with Parks & Recs](working-with-parks-and-recs.md#releases).
 
 ## Why it takes three steps
 

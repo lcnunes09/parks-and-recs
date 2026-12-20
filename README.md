@@ -1,9 +1,29 @@
 # Parks & Recs
 
-A cozy 3D office where your AI agents work and relax. Real work from Claude Code sessions and scheduled
-tasks drives what you see; breaks, games and pets run on plain code at zero token cost; small AI moments
-give each agent personality within a fixed daily budget. Anything that needs your sign-off lands in one
-Needs Review panel.
+## What it is
+
+Parks & Recs is a small 3D office that runs on your own computer. Each AI agent that works on your projects
+(Claude Code sessions, cloud sessions, scheduled tasks) shows up as a teammate at a desk. You see who is working on
+what, who is waiting for you, and which pull requests are ready, in one place. When they are idle, the teammates
+take breaks, play games and look after a pet. That life runs on plain code and costs no tokens.
+
+Anything that needs your decision lands in one list. Agents never merge a pull request: only you do.
+
+**Who it is for:** anyone who runs several AI agents across projects, code or not, and wants one calm view of the work.
+
+## Use it with your projects
+
+Hand a project to the office with one sentence to its agent: "follow the instructions in the Parks & Recs guide".
+The guide has everything a project needs: a block of rules to copy once, how to adopt it without overwriting the
+project's own rules, how threads and pull requests are followed, and how to ask for a release.
+
+**Read the guide: [docs/working-with-parks-and-recs.md](docs/working-with-parks-and-recs.md).**
+
+## What you need
+
+- A computer with Ubuntu (on Windows, through WSL) or a Mac, Node.js and a GitHub account.
+- The Claude apps or Claude Code you already use. Nothing is sent anywhere except short status facts to your own
+  office; message text never leaves your computer.
 
 The full concept and roadmap: [Agent Office proposal](https://claude.ai/artifact/GXwSBCJdGBdCv5mAJFxiWB).
 

@@ -1,4 +1,7 @@
 import type { CloudHearing } from "./cloud-hearing.ts";
+import { guideBlock } from "../guide/block.ts";
+
+export { STANDING_RULES } from "../guide/rules.ts";
 
 /*
  * The Connections card's read model (connect-every-project): a pure function from what the office knows to the rows
@@ -6,19 +9,8 @@ import type { CloudHearing } from "./cloud-hearing.ts";
  * lists; nothing from outside is ever shown as free text except names the owner or her projects already use.
  */
 
-/** The standing rules for sessions. The setup command writes them to the personal file; the card copies them for cloud projects. */
-export const STANDING_RULES: readonly string[] = [
-  "When you start a thread, begin its title with its role (for example `Builder: ...`) and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of its instructions.",
-  "After you open a pull request, subscribe to its check and review activity and wait for the event instead of polling.",
-  "Report to the owner only once checks have passed on the current head and the pull request merges cleanly.",
-  "If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status.",
-  "Never ask the owner to check whether checks are green.",
-  "For a project that has a build step: after a Builder finishes a build and before its pull request goes to the owner, start a Reviewer thread (`Role: Reviewer`) on that pull request, and tell the owner about it only after the review is done and its findings are fixed.",
-  "For a project that has a build step: before each release, and after merges the owner will test by hand, start a QA tester thread (`Role: QA tester`) on the main branch. A quick fix still gets a Reviewer. Start these steps without being asked.",
-];
-
-/** The rules as plain lines, ready to paste into a cloud project's own instructions. */
-export const rulesToPaste = (): string => STANDING_RULES.join("\n");
+/** The rules plus the guide's version line, ready to paste into a cloud project's own instructions. */
+export const rulesToPaste = (): string => guideBlock();
 
 export type ConnectionReason =
   | "app-not-connected"

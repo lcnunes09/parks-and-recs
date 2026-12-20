@@ -104,35 +104,26 @@ Not showing? See [Part 4](#part-4-checklist-and-fixes).
 
 ## Part 2. What goes in each project's instructions
 
-Paste this block into the project's standing instructions. It uses plain language and no names, so it works in any
-project. Change nothing except, if you want, the examples.
+The rules every project follows (roles at the top of a thread, following pull requests, review and QA, release
+requests, command help and the guide version) live once, in the block at the top of
+[Working with Parks & Recs](working-with-parks-and-recs.md#copy-this-into-your-projects-instructions). Commit that
+block into the project's instructions; do not copy it anywhere else, so it cannot drift.
+
+The block does not cover three working rules that are worth adding next to it:
 
 ```text
-Office reporting (Parks & Recs)
-
-1. Start every thread with two labelled lines at the very top of its instructions, one under the other:
-   Role: <role>
-   Feature: <topic>
-   The role is exactly one of: Spec writer, UX designer, Builder, Quick fix, Reviewer, QA tester,
-   Release keeper, Generalist. The feature is a short topic name of letters, numbers and dashes
-   (for example cloud-project-setup-guide), or the word none.
-2. Begin the thread's title with the role and a colon, for example "Builder: Fix export button". A request that
-   does not clearly belong to one role is a Generalist thread.
-3. Pull requests: after opening one, subscribe to its check and review activity. Do not poll. Report to the owner
-   only once the checks have passed on the current head commit and the pull request merges cleanly. If the owner
-   asks whether a pull request is green, check again right then and answer from that check, never from an earlier
-   status.
-4. Never merge, delete data or add a dependency without the owner's sign-off.
-5. Write pull requests, commits, code and specs in neutral product language. Describe what changed and why. Never
-   copy the owner's own wording or feedback into them word for word.
-6. Never include keys, tokens or other secrets in any message, file, commit or pull request.
+Never merge, delete data or add a dependency without the owner's sign-off.
+Write pull requests, commits, code and specs in neutral product language. Describe what changed and why. Never copy
+the owner's own wording or feedback into them word for word.
+Never include keys, tokens or other secrets in any message, file, commit or pull request.
 ```
 
-Notes on the block:
+The role list is closed: `Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`,
+`Release keeper`, `Generalist`. A request that does not clearly belong to one role is a Generalist thread.
 
-- Rule 1 and 2 are what the office reads to seat the thread (Part 3).
-- Rules 3 to 6 are the owner's working rules for pull requests and privacy. If the owner's rules change, update the
-  block; do not paraphrase it differently per project.
+Notes:
+
+- The first two rules of the block are what the office reads to seat the thread (Part 3).
 - The role list is closed. A word outside it is ignored, so "Developer:" or "PM:" would not seat a thread.
 
 ## Part 3. How the office reads a thread's role

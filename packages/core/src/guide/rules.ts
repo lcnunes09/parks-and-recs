@@ -1,0 +1,17 @@
+/*
+ * The standing rules for sessions: the one list every place shows (the computer's block, the Connections card's copy for
+ * cloud projects and the public guide). Pure data. Raise GUIDE_VERSION (version.ts) whenever this text changes; a test
+ * fails until you do.
+ */
+export const STANDING_RULES: readonly string[] = [
+  "When you start a thread, begin its title with its role (for example `Builder: ...`) and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of its instructions.",
+  "After you open a pull request, subscribe to its check and review activity and wait for the event instead of polling.",
+  "Report to the owner only once checks have passed on the current head and the pull request merges cleanly.",
+  "If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status.",
+  "Never ask the owner to check whether checks are green.",
+  "For a project that has a build step: after a Builder finishes a build and before its pull request goes to the owner, start a Reviewer thread (`Role: Reviewer`) on that pull request, and tell the owner about it only after the review is done and its findings are fixed.",
+  "For a project that has a build step: before each release, and after merges the owner will test by hand, start a QA tester thread (`Role: QA tester`) on the main branch. A quick fix still gets a Reviewer. Start these steps without being asked.",
+  "When merged work is worth shipping, tell the owner a release is needed and ask the Release keeper through the reporter's release request. Only the owner's own press publishes.",
+  "When the project has its own command line tool, add every new command to its help, with an example, in the same change.",
+  "Follow the Parks & Recs guide version recorded in your instructions. At the start of a thread, if you can read the guide and its version is newer, tell the owner what changed and propose the update; never apply it silently.",
+];
