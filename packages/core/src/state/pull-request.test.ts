@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentEvent, EventType } from "../events/index.ts";
-import { deriveAgentStates, type Clock, type Roster } from "./index.ts";
+import { applyEvent, deriveAgentStates, emptyEngineState, type Clock, type Roster } from "./index.ts";
 
 const T0 = Date.parse("2026-12-07T10:00:00-07:00");
 const clock = (ms: number): Clock => ({ now: () => new Date(ms) });
@@ -49,5 +49,62 @@ describe("the pull request a session opened (spec: show-me-opens-pr-or-thread)",
 
   it("is absent when no note named one", () => {
     expect(sam([note("reply_ready", T0)], T0)?.pullRequest).toBeUndefined();
+  });
+});
+
+describe("the pull requests a session reported (spec: show-one-line-per-pull-request)", () => {
+  const reported = (events: AgentEvent[]) => {
+    let engine = emptyEngineState();
+    for (const e of events) engine = applyEvent(engine, e);
+    return [...engine.sessions.values()][0]?.pullRequests;
+  };
+
+  it("remembers every pull request the thread reported, oldest first, and still names the newest", () => {
+    const events = [
+      note("tool_finished", T0, { pullRequest: "a/b#1" }),
+      note("tool_finished", T0 + 1_000, { pullRequest: "a/b#2" }),
+      note("reply_ready", T0 + 2_000),
+    ];
+    expect(reported(events)).toEqual(["a/b#1", "a/b#2"]);
+    expect(sam(events, T0 + 2_000)?.pullRequest).toBe("a/b#2");
+  });
+
+  it("keeps the five newest", () => {
+    const events = [1, 2, 3, 4, 5, 6].map((n) =>
+      note("tool_finished", T0 + n, { pullRequest: `a/b#${String(n)}` }),
+    );
+    expect(reported(events)).toEqual(["a/b#2", "a/b#3", "a/b#4", "a/b#5", "a/b#6"]);
+  });
+
+  it("remembers a repeated report once", () => {
+    const events = [
+      note("tool_finished", T0, { pullRequest: "a/b#1" }),
+      note("tool_finished", T0 + 1, { pullRequest: "a/b#1" }),
+    ];
+    expect(reported(events)).toEqual(["a/b#1"]);
+  });
+
+  it("keeps an address carried over from before the list existed as the first entry", () => {
+    const first = applyEvent(emptyEngineState(), note("tool_finished", T0, { pullRequest: "a/b#1" }));
+    const [key, old] = [...first.sessions.entries()][0] as [
+      string,
+      NonNullable<ReturnType<typeof first.sessions.get>>,
+    ];
+    const { pullRequests: _dropped, ...legacy } = old;
+    const carried = { ...first, sessions: new Map([[key, legacy]]) };
+    const next = applyEvent(carried, note("tool_finished", T0 + 1, { pullRequest: "a/b#2" }));
+    expect([...next.sessions.values()][0]?.pullRequests).toEqual(["a/b#1", "a/b#2"]);
+  });
+
+  it("is on the teammate's row too, for the Board", () => {
+    const events = [
+      note("tool_finished", T0, { pullRequest: "a/b#1" }),
+      note("tool_finished", T0 + 1, { pullRequest: "a/b#2" }),
+    ];
+    expect(sam(events, T0 + 2)?.pullRequests).toEqual(["a/b#1", "a/b#2"]);
+  });
+
+  it("has none when no note named one", () => {
+    expect(reported([note("reply_ready", T0)])).toBeUndefined();
   });
 });

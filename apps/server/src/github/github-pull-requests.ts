@@ -108,6 +108,11 @@ export function githubPullRequestSource(settings: GithubSettings): PullRequestSo
   // What GitHub last said about the hourly allowance; health reads slow down, then stop, as it runs out.
   let remaining = Number.POSITIVE_INFINITY;
   let resetsAt = 0;
+  // Health reads made in the current pass. A pass (see beginPass) spans every repository, so the cap is one shared
+  // budget, not a cap per repository. Within a repository the newest open pull request is read first; across
+  // repositories the budget goes in the order they are read (show-one-line-per-pull-request).
+  let passReads = 0;
+  let inPass = false;
 
   const get = async (path: string): Promise<Response> => {
     const response = await doFetch(`${API}${path}`, {
@@ -154,7 +159,16 @@ export function githubPullRequestSource(settings: GithubSettings): PullRequestSo
   }
 
   return {
+    beginPass() {
+      inPass = true;
+      passReads = 0;
+    },
+    endPass() {
+      inPass = false;
+    },
     async list(repo) {
+      // Without a pass around it, one repository is its own pass.
+      if (!inPass) passReads = 0;
       // Only a plain owner/name is ever put in the address, so a odd setting cannot reach another path.
       if (!REPO.test(repo)) throw new Error("not a repository name");
       const response = await get(`/repos/${repo}/pulls?state=all&sort=updated&direction=desc&per_page=100`);
@@ -172,14 +186,14 @@ export function githubPullRequestSource(settings: GithubSettings): PullRequestSo
         return [record];
       });
       const seen = new Set<string>();
-      let reads = 0;
-      const out: PullRequestRecord[] = [];
-      for (const record of records) {
+      const done = new Map<number, PullRequestRecord>();
+      // Open pull requests are looked at newest first, so the ones a thread has just opened are never the ones left out.
+      const newestOpenFirst = records
+        .filter((r) => r.state === "open" && markers.has(r.number))
+        .sort((a, b) => b.number - a.number);
+      for (const record of newestOpenFirst) {
         const marker = markers.get(record.number);
-        if (record.state !== "open" || marker === undefined) {
-          out.push(record);
-          continue;
-        }
+        if (marker === undefined) continue;
         const key = `${repo}#${String(record.number)}`;
         seen.add(key);
         const kept = cache.get(key);
@@ -188,15 +202,16 @@ export function githubPullRequestSource(settings: GithubSettings): PullRequestSo
           kept !== undefined && kept.marker.sha === marker.sha && kept.marker.updated === marker.updated;
         // Fresh enough, or unchanged since the last look: reuse it. A changed pull request is looked at again at once.
         if (kept !== undefined && same && now() - kept.readAt < every) {
-          out.push({ ...record, health: kept.health });
+          done.set(record.number, { ...record, health: kept.health });
           continue;
         }
         const spent = remaining <= 0 && now() < resetsAt;
-        if (reads >= HEALTH_CAP || spent) {
-          out.push(kept !== undefined ? { ...record, health: kept.health } : record);
+        if (passReads >= HEALTH_CAP || spent) {
+          // Not read in this pass: no status, never an old one (show-one-line-per-pull-request).
+          done.set(record.number, record);
           continue;
         }
-        reads += 1;
+        passReads += 1;
         let health: PullRequestHealth | undefined;
         try {
           health = await healthOf(repo, record.number);
@@ -206,14 +221,16 @@ export function githubPullRequestSource(settings: GithubSettings): PullRequestSo
         }
         if (health === undefined) {
           cache.delete(key);
-          out.push(record);
+          done.set(record.number, record);
           continue;
         }
         // While GitHub has not worked the merge out, ask again at the next reading instead of waiting two minutes.
         if (health.merge === "unknown") cache.delete(key);
         else cache.set(key, { marker, readAt: now(), health });
-        out.push({ ...record, health });
+        done.set(record.number, { ...record, health });
       }
+      // Everything is handed on in the order GitHub listed it, whatever order the reading was done in.
+      const out = records.map((r) => done.get(r.number) ?? r);
       for (const key of [...cache.keys()])
         if (key.startsWith(`${repo}#`) && !seen.has(key)) cache.delete(key);
       return out;

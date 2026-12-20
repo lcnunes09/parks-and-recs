@@ -65,6 +65,29 @@ export function healthByPullRequest(
   return out;
 }
 
+/** One pull request counted in the ready-to-merge pill: its key, repository and number, nothing a pull request says. */
+export interface ReadyToMergeEntry {
+  readonly key: string;
+  readonly repo: string;
+  readonly number: number;
+}
+
+/**
+ * The pull requests that are ready to merge (ready-to-merge-pill): exactly those `pullRequestHealth` calls "ready",
+ * so the pill and the row chips share one rule and cannot disagree. An old or not-connected reading gives none
+ * (it fails closed: a missing pill never means nothing is ready). Newest pull request (highest number) first,
+ * because the reader keeps no per-record reading time.
+ */
+export function readyToMergePullRequests(
+  reading: Pick<PullRequestReading, "status" | "records">,
+): readonly ReadyToMergeEntry[] {
+  if (reading.status !== "connected") return [];
+  return reading.records
+    .filter((record) => pullRequestHealth(record) === "ready")
+    .map((record) => ({ key: pullRequestKey(record), repo: record.repo, number: record.number }))
+    .sort((a, b) => b.number - a.number);
+}
+
 /** A reading counts as "behind" once it is older than this; "Checks running" then says how old it is. */
 export const READ_BEHIND_MS = 5 * 60_000;
 
@@ -97,6 +120,12 @@ export function minutesBehind(readAt: number | undefined, now: number): number |
  */
 export interface PullRequestSource {
   list(repo: string): Promise<readonly PullRequestRecord[]>;
+  /**
+   * A pass reads every repository once. Within one, the cap on detail reads is one budget shared across repositories
+   * (newest open pull request first within each). Optional: a source without passes treats each `list` as its own pass.
+   */
+  beginPass?(): void;
+  endPass?(): void;
 }
 
 /** Whether the office can read GitHub right now: not set up, reading fine, or the last good answer has gone stale. */
