@@ -26,21 +26,90 @@ describe("ChatSection", () => {
     expect(lines[1]?.textContent).toContain("Priya");
   });
 
-  it("shows the project as a small quiet tag in the small print, not as a big chip", () => {
-    render(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} />);
+  describe("a compact entry (compact-chat-entries)", () => {
+    const cloudLine: ChatLine = {
+      at: AT,
+      from: "builder",
+      text: "Started",
+      kind: "work",
+      project: "parks-and-recs",
+      cloud: true,
+    };
 
-    const small = screen.getAllByRole("listitem")[0]?.querySelector("small");
-    expect(small?.querySelector(".chat-project")?.textContent).toBe("parks");
-    expect(small?.querySelector(".project")).toBeNull();
-  });
+    function follows(first: Element | null | undefined, second: Element | null | undefined): boolean {
+      if (!first || !second) return false;
+      return Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }
 
-  it('Starting in the cloud: says "in the cloud" in the small print of cloud work only', () => {
-    const cloudLine: ChatLine = { at: AT, from: "builder", text: "Reading files", kind: "work", cloud: true };
-    render(<ChatSection rows={rows} chat={[cloudLine, ...chat]} open onToggle={vi.fn()} />);
+    it("puts the name, cloud icon, words, project tag and time in that order, in one flow", () => {
+      render(<ChatSection rows={rows} chat={[cloudLine]} open onToggle={vi.fn()} />);
 
-    const [cloud, local] = screen.getAllByRole("listitem");
-    expect(cloud?.querySelector("small")?.textContent).toContain("in the cloud");
-    expect(local?.querySelector("small")?.textContent).not.toContain("in the cloud");
+      const item = screen.getByRole("listitem");
+      const name = item.querySelector("b");
+      const icon = within(item).getByRole("img", { name: "In the cloud" });
+      const words = item.querySelector(".work");
+      const tag = item.querySelector(".chat-project");
+      const time = item.querySelector("time");
+      expect(name?.textContent).toBe("Leo");
+      expect(follows(name, icon)).toBe(true);
+      expect(follows(icon, words)).toBe(true);
+      expect(follows(words, tag)).toBe(true);
+      expect(follows(tag, time)).toBe(true);
+      // One flow: the name, the words, the tag and the time share one block, not separate header and body rows.
+      expect(name?.parentElement).toBe(time?.parentElement);
+    });
+
+    it("keeps the project as one small tag, never a big chip", () => {
+      render(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} />);
+
+      const item = screen.getAllByRole("listitem")[0];
+      expect(item?.querySelectorAll(".chat-project")).toHaveLength(1);
+      expect(item?.querySelector(".chat-project")?.textContent).toBe("parks");
+      expect(item?.querySelector(".project")).toBeNull();
+    });
+
+    it("gives the project tag its full name for hover and screen readers, in case it is cut", () => {
+      render(<ChatSection rows={rows} chat={[cloudLine]} open onToggle={vi.fn()} />);
+
+      const tag = screen.getByRole("listitem").querySelector(".chat-project");
+      expect(tag?.getAttribute("title")).toBe("parks-and-recs");
+      expect(tag?.getAttribute("aria-label")).toBe("parks-and-recs");
+    });
+
+    it('marks cloud work with an icon named "In the cloud", and nothing else says it in words', () => {
+      const { cloud: _cloud, ...rest } = cloudLine;
+      const localLine: ChatLine = rest;
+      render(<ChatSection rows={rows} chat={[cloudLine, localLine]} open onToggle={vi.fn()} />);
+
+      const [cloud, local] = screen.getAllByRole("listitem");
+      const icon = within(cloud as HTMLElement).getByRole("img", { name: "In the cloud" });
+      expect(icon.closest("[title]")?.getAttribute("title")).toBe("In the cloud");
+      expect(cloud?.textContent).not.toContain("in the cloud");
+      expect(within(local as HTMLElement).queryByRole("img", { name: "In the cloud" })).toBeNull();
+    });
+
+    it("shows the time on every entry, café talk included, and no project tag on café talk", () => {
+      render(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} />);
+
+      const [work, social] = screen.getAllByRole("listitem");
+      expect(work?.querySelector("time")?.textContent).toMatch(/\d/);
+      expect(social?.querySelector("time")?.textContent).toMatch(/\d/);
+      expect(social?.querySelector(".chat-project")).toBeNull();
+      expect(social?.querySelector(".bubble")?.textContent).toBe("This coffee is doing its job.");
+    });
+
+    it("shows the project tag on a work line that names its thread, after the words", () => {
+      const withThread: ChatLine = {
+        ...cloudLine,
+        text: "Started Build in Role seating",
+        thread: { key: "builder:Role seating", title: "Role seating" },
+      };
+      render(<ChatSection rows={rows} chat={[withThread]} open onToggle={vi.fn()} />);
+
+      const item = screen.getByRole("listitem");
+      expect(item.querySelector(".chat-project")?.textContent).toBe("parks-and-recs");
+      expect(follows(item.querySelector(".thread-tag"), item.querySelector(".chat-project"))).toBe(true);
+    });
   });
 
   it("Filtering to work: shows only work lines, and back to all", () => {

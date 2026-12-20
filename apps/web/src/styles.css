@@ -3730,29 +3730,45 @@ a.thread-link {
   border-bottom: 1px solid var(--line);
 }
 
-.chat .msg small {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+/* One flow (compact-chat-entries): name, cloud icon, words, project tag and time run on together and wrap only when
+   the line is full. The face sits in its own cell beside the flow. */
+.chat .msg .entry {
+  min-width: 0;
   min-height: 24px;
-  font-size: 11px;
+  padding-top: 3px;
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
-.chat .msg small b {
+.chat .msg .entry > b {
   color: var(--ink);
   font-size: 12px;
   font-weight: 600;
-  white-space: nowrap;
+}
+
+.chat .msg .entry .to {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.chat .msg .entry .fun-mark {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* The cloud: a small icon right after the name; "In the cloud" is its hover and screen-reader name. */
+.chat .msg .chat-cloud {
+  display: inline-block;
+  margin: 0 3px;
+  color: var(--muted);
+  vertical-align: -2px;
+  line-height: 1;
 }
 
 .chat .msg .work,
 .chat .msg .life,
 .chat .msg .bubble {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
   padding: 0;
   background: none;
   font-size: 13px;
@@ -3760,10 +3776,37 @@ a.thread-link {
 }
 
 .chat .msg .bubble {
-  display: inline-block;
-  padding: 3px 9px;
+  display: inline;
+  padding: 2px 9px;
   border-radius: 10px;
   background: var(--chat-bubble, rgb(127 127 127 / 14%));
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* The project tag stays whole: inline-block moves it to the next line as one piece, and only a name wider than the
+   line is cut with an ellipsis. */
+.chat .msg .entry .chat-project {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: bottom;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat .msg .entry .chat-project .chat-project-dot {
+  display: inline-block;
+  margin-right: 3px;
+  vertical-align: 1px;
+}
+
+.chat .msg .entry time {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .chat .msg.life {
@@ -3823,6 +3866,11 @@ a.thread-link {
   height: 9px;
   margin-right: 4px;
   box-shadow: 0 0 0 1px rgb(0 0 0 / 13%);
+}
+
+/* The project tag after the words already shows the project's dot, so the title's own dot would say it twice. */
+.chat .msg .entry .thread-tag .chat-project-dot {
+  display: none;
 }
 
 .chat .conversation {

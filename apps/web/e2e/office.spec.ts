@@ -277,7 +277,7 @@ test("Dark mode: work lines in the chat are light text on a dark bubble", async 
   // Light text on a dark bubble: far apart, never white on white.
   expect(light(ink) - light(bubble)).toBeGreaterThan(120);
   // A line that names its thread shows where it runs by where its link opens, not in the small print.
-  await expect(line.locator("xpath=../..").locator("small")).not.toContainText("in the cloud");
+  await expect(line.locator("xpath=..")).not.toContainText("in the cloud");
 });
 
 test("Dark mode: a thread's title in a Chat line is readable (contrast of at least 4.5 to 1)", async ({
