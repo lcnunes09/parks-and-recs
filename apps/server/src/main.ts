@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { parseGithubRepos, parseMaxExtras, parseRoster, parseThreadOrder } from "@parks-and-recs/core";
@@ -14,6 +15,17 @@ const threadOrder = parseThreadOrder(rosterText);
 const maxExtras = parseMaxExtras(rosterText);
 // The repositories whose pull request state the office may read, read-only (none listed means not connected).
 const githubRepos = parseGithubRepos(rosterText);
+// This clone's own GitHub address: its pull requests are read without anything having to be listed.
+const originUrl = (() => {
+  try {
+    return execFileSync("git", ["remote", "get-url", "origin"], {
+      cwd: new URL("../../../", import.meta.url),
+      encoding: "utf8",
+    }).trim();
+  } catch {
+    return undefined; // not a git copy, such as a downloaded zip
+  }
+})();
 const config = loadConfig(process.env, homedir());
 
 const office = await startOffice({
@@ -27,6 +39,7 @@ const office = await startOffice({
   readDefinition: definitionReader(new URL("../../../team/agents/", import.meta.url)),
   // Looks for waiting updates when the office starts and a few times a day (read-only unless you turned auto on).
   githubRepos,
+  ...(originUrl !== undefined ? { githubOriginUrl: originUrl } : {}),
   updateChecks: { run: runUpdateCheck(config.home) },
   say: (message) => {
     console.log(message);

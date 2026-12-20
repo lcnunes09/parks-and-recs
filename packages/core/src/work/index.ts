@@ -34,7 +34,18 @@ export {
   type PullRequestSource,
   type PullRequestState,
   type PullRequestStatus,
+  type RepoReading,
+  type RepoReadState,
 } from "./pull-requests.ts";
+export {
+  parseRepoList,
+  parseRepoName,
+  repoWithout,
+  reposWith,
+  resolveReadRepos,
+  type ReadRepo,
+  type ReadRepoSource,
+} from "./github-repos.ts";
 export { waitingWords, type WaitingWords } from "./waiting-words.ts";
 export {
   roleOfKey,

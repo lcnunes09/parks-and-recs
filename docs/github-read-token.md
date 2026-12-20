@@ -10,18 +10,37 @@ link to GitHub.
 ## One-time setup (about two minutes)
 
 1. On GitHub: **Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token**.
-2. Resource owner: you. Repository access: **Only select repositories**, then pick the repositories you list below.
+2. Resource owner: you. Repository access: **Only select repositories**, then pick this repository and any other you want the office to read (see "Which repositories are read").
 3. Permissions: **Pull requests: Read-only** (Metadata read-only is added for you). Nothing else.
 4. Choose a short expiry (90 days is fine) and copy the token (it starts with `github_pat_`).
-5. Add one line to `~/.parks-and-recs/office.env` on the computer that runs the office:
+5. Save it on the computer that runs the office. Paste this into a terminal, then paste the token when it asks
+   (nothing shows while you paste; press Enter). It replaces an older token line if there is one:
 
    ```
-   GITHUB_READ_TOKEN=github_pat_...
+   printf 'Paste the GitHub token, then press Enter: '; stty -echo; read T; stty echo; echo; f=~/.parks-and-recs/office.env; touch "$f"; chmod 600 "$f"; { grep -v '^GITHUB_READ_TOKEN=' "$f"; printf 'GITHUB_READ_TOKEN=%s\n' "$T"; } > "$f.new" && mv "$f.new" "$f"; chmod 600 "$f"; unset T
    ```
 
-6. List the repositories in `team/roster.yaml` under `github_repos:` as `owner/name` (the file already lists this
-   repository). The office reads nothing that is not on that list.
-7. Restart the office (`parks-update` does it).
+6. Restart the office (`parks-update` does it).
+
+## Which repositories are read
+
+You do not list anything for the repository you cloned: the office reads that one by itself, from the address the
+clone came from (`git remote get-url origin`). To read others, such as another project you work on, run this in a
+terminal in the office folder, once per repository (or several names at once):
+
+```
+npm run office:github-repos -- add owner/name
+```
+
+It saves them in `~/.parks-and-recs/office.env` (readable only by you), so you never edit a file by hand, and then
+tells you to restart the office. Two more commands: `-- list` shows what is read and where each came from, and
+`-- remove owner/name` stops reading one.
+
+The token must cover each repository (step 2). The Control tower has a "Pull requests on GitHub" card that shows,
+for each repository, whether it is read, waiting for its first read, or not read because the token cannot see it.
+
+`team/roster.yaml` may also have an optional `github_repos:` list for repositories everyone who uses that file
+should read. Normally leave it out.
 
 ## How it behaves
 

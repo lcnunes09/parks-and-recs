@@ -1,3 +1,4 @@
+import type { PullRequestReading } from "@parks-and-recs/core";
 import {
   nameOf,
   NO_MODEL_RULES,
@@ -17,6 +18,7 @@ import { BadgeIcon, OutsideToolChip } from "./HarnessIcons.tsx";
 import { runBadge } from "../office-model/index.ts";
 import { OfficeCodeCard, type OfficeCodeActions } from "./OfficeCodeCard.tsx";
 import { ReleasesTable } from "./ReleasesTable.tsx";
+import { GithubReadCard } from "./GithubReadCard.tsx";
 import { ModelChip, ModelRulesPanel, type ModelAction } from "./ModelRule.tsx";
 
 export interface ControlTowerTabProps {
@@ -38,6 +40,8 @@ export interface ControlTowerTabProps {
   /** Rosa's releases: the Releases table shows each project she may release. Left out, there is no table. */
   readonly releases?: ReleasesView;
   readonly onOpenReleaseBoard?: () => void;
+  /** Which repositories the office reads pull requests from. Left out, there is no card. */
+  readonly githubReading?: PullRequestReading;
 }
 
 /**
@@ -57,6 +61,7 @@ export function ControlTowerTab({
   phone = false,
   releases,
   onOpenReleaseBoard,
+  githubReading,
 }: ControlTowerTabProps) {
   const titleOf = (agentId: string) => rows.find((r) => r.agentId === agentId)?.title ?? agentId;
   return (
@@ -71,6 +76,7 @@ export function ControlTowerTab({
           {...(officeCodeActions ? { actions: officeCodeActions } : {})}
         />
       )}
+      {githubReading !== undefined && <GithubReadCard reading={githubReading} />}
       <ModelRulesPanel rows={rows} rules={modelRules} onModelAction={onModelAction} />
       <p className="lede">
         How each agent is set up to work: standing rules, not what is happening now. What waits for you right

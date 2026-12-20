@@ -1,4 +1,11 @@
-import type { PullRequestReading, PullRequestRecord, PullRequestSource } from "@parks-and-recs/core";
+import type {
+  PullRequestReading,
+  PullRequestRecord,
+  PullRequestSource,
+  ReadRepo,
+  RepoReading,
+  RepoReadState,
+} from "@parks-and-recs/core";
 import { GithubRefusedError } from "./github-pull-requests.ts";
 
 /** About a minute at first, doubling up to ten minutes while nothing changes (read-pr-state-for-phases). */
@@ -9,8 +16,8 @@ export const FAILURES_BEFORE_OLD = 3;
 
 export interface PullRequestWatchDeps {
   readonly source: PullRequestSource;
-  /** The repositories the owner listed. Nothing else is ever read. */
-  readonly repos: readonly string[];
+  /** The repositories to read (this clone's own, the ones added here, the roster's). Nothing else is ever read. */
+  readonly repos: readonly ReadRepo[];
   /** Whether a read token is set. The token itself never comes in here, so it cannot be logged or sent on. */
   readonly hasToken: boolean;
   /** Called when what windows should show changed. */
@@ -24,6 +31,8 @@ export interface PullRequestWatchDeps {
 export class PullRequestWatch {
   private readonly deps: PullRequestWatchDeps;
   private records: readonly PullRequestRecord[] = [];
+  private readonly byRepo = new Map<string, PullRequestRecord[]>();
+  private readonly states = new Map<string, RepoReadState>();
   private status: PullRequestReading["status"];
   private failures = 0;
   private wait = WATCH_MIN_MS;
@@ -36,39 +45,58 @@ export class PullRequestWatch {
   }
 
   reading(): PullRequestReading {
-    return { status: this.status, records: this.records };
+    const repos: RepoReading[] = this.deps.repos.map((r) => ({
+      repo: r.repo,
+      source: r.source,
+      state: this.states.get(r.repo) ?? "not-yet",
+    }));
+    return { status: this.status, records: this.records, repos, hasToken: this.deps.hasToken };
   }
 
   /** Reads once and returns how long to wait before the next read. */
   async poll(): Promise<number> {
     if (this.deps.repos.length === 0 || !this.deps.hasToken) return WATCH_MAX_MS;
-    try {
-      const all: PullRequestRecord[] = [];
-      for (const repo of this.deps.repos) all.push(...(await this.deps.source.list(repo)));
-      const changed = JSON.stringify(all) !== JSON.stringify(this.records);
-      this.records = all;
-      this.failures = 0;
-      this.status = "connected";
-      this.wait = changed ? WATCH_MIN_MS : Math.min(this.wait * 2, WATCH_MAX_MS);
-      // The first good read is news even when it finds nothing: the office goes from not connected to connected.
-      this.tell();
-      return this.wait;
-    } catch (error) {
-      if (error instanceof GithubRefusedError) {
-        this.records = [];
-        this.status = "not_connected";
-        this.tell();
-        return WATCH_MAX_MS;
+    let failed = false;
+    let refused = 0;
+    for (const { repo } of this.deps.repos) {
+      try {
+        this.byRepo.set(repo, [...(await this.deps.source.list(repo))]);
+        this.states.set(repo, "read");
+      } catch (error) {
+        if (error instanceof GithubRefusedError) {
+          // The token cannot see this one: drop what it said and carry on with the others.
+          this.byRepo.delete(repo);
+          this.states.set(repo, "refused");
+          refused += 1;
+        } else {
+          failed = true;
+        }
       }
+    }
+    const all = this.deps.repos.flatMap((r) => this.byRepo.get(r.repo) ?? []);
+    const changed = JSON.stringify(all) !== JSON.stringify(this.records);
+    this.records = all;
+    if (refused === this.deps.repos.length) {
+      this.status = "not_connected";
+      this.tell();
+      return WATCH_MAX_MS;
+    }
+    if (failed) {
       this.failures += 1;
       if (this.failures >= FAILURES_BEFORE_OLD) this.status = "old";
       this.tell();
       return Math.min(WATCH_MIN_MS * 2 ** Math.min(this.failures, 4), WATCH_MAX_MS);
     }
+    this.failures = 0;
+    this.status = "connected";
+    this.wait = changed ? WATCH_MIN_MS : Math.min(this.wait * 2, WATCH_MAX_MS);
+    // The first good read is news even when it finds nothing: the office goes from not connected to connected.
+    this.tell();
+    return this.wait;
   }
 
   private fingerprint(): string {
-    return JSON.stringify([this.status, this.records]);
+    return JSON.stringify([this.status, this.records, [...this.states]]);
   }
 
   private tell(): void {
