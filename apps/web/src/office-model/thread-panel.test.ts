@@ -195,6 +195,24 @@ describe("the title of a row with no name (fix-thread-names-and-status)", () => 
   const titleOf = (over: Partial<LoneRow>) =>
     panel({ threads: { lone: [lone(over)], waiting: [] } }).groups[0]?.rows[0]?.title;
 
+  const lineTitleOf = (over: Record<string, unknown>) =>
+    panel({
+      threads: {
+        lone: [],
+        waiting: [
+          { sessionId: "w1", project: "parks-and-recs", skill: "generalist", since: NOW - MIN, ...over },
+        ],
+      },
+    }).groups[0]?.rows[0]?.title;
+
+  it("names a thread waiting in line by its branch when it has no name", () => {
+    expect(lineTitleOf({ branch: "claude/project-thread-zgwgq6" })).toBe("claude/project-thread-zgwgq6");
+  });
+
+  it("a thread in line with neither a name nor a branch is still Untitled thread", () => {
+    expect(lineTitleOf({})).toBe("Untitled thread");
+  });
+
   it("uses the branch name instead of Untitled thread", () => {
     expect(titleOf({ branch: "claude/project-thread-0p5qwz" })).toBe("claude/project-thread-0p5qwz");
   });

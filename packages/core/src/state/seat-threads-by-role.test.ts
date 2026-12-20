@@ -245,3 +245,55 @@ describe("a role named in the first message (seat-threads-by-role)", () => {
     expect(feature?.steps.map((step) => step.stage)).toEqual(["build", "review", "ship"]);
   });
 });
+
+describe("a silent cloud thread lets go of its seat (find-thread-role-reliably, ghost seats)", () => {
+  const limited: Roster = { ...roster, maxExtras: () => 0 };
+  const HOUR = 60 * MINUTE;
+  /** A cloud thread that asked for an approval and then went silent: its session never says it ended. */
+  const stuck = (id: string) => [
+    start(id, "Builder: Old", T0, { runsIn: "cloud" }),
+    note(id, "approval_requested", T0 + MINUTE, { runsIn: "cloud" }),
+  ];
+
+  it("does not keep the right teammate busy for a new thread long after it went quiet", () => {
+    const events = [...stuck("old"), start("new", "Builder: New", T0 + 2 * HOUR)];
+    expect(waitingThreads(events, clock(T0 + 2 * HOUR + 5_000), limited)).toEqual([]);
+    expect(working(events, T0 + 2 * HOUR + 5_000, limited)).toEqual(["builder"]);
+  });
+
+  it("is never listed as waiting itself once it has been quiet that long", () => {
+    const events = [start("busy", "Builder: Busy", T0), ...stuck("old")];
+    expect(waitingThreads(events, clock(T0 + 2 * HOUR), limited)).toEqual([]);
+  });
+
+  it("still holds its seat while it is only a few minutes quiet", () => {
+    const events = [...stuck("old"), start("new", "Builder: New", T0 + 5 * MINUTE)];
+    expect(waitingThreads(events, clock(T0 + 6 * MINUTE), limited)).toEqual([
+      expect.objectContaining({ sessionName: "Builder: New" }),
+    ]);
+  });
+
+  it("a thread on your own computer that waits for you keeps its seat, as before", () => {
+    const events = [
+      start("mine", "Builder: Mine", T0),
+      note("mine", "approval_requested", T0 + MINUTE),
+      start("new", "Builder: New", T0 + 2 * HOUR),
+    ];
+    expect(waitingThreads(events, clock(T0 + 2 * HOUR + 5_000), limited)).toEqual([
+      expect.objectContaining({ sessionName: "Builder: New" }),
+    ]);
+  });
+});
+
+describe("a thread in line carries its branch, so it can be named", () => {
+  it("passes the branch of a thread that was never named", () => {
+    const limited: Roster = { ...roster, maxExtras: () => 0 };
+    const events = [
+      start("a", "Builder: One"),
+      note("b", "prompt_received", T0 + 1_000, { role: "builder", branch: "claude/project-thread-abc123" }),
+    ];
+    expect(waitingThreads(events, clock(T0 + 5_000), limited)).toEqual([
+      expect.objectContaining({ sessionId: "b", branch: "claude/project-thread-abc123" }),
+    ]);
+  });
+});

@@ -431,13 +431,14 @@ function chatRow(chat: ChatRow): PanelRow {
   };
 }
 
+/** The text itself, or nothing when there is none. */
+const nonEmpty = (text: string | undefined): string | undefined =>
+  text === undefined || text === "" ? undefined : text;
+
 function lineRows(threads: ThreadBoard, rows: readonly AgentRow[], now: number): PanelRow[] {
   return threads.waiting.map((thread, index) => ({
     key: `line:${thread.sessionId}`,
-    title:
-      (titleWithoutRole(thread.sessionName) ?? "") === ""
-        ? "Untitled thread"
-        : (titleWithoutRole(thread.sessionName) as string),
+    title: nonEmpty(titleWithoutRole(thread.sessionName)) ?? thread.branch ?? "Untitled thread",
     project: thread.project,
     state: "line" as const,
     stateWords: inLineWords(thread, index + 1, now, rows),

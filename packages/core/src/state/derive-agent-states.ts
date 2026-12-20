@@ -341,6 +341,8 @@ export interface WaitingThread {
   readonly sessionId: string;
   readonly project: string;
   readonly sessionName?: string;
+  /** The branch it works on, to name a thread that was never named. */
+  readonly branch?: string;
   /** The skill it waits for: a teammate role id such as "builder". */
   readonly skill: string;
   /** When it started waiting, in milliseconds since the epoch. */
@@ -362,6 +364,7 @@ export function waitingFrom(engine: EngineState, clock: Clock, roster: Roster): 
       sessionId: session.sessionId,
       project: session.project,
       ...(session.sessionName !== undefined ? { sessionName: session.sessionName } : {}),
+      ...(session.branch !== undefined ? { branch: session.branch } : {}),
       skill: seat.skill ?? "",
       since: seat.waitedSince ?? session.sessionSince,
       ...(session.runsIn !== undefined ? { runsIn: session.runsIn } : {}),
@@ -380,9 +383,11 @@ export function waitingThreads(events: Iterable<AgentEvent>, clock: Clock, roste
 /** A thread that sends nothing for this long lets its teammate go (the same 30 minutes the Cloud crew uses). */
 const SEAT_QUIET_MS = CLOUD_QUIET_MS;
 
-/** When a session stops holding its teammate: when it ends, 30 quiet minutes after its last note, never while it waits for you. */
+/** When a session stops holding its teammate: when it ends, 30 quiet minutes after its last note, never while it waits for you (on your own computer). */
 function seatEnd(session: SessionState): number {
-  if (session.state === "blocked") return Number.POSITIVE_INFINITY;
+  // A cloud thread that goes quiet has gone, even while it waited for you: the office shows it no longer, and it must
+  // not hold a teammate or a place in the line for a thread that is still alive.
+  if (session.state === "blocked" && session.runsIn !== "cloud") return Number.POSITIVE_INFINITY;
   if (session.state === "done") return session.lastEventAt;
   return session.lastEventAt + SEAT_QUIET_MS;
 }
