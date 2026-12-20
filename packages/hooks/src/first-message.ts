@@ -43,15 +43,23 @@ export function firstMessageOf(log: string): string | undefined {
 }
 
 /**
- * The first message of the session log at `transcriptPath`, read from the start of the file only. The path comes
- * from the hook's payload, so it must be a `.jsonl` file inside the Claude folder under `home`; anything else, and
- * any trouble reading, gives nothing.
+ * The session log a hook's payload points to, or nothing: it must be a `.jsonl` file inside the Claude folder under
+ * `home`. The path comes from the payload, so anything else is refused.
  */
-export function readFirstMessage(transcriptPath: unknown, home: string): string | undefined {
+export function logFileOf(transcriptPath: unknown, home: string): string | undefined {
   if (typeof transcriptPath !== "string") return undefined;
   const claudeFolder = resolve(join(home, ".claude")) + sep;
   const file = resolve(transcriptPath);
-  if (!file.startsWith(claudeFolder) || !file.endsWith(".jsonl")) return undefined;
+  return file.startsWith(claudeFolder) && file.endsWith(".jsonl") ? file : undefined;
+}
+
+/**
+ * The first message of the session log at `transcriptPath`, read from the start of the file only. Anything that is
+ * not a log inside the Claude folder, and any trouble reading, gives nothing.
+ */
+export function readFirstMessage(transcriptPath: unknown, home: string): string | undefined {
+  const file = logFileOf(transcriptPath, home);
+  if (file === undefined) return undefined;
   try {
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- checked above: a log inside the Claude folder
     const descriptor = openSync(file, "r");

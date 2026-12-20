@@ -100,7 +100,7 @@ describe("a row with no desk", () => {
     expect(warning.textContent).toContain("Needs fixing: no title");
     const row = warning.closest("article") as HTMLElement;
     expect(row.classList.contains("fix")).toBe(true);
-    expect(within(row).getByText("⚠")).toBeTruthy();
+    expect(row.querySelector(".fix-mark")).not.toBeNull();
   });
 
   it("shows a row that has a title with no warning", () => {

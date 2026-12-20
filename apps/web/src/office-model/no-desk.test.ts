@@ -107,8 +107,8 @@ describe("what a row in line carries", () => {
 
   it("marks a thread with no title as needing a fix, and invents nothing else", () => {
     const shown = lineRow(inLine({ state: "thinking", worked: true }, ["sessionName"]));
-    expect(shown.needsFixing).toBe("Needs fixing: no title");
-    expect(lineRow(inLine({ state: "thinking", worked: true })).needsFixing).toBeUndefined();
+    expect(shown.titleMissing).toBe(true);
+    expect(lineRow(inLine({ state: "thinking", worked: true })).titleMissing).toBeUndefined();
   });
 });
 

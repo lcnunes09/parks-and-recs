@@ -96,9 +96,13 @@ export function firstLinesOf(message: string | undefined): FirstLines {
  * the rest of the message never leaves the computer.
  */
 export function threadTitleOf(message: string | undefined): string | undefined {
-  const title = TITLE_LINE.exec((message ?? "").slice(0, CHARACTERS_LOOKED_AT))?.[1]?.trim();
+  return plainTitle(TITLE_LINE.exec((message ?? "").slice(0, CHARACTERS_LOOKED_AT))?.[1]);
+}
+
+/** A title as it may be sent: one line of plain text, at most 80 characters, never empty. */
+export function plainTitle(text: unknown): string | undefined {
+  if (typeof text !== "string") return undefined;
+  const title = text.trim();
   // eslint-disable-next-line no-control-regex -- a title is one line of plain text
-  return title !== undefined && title !== "" && title.length <= 80 && !/[\u0000-\u001f\u007f]/.test(title)
-    ? title
-    : undefined;
+  return title !== "" && title.length <= 80 && !/[\u0000-\u001f\u007f]/.test(title) ? title : undefined;
 }

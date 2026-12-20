@@ -36,9 +36,6 @@
   --pr-ready-ink: #2f6f4f;
   --pr-ready-fill: #e8f2ea;
   /* A row that needs fixing (no title or no role): yellow, dashed and marked, never the orange of an ask. */
-  --fix-ink: #6b5200;
-  --fix-fill: #fff6d6;
-  --fix-line: #c9a227;
   --radius: 12px;
   color-scheme: light;
 }
@@ -69,9 +66,6 @@
     --pr-failing-fill: #38301f;
     --pr-ready-ink: #8fd1a5;
     --pr-ready-fill: #1f3a2c;
-    --fix-ink: #f0d98a;
-    --fix-fill: #3a3216;
-    --fix-line: #a88a22;
     color-scheme: dark;
   }
 }
@@ -2763,15 +2757,7 @@ a.thread-link {
 /* A row that reports no title or role: yellow, dashed and marked with a triangle (show-working-threads-without-desk). */
 .thread-row.fix {
   border: 1px dashed var(--fix-line);
-  background: var(--fix-fill);
-}
-
-.thread-row .fix-line {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  color: var(--fix-ink);
-  font-weight: 600;
+  background: var(--fix-bg);
 }
 
 /* No teammate yet: a dashed round portrait with a small desk, and one quiet note under the chips. */
@@ -5096,4 +5082,34 @@ a.thread-link {
 
 .checks-note code {
   font-size: 12px;
+}
+
+/* "Needs fixing" lines (show-real-thread-titles, section 20.4): yellow with a triangle, so colour is never alone. */
+:root {
+  --fix-bg: #fff4e0;
+  --fix-line: #e0b060;
+  --fix-text: #7a4a00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fix-bg: #3a2e1a;
+    --fix-line: #8a6a2a;
+    --fix-text: #f2c98a;
+  }
+}
+.fix-mark {
+  flex: none;
+  margin-right: 5px;
+  vertical-align: -2px;
+}
+.thread-title.needs-fixing {
+  color: var(--fix-text);
+  background: var(--fix-bg);
+  border-radius: 6px;
+  padding: 0 6px;
+}
+.role-mark.needs-fixing {
+  border: 1px solid var(--fix-line);
+  background: var(--fix-bg);
+  color: var(--fix-text);
 }

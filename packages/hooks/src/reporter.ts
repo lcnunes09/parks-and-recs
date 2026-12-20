@@ -13,6 +13,7 @@ import { runsInFrom } from "./runs-in.ts";
 import { reportsItself } from "./settings.ts";
 import { CLAUDE_CODE, type HookTable } from "./hook-mapping.ts";
 import { pullRequestOpened } from "./pull-request.ts";
+import { threadTitleOf } from "./first-lines.ts";
 import { toEvent } from "./to-event.ts";
 import type { UsageReading, UsageTarget } from "./usage/read-usage.ts";
 import { usageTarget } from "./usage/usage-target.ts";
@@ -76,6 +77,11 @@ export interface ReporterDeps {
     /** Whether this session's log was already looked at (or its role already sent). */
     readonly isRead: (sessionId: string) => boolean;
     readonly markRead: (sessionId: string) => void;
+    /** The thread's name from the same log (show-real-thread-titles); left out, no name is read from the log. */
+    readonly title?: (payload: unknown) => string | undefined;
+    /** The name last sent for this session from the log, when one was. */
+    readonly titleSent?: (sessionId: string) => string | undefined;
+    readonly markTitle?: (sessionId: string, title: string) => void;
   };
   /**
    * Cloud only: told who the thread is each time a note is sent (its session, project and role), so a command the
@@ -279,6 +285,32 @@ function firstMessageFrom(
   }
 }
 
+/**
+ * The thread's name from its log, for a note that carries no title of its own (show-real-thread-titles). It looks on
+ * every note until a name is found, then only when a turn ends (a rename), and sends a name only when it is new.
+ * Never at the session's first note or first prompt, when the log holds nothing yet.
+ */
+function logTitleFrom(
+  deps: ReporterDeps,
+  payload: unknown,
+  sessionId: string | undefined,
+): string | undefined {
+  const log = deps.sessionLog;
+  if (log?.title === undefined || sessionId === undefined || BEFORE_THE_LOG.has(deps.hookName))
+    return undefined;
+  if (typeof payload === "object" && payload !== null && "session_title" in payload) return undefined;
+  try {
+    const sent = log.titleSent?.(sessionId);
+    if (sent !== undefined && deps.hookName !== "Stop") return undefined;
+    const title = log.title(payload);
+    if (title === undefined || title === sent) return undefined;
+    log.markTitle?.(sessionId, title);
+    return title;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Remembers that this session's role is settled; a failure to remember only means one more look later. */
 function markRead(deps: ReporterDeps, sessionId: string): void {
   try {
@@ -295,9 +327,13 @@ async function reportFromTheCloud(deps: ReporterDeps, payload: unknown): Promise
   const sessionId = sessionIdOf(payload);
   // A note that is not the first prompt looks once at the log's first message, for the role an older reporter missed.
   const firstMessage = firstMessageFrom(deps, payload, sessionId);
+  // A thread whose notes carry no title takes the name its log records (the wrapper's title line comes first).
+  const logTitle =
+    threadTitleOf(firstMessage) === undefined ? logTitleFrom(deps, payload, sessionId) : undefined;
   // Cloud work shows as the team at their own desks: a main session is Sam, as on your computers.
   const event = toEvent(deps.hookName, payload, {
     firstMessage,
+    logTitle,
     defaultAgent: CLAUDE_CODE.agent,
     rosterIds: new Set(parseRoster(deps.readRoster()).map((agent) => agent.id)),
     now: deps.now(),

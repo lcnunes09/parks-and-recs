@@ -385,6 +385,94 @@ describe("runReporter", () => {
       });
     });
 
+    describe("a thread's title from its session log (show-real-thread-titles)", () => {
+      const titleLog = (initial: string | undefined) => {
+        let title = initial;
+        const sent = new Map<string, string>();
+        return {
+          rename: (next: string) => void (title = next),
+          sent,
+          firstMessage: vi.fn((): string | undefined => undefined),
+          isRead: () => true,
+          markRead: () => undefined,
+          title: vi.fn((): string | undefined => title),
+          titleSent: (id: string) => sent.get(id),
+          markTitle: (id: string, value: string) => void sent.set(id, value),
+        };
+      };
+      const note = (
+        log: NonNullable<ReporterDeps["sessionLog"]>,
+        hookName = "PreToolUse",
+        extra: object = {},
+      ) =>
+        cloud({
+          hookName,
+          readStdin: () =>
+            Promise.resolve(JSON.stringify({ ...payloads[hookName as "PreToolUse"], ...extra })),
+          sessionLog: log,
+        });
+
+      it("a thread with no title on its notes gets the name its log records", async () => {
+        const { d, sendToRelay } = note(titleLog("Spec writer: Plan the export"));
+        await runReporter(d);
+        expect(sendToRelay.mock.calls[0]?.[0]).toMatchObject({ sessionName: "Spec writer: Plan the export" });
+      });
+
+      it("a title the app passes with the note is used and the log is not read", async () => {
+        const log = titleLog("From the log");
+        const { d, sendToRelay } = note(log, "PreToolUse", { session_title: "From the app" });
+        await runReporter(d);
+        expect(sendToRelay.mock.calls[0]?.[0]).toMatchObject({ sessionName: "From the app" });
+        expect(log.title).not.toHaveBeenCalled();
+      });
+
+      it("once a name was sent the log is left alone, until the turn ends", async () => {
+        const log = titleLog("First name");
+        await runReporter(note(log).d);
+        await runReporter(note(log).d);
+        expect(log.title).toHaveBeenCalledTimes(1);
+        log.rename("Second name");
+        const stop = note(log, "Stop");
+        await runReporter(stop.d);
+        expect(stop.sendToRelay.mock.calls[0]?.[0]).toMatchObject({ sessionName: "Second name" });
+      });
+
+      it("a name that did not change at the end of a turn is not sent again", async () => {
+        const log = titleLog("Same name");
+        await runReporter(note(log).d);
+        const stop = note(log, "Stop");
+        await runReporter(stop.d);
+        expect(stop.sendToRelay.mock.calls[0]?.[0]).not.toHaveProperty("sessionName");
+      });
+
+      it("a log with no name is looked at again on the next note", async () => {
+        const log = titleLog(undefined);
+        await runReporter(note(log).d);
+        await runReporter(note(log).d);
+        expect(log.title).toHaveBeenCalledTimes(2);
+      });
+
+      it("never looks before the log holds anything (first note, first prompt)", async () => {
+        const log = titleLog("A name");
+        await runReporter(note(log, "SessionStart").d);
+        await runReporter(note(log, "UserPromptSubmit").d);
+        expect(log.title).not.toHaveBeenCalled();
+      });
+
+      it("a log that cannot be read never stops the note", async () => {
+        const log = {
+          ...titleLog("x"),
+          title: () => {
+            throw new Error("EACCES");
+          },
+        };
+        const { d, sendToRelay } = note(log);
+        await runReporter(d);
+        expect(sendToRelay).toHaveBeenCalledOnce();
+        expect(sendToRelay.mock.calls[0]?.[0]).not.toHaveProperty("sessionName");
+      });
+    });
+
     it("says which reporter build made the note, as a number and nothing more", async () => {
       const { d, sendToRelay } = cloud({ reporterBuild: () => 7 });
       await runReporter(d);
