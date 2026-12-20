@@ -1,4 +1,4 @@
-import { NoReleasesError, type HealthAnswer, type UpdaterPorts } from "./ports.ts";
+import { InstallFileNotReady, NoReleasesError, type HealthAnswer, type UpdaterPorts } from "./ports.ts";
 
 export type { UpdaterPorts } from "./ports.ts";
 
@@ -13,7 +13,9 @@ export type UpdateResult =
   | { status: "port_taken"; version: string; answering: string }
   | { status: "failed"; version: string }
   /** The project this copy updates from has published no release yet (a new fork, for example). */
-  | { status: "no_releases"; repo: string };
+  | { status: "no_releases"; repo: string }
+  /** The release is published but its install file is not attached (still building, or the build failed). */
+  | { status: "install_file_not_ready"; version: string };
 
 export type RestartResult =
   | { status: "restarted"; version: string | null }
@@ -59,6 +61,18 @@ async function pruneOldVersions(
   }
 }
 
+/** Says whether the install file is still being built or the build did not finish. Only the second names the workflow. */
+function sayInstallFileNotReady(ports: UpdaterPorts, error: InstallFileNotReady): void {
+  if (error.status === "building") {
+    ports.log("The install file is still being built, try again in a few minutes.");
+    ports.log("Nothing was changed.");
+    return;
+  }
+  ports.log(`The build of the install file for ${error.tag} did not finish.`);
+  ports.log("To fix it: open the Release workflow on GitHub, choose Re-run all jobs, wait a few minutes,");
+  ports.log("then run parks-update again. Nothing was changed.");
+}
+
 /**
  * The "deploy" for a local app: download the latest release, verify it, install it next to the
  * running version, switch, restart and confirm health; switch back automatically if it is unhealthy.
@@ -83,7 +97,14 @@ export async function updateOffice(ports: UpdaterPorts): Promise<UpdateResult> {
   }
 
   ports.log(`Downloading ${latest}...`);
-  const download = await ports.releases.download(latest);
+  let download;
+  try {
+    download = await ports.releases.download(latest);
+  } catch (error) {
+    if (!(error instanceof InstallFileNotReady)) throw error;
+    sayInstallFileNotReady(ports, error);
+    return { status: "install_file_not_ready", version: error.tag };
+  }
   try {
     const actual = await ports.hasher.sha256(download.packagePath);
     if (actual !== download.expectedSha256) {

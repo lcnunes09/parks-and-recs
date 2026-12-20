@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { NoReleasesError } from "./ports.ts";
+import { InstallFileNotReady, NoReleasesError } from "./ports.ts";
 import { restartOffice, rollbackOffice, updateOffice, type UpdaterPorts } from "./update-office.ts";
 
 /** In-memory fakes for every port, recording what happened so tests can assert on it. */
@@ -9,6 +9,8 @@ function fakes(options: {
   latest?: string;
   /** The project has no releases yet. */
   noReleases?: boolean;
+  /** The release exists but its install file is not attached. */
+  installFile?: "building" | "missing";
   checksumMatches?: boolean;
   healthy?: (tag: string) => boolean;
   serviceInstalled?: boolean;
@@ -29,6 +31,8 @@ function fakes(options: {
           : Promise.resolve(options.latest ?? "v1.1.0"),
       download: (tag) => {
         log.push(`download ${tag}`);
+        if (options.installFile !== undefined)
+          return Promise.reject(new InstallFileNotReady(tag, options.installFile));
         return Promise.resolve({
           packagePath: `/tmp/${tag}.tgz`,
           expectedSha256: "a".repeat(64),
@@ -83,6 +87,38 @@ function fakes(options: {
 }
 
 describe("updateOffice", () => {
+  it("while the install file is still being built, says so, never mentions the Release workflow, changes nothing", async () => {
+    const { ports, log, state } = fakes({
+      current: "v1.0.0",
+      installed: ["v1.0.0"],
+      installFile: "building",
+    });
+
+    expect(await updateOffice(ports)).toEqual({ status: "install_file_not_ready", version: "v1.1.0" });
+
+    const said = log.filter((line) => line.startsWith("log:")).join("\n");
+    expect(said).toContain("The install file is still being built, try again in a few minutes.");
+    expect(said).not.toMatch(/workflow/i);
+    expect(said).toMatch(/nothing was changed/i);
+    expect(state.current).toBe("v1.0.0");
+    expect(state.installed).toEqual(["v1.0.0"]);
+  });
+
+  it("when the build did not finish, names the version and gives the steps to re-run it", async () => {
+    const { ports, log, state } = fakes({ current: "v1.0.0", installed: ["v1.0.0"], installFile: "missing" });
+
+    expect(await updateOffice(ports)).toEqual({ status: "install_file_not_ready", version: "v1.1.0" });
+
+    const said = log.filter((line) => line.startsWith("log:")).join("\n");
+    expect(said).toContain("v1.1.0");
+    expect(said).toMatch(/did not finish/i);
+    expect(said).toMatch(/Release workflow/);
+    expect(said).toMatch(/Re-run all jobs/);
+    expect(said).toMatch(/parks-update again/);
+    expect(said).toMatch(/nothing was changed/i);
+    expect(state.current).toBe("v1.0.0");
+  });
+
   it("a copy with no releases yet gets a plain line and an offer, not an error, and nothing changes", async () => {
     const { ports, log, state } = fakes({ current: "v1.0.0", installed: ["v1.0.0"], noReleases: true });
 
