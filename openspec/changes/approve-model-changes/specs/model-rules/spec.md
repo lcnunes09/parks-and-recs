@@ -157,32 +157,36 @@ the flow is red. The teammate's row carries a calm dashed chip, "<model> · not 
 - **THEN** its note goes away by itself
 
 ### Requirement: Buttons that change something
-Each note SHALL offer only buttons that record an approval, with the model and the reach in the label: **Allow
-<model> for this thread** and **Allow <model> for <project>**, or for a shift or the roster **Allow <model> for
-<teammate>**. A line under them says it is saved in the Control tower. There is no hide and no "Keep the rule":
-a note leaves when the model is back on the rule, the thread ends or is archived, or you allow it.
+Each note SHALL offer only buttons that record an approval. A button reads "Allow <model> · this thread only", "Allow <model> · all of <project>" or, for a shift or the roster, "Allow <model> · <teammate> everywhere", with a small grey hint under it ("Ends when the thread ends", "Covers N threads", "Covers every thread and shift"). A project name never stands alone on a button. Nothing says "saved" before a press. There is no hide and no "Keep the rule".
+
+#### Scenario: Before a press
+- **WHEN** a note is showing and nothing has been pressed
+- **THEN** it offers the buttons with their hints, and no line says anything is saved
 
 #### Scenario: Allow for this thread
-- **WHEN** you press Allow Opus 5.5 for this thread on Nova's note
+- **WHEN** you press Allow Opus 5.5 · this thread only on Nova's note
 - **THEN** the note goes away, the chip no longer says "not approved", the Models group shows the quiet line, and
   the Control tower lists the approval
 
 #### Scenario: Allow for the project
-- **WHEN** Nova and Leo are both in next-game on Opus 5.5 and you press Allow Opus 5.5 for next-game
-- **THEN** both notes go away at once, and the button had said "covers 2 threads"
+- **WHEN** Nova and Leo are both in next-game on Opus 5.5 and you press Allow Opus 5.5 · all of next-game
+- **THEN** both notes go away at once, and the hint had said "Covers 2 threads"
 
 #### Scenario: One project button
 - **WHEN** two threads of one project are on the same model
-- **THEN** the project button appears on the first note only, and says how many threads it covers
+- **THEN** the project button appears on the first note only, and its hint counts the live threads of that project on that model
 
-#### Scenario: A quiet line after allowing
+#### Scenario: After a press
 - **WHEN** you allow a model from a note
-- **THEN** one line stays in the group ("Allowed for this thread. Nova may use Opus 5.5 until it ends. Remove it
-  in the Control tower.") until the next change
+- **THEN** one quiet line replaces the buttons and stays in the group until the next change, with a Remove link that opens the Control tower
+
+#### Scenario: The quiet line names its reach
+- **WHEN** you allow Opus 5.5 for a thread, for next-game, or for Otto
+- **THEN** the line reads "Allowed for this thread until it ends", "Allowed for all of next-game until you remove it" or "Allowed for Otto everywhere until you remove it"
 
 #### Scenario: A button for a shift
 - **WHEN** a note is about Otto's Calendly check
-- **THEN** its button reads "Allow Fable 5.2 for Otto"
+- **THEN** its button reads "Allow Fable 5.2 · Otto everywhere"
 
 #### Scenario: No way to hide
 - **WHEN** a note is showing

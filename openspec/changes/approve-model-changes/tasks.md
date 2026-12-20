@@ -51,3 +51,4 @@
 - [x] 7.8 Rewrite the row chip ("<model> · not approved", dashed, calm), the Control tower line and the approvals list words with their reach
 - [x] 7.9 Browser tests for the scenarios in the model-rules spec, and design-check screenshots in light and dark, desktop and phone
 - [ ] 7.10 Owner check: switch a test thread to Opus, see the note in the Models group without the Needs you number changing, allow it for the thread and see it listed in the Control tower
+- [ ] 7.11 Reword the note buttons and the quiet line (reach in the label, grey hint, no "saved" before a press, Remove link to the Control tower); write failing tests for before and after a press and the three reaches; implement
