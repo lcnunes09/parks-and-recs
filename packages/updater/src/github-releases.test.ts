@@ -1,13 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { GitHubReleases, localTime, type Gh } from "./github-releases.ts";
-import { NoReleasesError } from "./ports.ts";
+import { InstallFileNotReady, NoReleasesError } from "./ports.ts";
 
 const SHA = "a".repeat(64);
 const TAG = "v0.6.0";
+const PUBLISHED = "2026-12-20T10:00:00Z";
 
 /** A fake `gh` that answers the REST calls the updater makes, and records them. */
-function fakeGh(fail?: (args: readonly string[]) => Error | undefined) {
+function fakeGh(fail?: (args: readonly string[]) => Error | undefined, listing?: string) {
   const calls: string[][] = [];
   const gh: Gh = (args) => {
     calls.push([...args]);
@@ -17,7 +18,10 @@ function fakeGh(fail?: (args: readonly string[]) => Error | undefined) {
     if (path.endsWith("/releases/latest")) return Promise.resolve(Buffer.from(`${TAG}\n`));
     if (path.endsWith(`/releases/tags/${TAG}`)) {
       return Promise.resolve(
-        Buffer.from(`11 parks-and-recs-${TAG}.tgz\n12 parks-and-recs-${TAG}.tgz.sha256\n13 notes.txt\n`),
+        Buffer.from(
+          listing ??
+            `${PUBLISHED}\n11 parks-and-recs-${TAG}.tgz uploaded\n12 parks-and-recs-${TAG}.tgz.sha256 uploaded\n13 notes.txt uploaded\n`,
+        ),
       );
     }
     if (path.endsWith("/assets/11")) return Promise.resolve(Buffer.from([0x1f, 0x8b, 0x00]));
@@ -61,12 +65,45 @@ describe("GitHubReleases", () => {
     }
   });
 
-  it("stops with a clear message when the release has no package", async () => {
+  it("stops when the release has no install file at all", async () => {
     const { gh } = fakeGh();
     await expect(new GitHubReleases(gh).download("v9.9.9")).rejects.toThrow();
     const empty: Gh = (args) =>
       args.some((a) => a.endsWith("/releases/tags/v0.6.0")) ? Promise.resolve(Buffer.from("")) : gh(args);
-    await expect(new GitHubReleases(empty).download(TAG)).rejects.toThrow(/has no parks-and-recs-v0.6.0.tgz/);
+    await expect(new GitHubReleases(empty).download(TAG)).rejects.toBeInstanceOf(InstallFileNotReady);
+  });
+
+  it("says 'building' for a young release whose files are not attached yet", async () => {
+    const { gh } = fakeGh(undefined, `${PUBLISHED}\n11 parks-and-recs-${TAG}.tgz uploaded\n`);
+    const now = () => new Date(Date.parse(PUBLISHED) + 5 * 60_000);
+    const error = await new GitHubReleases(gh, localTime, undefined, now)
+      .download(TAG)
+      .catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(InstallFileNotReady);
+    expect(error).toMatchObject({ tag: TAG, status: "building" });
+  });
+
+  it("says 'missing' for a release published 20 minutes ago or more", async () => {
+    const { gh } = fakeGh(undefined, `${PUBLISHED}\n`);
+    const now = () => new Date(Date.parse(PUBLISHED) + 20 * 60_000);
+    const error = await new GitHubReleases(gh, localTime, undefined, now)
+      .download(TAG)
+      .catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ tag: TAG, status: "missing" });
+  });
+
+  it("treats a half-sent file as not there", async () => {
+    const { gh } = fakeGh(
+      undefined,
+      `${PUBLISHED}\n11 parks-and-recs-${TAG}.tgz starter\n12 parks-and-recs-${TAG}.tgz.sha256 uploaded\n`,
+    );
+    const now = () => new Date(Date.parse(PUBLISHED) + 60_000);
+
+    await expect(new GitHubReleases(gh, localTime, undefined, now).download(TAG)).rejects.toMatchObject({
+      status: "building",
+    });
   });
 
   it("refuses a tag from GitHub that is not a plain version", async () => {

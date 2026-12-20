@@ -19,6 +19,21 @@ export class NoReleasesError extends Error {
   }
 }
 
+/**
+ * The release is published but its install file or checksum is not attached. `building` means the build can
+ * still be running; `missing` means it should have finished by now, so it most likely failed.
+ */
+export class InstallFileNotReady extends Error {
+  readonly tag: string;
+  readonly status: "building" | "missing";
+  constructor(tag: string, status: "building" | "missing") {
+    super(`The install file for ${tag} is not attached yet (${status}).`);
+    this.name = "InstallFileNotReady";
+    this.tag = tag;
+    this.status = status;
+  }
+}
+
 export interface ReleaseSource {
   latestTag(): Promise<string>;
   download(tag: string): Promise<DownloadedRelease>;
