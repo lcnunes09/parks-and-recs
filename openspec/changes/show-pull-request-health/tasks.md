@@ -19,14 +19,14 @@
 ## 3. Docs and check
 
 - [x] 3.1 `docs/github-read-token.md`: the optional Checks and Commit statuses read-only permissions, and what shows without them
-- [ ] 3.2 `npm test`, `npm run typecheck`, `npm run spec:validate`, `npm run lint`
+- [x] 3.2 `npm test`, `npm run typecheck`, `npm run spec:validate`, `npm run lint`
 - [ ] 3.3 Her check in her own office with a real pull request that has conflicts, then one that is green
 
 ## 4. Checks running (section 22 of the Team Area Threads drawing)
 
-- [ ] 4.1 Failing tests, then code: `pullRequestHealth` returns "running" after conflicts and failing and before ready; no count; zero checks, a draft, unreadable checks and not-yet-registered checks give none
-- [ ] 4.2 Failing tests, then code: the reader keeps only whether any check is queued, in progress or pending, plus the time of the reading
-- [ ] 4.3 Failing tests, then screens from the drawing: dashed slate chip with a still clock icon on Threads rows and Board "Doing now"; badge on its own line directly below the title with the chip right after it and the Thread link alone at the top right; one phrase for a screen reader; no animation, row height still
-- [ ] 4.4 Failing tests: "· read N min ago" only past 5 minutes; no chip once the reading counts as old
-- [ ] 4.5 Failing tests: running never adds an ask, lantern, sound, Chat line or tab count; on her list the line stays "Look at this pull request" and the chip shows; the Control tower note names "Checks running"
-- [ ] 4.6 Update `docs/github-read-token.md` and run `npm test`, `npm run typecheck`, `npm run spec:validate`, `npm run lint`
+- [x] 4.1 Failing tests, then code: `pullRequestHealth` returns "running" after conflicts and failing and before ready; no count; zero checks, a draft, unreadable checks and not-yet-registered checks give none
+- [x] 4.2 Failing tests, then code: the reader keeps only whether any check is queued, in progress or pending, plus the time of the reading
+- [x] 4.3 Failing tests, then screens from the drawing: dashed slate chip with a still clock icon on Threads rows and Board "Doing now"; badge on its own line directly below the title with the chip right after it and the Thread link alone at the top right; one phrase for a screen reader; no animation, row height still
+- [x] 4.4 Failing tests: "· read N min ago" only past 5 minutes; no chip once the reading counts as old
+- [x] 4.5 Failing tests: running never adds an ask, lantern, sound, Chat line or tab count; on her list the line stays "Look at this pull request" and the chip shows; the Control tower note names "Checks running"
+- [x] 4.6 Update `docs/github-read-token.md` and run `npm test`, `npm run typecheck`, `npm run spec:validate`, `npm run lint`

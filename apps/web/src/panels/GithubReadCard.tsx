@@ -78,9 +78,9 @@ export function GithubReadCard({ reading }: { readonly reading: PullRequestReadi
           <div>
             <b>Checks cannot be read for {reading.checksUnreadable.join(", ")}.</b>
             <div>
-              Only “Needs an update from main” can show there, never “Checks failing” or “Ready to merge”. To
-              allow it, give the read token the read-only Checks and Commit statuses permissions. The steps
-              are in <code>docs/github-read-token.md</code>.
+              Only “Needs an update from main” can show there, never “Checks running”, “Checks failing” or
+              “Ready to merge”. To allow it, give the read token the read-only Checks and Commit statuses
+              permissions. The steps are in <code>docs/github-read-token.md</code>.
             </div>
           </div>
         </div>

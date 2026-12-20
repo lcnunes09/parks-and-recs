@@ -76,6 +76,8 @@ export interface ThreadsPanelProps {
   readonly pullRequestFacts?: PullRequestFacts;
   /** The status of each open pull request by "owner/repo#12", from a reading that can be trusted. */
   readonly pullRequestHealth?: ReadonlyMap<string, PullRequestHealthStatus>;
+  /** When each "Checks running" pull request was last looked at, so the chip can say how old it is. */
+  readonly pullRequestReadAt?: ReadonlyMap<string, number>;
   /** The release cards on the desk, so a Ship row says where its release stands. */
   readonly releaseCards?: Pick<ReleasesView, "open" | "held" | "done">;
 }
@@ -153,6 +155,7 @@ function Row({
         <PullRequestLine
           pullRequest={row.links.pullRequest}
           status={row.health}
+          {...(row.healthReadMinutes !== undefined ? { readMinutesAgo: row.healthReadMinutes } : {})}
           hideReady={row.readyToMerge === true}
         />
       )}
@@ -461,6 +464,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
     now,
     ...(pullRequestFacts !== undefined ? { pullRequestFacts } : {}),
     ...(props.pullRequestHealth !== undefined ? { pullRequestHealth: props.pullRequestHealth } : {}),
+    ...(props.pullRequestReadAt !== undefined ? { pullRequestReadAt: props.pullRequestReadAt } : {}),
     ...(props.releaseCards !== undefined ? { releases: props.releaseCards } : {}),
   });
   const [showFolded, setShowFolded] = useState(false);

@@ -9,6 +9,47 @@ describe("the pull request line (show-pull-request-health)", () => {
     expect(healthWords("conflicts")).toBe("Needs an update from main");
     expect(healthWords("failing")).toBe("Checks failing");
     expect(healthWords("ready")).toBe("Ready to merge");
+    expect(healthWords("running")).toBe("Checks running");
+  });
+
+  describe("Checks running (section 22)", () => {
+    it("is a calm slate chip with a still clock icon, its own look among the four", () => {
+      const { container } = render(<PullRequestLine pullRequest={PR} status="running" />);
+      const chip = container.querySelector(".pr-chip") as HTMLElement;
+      expect(chip.className).toContain("pr-running");
+      expect(chip.textContent).toBe("Checks running");
+      const icons = new Set<string>();
+      for (const status of ["conflicts", "failing", "running", "ready"] as const) {
+        const r = render(<PullRequestLine pullRequest={PR} status={status} />);
+        icons.add(r.container.querySelector("svg")?.innerHTML ?? "");
+        r.unmount();
+      }
+      expect(icons.size).toBe(4);
+    });
+
+    it("moves nothing: no animation element and no animation in the chip", () => {
+      const { container } = render(<PullRequestLine pullRequest={PR} status="running" readMinutesAgo={7} />);
+      expect(container.querySelector("animate, animateTransform, [style*=animation]")).toBeNull();
+    });
+
+    it("adds the age only when it is given, and the screen reader hears the status alone", () => {
+      const plain = render(<PullRequestLine pullRequest={PR} status="running" />);
+      expect(plain.container.querySelector(".pr-chip")?.textContent).toBe("Checks running");
+      plain.unmount();
+      const behind = render(<PullRequestLine pullRequest={PR} status="running" readMinutesAgo={7} />);
+      expect(behind.container.querySelector(".pr-chip")?.textContent).toBe("Checks running · read 7 min ago");
+      expect(screen.getByRole("link").getAttribute("aria-label")).toBe("PR 243, Checks running");
+    });
+
+    it("never shows an age on another status", () => {
+      const { container } = render(<PullRequestLine pullRequest={PR} status="failing" readMinutesAgo={9} />);
+      expect(container.querySelector(".pr-chip")?.textContent).toBe("Checks failing");
+    });
+
+    it("is kept on a row that is on her list", () => {
+      const { container } = render(<PullRequestLine pullRequest={PR} status="running" hideReady />);
+      expect(container.querySelector(".pr-chip")?.textContent).toBe("Checks running");
+    });
   });
 
   it("shows the badge as a link to the pull request and the chip right after it", () => {

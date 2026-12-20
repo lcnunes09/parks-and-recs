@@ -133,6 +133,7 @@ describe("The note about checks that cannot be read (show-pull-request-health)",
     expect(text).toContain("me/office");
     expect(text).toContain("acme/hub");
     expect(text).toContain("Needs an update from main");
+    expect(text).toContain("Checks running");
     expect(text).toContain("docs/github-read-token.md");
     expect(notes[0]?.getAttribute("role")).toBeNull();
   });
