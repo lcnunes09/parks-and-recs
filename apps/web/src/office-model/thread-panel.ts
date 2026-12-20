@@ -21,6 +21,8 @@ import {
   type PullRequestFacts,
   type PullRequestHealthStatus,
   type ProjectNames,
+  type WaitingThread,
+  ROLE_TO_STAGE,
   type Stage,
   type ThreadBoard,
   type WaitingWords,
@@ -30,7 +32,7 @@ import { doingNow } from "./doing-now.ts";
 import { nameOf } from "./names.ts";
 import { quietNews } from "./quiet.ts";
 import { modelOf } from "./model-rule.ts";
-import { inLineWords, teammateRole } from "./queue.ts";
+import { inLineWords, roleNameFor, teammateRole } from "./queue.ts";
 import type { ReleaseEntry, ReleasesView } from "./releases.ts";
 import { publishedWords, releaseRowWords } from "./release-row-words.ts";
 
@@ -128,6 +130,13 @@ export interface PanelRow {
   readonly health?: PullRequestHealthStatus;
   /** On her list as something to look at, with a pull request that is ready: the line reads "Ready to merge". */
   readonly readyToMerge?: true;
+  /**
+   * A thread that works with no teammate seated (show-working-threads-without-desk): what the row shows in place of
+   * the teammate. Only what the office knows is present; nothing is guessed.
+   */
+  readonly noDesk?: { readonly role?: string; readonly cloud?: true; readonly model?: string };
+  /** The one short warning for a row that reports no title or no role ("Needs fixing: no title"). */
+  readonly needsFixing?: string;
 }
 
 export interface ProjectGroup {
@@ -540,24 +549,76 @@ function untitledName(
 const nonEmpty = (text: string | undefined): string | undefined =>
   text === undefined || text === "" ? undefined : text;
 
+const NO_DESK = " · no desk yet";
+
+/**
+ * The words, state and phase of a thread in line, from its own notes (show-working-threads-without-desk). Being in
+ * line never changes what the thread is doing. "Waiting" is kept only for a thread that has done no work yet.
+ */
+function lineState(
+  thread: WaitingThread,
+  position: number,
+  now: number,
+  rows: readonly AgentRow[],
+): Pick<PanelRow, "state" | "phase" | "stateWords" | "doing" | "ask"> {
+  const waitingFor = (): ReturnType<typeof lineState> => ({
+    state: "line",
+    phase: "seat",
+    stateWords: inLineWords(thread, position, now, rows),
+  });
+  if (thread.worked !== true || thread.state === undefined) return waitingFor();
+  const ask = waitingWords({
+    state: thread.state,
+    ...(thread.tool !== undefined ? { tool: thread.tool } : {}),
+    ...(thread.statusLine !== undefined ? { statusLine: thread.statusLine } : {}),
+    ...(thread.runsIn !== undefined ? { runsIn: thread.runsIn } : {}),
+  });
+  if (ask !== undefined) return { state: "needs", phase: "needs", stateWords: ask.text, ask };
+  if (thread.state === "replied") {
+    return { state: "quiet", phase: "answered", stateWords: ANSWERED_WORDS + NO_DESK };
+  }
+  if (thread.state === "idle" || thread.state === "done" || thread.state === "clocked_out") {
+    return { state: "quiet", phase: "idle", stateWords: "Quiet" + NO_DESK };
+  }
+  const live = liveness(
+    {
+      state: thread.state,
+      ...(thread.tool !== undefined ? { tool: thread.tool } : {}),
+      ...(thread.statusLine !== undefined ? { statusLine: thread.statusLine } : {}),
+      ...(thread.lastHeardAt !== undefined ? { lastHeardAt: thread.lastHeardAt } : {}),
+    },
+    now,
+  );
+  return { ...live, stateWords: live.stateWords + NO_DESK };
+}
+
 function lineRows(
   threads: ThreadBoard,
   rows: readonly AgentRow[],
   now: number,
   names: ProjectNames,
 ): PanelRow[] {
-  return threads.waiting.map((thread, index) => ({
-    key: `line:${thread.sessionId}`,
-    phase: "seat" as const,
-    title: nonEmpty(titleWithoutRole(thread.sessionName)) ?? untitledName(thread, names),
-    project: thread.project,
-    state: "line" as const,
-    stateWords: inLineWords(thread, index + 1, now, rows),
-    steps: [],
-    links: {},
-    sessionId: thread.sessionId,
-    since: thread.since,
-  }));
+  return threads.waiting.map((thread, index) => {
+    const stage = ROLE_TO_STAGE.get(thread.skill);
+    const title = nonEmpty(titleWithoutRole(thread.sessionName));
+    const noDesk: NonNullable<PanelRow["noDesk"]> = {
+      ...(thread.skill !== "" ? { role: roleNameFor(thread.skill, rows) } : {}),
+      ...(thread.runsIn === "cloud" ? { cloud: true as const } : {}),
+      ...(thread.model !== undefined ? { model: modelWords(thread.model) } : {}),
+    };
+    return {
+      key: `line:${thread.sessionId}`,
+      ...lineState(thread, index + 1, now, rows),
+      title: title ?? untitledName(thread, names),
+      project: thread.project,
+      steps: thread.worked === true && stage !== undefined ? stepsOf([stage], stage, rows) : [],
+      links: {},
+      sessionId: thread.sessionId,
+      since: thread.since,
+      noDesk,
+      ...(title === undefined ? { needsFixing: "Needs fixing: no title" } : {}),
+    };
+  });
 }
 
 /** What a published release adds to the row it finished, found by the row's key. */
@@ -606,7 +667,7 @@ const PHASE_WORDS: readonly (readonly [(counts: PhaseCounts) => number, string])
   [(c) => c.working, "working"],
   [(c) => c.review, "in review"],
   [(c) => c.between, "between steps"],
-  [(c) => c.seat, "waiting for a seat"],
+  [(c) => c.seat, "waiting"],
   [(c) => c.silent, "no news"],
   [(c) => c.answered, "answered"],
 ];
@@ -622,6 +683,19 @@ export const phaseWords = (counts: PhaseCounts): string[] =>
 /** The counts of every group added together, for the top line. */
 export const panelCounts = (panel: ThreadPanel): PhaseCounts =>
   countPhases(panel.groups.flatMap((g) => g.rows));
+
+/**
+ * How many threads work or have replied with no desk (show-working-threads-without-desk): the room's label. A thread
+ * that has done no work yet is waiting, not counted; one that asks is Needs you, not counted.
+ */
+export const noDeskCount = (panel: ThreadPanel): number =>
+  panel.groups.reduce(
+    (n, g) =>
+      n +
+      g.rows.filter((r) => r.noDesk !== undefined && (r.phase === "working" || r.phase === "answered"))
+        .length,
+    0,
+  );
 
 /** The one rule for "working": a row drawn as working. The group headers and the top line both count with it. */
 export const isWorkingRow = (row: PanelRow): boolean => row.state === "working";

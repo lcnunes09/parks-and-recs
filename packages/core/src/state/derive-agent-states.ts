@@ -375,7 +375,22 @@ export interface WaitingThread {
   readonly lastHeardAt?: number;
   /** Where it runs, when the office knows. */
   readonly runsIn?: RunsIn;
+  /**
+   * What its own notes say it is doing (show-working-threads-without-desk). Being in line never changes it: a thread
+   * in line keeps working, so the row can say so. Absent from a record made before these facts were kept.
+   */
+  readonly state?: WorkState;
+  readonly tool?: string;
+  readonly statusLine?: string;
+  /** The model it reported; absent when it has not reported one (never guessed). */
+  readonly model?: string;
+  /** True once it did more than start: only a thread that has done no work yet is "waiting". */
+  readonly worked?: true;
 }
+
+/** Whether a session did more than start: any note after its first, or a state beyond the first note's. */
+const hasWorked = (session: SessionState): boolean =>
+  session.state !== "idle" || session.lastEventAt > session.sessionSince;
 
 /** The threads waiting for a teammate right now, oldest first, from an engine state built note by note. */
 export function waitingFrom(engine: EngineState, clock: Clock, roster: Roster): WaitingThread[] {
@@ -395,6 +410,11 @@ export function waitingFrom(engine: EngineState, clock: Clock, roster: Roster): 
       since: seat.waitedSince ?? session.sessionSince,
       lastHeardAt: session.lastEventAt,
       ...(session.runsIn !== undefined ? { runsIn: session.runsIn } : {}),
+      state: session.state,
+      ...(session.tool !== undefined ? { tool: session.tool } : {}),
+      ...(session.statusLine !== undefined ? { statusLine: session.statusLine } : {}),
+      ...(session.model !== undefined ? { model: session.model } : {}),
+      ...(hasWorked(session) ? { worked: true as const } : {}),
     });
   }
   return out.sort((a, b) => a.since - b.since || a.sessionId.localeCompare(b.sessionId));

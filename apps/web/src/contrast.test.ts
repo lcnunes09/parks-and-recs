@@ -41,6 +41,14 @@ function ratio(a: string, b: string): number {
 
 describe("contrast", () => {
   for (const scheme of ["light", "dark"] as const) {
+    it(`the needs-fixing words and the no-desk label are readable (${scheme})`, () => {
+      expect(ratio(token("fix-ink", scheme), token("fix-fill", scheme))).toBeGreaterThanOrEqual(MIN);
+      expect(ratio(token("slate", scheme), token("slate-soft", scheme))).toBeGreaterThanOrEqual(MIN);
+      expect(ratio(token("muted", scheme), token("panel", scheme))).toBeGreaterThanOrEqual(MIN);
+    });
+  }
+
+  for (const scheme of ["light", "dark"] as const) {
     it(`orange words are readable on the card and the page (${scheme})`, () => {
       const ink = token("orange-ink", scheme);
       expect(ratio(ink, token("panel", scheme))).toBeGreaterThanOrEqual(MIN);
