@@ -294,3 +294,19 @@ describe("the Release card of a version that is already out", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 });
+
+describe("a settled card on the board", () => {
+  it("is not listed as waiting for you and is not counted", () => {
+    const settled = entry({ settled: { at: NOW - 60_000 } });
+    board(view({ open: [settled] }));
+    expect(screen.getByText("Nothing waiting for you.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Review/ })).toBeNull();
+    expect(screen.queryByText(/\d+ waiting for you/)).toBeNull();
+  });
+
+  it("does not hide a card that still waits, beside a settled one", () => {
+    board(view({ open: [entry({ id: "a", settled: { at: NOW } }), entry({ id: "b", version: "v0.20.0" })] }));
+    expect(screen.getByText("1 waiting for you")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Review release" })).toHaveLength(1);
+  });
+});

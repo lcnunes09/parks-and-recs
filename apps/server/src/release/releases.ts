@@ -62,6 +62,8 @@ export type ReleasePress =
   | { readonly action: "edit"; readonly id: string; readonly version?: string; readonly notes?: string };
 
 const MAX_NOTES = 20_000;
+/** How long a settled card waits for a window to close it before the office does. */
+const SETTLED_GRACE_MS = 60_000;
 
 /** Reads Rosa's request. Anything that is not exactly this shape is refused. */
 export function parseReleaseRequest(body: unknown): ReleaseRequestBody | undefined {
@@ -118,6 +120,8 @@ export class Releases {
   readonly #now: () => number;
   readonly #computerName: string | undefined;
   #asks: AskDesk | undefined;
+  /** When each settled card was first seen settled, for the backstop that closes one nobody opened. */
+  readonly #settledSince = new Map<string, number>();
   /** What windows were last told about the held list and the refused count. */
   #askSignature = "";
 
@@ -289,10 +293,26 @@ export class Releases {
     this.#history.add(entry);
   }
 
+  /**
+   * A settled card closes by itself when a window has it open. This is the backstop for a card nobody opened: after
+   * a minute the office takes it off the desk, so it cannot linger and its asker hears "already published".
+   */
+  async #closeStaleSettledCards(): Promise<void> {
+    const settled = this.view().open.filter((entry) => entry.settled !== undefined);
+    const stillThere = new Set(settled.map((entry) => entry.id));
+    for (const id of [...this.#settledSince.keys()]) if (!stillThere.has(id)) this.#settledSince.delete(id);
+    for (const entry of settled) {
+      const since = this.#settledSince.get(entry.id) ?? this.#now();
+      this.#settledSince.set(entry.id, since);
+      if (this.#now() - since >= SETTLED_GRACE_MS) await this.#closeSettledCard(entry.id);
+    }
+  }
+
   /** Held requests more than a day old leave the list. Returns how many left. */
   async expireHeldAsks(): Promise<number> {
     const left = (await this.#asks?.expireHeld()) ?? 0;
     await this.#asks?.closeSettled?.();
+    await this.#closeStaleSettledCards();
     this.askListsChanged();
     return left;
   }

@@ -5,6 +5,7 @@ import {
   heldTitle,
   projectColour,
   projectOf,
+  releaseNeedsYou,
   requestHistoryLines,
   shortHistory,
   shortThreadId,
@@ -202,7 +203,8 @@ export function ReleaseBoard({ view, onReview, onRelease, onClose, onAskedPress,
     onAskedPress?.({ action, id: row.id });
     setAnswered((done) => [...done, { row, action, index }]);
   };
-  const open = view.open.length;
+  const waiting = releaseNeedsYou(view);
+  const open = waiting.length;
   const summary = [
     open > 0 ? `${String(open)} waiting for you` : "",
     view.held.length > 0 ? `${String(view.held.length)} held` : "",
@@ -232,11 +234,11 @@ export function ReleaseBoard({ view, onReview, onRelease, onClose, onAskedPress,
 
       <section aria-label="Now">
         <h3>Now</h3>
-        {view.open.length === 0 ? (
+        {waiting.length === 0 ? (
           <p className="calm">Nothing waiting for you.</p>
         ) : (
           <ul className="board-list">
-            {view.open.map((e) => (
+            {waiting.map((e) => (
               <li key={e.id}>
                 <Project repo={e.repo} />
                 <span className={stopped(e) ? "state-chip stopped" : "state-chip ready"}>

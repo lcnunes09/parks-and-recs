@@ -218,12 +218,6 @@ function Label({ busy, text }: { readonly busy: boolean; readonly text: string }
 
 const shortSha = (sha: string): string => sha.slice(0, 7);
 
-/**
- * The Release card (rosa-releases-any-project, the approved prototype): who and what, the version, the notes,
- * one line per check, what publishing will start, a plain promise, then the buttons. Release is the only way to
- * publish from here and is disabled unless every check has a tick. The card only sends your press; the office
- * runs every check again before it publishes anything.
- */
 /** How long a card for an already published version stays before it closes by itself. */
 export const SETTLED_CARD_MS = 10_000;
 
@@ -300,6 +294,12 @@ function SettledCard({
   );
 }
 
+/**
+ * The Release card (rosa-releases-any-project, the approved prototype): who and what, the version, the notes,
+ * one line per check, what publishing will start, a plain promise, then the buttons. Release is the only way to
+ * publish from here and is disabled unless every check has a tick. The card only sends your press; the office
+ * runs every check again before it publishes anything.
+ */
 export function ReleaseCard(props: ReleaseCardProps) {
   return props.entry.settled === undefined ? <LiveReleaseCard {...props} /> : <SettledCard {...props} />;
 }

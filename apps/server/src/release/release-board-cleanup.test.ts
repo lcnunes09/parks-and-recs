@@ -11,8 +11,10 @@ import { ReleaseDoor } from "./release-door.ts";
 import { Releases, parseReleasePress } from "./releases.ts";
 
 const NOW = Date.parse("2026-12-20T10:00:00Z");
+const clock = { now: NOW };
 
 function setup() {
+  clock.now = NOW;
   const github = new FakeGitHub();
   const bus = new InProcessEventBus<OfficeMessage>();
   const seen: OfficeMessage[] = [];
@@ -35,7 +37,7 @@ function setup() {
     bus,
     projects: ["o/r", "o/other"],
     installs,
-    now: () => NOW,
+    now: () => clock.now,
   });
   /** A release that went out some other way (a pull request, another computer, by hand). */
   const publishedElsewhere = (repo: string, version: string): void => {
@@ -175,5 +177,29 @@ describe("a Release card for a version that exists", () => {
       action: "close-settled",
       id: "r1",
     });
+  });
+});
+
+describe("a settled card nobody opens", () => {
+  it("is taken off the desk by the office itself after a short grace, and not before", async () => {
+    const s = setup();
+    const card = await s.releases.request({ repo: "o/r", version: "v1.3.0" });
+    s.publishedElsewhere("o/r", "v1.3.0");
+    await s.releases.expireHeldAsks();
+    expect(s.releases.view().open).toHaveLength(1);
+    clock.now += 59_000;
+    await s.releases.expireHeldAsks();
+    expect(s.releases.view().open).toHaveLength(1);
+    clock.now += 2_000;
+    await s.releases.expireHeldAsks();
+    expect(s.releases.view().open.some((e) => e.id === card.id)).toBe(false);
+  });
+
+  it("never takes away a card that is not settled", async () => {
+    const s = setup();
+    await s.releases.request({ repo: "o/r", version: "v1.5.0" });
+    clock.now += 10 * 60_000;
+    await s.releases.expireHeldAsks();
+    expect(s.releases.view().open).toHaveLength(1);
   });
 });
