@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { nameOrId, projectColour } from "../office-model/index.ts";
+import { projectColour } from "../office-model/index.ts";
+import { chatSpeaker } from "../office-model/chat/speaker.ts";
 import { groupChat } from "../office-model/chat/conversations.ts";
 import { showMeTarget, type ChatLine } from "@parks-and-recs/core";
 import type { AgentRow } from "../store/office-store.ts";
@@ -123,14 +124,13 @@ function Words({ line }: { readonly line: ChatLine }) {
  */
 function Message({
   line,
-  rowOf,
+  rows,
   needs,
 }: {
   readonly line: ChatLine;
-  readonly rowOf: (id: string) => AgentRow | undefined;
+  readonly rows: readonly AgentRow[];
   readonly needs: boolean;
 }) {
-  const from = rowOf(line.from);
   if (line.kind === "life") {
     // A log of what happened ("Priya went to the café"): the words already say who, so no face and no name.
     return (
@@ -140,12 +140,14 @@ function Message({
       </li>
     );
   }
+  const who = chatSpeaker(line, rows);
   return (
     <li className={`msg ${line.kind}${needs ? " needs" : ""}`}>
-      {from ? <Avatar row={from} /> : <span className="avatar" aria-hidden="true" />}
+      {who.member ? <Avatar row={{ member: who.member }} /> : <span className="avatar" aria-hidden="true" />}
       <div className="entry">
-        <b>{nameOrId(from, line.from)}</b>
-        {line.to !== undefined && <span className="to">{` → ${nameOrId(rowOf(line.to), line.to)}`}</span>}
+        <b>{who.name}</b>
+        {who.role !== undefined && <span className="chat-role">{who.role}</span>}
+        {who.toName !== undefined && <span className="to">{` → ${who.toName}`}</span>}
         {line.cloud === true && <CloudIcon />}
         {line.fun === true && <span className="fun-mark">fun tokens</span>}{" "}
         <span className={line.kind === "social" ? "bubble" : line.kind}>
@@ -224,7 +226,7 @@ export function ChatSection({
               ? "Nothing said yet"
               : newestLine.kind === "life"
                 ? newestLine.text
-                : `${nameOrId(rowOf(newestLine.from), newestLine.from)}: ${newestLine.text}`}
+                : `${chatSpeaker(newestLine, rows).name}: ${newestLine.text}`}
           </span>
           {folded > 0 && (
             <span className="count" aria-label={`${String(folded)} new`}>
@@ -271,7 +273,7 @@ export function ChatSection({
                 <Message
                   key={`${String(item.line.at)}-${String(index)}`}
                   line={item.line}
-                  rowOf={rowOf}
+                  rows={rows}
                   needs={waits(item.line)}
                 />
               ) : (
@@ -283,7 +285,7 @@ export function ChatSection({
                         <Message
                           key={`${String(line.at)}-${String(i)}`}
                           line={line}
-                          rowOf={rowOf}
+                          rows={rows}
                           needs={waits(line)}
                         />
                       ))}

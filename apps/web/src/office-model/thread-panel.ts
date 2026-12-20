@@ -63,7 +63,7 @@ export interface PanelStep {
 export interface PanelHolder {
   readonly agentId: string;
   readonly name: string;
-  /** "Builder", or "Builder, extra". */
+  /** "Builder", or "Extra Builder". */
   readonly role: string;
   readonly model?: string;
 }

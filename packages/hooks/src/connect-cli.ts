@@ -3,7 +3,12 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { answersOn } from "./answer-hook.ts";
 import { ask, readIfThere as read, writeAtomically, writeBackup } from "./cli-io.ts";
-import { addNoteToFile, noteIsInFile, removeNoteFromFile } from "./personal-notes-files.ts";
+import {
+  addNoteToFile,
+  noteIsInFile,
+  refreshApprovedNote,
+  removeNoteFromFile,
+} from "./personal-notes-files.ts";
 import { NOTE_RULES } from "./personal-notes.ts";
 import { clearApproval, recordApproval, repairConnection } from "./repair.ts";
 import { linkTeam, planTeamLinks, unlinkTeam } from "./team-links.ts";
@@ -132,6 +137,16 @@ function repair(): number {
   } else if (result.status === "unreadable") {
     console.log(
       `Left ${settingsPath} alone: it is not valid settings. Fix it, then run npm run office:connect-claude.`,
+    );
+  }
+  const rules = refreshApprovedNote(notePath, officeHome);
+  if (rules === "refreshed")
+    console.log(
+      `Updated the standing rules block in ${notePath} (backup: ${notePath}.parks-and-recs-backup).`,
+    );
+  else if (rules === "damaged") {
+    console.log(
+      `Left ${notePath} alone: the standing rules block is incomplete. Fix it or run npm run office:disconnect-claude.`,
     );
   }
   return 0;

@@ -13,6 +13,8 @@ export const STANDING_RULES: readonly string[] = [
   "Report to the owner only once checks have passed on the current head and the pull request merges cleanly.",
   "If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status.",
   "Never ask the owner to check whether checks are green.",
+  "For a project that has a build step: after a Builder finishes a build and before its pull request goes to the owner, start a Reviewer thread (`Role: Reviewer`) on that pull request, and tell the owner about it only after the review is done and its findings are fixed.",
+  "For a project that has a build step: before each release, and after merges the owner will test by hand, start a QA tester thread (`Role: QA tester`) on the main branch. A quick fix still gets a Reviewer. Start these steps without being asked.",
 ];
 
 /** The rules as plain lines, ready to paste into a cloud project's own instructions. */

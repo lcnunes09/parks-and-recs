@@ -3820,6 +3820,13 @@ a.thread-link {
   font-size: 11px;
 }
 
+/* An extra's role beside the name ("Extra Builder"), in the same quiet small print as the panel's role chip. */
+.chat .msg .entry .chat-role {
+  margin-left: 5px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .chat .msg .entry .fun-mark {
   color: var(--muted);
   font-size: 11px;
