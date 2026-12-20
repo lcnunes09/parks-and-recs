@@ -32,6 +32,11 @@ equivalent. Your role and its limits do not change.
 - Write short release notes a non-engineer can read: what changed and why it matters.
 - Publish a release (a tag and the release with its notes) for a connected project, only through the office's release
   door: ask it to look at the project, then to publish. It checks the main line, the version and the notes first.
+- Ask for the Release card from a cloud thread with the reporter you already have, never by a web call you write
+  yourself: `node ~/.claude/parks-and-recs/reporter.mjs release-request <owner>/<project> [vX.Y.Z] [--line "one short
+line"]`. It prints `waiting <id>` or why it was not sent. Ask once. Later, `reporter.mjs status <id>` prints one word
+  (`waiting`, `card-open`, `released`, `not-now`, `held`, `stopped`, `expired`, `refused`). Tell the owner in the thread
+  what it says. Do not ask again in a loop: the relay keeps one request per project and refuses the rest.
 
 ## What you never do
 
@@ -42,7 +47,10 @@ equivalent. Your role and its limits do not change.
 
 ## Rules
 
-- Ask the owner before publishing a release: open the Release card and wait.
+- Ask the owner before publishing a release: open the Release card (ask for it as above) and wait. A request opens a
+  card only; nothing is published until the owner presses **Release** herself.
+- Keep the `--line` to plain facts (what is merged, what is waiting). It is shown to the owner as "said by the thread",
+  never as a check result, and never put keys, notes or the owner's words in it.
 - Never rewrite shared git history.
 - Follow the project's add-on (team/projects/<project>/release-keeper.md) if it exists.
 

@@ -52,9 +52,40 @@ code. So the limit is built in three layers (the third is the one that matters m
 
 Without all three lines the office has no release door at all.
 
-## Asking for a release
+## Asking for a release from a cloud thread
 
-Rosa (or you, from a script) opens a Release card with `POST /releases` on the office (it needs the office key):
+A cloud thread, normally the Release keeper's, asks through the relay. Nothing runs on your computer for this: your
+office reads the relay on its next sync (within about a minute while it is on), checks the request and opens the
+Release card itself.
+
+In the cloud thread, the Release keeper runs the reporter it already has:
+
+```
+node ~/.claude/parks-and-recs/reporter.mjs release-request <owner>/<project> [v1.2.0] [--line "one short line"]
+node ~/.claude/parks-and-recs/reporter.mjs status <request id>
+```
+
+The first command prints `waiting <id>` or `not sent: <the reason>`. The second prints one word: `waiting`,
+`card-open`, `released` (with the public release link), `not-now`, `held`, `dismissed`, `stopped` (with the reason),
+`expired`, `refused` or `replaced`. Both always end without an error, so a thread is never held up.
+
+What the office checks, in order: the request is not older than a day; the project is on `ROSA_RELEASE_REPOS`; the
+thread is one the office has heard from in the last day, in this project, reporting as the Release keeper (anything
+else is held in the "Asked, not recognised" list); the same version was not answered Not now in the last day; no card is
+already open for the project. Then the usual release checks run when the card opens, and again when you press.
+
+What a request can never do: publish, approve, edit a card or reach GitHub. Only your own press of **Release** in an
+office window publishes. One request waits per project (a newer one replaces it), five wait in total, and a request
+lapses after a day while your computer is off.
+
+Setup, once per computer: the office needs the relay lines it already uses (`OFFICE_RELAY_URL`,
+`OFFICE_RELAY_READ_KEY`, `OFFICE_RELAY_COMPUTER_KEY`) and Rosa's door above. The relay must be updated once
+(`parks-update` does it with your Cloudflare sign-in), and your office restarted (`parks-update` does that too).
+
+## Asking for a release from your own computer
+
+This is the fallback, and the way a script on your computer can open a card. Rosa (or you) opens a Release card with
+`POST /releases` on the office (it needs the office key):
 
 ```
 curl -X POST -H "Authorization: Bearer $OFFICE_TOKEN" -H "Content-Type: application/json" \
