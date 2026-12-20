@@ -24,6 +24,13 @@ describe("browser test groups", () => {
     }
   });
 
+  it("keeps the catch-all group small, so new files cannot quietly push one CI machine past its time limit", () => {
+    // "rest" took 11 of its 12 minutes when it held 27 files. When this fails, move a few files into a named group
+    // (and add that group to the CI matrix) instead of raising the limit.
+    const inRest = specFiles.filter((file) => runsInGroup(REST, file));
+    expect(inRest.length).toBeLessThanOrEqual(20);
+  });
+
   it("runs everything when no group is chosen", () => {
     for (const file of specFiles) expect(runsInGroup(undefined, file)).toBe(true);
   });

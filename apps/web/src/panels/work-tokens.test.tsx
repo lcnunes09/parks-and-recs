@@ -102,16 +102,21 @@ describe("tokens on the card (spec: Tokens on the agent card)", () => {
     expect(within(tokens).queryByText("Work today")).toBeNull();
   });
 
-  it("Unapproved model in the numbers: the red chip goes next to its tokens", () => {
+  it("Unapproved model in the numbers: the calm chip goes next to its tokens", () => {
     const otto = {
       ...named("inbox-manager", "Otto", "Inbox Manager", { state: "idle" }),
       work: { ...QUIET, today: 30_000, models: [{ model: "claude-fable-5-2", today: 30_000 }] },
     };
     render(
-      <AgentCard row={otto} now={0} onClose={() => undefined} modelRules={{ approvals: [], alerts: [] }} />,
+      <AgentCard
+        row={otto}
+        now={0}
+        onClose={() => undefined}
+        modelRules={{ approvals: [], alerts: [], sessions: {} }}
+      />,
     );
     const tokens = within(screen.getByRole("dialog")).getByRole("region", { name: "Tokens" });
-    expect(within(tokens).getByText("Not approved: Fable 5.2").closest("li")?.textContent).toContain("30k");
+    expect(within(tokens).getByText("Fable 5.2 · not approved").closest("li")?.textContent).toContain("30k");
   });
 });
 

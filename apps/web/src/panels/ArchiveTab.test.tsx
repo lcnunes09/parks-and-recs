@@ -16,6 +16,7 @@ const make = (
     key: `thread:s${String(n)}`,
     title: `Thing ${String(n)}`,
     project: "parks-and-recs",
+    phase: "needs",
     state: "needs",
     stateWords: "Asked you a question",
     steps: [],
@@ -92,9 +93,10 @@ describe("the Archive page", () => {
 
   it("offers the four reasons in the owner's words", () => {
     render(view([make(1)]));
+    expect(screen.queryByRole("button", { name: "Thread ended" })).toBeNull();
     for (const name of [
-      "Thread ended",
       "No news for 4 hours",
+      "Release published",
       "Pull request merged",
       "Pull request closed",
     ]) {
@@ -104,7 +106,7 @@ describe("the Archive page", () => {
 
   it("says when nothing matches and Show all puts both filters back on All", () => {
     render(view([make(1, at(19, 10), "quiet", { project: "a" })]));
-    fireEvent.click(chip("Thread ended"));
+    fireEvent.click(chip("Pull request closed"));
     expect(screen.getByText("Nothing matches these filters")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show all" }));
     expect(screen.getByText("Thing 1")).toBeTruthy();

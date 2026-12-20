@@ -1,14 +1,19 @@
 ## ADDED Requirements
 
 ### Requirement: A published release shows whether it is ready to install
-After a release is published, the office SHALL show one status for it: "Published, building the install file…"
-while the install file or its checksum is missing, "Ready: run parks-update" once both are attached,
-"The install file did not appear" when they are still missing long after the build should have finished, and
-"Installed on this computer" once this computer runs that version. The status SHALL be quiet.
+After a release is published, the office SHALL show one status for it, as its own "Install file" section on the
+done Release card, between the "Published" box and the link to the release, replacing the old line saying Rosa
+cannot see whether the build succeeded. The status SHALL be quiet.
 
 #### Scenario: Just published
 - **WHEN** a release has just been published and the install file is not attached yet
-- **THEN** the Release card and the Releases table both say "Published, building the install file…"
+- **THEN** the Release card and the Releases table both say "Published, building the install file…" with the line
+  under it and a turning ring
+
+#### Scenario: The old line is gone
+- **WHEN** the done Release card is shown
+- **THEN** it no longer says that Rosa cannot see whether the build succeeded, and the "Install file" section
+  takes its place
 
 #### Scenario: The file arrives
 - **WHEN** both the install file and its checksum become attached
@@ -21,7 +26,13 @@ while the install file or its checksum is missing, "Ready: run parks-update" onc
 #### Scenario: The build did not finish
 - **WHEN** more than 20 minutes have passed since publishing and the files are still not attached
 - **THEN** both places say "The install file did not appear", with one line saying the build may have failed, a link
-  to the build on GitHub, and a Check again button
+  to the build on GitHub, a Check again button from that minute on, and a last line saying the office is still
+  looking every 2 minutes and when it last looked
+
+#### Scenario: The office stops looking
+- **WHEN** 30 minutes have passed since publishing and the files are still not attached
+- **THEN** both places keep saying "The install file did not appear", and the last line says "Stopped looking at"
+  and the time, with Check again still available
 
 #### Scenario: A late file still counts
 - **WHEN** the files appear after the status said "The install file did not appear", for example after the owner
@@ -30,15 +41,49 @@ while the install file or its checksum is missing, "Ready: run parks-update" onc
 
 #### Scenario: Already installed
 - **WHEN** this computer already runs the published version
-- **THEN** both places say "Installed on this computer" and nothing suggests running `parks-update`
+- **THEN** both places say "Installed on" followed by this computer's own name, and nothing suggests running
+  `parks-update`
+
+#### Scenario: The same release on two computers
+- **WHEN** the same office is open on a computer that has not installed the release yet
+- **THEN** that computer says "Ready: run parks-update", and the one that has installed it says "Installed on"
+  and its own name
 
 #### Scenario: The same words everywhere
 - **WHEN** the same release is shown on the card and in the Releases table
-- **THEN** the two always show the same status
+- **THEN** the two always show the same status, with the same icon, the same words and the same Check again
+  button, which does the same thing in both places
+
+#### Scenario: On a phone
+- **WHEN** the Releases table is shown on a phone
+- **THEN** it becomes one card per project, and the status sits under the version with its button at full touch
+  size
+
+### Requirement: Each status has its own words
+The status SHALL be "Published, building the install file…" while the install file or its checksum is missing,
+"Ready: run parks-update" once both are attached, "The install file did not appear" when they are still missing
+long after the build should have finished, and "Installed on" followed by this computer's own name once this
+computer runs that version.
+
+#### Scenario: The words match the table
+- **WHEN** a status is shown on the card or in the Releases table
+- **THEN** it uses the heading, the line under it and the last line from this table
+
+Each status has a heading, one plain line under it, and sometimes a last line:
+
+| Status | Line under the heading | Last line |
+|---|---|---|
+| Building | The build usually takes about 3 minutes. The office looks again by itself. | Looking every 30 seconds, or every 2 minutes after 10 minutes |
+| Ready | Both install files are attached. Run parks-update on your computer to install v0.17.0. | none |
+| Did not appear | The build may have failed. Nothing is lost: re-running it on GitHub fixes it. | "Still looking every 2 minutes · last look 11:06", or "Stopped looking at 11:14" |
+| Installed | This computer runs v0.17.0. Nothing to do. | none |
+
 
 ### Requirement: The status never asks for attention
 The release status SHALL NOT appear in Needs you, SHALL NOT light the lantern, play a sound or change the tab count,
-and SHALL NOT use the orange of something that waits on the owner.
+and SHALL NOT use the orange or red of something that waits on the owner. "Ready" and "Installed" are a soft green;
+every other status is slate; "The install file did not appear" and "Can't check this release right now" have a
+dashed edge. Every status also has its own icon, so colour is never the only clue.
 
 #### Scenario: Ready is quiet
 - **WHEN** a release becomes "Ready: run parks-update"
@@ -47,6 +92,14 @@ and SHALL NOT use the orange of something that waits on the owner.
 #### Scenario: Building is quiet
 - **WHEN** the status is "Published, building the install file…"
 - **THEN** it uses the quiet information look and shows no alert of any kind
+
+#### Scenario: Not by colour alone
+- **WHEN** the status is shown in any look, light or dark
+- **THEN** its icon and its words tell it apart from the others without colour
+
+#### Scenario: Read out, not pushed
+- **WHEN** the status changes while the owner is reading something else
+- **THEN** a screen reader reads the change once, politely, and focus does not move
 
 #### Scenario: A failed build is calm too
 - **WHEN** the status is "The install file did not appear"
@@ -63,8 +116,19 @@ and less often later, and SHALL stop on its own after 30 minutes.
   stops
 
 #### Scenario: Check again
-- **WHEN** the owner presses Check again on a status that stopped looking
+- **WHEN** the owner presses Check again, which is available from "The install file did not appear" at the 20th
+  minute and when GitHub refused the read
 - **THEN** the office reads the release once, right away, and shows the result
+
+#### Scenario: Check again while it works
+- **WHEN** a Check again read is running
+- **THEN** the button keeps its size, shows a turning ring and "Checking…", and cannot be pressed a second time,
+  and the last line says "Reading the release on GitHub…"
+
+#### Scenario: What a press says
+- **WHEN** the read finishes without the files being there
+- **THEN** the last line says "Checked" with the time and "still not there"; when GitHub did not answer it says
+  so and that what was known is still shown
 
 #### Scenario: Nothing to look at
 - **WHEN** no release was published in the last 30 minutes
@@ -88,12 +152,14 @@ release is ready.
 
 #### Scenario: No internet
 - **WHEN** the office cannot reach GitHub while a release is "building"
-- **THEN** it keeps showing the last status it knew, with "as of" and the local time of the last good look, and
-  it looks again later
+- **THEN** it keeps showing the last status it knew, with "As of" and the local time of the last good look and
+  "cannot reach GitHub right now. Will look again.", shown for any status the office is still looking at; a final
+  status never changes because of a failed read
 
 #### Scenario: GitHub refuses
 - **WHEN** GitHub refuses the read, for example because Rosa's access was removed
-- **THEN** the status says it cannot be checked right now, with the plain reason, and nothing is retried in a loop
+- **THEN** the status says "Can't check this release right now", gives the plain reason, and shows the time of
+  the last look and a Check again button; nothing is retried in a loop
 
 ### Requirement: A newer release takes over
 The status SHALL describe each project's latest published release.

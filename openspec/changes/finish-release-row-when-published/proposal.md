@@ -47,13 +47,15 @@ after GitHub accepted it. This change makes that record finish the row.
   wording. If the owner wants a new drawing for it, the UX designer is asked first.
 - Merging, archiving or deleting anything in GitHub.
 
-## Sign-off points
+## Sign-off points (decided)
 
-1. **The source of truth is the office's own record of what it published,** not a fresh read of GitHub. Recommended,
+The owner agreed to all three recommendations.
+
+1. **The source of truth is the office's own record of what it published,** not a fresh read of GitHub. Decided,
    for the reasons above. The alternative (also reading GitHub to confirm) adds a call and a way to fail and gains
    nothing for releases that went through the door.
 2. **Closing remarks do not bring a row back.** News from the thread within 15 minutes after the publish is treated
-   as part of finishing the release. Recommended, so a thread that says "done" after publishing does not undo the
+   as part of finishing the release. Decided, so a thread that says "done" after publishing does not undo the
    Archive. Later news brings it home as usual.
 3. **A guess is never made.** When two rows could match one publish and nothing says which, both stay and the office
-   says nothing new. Recommended: it fails the careful way, as the rest of the office does.
+   says nothing new. Decided: it fails the careful way, as the rest of the office does.

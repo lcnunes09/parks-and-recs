@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { hostname as machineHostname } from "node:os";
+import { homedir, hostname as machineHostname } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -12,6 +12,7 @@ import {
   type HireRecord,
   type PlanLimits,
   type PlanView,
+  isDeviceName,
   mergedPullRequests,
   resolveReadRepos,
   type PullRequestSource,
@@ -27,6 +28,7 @@ import { ensureInstallId, ensureToken, type OfficeConfig } from "./config.ts";
 import { SqliteEventLog } from "./event-log/sqlite-event-log.ts";
 import Database from "better-sqlite3";
 import { openReleases } from "./release/open-releases.ts";
+import type { Releases } from "./release/releases.ts";
 import { startReleaseAsks } from "./release/start-release-asks.ts";
 import { rosaSettings } from "./release/rosa-setup.ts";
 import { funKeyFrom } from "./budget/anthropic-writer.ts";
@@ -41,6 +43,7 @@ import { startOfficeLife } from "./life/office-life.ts";
 import { AlertSettings } from "./alerts/alert-settings.ts";
 import { SqliteAlertBook } from "./alerts/sqlite-alert-book.ts";
 import { ProjectNameSettings } from "./project-names/project-names.ts";
+import { REAL_SCAN_FILES, scanComputer } from "./connections/computer-scan.ts";
 import { ConnectionSettings } from "./connections/connection-settings.ts";
 import { SqliteEnvironmentBook } from "./connections/sqlite-environment-book.ts";
 import { SqliteProjectNameBook } from "./project-names/sqlite-project-name-book.ts";
@@ -209,7 +212,7 @@ export async function startOffice({
     seats,
     now: () => clock.now().getTime(),
     approveModel: (agentId, model) => {
-      modelRules.approveAsked(agentId, model);
+      modelRules.approveForTeammate(agentId, model);
     },
     publish: (record, introduced) => {
       void sendHire?.(record, introduced).catch(() => {
@@ -242,11 +245,15 @@ export async function startOffice({
     }),
     hasToken: readToken !== undefined && readToken.length > 0,
     ...(foundRepos !== undefined ? { found: foundRepos } : {}),
+    // Repositories named by notes are read too (read-only); `projection` exists by the time the first read runs.
+    heard: () => projection.pullRequestRepos(),
     changed: () => {
       projection.refresh();
       bus.publish({ kind: "pull_requests_changed" });
     },
   });
+  // Rosa's door is opened further down; the projection reads what it published through this holder.
+  const releasesNow: { current: Releases | undefined } = { current: undefined };
   const projection: OfficeProjection = new OfficeProjection({
     log,
     bus,
@@ -257,19 +264,25 @@ export async function startOffice({
       names: () => featureDesk.names(),
       roles: () => featureDesk.roles(),
       merged: () => mergedPullRequests(pullRequestWatch.reading().records),
+      records: () => pullRequestWatch.reading().records,
+      published: () => releasesNow.current?.published() ?? [],
+      asks: () => releasesNow.current?.asks() ?? [],
     },
   });
   projection.start();
   // A hire or let-go changes who is on the team, so what every window shows is worked out again.
   const stopTeamWatch = bus.subscribe((message) => {
-    if (message.kind === "team_changed") projection.refresh();
+    // A published release can finish a row, so the board is worked out again when releases change too.
+    if (message.kind === "team_changed" || message.kind === "releases_changed") projection.refresh();
   });
   // The model rule: the owner's standing approvals live in the same database; alerts are worked out live.
   const approvals = SqliteModelApprovals.open(config.dbPath);
   const modelRules = new ModelRules({
     store: approvals,
     team,
-    agents: () => projection.snapshot(),
+    agents: () => projection.modelFacts(),
+    liveSessions: () => projection.liveSessionIds(),
+    projectOf: (sessionId) => projection.threadFacts(sessionId)?.project,
     bus,
     today: () => localDate(clock.now()),
   });
@@ -440,8 +453,36 @@ export async function startOffice({
   // Rosa's release door: only when office.env names her GitHub App, its key file and the projects she may release.
   const rosa = rosaSettings(officeEnv);
   const releases =
-    rosa === undefined ? undefined : openReleases(rosa, config.dbPath, bus, () => clock.now().getTime());
+    rosa === undefined
+      ? undefined
+      : openReleases(
+          rosa,
+          config.dbPath,
+          bus,
+          () => clock.now().getTime(),
+          fetch,
+          () => {
+            const version = officeVersion(OFFICE_ROOT);
+            return version === "dev" ? null : version;
+          },
+          (() => {
+            const chosen = settingOf(officeEnv, "OFFICE_DEVICE");
+            return chosen !== undefined && isDeviceName(chosen) ? chosen : undefined;
+          })(),
+        );
+  releasesNow.current = releases;
   if (releases !== undefined) say("Rosa's release door is on.");
+  // After a publish the office looks, read only, for the install file (release-install-status). It looks only
+  // while a release is less than 30 minutes old, so this timer costs nothing the rest of the time.
+  const installWatch =
+    releases === undefined
+      ? undefined
+      : repeat(async () => {
+          await releases.installTick().catch(() => undefined);
+          return 10_000;
+        }, 3_000);
+  // Releases published before this start finish their rows as soon as the door is open.
+  if (releases !== undefined) projection.refresh();
   // The Release keeper may ask for a card through the relay: only when this office has a relay and Rosa's door.
   if (releases !== undefined && relayLine !== undefined && computerKey !== undefined) {
     releasesDb = new Database(config.dbPath);
@@ -489,6 +530,15 @@ export async function startOffice({
     bus,
     clock,
     sessions: () => projection.sessionSources(),
+    // This computer's own checks (apps wired, session folders, hooks switched off): names and times only.
+    scan: (reportedProjects) =>
+      scanComputer({
+        files: REAL_SCAN_FILES,
+        home: homedir(),
+        env: process.env,
+        now: clock.now().getTime(),
+        reportedProjects,
+      }),
   });
 
   // With sharing on, every computer plays the day from the relay's seed; otherwise (or if the relay cannot say) from
@@ -597,6 +647,7 @@ export async function startOffice({
       relay?.stop();
       joinSync?.stop();
       hireSync?.stop();
+      installWatch?.stop();
       releaseAsks?.stop();
       releasesDb?.close();
       stopTeamWatch();

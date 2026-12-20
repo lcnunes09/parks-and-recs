@@ -8,12 +8,13 @@ import { ReleaseDoor } from "./release-door.ts";
 
 let github: FakeGitHub;
 let desk: ReleaseDesk;
+let history: ReleaseHistory;
 let n = 0;
 
 beforeEach(() => {
   github = new FakeGitHub();
   const ledger = new ApprovalLedger(() => 1_000);
-  const history = ReleaseHistory.open(new Database(":memory:"), () => 1_000);
+  history = ReleaseHistory.open(new Database(":memory:"), () => 1_000);
   const door = new ReleaseDoor({ github, ledger, history, allowList: ["o/r"] });
   desk = new ReleaseDesk({ door, ledger, newId: () => `id${String((n += 1))}` });
 });
@@ -139,6 +140,17 @@ describe("who asked (release-requests)", () => {
     expect((await desk.checkAgain(entry.id))?.askedBy).toEqual(askedBy);
     expect((await desk.edit(entry.id, { notes: "mine" }))?.askedBy).toEqual(askedBy);
     expect((await desk.release(entry.id))?.askedBy).toEqual(askedBy);
+  });
+
+  it("a publish from a card a thread asked for records that thread, and a local card records none", async () => {
+    const asked = await desk.request({ repo: "o/r", askedBy });
+    await desk.release(asked.id);
+    expect(history.published()).toEqual([
+      expect.objectContaining({ repo: "o/r", version: "v1.1.0", thread: "s-1" }),
+    ]);
+    const local = await desk.request({ repo: "o/r" });
+    await desk.release(local.id);
+    expect(history.published()[1]?.thread).toBeUndefined();
   });
 
   it("a card opened locally has no asker line", async () => {

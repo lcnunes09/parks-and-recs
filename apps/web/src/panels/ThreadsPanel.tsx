@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { MODEL_TOOL, type FeatureView, type PullRequestFacts, type ThreadBoard } from "@parks-and-recs/core";
 import {
   type ReleaseEntry,
+  type ReleasesView,
   buildThreadPanel,
+  phaseWords,
   toolActionWords,
   inTheCloud,
   NO_MODEL_RULES,
@@ -27,7 +29,7 @@ import { FoldHeader } from "./FoldHeader.tsx";
 import { JoinRequests } from "./JoinRequests.tsx";
 import { ReleaseRows } from "./ReleaseRows.tsx";
 import { ArchiveLink } from "./ArchiveLink.tsx";
-import { ModelChip, ModelNeeds, type AnswerWithAlways, type ModelAction } from "./ModelRule.tsx";
+import { ModelChip, ModelNeeds, ModelNotes, type AnswerQuestion, type ModelAction } from "./ModelRule.tsx";
 
 export interface ThreadsPanelProps {
   readonly rows: readonly AgentRow[];
@@ -45,7 +47,7 @@ export interface ThreadsPanelProps {
   readonly ceoLook: FullLook;
   /** Open approvals you may answer here. Left out, rows only point to the thread. */
   readonly questions?: readonly Question[];
-  readonly onAnswer?: AnswerWithAlways;
+  readonly onAnswer?: AnswerQuestion;
   readonly onApproveFeature?: (project: string, feature: string, stage: string) => void;
   readonly onChooseRole?: (sessionId: string, role: string) => void;
   /** Opens the Archive page. Left out, the column draws no Archive link. */
@@ -69,6 +71,8 @@ export interface ThreadsPanelProps {
   readonly turn?: Turn;
   /** What GitHub says about pull requests, so work whose pull request ended moves to the Archive. */
   readonly pullRequestFacts?: PullRequestFacts;
+  /** The release cards on the desk, so a Ship row says where its release stands. */
+  readonly releaseCards?: Pick<ReleasesView, "open" | "held" | "done">;
 }
 
 const MARK = { done: "✓", now: "●", todo: "–" } as const;
@@ -404,6 +408,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
     names,
     now,
     ...(pullRequestFacts !== undefined ? { pullRequestFacts } : {}),
+    ...(props.releaseCards !== undefined ? { releases: props.releaseCards } : {}),
   });
   const [showFolded, setShowFolded] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
@@ -480,10 +485,9 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
           questions={
             props.onAnswer === undefined ? [] : (props.questions ?? []).filter((q) => q.tool === MODEL_TOOL)
           }
-          alerts={modelRules.alerts}
           onAnswer={props.onAnswer}
-          onModelAction={props.onModelAction}
         />
+        <ModelNotes rows={rows} alerts={modelRules.alerts} onModelAction={props.onModelAction} />
         {shown.map((group) => (
           <section key={group.project} className="thread-group" aria-label={group.name}>
             <button
@@ -502,8 +506,8 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
               </span>
               <span className="since">
                 {group.waiting > 0 && <b className="orange">{group.waiting} need you</b>}
-                {group.waiting > 0 && group.working > 0 && " · "}
-                {group.working > 0 && `${String(group.working)} working`}
+                {group.waiting > 0 && phaseWords(group.counts).length > 0 && " · "}
+                {phaseWords(group.counts).join(" · ")}
               </span>
             </button>
             {!folded.has(group.project) &&

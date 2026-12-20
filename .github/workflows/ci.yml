@@ -53,18 +53,55 @@ jobs:
       # Fails if line, branch, function or statement coverage drops below 90%.
       - run: npm run test:coverage
 
+  # Decides whether the slow browser tests are worth running. A pull request that only touches
+  # documentation (docs/, openspec/, or any .md file) cannot change what the browser shows, so it skips them.
+  # Everything else, and every push to main, still runs them. The other jobs always run: they stay
+  # quick, and spec validation and formatting do look at docs.
+  changes:
+    name: Detect docs-only changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # On a pull request this is a merge commit: its first parent is the base branch, so
+          # "HEAD^1..HEAD" is exactly what the pull request changes. Two commits are enough to see that.
+          fetch-depth: 2
+          persist-credentials: false
+      - id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only HEAD^1 HEAD)
+          echo "Changed files:"; echo "$changed"
+          # Any file outside the documentation locations counts as code. An empty diff also runs the tests (fail safe).
+          if [ -z "$changed" ] || echo "$changed" | grep -qvE '^(docs/|openspec/)|\.md$'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "Docs-only pull request: skipping the browser tests."
+          fi
+
   browser:
     name: Browser smoke test (${{ matrix.group }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     # The 3D room is drawn in software on CI, so the browser tests are slow, and some wait in real time. They run
-    # in three groups on three machines at once (see apps/web/scripts/e2e-groups.ts). The slowest group takes
+    # in four groups on four machines at once (see apps/web/scripts/e2e-groups.ts). The slowest group should take
     # about 5 minutes, so 12 leaves room to grow without a slow run being cut off and shown as failing.
     timeout-minutes: 12
     strategy:
       # Let the other groups finish, so one red group still shows what the rest did.
       fail-fast: false
       matrix:
-        group: [design, life, rest]
+        group: [design, life, panels, rest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

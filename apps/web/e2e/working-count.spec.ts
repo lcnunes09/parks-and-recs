@@ -3,8 +3,8 @@ import { TestOffice } from "./office.ts";
 
 /**
  * Design check for the working count of a project (fix-project-group-working-count).
- * Five threads work in one project, of mixed kinds: three that belong to a feature, two with none, one teammate
- * holding more than one of them. The project's header, the rows under it and the top line must all say five.
+ * Five threads work in one project, of mixed kinds, and a sixth has gone quiet. The project's header, the rows under
+ * it and the top line must all say five working and one with no news, in the same words.
  */
 const office = new TestOffice();
 const SHOTS = "design-shots";
@@ -21,6 +21,13 @@ test.beforeAll(async () => {
     { id: "w4", agent: "generalist", name: "Look into the lantern colour" },
     { id: "w5", agent: "generalist", name: "Look into the chat strip" },
   ];
+  // A sixth thread whose last news is ten minutes old: it is on it, but the office has no news.
+  await office.post("tool_started", "generalist", {
+    sessionId: "w6",
+    tool: "Bash",
+    sessionName: "Look into the slow test",
+    occurredAt: new Date(Date.now() - 10 * 60_000).toISOString(),
+  });
   for (const t of threads) {
     await office.post("tool_started", t.agent, {
       sessionId: t.id,
@@ -49,9 +56,10 @@ for (const scheme of ["light", "dark"] as const) {
     const group = page.locator("section.thread-group", { hasText: "parks-and-recs" }).first();
     const rows = group.locator("p.thread-state.working");
     const shown = await rows.count();
-    expect(shown).toBeGreaterThan(0);
-    await expect(group.locator(".proj-h .since")).toHaveText(`${String(shown)} working`);
-    await expect(page.getByRole("status")).toContainText(`${String(shown)} working`);
+    expect(shown).toBe(5);
+    const words = `${String(shown)} working · 1 no news`;
+    await expect(group.locator(".proj-h .since")).toHaveText(words);
+    await expect(page.getByRole("status")).toContainText(words);
     await page.screenshot({ path: `${SHOTS}/working-count-${scheme}.png` });
   });
 }

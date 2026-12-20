@@ -159,6 +159,37 @@ the rest of the message. Prompts, commands, file contents, replies and paths nev
 Your main sessions show as **Sam, the Generalist**. Work by a helper on the team roster (such as Priya, the
 Reviewer) shows on that helper. Agents' names live in `team/roster.yaml` (see `team/README.md`).
 
+### Every project joins the office on its own: what to do once
+
+The connect command writes to your personal Claude settings, which every project on that computer reads, so
+**a new project or a new chat needs no step of its own**. What you do once:
+
+1. On each computer: run `npm run office:connect-claude` (and answer `y`). Run it again later and it changes nothing.
+2. In each cloud environment you use: paste the signed setup line once (see [Cloud crew](cloud-crew.md)).
+3. In the **Connections** card of the Control tower: name your cloud environments once, so the office can tell you
+   when one goes quiet (after 3 days).
+4. Optional: say yes to the standing rules block above.
+
+The **Connections** card then says in plain words what the office is hearing from: this computer and each Claude
+app on it, the projects on this computer whose session folders show recent use but that never reported, and each
+cloud environment. Every row that is not connected has a short fix with a Copy button. The card never counts as
+something that needs you, and it never raises the lantern, the tab count or the sound.
+
+To spot a project that never reported, the office lists the computer's own Claude session folders and reads **only
+their names and the time each was last used**. It never opens a session file, and nothing from it leaves the
+computer. For a project whose own settings switch every hook off, it reads that one setting and nothing else, and it
+never overrides it.
+
+What cannot be automated:
+
+- There is no Claude **account** setting for hooks. "Once" means once per computer and once per cloud environment.
+- A cloud environment that was never named and never reported cannot be seen by the office. Name it in the card.
+- Cloud project threads do not read your personal instructions file: paste the standing rules into each cloud
+  project (the card copies them for you, one project at a time).
+- Whether the Windows desktop app reads Ubuntu's settings is not known for every computer. With no Windows
+  settings folder found, the card says "Not connected yet" and gives no command; start a thread in the app, and if it
+  shows in the office within a minute, nothing more is needed.
+
 ### Connect OpenAI Codex (optional)
 
 If you also use Codex, your Codex sessions can show up too, as **Remy**, at a desk in the new-hires

@@ -12,7 +12,12 @@ const rec = (number: number, state: PullRequestRecord["state"] = "open"): PullRe
 
 function setup(
   answers: Array<readonly PullRequestRecord[] | Error>,
-  options: { repos?: string[]; token?: string | undefined; found?: () => string[] } = {},
+  options: {
+    repos?: string[];
+    token?: string | undefined;
+    found?: () => string[];
+    heard?: () => string[];
+  } = {},
 ) {
   let i = 0;
   const asked: string[] = [];
@@ -31,6 +36,7 @@ function setup(
     hasToken: "token" in options ? options.token !== undefined : true,
     changed: () => changes.push("changed"),
     ...(options.found !== undefined ? { found: options.found } : {}),
+    ...(options.heard !== undefined ? { heard: options.heard } : {}),
   });
   return { watch, asked, changes };
 }
@@ -184,5 +190,66 @@ describe("the pull request watch", () => {
       await watch.poll();
       expect(watch.reading()).toMatchObject({ problem: "unreachable" });
     });
+  });
+});
+
+describe("repositories heard from notes (cleanup-gaps)", () => {
+  const other = (number: number, state: PullRequestRecord["state"] = "open"): PullRequestRecord => ({
+    repo: "me/next-game",
+    number,
+    branch: "b",
+    state,
+  });
+
+  it("reads a repository seen only in notes, read-only, and says it came from notes", async () => {
+    const { watch, asked } = setup([[other(316, "merged")]], {
+      repos: ["o/r"],
+      heard: () => ["me/next-game"],
+    });
+    await watch.poll();
+    expect(asked).toEqual(["o/r", "me/next-game"]);
+    expect(watch.reading().repos).toEqual([
+      { repo: "o/r", source: "clone", state: "read" },
+      { repo: "me/next-game", source: "notes", state: "read" },
+    ]);
+    expect(watch.reading().records.some((r) => r.repo === "me/next-game" && r.state === "merged")).toBe(true);
+  });
+
+  it("reads it even when no repository is saved, as long as there is a token", async () => {
+    const { watch, asked } = setup([[other(1)]], { repos: [], heard: () => ["me/next-game"] });
+    await watch.poll();
+    expect(asked).toEqual(["me/next-game"]);
+    expect(watch.reading()).toMatchObject({ status: "connected" });
+    expect(watch.reading().problem).toBeUndefined();
+  });
+
+  it("never reads a repository twice, whatever the case, and keeps the saved source", async () => {
+    const { watch, asked } = setup([[rec(1)]], { repos: ["o/r"], heard: () => ["O/R", "o/r"] });
+    await watch.poll();
+    expect(asked).toEqual(["o/r"]);
+    expect(watch.reading().repos).toEqual([{ repo: "o/r", source: "clone", state: "read" }]);
+  });
+
+  it("drops anything that is not a plain owner/name, so no odd text reaches a GitHub address", async () => {
+    const { watch, asked } = setup([[rec(1)]], {
+      repos: ["o/r"],
+      heard: () => ["../etc/passwd", "a/b/c", "x y/z", "me/ok"],
+    });
+    await watch.poll();
+    expect(asked).toEqual(["o/r", "me/ok"]);
+  });
+
+  it("reads at most a handful of heard repositories", async () => {
+    const many = Array.from({ length: 40 }, (_, i) => `me/repo-${String(i)}`);
+    const { watch, asked } = setup([[rec(1)]], { repos: ["o/r"], heard: () => many });
+    await watch.poll();
+    expect(asked.length).toBeLessThanOrEqual(1 + 10);
+  });
+
+  it("reads nothing without a token, even for heard repositories", async () => {
+    const { watch, asked } = setup([[rec(1)]], { repos: [], token: undefined, heard: () => ["me/x"] });
+    await watch.poll();
+    expect(asked).toEqual([]);
+    expect(watch.reading().problem).toBe("no-token");
   });
 });

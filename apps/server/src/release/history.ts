@@ -11,6 +11,18 @@ export interface HistoryEntry {
   readonly link?: string;
   /** For a request line: when the thread asked, in milliseconds since the epoch. */
   readonly askedAt?: number;
+  /** For a publish: the session id of the thread whose request opened the card. An id only, never what it said. */
+  readonly thread?: string;
+}
+
+/** One release that really went out: the door writes it only after GitHub accepted it. */
+export interface PublishedRelease {
+  readonly repo: string;
+  readonly version: string;
+  /** When it was published, in milliseconds since the epoch. */
+  readonly at: number;
+  readonly link?: string;
+  readonly thread?: string;
 }
 
 export interface HistoryRow extends HistoryEntry {
@@ -40,14 +52,17 @@ export class ReleaseHistory {
     const columns = db.prepare("PRAGMA table_info(release_history)").all() as { name: string }[];
     if (!columns.some((column) => column.name === "askedAt"))
       db.exec("ALTER TABLE release_history ADD COLUMN askedAt INTEGER");
+    // A history made before a release row could finish has no thread column; its rows read as having no thread.
+    if (!columns.some((column) => column.name === "thread"))
+      db.exec("ALTER TABLE release_history ADD COLUMN thread TEXT");
     return new ReleaseHistory(db, now);
   }
 
   add(entry: HistoryEntry): void {
     this.#db
       .prepare(
-        `INSERT INTO release_history (at, action, repo, version, sha, approval, result, reason, link, askedAt)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO release_history (at, action, repo, version, sha, approval, result, reason, link, askedAt, thread)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         this.#now(),
@@ -60,7 +75,24 @@ export class ReleaseHistory {
         entry.reason?.slice(0, MAX_REASON) ?? null,
         entry.link ?? null,
         entry.askedAt ?? null,
+        entry.thread?.slice(0, 140) ?? null,
       );
+  }
+
+  /** The releases that were published, oldest first. Drafts, stops and refusals are never in it. */
+  published(): PublishedRelease[] {
+    const rows = this.#db
+      .prepare(
+        "SELECT at, repo, version, link, thread FROM release_history WHERE action = 'publish' AND result = 'published' AND version IS NOT NULL ORDER BY id ASC",
+      )
+      .all() as { at: number; repo: string; version: string; link: string | null; thread: string | null }[];
+    return rows.map((row) => ({
+      repo: row.repo,
+      version: row.version,
+      at: row.at,
+      ...(row.link !== null ? { link: row.link } : {}),
+      ...(row.thread !== null ? { thread: row.thread } : {}),
+    }));
   }
 
   /** Newest first. */

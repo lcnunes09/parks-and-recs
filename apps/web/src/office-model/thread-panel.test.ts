@@ -1,7 +1,16 @@
 import type { FeatureView, LoneRow, ThreadBoard } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
 import type { AgentRow } from "../store/office-store.ts";
-import { buildThreadPanel, isWorkingRow, readableName, visibleGroups, workingIn } from "./thread-panel.ts";
+import {
+  buildThreadPanel,
+  isWorkingRow,
+  panelCounts,
+  phaseWords,
+  readableName,
+  visibleGroups,
+  workingIn,
+  type ThreadPanelInput,
+} from "./thread-panel.ts";
 
 const NOW = Date.UTC(2026, 11, 8, 12, 0);
 const MIN = 60_000;
@@ -205,20 +214,41 @@ describe("the title of a row with no name (fix-thread-names-and-status)", () => 
       },
     }).groups[0]?.rows[0]?.title;
 
-  it("names a thread waiting in line by its branch when it has no name", () => {
-    expect(lineTitleOf({ branch: "claude/project-thread-zgwgq6" })).toBe("claude/project-thread-zgwgq6");
+  it("names a thread waiting in line that has only a made-up branch code by its project and the code's tail", () => {
+    expect(lineTitleOf({ branch: "claude/project-thread-zgwgq6" })).toBe(
+      "Untitled thread in parks-and-recs · zgwgq6",
+    );
   });
 
-  it("a thread in line with neither a name nor a branch is still Untitled thread", () => {
-    expect(lineTitleOf({})).toBe("Untitled thread");
+  it("uses the short end of the session id when a thread in line has no branch at all", () => {
+    expect(lineTitleOf({ sessionId: "cse_01ABCDEFGHJKMNPQRSTVWXYZ12" })).toBe(
+      "Untitled thread in parks-and-recs · WXYZ12",
+    );
   });
 
-  it("uses the branch name instead of Untitled thread", () => {
-    expect(titleOf({ branch: "claude/project-thread-0p5qwz" })).toBe("claude/project-thread-0p5qwz");
+  it("calls an untitled thread by its project's name and a short code, not the branch code", () => {
+    expect(titleOf({ branch: "claude/project-thread-0p5qwz", project: "next-game" })).toBe(
+      "Untitled thread in next-game · 0p5qwz",
+    );
   });
 
-  it("says Untitled thread when there is no branch either", () => {
-    expect(titleOf({})).toBe("Untitled thread");
+  it("uses the name the owner gave the project", () => {
+    const result = panel({
+      names: { "next-game": "Next Game" },
+      threads: {
+        lone: [lone({ project: "next-game", branch: "claude/project-thread-0p5qwz" })],
+        waiting: [],
+      },
+    });
+    expect(result.groups[0]?.rows[0]?.title).toBe("Untitled thread in Next Game · 0p5qwz");
+  });
+
+  it("keeps a branch a person chose, which says something", () => {
+    expect(titleOf({ branch: "fix/export-button" })).toBe("fix/export-button");
+  });
+
+  it("never shows the made-up branch code as the name", () => {
+    expect(titleOf({ branch: "claude/project-thread-0p5qwz" })).not.toContain("claude/");
   });
 
   it("prefers the thread's name to its branch", () => {
@@ -285,7 +315,7 @@ describe("a thread with no feature", () => {
 
   it("says Untitled thread and draws no steps when nothing is known", () => {
     const [thread] = panel({ threads: { lone: [lone()], waiting: [] } }).groups[0]?.rows ?? [];
-    expect(thread?.title).toBe("Untitled thread");
+    expect(thread?.title).toBe("Untitled thread in parks-and-recs · s1");
     expect(thread?.steps).toEqual([]);
   });
 
@@ -648,6 +678,67 @@ describe("the Archive (clear-stale-approvals)", () => {
     });
   });
 
+  describe("rows waiting in line with no pull request (cleanup-gaps)", () => {
+    const HOUR_MS = 60 * MIN;
+    const lineThread = (over: Record<string, unknown>): ThreadBoard => ({
+      lone: [],
+      waiting: [
+        { sessionId: "w1", project: "parks-and-recs", skill: "builder", since: NOW - 6 * HOUR_MS, ...over },
+      ],
+    });
+    const betweenSteps = (lastSeenAt: number, pullRequest?: string): FeatureView =>
+      withoutHolder(
+        feature({
+          working: [],
+          waitingFor: "qa",
+          lastSeenAt,
+          ...(pullRequest !== undefined ? { pullRequest } : {}),
+          steps: [
+            {
+              stage: "build",
+              seen: true,
+              teammate: "builder",
+              working: false,
+              ...(pullRequest !== undefined ? { pullRequest } : {}),
+            },
+          ],
+        }),
+      );
+
+    it("archives a thread that waited for a seat and has been quiet for 4 hours", () => {
+      const result = panel({ threads: lineThread({ lastHeardAt: NOW - 5 * HOUR_MS }) });
+      expect(result.groups).toHaveLength(0);
+      expect(result.archived.map((a) => [a.row.key, a.reason])).toEqual([["line:w1", "quiet"]]);
+    });
+
+    it("keeps a thread that has waited only a short while at home", () => {
+      const result = panel({ threads: lineThread({ since: NOW - 30 * MIN, lastHeardAt: NOW - 2 * MIN }) });
+      expect(result.archived).toHaveLength(0);
+      expect(result.groups[0]?.rows[0]).toMatchObject({ state: "line" });
+    });
+
+    it("counts a line thread's wait as quiet time when no note time is known", () => {
+      expect(panel({ threads: lineThread({}) }).archived[0]).toMatchObject({ reason: "quiet" });
+    });
+
+    it("brings the row home again when the thread speaks", () => {
+      const result = panel({ threads: lineThread({ lastHeardAt: NOW - MIN }) });
+      expect(result.archived).toHaveLength(0);
+    });
+
+    it("archives a feature row waiting for the next teammate with no pull request after 4 quiet hours", () => {
+      expect(panel({ features: [betweenSteps(NOW - 5 * HOUR_MS)] }).archived[0]).toMatchObject({
+        reason: "quiet",
+      });
+      expect(panel({ features: [betweenSteps(NOW - HOUR_MS)] }).archived).toHaveLength(0);
+    });
+
+    it("still lets only the pull request settle a line row that has one", () => {
+      const f = betweenSteps(NOW - 30 * HOUR_MS, "o/r#9");
+      expect(panel({ features: [f] }).archived).toHaveLength(0);
+    });
+  });
+
   describe("rows that only say 'Has an answer for you'", () => {
     const HOUR_MS = 60 * MIN;
     const answered = (lastEventAt: number, pullRequest?: string): FeatureView =>
@@ -716,44 +807,214 @@ describe("the Archive (clear-stale-approvals)", () => {
   });
 });
 
-describe("the working count (one rule for the group header, the rows and the top line)", () => {
+describe("what each count means (one phase per row, one set of rows for every number)", () => {
   const busy = { state: "calling_tool", tool: "Bash", lastEventAt: NOW } as const;
-  /** Five working threads of mixed kinds: two features, two threads with no feature, and a scheduled agent. */
-  const five = () =>
+  const silent = { state: "calling_tool", tool: "Bash", lastEventAt: NOW - 10 * MIN } as const;
+  const answered = { state: "replied", lastEventAt: NOW } as const;
+  /** The list a busy day makes: every kind of row there is. */
+  const day = () =>
     panel({
-      rows: changed("builder", { state: "calling_tool", tool: "Bash" }).map((r) =>
-        r.agentId === "inbox" ? { ...r, state: "thinking" as const, project: "parks-and-recs" } : r,
-      ),
-      features: [feature({ name: "one", live: busy }), feature({ name: "two", live: busy })],
+      rows: changed("builder", { state: "calling_tool", tool: "Bash" }),
+      features: [
+        feature({ name: "running-one", live: busy }),
+        feature({ name: "running-two", live: busy }),
+        // Build is done and nobody has picked up the review yet, so it waits for a Reviewer.
+        ...["review-one", "review-two"].map((name) =>
+          withoutHolder(feature({ name, working: [], waitingFor: "review" })),
+        ),
+        // The same for a QA tester, which counts as review too.
+        withoutHolder(feature({ name: "qa-one", working: [], waitingFor: "qa" })),
+        // Review is done, so it waits for the next role, which is not a review.
+        withoutHolder(feature({ name: "to-build", working: [], waitingFor: "build" })),
+        feature({ name: "no-news", live: silent }),
+        feature({ name: "replied", working: [], live: answered }),
+      ],
       threads: {
-        lone: [
-          lone({ sessionId: "a", teammate: "builder", live: busy }),
-          lone({ sessionId: "b", teammate: "generalist", live: { ...busy, state: "thinking" } }),
+        lone: [lone({ sessionId: "plain", teammate: "builder", live: busy })],
+        waiting: [
+          {
+            project: "parks-and-recs",
+            sessionId: "line-1",
+            skill: "reviewer",
+            since: NOW - 4 * MIN,
+          },
         ],
-        waiting: [],
       },
     });
 
-  it("counts every row shown as working, whatever its kind", () => {
-    const group = five().groups[0];
+  it("gives every row exactly one phase, and the phases add up to the rows", () => {
+    const shown = day();
+    const rows = shown.groups.flatMap((g) => g.rows);
+    const counts = panelCounts(shown);
+    expect(Object.values(counts).reduce((n, c) => n + c, 0)).toBe(rows.length);
+  });
+
+  it("says working only for rows a teammate is on and the office heard from lately", () => {
+    const shown = day();
+    expect(workingIn(shown)).toBe(3);
+    const counts = panelCounts(shown);
+    expect(counts.working).toBe(3);
+    expect(counts.silent).toBe(1);
+  });
+
+  it("names the rows that wait for a reviewer or a QA tester as in review, apart from working", () => {
+    expect(panelCounts(day()).review).toBe(3);
+    expect(panelCounts(day()).between).toBe(1);
+  });
+
+  it("names a thread waiting in line as waiting for a seat, and a reply as answered", () => {
+    const counts = panelCounts(day());
+    expect(counts.seat).toBe(1);
+    expect(counts.answered).toBe(1);
+  });
+
+  it("says it in plain words, a phase with no rows left out", () => {
+    expect(phaseWords(panelCounts(day()))).toEqual([
+      "3 working",
+      "3 in review",
+      "1 between steps",
+      "1 waiting for a seat",
+      "1 no news",
+      "1 answered",
+    ]);
+    expect(phaseWords(panelCounts(panel({})))).toEqual([]);
+  });
+
+  it("gives a project's header the counts of its own rows", () => {
+    const shown = day();
+    const group = shown.groups[0];
+    expect(group?.counts).toEqual(panelCounts(shown));
     expect(group?.rows.filter(isWorkingRow)).toHaveLength(group?.working ?? -1);
-    expect(group?.working).toBe(5);
+  });
+});
+
+describe("a row finished by a published release (finish-release-row-when-published)", () => {
+  const shipSteps: FeatureView["steps"] = [
+    { stage: "build", seen: true, teammate: "builder", working: false },
+    { stage: "review", seen: true, teammate: "reviewer", working: false },
+    { stage: "ship", seen: true, teammate: "release-keeper", working: false, done: true },
+  ];
+  const PUBLISHED_AT = NOW - 20 * MIN;
+  const rosaRow = (over: Partial<FeatureView> = {}): FeatureView =>
+    withoutHolder(
+      feature({
+        name: "next-release",
+        stage: "ship",
+        steps: shipSteps,
+        working: [],
+        live: { state: "replied", lastEventAt: PUBLISHED_AT + 2 * MIN },
+        lastSeenAt: PUBLISHED_AT + 2 * MIN,
+        sessionId: "rosa",
+        published: {
+          version: "v0.17.0",
+          at: PUBLISHED_AT,
+          link: "https://github.com/o/r/releases/tag/v0.17.0",
+        },
+        ...over,
+      }),
+    );
+  const build = (f: FeatureView) =>
+    buildThreadPanel({ rows: team, features: [f], threads: NO_THREADS, names: {}, now: NOW });
+
+  it("moves to the Archive as Published v0.17.0, with Ship done, not asking for anything", () => {
+    const result = build(rosaRow());
+    expect(result.groups).toHaveLength(0);
+    const [archived] = result.archived;
+    expect(archived).toMatchObject({ reason: "published", at: PUBLISHED_AT });
+    expect(archived?.row.stateWords).toBe("Published v0.17.0");
+    expect(archived?.row.steps.map((s) => [s.label, s.tone]).pop()).toEqual(["Ship", "done"]);
+    expect(archived?.row.approve).toBeUndefined();
+    expect(archived?.row.ask).toBeUndefined();
   });
 
-  it("gives the top line the same number as the groups added together", () => {
-    const shown = five();
-    expect(workingIn(shown)).toBe(shown.groups.reduce((n, g) => n + g.working, 0));
-    expect(workingIn(shown)).toBe(5);
+  it("links to the published release and its thread", () => {
+    const [archived] = build(
+      rosaRow({
+        steps: shipSteps.map((s) => (s.stage === "ship" ? { ...s, threadId: THREAD } : s)),
+        live: { state: "replied", runsIn: "cloud", lastEventAt: PUBLISHED_AT + 2 * MIN },
+      }),
+    ).archived;
+    expect(archived?.row.links.release).toBe("https://github.com/o/r/releases/tag/v0.17.0");
+    expect(archived?.row.links.thread).toBeDefined();
   });
 
-  it("leaves a row that waits on you or has gone quiet out of the count", () => {
-    const shown = panel({
-      features: [feature({ name: "one", live: busy })],
-      threads: {
-        lone: [lone({ sessionId: "a", working: false, live: { ...busy, state: "idle" } })],
-        waiting: [],
-      },
+  it("never links an address that is not secure", () => {
+    const [archived] = build(
+      rosaRow({ published: { version: "v0.17.0", at: PUBLISHED_AT, link: "javascript:alert(1)" } }),
+    ).archived;
+    expect(archived?.row.links.release).toBeUndefined();
+  });
+
+  it("is quiet: nothing counts as waiting and no row is left at home", () => {
+    const result = build(rosaRow());
+    expect(waitingIn(result.groups)).toBe(0);
+    expect(result.groups.flatMap((g) => g.rows)).toHaveLength(0);
+  });
+
+  it("closing news within 15 minutes of the publish keeps it archived", () => {
+    const result = build(rosaRow({ live: { state: "replied", lastEventAt: PUBLISHED_AT + 14 * MIN } }));
+    expect(result.archived[0]?.reason).toBe("published");
+  });
+
+  it("news an hour later brings it home, as ordinary work", () => {
+    const f = rosaRow({
+      published: { version: "v0.17.0", at: NOW - 3 * 60 * MIN },
+      live: { state: "replied", lastEventAt: NOW - 60 * MIN },
+      lastSeenAt: NOW - 60 * MIN,
     });
-    expect(workingIn(shown)).toBe(1);
+    const result = build(f);
+    expect(result.archived).toHaveLength(0);
+    expect(result.groups[0]?.rows[0]?.stateWords).toBe("Has an answer for you");
+  });
+});
+
+describe("what a release row says before it is finished (finish-release-row-when-published)", () => {
+  const asked = (state: "ready" | "held" | "stopped", extra: { reason?: string; link?: string } = {}) =>
+    ({
+      open: state === "ready" || state === "stopped" ? [entry(state, extra)] : [],
+      held: state === "held" ? [entry(state, extra)] : [],
+      done: [],
+    }) as unknown as NonNullable<ThreadPanelInput["releases"]>;
+  const entry = (state: string, extra: object) => ({
+    id: "e1",
+    repo: "o/parks-and-recs",
+    version: "v0.17.0",
+    state,
+    askedBy: { thread: "rosa", role: "release keeper", at: 1, pickedUpAt: 2, recognised: true },
+    ...extra,
+  });
+  const rosaRow = withoutHolder(
+    feature({
+      name: "next-release",
+      stage: "ship",
+      steps: [{ stage: "ship", seen: true, teammate: "release-keeper", working: false }],
+      working: [],
+      live: { state: "replied", lastEventAt: NOW - MIN },
+      lastSeenAt: NOW - MIN,
+      sessionId: "rosa",
+    }),
+  );
+  const words = (releases?: ThreadPanelInput["releases"]) =>
+    buildThreadPanel({
+      rows: team,
+      features: [rosaRow],
+      threads: NO_THREADS,
+      names: {},
+      now: NOW,
+      ...(releases === undefined ? {} : { releases }),
+    }).groups[0]?.rows[0]?.stateWords;
+
+  it("says the release waits for you, is on hold, was stopped with the reason, or saved as a draft", () => {
+    expect(words(asked("ready"))).toBe("Release is waiting for you");
+    expect(words(asked("held"))).toBe("Release on hold");
+    expect(words(asked("stopped", { reason: "A check failed." }))).toBe("Release stopped: A check failed.");
+    expect(words(asked("stopped", { reason: "GitHub did not answer.", link: "https://x" }))).toBe(
+      "Saved as a draft",
+    );
+  });
+
+  it("keeps its usual words when no card belongs to the row", () => {
+    expect(words(undefined)).toBe("Has an answer for you");
+    expect(words({ open: [], held: [], done: [] })).toBe("Has an answer for you");
   });
 });

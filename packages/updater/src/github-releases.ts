@@ -2,7 +2,8 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseChecksumFile } from "./checksum.ts";
-import { NoReleasesError, type DownloadedRelease, type ReleaseSource } from "./ports.ts";
+import { installFileNames, installStatus } from "./install-status.ts";
+import { InstallFileNotReady, NoReleasesError, type DownloadedRelease, type ReleaseSource } from "./ports.ts";
 import { runGh } from "./system-adapters.ts";
 import { UPSTREAM_REPO } from "./update-repo.ts";
 import { assertTag } from "./version-store.ts";
@@ -25,12 +26,19 @@ export class GitHubReleases implements ReleaseSource {
   private readonly gh: Gh;
   private readonly formatTime: (date: Date) => string;
   private readonly repo: string;
+  private readonly now: () => Date;
 
   /** `repo` is the project to update from, as `owner/name` (see update-repo.ts). */
-  constructor(gh: Gh = runGh, formatTime: (date: Date) => string = localTime, repo: string = UPSTREAM_REPO) {
+  constructor(
+    gh: Gh = runGh,
+    formatTime: (date: Date) => string = localTime,
+    repo: string = UPSTREAM_REPO,
+    now: () => Date = () => new Date(),
+  ) {
     this.gh = gh;
     this.formatTime = formatTime;
     this.repo = repo;
+    this.now = now;
   }
 
   async latestTag(): Promise<string> {
@@ -49,27 +57,35 @@ export class GitHubReleases implements ReleaseSource {
 
   async download(tag: string): Promise<DownloadedRelease> {
     assertTag(tag);
-    const name = `parks-and-recs-${tag}.tgz`;
+    const [name, checksumName] = installFileNames(tag);
+    // First line: when the release was published. Then one line per attached file: id, name, state.
     const listing = await this.text([
       "api",
       `repos/${this.repo}/releases/tags/${tag}`,
       "--jq",
-      '.assets[] | "\\(.id) \\(.name)"',
+      '(.published_at // ""), (.assets[] | "\\(.id) \\(.name) \\(.state)")',
     ]);
-    const assets = new Map(
-      listing
-        .split("\n")
-        .map((line) => line.trim().split(" "))
-        .filter((parts): parts is [string, string] => parts.length === 2 && /^\d+$/.test(parts[0] ?? ""))
-        .map(([id, file]) => [file, id]),
-    );
-    const packageId = assets.get(name);
-    const checksumId = assets.get(`${name}.sha256`);
-    if (packageId === undefined || checksumId === undefined) {
-      throw new Error(
-        `Release ${tag} has no ${name} with its checksum. Ask the owner to re-run the Release workflow.`,
-      );
-    }
+    const [publishedLine = "", ...fileLines] = listing.split("\n");
+    const files = fileLines
+      .map((line) => line.trim().split(" "))
+      .filter(
+        (parts): parts is [string, string, string] => parts.length === 3 && /^\d+$/.test(parts[0] ?? ""),
+      )
+      .map(([id, file, state]) => ({ id, name: file, state }));
+
+    const published = new Date(publishedLine.trim());
+    const status = installStatus({
+      tag,
+      publishedAt: Number.isNaN(published.getTime()) ? null : published,
+      assets: files,
+      now: this.now(),
+      installedVersion: null,
+    });
+    // `installed` cannot happen here (no installed version is passed), so anything but ready is "not there yet".
+    if (status !== "ready") throw new InstallFileNotReady(tag, status === "missing" ? "missing" : "building");
+    const packageId = files.find((f) => f.name === name)?.id;
+    const checksumId = files.find((f) => f.name === checksumName)?.id;
+    if (packageId === undefined || checksumId === undefined) throw new InstallFileNotReady(tag, "building");
 
     const dir = await mkdtemp(join(tmpdir(), "office-release-"));
     try {

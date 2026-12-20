@@ -2,8 +2,11 @@ import {
   agentStatesFrom,
   applyEvent,
   deciderSessions,
+  type RunsIn,
   emptyEngineState,
   featuresFrom,
+  type NewerAsk,
+  type PublishRecord,
   threadBoardFrom,
   withChosenRoles,
   type ThreadBoard,
@@ -14,6 +17,7 @@ import {
   type HeardProject,
   type Clock,
   type EngineState,
+  type PullRequestRecord,
   type Roster,
 } from "@parks-and-recs/core";
 import type { EventBus } from "../bus/event-bus.ts";
@@ -33,6 +37,12 @@ export interface OfficeProjectionDeps {
     roles?(): ReadonlyMap<string, string>;
     /** The pull requests the owner has merged ("owner/repo#12"): a merge approves the step that opened it. */
     merged?(): ReadonlySet<string>;
+    /** Every pull request the office reads, so a row shows its thread's newest open one (cleanup-gaps). */
+    records?(): readonly PullRequestRecord[];
+    /** The releases the release door published, from its own record: a publish finishes the row that asked. */
+    published?(): readonly PublishRecord[];
+    /** The requests for a release that threads made and that are still on the desk. */
+    asks?(): readonly NewerAsk[];
   };
 }
 
@@ -101,6 +111,37 @@ export class OfficeProjection {
     return this.threadBoard;
   }
 
+  /**
+   * What the model rule needs about each teammate: what its deciding session reported, and which thread that is,
+   * so an approval can reach the thread. Never anything the thread said.
+   */
+  modelFacts(): readonly {
+    readonly agentId: string;
+    readonly model?: string;
+    readonly sessionId?: string;
+    readonly project?: string;
+    readonly runsIn?: RunsIn;
+  }[] {
+    const deciders = deciderSessions(this.seated(), this.deps.clock, this.deps.roster);
+    return this.agents.map((agent) => {
+      const sessionId = deciders.get(agent.agentId);
+      return {
+        agentId: agent.agentId,
+        ...(agent.model === undefined ? {} : { model: agent.model }),
+        ...(sessionId === undefined ? {} : { sessionId }),
+        ...(agent.project === undefined ? {} : { project: agent.project }),
+        ...(agent.runsIn === undefined ? {} : { runsIn: agent.runsIn }),
+      };
+    });
+  }
+
+  /** The threads that have not ended: a thread approval lasts as long as its thread does. */
+  liveSessionIds(): ReadonlySet<string> {
+    return new Set(
+      [...this.engine.sessions.values()].filter((s) => s.state !== "done").map((s) => s.sessionId),
+    );
+  }
+
   /** The session a teammate's card is about right now, so a feature name given on the card goes to the right thread. */
   sessionOf(agentId: string): string | undefined {
     return deciderSessions(this.seated(), this.deps.clock, this.deps.roster).get(agentId);
@@ -146,6 +187,20 @@ export class OfficeProjection {
     }));
   }
 
+  /**
+   * The GitHub repositories named by the pull requests in the threads' notes ("owner/repo" only, newest thread first,
+   * once each). The pull request reader may read these too, read-only (cleanup-gaps).
+   */
+  pullRequestRepos(): readonly string[] {
+    const repos: string[] = [];
+    const bySpeaking = [...this.engine.sessions.values()].sort((a, b) => b.lastEventAt - a.lastEventAt);
+    for (const session of bySpeaking) {
+      const repo = session.pullRequest?.split("#")[0];
+      if (repo !== undefined && !repos.some((r) => r.toLowerCase() === repo.toLowerCase())) repos.push(repo);
+    }
+    return repos;
+  }
+
   /** The engine as the office shows it: the roles the owner chose are added to threads that named none. */
   private seated(): EngineState {
     return withChosenRoles(this.engine, this.deps.featureNotes?.roles?.() ?? new Map());
@@ -164,11 +219,20 @@ export class OfficeProjection {
       notes?.approvals(),
       notes?.names(),
       notes?.merged?.(),
+      notes?.published?.(),
+      notes?.asks?.(),
+      notes?.records?.(),
     );
   }
 
   private threadsNow(): ThreadBoard {
-    return threadBoardFrom(this.seated(), this.deps.clock, this.deps.roster, this.deps.featureNotes?.names());
+    return threadBoardFrom(
+      this.seated(),
+      this.deps.clock,
+      this.deps.roster,
+      this.deps.featureNotes?.names(),
+      this.deps.featureNotes?.records?.(),
+    );
   }
 
   /** Every project with a note in the last 30 days, newest first (Projects tab). */

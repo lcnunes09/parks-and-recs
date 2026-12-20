@@ -347,6 +347,8 @@ export interface WaitingThread {
   readonly skill: string;
   /** When it started waiting, in milliseconds since the epoch. */
   readonly since: number;
+  /** When its latest note arrived, so a thread that went quiet in line can be archived (cleanup-gaps). */
+  readonly lastHeardAt?: number;
   /** Where it runs, when the office knows. */
   readonly runsIn?: RunsIn;
 }
@@ -367,6 +369,7 @@ export function waitingFrom(engine: EngineState, clock: Clock, roster: Roster): 
       ...(session.branch !== undefined ? { branch: session.branch } : {}),
       skill: seat.skill ?? "",
       since: seat.waitedSince ?? session.sessionSince,
+      lastHeardAt: session.lastEventAt,
       ...(session.runsIn !== undefined ? { runsIn: session.runsIn } : {}),
     });
   }

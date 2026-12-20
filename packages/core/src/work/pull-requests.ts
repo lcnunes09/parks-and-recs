@@ -85,3 +85,28 @@ export function pullRequestFactsOf(records: readonly PullRequestRecord[]): Map<s
 export function mergedPullRequests(records: readonly PullRequestRecord[]): ReadonlySet<string> {
   return new Set(records.filter((r) => r.state === "merged").map(pullRequestKey));
 }
+
+/**
+ * The pull request a thread's row shows (cleanup-gaps). A note names the pull request its thread opened last, but a
+ * thread can have several on its branch, and the office may not have heard of the newest. So, among the noted one
+ * and the others on the thread's branch in the same repository, the newest open one wins. Only when all of them
+ * are merged or closed does an ended one show, and then the newest. With no records, no branch or no noted pull
+ * request, the noted one is shown as it is.
+ */
+export function pullRequestToShow(
+  noted: string | undefined,
+  branch: string | undefined,
+  records: readonly PullRequestRecord[],
+): string | undefined {
+  if (noted === undefined || branch === undefined || records.length === 0) return noted;
+  const at = noted.lastIndexOf("#");
+  if (at < 0) return noted;
+  const repo = noted.slice(0, at).toLowerCase();
+  const number = Number(noted.slice(at + 1));
+  const sameRepo = records.filter((r) => r.repo.toLowerCase() === repo);
+  const candidates = sameRepo.filter((r) => r.branch === branch || r.number === number);
+  const newest = (list: readonly PullRequestRecord[]) => list.reduce((a, b) => (b.number > a.number ? b : a));
+  const open = candidates.filter((r) => r.state === "open" || r.state === "draft");
+  const pick = open.length > 0 ? newest(open) : candidates.length > 0 ? newest(candidates) : undefined;
+  return pick === undefined ? noted : `${pick.repo}#${String(pick.number)}`;
+}

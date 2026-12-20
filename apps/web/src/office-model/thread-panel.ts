@@ -30,6 +30,8 @@ import { nameOf } from "./names.ts";
 import { quietNews } from "./quiet.ts";
 import { modelOf } from "./model-rule.ts";
 import { inLineWords, teammateRole } from "./queue.ts";
+import type { ReleaseEntry, ReleasesView } from "./releases.ts";
+import { publishedWords, releaseRowWords } from "./release-row-words.ts";
 
 /**
  * The Threads panel as data (spec: name-the-ask-in-needs-you). One pure function turns what the office already knows
@@ -62,8 +64,26 @@ export interface PanelHolder {
   readonly model?: string;
 }
 
+/**
+ * What a row is doing, in the words the counts use. Every row has exactly one, so the numbers in a project's header
+ * and in the top line are counted from the same rows and always add up.
+ *  - needs: waiting on you
+ *  - working: a teammate is on it and the office heard from it lately
+ *  - silent: a teammate is on it but the office has had no news for a while
+ *  - review: its work is done and it waits for a Reviewer or a QA tester to start
+ *  - between: its work is done and it waits for the next teammate (Builder, Spec writer, Release keeper...)
+ *  - seat: a new thread waiting in line for a teammate with its role
+ *  - answered: the thread replied and waits for you to read it
+ *  - idle: open but nobody is on it
+ *  - chat: a project's own chat, which is not work
+ */
+export type RowPhase =
+  "needs" | "working" | "silent" | "review" | "between" | "seat" | "answered" | "idle" | "chat";
+
 export interface PanelRow {
   readonly key: string;
+  /** Which count the row belongs to (see RowPhase). */
+  readonly phase: RowPhase;
   readonly title: string;
   /** The office's own project name, which the filter and the groups are keyed by. */
   readonly project: string;
@@ -84,6 +104,8 @@ export interface PanelRow {
   readonly links: {
     readonly pullRequest?: { readonly href: string; readonly badge: string };
     readonly thread?: string;
+    /** The published release, for a row that a release finished. */
+    readonly release?: string;
   };
   /** Only on a finished step with no pull request, where the office can record the tap. */
   readonly approve?: {
@@ -105,6 +127,8 @@ export interface ProjectGroup {
   /** How many rows wait on you. */
   readonly waiting: number;
   readonly working: number;
+  /** Every row of the group counted by its phase: the numbers in its header, all from the rows below it. */
+  readonly counts: PhaseCounts;
   readonly rows: readonly PanelRow[];
 }
 
@@ -137,6 +161,8 @@ export interface ThreadPanelInput {
   readonly now: number;
   /** What GitHub says about pull requests; absent until the office can read them, and then nothing is claimed. */
   readonly pullRequestFacts?: PullRequestFacts;
+  /** The release cards on the desk, so a Ship row can say where its release stands. Absent: the usual words. */
+  readonly releases?: Pick<ReleasesView, "open" | "held" | "done">;
 }
 
 const NO_FACTS: PullRequestFacts = new Map();
@@ -161,21 +187,27 @@ function candidatesOf(
     const inLine = panelRows.some((r) => r.key === base.key && r.state === "line");
     const holder = f.holder ?? f.steps.find((s) => s.stage === (f.waiting ?? f.stage))?.teammate;
     if (inLine && base.pullRequest !== undefined) {
-      // Waiting in line for the next teammate: only its pull request ending settles it. Quiet time never does, so
-      // no news time is given (a queue is allowed to wait).
+      // Waiting in line for the next teammate with a pull request: only that pull request ending settles it. Quiet
+      // time never does, so no news time is given (a queue is allowed to wait).
       const { lastNewsAt: _quiet, ...rest } = base;
       out.set(base.key, { ...rest, waiting: true });
       continue;
     }
     out.set(base.key, {
       ...base,
-      waiting: waiting.has(base.key),
+      // With no pull request a row in line settles like an answer: after the same quiet hours (cleanup-gaps).
+      waiting: inLine || waiting.has(base.key),
       lastNewsAt: Math.max(base.lastNewsAt ?? 0, heard(holder) ?? 0),
     });
   }
   for (const t of threads.lone) {
     const base = loneCandidate(t);
     out.set(base.key, { ...base, waiting: waiting.has(base.key) });
+  }
+  for (const w of threads.waiting) {
+    // A thread still waiting for a seat has said nothing since its last note; the same quiet hours archive it.
+    const key = `line:${w.sessionId}`;
+    out.set(key, { key, waiting: true, lastNewsAt: w.lastHeardAt ?? w.since });
   }
   for (const r of rows) {
     const key = `agent:${r.agentId}`;
@@ -230,12 +262,14 @@ function stepsOf(
   const at = current === undefined ? -1 : stages.indexOf(current);
   return stages.map((stage, i) => {
     const done = seen.find((step) => step.stage === stage && step.seen);
+    // A step the office knows is finished (its release was published) is done even when it is the one the row is at.
+    const finished = seen.some((step) => step.stage === stage && step.done === true);
     const who = rows.find((r) => r.agentId === done?.teammate);
     const model = done?.model ?? (stage === current ? currentModel : undefined);
     return {
       stage,
       label: stageWord(stage),
-      tone: i < at ? "done" : i === at ? "now" : "todo",
+      tone: finished || i < at ? "done" : i === at ? "now" : "todo",
       ...(who !== undefined
         ? {
             by: {
@@ -272,17 +306,23 @@ const factsOfRow = (row: AgentRow): LiveFacts => ({
 function liveness(
   facts: LiveFacts | undefined,
   now: number,
-): { state: "working" | "quiet"; stateWords: string; doing?: string } {
+): { state: "working" | "quiet"; phase: "working" | "silent"; stateWords: string; doing?: string } {
   const quiet = facts === undefined ? undefined : quietNews(facts, now);
   const doing = facts === undefined ? undefined : doingNow(facts);
   const said = doing === undefined || doing === "Working" ? {} : { doing };
-  if (quiet !== undefined) return { state: "quiet", stateWords: capital(quiet.words), ...said };
-  return { state: "working", stateWords: "Working", ...said };
+  if (quiet !== undefined)
+    return { state: "quiet", phase: "silent", stateWords: capital(quiet.words), ...said };
+  return { state: "working", phase: "working", stateWords: "Working", ...said };
 }
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-function featureRow(feature: FeatureView, rows: readonly AgentRow[], now: number): PanelRow {
+function featureRow(
+  feature: FeatureView,
+  rows: readonly AgentRow[],
+  now: number,
+  releases?: readonly ReleaseEntry[],
+): PanelRow {
   const stages = feature.steps.map((s) => s.stage);
   const current = feature.waiting ?? feature.stage;
   const holderId = feature.holder ?? feature.steps.find((s) => s.stage === current)?.teammate;
@@ -309,23 +349,30 @@ function featureRow(feature: FeatureView, rows: readonly AgentRow[], now: number
   const betweenFor =
     feature.holder === undefined && feature.waiting === undefined ? feature.waitingFor : undefined;
   let state: RowState = "quiet";
+  let phase: RowPhase = "idle";
   let stateWords = "Quiet";
   let doing: string | undefined;
   if (ask !== undefined || feature.waiting !== undefined) {
     state = "needs";
+    phase = "needs";
     stateWords = ask?.text ?? "Waiting for your approval";
   } else if (betweenFor !== undefined) {
     state = "line";
+    phase = betweenFor === "review" || betweenFor === "qa" ? "review" : "between";
     stateWords = waitingForWords(betweenFor);
   } else if (facts?.state === "replied") {
     state = "quiet";
-    stateWords = ANSWERED_WORDS;
+    phase = "answered";
+    // A Ship row says where its release stands, instead of "has an answer", when a card of its thread is on the desk.
+    stateWords =
+      (feature.stage === "ship" ? releaseRowWords(feature.sessionId, releases) : undefined) ?? ANSWERED_WORDS;
   } else if (feature.working.length > 0) {
-    ({ state, stateWords, doing } = liveness(facts, now));
+    ({ state, phase, stateWords, doing } = liveness(facts, now));
   }
   const holder = holderOf(rows, holderId, model);
   return {
     key: `feature:${feature.project}/${feature.name}`,
+    phase,
     ...(feature.sessionId !== undefined ? { sessionId: feature.sessionId } : {}),
     title: readableName(feature.name),
     project: feature.project,
@@ -345,11 +392,16 @@ function featureRow(feature: FeatureView, rows: readonly AgentRow[], now: number
       holderRow === undefined ? undefined : modelOf(holderRow),
     ),
     ...(holder !== undefined ? { holder } : {}),
-    links: linksOf({
-      runsIn: holderRow?.runsIn,
-      threadId: feature.threadId,
-      pullRequest: feature.pullRequest,
-    }),
+    links: linksOf(
+      feature.published === undefined
+        ? { runsIn: holderRow?.runsIn, threadId: feature.threadId, pullRequest: feature.pullRequest }
+        : {
+            // A finished release row has no open thread, so its link comes from the thread that did the Ship step.
+            runsIn: holderRow?.runsIn ?? feature.live?.runsIn,
+            threadId: feature.threadId ?? feature.steps.find((s) => s.stage === "ship")?.threadId,
+            pullRequest: feature.pullRequest,
+          },
+    ),
     ...(approveStage !== undefined
       ? {
           approve: {
@@ -363,19 +415,21 @@ function featureRow(feature: FeatureView, rows: readonly AgentRow[], now: number
   };
 }
 
-function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): PanelRow {
+function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number, names: ProjectNames): PanelRow {
   const holder = holderOf(rows, thread.teammate, thread.model);
   const holderRow = rows.find((r) => r.agentId === thread.teammate);
   let state: RowState = "quiet";
+  let phase: RowPhase = thread.live?.state === "replied" ? "answered" : "idle";
   // Its own notes decide, never the teammate's other threads (a teammate may hold several).
   const live = thread.live;
   let stateWords = live?.state === "replied" ? ANSWERED_WORDS : "Quiet";
   let doing: string | undefined;
   if (thread.waiting !== undefined) {
     state = "needs";
+    phase = "needs";
     stateWords = thread.waiting.text;
   } else if (thread.working && live?.state !== "replied") {
-    ({ state, stateWords, doing } = liveness(
+    ({ state, phase, stateWords, doing } = liveness(
       live === undefined
         ? undefined
         : {
@@ -389,7 +443,8 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): Panel
   }
   return {
     key: `thread:${thread.sessionId}`,
-    title: thread.title ?? thread.branch ?? "Untitled thread",
+    phase,
+    title: thread.title ?? untitledName(thread, names),
     project: thread.project,
     state,
     stateWords,
@@ -414,6 +469,7 @@ function agentRow(row: AgentRow, rows: readonly AgentRow[]): PanelRow {
   const named = titleWithoutRole(row.sessionName);
   return {
     key: `agent:${row.agentId}`,
+    phase: ask !== undefined ? "needs" : replied ? "answered" : "working",
     title: named === undefined || named === "" ? row.title : named,
     project: row.projectKey ?? row.project ?? UNKNOWN_PROJECT,
     state: ask !== undefined ? "needs" : replied ? "quiet" : "working",
@@ -430,6 +486,7 @@ function agentRow(row: AgentRow, rows: readonly AgentRow[]): PanelRow {
 function chatRow(chat: ChatRow): PanelRow {
   return {
     key: `chat:${chat.sessionId}`,
+    phase: "chat",
     title: "Project chat",
     project: chat.project,
     state: "quiet",
@@ -441,14 +498,39 @@ function chatRow(chat: ChatRow): PanelRow {
   };
 }
 
+/** Branches the tools make up themselves ("claude/project-thread-0p5qwz"): a code, not something a person chose. */
+const MADE_UP_BRANCH = /^claude\/.*-([a-z0-9]{4,12})$/i;
+
+/**
+ * What an untitled thread is called: "Untitled thread in next-game · 0p5qwz", never the made-up branch code. The
+ * short code tells two untitled threads of one project apart: the tail of the made-up branch, else the end of the
+ * session id. A branch a person chose says something, so it is kept (cleanup-gaps).
+ */
+function untitledName(
+  thread: { readonly project: string; readonly sessionId: string; readonly branch?: string },
+  names: ProjectNames,
+): string {
+  const branch = thread.branch?.trim();
+  const code = branch === undefined ? undefined : MADE_UP_BRANCH.exec(branch);
+  if (branch !== undefined && branch !== "" && code === null) return branch;
+  const short = code?.[1] ?? thread.sessionId.slice(-6);
+  return `Untitled thread in ${projectLabel(thread.project, names)} · ${short}`;
+}
+
 /** The text itself, or nothing when there is none. */
 const nonEmpty = (text: string | undefined): string | undefined =>
   text === undefined || text === "" ? undefined : text;
 
-function lineRows(threads: ThreadBoard, rows: readonly AgentRow[], now: number): PanelRow[] {
+function lineRows(
+  threads: ThreadBoard,
+  rows: readonly AgentRow[],
+  now: number,
+  names: ProjectNames,
+): PanelRow[] {
   return threads.waiting.map((thread, index) => ({
     key: `line:${thread.sessionId}`,
-    title: nonEmpty(titleWithoutRole(thread.sessionName)) ?? thread.branch ?? "Untitled thread",
+    phase: "seat" as const,
+    title: nonEmpty(titleWithoutRole(thread.sessionName)) ?? untitledName(thread, names),
     project: thread.project,
     state: "line" as const,
     stateWords: inLineWords(thread, index + 1, now, rows),
@@ -458,6 +540,69 @@ function lineRows(threads: ThreadBoard, rows: readonly AgentRow[], now: number):
     since: thread.since,
   }));
 }
+
+/** What a published release adds to the row it finished, found by the row's key. */
+function publishedOf(features: readonly FeatureView[], key: string): FeatureView["published"] {
+  return features.find((f) => `feature:${f.project}/${f.name}` === key)?.published;
+}
+
+/**
+ * The row as the Archive shows it once its release is published: "Published v0.17.0", links to the release and the
+ * thread, and nothing to approve, allow or clear.
+ */
+function finishedRow(row: PanelRow, release: NonNullable<FeatureView["published"]>): PanelRow {
+  const { approve: _approve, ask: _ask, ...rest } = row;
+  const thread = row.links.thread;
+  return {
+    ...rest,
+    stateWords: publishedWords(release.version),
+    links: {
+      ...(thread !== undefined ? { thread } : {}),
+      // Only a secure address is ever linked, whatever the record holds.
+      ...(release.link?.startsWith("https://") === true ? { release: release.link } : {}),
+    },
+  };
+}
+
+export type PhaseCounts = Readonly<Record<RowPhase, number>>;
+
+/** How many of the rows are in each phase. */
+export function countPhases(rows: readonly PanelRow[]): PhaseCounts {
+  const count = (phase: RowPhase): number => rows.filter((r) => r.phase === phase).length;
+  return {
+    needs: count("needs"),
+    working: count("working"),
+    silent: count("silent"),
+    review: count("review"),
+    between: count("between"),
+    seat: count("seat"),
+    answered: count("answered"),
+    idle: count("idle"),
+    chat: count("chat"),
+  };
+}
+
+/** The words for each count, in the order they are said. "Needs you" and "idle" are left out: see phaseWords. */
+const PHASE_WORDS: readonly (readonly [(counts: PhaseCounts) => number, string])[] = [
+  [(c) => c.working, "working"],
+  [(c) => c.review, "in review"],
+  [(c) => c.between, "between steps"],
+  [(c) => c.seat, "waiting for a seat"],
+  [(c) => c.silent, "no news"],
+  [(c) => c.answered, "answered"],
+];
+
+/**
+ * What the rows are doing in plain words, such as ["2 working", "3 in review", "1 waiting for a seat"]. A phase
+ * with no rows is not said. "Needs you" has its own place in the header and the top line, and idle rows and
+ * chats are not work in progress, so neither appears here.
+ */
+export const phaseWords = (counts: PhaseCounts): string[] =>
+  PHASE_WORDS.flatMap(([of, words]) => (of(counts) > 0 ? [`${String(of(counts))} ${words}`] : []));
+
+/** The counts of every group added together, for the top line. */
+export const panelCounts = (panel: ThreadPanel): PhaseCounts =>
+  countPhases(panel.groups.flatMap((g) => g.rows));
 
 /** The one rule for "working": a row drawn as working. The group headers and the top line both count with it. */
 export const isWorkingRow = (row: PanelRow): boolean => row.state === "working";
@@ -473,11 +618,13 @@ export function buildThreadPanel({
   names,
   now,
   pullRequestFacts = NO_FACTS,
+  releases,
 }: ThreadPanelInput): ThreadPanel {
+  const cards = releases === undefined ? undefined : [...releases.open, ...releases.held, ...releases.done];
   const every: PanelRow[] = [
-    ...features.map((f) => featureRow(f, rows, now)),
-    ...threads.lone.map((t) => loneRow(t, rows, now)),
-    ...lineRows(threads, rows, now),
+    ...features.map((f) => featureRow(f, rows, now, cards)),
+    ...threads.lone.map((t) => loneRow(t, rows, now, names)),
+    ...lineRows(threads, rows, now, names),
     ...(threads.chats ?? []).map(chatRow),
   ];
   const held = new Set(every.flatMap((r) => (r.holder === undefined ? [] : [r.holder.agentId])));
@@ -502,7 +649,9 @@ export function buildThreadPanel({
   const all = every.filter((r) => !archivedKeys.has(r.key));
   const archived: ArchivedRow[] = every.flatMap((r) => {
     const found = archivedKeys.get(r.key);
-    return found === undefined ? [] : [{ row: r, reason: found.reason, at: found.at }];
+    if (found === undefined) return [];
+    const release = found.reason === "published" ? publishedOf(features, r.key) : undefined;
+    return [{ row: release === undefined ? r : finishedRow(r, release), reason: found.reason, at: found.at }];
   });
   archived.sort((a, b) => b.at - a.at || a.row.key.localeCompare(b.row.key));
   const byProject = new Map<string, PanelRow[]>();
@@ -521,6 +670,7 @@ export function buildThreadPanel({
       name: projectLabel(project, names),
       waiting: sorted.filter((r) => r.state === "needs").length,
       working: sorted.filter(isWorkingRow).length,
+      counts: countPhases(sorted),
       rows: sorted,
     };
   });

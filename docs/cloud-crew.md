@@ -260,6 +260,15 @@ lines into that project's own instructions, once:
 
 This is the same text the office's Connections card copies for you, one project at a time.
 
+### Name your environments, and what the card tells you
+
+Each cloud environment you use needs the signed setup line once (step 4). In the **Connections** card of the Control
+tower, add the name of each environment so the office can check it: one that has reported shows when it last did, one
+that never has shows "Not heard from yet" with the line to paste, and one that has been quiet for 3 days shows
+"Silent for N days" with the same fix. An environment seen reporting that is not on your list shows "Not on your list"
+with an **Add to my list** button; the office never adds one by itself. None of this counts as something that needs
+you. The office cannot list an environment it was never told about and never heard from.
+
 ## 6. Check it works
 
 Start a cloud thread in a connected repository and ask it something. Within a few seconds **Sam** goes to

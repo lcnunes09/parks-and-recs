@@ -120,3 +120,16 @@ no code beyond the release id.
   cannot finish a row for a release it did not ask for, and a request from outside (a leaked cloud key) cannot make
   a row finish, because only the door's own successful publish writes the record.
 - Fails closed: unknown, ambiguous or unreadable means "not finished".
+
+## What the build found (1.1)
+
+- The build could not read the owner's own database from the cloud, so the real case is pinned by tests instead:
+  Rosa's "Next release" row (Release keeper, cloud) with v0.17.0 published once and no asker recorded. That publish
+  was made from a card the owner opened on the computer, so it has no thread. It therefore ties by the "only
+  candidate" rule: one Ship row in the project, and the publish is newer than the row's first Ship thread.
+- A history made before this change has no `thread` column. It is added on open and old rows read as having no
+  thread, so the real v0.17.0 publish still counts.
+- The row's repository is matched by the repository's name part against the project name, in lower case, the same
+  comparison the release request check already uses.
+- A newer request on the desk (still in memory) from the same thread cancels the older publish for that row. After a
+  restart the desk is empty, so the row stays finished until the thread asks again, which is then a new card.

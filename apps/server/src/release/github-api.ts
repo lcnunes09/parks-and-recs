@@ -8,6 +8,7 @@ import {
   type ReleaseFacts,
 } from "./github-port.ts";
 import { VERSION_STYLE } from "./checks.ts";
+import type { InstallRead } from "./install-watch.ts";
 import { releaseTitle } from "./release-title.ts";
 
 const API = "https://api.github.com";
@@ -22,7 +23,7 @@ const ALLOWED: readonly { method: string; path: RegExp }[] = [
   {
     method: "GET",
     path: new RegExp(
-      `^${R}(/installation|/commits/[A-Za-z0-9._-]+|/rules/branches/${SEG}|/rulesets|/rulesets/\\d+|/tags|/releases/latest|/pulls|/compare/[A-Za-z0-9._-]+\\.\\.\\.[a-f0-9]{40}|/contents/\\.github/workflows(/[A-Za-z0-9._-]+)?|/commits/[a-f0-9]{40}/(check-runs|status))?$`,
+      `^${R}(/installation|/commits/[A-Za-z0-9._-]+|/rules/branches/${SEG}|/rulesets|/rulesets/\\d+|/tags|/releases/latest|/releases/tags/v\\d+\\.\\d+\\.\\d+|/pulls|/compare/[A-Za-z0-9._-]+\\.\\.\\.[a-f0-9]{40}|/contents/\\.github/workflows(/[A-Za-z0-9._-]+)?|/commits/[a-f0-9]{40}/(check-runs|status))?$`,
     ),
   },
   { method: "POST", path: /^\/app\/installations\/\d+\/access_tokens$/ },
@@ -245,6 +246,25 @@ export class GitHubApi implements GitHubPort {
       if (/^\s*release\s*:/m.test(text)) names.push(/^name:\s*(.+)$/m.exec(text)?.[1]?.trim() ?? file.name);
     }
     return names;
+  }
+
+  /** Read only: the names and states of the files attached to one release. Nothing about them is downloaded. */
+  async readInstallFiles(repo: string, tag: string): Promise<InstallRead> {
+    if (!REPO_NAME.test(repo)) throw new Error("not a plain owner/name");
+    if (!VERSION_STYLE.test(tag)) throw new Error("not a plain version tag");
+    const access = await this.#installationToken(repo);
+    if (access === undefined) throw new GitHubRefusal("Rosa's App is not installed on this project");
+    const token = access;
+    const answer = await this.#call("GET", `/repos/${repo}/releases/tags/${tag}`, token);
+    if ([401, 403, 404].includes(answer.status)) throw new GitHubRefusal(`status ${String(answer.status)}`);
+    if (answer.status !== 200) throw new Error(`GitHub answered ${String(answer.status)}`);
+    const list = (answer.body as { assets?: unknown }).assets;
+    const assets = Array.isArray(list) ? (list as { name?: unknown; state?: unknown }[]) : [];
+    return {
+      assets: assets
+        .filter((a) => typeof a.name === "string" && typeof a.state === "string")
+        .map((a) => ({ name: a.name as string, state: a.state as string })),
+    };
   }
 
   async createRelease(call: PublishCall): Promise<{ url: string }> {

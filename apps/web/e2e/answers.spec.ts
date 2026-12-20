@@ -53,44 +53,50 @@ test("Not now on a change: the hook gets your Deny", async ({ page }) => {
   expect(await answer).toBe("deny");
 });
 
-test("Ask before a bigger model: Always for Iris keeps a standing approval you can remove", async ({
+test("Ask before a bigger model: Allow for this thread keeps an approval you can remove", async ({
   page,
 }) => {
   await page.goto(`${office.address}#key=${office.key}`);
   const id = await office.ask("spec-writer", "UseModel", "claude-fable-5-2");
   const tray = page.getByRole("complementary", { name: "Threads" });
-  await expect(tray).toContainText("Iris wants to use Fable 5.2 for a helper");
+  await expect(tray).toContainText("Iris wants to start a helper on Fable 5.2");
+  await expect(tray).toContainText("If you do nothing, it does not start.");
   await page.screenshot({ path: `${SHOTS}/desktop-model-question.png` });
 
   const answer = office.answerOf(id);
-  await tray.getByRole("button", { name: "Always for Iris" }).click();
+  await tray.getByRole("button", { name: "Allow Fable 5.2 for this thread" }).click();
   expect(await answer).toBe("allow");
 
   await page.getByRole("tab", { name: "Control tower" }).click();
   const approvals = page.getByRole("region", { name: "Your model approvals" });
-  await expect(approvals).toContainText("Iris may use Fable 5.2, approved");
+  await expect(approvals).toContainText("may use Fable 5.2 until it ends");
   await approvals.getByRole("button", { name: "Remove" }).click();
   await expect(approvals).toContainText("None. Everyone follows the house rule.");
 });
 
-test("A session on a model you did not approve: red chip, banner and alert, until you approve it", async ({
+test("A session on a model you did not approve: a calm note, never in Needs you, until you allow it", async ({
   page,
 }) => {
   await page.goto(`${office.address}#key=${office.key}`);
   await office.post("session_started", "builder", { model: "claude-opus-5-5" });
   const tray = page.getByRole("complementary", { name: "Threads" });
-  await expect(tray).toContainText("Leo is running on Opus 5.5, which you have not approved");
-  await expect(page.getByRole("complementary", { name: "Threads" })).toContainText("Not approved: Opus 5.5");
+  const models = tray.getByRole("region", { name: "Models" });
+  await expect(models).toContainText("Nothing is stopped.");
+  await expect(models).toContainText("Using: Opus 5.5");
+  await expect(models).toContainText("Your rule: Sonnet 5.5");
+  await expect(tray).toContainText("Opus 5.5 · not approved");
+  // A note is information: it adds nothing to the number in the tab title (the rules' own tests count exactly).
+  await expect(page).not.toHaveTitle(/\(2\)/);
   await page.getByRole("tab", { name: "Control tower" }).click();
-  await expect(page.getByRole("alert")).toContainText("not approved");
+  await expect(page.getByRole("status")).toContainText("Nothing is stopped");
   await page.screenshot({ path: `${SHOTS}/desktop-model-alert.png` });
 
-  // Needs you lives in the office: the button by the tabs takes you back to it (tidy-office-panels).
-  await page.getByRole("button", { name: /^Needs you \d/ }).click();
-  await tray.getByRole("button", { name: "Approve" }).click();
-  await expect(tray).not.toContainText("Leo is running on Opus 5.5");
+  await page.getByRole("tab", { name: "Office" }).click();
+  await models.getByRole("button", { name: "Allow Opus 5.5 for this thread" }).click();
+  await expect(models).not.toContainText("Using: Opus 5.5");
+  await expect(models).toContainText("Allowed for this thread.");
   await page.getByRole("tab", { name: "Control tower" }).click();
   await expect(page.getByRole("region", { name: "Your model approvals" })).toContainText(
-    "Leo may use Opus 5.5, approved",
+    "may use Opus 5.5 until it ends",
   );
 });

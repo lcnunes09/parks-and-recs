@@ -24,7 +24,13 @@ import type { OfficeProjection } from "../projection/office-projection.ts";
 import { parseReleaseRequest, type Releases } from "../release/releases.ts";
 import type { Behavior, QuestionDesk } from "../questions/question-desk.ts";
 import { dashboardView } from "./dashboard-view.ts";
-import { AGENT_ID, handleLiveWindow, type LiveSocket, type LiveWindowDeps } from "./live-window.ts";
+import {
+  AGENT_ID,
+  handleLiveWindow,
+  isPlainKey,
+  type LiveSocket,
+  type LiveWindowDeps,
+} from "./live-window.ts";
 import { bearerToken, tokenMatches } from "./token-check.ts";
 
 /** A real note is a few hundred bytes; anything over 4 KB is refused before it is read. */
@@ -308,20 +314,26 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
   const modelRules = deps.modelRules;
   if (modelRules !== undefined) {
     // The hook that asks before a bigger model checks here first. It only says yes or no; nothing is changed.
-    app.get<{ Querystring: { agent?: string; model?: string } }>(
+    app.get<{ Querystring: { agent?: string; model?: string; session?: string; project?: string } }>(
       "/model-approvals",
       withKey,
       async (request, reply) => {
-        const { agent, model } = request.query;
+        const { agent, model, session, project } = request.query;
         if (
           typeof agent !== "string" ||
           !AGENT_ID.test(agent) ||
           typeof model !== "string" ||
-          !MODEL_NAME.test(model)
+          !MODEL_NAME.test(model) ||
+          // The thread and project are optional: when the hook could not tell, a thread or project approval
+          // does not apply and the question is asked. When given, they must be plain.
+          (session !== undefined && !isPlainKey(session)) ||
+          (project !== undefined && !isPlainKey(project))
         ) {
           return reply.code(400).send({ error: "not a plain agent and model" });
         }
-        return reply.code(200).send({ approved: modelRules.isApproved(agent, model) });
+        return reply
+          .code(200)
+          .send({ approved: modelRules.isApproved({ agentId: agent, sessionId: session, project }, model) });
       },
     );
   }

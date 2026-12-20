@@ -13,13 +13,13 @@
 - [x] 2.1 Failing tests for every `office-view` and `cloud-crew` scenario: connected, never-heard, silent after the
       limit, hooks-off, never-reported project, calm "everything connected"
 - [x] 2.2 Add the row builder and the closed list of reasons and fixes; make the tests pass
-- [ ] 2.3 Failing test: only folder names and times are used; no other session text is read
+- [x] 2.3 Failing test: only folder names and times are used; no other session text is read
 
 ## 3. Computer connection
 
 - [ ] 3.1 Failing tests (temp home): the Windows app target is offered, shows its file, keeps a backup, is removed
       by disconnect
-- [ ] 3.2 Update repairs only previously approved targets, says so in one line, and does nothing when complete
+- [x] 3.2 Update repairs only previously approved targets, says so in one line, and does nothing when complete
 - [x] 3.3 Optional personal-instructions note: asked first, tagged, removed cleanly by disconnect
 - [x] 3.4 The note carries the standing rules (role at thread start, subscribe to a pull request's checks, report
       only when green on the current head); the cloud guide lists the same text (a test keeps them equal)
@@ -46,7 +46,7 @@
       (drawn as section 13 of the Team Area Threads drawing; the owner chose: Windows row with no folder counts as not
       connected, role buttons always visible, a folded "What it says" preview of the rules)
 - [x] 6.2 Build the card and row to match it; design check screenshots in light and dark, desktop and phone
-- [ ] 6.3 Update `docs/cloud-crew.md`, `docs/install.md` and `docs/thread-seating.md`: what to do once, what cannot be automated
+- [x] 6.3 Update `docs/cloud-crew.md`, `docs/install.md` and `docs/thread-seating.md`: what to do once, what cannot be automated
 
 ## 7. Check
 

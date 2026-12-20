@@ -47,6 +47,24 @@
    connection to her list is the wording of an existing "look at this pull request" line, which reads "Ready to
    merge" when `pullRequestHealth` says `ready`. A test pins that no status changes any count.
 
+10. **Where it is drawn.** Row and Board share one small "pull request line" element (badge, then chip) so the
+    two cannot drift. The line is rendered for every record that has a pull request badge, with or without `health`,
+    which is what keeps row height still when a chip comes and goes. Board has no pull request badge today (its
+    Threads view is a table of teammates with a "Doing now" column and a card per teammate on a phone), so the
+    badge is new there and the build checks the built Board before starting task 2.1a. Archived rows render the badge
+    only.
+11. **Chip behaviour.** A plain element, not a link or button: no tab stop, no title attribute. The line is one
+    accessible phrase ("PR 243, Ready to merge") with no live region, so a change is silent. Icons are inline and
+    decorative. Colours are tokens (slate, sand, soft green, each with a light and a dark value) kept clear of the
+    orange used for Needs you; the drawing's contrast figures are the floor. The line wraps, and the chip text
+    never uses an ellipsis.
+12. **Not repeated on her list.** The row component skips the chip when its own ask line already reads "Ready to
+    merge" (derived from the same `ready` result that rewords the line), so there is no second source of truth. For
+    `conflicts` and `failing` the chip shows even on such a row.
+13. **The unreadable-checks note.** One note per "Pull requests on GitHub" card, listing every repository whose
+    `checks` read is `unreadable`, built from the per-repository flag in decision 4. It is never an ask. It refers
+    to `docs/github-read-token.md` (task 3.1).
+
 ## Security
 
 Read-only token with the minimum scope: Pull requests and Metadata (already), plus the optional Checks and Commit

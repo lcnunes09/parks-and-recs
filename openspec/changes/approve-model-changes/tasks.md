@@ -38,3 +38,16 @@
 ## 6. Your checks
 
 - [ ] 6.1 Owner check: open a session in this project and see Sam on "Sonnet 5.5"; ask for an Opus helper and answer it from Needs you
+
+## 7. Rework: the calm model note (spec update after the first build)
+
+- [x] 7.1 Update the prototype and the design check with the Models group, the note, the approvals list and the thread/project/teammate buttons (UX designer, from section 18 of the design page)
+- [x] 7.2 Write failing tests that a model note never counts toward the Needs you number, lantern, N key or tab title, while a helper question still does; move notes out of the Needs you queue
+- [x] 7.3 Write failing tests for approvals with a scope (thread, project, teammate): matching, a thread approval ending with its thread, the project button covering several threads, migration of the old teammate approvals; implement the table change and endpoints
+- [x] 7.4 Write failing gate tests: a thread or project approval matches only when the session or project is known; an unknown session or project asks; "Allow once" stores nothing; the three new question buttons; implement
+- [x] 7.5 Join each note to its thread row (title, project, pull request, link, "Untitled session") and add where the session runs; write failing tests; implement
+- [x] 7.6 Build the Models group: calm look, "Nothing is stopped", no red, two notes whole and "Show N more", one project button per project, the quiet line after an allow
+- [x] 7.7 Build the help text with Copy for each kind (your computer, cloud thread, shift, roster, other tool), fixed strings only; remove "Keep the rule" and its tests
+- [x] 7.8 Rewrite the row chip ("<model> · not approved", dashed, calm), the Control tower line and the approvals list words with their reach
+- [x] 7.9 Browser tests for the scenarios in the model-rules spec, and design-check screenshots in light and dark, desktop and phone
+- [ ] 7.10 Owner check: switch a test thread to Opus, see the note in the Models group without the Needs you number changing, allow it for the thread and see it listed in the Control tower

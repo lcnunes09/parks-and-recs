@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AgentEvent, EventType, WorkKind } from "../events/index.ts";
 import type { Clock, Roster, RosterAgent } from "../state/index.ts";
 import { deriveFeatures, type FeatureApproval } from "./features.ts";
+import type { PublishRecord } from "./release-publish.ts";
 
 const T0 = Date.parse("2026-12-07T10:00:00-07:00");
 const MINUTE = 60_000;
@@ -216,5 +217,73 @@ describe("a feature row carries its own thread's facts", () => {
     const [alpha, beta] = board(events, T0 + MINUTE);
     expect(alpha).toMatchObject({ name: "alpha", sessionId: "sess-a", live: { tool: "Bash" } });
     expect(beta).toMatchObject({ name: "beta", sessionId: "sess-b", live: { tool: "Edit" } });
+  });
+});
+
+describe("a published release finishes the Ship step (finish-release-row-when-published)", () => {
+  const rosa = (sessionId = "rosa", start = T0) => [
+    note(sessionId, "session_started", start, {
+      workKind: "release",
+      feature: "next-release",
+      agentId: "release-keeper",
+    }),
+    note(sessionId, "prompt_received", start + 1_000, {
+      workKind: "release",
+      feature: "next-release",
+      agentId: "release-keeper",
+    }),
+    note(sessionId, "session_finished", start + 5 * MINUTE, {
+      workKind: "release",
+      feature: "next-release",
+      agentId: "release-keeper",
+    }),
+  ];
+  const published: PublishRecord = {
+    repo: "lcnunes09/parks-and-recs",
+    version: "v0.17.0",
+    at: T0 + 10 * MINUTE,
+  };
+  const now = T0 + 30 * MINUTE;
+  const view = (events: AgentEvent[], publishes = [published]) =>
+    deriveFeatures(events, clock(now), roster, [], new Map(), new Set(), publishes);
+
+  it("the real case: Rosa's Next release row with v0.17.0 published once", () => {
+    const [feature] = view(rosa());
+    expect(feature?.stage).toBe("ship");
+    expect(feature?.published).toEqual({ version: "v0.17.0", at: published.at });
+    expect(feature?.steps.find((s) => s.stage === "ship")?.done).toBe(true);
+    expect(feature?.waiting).toBeUndefined();
+    expect(feature?.readyFor).toBeUndefined();
+  });
+
+  it("a row with no publish is unchanged", () => {
+    const [feature] = view(rosa(), []);
+    expect(feature?.published).toBeUndefined();
+    expect(feature?.steps.find((s) => s.stage === "ship")?.done).toBeUndefined();
+  });
+
+  it("the publish of another project does not finish it", () => {
+    const [feature] = view(rosa(), [{ ...published, repo: "me/other" }]);
+    expect(feature?.published).toBeUndefined();
+  });
+
+  it("two Ship rows and a publish with no asker: neither finishes", () => {
+    const events = [...rosa("one"), ...rosa("two").map((e) => ({ ...e, feature: "other-release" }))];
+    const features = view(events);
+    expect(features.map((f) => f.published)).toEqual([undefined, undefined]);
+  });
+
+  it("the publish names its thread, so only that row finishes", () => {
+    const events = [...rosa("one"), ...rosa("two").map((e) => ({ ...e, feature: "other-release" }))];
+    const features = view(events, [{ ...published, thread: "two" }]);
+    expect(features.map((f) => [f.name, f.published?.version])).toEqual([
+      ["next-release", undefined],
+      ["other-release", "v0.17.0"],
+    ]);
+  });
+
+  it("a row that is not at the Ship step is never finished by a publish", () => {
+    const [feature] = view(thread("b", "feat", "next-release", T0));
+    expect(feature?.published).toBeUndefined();
   });
 });

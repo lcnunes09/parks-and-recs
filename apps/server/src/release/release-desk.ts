@@ -1,5 +1,6 @@
 import type { ApprovalLedger } from "./approval.ts";
 import { failures, proposeVersion, type CheckResult } from "./checks.ts";
+import type { InstallView } from "./install-watch.ts";
 import { buildNotes, kindOf, type Polish } from "./notes.ts";
 import type { ReleaseDoor } from "./release-door.ts";
 
@@ -24,6 +25,8 @@ export interface ReleaseEntry {
   readonly suggested: boolean;
   /** Who asked for this card through the relay (release-requests). Left out for a card opened on this computer. */
   readonly askedBy?: AskedBy;
+  /** Only on a done card, added by the Releases view: whether the release can be installed yet. Never an ask. */
+  readonly install?: InstallView;
 }
 
 /** The asker of a card. `line` is what the thread wrote about itself: unchecked, shown as "said by the thread". */
@@ -117,12 +120,10 @@ export class ReleaseDesk {
     if (entry === undefined || entry.state !== "ready") return entry;
     const { door, ledger } = this.#deps;
     ledger.approveFromCard({ repo: entry.repo, version: entry.version, sha: entry.sha, notes: entry.notes });
-    const result = await door.publish({
-      repo: entry.repo,
-      version: entry.version,
-      sha: entry.sha,
-      notes: entry.notes,
-    });
+    const result = await door.publish(
+      { repo: entry.repo, version: entry.version, sha: entry.sha, notes: entry.notes },
+      entry.askedBy === undefined ? undefined : { thread: entry.askedBy.thread },
+    );
     if (result.status === "published") return this.#put({ ...entry, state: "done", link: result.url });
     if (result.status === "drafted")
       return this.#put({ ...entry, state: "stopped", reason: result.reason, link: result.url });
@@ -142,6 +143,13 @@ export class ReleaseDesk {
       held: all.filter((e) => e.state === "held"),
       done: all.filter((e) => e.state === "done"),
     };
+  }
+
+  /** Who asked for each card still on the desk, so a newer ask can bring a finished row home. */
+  asks(): { thread: string; at: number }[] {
+    return [...this.#entries.values()].flatMap((entry) =>
+      entry.askedBy === undefined ? [] : [{ thread: entry.askedBy.thread, at: entry.askedBy.at }],
+    );
   }
 
   /** The id of the card open for a project (ready or stopped), if any. */

@@ -27,6 +27,7 @@ export {
 export {
   mergedPullRequests,
   pullRequestFactsOf,
+  pullRequestToShow,
   pullRequestKey,
   type PullRequestFactOf,
   type PullRequestReading,
@@ -44,23 +45,28 @@ export {
   parseRepoName,
   repoWithout,
   reposWith,
+  MAX_HEARD_REPOS,
   resolveReadRepos,
+  withHeardRepos,
   unreadRepos,
   type ReadRepo,
   type ReadRepoSource,
 } from "./github-repos.ts";
 export { waitingWords, type WaitingWords } from "./waiting-words.ts";
 export {
+  roleKeyOfTag,
   roleOfKey,
   roleOfTitle,
   ROLE_NAMES,
   ROLE_TAGS,
+  TITLE_TAG,
   titleWithoutRole,
   type ThreadRole,
 } from "./thread-role.ts";
 export { deriveThreadBoard, threadBoardFrom, type ThreadBoard } from "./thread-board.ts";
 export {
   ARCHIVE_AFTER_MS,
+  MERGE_GRACE_MS,
   archiveReasonOf,
   featureCandidate,
   loneCandidate,
@@ -71,3 +77,11 @@ export {
   type PullRequestFact,
   type PullRequestFacts,
 } from "./open-items.ts";
+export {
+  RELEASE_GRACE_MS,
+  tiePublishes,
+  type NewerAsk,
+  type PublishRecord,
+  type ReleaseTie,
+  type ShipRow,
+} from "./release-publish.ts";

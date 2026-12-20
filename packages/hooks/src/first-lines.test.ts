@@ -92,6 +92,26 @@ describe("firstLinesOf (seat-threads-by-role)", () => {
       expect(firstLinesOf('Thread title: "Janitor: Fix"')).toEqual({});
     });
 
+    it("reads every spelling of the quick fix tag from the title line, as the one table key", () => {
+      for (const title of [
+        "Quick fix: Broken cover image on game card",
+        "Quick-fix: Broken cover image",
+        "Quickfix: Broken cover image",
+        "QUICK FIX: Broken cover image",
+      ])
+        expect(firstLinesOf(`<session-context>\nThread title: "${title}"\n</session-context>`)).toEqual({
+          role: "quick fix",
+        });
+    });
+
+    it("reads a quick fix named by a Role line in any spelling", () => {
+      expect(firstLinesOf("Role: Quick-fix\nFeature: cover-image")).toEqual({
+        role: "quick fix",
+        feature: "cover-image",
+      });
+      expect(firstLinesOf("Role: quickfix\nFeature: none")).toEqual({ role: "quick fix" });
+    });
+
     it("prefers the labelled lines to the title", () => {
       expect(firstLinesOf(note("Role: Reviewer\nFeature: x"))).toEqual({ role: "reviewer", feature: "x" });
     });

@@ -93,11 +93,11 @@ const show = (iconSvg?: string) => {
         onShownProjects={(projects, known) => {
           shown.save(projects, known);
         }}
-        onAnswer={(id, behavior, always) => {
-          connection.answer(id, behavior, always);
+        onAnswer={(id, behavior, allowFor) => {
+          connection.answer(id, behavior, allowFor);
         }}
-        onModelAction={(action, agentId, model) => {
-          connection.modelAction(action, agentId, model);
+        onModelAction={(request) => {
+          connection.modelAction(request);
         }}
         onAlerts={(alerts) => {
           connection.setAlerts(alerts);

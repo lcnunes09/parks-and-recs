@@ -101,6 +101,8 @@ describe("the allow-list of GitHub calls (spec: The limit holds even if Rosa mis
   it("allows reading and creating a release, and nothing else", () => {
     expect(callAllowed("GET", "/repos/o/r/pulls")).toBe(true);
     expect(callAllowed("POST", "/repos/o/r/releases")).toBe(true);
+    // The one read added for the install status: one release by its version tag, GET only.
+    expect(callAllowed("GET", "/repos/o/r/releases/tags/v1.2.0")).toBe(true);
     for (const [method, path] of [
       ["PUT", "/repos/o/r/pulls/7/merge"],
       ["DELETE", "/repos/o/r/git/refs/heads/main"],
@@ -110,6 +112,12 @@ describe("the allow-list of GitHub calls (spec: The limit holds even if Rosa mis
       ["PUT", "/repos/o/r/contents/README.md"],
       ["POST", "/repos/o/r/pulls/7/reviews"],
       ["GET", "/user/keys"],
+      ["POST", "/repos/o/r/releases/tags/v1.0.0"],
+      ["PATCH", "/repos/o/r/releases/tags/v1.0.0"],
+      ["DELETE", "/repos/o/r/releases/tags/v1.0.0"],
+      ["GET", "/repos/o/r/releases/tags/../../git/refs"],
+      ["GET", "/repos/o/r/releases/tags/not-a-version"],
+      ["GET", "/repos/o/r/releases/tags/v1.0.0/assets"],
       ["POST", "/repos/o/r/releases/../git/refs"],
     ] as const) {
       expect(callAllowed(method, path), `${method} ${path}`).toBe(false);
@@ -363,5 +371,53 @@ describe("GitHubApi", () => {
     const { github, calls } = api(healthyRoutes());
     await expect(github.inspect("o/r/../../x")).rejects.toThrow();
     expect(calls).toEqual([]);
+  });
+});
+
+describe("GitHubApi.readInstallFiles (release-install-status)", () => {
+  const tagRoute = "GET /repos/o/r/releases/tags/v1.2.0";
+  const files = {
+    assets: [
+      { name: "parks-and-recs-v1.2.0.tgz", state: "uploaded", browser_download_url: "https://x/ignored" },
+      { name: "parks-and-recs-v1.2.0.tgz.sha256", state: "starter" },
+    ],
+  };
+
+  it("reads only the names and states of the attached files, with a GET", async () => {
+    const { github, calls } = api(healthyRoutes({ [tagRoute]: files }));
+
+    const read = await github.readInstallFiles("o/r", "v1.2.0");
+
+    expect(read.assets).toEqual([
+      { name: "parks-and-recs-v1.2.0.tgz", state: "uploaded" },
+      { name: "parks-and-recs-v1.2.0.tgz.sha256", state: "starter" },
+    ]);
+    expect(calls.filter((c) => c.path.includes("/releases/tags/"))).toEqual([
+      expect.objectContaining({ method: "GET", auth: "Bearer ghs_install" }),
+    ]);
+    expect(calls.every((c) => c.method === "GET" || c.path.includes("access_tokens"))).toBe(true);
+  });
+
+  it("refuses a tag that is not a plain version, and a repository that is not a plain name, before any call", async () => {
+    const { github, calls } = api(healthyRoutes({ [tagRoute]: files }));
+
+    await expect(github.readInstallFiles("o/r", "../../git/refs")).rejects.toThrow();
+    await expect(github.readInstallFiles("o/r/../x", "v1.2.0")).rejects.toThrow();
+    expect(calls).toEqual([]);
+  });
+
+  it("calls a refusal by GitHub a refusal, and a server hiccup a plain error", async () => {
+    const forbidden = api(healthyRoutes({ [tagRoute]: { status: 403, body: { message: "no" } } }));
+    await expect(forbidden.github.readInstallFiles("o/r", "v1.2.0")).rejects.toBeInstanceOf(GitHubRefusal);
+
+    const hiccup = api(healthyRoutes({ [tagRoute]: { status: 502, body: {} } }));
+    const error = await hiccup.github.readInstallFiles("o/r", "v1.2.0").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(GitHubRefusal);
+  });
+
+  it("is a refusal when the App is not installed on the project", async () => {
+    const { github } = api(without(healthyRoutes(), "GET /repos/o/r/installation"));
+    await expect(github.readInstallFiles("o/r", "v1.2.0")).rejects.toBeInstanceOf(GitHubRefusal);
   });
 });
