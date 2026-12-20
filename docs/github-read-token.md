@@ -62,3 +62,16 @@ should read. Normally leave it out.
 - That file lives in your home folder, **never inside the project folder**. If you made one in the project by hand,
   move it with `sh scripts/move-office-env.sh` (it never overwrites, makes the file private and shows no values).
   Git ignores it there, and the commit check stops it, but the safest place is the home folder.
+
+## Checking that it works
+
+The Control tower shows one quiet line under "Pull requests on GitHub": how many repositories are read and when the
+last check was, or why it is not reading. To ask GitHub the same question from a terminal in the office folder
+(it prints whether a token is set, never the token):
+
+```
+npm run office:github-repos -- status
+npm run office:github-repos -- status owner/repo#12
+```
+
+The second form also says what GitHub reports for that one pull request (open, draft, merged or closed).

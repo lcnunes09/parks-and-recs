@@ -514,4 +514,18 @@ describe("the Threads panel", () => {
     expect(screen.queryByText("Role seating")).toBeNull();
     expect(screen.getByRole("button", { name: "1 more, folded" })).toBeTruthy();
   });
+
+  it("archives work whose pull request is merged, from the facts it is given", () => {
+    const { holder: _holder, ...rest } = feature();
+    const done: FeatureView = {
+      ...rest,
+      working: [],
+      waiting: "build",
+      canApprove: false,
+      steps: [{ stage: "build", seen: true, teammate: "builder", working: false, pullRequest: "o/r#9" }],
+    };
+    const facts = new Map([["o/r#9", { state: "merged" as const }]]);
+    renderPanel({ features: [done], pullRequestFacts: facts });
+    expect(screen.queryByText("Role seating")).toBeNull();
+  });
 });

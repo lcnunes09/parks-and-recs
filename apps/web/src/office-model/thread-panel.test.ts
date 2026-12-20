@@ -623,6 +623,31 @@ describe("the Archive (clear-stale-approvals)", () => {
     expect(result.archived[0]).toMatchObject({ reason: "merged" });
   });
 
+  it("archives a row waiting in line for the next teammate once its pull request is merged", () => {
+    const between = withoutHolder(
+      feature({
+        working: [],
+        waitingFor: "review",
+        pullRequest: "o/r#316",
+        steps: [{ stage: "build", seen: true, teammate: "builder", working: false, pullRequest: "o/r#316" }],
+      }),
+    );
+    const build = (facts: Map<string, { state: "open" | "merged" }>) =>
+      buildThreadPanel({
+        rows: team,
+        features: [between],
+        threads: NO_THREADS,
+        names: {},
+        now: NOW,
+        pullRequestFacts: facts,
+      });
+    expect(build(new Map([["o/r#316", { state: "open" }]])).archived).toHaveLength(0);
+    expect(build(new Map()).archived).toHaveLength(0);
+    expect(build(new Map([["o/r#316", { state: "merged" }]])).archived[0]).toMatchObject({
+      reason: "merged",
+    });
+  });
+
   it("makes no claim about a pull request it knows nothing about", () => {
     const done = withoutHolder(
       feature({

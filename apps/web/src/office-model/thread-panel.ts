@@ -153,7 +153,15 @@ function candidatesOf(
   const out = new Map<string, OpenCandidate>();
   for (const f of features) {
     const base = featureCandidate(f);
+    const inLine = panelRows.some((r) => r.key === base.key && r.state === "line");
     const holder = f.holder ?? f.steps.find((s) => s.stage === (f.waiting ?? f.stage))?.teammate;
+    if (inLine && base.pullRequest !== undefined) {
+      // Waiting in line for the next teammate: only its pull request ending settles it. Quiet time never does, so
+      // no news time is given (a queue is allowed to wait).
+      const { lastNewsAt: _quiet, ...rest } = base;
+      out.set(base.key, { ...rest, waiting: true });
+      continue;
+    }
     out.set(base.key, {
       ...base,
       waiting: waiting.has(base.key),

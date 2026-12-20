@@ -26,6 +26,11 @@ describe("what is settled (no clock needed)", () => {
     expect(archiveReasonOf(ask({ pullRequest: "o/r#1" }), NOW, facts)?.reason).toBe("merged");
   });
 
+  it("finds the pull request whatever the case of the repository in the thread's note", () => {
+    const facts: PullRequestFacts = new Map([["me/library#316", { state: "merged" }]]);
+    expect(archiveReasonOf(ask({ pullRequest: "Me/Library#316" }), NOW, facts)?.reason).toBe("merged");
+  });
+
   it("a closed pull request settles an ask, and says it was not merged", () => {
     const facts: PullRequestFacts = new Map([["o/r#1", { state: "closed" }]]);
     expect(archiveReasonOf(ask({ pullRequest: "o/r#1" }), NOW, facts)?.reason).toBe("closed");

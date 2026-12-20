@@ -90,4 +90,10 @@ describe("a merged pull request approves its step", () => {
   it("ignores a merge of some other pull request", () => {
     expect(board(new Set([`${REPO}#301`]))?.waiting).toBe("spec");
   });
+
+  it("matches a repository whatever its upper and lower case, as GitHub does", () => {
+    const mixed: PullRequestRecord = { repo: "Me/Library", number: 316, branch: "b", state: "merged", at: 5 };
+    expect(pullRequestFactsOf([mixed]).get("me/library#316")).toEqual({ state: "merged", at: 5 });
+    expect(mergedPullRequests([mixed]).has("me/library#316")).toBe(true);
+  });
 });

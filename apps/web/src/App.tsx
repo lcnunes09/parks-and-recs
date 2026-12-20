@@ -21,7 +21,7 @@ import { ThreadsPanel } from "./panels/ThreadsPanel.tsx";
 import { TokensTab } from "./panels/TokensTab.tsx";
 import { YouCard } from "./panels/YouCard.tsx";
 import type { AnswerWithAlways, ModelAction } from "./panels/ModelRule.tsx";
-import { MODEL_TOOL, type NeedsYouAlerts } from "@parks-and-recs/core";
+import { MODEL_TOOL, pullRequestFactsOf, type NeedsYouAlerts } from "@parks-and-recs/core";
 import { useJumpKey } from "./alert/use-jump-key.ts";
 import { useTabAlert } from "./alert/use-tab-alert.ts";
 import {
@@ -157,6 +157,8 @@ export function App({
   const alerts = useStore(store, (s) => s.alerts);
   const officeCode = useStore(store, (s) => s.officeCode);
   const pullRequests = useStore(store, (s) => s.pullRequests);
+  // What GitHub says about each pull request, so merged or closed work moves to the Archive (and is never counted).
+  const pullRequestFacts = useMemo(() => pullRequestFactsOf(pullRequests.records), [pullRequests.records]);
   const releases = useStore(store, (s) => s.releases);
   const [releaseOpen, setReleaseOpen] = useState<string | undefined>();
   const [boardOpen, setBoardOpen] = useState(false);
@@ -242,8 +244,9 @@ export function App({
     [team, agents, device, budget, work, projectNames],
   );
   const threadPanel = useMemo(
-    () => buildThreadPanel({ rows: panelRows, features, threads, names: projectNames, now }),
-    [panelRows, features, threads, projectNames, now],
+    () =>
+      buildThreadPanel({ rows: panelRows, features, threads, names: projectNames, now, pullRequestFacts }),
+    [panelRows, features, threads, projectNames, now, pullRequestFacts],
   );
   const archive = useMemo(() => archivedSets(threadPanel), [threadPanel]);
   const openQuestions = useMemo(
@@ -289,7 +292,14 @@ export function App({
   const floating = has3D && Room !== undefined;
   // The saved choice only counts for projects that have a thread now; with none of them present, every project shows
   // (and the choice stays saved for when they come back).
-  const builtPanel = buildThreadPanel({ rows, features, threads, names: projectNames, now });
+  const builtPanel = buildThreadPanel({
+    rows,
+    features,
+    threads,
+    names: projectNames,
+    now,
+    pullRequestFacts,
+  });
   const panelGroups = builtPanel.groups;
   const panelFree = builtPanel.free;
   const present = new Set(panelGroups.map((g) => g.project));
@@ -326,6 +336,7 @@ export function App({
           threads={threads}
           names={projectNames}
           now={now}
+          pullRequestFacts={pullRequestFacts}
           count={waitingOnYou}
           onSelect={select}
           chosen={projectsShown}

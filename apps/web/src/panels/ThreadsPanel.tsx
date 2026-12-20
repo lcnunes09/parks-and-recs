@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { MODEL_TOOL, ROLE_NAMES, ROLE_TAGS, type FeatureView, type ThreadBoard } from "@parks-and-recs/core";
+import {
+  MODEL_TOOL,
+  ROLE_NAMES,
+  ROLE_TAGS,
+  type FeatureView,
+  type PullRequestFacts,
+  type ThreadBoard,
+} from "@parks-and-recs/core";
 import {
   type ReleaseEntry,
   buildThreadPanel,
@@ -67,6 +74,8 @@ export interface ThreadsPanelProps {
   readonly narrow?: boolean;
   /** Which of Free and Chat is open below, so the panel leaves that part its smallest size. Left out, Chat. */
   readonly turn?: Turn;
+  /** What GitHub says about pull requests, so work whose pull request ended moves to the Archive. */
+  readonly pullRequestFacts?: PullRequestFacts;
 }
 
 const MARK = { done: "✓", now: "●", todo: "–" } as const;
@@ -400,6 +409,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
     onOpenYou,
     ceoLook,
     onTeamDetails,
+    pullRequestFacts,
     modelRules = NO_MODEL_RULES,
     joinRequests = [],
     releases = [],
@@ -409,7 +419,14 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
   const setChosen = props.onChoose ?? setOwnChosen;
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
-  const panel = buildThreadPanel({ rows, features, threads, names, now });
+  const panel = buildThreadPanel({
+    rows,
+    features,
+    threads,
+    names,
+    now,
+    ...(pullRequestFacts !== undefined ? { pullRequestFacts } : {}),
+  });
   const [showFolded, setShowFolded] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
   useThreadsCap(panelRef, props.turn ?? "chat");

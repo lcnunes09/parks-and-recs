@@ -274,6 +274,38 @@ describe("parseMessage: pull requests (read-pr-state-for-phases)", () => {
     expect(message).toEqual({ type: "pull_requests", pullRequests: { status: "old", records: [pr] } });
   });
 
+  it("keeps which repositories are read, whether a token is set, what was found, when it was last checked and why not", () => {
+    const reading = {
+      status: "connected",
+      records: [pr],
+      hasToken: true,
+      repos: [
+        { repo: "me/office", source: "clone", state: "read" },
+        { repo: "me/library", source: "added", state: "refused", junk: "x" },
+        { repo: "bad", source: "elsewhere", state: "read" },
+      ],
+      found: ["me/other", 7],
+      checkedAt: 99,
+      problem: "unreachable",
+    };
+    const message = parseMessage(JSON.stringify({ type: "pull_requests", pullRequests: reading }));
+    expect(message).toEqual({
+      type: "pull_requests",
+      pullRequests: {
+        status: "connected",
+        records: [pr],
+        hasToken: true,
+        repos: [
+          { repo: "me/office", source: "clone", state: "read" },
+          { repo: "me/library", source: "added", state: "refused" },
+        ],
+        found: ["me/other"],
+        checkedAt: 99,
+        problem: "unreachable",
+      },
+    });
+  });
+
   it("ignores a reading with an unknown status", () => {
     expect(
       parseMessage(JSON.stringify({ type: "pull_requests", pullRequests: { status: "wat", records: [] } })),

@@ -156,4 +156,33 @@ describe("the pull request watch", () => {
   it("says nothing about found repositories when it is not told to look", () => {
     expect(setup([[]]).watch.reading().found).toBeUndefined();
   });
+
+  describe("says whether it works and why not, in plain words", () => {
+    it("names the missing token or repositories before any read", () => {
+      expect(setup([[]], { token: undefined }).watch.reading().problem).toBe("no-token");
+      expect(setup([[]], { repos: [] }).watch.reading().problem).toBe("no-repos");
+      expect(setup([[]]).watch.reading().problem).toBeUndefined();
+    });
+
+    it("keeps when it last checked, and no problem after a good read", async () => {
+      const { watch } = setup([[rec(1)]]);
+      await watch.poll();
+      expect(watch.reading()).toMatchObject({ status: "connected" });
+      expect(typeof watch.reading().checkedAt).toBe("number");
+      expect(watch.reading().problem).toBeUndefined();
+    });
+
+    it("says the token cannot see the repositories when every one is refused", async () => {
+      const { watch } = setup([new GithubRefusedError(404)]);
+      await watch.poll();
+      expect(watch.reading()).toMatchObject({ problem: "refused" });
+      expect(typeof watch.reading().checkedAt).toBe("number");
+    });
+
+    it("says GitHub could not be reached after a failed read", async () => {
+      const { watch } = setup([new Error("offline")]);
+      await watch.poll();
+      expect(watch.reading()).toMatchObject({ problem: "unreachable" });
+    });
+  });
 });

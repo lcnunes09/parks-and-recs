@@ -40,10 +40,13 @@ export class PullRequestWatch {
   private failures = 0;
   private wait = WATCH_MIN_MS;
   private told = "";
+  private checkedAt: number | undefined;
+  private problem: PullRequestReading["problem"];
 
   constructor(deps: PullRequestWatchDeps) {
     this.deps = deps;
     this.status = "not_connected";
+    this.problem = this.deps.repos.length === 0 ? "no-repos" : this.deps.hasToken ? undefined : "no-token";
     this.told = this.fingerprint();
   }
 
@@ -65,6 +68,8 @@ export class PullRequestWatch {
       records: this.records,
       repos,
       hasToken: this.deps.hasToken,
+      ...(this.checkedAt !== undefined ? { checkedAt: this.checkedAt } : {}),
+      ...(this.problem !== undefined ? { problem: this.problem } : {}),
       ...(found !== undefined ? { found } : {}),
     };
   }
@@ -92,6 +97,8 @@ export class PullRequestWatch {
     const all = this.deps.repos.flatMap((r) => this.byRepo.get(r.repo) ?? []);
     const changed = JSON.stringify(all) !== JSON.stringify(this.records);
     this.records = all;
+    this.checkedAt = Date.now();
+    this.problem = refused === this.deps.repos.length ? "refused" : failed ? "unreachable" : undefined;
     if (refused === this.deps.repos.length) {
       this.status = "not_connected";
       this.tell();
@@ -112,7 +119,7 @@ export class PullRequestWatch {
   }
 
   private fingerprint(): string {
-    return JSON.stringify([this.status, this.records, [...this.states]]);
+    return JSON.stringify([this.status, this.records, [...this.states], this.problem]);
   }
 
   private tell(): void {
