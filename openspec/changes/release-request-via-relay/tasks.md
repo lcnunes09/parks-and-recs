@@ -8,8 +8,10 @@
 
 ## 2. Design (UX designer; design check before any screen code)
 
-- [ ] 2.1 Draw the "asked by" line on the Release card and the "Asked, not recognised" list (open anyway, dismiss),
-      in light and dark, desktop and phone. This pull request draws none
+- [x] 2.1 Draw the "asked by" line on the Release card and the "Asked, not recognised" list (open anyway, dismiss),
+      in light and dark, desktop and phone. Drawn as section 15 of the Team Area Threads design; the spec now
+      follows it (owner's answers: held requests stay out of the Tower tab count and the column, Dismiss asks
+      nothing first, the asker reads "held", refused requests are counted and not listed)
 
 ## 3. Core
 
@@ -29,8 +31,12 @@
 - [ ] 5.1 Failing tests for each check in order, with fakes: expired, not connected, unknown or mismatched thread (held),
       not-now memory, one card per repo, the existing release checks still run
 - [ ] 5.2 The puller with cursor, `seen` table and restart safety; writes status back
-- [ ] 5.3 Held list, `open-anyway` and `dismiss` presses (window only; HTTP can never send them); forged-approval test
-- [ ] 5.4 `askedBy` on the card entry; local `POST /releases` unchanged (regression test)
+- [ ] 5.3 Held list, `open-anyway` and `dismiss` presses (window only; HTTP can never send them); forged-approval test;
+      no confirmation step; reason codes; 24 h held expiry with History line; cap of 20 with dropped count
+- [ ] 5.5 Failing tests: held rows and the refused-today count never change Needs you, lantern, N key, tab title or
+      Tower tab count; the refused count resets at local midnight
+- [ ] 5.4 `askedBy` on the card entry (thread title, teammate, asked-for, wait, short id); local `POST /releases`
+      unchanged (regression test); stopped card keeps it; column row line
 
 ## 6. Agent side
 
@@ -40,5 +46,6 @@
 
 ## 7. Screens (after 2.1 is approved)
 
-- [ ] 7.1 Build the line and the list from the approved drawing; design check screenshots against it
+- [ ] 7.1 Build the line, the held list, the Releases table line ("N held · N refused today") and the words table from
+      the approved drawing; design check screenshots against it (light and dark, desktop and phone); banned-words test
 - [ ] 7.2 Final check with a real cloud thread: request, card opens, press Release, status reaches the thread; a stranger is held
