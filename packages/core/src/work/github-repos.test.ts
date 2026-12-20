@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  MAX_HEARD_REPOS,
   originUrlFromGitConfig,
   parseRepoList,
   parseRepoName,
@@ -7,6 +8,7 @@ import {
   reposWith,
   resolveReadRepos,
   unreadRepos,
+  withHeardRepos,
 } from "./github-repos.ts";
 
 describe("repository names", () => {
@@ -102,5 +104,26 @@ describe("repositories found locally but not read", () => {
   it("keeps only the github.com ones that are not read yet, once each, ignoring case", () => {
     const found = ["me/office", "Acme/Hub", "acme/hub", "x/y"];
     expect(unreadRepos(found, ["ME/office"])).toEqual(["Acme/Hub", "x/y"]);
+  });
+});
+
+describe("repositories heard from notes (cleanup-gaps)", () => {
+  const saved = [{ repo: "me/office", source: "clone" as const }];
+
+  it("adds a heard repository after the saved ones, marked as from notes", () => {
+    expect(withHeardRepos(saved, ["me/next-game"])).toEqual([
+      ...saved,
+      { repo: "me/next-game", source: "notes" },
+    ]);
+  });
+
+  it("keeps a saved repository once, with its own source, whatever the case", () => {
+    expect(withHeardRepos(saved, ["ME/Office", "me/office"])).toEqual(saved);
+  });
+
+  it("keeps only plain owner/name values and a small number of them", () => {
+    expect(withHeardRepos([], ["a/b/c", "../x", "me/ok", "no-slash"]).map((r) => r.repo)).toEqual(["me/ok"]);
+    const many = Array.from({ length: 30 }, (_, i) => `me/r${String(i)}`);
+    expect(withHeardRepos([], many)).toHaveLength(MAX_HEARD_REPOS);
   });
 });

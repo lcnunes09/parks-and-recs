@@ -11,8 +11,6 @@ export function archiveReasonWords(reason: ArchiveReason, version?: string): str
       return "Pull request closed without merging";
     case "published":
       return version === undefined ? "Release published" : publishedWords(version);
-    case "ended":
-      return "Thread ended";
     case "quiet":
       return `No news for ${String(ARCHIVE_AFTER_MS / 3_600_000)} hours`;
   }
