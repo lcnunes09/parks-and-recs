@@ -203,3 +203,23 @@ describe("a settled card nobody opens", () => {
     expect(s.releases.view().open).toHaveLength(1);
   });
 });
+
+describe("asking the office whether a version is out", () => {
+  it("answers from the record alone, and says no when the record cannot be read", () => {
+    const s = setup();
+    s.publishedElsewhere("o/r", "v1.2.0");
+    expect(s.releases.isSettled("o/r", "v1.1.0")).toBe(true);
+    expect(s.releases.isSettled("o/r", "v1.3.0")).toBe(false);
+    expect(s.releases.isSettled("o/other", "v0.1.0")).toBe(false);
+    vi.spyOn(s.history, "published").mockImplementation(() => {
+      throw new Error("no record");
+    });
+    expect(s.releases.isSettled("o/r", "v1.1.0")).toBe(false);
+  });
+
+  it("closing a card that is not on the desk does nothing", async () => {
+    const s = setup();
+    await s.releases.press({ action: "close-settled", id: "nope" });
+    expect(s.releases.view().open).toEqual([]);
+  });
+});

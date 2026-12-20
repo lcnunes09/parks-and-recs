@@ -106,3 +106,21 @@ describe("a request for a settled version closes quietly", () => {
     expect(answers).toEqual([{ id: "a", status: "already-published" }]);
   });
 });
+
+describe("without a way to tell whether a version is out", () => {
+  it("closes nothing and opens the card as before", async () => {
+    const plain = new ReleaseAsks({
+      book,
+      now: () => NOW,
+      connected: () => true,
+      thread: () => ({ project: "project", role: "release-keeper", lastEventAt: NOW - HOUR }),
+      openCard: () => undefined,
+      cardExists: () => false,
+      open: () => Promise.resolve({ id: "e1", state: "ready" } as ReleaseEntry),
+      answer: () => Promise.resolve(),
+    });
+    await plain.take([row("z", { version: "v0.0.1" })]);
+    expect(await plain.closeSettled()).toBe(0);
+    expect(book.seen("z")?.outcome).toBe("card-open");
+  });
+});
