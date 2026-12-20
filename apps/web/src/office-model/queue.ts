@@ -1,4 +1,4 @@
-import { ROLE_NAMES, type WaitingThread } from "@parks-and-recs/core";
+import { extraRoleLabel, ROLE_NAMES, type WaitingThread } from "@parks-and-recs/core";
 import { roleOf, type Named } from "./names.ts";
 
 /** What these helpers need of a teammate's row: its id and names, and the role it was hired for, if an extra. */
@@ -21,11 +21,11 @@ export function roleNameFor(skill: string, rows: readonly (Named & { readonly ag
   return holder === undefined ? plainRole(skill) : (roleOf(holder) ?? holder.title);
 }
 
-/** A teammate's role in small print: the job, with ", extra" for a hired extra ("Builder, extra"). */
+/** A teammate's role in small print: the job, or "Extra Builder" for a hired extra (one wording, from core). */
 export function teammateRole(row: Who, rows: readonly Who[]): string {
   const skill = row.extra?.skill;
   if (row.extra === undefined) return roleOf(row) ?? row.title;
-  return `${skill === undefined ? "Extra teammate" : roleNameFor(skill, rows)}, extra`;
+  return extraRoleLabel(skill === undefined ? undefined : roleNameFor(skill, rows));
 }
 
 const ORDINALS: ReadonlyMap<number, string> = new Map([

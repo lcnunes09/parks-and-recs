@@ -56,6 +56,21 @@ const lived = (at: number, moves: readonly Move[]): OfficeMessage => ({
 describe("startOfficeChat", () => {
   const thread = { sessionName: "Reviewer: Role seating", project: "parks" };
 
+  it("tells which role an extra teammate was hired for, so Chat can word it after they leave", () => {
+    const { bus, told } = office();
+    bus.publish({
+      kind: "agent_changed",
+      agent: {
+        agentId: "extra:ada",
+        state: "thinking",
+        ...thread,
+        extra: { name: "Ada", look: {}, desk: [], skill: "builder" },
+      },
+    });
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({ from: "extra:ada", skill: "builder" });
+  });
+
   it("says a step started, naming its thread, and tells every window", () => {
     const { chat, bus, told } = office();
     bus.publish({ kind: "agent_changed", agent: { agentId: "builder", state: "thinking", ...thread } });

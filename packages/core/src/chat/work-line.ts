@@ -38,6 +38,8 @@ export interface ChatLine {
   readonly thread?: ChatThread;
   /** A stop that needs you: the page draws the orange bar while that thread still waits. */
   readonly stop?: true;
+  /** When an extra teammate said it: the role they were hired for ("builder"), kept so Chat can still say it after they leave. */
+  readonly skill?: string;
 }
 
 const CHAT_KINDS: ReadonlySet<unknown> = new Set(["work", "life", "social"]);
@@ -52,7 +54,7 @@ export function isChatLine(value: unknown): value is ChatLine {
     typeof line.from === "string" &&
     typeof line.text === "string" &&
     CHAT_KINDS.has(line.kind) &&
-    [line.to, line.project, line.conversation, line.place].every(textOrNothing) &&
+    [line.to, line.project, line.conversation, line.place, line.skill].every(textOrNothing) &&
     (line.fun === undefined || typeof line.fun === "boolean") &&
     (line.cloud === undefined || line.cloud === true) &&
     (line.stop === undefined || line.stop === true) &&

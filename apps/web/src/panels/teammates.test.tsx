@@ -102,7 +102,7 @@ describe("the Teammates view (seat-threads-by-role)", () => {
 
   it("marks a hired extra with its role", () => {
     render(<TeammatesView rows={rows} now={NOW} onSelect={noop} threads={empty} />);
-    expect(screen.getByText("Builder, extra")).toBeDefined();
+    expect(screen.getByText("Extra Builder")).toBeDefined();
   });
 
   it("opens a teammate's card on a tap", () => {

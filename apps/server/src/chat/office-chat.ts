@@ -84,7 +84,8 @@ export function startOfficeChat(deps: OfficeChatDeps): OfficeChat {
           if (started.has(key)) return;
           started.add(key);
         }
-        add(line);
+        // An extra says which role they were hired for, so Chat can word it even after they have left.
+        add(after.extra?.skill === undefined ? line : { ...line, skill: after.extra.skill });
         return;
       }
       case "life_lived":

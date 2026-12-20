@@ -26,6 +26,32 @@ describe("ChatSection", () => {
     expect(lines[1]?.textContent).toContain("Priya");
   });
 
+  describe("an extra teammate who has left", () => {
+    const extraLine: ChatLine = {
+      at: AT,
+      from: "extra:ada",
+      text: "Started Build in Fix archive and board layout",
+      kind: "work",
+      project: "parks-and-recs",
+      skill: "builder",
+    };
+
+    it("shows their personal name, a portrait and 'Extra Builder', never the raw id", () => {
+      const { container } = render(<ChatSection rows={rows} chat={[extraLine]} open onToggle={vi.fn()} />);
+
+      const item = screen.getByRole("listitem");
+      expect(item.querySelector("b")?.textContent).toBe("Ada");
+      expect(item.textContent).toContain("Extra Builder");
+      expect(item.textContent).not.toContain("extra:");
+      expect(container.querySelector("li svg.avatar")).not.toBeNull();
+    });
+
+    it("says the same name in the folded preview", () => {
+      render(<ChatSection rows={rows} chat={[extraLine]} open={false} onToggle={vi.fn()} />);
+      expect(screen.getByText(/^Ada: /)).toBeDefined();
+    });
+  });
+
   describe("a compact entry (compact-chat-entries)", () => {
     const cloudLine: ChatLine = {
       at: AT,

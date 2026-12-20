@@ -498,5 +498,7 @@ function seatsOf(
       ...(toolKind !== undefined ? { memberKind: toolKind } : {}),
     });
   }
-  return seatThreads(inputs, maxExtras === undefined ? {} : { maxExtras });
+  // An extra never takes the name of a regular teammate or a hire.
+  const reservedNames = agents.flatMap((agent) => (agent.name === undefined ? [] : [agent.name]));
+  return seatThreads(inputs, { reservedNames, ...(maxExtras === undefined ? {} : { maxExtras }) });
 }

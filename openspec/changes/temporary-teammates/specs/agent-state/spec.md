@@ -106,15 +106,13 @@ a thread ends. The two SHALL NOT share a limit, a name or a card.
 - **THEN** only the extras whose threads ended leave
 
 ### Requirement: An extra always shows the role they cover
-An extra SHALL be shown with their name, the role they cover and the word "extra" everywhere they appear: on
-their card, in the "Joined for" line, in the roster and Teammates rows, in the chat, and in every queue row that
-names them. The role and "extra" SHALL be words, never only a colour or a badge. Each screen SHALL keep the
-arrangement of name and role it already uses for every teammate, with the role part reading like "Spec writer,
-extra". A bare "Extra teammate" SHALL never be shown.
+An extra SHALL be shown with their own name and the role they cover, worded "Extra <role>" (for example "Extra
+Builder"), on every screen where they appear, the chat included. One place SHALL decide that wording, their name
+and their face, so no screen can disagree with another.
 
 #### Scenario: The card
 - **WHEN** an extra spec writer named Nova is working
-- **THEN** their card shows Nova with "Spec writer, extra", arranged like any teammate's name and role
+- **THEN** their card shows Nova with "Extra Spec writer", arranged like any teammate's name and role
 
 #### Scenario: The joined line
 - **WHEN** Nova joins for a thread
@@ -122,8 +120,16 @@ extra". A bare "Extra teammate" SHALL never be shown.
 
 #### Scenario: The roster and the queue
 - **WHEN** the Teammates view lists Nova, and a queue row names the thread she took
-- **THEN** both show "Spec writer, extra" next to her name
+- **THEN** both show "Extra Spec writer" next to her name
+
+#### Scenario: The chat after an extra has left
+- **WHEN** an extra builder has said a line in the chat and their thread has since ended
+- **THEN** the line still shows their name, their portrait and "Extra Builder", and never an internal id
+
+#### Scenario: No two people share a name
+- **WHEN** an extra is hired while a main teammate, a permanent hire or another extra already has a name
+- **THEN** the extra gets a different name
 
 #### Scenario: The role is not known
 - **WHEN** an extra's role cannot be read, which is not expected in normal use
-- **THEN** the role part reads "Role not known, extra" in the normal text colour, and never a bare "Extra teammate"
+- **THEN** the role part reads "Extra teammate" in the normal text colour

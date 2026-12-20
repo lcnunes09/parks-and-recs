@@ -11,7 +11,7 @@ it is built. This change draws nothing.
 - [ ] 1.3 Failing tests: an extra has the role, sign-off rules, model and desk items of the role's main person, and never anything else
 - [ ] 1.4 Failing tests: an extra's name never equals a main teammate's or a permanent hire's (PR #259)
 
-- [ ] 1.5 Failing tests: the label of an extra (card, joined line, roster row, queue row) always carries the role (`queue.ts` today falls back to "Extra teammate" when the role is missing; the fallback becomes "Role not known, extra"); one shared function builds the label so no screen can drop it
+- [ ] 1.5 Failing tests: the label of an extra (card, joined line, roster row, queue row) always carries the role (`queue.ts` today falls back to "Extra teammate" when the role is missing; the label now reads "Extra <role>"); one shared function builds the label so no screen can drop it, and the chat uses it too
 
 ## 2. Leaving and restart (core, pure)
 

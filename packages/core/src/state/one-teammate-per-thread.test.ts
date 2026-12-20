@@ -157,7 +157,7 @@ describe("one teammate per Codex session (connect-codex-windows-app)", () => {
     expect(everyone.find((a) => a.agentId === "codex")?.state).toBe("thinking");
     const extras = everyone.filter((a) => a.extra !== undefined);
     expect(extras.map((a) => [a.agentId, a.extra?.name, a.extra?.kind])).toEqual([
-      ["extra:juno", "Juno", "codex-session"],
+      ["extra:milo", "Milo", "codex-session"],
       ["extra:nova", "Nova", "codex-session"],
     ]);
   });
@@ -195,6 +195,16 @@ describe("one teammate per Codex session (connect-codex-windows-app)", () => {
     const names = shown(events, T0 + 10_000)
       .filter((a) => a.extra !== undefined)
       .map((a) => a.extra?.name);
-    expect(names.sort()).toEqual(["Juno", "Nova"]);
+    expect(names.sort()).toEqual(["Milo", "Nova"]);
+  });
+
+  it("never gives an extra the name of a regular teammate or a hire", () => {
+    const withHire: Roster = {
+      agents: () => [...team, { id: "wren", scheduled: false, kind: "claude-code-subagent", name: "Nova" }],
+    };
+    const events = [...fourThreads(), note("e", "prompt_received", T0 + 4_000)];
+    const extra = deriveAgentStates(events, clock(T0 + 10_000), withHire).find((a) => a.extra !== undefined);
+    expect(extra?.extra?.name).toBe("Milo");
+    expect(extra?.agentId).toBe("extra:milo");
   });
 });
