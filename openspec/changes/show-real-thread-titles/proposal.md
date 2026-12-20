@@ -32,7 +32,8 @@ What was found in the code (no change made yet):
 - **A missing title or role is a visible "needs fixing" warning.** The coordinator already passes each thread's title,
   so the office must read it; when a thread still has no title or no role, its row says which is missing ("Title
   missing", "Role missing", "Title and role missing") and what to do, in the quiet warning style of "Role not chosen".
-  A branch name or a one-word label is never shown as if it were a title. Needs its own drawing first.
+  A branch name or a one-word label is never shown as if it were a title. Drawn as section 20.4 of the Team Area
+  Threads drawing (https://claude.ai/artifact/9xBCATRzpVSJwciAU7b7QD); the wording follows that drawing.
 - **Every part of the panel uses the same title** (rows, line rows, Chat entries, Archive).
 
 ## Out of scope
@@ -61,7 +62,7 @@ What was found in the code (no change made yet):
 
 ## Sign-off points
 
-- **Wording of the missing-title row.** Recommended: "Title and role missing" (or just one of them) with a quiet warning mark and one line of what to do; drawn by the UX designer first.
+- **Wording of the missing-title row.** Recommended: "Title and role missing" (or just one of them) with a quiet warning mark and one line of what to do.
 - **Pull request title as a last source.** Recommended: not now. It would let the office read one more field of a
   pull request, which the approved rule forbids; say if you want it proposed separately.
 - **Reading the end of the session log** (where the app records a later title). Recommended: yes, size-capped and
