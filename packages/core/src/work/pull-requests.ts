@@ -46,11 +46,21 @@ export interface PullRequestReading {
   readonly hasToken?: boolean;
   /** Repositories found in the folders you keep projects in (names only) that are not read yet. */
   readonly found?: readonly string[];
+  /** When the office last finished a read (ms since the epoch); absent until it has read once. */
+  readonly checkedAt?: number;
+  /** Why it is not reading fine, when it is not; absent when all is well. */
+  readonly problem?: PullRequestProblem;
 }
 
-/** The same "owner/repo#12" name a thread's note carries for the pull request it opened. */
+/** Why reading is not working: no token, no repositories, the token cannot see them, or GitHub did not answer. */
+export type PullRequestProblem = "no-token" | "no-repos" | "refused" | "unreachable";
+
+/**
+ * The "owner/repo#12" name a thread's note carries for the pull request it opened, in lower case: GitHub treats
+ * `Me/Library` and `me/library` as one repository, so the office must too (look a note's name up with this).
+ */
 export function pullRequestKey(record: Pick<PullRequestRecord, "repo" | "number">): string {
-  return `${record.repo}#${String(record.number)}`;
+  return `${record.repo}#${String(record.number)}`.toLowerCase();
 }
 
 /** The state of one pull request as the Archive rule reads it; a draft is still open. */

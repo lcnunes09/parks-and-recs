@@ -204,7 +204,7 @@ function viewOf(
   // A merged pull request approves the step that opened it, with no tap (read-pr-state-for-phases).
   const approved = (stage: Stage) => {
     const pullRequest = latest(inStage(stage))?.pullRequest;
-    if (pullRequest !== undefined && merged.has(pullRequest)) return true;
+    if (pullRequest !== undefined && merged.has(pullRequest.toLowerCase())) return true;
     return approvals.some(
       (a) =>
         a.project === project &&

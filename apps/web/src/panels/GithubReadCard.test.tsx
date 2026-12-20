@@ -68,4 +68,51 @@ describe("The GitHub reading card", () => {
     render(<GithubReadCard reading={reading({ found: [] })} />);
     expect(screen.queryByRole("list", { name: "Found on this computer" })).toBeNull();
   });
+
+  describe("the quiet status line", () => {
+    const status = () => screen.getByLabelText("Reading state").textContent;
+
+    it("counts the repositories and says when it last checked", () => {
+      const checkedAt = new Date(2026, 11, 20, 14, 5).getTime();
+      render(
+        <GithubReadCard
+          reading={reading({
+            checkedAt,
+            repos: [
+              { repo: "me/office", source: "clone", state: "read" },
+              { repo: "me/library", source: "added", state: "read" },
+            ],
+          })}
+        />,
+      );
+      expect(status()).toMatch(/Reading pull request state: 2 repositories, last checked/);
+      expect(status()).toMatch(/14:05|2:05/);
+    });
+
+    it("uses the singular for one repository", () => {
+      render(<GithubReadCard reading={reading({ checkedAt: Date.now() })} />);
+      expect(status()).toMatch(/1 repository,/);
+    });
+
+    it("says why it is not reading", () => {
+      const cases: Array<[NonNullable<PullRequestReading["problem"]>, RegExp]> = [
+        ["no-token", /no read token/i],
+        ["no-repos", /no repository/i],
+        ["refused", /token cannot see/i],
+        ["unreachable", /could not reach GitHub/i],
+      ];
+      for (const [problem, words] of cases) {
+        const { unmount } = render(
+          <GithubReadCard reading={reading({ status: "not_connected", problem, checkedAt: Date.now() })} />,
+        );
+        expect(status()).toMatch(words);
+        unmount();
+      }
+    });
+
+    it("says it has not checked yet before the first read", () => {
+      render(<GithubReadCard reading={reading({})} />);
+      expect(status()).toMatch(/not checked yet/i);
+    });
+  });
 });

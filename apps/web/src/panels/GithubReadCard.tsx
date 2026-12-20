@@ -1,4 +1,9 @@
-import type { PullRequestReading, RepoReadState, ReadRepoSource } from "@parks-and-recs/core";
+import type {
+  PullRequestProblem,
+  PullRequestReading,
+  RepoReadState,
+  ReadRepoSource,
+} from "@parks-and-recs/core";
 
 const STATE: Record<RepoReadState, string> = {
   read: "Read",
@@ -10,8 +15,28 @@ const SOURCE: Record<ReadRepoSource, string> = {
   added: "added on this computer",
   roster: "listed in the team file",
 };
+const PROBLEM: Record<PullRequestProblem, string> = {
+  "no-token": "there is no read token on this computer",
+  "no-repos": "no repository is set to be read",
+  refused: "the token cannot see the repositories",
+  unreachable: "could not reach GitHub",
+};
 const ADD = "npm run office:github-repos -- add owner/name";
+const STATUS = "npm run office:github-repos -- status";
 const SCAN = "npm run office:github-repos";
+
+/** One quiet line: how many repositories are read and when it last checked, or why it is not reading. */
+function stateLine(reading: PullRequestReading, repos: number): string {
+  const count = `${String(repos)} ${repos === 1 ? "repository" : "repositories"}`;
+  const when =
+    reading.checkedAt === undefined
+      ? "not checked yet"
+      : `last checked ${new Date(reading.checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+  if (reading.problem !== undefined) {
+    return `Not reading pull request state: ${PROBLEM[reading.problem]} (${when}).`;
+  }
+  return `Reading pull request state: ${count}, ${when}.`;
+}
 
 /**
  * The Control tower's "Pull requests on GitHub" card (read-pr-state-for-phases): which repositories the office
@@ -22,6 +47,12 @@ export function GithubReadCard({ reading }: { readonly reading: PullRequestReadi
   return (
     <section className="office-code github-read" aria-label="Pull requests on GitHub">
       <h3>Pull requests on GitHub</h3>
+      <p className="hint" aria-label="Reading state">
+        {stateLine(reading, reading.repos.length)}
+      </p>
+      <p className="hint">
+        Not sure it works? In a terminal in the office folder: <code>{STATUS}</code>
+      </p>
       {reading.hasToken === false && (
         <p className="lede">
           Not reading yet: there is no read token on this computer. The steps are in

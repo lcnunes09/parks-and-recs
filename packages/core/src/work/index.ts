@@ -33,6 +33,7 @@ export {
   type PullRequestRecord,
   type PullRequestSource,
   type PullRequestState,
+  type PullRequestProblem,
   type PullRequestStatus,
   type RepoReading,
   type RepoReadState,
