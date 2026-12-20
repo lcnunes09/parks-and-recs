@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
 import { modelWords, showMeTarget } from "@parks-and-recs/core";
 import {
-  allowChoices,
-  allowedLine,
   approvalWords,
   modelChip,
   nameOrId,
+  NO_MODEL_RULES,
+  RULE_MODEL,
   projectColour,
-  switchBackHelp,
   type Behavior,
   type ModelActionRequest,
   type ModelAlertView,
@@ -133,86 +132,41 @@ export function ModelNeeds({
   );
 }
 
-/** Two notes show whole; from the third the rest wait behind "Show N more". */
+/** Two warnings show whole; from the third the rest wait behind "Show N more". */
 const NOTES_SHOWN = 2;
 
-/** "Copy" puts fixed words on the clipboard and reads "Copied" for two seconds. Nothing is sent anywhere. */
-function CopyButton({
-  text,
-  copyText,
-}: {
-  readonly text: string;
-  readonly copyText: (text: string) => void;
-}) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return undefined;
-    const timer = window.setTimeout(() => {
-      setCopied(false);
-    }, 2000);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [copied]);
-  return (
-    <button
-      type="button"
-      className="copy"
-      onClick={() => {
-        copyText(text);
-        setCopied(true);
-      }}
-    >
-      {copied ? "Copied" : "Copy"}
-    </button>
-  );
+/** Where dismissed warnings are remembered: on this computer only, never sent to the office or the Control tower. */
+const DISMISSED_KEY = "parks-and-recs.dismissed-model-warnings";
+
+function readDismissed(): ReadonlySet<string> {
+  try {
+    const raw: unknown = JSON.parse(window.localStorage.getItem(DISMISSED_KEY) ?? "[]");
+    return new Set(Array.isArray(raw) ? raw.filter((k): k is string => typeof k === "string") : []);
+  } catch {
+    // Storage unavailable or damaged: nothing is dismissed, so the warning simply shows again.
+    return new Set();
+  }
 }
 
-/** The help lines for one note: plain words, with a Copy only where there is something to type or paste. */
-function Help({
-  alert,
-  name,
-  copyText,
-}: {
-  readonly alert: ModelAlertView;
-  readonly name: string;
-  readonly copyText: (text: string) => void;
-}) {
-  return (
-    <div className="model-help">
-      {switchBackHelp(alert, name).map((step) => (
-        <div key={step.text} className="help-step">
-          <span>{step.text}</span>
-          {step.quote !== undefined && <q className="help-quote">{step.quote}</q>}
-          {step.copy !== undefined && <CopyButton text={step.copy} copyText={copyText} />}
-        </div>
-      ))}
-    </div>
-  );
+function writeDismissed(keys: ReadonlySet<string>): void {
+  try {
+    window.localStorage.setItem(DISMISSED_KEY, JSON.stringify([...keys]));
+  } catch {
+    // The warning is still hidden for this visit.
+  }
 }
 
-/** What a note says the model is: "Using" for a running session, "Set to" for a shift or the roster. */
+/** What a warning says the model is: "Using" for a running session, "Set to" for a shift or the roster. */
 const usingWord = (alert: ModelAlertView): string => (alert.where === "session" ? "Using" : "Set to");
 
-function Note({
+function Warning({
   alert,
-  alerts,
   rows,
-  first,
-  foldHelp,
-  onModelAction,
-  copyText,
-  onAllowed,
+  onDismiss,
 }: {
   readonly alert: ModelAlertView;
-  readonly alerts: readonly ModelAlertView[];
   readonly rows: readonly AgentRow[];
-  /** The first note shows its help whole; the rest fold it under "How to switch it back". */
-  readonly first: boolean;
-  readonly foldHelp: boolean;
-  readonly onModelAction: ModelAction | undefined;
-  readonly copyText: (text: string) => void;
-  readonly onAllowed: (line: string) => void;
+  readonly onDismiss: () => void;
 }) {
   const row = rows.find((r) => r.agentId === alert.agentId);
   const name = nameOrId(row, alert.agentId);
@@ -228,17 +182,15 @@ function Note({
     row === undefined || alert.where !== "session"
       ? undefined
       : showMeTarget({ runsIn: row.runsIn, threadId: row.threadId, pullRequest: row.pullRequest });
-  const choices = allowChoices(alert, alerts, name, project);
-  const help = <Help alert={alert} name={name} copyText={copyText} />;
   return (
     <li className="mnote">
+      <span className="thread-title">{title}</span>
       <span className="who">
         {row !== undefined && <Avatar row={row} />}
         <span className="name">{name}</span>
         {role !== undefined && <span className="role">{role}</span>}
       </span>
-      <span className="thread-line">
-        <span className="thread-title">{title}</span>
+      <span className="thread-links">
         {alert.where === "session" && project !== undefined && (
           <ProjectChip name={project} colour={projectColour(project)} />
         )}
@@ -259,103 +211,67 @@ function Note({
           </a>
         )}
       </span>
-      <span className="facts">
-        {usingWord(alert)}: {modelWords(alert.model)}
-      </span>
-      <span className="facts">Your rule: Sonnet 5.5</span>
-      <span className="calm-line">Bigger models use your plan limit faster. Nothing has stopped.</span>
-      {onModelAction !== undefined && (
-        <span className="answer-buttons">
-          {choices.map((choice) => (
-            <button
-              key={choice.scope}
-              type="button"
-              onClick={() => {
-                onModelAction({
-                  action: "approve",
-                  agentId: alert.agentId,
-                  model: alert.model,
-                  scope: choice.scope,
-                });
-                onAllowed(
-                  allowedLine(
-                    choice.scope,
-                    alert.model,
-                    choice.scope === "project" ? (project ?? "") : name,
-                    name,
-                  ),
-                );
-              }}
-            >
-              {choice.label}
-              {choice.covers !== undefined && <small> · {choice.covers}</small>}
-            </button>
-          ))}
-          <span className="saved-line">Saved in the Control tower.</span>
+      <span className="warn-line">
+        <span className="facts">
+          {usingWord(alert)} {modelWords(alert.model)}, not your default {RULE_MODEL}
         </span>
-      )}
-      {first || !foldHelp ? (
-        help
-      ) : (
-        <details className="how-back">
-          <summary>How to switch it back</summary>
-          {help}
-        </details>
-      )}
+        <button type="button" className="dismiss" onClick={onDismiss}>
+          Dismiss
+        </button>
+      </span>
     </li>
   );
 }
 
-/** Where the clipboard is written: only your own press of Copy, only the fixed words. */
-const writeToClipboard = (text: string): void => {
-  void navigator.clipboard.writeText(text).catch(() => undefined);
-};
-
 /**
- * The calm "Models" group above the projects: one note for each place a model you did not approve is set or
- * running. A note is information: it is not in Needs you and not in its count, nothing in it is red, and nothing
- * is stopped. Every button records a real approval; help is plain words, with Copy only for fixed text.
+ * The small "Models" group above the projects: one warning for each place a model that is not your default is set
+ * or running. A warning is information only: it is not in Needs you or its count, nothing in it is red, and
+ * nothing is stopped. Its one button, Dismiss, means "I know, and I want this": it hides that warning for that
+ * thread on that model, remembers it on this computer, and records and changes nothing else.
  */
 export function ModelNotes({
   rows,
   alerts,
-  onModelAction,
-  copyText = writeToClipboard,
 }: {
   readonly rows: readonly AgentRow[];
   readonly alerts: readonly ModelAlertView[];
-  readonly onModelAction: ModelAction | undefined;
-  readonly copyText?: (text: string) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
-  // The line left after an allow stays until a note it did not know about shows up.
-  const [allowed, setAllowed] = useState<{ readonly line: string; readonly known: ReadonlySet<string> }>();
-  const showLine = allowed !== undefined && alerts.every((a) => allowed.known.has(alertKey(a)));
-  if (alerts.length === 0 && !showLine) return null;
-  const shown = showAll ? alerts : alerts.slice(0, NOTES_SHOWN);
-  const more = alerts.length - shown.length;
+  const [dismissed, setDismissed] = useState(readDismissed);
+  // A list that has not arrived yet is not "nothing to warn about": forget a dismissal only once the office has
+  // sent its list and that warning is no longer on it, so the same warning coming back later shows again.
+  const loaded = alerts !== NO_MODEL_RULES.alerts;
+  useEffect(() => {
+    if (!loaded) return;
+    const live = new Set(alerts.map(alertKey));
+    const kept = new Set([...dismissed].filter((key) => live.has(key)));
+    if (kept.size === dismissed.size) return;
+    setDismissed(kept);
+    writeDismissed(kept);
+  }, [alerts, loaded, dismissed]);
+  const open = alerts.filter((a) => !dismissed.has(alertKey(a)));
+  if (open.length === 0) return null;
+  const shown = showAll ? open : open.slice(0, NOTES_SHOWN);
+  const more = open.length - shown.length;
+  const dismiss = (alert: ModelAlertView): void => {
+    const next = new Set(dismissed).add(alertKey(alert));
+    setDismissed(next);
+    writeDismissed(next);
+  };
   return (
     <section className="model-notes" aria-label="Models">
       <header className="model-notes-head">
         <h3>Models</h3>
-        {alerts.length > 0 && (
-          <span className="count">{alerts.length === 1 ? "1 note" : `${String(alerts.length)} notes`}</span>
-        )}
+        <span className="count">{open.length === 1 ? "1 warning" : `${String(open.length)} warnings`}</span>
       </header>
-      {alerts.length > 0 && <p className="calm-line">Nothing is stopped.</p>}
       <ul>
-        {shown.map((alert, index) => (
-          <Note
+        {shown.map((alert) => (
+          <Warning
             key={alertKey(alert)}
             alert={alert}
-            alerts={alerts}
             rows={rows}
-            first={index === 0}
-            foldHelp
-            onModelAction={onModelAction}
-            copyText={copyText}
-            onAllowed={(line) => {
-              setAllowed({ line, known: new Set(alerts.map(alertKey)) });
+            onDismiss={() => {
+              dismiss(alert);
             }}
           />
         ))}
@@ -371,7 +287,6 @@ export function ModelNotes({
           Show {more} more
         </button>
       )}
-      {showLine && <p className="allowed-line">{allowed.line}</p>}
     </section>
   );
 }

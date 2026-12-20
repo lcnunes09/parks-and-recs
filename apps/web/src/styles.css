@@ -1832,16 +1832,9 @@ code {
   font-weight: 600;
 }
 
-.model-notes .calm-line,
-.model-notes .saved-line,
-.model-notes .facts,
-.model-notes .help-step {
+.model-notes .facts {
   color: var(--muted);
   font-size: 12px;
-}
-
-.model-notes .calm-line {
-  margin: 2px 0 4px;
 }
 
 .model-notes ul {
@@ -1850,22 +1843,34 @@ code {
   list-style: none;
 }
 
+/* One small warning: the thread first, then who and the links, then what it uses and the one button. Each part is
+   its own row so a narrow column wraps whole lines, never a squeezed name next to a chip next to a link. */
 .mnote {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  min-width: 0;
   padding: 8px 0;
   border-top: 1px solid var(--line);
   font-size: 13px;
 }
 
+.mnote .thread-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .mnote .who,
-.mnote .thread-line,
-.mnote .help-step {
+.mnote .thread-links {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+}
+
+.mnote .thread-links:empty {
+  display: none;
 }
 
 .mnote .who {
@@ -1878,50 +1883,21 @@ code {
   font-size: 12px;
 }
 
-.mnote .thread-title {
-  font-weight: 600;
-}
-
-.mnote .answer-buttons {
+.mnote .warn-line {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin-top: 4px;
+  justify-content: space-between;
+  gap: 4px 8px;
+  margin-top: 2px;
 }
 
-.mnote .answer-buttons .saved-line {
-  flex-basis: 100%;
-}
-
-.mnote .help-quote {
-  display: block;
-  flex-basis: 100%;
-  padding: 4px 8px;
-  border-left: 3px solid var(--slate);
-  background: var(--slate-soft);
-  color: var(--ink);
-  font-size: 12px;
-  quotes: none;
-}
-
-.mnote .how-back summary {
-  color: var(--slate);
-  cursor: pointer;
-  font-size: 12px;
+.mnote .dismiss {
+  margin-left: auto;
 }
 
 .model-notes .show-more {
   margin: 4px 0;
-}
-
-.model-notes .allowed-line {
-  margin: 6px 0 2px;
-  padding: 4px 8px;
-  border-radius: 8px;
-  background: var(--slate-soft);
-  color: var(--slate);
-  font-size: 12px;
 }
 
 .model-banner {
