@@ -7,7 +7,7 @@ import {
   type WorkKind,
   type WorkUsage,
 } from "@parks-and-recs/core";
-import { firstLinesOf } from "./first-lines.ts";
+import { firstLinesOf, threadTitleOf } from "./first-lines.ts";
 import { CLAUDE_CODE, type HookTable } from "./hook-mapping.ts";
 
 export interface ReporterContext {
@@ -121,7 +121,9 @@ export function toEvent(
   // Soft facts: the rules in core drop any that are not in the expected shape.
   const facts = {
     model: textField(fields, "model"),
-    sessionName: textField(fields, "session_title"),
+    sessionName:
+      textField(fields, "session_title") ??
+      (table.topics && helperOnRoster === undefined ? threadTitleOf(message) : undefined),
     runsIn: context.runsIn,
     // Only a main session's work is seated by kind; a helper on the roster already is a teammate.
     workKind: helperOnRoster === undefined ? context.kind : undefined,

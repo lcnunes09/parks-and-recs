@@ -19,3 +19,6 @@ or was heard and left out.
   thread heard from <project> in N hours", so a project whose cloud sessions send nothing is no longer silent.
 
 Nothing changes in what the reporter sends, what the relay keeps or how threads are seated.
+
+- A project thread whose title Claude does not send to the hooks is named by the `Thread title:` line of its wrapped
+  first message, instead of showing only its branch name. Only that one plain line (80 characters at most) is sent.

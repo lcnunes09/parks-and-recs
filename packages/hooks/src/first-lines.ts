@@ -86,3 +86,16 @@ export function firstLinesOf(message: string | undefined): FirstLines {
   const fromTitle = plain !== undefined && ROLE_TAGS.has(plain) ? { role: plain } : {};
   return { ...atStart, ...fromTitle };
 }
+
+/**
+ * The thread's own title from the `Thread title:` line of a project thread's wrapped first message, for a thread
+ * whose title Claude did not send (find-thread-role-reliably). One line of at most 80 plain characters, or nothing;
+ * the rest of the message never leaves the computer.
+ */
+export function threadTitleOf(message: string | undefined): string | undefined {
+  const title = TITLE_LINE.exec((message ?? "").slice(0, CHARACTERS_LOOKED_AT))?.[1]?.trim();
+  // eslint-disable-next-line no-control-regex -- a title is one line of plain text
+  return title !== undefined && title !== "" && title.length <= 80 && !/[\u0000-\u001f\u007f]/.test(title)
+    ? title
+    : undefined;
+}
