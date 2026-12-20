@@ -51,6 +51,7 @@ describe("the Archive page: days, filters and pages", () => {
       key: `${project}-${reason}`,
       title: "t",
       project,
+      phase: "needs",
       state: "needs",
       stateWords: "w",
       steps: [],

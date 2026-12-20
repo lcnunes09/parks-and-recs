@@ -4,6 +4,8 @@ import type { AgentRow } from "../store/office-store.ts";
 import {
   buildThreadPanel,
   isWorkingRow,
+  panelCounts,
+  phaseWords,
   readableName,
   visibleGroups,
   workingIn,
@@ -723,45 +725,84 @@ describe("the Archive (clear-stale-approvals)", () => {
   });
 });
 
-describe("the working count (one rule for the group header, the rows and the top line)", () => {
+describe("what each count means (one phase per row, one set of rows for every number)", () => {
   const busy = { state: "calling_tool", tool: "Bash", lastEventAt: NOW } as const;
-  /** Five working threads of mixed kinds: two features, two threads with no feature, and a scheduled agent. */
-  const five = () =>
+  const silent = { state: "calling_tool", tool: "Bash", lastEventAt: NOW - 10 * MIN } as const;
+  const answered = { state: "replied", lastEventAt: NOW } as const;
+  /** The list a busy day makes: every kind of row there is. */
+  const day = () =>
     panel({
-      rows: changed("builder", { state: "calling_tool", tool: "Bash" }).map((r) =>
-        r.agentId === "inbox" ? { ...r, state: "thinking" as const, project: "parks-and-recs" } : r,
-      ),
-      features: [feature({ name: "one", live: busy }), feature({ name: "two", live: busy })],
+      rows: changed("builder", { state: "calling_tool", tool: "Bash" }),
+      features: [
+        feature({ name: "running-one", live: busy }),
+        feature({ name: "running-two", live: busy }),
+        // Build is done and nobody has picked up the review yet, so it waits for a Reviewer.
+        ...["review-one", "review-two"].map((name) =>
+          withoutHolder(feature({ name, working: [], waitingFor: "review" })),
+        ),
+        // The same for a QA tester, which counts as review too.
+        withoutHolder(feature({ name: "qa-one", working: [], waitingFor: "qa" })),
+        // Review is done, so it waits for the next role, which is not a review.
+        withoutHolder(feature({ name: "to-build", working: [], waitingFor: "build" })),
+        feature({ name: "no-news", live: silent }),
+        feature({ name: "replied", working: [], live: answered }),
+      ],
       threads: {
-        lone: [
-          lone({ sessionId: "a", teammate: "builder", live: busy }),
-          lone({ sessionId: "b", teammate: "generalist", live: { ...busy, state: "thinking" } }),
+        lone: [lone({ sessionId: "plain", teammate: "builder", live: busy })],
+        waiting: [
+          {
+            project: "parks-and-recs",
+            sessionId: "line-1",
+            skill: "reviewer",
+            since: NOW - 4 * MIN,
+          },
         ],
-        waiting: [],
       },
     });
 
-  it("counts every row shown as working, whatever its kind", () => {
-    const group = five().groups[0];
+  it("gives every row exactly one phase, and the phases add up to the rows", () => {
+    const shown = day();
+    const rows = shown.groups.flatMap((g) => g.rows);
+    const counts = panelCounts(shown);
+    expect(Object.values(counts).reduce((n, c) => n + c, 0)).toBe(rows.length);
+  });
+
+  it("says working only for rows a teammate is on and the office heard from lately", () => {
+    const shown = day();
+    expect(workingIn(shown)).toBe(3);
+    const counts = panelCounts(shown);
+    expect(counts.working).toBe(3);
+    expect(counts.silent).toBe(1);
+  });
+
+  it("names the rows that wait for a reviewer or a QA tester as in review, apart from working", () => {
+    expect(panelCounts(day()).review).toBe(3);
+    expect(panelCounts(day()).between).toBe(1);
+  });
+
+  it("names a thread waiting in line as waiting for a seat, and a reply as answered", () => {
+    const counts = panelCounts(day());
+    expect(counts.seat).toBe(1);
+    expect(counts.answered).toBe(1);
+  });
+
+  it("says it in plain words, a phase with no rows left out", () => {
+    expect(phaseWords(panelCounts(day()))).toEqual([
+      "3 working",
+      "3 in review",
+      "1 between steps",
+      "1 waiting for a seat",
+      "1 no news",
+      "1 answered",
+    ]);
+    expect(phaseWords(panelCounts(panel({})))).toEqual([]);
+  });
+
+  it("gives a project's header the counts of its own rows", () => {
+    const shown = day();
+    const group = shown.groups[0];
+    expect(group?.counts).toEqual(panelCounts(shown));
     expect(group?.rows.filter(isWorkingRow)).toHaveLength(group?.working ?? -1);
-    expect(group?.working).toBe(5);
-  });
-
-  it("gives the top line the same number as the groups added together", () => {
-    const shown = five();
-    expect(workingIn(shown)).toBe(shown.groups.reduce((n, g) => n + g.working, 0));
-    expect(workingIn(shown)).toBe(5);
-  });
-
-  it("leaves a row that waits on you or has gone quiet out of the count", () => {
-    const shown = panel({
-      features: [feature({ name: "one", live: busy })],
-      threads: {
-        lone: [lone({ sessionId: "a", working: false, live: { ...busy, state: "idle" } })],
-        waiting: [],
-      },
-    });
-    expect(workingIn(shown)).toBe(1);
   });
 });
 
