@@ -23,10 +23,28 @@ function setup() {
     projects: ["o/r"],
   });
   const calls: string[] = [];
+  const state = { refused: 3, expired: 0 };
   const changed: ReleaseEntry[] = [];
   const asks: AskDesk = {
-    held: () => [{ id: "a", repo: "o/r", thread: "s", role: "release keeper", at: 1, reason: "unknown" }],
+    held: () =>
+      state.expired > 0
+        ? []
+        : [
+            {
+              id: "a",
+              repo: "o/r",
+              thread: "s",
+              role: "release keeper",
+              at: 1,
+              reason: { code: "never-heard" },
+            },
+          ],
     heldDropped: () => 2,
+    refusedToday: () => state.refused,
+    expireHeld: () => {
+      calls.push("expire");
+      return Promise.resolve(state.expired);
+    },
     openAnyway: (id) => {
       calls.push(`open-anyway ${id}`);
       return Promise.resolve();
@@ -40,7 +58,7 @@ function setup() {
       return Promise.resolve();
     },
   };
-  return { releases, asks, calls, changed, github };
+  return { releases, asks, calls, changed, github, state, bus };
 }
 
 describe("presses from a window for held requests", () => {
@@ -73,7 +91,48 @@ describe("presses from a window for held requests", () => {
     expect(releases.view()).toMatchObject({ asked: [], askedDropped: 0 });
 
     releases.attachAsks(asks);
-    expect(releases.view()).toMatchObject({ asked: [{ id: "a", repo: "o/r" }], askedDropped: 2 });
+    expect(releases.view()).toMatchObject({
+      asked: [{ id: "a", repo: "o/r" }],
+      askedDropped: 2,
+      refusedToday: 3,
+    });
+  });
+
+  it("shows no refused count without asks", () => {
+    expect(setup().releases.view().refusedToday).toBe(0);
+  });
+});
+
+describe("telling every window when the held list or the refused count changes", () => {
+  it("publishes once when something changed, and stays quiet when nothing did", () => {
+    const { releases, asks, bus, state } = setup();
+    const seen: string[] = [];
+    bus.subscribe((message) => seen.push(message.kind));
+    releases.attachAsks(asks);
+
+    releases.askListsChanged();
+    releases.askListsChanged();
+    expect(seen.filter((kind) => kind === "releases_changed")).toHaveLength(1);
+
+    state.refused = 4;
+    releases.askListsChanged();
+    expect(seen.filter((kind) => kind === "releases_changed")).toHaveLength(2);
+  });
+
+  it("expires old held requests and tells every window when any left", async () => {
+    const { releases, asks, bus, state, calls } = setup();
+    const seen: string[] = [];
+    bus.subscribe((message) => seen.push(message.kind));
+    releases.attachAsks(asks);
+    releases.askListsChanged();
+    seen.length = 0;
+
+    expect(await releases.expireHeldAsks()).toBe(0);
+    expect(seen).toEqual([]);
+    state.expired = 1;
+    expect(await releases.expireHeldAsks()).toBe(1);
+    expect(calls).toEqual(["expire", "expire"]);
+    expect(seen).toEqual(["releases_changed"]);
   });
 });
 

@@ -529,7 +529,10 @@ export class OfficeConnection {
    */
   pressRelease(
     press:
-      | { readonly action: "release" | "not-now" | "check-again"; readonly id: string }
+      | {
+          readonly action: "release" | "not-now" | "check-again" | "open-anyway" | "dismiss";
+          readonly id: string;
+        }
       | { readonly action: "edit"; readonly id: string; readonly version?: string; readonly notes?: string },
   ): boolean {
     if (!this.live || this.socket === undefined) return false;

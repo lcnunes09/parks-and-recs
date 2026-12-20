@@ -1,10 +1,15 @@
 import { useState, type ReactNode } from "react";
 import {
+  askedLineWords,
+  askedWhen,
   cardKind,
   nameOf,
   NO_MODEL_RULES,
   projectColour,
   projectOf,
+  shortThreadId,
+  waitedWords,
+  type AskedBy,
   type ReleaseEntry,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
@@ -14,7 +19,11 @@ import { ModelChip } from "./ModelRule.tsx";
 /** What a press on the card can be. Release is the only one that publishes; the office checks everything again. */
 export type ReleasePress =
   | { readonly action: "release" | "not-now" | "check-again"; readonly id: string }
+  | AskedPress
   | { readonly action: "edit"; readonly id: string; readonly version?: string; readonly notes?: string };
+
+/** What a press can be, from the card or from the board's held list. Only the owner's own press counts. */
+export type AskedPress = { readonly action: "open-anyway" | "dismiss"; readonly id: string };
 
 export interface ReleaseCardProps {
   readonly entry: ReleaseEntry;
@@ -24,6 +33,8 @@ export interface ReleaseCardProps {
   readonly onClose: () => void;
   /** False when the window cannot send presses (as in tests): the buttons that send are disabled. */
   readonly canPress?: boolean;
+  /** The time now, for "Today 10:41 AM". Left out, the clock. */
+  readonly now?: number;
 }
 
 const LINK = /\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g;
@@ -100,6 +111,75 @@ function Checks({ entry, title }: { readonly entry: ReleaseEntry; readonly title
   );
 }
 
+const MAIL = (
+  <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true" focusable="false">
+    <rect x="2.5" y="4" width="13" height="10" rx="2" fill="none" stroke="currentColor" strokeWidth="1.7" />
+    <path
+      d="M3.5 5.5l5.5 4.2 5.5-4.2"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+/**
+ * Who asked for this card through the relay: a quiet slate block, never the orange of something that waits on you.
+ * It reports what the office could match, never a judgement. A card opened on this computer has no block.
+ */
+function AskedByBlock({
+  asked,
+  rosa,
+  now,
+}: {
+  readonly asked: AskedBy;
+  readonly rosa: AgentRow | undefined;
+  readonly now: number;
+}) {
+  const who = rosa !== undefined ? `${nameOf(rosa)} · ${rosa.member.title}` : "Rosa · Release keeper";
+  const when = askedWhen(asked.at, now);
+  return (
+    <section
+      className={asked.recognised ? "release-section asked-by" : "release-section asked-by not-recognised"}
+      aria-label="Asked by"
+    >
+      <h3>Asked by</h3>
+      <div className="asked-box">
+        <p className="asked-who">
+          {MAIL}
+          <span>{asked.recognised ? who : "A thread that says it is the Release keeper"}</span>
+          {!asked.recognised && <span className="asked-mark">Not recognised</span>}
+          {asked.recognised && asked.threadLink !== undefined && (
+            <a className="asked-link" href={asked.threadLink} target="_blank" rel="noreferrer">
+              Thread
+            </a>
+          )}
+        </p>
+        <p className="asked-when">
+          {"Thread "}
+          <span className="mono">{shortThreadId(asked.thread)}</span>
+          {` · ${when}`}
+        </p>
+        <p className="asked-for">{askedLineWords(asked.version, waitedWords(asked.at, asked.pickedUpAt))}</p>
+        {asked.line !== undefined && (
+          <p className="asked-said">
+            <span>Said by the thread (not checked):</span>
+            <q>{`“${asked.line}”`}</q>
+          </p>
+        )}
+      </div>
+      {!asked.recognised && (
+        <p className="asked-why">
+          Your office has never heard from this thread. You opened the card anyway. Check the version and the
+          notes before you press Release.
+        </p>
+      )}
+    </section>
+  );
+}
+
 const shortSha = (sha: string): string => sha.slice(0, 7);
 
 /**
@@ -108,7 +188,7 @@ const shortSha = (sha: string): string => sha.slice(0, 7);
  * publish from here and is disabled unless every check has a tick. The card only sends your press; the office
  * runs every check again before it publishes anything.
  */
-export function ReleaseCard({ entry, rosa, onPress, onClose, canPress = true }: ReleaseCardProps) {
+export function ReleaseCard({ entry, rosa, onPress, onClose, canPress = true, now }: ReleaseCardProps) {
   const kind = cardKind(entry);
   const [editing, setEditing] = useState(false);
   const [version, setVersion] = useState(entry.version);
@@ -154,6 +234,10 @@ export function ReleaseCard({ entry, rosa, onPress, onClose, canPress = true }: 
           ×
         </button>
       </header>
+
+      {entry.askedBy !== undefined && (
+        <AskedByBlock asked={entry.askedBy} rosa={rosa} now={now ?? Date.now()} />
+      )}
 
       {kind === "done" && (
         <>

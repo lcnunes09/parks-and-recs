@@ -45,6 +45,7 @@ export interface OfficeProjectionDeps {
 export interface ThreadFacts {
   readonly project: string;
   readonly role?: string;
+  readonly threadId?: string;
   readonly lastEventAt: number;
 }
 
@@ -120,6 +121,7 @@ export class OfficeProjection {
     return {
       project: session.project,
       ...(session.role === undefined ? {} : { role: session.role.skill }),
+      ...(session.threadId === undefined ? {} : { threadId: session.threadId }),
       lastEventAt: session.lastEventAt,
     };
   }

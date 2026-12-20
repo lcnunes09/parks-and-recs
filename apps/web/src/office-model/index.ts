@@ -209,6 +209,20 @@ export {
   type ThreadPanel,
 } from "./thread-panel.ts";
 export {
+  askedLineWords,
+  askedShort,
+  askedWhen,
+  heldReasonWords,
+  heldTitle,
+  requestHistoryLines,
+  shortThreadId,
+  waitedWords,
+  type AskedBy,
+  type HeldReason,
+  type HeldRequest,
+  type RequestLine,
+} from "./release-requests.ts";
+export {
   cardKind,
   NO_RELEASES,
   parseReleasesView,

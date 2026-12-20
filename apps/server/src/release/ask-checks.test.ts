@@ -37,30 +37,54 @@ describe("decideAsk (the checks, in order)", () => {
     });
   });
 
-  it("holds a request from a thread the office never heard from", () => {
-    expect(decideAsk(facts({ thread: () => undefined }))).toMatchObject({ kind: "held" });
+  it("holds a request from a thread the office never heard from (reason: never heard)", () => {
+    expect(decideAsk(facts({ thread: () => undefined }))).toEqual({
+      kind: "held",
+      reason: { code: "never-heard" },
+    });
   });
 
-  it("holds a thread last heard from more than a day ago", () => {
+  it("holds a thread last heard from more than a day ago (reason: never heard)", () => {
     const old = () => ({ project: "project", role: "release-keeper", lastEventAt: NOW - 25 * HOUR });
-    expect(decideAsk(facts({ thread: old }))).toMatchObject({ kind: "held" });
+    expect(decideAsk(facts({ thread: old }))).toEqual({ kind: "held", reason: { code: "never-heard" } });
   });
 
-  it("holds a thread whose reported project differs from the request", () => {
+  it("holds a thread whose reported project differs from the request (reason: another project)", () => {
     const other = () => ({ project: "another", role: "release-keeper", lastEventAt: NOW - HOUR });
-    expect(decideAsk(facts({ thread: other }))).toMatchObject({ kind: "held" });
+    expect(decideAsk(facts({ thread: other }))).toEqual({
+      kind: "held",
+      reason: { code: "project-differs" },
+    });
   });
 
-  it("holds a thread whose reported role is not the Release keeper, whatever it claims", () => {
+  it("holds a thread whose reported role is not the Release keeper and names the role it reported", () => {
     const builder = () => ({ project: "project", role: "builder", lastEventAt: NOW - HOUR });
-    expect(decideAsk(facts({ thread: builder }))).toMatchObject({ kind: "held" });
+    expect(decideAsk(facts({ thread: builder }))).toEqual({
+      kind: "held",
+      reason: { code: "role-differs", reported: "builder" },
+    });
     const none = () => ({ project: "project", lastEventAt: NOW - HOUR });
-    expect(decideAsk(facts({ thread: none }))).toMatchObject({ kind: "held" });
+    expect(decideAsk(facts({ thread: none }))).toEqual({ kind: "held", reason: { code: "role-differs" } });
   });
 
-  it("holds a request that claims a role other than the Release keeper", () => {
+  it("holds a request that claims a role other than the Release keeper (reason: role differs)", () => {
     const request = { repo: "owner/project", sessionId: "s-1", role: "builder" };
-    expect(decideAsk(facts({ request }))).toMatchObject({ kind: "held" });
+    expect(decideAsk(facts({ request }))).toMatchObject({ kind: "held", reason: { code: "role-differs" } });
+  });
+
+  it("never gives a reason outside the three codes", () => {
+    const codes = new Set(["never-heard", "role-differs", "project-differs"]);
+    const threads = [
+      undefined,
+      { project: "project", role: "builder", lastEventAt: NOW - HOUR },
+      { project: "other", role: "release-keeper", lastEventAt: NOW - HOUR },
+      { project: "project", lastEventAt: NOW - 30 * HOUR },
+    ];
+    for (const thread of threads) {
+      const outcome = decideAsk(facts({ thread: () => thread }));
+      expect(outcome.kind).toBe("held");
+      if (outcome.kind === "held") expect(codes.has(outcome.reason.code)).toBe(true);
+    }
   });
 
   it("compares the project name without caring about capital letters", () => {

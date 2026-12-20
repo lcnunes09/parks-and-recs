@@ -34,6 +34,12 @@ export interface AskedBy {
   readonly role: string;
   /** When the relay took the request, in milliseconds since the epoch. */
   readonly at: number;
+  /** When this office picked it up, so the card can say how long it waited for the computer. */
+  readonly pickedUpAt: number;
+  /** The address of the thread, only for an asker the office recognised. */
+  readonly threadLink?: string;
+  /** The version the request asked for; left out when it asked for any version. */
+  readonly version?: string;
   /** False when the office did not recognise the asker and the owner opened the card anyway. */
   readonly recognised: boolean;
   readonly line?: string;

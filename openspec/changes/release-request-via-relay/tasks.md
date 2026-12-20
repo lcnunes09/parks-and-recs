@@ -34,10 +34,10 @@
 - [x] 5.3 Held list, `open-anyway` and `dismiss` presses (window only; HTTP can never send them); forged-approval test
       (the list and presses are built and tested; the screen for them waits for 2.1)
 - [x] 5.4 `askedBy` on the card entry; local `POST /releases` unchanged (regression test)
-- [ ] 5.6 Follow-up to 5.3 and 5.4 from the card screens (section 15 of the Team Area Threads design): failing tests,
+- [x] 5.6 Follow-up to 5.3 and 5.4 from the card screens (section 15 of the Team Area Threads design): failing tests,
       then code, for no confirmation step, the three reason codes, 24 h held expiry with a History line, the cap of 20
       with a dropped count, `askedBy` thread title, teammate, asked-for, wait and short id, and the stopped card keeping it
-- [ ] 5.7 Failing tests: held rows and the refused-today count never change Needs you, lantern, N key, tab title or
+- [x] 5.7 Failing tests: held rows and the refused-today count never change Needs you, lantern, N key, tab title or
       Tower tab count; the refused count resets at local midnight; `replaced` and `dismissed` status words
 
 ## 6. Agent side
@@ -48,6 +48,6 @@
 
 ## 7. Screens (after 2.1 is approved)
 
-- [ ] 7.1 Build the line, the held list, the Releases table line ("N held · N refused today") and the words table from
+- [x] 7.1 Build the line, the held list, the Releases table line ("N held · N refused today") and the words table from
       the approved drawing; design check screenshots against it (light and dark, desktop and phone); banned-words test
 - [ ] 7.2 Final check with a real cloud thread: request, card opens, press Release, status reaches the thread; a stranger is held

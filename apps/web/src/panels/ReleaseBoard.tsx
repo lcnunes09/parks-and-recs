@@ -1,12 +1,21 @@
+import { useState } from "react";
 import {
+  askedWhen,
+  heldReasonWords,
+  heldTitle,
   projectColour,
   projectOf,
   releaseHistory,
+  requestHistoryLines,
+  shortThreadId,
+  type HeldRequest,
   type ReleaseEntry,
   type ReleaseHistoryRow,
   type ReleasesView,
+  type RequestLine,
 } from "../office-model/index.ts";
 import { ProjectChip } from "./Avatar.tsx";
+import type { AskedPress } from "./ReleaseCard.tsx";
 
 export interface ReleaseBoardProps {
   readonly view: ReleasesView;
@@ -15,7 +24,17 @@ export interface ReleaseBoardProps {
   /** "Release this now" on held notes: Rosa runs every check again, then the card opens. */
   readonly onRelease: (id: string) => void;
   readonly onClose: () => void;
+  /**
+   * Your Open the card anyway or Dismiss on a request the office did not recognise. Left out (as in tests), the
+   * buttons are shown but cannot send.
+   */
+  readonly onAskedPress?: (press: AskedPress) => void;
+  /** The time now. Left out, the clock. */
+  readonly now?: number;
 }
+
+/** Rows shown before "Show more": a leaked key must not be able to fill the panel. */
+const FIRST_ROWS = 5;
 
 const when = (at: number): string =>
   new Date(at).toLocaleString(undefined, {
@@ -32,13 +51,114 @@ function Project({ repo }: { readonly repo: string }) {
   return <ProjectChip name={projectOf(repo)} colour={projectColour(projectOf(repo))} />;
 }
 
+/** What you pressed on a held request: the row turns into one plain line saying what happened. */
+type Answered = { readonly row: HeldRequest; readonly action: AskedPress["action"]; readonly index: number };
+
+function HeldRow({
+  row,
+  onPress,
+}: {
+  readonly row: HeldRequest;
+  readonly onPress: ((action: AskedPress["action"]) => void) | undefined;
+}) {
+  const title = heldTitle(row.version);
+  return (
+    <li className="held-row" aria-label={`${title}, not recognised`}>
+      <p className="held-title">
+        <strong>{title}</strong>
+        <span className="when">{askedWhen(row.at, Date.now())}</span>
+      </p>
+      <p className="held-meta">
+        <Project repo={row.repo} />
+        <span>Claims to be the Release keeper</span>
+        <span aria-hidden="true">·</span>
+        <span>
+          {"thread "}
+          <span className="mono">{shortThreadId(row.thread)}</span>
+        </span>
+      </p>
+      <p className="held-why">{heldReasonWords(row.reason)}</p>
+      {row.line !== undefined && (
+        <p className="held-said">
+          <span>Said by the thread (not checked):</span>
+          <span className="quote">{`“${row.line}”`}</span>
+        </p>
+      )}
+      <div className="held-buttons">
+        <button
+          type="button"
+          className="primary"
+          disabled={onPress === undefined}
+          onClick={() => {
+            onPress?.("open-anyway");
+          }}
+        >
+          Open the card anyway
+        </button>
+        <button
+          type="button"
+          disabled={onPress === undefined}
+          onClick={() => {
+            onPress?.("dismiss");
+          }}
+        >
+          Dismiss
+        </button>
+      </div>
+      <p className="held-foot">
+        Opening the card only shows it. Nothing is published until you press Release.
+      </p>
+    </li>
+  );
+}
+
+const HELD_ANSWER: Record<AskedPress["action"], string> = {
+  "open-anyway": "Card opened. It waits in Needs you. Nothing is published until you press Release.",
+  dismiss: "Dismissed. The thread was told it was not accepted.",
+};
+
+/** One quiet line for a request that never became a card. */
+function requestLineWords(line: RequestLine, now: number): string {
+  if (line.kind === "dismissed")
+    return `Request dismissed${line.claim === undefined ? "" : ` · ${line.claim}`}`;
+  return `Request expired${line.askedAt === undefined ? "" : ` · asked ${askedWhen(line.askedAt, now)}`}${line.version === undefined ? "" : ` · ${line.version}`}`;
+}
+
 /**
  * Rosa's release board: what waits for you, what you said Not now to, and a history of every release she made.
  * It holds no notes and no tokens; the card is where you read and decide.
  */
-export function ReleaseBoard({ view, onReview, onRelease, onClose }: ReleaseBoardProps) {
+export function ReleaseBoard({ view, onReview, onRelease, onClose, onAskedPress, now }: ReleaseBoardProps) {
   const history = releaseHistory(view);
+  const requestLines = requestHistoryLines(view);
   const stopped = (e: ReleaseEntry) => e.state !== "ready";
+  const [answered, setAnswered] = useState<readonly Answered[]>([]);
+  const [showAll, setShowAll] = useState(false);
+  const clock = now ?? Date.now();
+  // The office removes a row as soon as you answer it; the board keeps saying what you did until it closes.
+  const live = view.asked.filter((row) => !answered.some((a) => a.row.id === row.id));
+  const shown = showAll ? live : live.slice(0, FIRST_ROWS);
+  const hidden = live.length - shown.length;
+  const list: (HeldRequest | Answered)[] = [...shown];
+  for (const done of [...answered].sort((a, b) => a.index - b.index))
+    list.splice(Math.min(done.index, list.length), 0, done);
+  const answer = (row: HeldRequest, action: AskedPress["action"], index: number) => {
+    onAskedPress?.({ action, id: row.id });
+    setAnswered((done) => [...done, { row, action, index }]);
+  };
+  const open = view.open.length;
+  const summary = [
+    open > 0 ? `${String(open)} waiting for you` : "",
+    live.length > 0 ? `${String(live.length)} held` : "",
+  ]
+    .filter((part) => part !== "")
+    .join(" · ");
+  const lines: readonly ({ readonly at: number } & (
+    { readonly release: ReleaseHistoryRow } | { readonly request: RequestLine }
+  ))[] = [
+    ...history.map((release) => ({ at: release.at, release })),
+    ...requestLines.map((request) => ({ at: request.at, request })),
+  ].sort((a, b) => b.at - a.at);
   return (
     <section className="release-card release-board" role="dialog" aria-label="Release board">
       <header className="release-head">
@@ -46,6 +166,7 @@ export function ReleaseBoard({ view, onReview, onRelease, onClose }: ReleaseBoar
           <h2>Release board</h2>
           <p className="chips">
             <span className="chip">Rosa · Release keeper</span>
+            {summary !== "" && <span className="board-sum">{summary}</span>}
           </p>
         </div>
         <button type="button" className="close" aria-label="Close" onClick={onClose}>
@@ -81,6 +202,55 @@ export function ReleaseBoard({ view, onReview, onRelease, onClose }: ReleaseBoar
         )}
       </section>
 
+      {list.length > 0 && (
+        <section className="asked-group" aria-label="Asked, not recognised">
+          <h3>
+            Asked, not recognised
+            <span className="asked-count">{String(live.length)}</span>
+          </h3>
+          <p className="calm">
+            These asked for a release, but your office does not know who is asking. Nothing opens by itself.
+          </p>
+          <ul className="held-list">
+            {list.map((item) =>
+              "action" in item ? (
+                <li key={item.row.id} className="held-row done" role="status">
+                  {HELD_ANSWER[item.action]}
+                </li>
+              ) : (
+                <HeldRow
+                  key={item.id}
+                  row={item}
+                  onPress={
+                    onAskedPress === undefined
+                      ? undefined
+                      : (action) => {
+                          answer(item, action, list.indexOf(item));
+                        }
+                  }
+                />
+              ),
+            )}
+          </ul>
+          {hidden > 0 && (
+            <button
+              type="button"
+              className="more"
+              onClick={() => {
+                setShowAll(true);
+              }}
+            >
+              {`Show ${String(hidden)} more`}
+            </button>
+          )}
+          {view.askedDropped > 0 && (
+            <p className="calm">
+              {`${String(view.askedDropped)} older request${view.askedDropped === 1 ? " was" : "s were"} dropped to keep this list short. Their threads were told they were not accepted.`}
+            </p>
+          )}
+        </section>
+      )}
+
       <section aria-label="Held">
         <h3>Held (you said not now)</h3>
         {view.held.length === 0 ? (
@@ -110,25 +280,33 @@ export function ReleaseBoard({ view, onReview, onRelease, onClose }: ReleaseBoar
 
       <section aria-label="History">
         <h3>History</h3>
-        {history.length === 0 ? (
+        {lines.length === 0 ? (
           <p className="calm">No releases yet.</p>
         ) : (
           <ul className="board-list history">
-            {history.map((row) => (
-              <li key={`${row.repo}${row.version}${String(row.at)}`}>
-                <span className="when">
-                  {when(row.at)}
-                  <small>{approvedBy(row)}</small>
-                </span>
-                <Project repo={row.repo} />
-                <span className="version">{row.version}</span>
-                {row.link !== undefined && (
-                  <a href={row.link} target="_blank" rel="noreferrer">
-                    {`Open ↗`}
-                  </a>
-                )}
-              </li>
-            ))}
+            {lines.map((line) =>
+              "request" in line ? (
+                <li key={`q${String(line.request.at)}${line.request.repo}`} className="request-line">
+                  <span className="when">{when(line.request.at)}</span>
+                  <Project repo={line.request.repo} />
+                  <span className="quiet">{requestLineWords(line.request, clock)}</span>
+                </li>
+              ) : (
+                <li key={`${line.release.repo}${line.release.version}${String(line.release.at)}`}>
+                  <span className="when">
+                    {when(line.release.at)}
+                    <small>{approvedBy(line.release)}</small>
+                  </span>
+                  <Project repo={line.release.repo} />
+                  <span className="version">{line.release.version}</span>
+                  {line.release.link !== undefined && (
+                    <a href={line.release.link} target="_blank" rel="noreferrer">
+                      {`Open ↗`}
+                    </a>
+                  )}
+                </li>
+              ),
+            )}
           </ul>
         )}
       </section>

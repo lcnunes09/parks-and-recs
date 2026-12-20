@@ -22,6 +22,9 @@
   --cloud-soft: #e3f0fb;
   --cloud-ink: #2f5f8a;
   --radius: 12px;
+  /* Slate: quiet information, such as who asked for a release. Never the orange of something that waits on you. */
+  --slate-soft: #e8eef4;
+  --slate-ink: #3f5a75;
   color-scheme: light;
 }
 
@@ -40,6 +43,8 @@
     --cloud-soft: #1b2b3b;
     --cloud-ink: #a9cdf0;
     --green-ink: #7fd6a4;
+    --slate-soft: #34424e;
+    --slate-ink: #a9c3dc;
     color-scheme: dark;
   }
 }
@@ -3921,6 +3926,238 @@ a.thread-link {
   }
 
   .archive-link {
+    min-height: 44px;
+  }
+}
+
+/* A release asked for through the relay (release-requests, drawing section 15). Slate, quiet, no orange. */
+.asked-by .asked-box {
+  display: grid;
+  gap: 3px;
+  background: var(--slate-soft);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+}
+
+.asked-by.not-recognised .asked-box {
+  border: 1px dashed var(--slate-ink);
+}
+
+.asked-by p {
+  margin: 0;
+}
+
+.asked-by .asked-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--slate-ink);
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.asked-by .asked-who svg {
+  flex: none;
+}
+
+.asked-by .asked-link {
+  margin-left: auto;
+  color: var(--slate-ink);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 1px 10px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.asked-by .asked-mark {
+  margin-left: auto;
+  border: 1px dashed var(--slate-ink);
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.asked-by .asked-for,
+.asked-by .asked-said > span {
+  color: var(--muted);
+}
+
+.asked-by .asked-said {
+  display: grid;
+  gap: 1px;
+  margin-top: 2px;
+}
+
+.asked-by .asked-said q,
+.held-said .quote {
+  quotes: none;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.asked-by .asked-why {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+}
+
+.release-row-asked {
+  margin: 0 0 6px;
+  color: var(--slate-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.release-board .board-sum {
+  margin-left: auto;
+  color: var(--slate-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.release-board .asked-group h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.release-board .asked-count {
+  background: var(--slate-soft);
+  color: var(--slate-ink);
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 0.7rem;
+  letter-spacing: 0;
+}
+
+.held-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.held-row {
+  border: 1px dashed var(--slate-ink);
+  border-radius: 12px;
+  padding: 9px 10px;
+  display: grid;
+  gap: 3px;
+  font-size: 0.8rem;
+}
+
+.held-row.done {
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.held-row p {
+  margin: 0;
+}
+
+.held-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.held-title strong {
+  font-size: 0.85rem;
+}
+
+.held-title .when {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.held-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  color: var(--muted);
+}
+
+.held-why {
+  color: var(--ink);
+}
+
+.held-said {
+  display: grid;
+  gap: 1px;
+  color: var(--muted);
+}
+
+.held-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.held-buttons button,
+.release-board .more {
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  padding: 4px 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.held-buttons button.primary {
+  background: var(--ink);
+  color: var(--panel);
+  border-color: var(--ink);
+}
+
+.held-buttons button:disabled {
+  opacity: 0.55;
+}
+
+.release-board .more {
+  width: 100%;
+  margin-top: 6px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--slate-ink);
+  text-align: left;
+}
+
+.held-foot {
+  color: var(--muted);
+}
+
+.board-list.history li.request-line .quiet {
+  color: var(--muted);
+}
+
+.releases-table .requests-line {
+  margin: 0;
+  color: var(--slate-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+@media (max-width: 700px) {
+  .held-buttons button,
+  .release-board .more {
     min-height: 44px;
   }
 }

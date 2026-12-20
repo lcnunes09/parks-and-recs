@@ -26,4 +26,35 @@ describe("release history (spec: every action is written to a history)", () => {
     history.add({ action: "publish", repo: "o/r", result: "stopped", reason: "x".repeat(2000) });
     expect(history.list()[0]?.reason?.length).toBeLessThanOrEqual(300);
   });
+
+  it("keeps a line for a request that expired or was dismissed, with when it was asked", () => {
+    const history = ReleaseHistory.open(new Database(":memory:"), () => 50);
+    history.add({ action: "request", repo: "o/r", result: "expired", askedAt: 7 });
+    history.add({
+      action: "request",
+      repo: "o/r",
+      version: "v1.2.0",
+      result: "dismissed",
+      reason: "claimed Release keeper · thread 7f3a91",
+      askedAt: 9,
+    });
+    const [dismissed, expired] = history.list();
+    expect(dismissed).toMatchObject({
+      action: "request",
+      result: "dismissed",
+      askedAt: 9,
+      version: "v1.2.0",
+    });
+    expect(expired).toMatchObject({ result: "expired", askedAt: 7 });
+  });
+
+  it("opens a history made before request lines existed", () => {
+    const db = new Database(":memory:");
+    db.exec(`CREATE TABLE release_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, action TEXT NOT NULL, repo TEXT NOT NULL,
+      version TEXT, sha TEXT, approval TEXT, result TEXT NOT NULL, reason TEXT, link TEXT)`);
+    const history = ReleaseHistory.open(db, () => 1);
+    history.add({ action: "request", repo: "o/r", result: "expired", askedAt: 3 });
+    expect(history.list()[0]).toMatchObject({ askedAt: 3 });
+  });
 });

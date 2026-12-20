@@ -482,6 +482,7 @@ export function App({
           onClose={() => {
             setBoardOpen(false);
           }}
+          {...(onReleasePress === undefined ? {} : { onAskedPress: onReleasePress })}
         />
       )}
       {releaseCard !== undefined && (
