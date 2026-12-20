@@ -406,6 +406,9 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
   const rowsOf = (group: ProjectGroup) =>
     folding ? group.rows.filter((r) => r.state === "needs") : group.rows;
   const visible = visibleGroups(panel.groups, chosen);
+  // The Archive and its count follow the project filter, like the groups above it.
+  const archivedShown =
+    chosen.length === 0 ? panel.archived : panel.archived.filter((a) => chosen.includes(a.row.project));
   const hidden = visible.reduce((n, g) => n + g.rows.length - rowsOf(g).length, 0);
   const shown = visible.filter((g) => rowsOf(g).length > 0);
   const flip = (set: ReadonlySet<string>, key: string): Set<string> => {
@@ -510,7 +513,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
             {`${String(hidden)} more, folded`}
           </button>
         )}
-        <ArchiveMenu archived={panel.archived} names={names} now={now} />
+        <ArchiveMenu archived={archivedShown} names={names} now={now} />
         <section className="free-box" aria-label="Free">
           <h3 className="grp">Free</h3>
           <ul className="free-list">

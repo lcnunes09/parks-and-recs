@@ -334,7 +334,7 @@ export function App({
           }}
         />
         <ChatSection
-          rows={rows}
+          rows={shownRows}
           chat={chat}
           projects={projectsShown}
           projectWords={projectFilterWords(projectsShown, panelGroups)}

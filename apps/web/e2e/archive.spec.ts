@@ -43,6 +43,10 @@ test("an ask with no news for 4 hours goes to the Archive and out of the count; 
   await archive.getByRole("button", { name: /Archive/ }).click();
   await expect(archive).toContainText("Check the old change");
   await expect(archive).toContainText("No news for 4 hours");
+  await expect(archive).toContainText("Was: ");
+  await expect(archive).toContainText("Work that no longer needs you");
+  // Chat agrees with the header: only the live ask keeps its orange bar.
+  await expect(page.locator(".msg.needs")).toHaveCount(1);
   // Looking inside changes no count, and there is nothing to clear by hand.
   await expect(page.getByRole("status")).toHaveText(/1 needs you/);
   await expect(page.getByRole("button", { name: /clear|dismiss/i })).toHaveCount(0);

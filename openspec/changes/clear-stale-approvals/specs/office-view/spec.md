@@ -53,7 +53,27 @@ NOT change the header count.
 
 #### Scenario: Look inside
 - **WHEN** the owner opens the Archive
-- **THEN** each item shows its title, project and when it was archived
+- **THEN** each item shows its title, project, what it was waiting for, why it is there and when it was archived
+
+#### Scenario: Links only
+- **WHEN** an archived item has a pull request or a thread address
+- **THEN** its row links to them, and offers no Approve, Allow, Clear or Dismiss
+
+#### Scenario: A long Archive
+- **WHEN** more than 8 items are archived
+- **THEN** the newest 8 show and the rest are behind one "Show N more" link
+
+#### Scenario: The project filter
+- **WHEN** the owner narrows the Threads panel to some projects
+- **THEN** the Archive and its count show only those projects
+
+#### Scenario: Nothing archived
+- **WHEN** nothing is archived
+- **THEN** no Archive menu is drawn
+
+#### Scenario: Chat agrees
+- **WHEN** an ask is archived
+- **THEN** Chat shows its old line as history, without the orange bar that marks a live ask
 
 ### Requirement: The header count only includes open items
 The header count SHALL include only items that are still open: a live ask, a finished step whose pull request is
