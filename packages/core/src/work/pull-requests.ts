@@ -97,6 +97,12 @@ export function minutesBehind(readAt: number | undefined, now: number): number |
  */
 export interface PullRequestSource {
   list(repo: string): Promise<readonly PullRequestRecord[]>;
+  /**
+   * A pass reads every repository once. Within one, the cap on detail reads is one budget shared across repositories
+   * (newest open pull request first within each). Optional: a source without passes treats each `list` as its own pass.
+   */
+  beginPass?(): void;
+  endPass?(): void;
 }
 
 /** Whether the office can read GitHub right now: not set up, reading fine, or the last good answer has gone stale. */

@@ -1,11 +1,11 @@
 import { useState } from "react";
 import {
-  pullRequestBadge,
-  pullRequestUrl,
+  pullRequestLines,
   STAGES,
   stageWord,
   waitingForWords,
   type FeatureView,
+  type PullRequestFacts,
   type PullRequestHealthStatus,
   minutesBehind,
   type ThreadBoard,
@@ -30,7 +30,7 @@ import { Avatar, ProjectChip } from "./Avatar.tsx";
 import { StepChip } from "./FeatureSteps.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 import { ModelChip } from "./ModelRule.tsx";
-import { PullRequestLine } from "./PullRequestLine.tsx";
+import { PullRequestLinesView } from "./PullRequestLines.tsx";
 import { TeammatesCount, TeammatesView } from "./TeammatesView.tsx";
 
 export interface BoardTabProps {
@@ -52,6 +52,8 @@ export interface BoardTabProps {
   readonly startView?: "threads" | "teammates";
   /** The status of each open pull request by "owner/repo#12", from a reading that can be trusted. */
   readonly pullRequestHealth?: ReadonlyMap<string, PullRequestHealthStatus>;
+  /** What GitHub says about each pull request, so ended ones fold into one quiet line. */
+  readonly pullRequestFacts?: PullRequestFacts;
   /** When each "Checks running" pull request was last looked at, so the chip can say how old it is. */
   readonly pullRequestReadAt?: ReadonlyMap<string, number>;
 }
@@ -59,30 +61,29 @@ export interface BoardTabProps {
 const NO_HEALTH: ReadonlyMap<string, PullRequestHealthStatus> = new Map();
 const NO_READ_AT: ReadonlyMap<string, number> = new Map();
 
-/** The pull request line under "Doing now": the badge and the same status a thread row shows. */
+const NO_FACTS: PullRequestFacts = new Map();
+
+/** The pull request lines under "Doing now": one per pull request, the same lines and statuses a thread row shows. */
 function BoardPullRequest({
   row,
+  facts,
   health,
   readAt,
   now,
 }: {
   readonly row: AgentRow;
+  readonly facts: PullRequestFacts;
   readonly health: ReadonlyMap<string, PullRequestHealthStatus>;
   readonly readAt: ReadonlyMap<string, number>;
   readonly now: number;
 }) {
-  const ref = row.pullRequest;
-  const href = ref === undefined ? undefined : pullRequestUrl(ref);
-  const badge = ref === undefined ? undefined : pullRequestBadge(ref);
-  if (ref === undefined || href === undefined || badge === undefined) return null;
-  const key = ref.toLowerCase();
-  const status = health.get(key);
-  const behind = status === "running" ? minutesBehind(readAt.get(key), now) : undefined;
+  const refs = row.pullRequests ?? (row.pullRequest === undefined ? [] : [row.pullRequest]);
+  if (refs.length === 0) return null;
   return (
-    <PullRequestLine
-      pullRequest={{ href, badge }}
-      status={status}
-      {...(behind !== undefined ? { readMinutesAgo: behind } : {})}
+    <PullRequestLinesView
+      lines={pullRequestLines(refs, facts, health, (key) =>
+        health.get(key) === "running" ? minutesBehind(readAt.get(key), now) : undefined,
+      )}
     />
   );
 }
@@ -108,6 +109,7 @@ export function BoardTab({
   ceoLook,
   startView = "threads",
   pullRequestHealth = NO_HEALTH,
+  pullRequestFacts = NO_FACTS,
   pullRequestReadAt = NO_READ_AT,
 }: BoardTabProps) {
   const [view, setView] = useState<"threads" | "teammates">(startView);
@@ -191,6 +193,7 @@ export function BoardTab({
                       {doingWords(row)}
                       <BoardPullRequest
                         row={row}
+                        facts={pullRequestFacts}
                         health={pullRequestHealth}
                         readAt={pullRequestReadAt}
                         now={now}

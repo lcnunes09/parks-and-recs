@@ -322,6 +322,15 @@ describe("OfficeProjection.threadFacts (what the office heard from a thread, for
     record(makeEvent("prompt_received", { sessionId: "s4" }));
     expect(projection.pullRequestRepos()).toEqual(["me/next-game", "me/office"]);
   });
+
+  it("also names a repository only an earlier pull request of a thread belonged to", () => {
+    const { record, projection, clock } = setup();
+    projection.start();
+    record(makeEvent("prompt_received", { sessionId: "s1", pullRequest: "me/relay#2" }));
+    clock.advance(MINUTE);
+    record(makeEvent("prompt_received", { sessionId: "s1", pullRequest: "me/office#7" }));
+    expect([...projection.pullRequestRepos()].sort()).toEqual(["me/office", "me/relay"]);
+  });
 });
 
 describe("a published release finishes the row (finish-release-row-when-published)", () => {

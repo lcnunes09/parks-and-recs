@@ -693,3 +693,82 @@ describe("pull request health on rows (show-pull-request-health)", () => {
     expect(line.querySelectorAll("a,button,[tabindex]")).toHaveLength(1);
   });
 });
+
+describe("one line per pull request on a row (show-one-line-per-pull-request)", () => {
+  const A = "o/r#246";
+  const B = "o/r#247";
+  const two = (over: Partial<FeatureView> = {}) =>
+    feature({ pullRequest: A, pullRequests: [B, A], threadId: THREAD, ...over });
+  const status = (a: "ready" | "failing" | "conflicts", b: "ready" | "failing" | "conflicts") =>
+    new Map<string, "ready" | "failing" | "conflicts">([
+      [A, a],
+      [B, b],
+    ]);
+  const waitingTwo = () => two({ waiting: "build", canApprove: false, working: [], stage: "build" });
+
+  it("draws a line for each open pull request, newest first, and keeps one Thread link", () => {
+    const { container } = renderPanel({ features: [two()], pullRequestHealth: status("ready", "failing") });
+    const lines = [...container.querySelectorAll(".pr-line")];
+    expect(lines.map((l) => l.querySelector("a")?.textContent)).toEqual(["PR 247", "PR 246"]);
+    expect(lines.map((l) => l.querySelector(".pr-chip")?.textContent)).toEqual([
+      "Checks failing",
+      "Ready to merge",
+    ]);
+    const top = container.querySelector(".thread-top") as HTMLElement;
+    expect(
+      within(top)
+        .getAllByRole("link")
+        .map((a) => a.textContent),
+    ).toEqual(["Thread"]);
+    expect(screen.getAllByRole("link", { name: /Thread/ })).toHaveLength(1);
+  });
+
+  it("each badge opens its own pull request", () => {
+    const { container } = renderPanel({ features: [two()] });
+    const hrefs = [...container.querySelectorAll(".pr-line a")].map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual(["https://github.com/o/r/pull/247", "https://github.com/o/r/pull/246"]);
+  });
+
+  it("on her list, two open pull requests are one ask: Look at these 2 pull requests", () => {
+    const { container } = renderPanel({
+      features: [waitingTwo()],
+      pullRequestHealth: status("ready", "conflicts"),
+    });
+    expect(container.querySelector(".thread-state")?.textContent).toContain("Look at these 2 pull requests");
+    expect(container.querySelectorAll(".pr-chip")).toHaveLength(2);
+  });
+
+  it("on her list, says Ready to merge once, with no chips, only when both are ready", () => {
+    const { container } = renderPanel({
+      features: [waitingTwo()],
+      pullRequestHealth: status("ready", "ready"),
+    });
+    expect(container.querySelector(".thread-state")?.textContent).toContain("Ready to merge");
+    expect(container.querySelector(".pr-chip")).toBeNull();
+  });
+
+  it("folds a merged pull request into a quiet line that opens in place", () => {
+    const facts = new Map([
+      [A, { state: "merged" as const }],
+      [B, { state: "open" as const }],
+    ]);
+    const { container } = renderPanel({ features: [two()], pullRequestFacts: facts });
+    expect(container.querySelectorAll(".pr-line")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /Show 1 merged pull request/ }));
+    expect(container.querySelectorAll(".pr-line")).toHaveLength(2);
+  });
+
+  it("opening the tail line does not move the other rows' contents", () => {
+    const refs = ["o/r#5", "o/r#4", "o/r#3", "o/r#2", "o/r#1"];
+    const { container } = renderPanel({
+      features: [
+        feature({ pullRequest: "o/r#5", pullRequests: refs, threadId: THREAD }),
+        feature({ name: "other" }),
+      ],
+    });
+    expect(container.querySelectorAll(".pr-line")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: /more open/ }));
+    expect(container.querySelectorAll(".pr-line")).toHaveLength(5);
+    expect(screen.getByText("Other")).toBeTruthy();
+  });
+});

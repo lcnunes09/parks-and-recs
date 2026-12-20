@@ -197,8 +197,13 @@ export class OfficeProjection {
     const repos: string[] = [];
     const bySpeaking = [...this.engine.sessions.values()].sort((a, b) => b.lastEventAt - a.lastEventAt);
     for (const session of bySpeaking) {
-      const repo = session.pullRequest?.split("#")[0];
-      if (repo !== undefined && !repos.some((r) => r.toLowerCase() === repo.toLowerCase())) repos.push(repo);
+      // Every pull request the thread reported, not only the last, so a row's other lines can be read too.
+      const refs = session.pullRequests ?? (session.pullRequest === undefined ? [] : [session.pullRequest]);
+      for (const ref of [...refs].reverse()) {
+        const repo = ref.split("#")[0];
+        if (repo !== undefined && !repos.some((r) => r.toLowerCase() === repo.toLowerCase()))
+          repos.push(repo);
+      }
     }
     return repos;
   }

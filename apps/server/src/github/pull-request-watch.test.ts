@@ -316,3 +316,28 @@ describe("repositories heard from notes (cleanup-gaps)", () => {
     expect(watch.reading().problem).toBe("no-token");
   });
 });
+
+describe("one pass over every repository", () => {
+  it("opens a pass before the first repository and closes it after the last, even when one fails", async () => {
+    const log: string[] = [];
+    const source: PullRequestSource = {
+      beginPass: () => log.push("begin"),
+      endPass: () => log.push("end"),
+      list: (repo) => {
+        log.push(repo);
+        return repo === "o/b" ? Promise.reject(new Error("down")) : Promise.resolve([]);
+      },
+    };
+    const watch = new PullRequestWatch({
+      source,
+      repos: [
+        { repo: "o/a", source: "clone" },
+        { repo: "o/b", source: "clone" },
+      ],
+      hasToken: true,
+      changed: () => undefined,
+    });
+    await watch.poll();
+    expect(log).toEqual(["begin", "o/a", "o/b", "end"]);
+  });
+});

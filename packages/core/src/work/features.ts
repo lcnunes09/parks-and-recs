@@ -12,7 +12,13 @@ import {
 import { chainOf, KIND_TO_STAGE, nextStage, ROLE_TO_STAGE, STAGES, type Stage } from "./stages.ts";
 import { waitingWords, type WaitingWords } from "./waiting-words.ts";
 import { titleWithoutRole } from "./thread-role.ts";
-import { pullRequestOnBranch, pullRequestToShow, type PullRequestRecord } from "./pull-requests.ts";
+import {
+  pullRequestOnBranch,
+  pullRequestToShow,
+  pullRequestKey,
+  type PullRequestRecord,
+} from "./pull-requests.ts";
+import { knownPullRequests, newestFirst, pullRequestsOnBranch } from "./pull-request-lines.ts";
 import { tiePublishes, type NewerAsk, type PublishRecord, type ReleaseTie } from "./release-publish.ts";
 
 /** The owner's tap that a stage of a feature is approved. Recorded by the office, never inferred from a note. */
@@ -42,6 +48,11 @@ export interface FeatureStep {
    * in the Archive; it never approves a step or hides the Approve tap, because the thread did not report it.
    */
   readonly branchPullRequest?: string;
+  /**
+   * Every pull request this step's thread reported, and those on its own branch, newest first (display only: the
+   * approval rules keep reading `pullRequest`). show-one-line-per-pull-request.
+   */
+  readonly pullRequests?: readonly string[];
   /** Whether someone is working here right now. */
   readonly working: boolean;
   /** The Ship step only: its release was published, so the step is finished. */
@@ -86,6 +97,8 @@ export interface FeatureView {
   readonly live?: ThreadLive;
   /** The pull request of the current step, for the row's link. */
   readonly pullRequest?: string;
+  /** Every pull request any thread of the row reported or has on its own branch, newest first. */
+  readonly pullRequests?: readonly string[];
   /**
    * Whether the owner may tap Approve on the step that waits for her. Only a step with no pull request (a prototype)
    * can be approved by a tap; one with a pull request is approved by its merge. Absent when no step waits.
@@ -117,6 +130,7 @@ interface Sighting {
   readonly live?: ThreadLive;
   readonly pullRequest?: string;
   readonly branchPullRequest?: string;
+  readonly pullRequests?: readonly string[];
   /** Set for a quick fix's thread: it decides the row's chain. */
   readonly quick?: true;
 }
@@ -141,6 +155,9 @@ function sightingsOf(
     session.pullRequest === undefined && session.branch !== undefined
       ? pullRequestOnBranch(session.branch, records)
       : undefined;
+  const reported = session.pullRequests ?? (session.pullRequest === undefined ? [] : [session.pullRequest]);
+  const onBranch = session.branch === undefined ? [] : pullRequestsOnBranch(session.branch, records);
+  const pullRequests = knownPullRequests(reported, onBranch);
   const out: Sighting[] = [];
   const stage =
     session.role !== undefined
@@ -164,6 +181,7 @@ function sightingsOf(
       live: liveOf(session),
       ...(pullRequest !== undefined ? { pullRequest } : {}),
       ...(branchPullRequest !== undefined ? { branchPullRequest } : {}),
+      ...(pullRequests.length > 0 ? { pullRequests } : {}),
       ...(session.role?.quick === true ? { quick: true as const } : {}),
     });
   }
@@ -184,6 +202,24 @@ const latest = (list: readonly Sighting[]): Sighting | undefined =>
   [...list].sort((a, b) => b.at - a.at || a.teammate.localeCompare(b.teammate))[0];
 
 /**
+ * The step the stage track shows: the step of the newest open pull request that a step reported, but never an earlier
+ * step than the one the work is at (a fix opened after the build merged sits under the build). It never reads a
+ * status, only whether a pull request is open (show-one-line-per-pull-request).
+ */
+function trackStage(current: Stage, steps: readonly FeatureStep[], open: ReadonlySet<string>): Stage {
+  let newest: { readonly number: number; readonly stage: Stage } | undefined;
+  for (const step of steps) {
+    for (const ref of step.pullRequests ?? []) {
+      if (!open.has(ref.toLowerCase())) continue;
+      const number = Number(ref.slice(ref.lastIndexOf("#") + 1));
+      if (newest === undefined || number > newest.number) newest = { number, stage: step.stage };
+    }
+  }
+  if (newest === undefined) return current;
+  return STAGES.indexOf(newest.stage) > STAGES.indexOf(current) ? newest.stage : current;
+}
+
+/**
  * Folds every feature's sightings into a view. Pure: the same notes, approvals and time give the same board.
  * The stage is where work was last seen; "waiting" and "ready for" follow from the owner's taps only.
  */
@@ -195,8 +231,14 @@ function viewOf(
   approvals: readonly FeatureApproval[],
   lastSeenAt: number,
   merged: ReadonlySet<string>,
+  open: ReadonlySet<string> = new Set(),
 ): FeatureView {
   const inStage = (stage: Stage) => sightings.filter((s) => s.stage === stage);
+  const allOf = (list: readonly Sighting[]) =>
+    knownPullRequests(
+      list.flatMap((s) => s.pullRequests ?? []),
+      [],
+    );
   // The row's chain: a quick fix runs Build, Review and Ship; anything else runs Spec to Ship, plus Design once seen.
   const chain = chainOf({
     quick: sightings.some((s) => s.quick === true),
@@ -215,6 +257,7 @@ function viewOf(
       ...(last?.threadId !== undefined ? { threadId: last.threadId } : {}),
       ...(last?.pullRequest !== undefined ? { pullRequest: last.pullRequest } : {}),
       ...(last?.branchPullRequest !== undefined ? { branchPullRequest: last.branchPullRequest } : {}),
+      ...(here.length > 0 && allOf(here).length > 0 ? { pullRequests: allOf(here) } : {}),
       working: here.some((s) => s.active),
     };
   });
@@ -223,7 +266,15 @@ function viewOf(
   const current = [...sightings].sort(
     (a, b) => b.at - a.at || STAGES.indexOf(b.stage) - STAGES.indexOf(a.stage),
   )[0]?.stage;
-  const base = { project, name, steps, working: workers, lastSeenAt };
+  const everyPullRequest = newestFirst(steps.flatMap((step) => step.pullRequests ?? []));
+  const base = {
+    project,
+    name,
+    steps,
+    working: workers,
+    lastSeenAt,
+    ...(everyPullRequest.length > 0 ? { pullRequests: everyPullRequest } : {}),
+  };
   if (current === undefined) return base;
 
   const finished = (stage: Stage) => !inStage(stage).some((s) => s.active);
@@ -262,7 +313,7 @@ function viewOf(
   const waitingStep = steps.find((step) => step.stage === waiting);
   return {
     ...base,
-    stage: current,
+    stage: trackStage(current, steps, open),
     ...(currentStep?.pullRequest !== undefined || currentStep?.branchPullRequest !== undefined
       ? { pullRequest: currentStep.pullRequest ?? currentStep.branchPullRequest }
       : {}),
@@ -315,6 +366,9 @@ export function featuresFrom(
     if (sightings.some((s) => s.stage === "review" && s.active)) group.workers.add("reviewer");
     groups.set(key, group);
   }
+  const open = new Set(
+    records.filter((r) => r.state === "open" || r.state === "draft").map((r) => pullRequestKey(r)),
+  );
   const built = [...groups.values()].map((g) => ({
     group: g,
     view: viewOf(
@@ -325,6 +379,7 @@ export function featuresFrom(
       approvals,
       Math.max(0, ...g.sightings.map((s) => s.at)),
       merged,
+      open,
     ),
   }));
   const ties = publishedRows(built, publishes, asks);
@@ -402,6 +457,8 @@ export interface LoneRow {
   readonly branch?: string;
   /** The pull request the thread opened ("owner/repo#12"), for the row's badge. */
   readonly pullRequest?: string;
+  /** Every pull request the thread reported or has on its own branch, newest first. */
+  readonly pullRequests?: readonly string[];
   /** Whether the thread is working right now. */
   readonly working: boolean;
   /**
@@ -439,6 +496,10 @@ export function loneRowsFrom(
     const waiting = waitingWords(state);
     const title = titleWithoutRole(state.sessionName);
     const shown = pullRequestToShow(state.pullRequest, state.branch, records);
+    const all = knownPullRequests(
+      state.pullRequests ?? (state.pullRequest === undefined ? [] : [state.pullRequest]),
+      state.branch === undefined ? [] : pullRequestsOnBranch(state.branch, records),
+    );
     rows.push({
       project: state.project,
       sessionId: state.sessionId,
@@ -449,6 +510,7 @@ export function loneRowsFrom(
       ...(title !== undefined && title !== "" ? { title } : {}),
       ...(state.branch !== undefined ? { branch: state.branch } : {}),
       ...(shown !== undefined ? { pullRequest: shown } : {}),
+      ...(all.length > 0 ? { pullRequests: all } : {}),
       working: waiting === undefined && state.state !== "idle" && state.state !== "done",
       live: liveOf(state),
       ...(waiting !== undefined ? { waiting } : {}),

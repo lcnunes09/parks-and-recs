@@ -49,6 +49,11 @@ export interface OpenCandidate {
   readonly lastNewsAt?: number;
   /** The pull request it opened ("owner/repo#12"). */
   readonly pullRequest?: string;
+  /**
+   * Every pull request the office knows for it. It settles only when all of them have ended; one open or unknown
+   * pull request keeps it at home (show-one-line-per-pull-request). Absent: only `pullRequest` counts, as before.
+   */
+  readonly pullRequests?: readonly string[];
   /** When the release it asked for was published, in milliseconds since the epoch (finish-release-row-when-published). */
   readonly publishedAt?: number;
 }
@@ -60,6 +65,18 @@ export interface Archived<T extends OpenCandidate> {
   readonly at: number;
 }
 
+/** The pull request that ended the work: the last to end, once every known one has merged or closed; else none. */
+function endOf(item: OpenCandidate, facts: PullRequestFacts): PullRequestFact | undefined {
+  const refs = item.pullRequests ?? (item.pullRequest === undefined ? [] : [item.pullRequest]);
+  let last: PullRequestFact | undefined;
+  for (const ref of refs) {
+    const fact = facts.get(ref.toLowerCase());
+    if (fact === undefined || fact.state === "open") return undefined;
+    if (last === undefined || (fact.at ?? 0) >= (last.at ?? 0)) last = fact;
+  }
+  return last;
+}
+
 /** Whether, and why, one piece of work belongs in the Archive right now. Undefined means it stays at home. */
 export function archiveReasonOf(
   item: OpenCandidate,
@@ -69,7 +86,7 @@ export function archiveReasonOf(
   // Work that is going on is still alive, whatever its pull request says: a merged thread may start again.
   if (!item.waiting && item.idle !== true && item.publishedAt === undefined) return undefined;
 
-  const pr = item.pullRequest === undefined ? undefined : facts.get(item.pullRequest.toLowerCase());
+  const pr = endOf(item, facts);
   // News well after the merge or close means the thread is working on something new, so it is home again. A closing
   // note inside the grace does not.
   const newer =
@@ -117,6 +134,9 @@ export function featureCandidate(feature: FeatureView): OpenCandidate {
     lastNewsAt: Math.max(feature.lastSeenAt, feature.live?.lastEventAt ?? 0),
     ...(feature.published !== undefined ? { publishedAt: feature.published.at } : {}),
     ...(pullRequest !== undefined ? { pullRequest } : {}),
+    ...(feature.pullRequests !== undefined && feature.pullRequests.length > 0
+      ? { pullRequests: feature.pullRequests }
+      : {}),
   };
 }
 
@@ -127,5 +147,8 @@ export function loneCandidate(row: LoneRow): OpenCandidate {
     waiting: row.waiting !== undefined,
     ...(row.live !== undefined ? { lastNewsAt: row.live.lastEventAt } : {}),
     ...(row.pullRequest !== undefined ? { pullRequest: row.pullRequest } : {}),
+    ...(row.pullRequests !== undefined && row.pullRequests.length > 0
+      ? { pullRequests: row.pullRequests }
+      : {}),
   };
 }

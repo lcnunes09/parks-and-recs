@@ -244,3 +244,51 @@ describe("a published release settles its row (finish-release-row-when-published
     expect(candidate.publishedAt).toBe(PUBLISHED);
   });
 });
+
+describe("a row settles only when every pull request has ended (show-one-line-per-pull-request)", () => {
+  const facts = (
+    entries: Record<string, PullRequestFacts extends ReadonlyMap<string, infer F> ? F : never>,
+  ) => new Map(Object.entries(entries)) as PullRequestFacts;
+
+  it("stays while one pull request is open", () => {
+    const f = facts({ "o/r#1": { state: "merged", at: 5 }, "o/r#2": { state: "open" } });
+    expect(archiveReasonOf(ask({ pullRequests: ["o/r#1", "o/r#2"] }), NOW, f)).toBeUndefined();
+  });
+
+  it("stays while one pull request is unknown", () => {
+    const f = facts({ "o/r#1": { state: "merged", at: 5 } });
+    expect(archiveReasonOf(ask({ pullRequests: ["o/r#1", "o/r#2"] }), NOW, f)).toBeUndefined();
+  });
+
+  it("settles when the last open one merges, at the time of the latest end", () => {
+    const f = facts({
+      "o/r#1": { state: "merged", at: NOW - HOUR - 5 },
+      "o/r#2": { state: "merged", at: NOW - HOUR + 9 },
+    });
+    expect(archiveReasonOf(ask({ pullRequests: ["o/r#1", "O/R#2"] }), NOW, f)).toEqual({
+      reason: "merged",
+      at: NOW - HOUR + 9,
+    });
+  });
+
+  it("says closed when the last to end was closed", () => {
+    const f = facts({
+      "o/r#1": { state: "merged", at: NOW - HOUR - 5 },
+      "o/r#2": { state: "closed", at: NOW - HOUR + 9 },
+    });
+    expect(archiveReasonOf(ask({ pullRequests: ["o/r#1", "o/r#2"] }), NOW, f)?.reason).toBe("closed");
+  });
+
+  it("a feature row asks every pull request, not only the current step's", () => {
+    const candidate = featureCandidate({
+      project: "p",
+      name: "f",
+      steps: [],
+      working: [],
+      lastSeenAt: 0,
+      waiting: "spec",
+      pullRequests: ["o/r#2", "o/r#1"],
+    });
+    expect(candidate.pullRequests).toEqual(["o/r#2", "o/r#1"]);
+  });
+});
