@@ -8,6 +8,7 @@ import {
   archivedSets,
   buildThreadPanel,
   noDeskCount,
+  visibleGroups,
   panelCounts,
   phaseWords,
 } from "./office-model/index.ts";
@@ -373,10 +374,10 @@ export function App({
         )
       )}
       <NoDeskLabel
-        count={noDeskCount(builtPanel)}
+        count={noDeskCount({ ...builtPanel, groups: visibleGroups(panelGroups, projectsShown) })}
         onOpen={() => {
           // The first row without a desk: bring it into view and focus its title, so the owner lands on it.
-          const first = builtPanel.groups
+          const first = visibleGroups(panelGroups, projectsShown)
             .flatMap((g) => g.rows)
             .find((r) => r.noDesk !== undefined && (r.phase === "working" || r.phase === "answered"));
           const row =
