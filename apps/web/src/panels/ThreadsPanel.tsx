@@ -5,7 +5,6 @@ import {
   buildThreadPanel,
   toolActionWords,
   inTheCloud,
-  nameOf,
   NO_MODEL_RULES,
   projectColour,
   visibleGroups,
@@ -19,6 +18,8 @@ import {
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, CeoAvatar } from "./Avatar.tsx";
 import { Star } from "./Star.tsx";
+import { useThreadsCap } from "./use-threads-cap.ts";
+import type { Turn } from "./left-column-sizes.ts";
 import { askForRow, type AskTarget } from "../office-model/questions.ts";
 import { projectFilterWords } from "./project-filter-words.ts";
 import { OutsideToolChip } from "./HarnessIcons.tsx";
@@ -62,6 +63,8 @@ export interface ThreadsPanelProps {
   readonly onChoose?: (next: string[]) => void;
   /** A phone-sized screen: threads that wait on you stay open, the rest fold under one line. */
   readonly narrow?: boolean;
+  /** Which of Free and Chat is open below, so the panel leaves that part its smallest size. Left out, Chat. */
+  readonly turn?: Turn;
 }
 
 const MARK = { done: "✓", now: "●", todo: "–" } as const;
@@ -112,7 +115,10 @@ function Row({
   // you" is orange text under the title.
   const boxed = row.ask?.kind === "allow" || row.approve !== undefined;
   return (
-    <article className={`thread-row ${row.roleMissing === true ? "holding" : row.state}`}>
+    <article
+      className={`thread-row ${row.roleMissing === true ? "holding" : row.state}`}
+      {...(row.state === "needs" ? { "data-waiting": true } : {})}
+    >
       <div className="thread-top">
         <button type="button" className="thread-title" aria-expanded={open} onClick={onToggle}>
           {row.title}
@@ -403,6 +409,8 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const panel = buildThreadPanel({ rows, features, threads, names, now });
   const [showFolded, setShowFolded] = useState(false);
+  const panelRef = useRef<HTMLElement>(null);
+  useThreadsCap(panelRef, props.turn ?? "chat");
   const folding = props.narrow === true && !showFolded;
   const rowsOf = (group: ProjectGroup) =>
     folding ? group.rows.filter((r) => r.state === "needs") : group.rows;
@@ -418,11 +426,25 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
     return next;
   };
   return (
-    <aside className={count > 0 ? "threads-panel waiting" : "threads-panel calm"} aria-label="Threads">
+    <aside
+      ref={panelRef}
+      className={count > 0 ? "threads-panel waiting" : "threads-panel calm"}
+      aria-label="Threads"
+      data-part="threads"
+    >
       <div className="threads-head">
         <FoldHeader title="Threads" />
         <div className="threads-tools">
           <Filter groups={panel.groups} chosen={chosen} onChoose={setChosen} />
+          <button
+            type="button"
+            className="you-button"
+            aria-label="You, CEO"
+            title="You · CEO"
+            onClick={onOpenYou}
+          >
+            <CeoAvatar look={ceoLook} />
+          </button>
           {onTeamDetails !== undefined && (
             <button type="button" className="link-pill" onClick={onTeamDetails}>
               Team details ↗
@@ -507,6 +529,8 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
           <button
             type="button"
             className="folded-line"
+            // The cap counts it with the waiting rows, so the phone's one summary line is never cut off under them.
+            data-waiting
             onClick={() => {
               setShowFolded(true);
             }}
@@ -515,36 +539,6 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
           </button>
         )}
         <ArchiveMenu archived={archivedShown} names={names} now={now} />
-        <section className="free-box" aria-label="Free">
-          <h3 className="grp">Free</h3>
-          <ul className="free-list">
-            <li>
-              <button type="button" className="ceo-row" onClick={onOpenYou}>
-                <CeoAvatar look={ceoLook} />
-                <span className="name">You</span>
-                <span className="role">CEO</span>
-              </button>
-            </li>
-            {panel.free.map((f) => {
-              const row = rows.find((r) => r.agentId === f.agentId);
-              return (
-                <li key={f.agentId}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelect(f.agentId);
-                    }}
-                  >
-                    {row !== undefined && <Avatar row={row} />}
-                    <span className="name">{row === undefined ? f.name : nameOf(row)}</span>
-                    {row !== undefined && <Star row={row} />}
-                    <span className="role">{f.role}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
       </div>
     </aside>
   );

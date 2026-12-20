@@ -313,14 +313,6 @@ describe("the Threads panel", () => {
     expect(within(heading).queryByRole("button")).toBeNull();
   });
 
-  it("lists a free teammate as portrait, name and role only, with no model chip", () => {
-    renderPanel({ rows: [leo, priya, iris, { ...otto, model: "claude-sonnet-5-5" }] });
-    const free = screen.getByRole("region", { name: "Free" });
-    const row = within(free).getByRole("button", { name: /Otto/ });
-    expect(row.textContent).toContain("Inbox Manager");
-    expect(row.querySelector(".mchip")).toBeNull();
-  });
-
   it("unfolds a row to its steps with Agent, Role and Model, and picks the holder", () => {
     const onSelect = vi.fn();
     renderPanel({ onSelect });
@@ -417,18 +409,16 @@ describe("the Threads panel", () => {
     expect(pop()).toBeNull();
   });
 
-  it("lists free teammates at the bottom and links to the Teammates view", () => {
+  it("links to the Teammates view", () => {
     const onTeamDetails = vi.fn();
     renderPanel({ onTeamDetails });
-    const free = screen.getByRole("region", { name: "Free" });
-    // At the bottom: after every project's rows in the page.
-    for (const row of screen.getAllByRole("article")) {
-      expect(row.compareDocumentPosition(free) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    }
-    expect(free.textContent).toContain("Priya");
-    expect(free.textContent).toContain("Otto");
     fireEvent.click(screen.getByRole("button", { name: /Team details/ }));
     expect(onTeamDetails).toHaveBeenCalled();
+  });
+
+  it("no longer lists free teammates: Free is its own part of the column", () => {
+    renderPanel();
+    expect(screen.queryByRole("region", { name: "Free" })).toBeNull();
   });
 
   it("draws no bar of its own when nothing needs you, as in the drawing", () => {
@@ -493,10 +483,10 @@ describe("the Threads panel", () => {
     });
   });
 
-  it("opens your own card from the You row", () => {
+  it("opens your own card from the You button in the heading", () => {
     const onOpenYou = vi.fn();
     renderPanel({ onOpenYou });
-    fireEvent.click(screen.getByRole("button", { name: /You/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^You/ }));
     expect(onOpenYou).toHaveBeenCalled();
   });
 

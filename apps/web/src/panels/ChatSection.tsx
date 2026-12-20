@@ -4,6 +4,7 @@ import { groupChat } from "../office-model/chat/conversations.ts";
 import { showMeTarget, type ChatLine } from "@parks-and-recs/core";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar } from "./Avatar.tsx";
+import { FoldedRow } from "./FoldedRow.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
 import { useFollowNewest } from "./use-follow-newest.ts";
 import { useStripHeight } from "./use-strip-height.ts";
@@ -18,13 +19,10 @@ type Filter = (typeof FILTERS)[number]["id"];
 export interface ChatSectionProps {
   readonly rows: readonly AgentRow[];
   readonly chat: readonly ChatLine[];
+  /** Whether the log is open. Only one of Free and Chat is open; the page decides which. */
   readonly open: boolean;
+  /** Folds Chat (when open) or opens it (when folded); the page folds or opens Free the other way. */
   readonly onToggle: () => void;
-  /**
-   * Whether the heading folds the log (a phone). A computer's Chat shows its log always, with a plain heading, as in
-   * the drawing. Left out, it folds.
-   */
-  readonly foldable?: boolean;
   /** The projects the Threads panel shows; empty (or left out) means every project (slim-chat-lines). */
   readonly projects?: readonly string[];
   /** What the panel's project filter says ("All projects", a name, "N projects"); Chat's note says the same. */
@@ -161,13 +159,11 @@ function Message({
 export function ChatSection({
   rows,
   chat: allChat,
-  open: openByWindow,
+  open,
   onToggle,
-  foldable = true,
   projects = [],
   projectWords = "All projects",
 }: ChatSectionProps) {
-  const open = foldable ? openByWindow : true;
   const [filter, setFilter] = useState<Filter>("all");
   // A project the panel hides stops talking; a line with no project (café talk, clock in) always shows.
   const chat = allChat.filter(
@@ -199,83 +195,99 @@ export function ChatSection({
   const scroller = useRef<HTMLElement>(null);
   const { unread, jump } = useFollowNewest(scroller, shown, `${filter}-${String(open)}`);
   useStripHeight(scroller, shown);
+  const newestLine = chat.at(-1);
+  if (!open) {
+    // Folded: one row with the newest line and what arrived since (the same on every screen size).
+    return (
+      <section
+        ref={scroller}
+        className="turn-part team-section chat folded"
+        aria-label="Office chat"
+        data-part="chat"
+      >
+        <FoldedRow label={`Chat${folded > 0 ? `, ${String(folded)} new` : ""}. Open it`} onOpen={onToggle}>
+          <b>Chat</b>
+          <span className="preview">
+            {newestLine === undefined
+              ? "Nothing said yet"
+              : newestLine.kind === "life"
+                ? newestLine.text
+                : `${nameOrId(rowOf(newestLine.from), newestLine.from)}: ${newestLine.text}`}
+          </span>
+          {folded > 0 && (
+            <span className="count" aria-label={`${String(folded)} new`}>
+              {`${String(folded)} new`}
+            </span>
+          )}
+        </FoldedRow>
+      </section>
+    );
+  }
   return (
-    <section ref={scroller} className={`team-section chat${open ? "" : " folded"}`} aria-label="Office chat">
+    <section
+      ref={scroller}
+      className="turn-part team-section chat open"
+      aria-label="Office chat"
+      data-part="chat"
+    >
       <div className="chat-head">
-        <FoldHeader
-          title="Chat"
-          {...(foldable
-            ? {
-                open,
-                onToggle,
-                ...(folded > 0
-                  ? { count: folded, countLabel: `${String(folded)} new`, countWord: "new" }
-                  : {}),
-              }
-            : {})}
-        />
-        {open && (
-          <>
-            <div className="filters" role="group" aria-label="Show">
-              {FILTERS.map(({ id, label }) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={filter === id}
-                  onClick={() => {
-                    setFilter(id);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <span className="chat-note">{projectWords}</span>
-          </>
-        )}
-      </div>
-      {open && (
-        <>
-          {shown.length === 0 ? (
-            <p className="note">Nothing said yet.</p>
-          ) : (
-            <ol className="log" aria-live="polite">
-              {/* Rows never reorder; a conversation's id, or the line's time and position, is a stable key. */}
-              {groupChat(shown).map((item, index) =>
-                "line" in item ? (
-                  <Message
-                    key={`${String(item.line.at)}-${String(index)}`}
-                    line={item.line}
-                    rowOf={rowOf}
-                    needs={waits(item.line)}
-                  />
-                ) : (
-                  <li key={item.conversation} className="conversation">
-                    <div role="group" aria-label={`at ${item.place}`}>
-                      <small className="at">at {item.place}</small>
-                      <ol>
-                        {item.lines.map((line, i) => (
-                          <Message
-                            key={`${String(line.at)}-${String(i)}`}
-                            line={line}
-                            rowOf={rowOf}
-                            needs={waits(line)}
-                          />
-                        ))}
-                      </ol>
-                    </div>
-                  </li>
-                ),
-              )}
-            </ol>
-          )}
-          {unread > 0 && (
-            <button type="button" className="jump" onClick={jump}>
-              ↓ {unread} new
+        <FoldHeader title="Chat" open onToggle={onToggle} turnHead />
+        <div className="filters" role="group" aria-label="Show">
+          {FILTERS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={filter === id}
+              onClick={() => {
+                setFilter(id);
+              }}
+            >
+              {label}
             </button>
-          )}
-        </>
-      )}
+          ))}
+        </div>
+        <span className="chat-note">{projectWords}</span>
+      </div>
+      <>
+        {shown.length === 0 ? (
+          <p className="note">Nothing said yet.</p>
+        ) : (
+          <ol className="log" aria-live="polite">
+            {/* Rows never reorder; a conversation's id, or the line's time and position, is a stable key. */}
+            {groupChat(shown).map((item, index) =>
+              "line" in item ? (
+                <Message
+                  key={`${String(item.line.at)}-${String(index)}`}
+                  line={item.line}
+                  rowOf={rowOf}
+                  needs={waits(item.line)}
+                />
+              ) : (
+                <li key={item.conversation} className="conversation">
+                  <div role="group" aria-label={`at ${item.place}`}>
+                    <small className="at">at {item.place}</small>
+                    <ol>
+                      {item.lines.map((line, i) => (
+                        <Message
+                          key={`${String(line.at)}-${String(i)}`}
+                          line={line}
+                          rowOf={rowOf}
+                          needs={waits(line)}
+                        />
+                      ))}
+                    </ol>
+                  </div>
+                </li>
+              ),
+            )}
+          </ol>
+        )}
+        {unread > 0 && (
+          <button type="button" className="jump" onClick={jump}>
+            ↓ {unread} new
+          </button>
+        )}
+      </>
     </section>
   );
 }

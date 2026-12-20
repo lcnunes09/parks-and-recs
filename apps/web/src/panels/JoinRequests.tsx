@@ -14,7 +14,7 @@ export interface JoinRequestsProps {
 export function JoinRequests({ waiting, now, onAnswer }: JoinRequestsProps) {
   if (waiting.length === 0) return null;
   return (
-    <ul className="join-requests" aria-label="Join requests">
+    <ul className="join-requests" aria-label="Join requests" data-waiting>
       {waiting.map((request) => (
         <li key={request.id}>
           <span className="name">{request.name}</span>

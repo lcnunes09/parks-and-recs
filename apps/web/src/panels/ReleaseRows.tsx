@@ -28,7 +28,11 @@ export function ReleaseRows({ entries, onReview, rosa }: ReleaseRowsProps) {
       {entries.map((entry) => {
         const stopped = entry.state !== "ready";
         return (
-          <li key={entry.id} className={stopped ? "release-row stopped" : "release-row"}>
+          <li
+            key={entry.id}
+            className={stopped ? "release-row stopped" : "release-row"}
+            {...(stopped ? {} : { "data-waiting": true })}
+          >
             <div className="release-row-head">
               <ProjectChip name={projectOf(entry.repo)} colour={projectColour(projectOf(entry.repo))} />
               <span className="release-row-title">{`Release ${entry.version}`}</span>

@@ -49,8 +49,9 @@ test("you walk on a click but not on a drag; an agent called back to work ends a
   await page.keyboard.press("Escape");
 
   // A free agent is up and about, or gets up after its rest (the office's day was already running)…
-  await page
-    .getByRole("complementary", { name: "Threads" })
+  const free = page.getByRole("region", { name: "Free" });
+  await free.getByRole("button", { name: /free/ }).first().click();
+  await free
     .getByRole("button", { name: /Builder/ })
     .first()
     .click();

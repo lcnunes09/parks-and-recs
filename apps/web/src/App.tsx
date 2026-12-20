@@ -1,7 +1,9 @@
-import { Suspense, useCallback, useEffect, useMemo, useState, type ComponentType } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { useStore } from "zustand";
 import { AgentCard } from "./panels/AgentCard.tsx";
 import { ChatSection } from "./panels/ChatSection.tsx";
+import { FreeSection } from "./panels/FreeSection.tsx";
+import type { Turn } from "./panels/left-column-sizes.ts";
 import { archivedSets, buildThreadPanel } from "./office-model/index.ts";
 import { projectFilterWords } from "./panels/project-filter-words.ts";
 import { BoardTab } from "./panels/BoardTab.tsx";
@@ -183,7 +185,21 @@ export function App({
   );
   const [view, setView] = useState("office");
   const [boardStart, setBoardStart] = useState<"threads" | "teammates">("threads");
-  const [chatOpen, setChatOpen] = useState(!narrow);
+  // Free and Chat take turns: one is open, the other is one row. Chat is open at the start every time, and only your
+  // tap changes it (fixed-height-left-column); nothing is remembered.
+  const [turn, setTurn] = useState<Turn>("chat");
+  const takeTurn = (next: Turn) => {
+    setTurn(next);
+    turnTapped.current = true;
+  };
+  const turnTapped = useRef(false);
+  const column = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // After a tap, focus goes to the heading of the part that opened, which folds it again.
+    if (!turnTapped.current) return;
+    turnTapped.current = false;
+    column.current?.querySelector<HTMLElement>("[data-turn-head]")?.focus();
+  }, [turn]);
   const closeCard = useCallback(() => {
     select(undefined);
   }, [select]);
@@ -270,7 +286,9 @@ export function App({
   const floating = has3D && Room !== undefined;
   // The saved choice only counts for projects that have a thread now; with none of them present, every project shows
   // (and the choice stays saved for when they come back).
-  const panelGroups = buildThreadPanel({ rows, features, threads, names: projectNames, now }).groups;
+  const builtPanel = buildThreadPanel({ rows, features, threads, names: projectNames, now });
+  const panelGroups = builtPanel.groups;
+  const panelFree = builtPanel.free;
   const present = new Set(panelGroups.map((g) => g.project));
   const projectsShown = chosenProjects.filter((project) => present.has(project));
   return (
@@ -297,7 +315,7 @@ export function App({
           <p className="note">The 3D room is unavailable in this browser. Everything else still works.</p>
         )
       )}
-      <section className="card side" aria-label="Office panels">
+      <section ref={column} className="card side" aria-label="Office panels">
         <SummaryLine rows={shownRows} now={now} version={version} waitingOnYou={waitingOnYou} />
         <ThreadsPanel
           rows={rows}
@@ -324,9 +342,19 @@ export function App({
           onReviewRelease={setReleaseOpen}
           {...(officeCodeActions ? { onJoinAnswer: officeCodeActions.answer } : {})}
           narrow={narrow}
+          turn={turn}
           onTeamDetails={() => {
             setBoardStart("teammates");
             setView("board");
+          }}
+        />
+        <FreeSection
+          rows={rows}
+          free={panelFree}
+          open={turn === "free"}
+          onSelect={select}
+          onToggle={() => {
+            takeTurn(turn === "free" ? "chat" : "free");
           }}
         />
         <ChatSection
@@ -334,10 +362,9 @@ export function App({
           chat={chat}
           projects={projectsShown}
           projectWords={projectFilterWords(projectsShown, panelGroups)}
-          open={chatOpen}
-          foldable={narrow}
+          open={turn === "chat"}
           onToggle={() => {
-            setChatOpen(!chatOpen);
+            takeTurn(turn === "chat" ? "free" : "chat");
           }}
         />
       </section>

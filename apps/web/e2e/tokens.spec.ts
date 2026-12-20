@@ -130,9 +130,10 @@ test("Reading today: the Tokens tab shows the day's budgets, and the star's card
     });
   });
   await page.goto(`${office.address}#key=${office.key}`);
-  await expect(
-    page.getByRole("complementary", { name: "Threads" }).getByRole("img", { name: "Agent of the Week" }),
-  ).toBeVisible();
+  // Free starts folded; the ★ shows by the name in the open list.
+  const free = page.getByRole("region", { name: "Free" });
+  await free.getByRole("button", { name: /free/ }).first().click();
+  await expect(free.getByRole("img", { name: "Agent of the Week" })).toBeVisible();
 
   await page.getByRole("tab", { name: "Tokens" }).click();
   await expect(page.getByText("12.4k / 30k")).toBeVisible();
@@ -174,7 +175,7 @@ test("Reading today: the Tokens tab shows the day's budgets, and the star's card
   await expect(page.getByText("Plan meter: on (status line)")).toBeVisible();
 
   await page.getByRole("tab", { name: "Office" }).click();
-  await page.getByRole("complementary", { name: "Threads" }).getByRole("button", { name: /Leo/ }).click();
+  await free.getByRole("button", { name: /Leo/ }).click();
   const card = page.getByRole("dialog", { name: /Leo/ });
   await expect(card).toContainText("7.4k / 10k");
   await expect(card).toContainText("Two projects and a green test run. Good day.");

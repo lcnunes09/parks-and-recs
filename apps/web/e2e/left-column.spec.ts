@@ -103,7 +103,7 @@ test("On another page Needs you is a button on the tabs, only while something wa
   await expect(tray.getByRole("heading", { name: "Threads" })).toBeVisible();
 });
 
-test("The Threads panel grows for what waits on you, and Chat keeps its header and two lines", async ({
+test("A thread waiting on you shows whole, and Chat, open, keeps its header and at least two lines", async ({
   page,
 }) => {
   await open(page);
@@ -115,11 +115,13 @@ test("The Threads panel grows for what waits on you, and Chat keeps its header a
   await expect(ask).toBeVisible();
   expect(await inView(ask)).toBe(true);
 
-  // Chat never shrinks below its header, its filters and the newest two messages, however long the team and the chat
-  // are: exactly two messages sit whole under the header and none is cut off.
+  // Chat never shrinks below its header, its filters and the newest two messages; with room to spare (one ask) it
+  // takes the rest, so at least two messages sit whole under the header and nothing shows above it.
   const chat = await page.getByRole("region", { name: "Office chat" }).boundingBox();
   expect(chat && chat.height >= 119).toBeTruthy();
-  expect(await messagesInStrip(page)).toEqual({ whole: 2, cut: 0, peeking: false });
+  const strip = await messagesInStrip(page);
+  expect(strip.whole).toBeGreaterThanOrEqual(2);
+  expect(strip.peeking).toBe(false);
   await page.screenshot({ path: "design-shots/desktop-left-column.png" });
 });
 
@@ -167,22 +169,23 @@ test("Many threads wait on you: Chat keeps its header, filters and exactly the n
   await page.screenshot({ path: "design-shots/desktop-chat-strip.png" });
 });
 
-test("Many threads wait on you: the Free list can still be scrolled whole into view", async ({ page }) => {
+test("Many threads wait on you: opening Free folds Chat, and the whole list can be scrolled inside its box", async ({
+  page,
+}) => {
   await open(page);
-  const body = page.locator(".threads-panel .threads-body");
-  await body.evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
-  });
-  const free = page.getByRole("region", { name: "Free" }).getByRole("listitem");
-  const last = free.last();
-  await expect(last).toBeVisible();
-  const [row, box, chat] = await Promise.all([
-    last.boundingBox(),
-    body.boundingBox(),
-    page.getByRole("region", { name: "Office chat" }).boundingBox(),
+  const free = page.getByRole("region", { name: "Free" });
+  await free.getByRole("button", { name: /free/ }).click();
+  const chat = page.getByRole("region", { name: "Office chat" });
+  await expect(chat.getByRole("button", { name: /^Chat/ })).toHaveAttribute("aria-expanded", "false");
+  const items = free.getByRole("listitem");
+  await items.last().scrollIntoViewIfNeeded();
+  const [row, box, folded] = await Promise.all([
+    items.last().boundingBox(),
+    free.boundingBox(),
+    chat.boundingBox(),
   ]);
-  // The last teammate sits whole inside the panel's own area, above Chat: not cut off at either edge.
+  // The last teammate sits whole inside Free's own box, above the folded Chat row: not cut off at either edge.
   expect(row && box && row.y >= box.y && row.y + row.height <= box.y + box.height + 1).toBe(true);
-  expect(row && chat && row.y + row.height <= chat.y + 1).toBe(true);
+  expect(row && folded && row.y + row.height <= folded.y + 1).toBe(true);
   await page.screenshot({ path: "design-shots/desktop-free-list-crowded.png" });
 });

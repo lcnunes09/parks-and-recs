@@ -222,6 +222,10 @@ describe("App", () => {
     store.getState().apply({ type: "status", status: "offline" });
     render(<App store={store} clock={() => NOW} />);
 
+    // Free starts folded: open the list to pick the teammate.
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "Free" })).getByRole("button", { name: /free/ }),
+    );
     fireEvent.click(screen.getByRole("button", { name: /Builder/ }));
 
     expect(screen.getByRole("alert")).toBeDefined();
@@ -309,14 +313,121 @@ describe("App", () => {
     expect(screen.queryByRole("button", { name: /^Threads/ })).toBeNull();
   });
 
-  it("folds Chat only on a phone: a computer's Chat has no fold arrow", () => {
-    const store = createOfficeStore();
-    store.getState().apply({ type: "snapshot", team, agents: [] });
-    const { unmount } = render(<App store={store} clock={() => NOW} />);
-    expect(screen.queryByRole("button", { name: /^Chat/ })).toBeNull();
-    unmount();
-    render(<App store={store} clock={() => NOW} narrow />);
-    expect(screen.getByRole("button", { name: /^Chat/ }).getAttribute("aria-expanded")).toBe("false");
+  describe("Free and Chat take turns (fixed-height-left-column)", () => {
+    const busy = () => {
+      const store = createOfficeStore();
+      store.getState().apply({
+        type: "snapshot",
+        team: [
+          ...team,
+          { agentId: "qa", title: "QA tester", kind: "claude-code-subagent", desk: [], seat: 5 },
+        ],
+        agents: [{ agentId: "builder", state: "thinking" }],
+      });
+      return store;
+    };
+    const free = () => screen.getByRole("region", { name: "Free" });
+    const chat = () => screen.getByRole("region", { name: "Office chat" });
+    /** Exactly one of the two is open: its heading button says so, and the other is the folded row. */
+    const openOne = () => {
+      const states = [free(), chat()].map((part) =>
+        part.querySelector("[aria-expanded]")?.getAttribute("aria-expanded"),
+      );
+      return states.filter((state) => state === "true").length;
+    };
+
+    for (const narrow of [false, true]) {
+      const where = narrow ? "on a phone" : "on a computer";
+
+      it(`starts with Free folded to one row and Chat open, ${where}`, () => {
+        render(<App store={busy()} clock={() => NOW} narrow={narrow} />);
+        expect(within(free()).getByRole("button", { name: /free/ }).getAttribute("aria-expanded")).toBe(
+          "false",
+        );
+        expect(within(chat()).getByRole("button", { name: /^Chat/ }).getAttribute("aria-expanded")).toBe(
+          "true",
+        );
+        expect(within(free()).queryAllByRole("listitem")).toHaveLength(0);
+        expect(openOne()).toBe(1);
+      });
+
+      it(`a tap on the Free row opens it and folds Chat, and a tap on the Chat row turns back, ${where}`, () => {
+        render(<App store={busy()} clock={() => NOW} narrow={narrow} />);
+        fireEvent.click(within(free()).getByRole("button", { name: /free/ }));
+        expect(within(free()).getAllByRole("listitem").length).toBeGreaterThan(0);
+        expect(within(chat()).getByRole("button", { name: /^Chat/ }).getAttribute("aria-expanded")).toBe(
+          "false",
+        );
+        expect(within(chat()).queryByRole("button", { name: "Work" })).toBeNull();
+        expect(openOne()).toBe(1);
+
+        fireEvent.click(within(chat()).getByRole("button", { name: /^Chat/ }));
+        expect(within(free()).queryAllByRole("listitem")).toHaveLength(0);
+        expect(openOne()).toBe(1);
+      });
+    }
+
+    it("the heading of the open Free list folds it and opens Chat again", () => {
+      render(<App store={busy()} clock={() => NOW} />);
+      fireEvent.click(within(free()).getByRole("button", { name: /free/ }));
+      fireEvent.click(within(free()).getByRole("button", { name: /free.*Fold/ }));
+      expect(within(chat()).getByRole("button", { name: /^Chat/ }).getAttribute("aria-expanded")).toBe(
+        "true",
+      );
+    });
+
+    it("moves focus to the heading of the part that opened, and not before anyone taps", () => {
+      render(<App store={busy()} clock={() => NOW} />);
+      expect(document.body.contains(document.activeElement) && document.activeElement !== document.body).toBe(
+        false,
+      );
+      fireEvent.click(within(free()).getByRole("button", { name: /free/ }));
+      expect(document.activeElement).toBe(within(free()).getByRole("button", { name: /free.*Fold/ }));
+    });
+
+    it("nothing opens or folds by itself: a thread starting to wait and a new line change neither", () => {
+      const store = busy();
+      render(<App store={store} clock={() => NOW} />);
+      fireEvent.click(within(free()).getByRole("button", { name: /free/ }));
+      act(() => {
+        store
+          .getState()
+          .apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "blocked" }] });
+        store
+          .getState()
+          .apply({ type: "chat", line: { at: NOW, from: "builder", text: "Needs you", kind: "work" } });
+      });
+      expect(
+        within(free())
+          .getByRole("button", { name: /free.*Fold/ })
+          .getAttribute("aria-expanded"),
+      ).toBe("true");
+      expect(within(chat()).getByRole("button", { name: /^Chat/ }).getAttribute("aria-expanded")).toBe(
+        "false",
+      );
+      // The folded Chat row says what arrived instead.
+      expect(within(chat()).getByLabelText("1 new")).toBeDefined();
+    });
+
+    it("does not remember the choice: the office opens again with Free folded", () => {
+      const store = busy();
+      const first = render(<App store={store} clock={() => NOW} />);
+      fireEvent.click(within(free()).getByRole("button", { name: /free/ }));
+      first.unmount();
+      render(<App store={store} clock={() => NOW} />);
+      expect(within(free()).getByRole("button", { name: /free/ }).getAttribute("aria-expanded")).toBe(
+        "false",
+      );
+    });
+
+    it("does not list you in Free; your card opens from the You button in the Threads heading", () => {
+      render(<App store={busy()} clock={() => NOW} />);
+      fireEvent.click(within(free()).getByRole("button", { name: /free/ }));
+      expect(within(free()).queryByRole("button", { name: /^You/ })).toBeNull();
+      const panel = screen.getByRole("complementary", { name: "Threads" });
+      fireEvent.click(within(panel).getByRole("button", { name: /^You/ }));
+      expect(screen.getByRole("dialog", { name: /You/ })).toBeDefined();
+    });
   });
 
   it("keeps the threads that need you open on a phone", () => {
@@ -438,13 +549,15 @@ describe("App", () => {
     const Room = ({ ceoLook }: RoomProps) => <p>{`room: you have ${ceoLook.style} ${ceoLook.hair} hair`}</p>;
     render(<App store={store} clock={() => NOW} Room={Room} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /You/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^You/ }));
     const look = screen.getByRole("group", { name: "Your look" });
     fireEvent.change(within(look).getByLabelText("Hair style"), { target: { value: "bun" } });
     fireEvent.change(within(look).getByLabelText("Hair colour"), { target: { value: "#b4472d" } });
 
     expect(screen.getByText("room: you have bun #b4472d hair")).toBeDefined();
-    const you = within(screen.getByRole("region", { name: "Free" })).getByRole("button", { name: /You/ });
+    const you = within(screen.getByRole("complementary", { name: "Threads" })).getByRole("button", {
+      name: /^You/,
+    });
     expect([...you.querySelectorAll("[fill]")].map((e) => e.getAttribute("fill"))).toContain("#b4472d");
   });
 
@@ -456,7 +569,7 @@ describe("App", () => {
     life.getState().show(lifeView(officeDay));
     render(<App store={store} clock={() => NOW} life={life} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /You/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^You/ }));
     expect(screen.getByText("At your desk")).toBeDefined();
     fireEvent.click(
       within(screen.getByRole("group", { name: "Walk to" })).getByRole("button", { name: "Café" }),
@@ -478,6 +591,9 @@ describe("App", () => {
     });
     render(<App store={store} clock={() => NOW} life={life} />);
 
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "Free" })).getByRole("button", { name: /free/ }),
+    );
     fireEvent.click(screen.getByRole("button", { name: /Builder/ }));
 
     expect(within(screen.getByRole("dialog", { name: "Builder" })).getByText("At the desk")).toBeDefined();
