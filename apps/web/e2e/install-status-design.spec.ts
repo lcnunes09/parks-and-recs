@@ -168,6 +168,8 @@ for (const [device, viewport] of [
         page.screenshot({ path: `${SHOTS}/${device}-${scheme}-install-${name}.png` });
 
       test("every status on the done card, quiet, with its own words and icon", async ({ page }) => {
+        // Seven looks, each with a screenshot: the room is drawn in software on CI, so this one needs more time.
+        test.setTimeout(150_000);
         const { finish } = await open(page);
         for (const [name, block] of STATES) {
           finish(block);
