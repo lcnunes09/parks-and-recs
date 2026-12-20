@@ -64,6 +64,9 @@ export class RelayMailbox {
       onHiresChanged: (hires) => {
         this.tell({ hires });
       },
+      onReleaseRequestsChanged: (releaseRequests) => {
+        this.tell({ releaseRequests });
+      },
     });
     // A "ping" from an office is answered without waking this object, so keeping a line alive costs nothing.
     const { WebSocketRequestResponsePair: Pair } = globalThis as CloudflareSockets;
@@ -106,7 +109,7 @@ export class RelayMailbox {
     return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit);
   }
 
-  private tell(news: { seq: number } | { hires: number }): void {
+  private tell(news: { seq: number } | { hires: number } | { releaseRequests: number }): void {
     const message = JSON.stringify(news);
     for (const line of this.state.getWebSockets?.() ?? []) {
       try {

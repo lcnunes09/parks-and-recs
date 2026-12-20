@@ -3,10 +3,12 @@ import {
   parseHireRecord,
   parseIntroduction,
   parseLifeNote,
+  parseReleaseRequest,
+  RELEASE_REQUEST_STATUSES,
   type AgentEvent,
 } from "@parks-and-recs/core";
 import { bearerKey, keyMatches } from "./keys.ts";
-import type { Mailbox } from "./mailbox.ts";
+import { OFFICE_RELEASE_STATUSES, type Mailbox } from "./mailbox.ts";
 
 export interface RelayDeps {
   readonly mailbox: Mailbox;
@@ -73,6 +75,8 @@ export async function handle(request: Request, deps: RelayDeps): Promise<Respons
     return joinRoute(request, url, key, deps);
   if (url.pathname === "/hires" || url.pathname.startsWith("/hires/"))
     return hiresRoute(request, url, key, deps);
+  if (url.pathname === "/release-requests" || url.pathname.startsWith("/release-requests/"))
+    return releaseRequestsRoute(request, url, key, deps);
   const wanted = /^\/reporter\/([0-9a-f]{64})$/.exec(url.pathname)?.[1];
   if (wanted !== undefined) return reporterRoute(request, wanted, key, deps);
   if (url.pathname !== "/notes") return text(404, "not found");
@@ -195,6 +199,106 @@ async function hiresRoute(request: Request, url: URL, key: string, deps: RelayDe
   const result = mailbox.answer(parsed.record);
   if (result === "saved") return text(200, "");
   return result === "not-found" ? text(404, "not found") : text(409, "that answer is not allowed");
+}
+
+/** A release request is about a kilobyte; the owner's answer is a word, a short reason and a link. */
+const MAX_RELEASE_BODY_BYTES = 1_024;
+const RELEASE_REQUEST_ID = /^[0-9a-f]{32}$/;
+const RELEASE_LINK = /^https:\/\/github\.com\/[A-Za-z0-9._/-]{1,200}$/;
+// Control characters (including line breaks) are not allowed in the one-line reason.
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u001f\u007f<>]/;
+
+/**
+ * Asking for a release (release-requests). `POST /release-requests` (cloud or computer key) only ever makes a waiting
+ * request: it cannot open a card, approve or publish. `GET /release-requests?after=N` (read key) lists what changed
+ * for the owner's office; `PUT /release-requests/<id>` (computer key only) writes back what became of it;
+ * `GET /release-requests/<id>` (cloud or read key) tells the asker the status word, reason and link, and nothing the
+ * caller sent.
+ */
+async function releaseRequestsRoute(
+  request: Request,
+  url: URL,
+  key: string,
+  deps: RelayDeps,
+): Promise<Response> {
+  const { mailbox } = deps;
+  const id = /^\/release-requests\/([^/]+)$/.exec(url.pathname)?.[1];
+  const idOk = id !== undefined && RELEASE_REQUEST_ID.test(id);
+
+  if (url.pathname === "/release-requests" && request.method === "GET") {
+    if (!(await keyMatches(key, deps.readKey))) return NOT_ALLOWED();
+    const after = url.searchParams.get("after") ?? "";
+    if (!CURSOR.test(after)) return text(400, "after: must be a whole number");
+    return json(200, {
+      requests: mailbox.releaseRequestsAfter(Number(after)).map(({ seq, id: rowId, status, record }) => ({
+        seq,
+        id: rowId,
+        status,
+        at: record.at,
+        request: record.request,
+      })),
+    });
+  }
+  if (url.pathname === "/release-requests" && request.method === "POST") {
+    if ((await senderOf(key, deps)) === undefined) return NOT_ALLOWED();
+    const raw = await readJson(request, MAX_RELEASE_BODY_BYTES);
+    if (raw instanceof Response) return raw;
+    const parsed = parseReleaseRequest(raw);
+    if (!parsed.ok) return json(400, { errors: parsed.errors.map((error) => error.reason) });
+    const asked = mailbox.askRelease(parsed.request);
+    return asked.result === "taken"
+      ? json(202, { id: asked.id })
+      : text(429, "five requests are waiting already");
+  }
+  if (id !== undefined && request.method === "GET") {
+    const allowed = (await keyMatches(key, deps.writeKey)) || (await keyMatches(key, deps.readKey));
+    if (!allowed) return NOT_ALLOWED();
+    const row = idOk ? mailbox.releaseRequestStatus(id) : undefined;
+    if (row === undefined) return text(404, "not found");
+    return json(200, {
+      status: row.status,
+      ...(row.record.reason !== undefined ? { reason: row.record.reason } : {}),
+      ...(row.record.link !== undefined ? { link: row.record.link } : {}),
+    });
+  }
+  if (id !== undefined && request.method === "PUT") {
+    if (!(await keyMatches(key, deps.computerKey))) return NOT_ALLOWED();
+    const raw = await readJson(request, MAX_RELEASE_BODY_BYTES);
+    if (raw instanceof Response) return raw;
+    const { status, reason, link, ...rest } = (typeof raw === "object" && raw !== null ? raw : {}) as Record<
+      string,
+      unknown
+    >;
+    const word = RELEASE_REQUEST_STATUSES.find((one) => one === status);
+    const valid =
+      word !== undefined &&
+      (OFFICE_RELEASE_STATUSES as readonly string[]).includes(word) &&
+      Object.keys(rest).length === 0 &&
+      (reason === undefined ||
+        (typeof reason === "string" && reason.length > 0 && reason.length <= 140 && !CONTROL.test(reason))) &&
+      (link === undefined || (typeof link === "string" && RELEASE_LINK.test(link)));
+    if (!valid) return text(400, "the answer is not valid");
+    if (!idOk) return text(404, "not found");
+    const result = mailbox.answerReleaseRequest(id, word, {
+      ...(reason !== undefined ? { reason: reason } : {}),
+      ...(link !== undefined ? { link: link } : {}),
+    });
+    if (result === "saved") return text(200, "");
+    return result === "not-found" ? text(404, "not found") : text(409, "that request has lapsed");
+  }
+  return text(404, "not found");
+}
+
+/** The body as JSON, or the plain refusal to send back (too big, not JSON). */
+async function readJson(request: Request, maxBytes: number): Promise<unknown> {
+  const body = await request.text();
+  if (new TextEncoder().encode(body).length > maxBytes) return text(413, "too big");
+  try {
+    return JSON.parse(body) as unknown;
+  } catch {
+    return text(400, "the body must be JSON");
+  }
 }
 
 /** A request to join is a name and a public key; an answer holds the sealed keys. */
