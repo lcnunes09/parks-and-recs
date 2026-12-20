@@ -64,6 +64,19 @@ export const CLOUD_QUIET_PERIODS_MS: Readonly<Partial<Record<WorkState, number>>
   calling_tool: 10 * MINUTE,
 };
 
+/**
+ * free-seat-when-turn-ends: how soon a cloud thread that only gave a plain report lets go of its teammate. Long
+ * enough for a quick follow-up or a late end note, short enough that a row in line hardly notices.
+ */
+export const REPLY_GRACE_MS = 2 * MINUTE;
+
+/**
+ * How long a thread on the owner's own computer may wait for an answer (a question, an approval, a permission
+ * prompt) before its seat is let go. The Archive moves a quiet row away after the same time, and derives its own
+ * period from this one so the row and its seat go together.
+ */
+export const WAIT_FOR_OWNER_MS = 4 * HOUR;
+
 /** The states that mean a turn or a session ended. */
 const ENDED: ReadonlySet<WorkState> = new Set(["replied", "done"]);
 /** Notes from the middle of a turn: they never undo an end that carries the very same moment. */

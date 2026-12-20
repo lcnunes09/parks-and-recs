@@ -33,6 +33,7 @@ export {
   pullRequestKey,
   type PullRequestHealth,
   type PullRequestHealthStatus,
+  seatClosuresOf,
   type PullRequestFactOf,
   type PullRequestReading,
   type PullRequestRecord,

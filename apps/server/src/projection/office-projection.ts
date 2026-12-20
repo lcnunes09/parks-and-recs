@@ -8,7 +8,9 @@ import {
   type NewerAsk,
   type PublishRecord,
   threadBoardFrom,
+  seatClosuresOf,
   withChosenRoles,
+  withSeatClosures,
   type ThreadBoard,
   type FeatureApproval,
   type FeatureView,
@@ -201,9 +203,12 @@ export class OfficeProjection {
     return repos;
   }
 
-  /** The engine as the office shows it: the roles the owner chose are added to threads that named none. */
+  /** The engine as the office shows it: the roles the owner chose are added to threads that named none, and the moment a thread's pull request ended is noted so its seat can go. */
   private seated(): EngineState {
-    return withChosenRoles(this.engine, this.deps.featureNotes?.roles?.() ?? new Map());
+    const chosen = withChosenRoles(this.engine, this.deps.featureNotes?.roles?.() ?? new Map());
+    // A thread whose pull request ended lets go of its seat at once (free-seat-when-turn-ends).
+    const records = this.deps.featureNotes?.records?.() ?? [];
+    return withSeatClosures(chosen, seatClosuresOf(chosen.sessions.values(), records));
   }
 
   private agentStates(): AgentDisplayState[] {

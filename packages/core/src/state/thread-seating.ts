@@ -12,14 +12,14 @@ export const EXTRA_NAMES = ["Nova", "Juno", "Milo", "Ada", "Theo", "Lux", "Kai",
 /** Extra teammates' ids start like this, so they can never clash with a roster id. */
 export const EXTRA_PREFIX = "extra:";
 
-/** One session to seat. `end` is when it stops holding its teammate (its end, or 30 quiet minutes after its last note). */
+/** One session to seat. `end` is when it stops holding its teammate (see `seatEnd`: its end, a finished report, or quiet time). */
 export interface SeatingInput {
   /** The session's key in the engine. */
   readonly key: string;
   readonly sessionId: string;
-  /** When the session's first note arrived, in milliseconds since the epoch. */
+  /** When this stay began: the first note, or the first note after it had let go of its seat. */
   readonly start: number;
-  /** When it stops holding a teammate; `Infinity` while it waits for the owner. */
+  /** When it stops holding a teammate. Never `Infinity`: a thread waiting for the owner lets go after 4 hours. */
   readonly end: number;
   /**
    * The skill the thread needs: the id of the teammate whose role it named (seat-threads-by-role). Absent when it
