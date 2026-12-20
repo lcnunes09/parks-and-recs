@@ -67,7 +67,7 @@ test("in the Threads panel a thread with no role is a dashed holding-place row y
   const panel = page.getByRole("complementary", { name: "Threads" });
   const row = panel.locator("article.thread-row.holding");
   await expect(row).toBeVisible();
-  await expect(row).toContainText("No role yet");
+  await expect(row).toContainText("Role not chosen");
   const border = await row.evaluate((el) => getComputedStyle(el).borderTopStyle);
   expect(border).toBe("dashed");
   await expect(row.getByLabel("Choose a role")).toHaveCount(0);
