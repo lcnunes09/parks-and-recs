@@ -216,6 +216,9 @@ relay without it can at worst serve an older genuine reporter.
 3. Deploy the relay once so it serves the note and file without a key: `cd apps/relay && npx wrangler deploy`
    (`parks-update` does it for you from then on). A cloud computer's setup script runs before its environment adds
    the key to requests, so a download that needs a key answers 401 and nothing installs. Notes still need their keys.
+   The command ends with one line: "Nothing to do" or "Nothing to paste" when the line did not change, or the
+   one step needed (with the line) when it did. `--show-line` prints the line whenever you want it. Running it
+   again with the same reporter changes nothing online.
 4. When you update the office, `parks-update` does steps 1 and 3 for you. It says "Your cloud setup line is
    unchanged" when there is nothing to paste. `npm run office:sync-cloud` runs just those two steps (for example
    after `npx wrangler login`).
