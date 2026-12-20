@@ -188,3 +188,17 @@ export function installLook(look: InstallLookName): InstallLook {
   if (look === "ready" || look === "installed") return { tone: "green", dashed: false };
   return { tone: "slate", dashed: look === "missing" || look === "refused" };
 }
+
+/**
+ * The short line for a project's Latest release block (release-board-cleanup): one of four plain statuses, in words
+ * as well as a look for the icon. Offline or refused keep the last status; only the long words explain them.
+ */
+export function installLineWords(view: InstallView): {
+  readonly look: InstallLookName;
+  readonly text: string;
+} {
+  if (view.status === "installed") return { look: "installed", text: "Installed" };
+  if (view.status === "ready") return { look: "ready", text: "Ready: run parks-update" };
+  if (view.status === "missing") return { look: "missing", text: "Did not appear" };
+  return { look: "building", text: "Building the install file" };
+}

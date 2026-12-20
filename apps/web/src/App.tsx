@@ -11,6 +11,7 @@ import {
   visibleGroups,
   panelCounts,
   phaseWords,
+  releaseNeedsYou,
 } from "./office-model/index.ts";
 import { projectFilterWords } from "./panels/project-filter-words.ts";
 import { ArchiveTab } from "./panels/ArchiveTab.tsx";
@@ -299,7 +300,7 @@ export function App({
     return needsYouQueue(waitingRows, modelQuestions, featureAsks(openFeatures, waitingRows));
   }, [panelRows, archive, questions, onAnswer, features]);
   // One number for everything that waits on you: the summary line, the panel, the tab, the lantern and the N key.
-  const waitingOnYou = queue.count + officeCode.waiting.length + releases.open.length;
+  const waitingOnYou = queue.count + officeCode.waiting.length + releaseNeedsYou(releases).length;
   useTabAlert(queue.count, alerts.tabCount && status !== "no-key", iconSvg);
   useJumpKey(queue.agents, selected, select, alerts.jumpKey && status !== "no-key");
 
@@ -430,7 +431,7 @@ export function App({
           {...(onApproveFeature ? { onApproveFeature } : {})}
           {...(onChooseRole ? { onChooseRole } : {})}
           joinRequests={officeCode.waiting}
-          releases={releases.open}
+          releases={releaseNeedsYou(releases)}
           releaseCards={releases}
           onReviewRelease={setReleaseOpen}
           {...(officeCodeActions ? { onJoinAnswer: officeCodeActions.answer } : {})}

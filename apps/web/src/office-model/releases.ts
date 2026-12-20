@@ -33,6 +33,16 @@ export interface ReleaseEntry {
   readonly askedBy?: AskedBy;
   /** Only on a done card: whether the release can be installed yet. A quiet status, never an ask. */
   readonly install?: InstallView;
+  /** Set by the office when this version is already out (release-board-cleanup): no Release, closes by itself. */
+  readonly settled?: { readonly at: number; readonly link?: string };
+}
+
+/** One project's latest published release, with this computer's install line. */
+export interface LatestRelease {
+  readonly version: string;
+  readonly at: number;
+  readonly link?: string;
+  readonly install?: InstallView;
 }
 
 export interface ReleasesView {
@@ -48,6 +58,8 @@ export interface ReleasesView {
   readonly askedDropped: number;
   /** How many requests were refused today. Counted, never listed. */
   readonly refusedToday: number;
+  /** The latest release of each project that has one, by "owner/name". */
+  readonly latest: Readonly<Record<string, LatestRelease>>;
   /** The install status of each project's latest release, by "owner/name": what the Releases table shows. */
   readonly installs?: Readonly<Record<string, InstallView>>;
   /** This computer's own name, for "Installed on {name}". */
@@ -63,6 +75,7 @@ export const NO_RELEASES: ReleasesView = {
   asked: [],
   askedDropped: 0,
   refusedToday: 0,
+  latest: {},
 };
 
 const MAX_NOTES = 20_000;
@@ -128,6 +141,33 @@ function parseAskedBy(v: unknown): AskedBy | undefined {
   };
 }
 
+const HTTPS = /^https:\/\//;
+
+function parseSettled(v: unknown): ReleaseEntry["settled"] {
+  if (!isObject(v) || typeof v.at !== "number" || !Number.isFinite(v.at)) return undefined;
+  const link = typeof v.link === "string" && HTTPS.test(v.link) ? v.link.slice(0, 300) : undefined;
+  return { at: v.at, ...(link === undefined ? {} : { link }) };
+}
+
+function parseLatest(v: unknown): Record<string, LatestRelease> {
+  if (!isObject(v)) return {};
+  const found = new Map<string, LatestRelease>();
+  for (const [repo, block] of Object.entries(v).slice(0, 50)) {
+    if (!REPO_KEY.test(repo) || !isObject(block)) continue;
+    if (typeof block.version !== "string" || typeof block.at !== "number") continue;
+    const address: unknown = block.link;
+    const install = parseInstall(block.install);
+    const one: LatestRelease = {
+      version: block.version.slice(0, 40),
+      at: block.at,
+      ...(typeof address === "string" && HTTPS.test(address) ? { link: address.slice(0, 300) } : {}),
+      ...(install === undefined ? {} : { install }),
+    };
+    found.set(repo, one);
+  }
+  return Object.fromEntries(found);
+}
+
 function parseEntry(v: unknown): ReleaseEntry | undefined {
   if (!isObject(v)) return undefined;
   const { id, repo, version, sha, notes, state } = v;
@@ -139,6 +179,7 @@ function parseEntry(v: unknown): ReleaseEntry | undefined {
   const lastTag = text(v.lastTag, 40);
   const askedBy = parseAskedBy(v.askedBy);
   const install = parseInstall(v.install);
+  const settled = parseSettled(v.settled);
   return {
     id: id.slice(0, 64),
     repo: repo.slice(0, 140),
@@ -157,6 +198,7 @@ function parseEntry(v: unknown): ReleaseEntry | undefined {
     suggested: v.suggested === true,
     ...(askedBy === undefined ? {} : { askedBy }),
     ...(install === undefined ? {} : { install }),
+    ...(settled === undefined ? {} : { settled }),
   };
 }
 
@@ -203,6 +245,7 @@ export function parseReleasesView(value: unknown): ReleasesView | undefined {
       : [],
     askedDropped: count(value.askedDropped),
     refusedToday: count(value.refusedToday),
+    latest: parseLatest(value.latest),
     ...(installs === undefined ? {} : { installs }),
     ...(typeof value.computerName === "string" && DEVICE.test(value.computerName)
       ? { computerName: value.computerName }
@@ -222,7 +265,8 @@ export function cardKind(entry: ReleaseEntry): CardKind {
 
 /** The releases that wait for you: a ready card to press, or a stopped one to read and check again. */
 export function releaseNeedsYou(view: ReleasesView): readonly ReleaseEntry[] {
-  return view.open;
+  // A card whose version is already out waits for nothing: it only says so, then closes.
+  return view.open.filter((entry) => entry.settled === undefined);
 }
 
 /** The project's own name: what follows the owner in "owner/name". */
@@ -331,4 +375,22 @@ export function boardFlags(view: ReleasesView): readonly BoardFlag[] {
     if (kind !== undefined) flags.push({ repo, kind });
   }
   return flags;
+}
+
+/** How many releases History shows before the "Show older" button. */
+export const HISTORY_SHOWN = 3;
+
+/**
+ * The releases for History: every project's latest is left out (its own block shows it), the rest newest first.
+ * `older` is how many more the "Show older" button opens.
+ */
+export function shortHistory(view: ReleasesView): {
+  readonly shown: readonly ReleaseHistoryRow[];
+  readonly older: readonly ReleaseHistoryRow[];
+} {
+  const rest = releaseHistory(view).filter((row) => {
+    const latest = new Map(Object.entries(view.latest)).get(row.repo);
+    return latest === undefined || latest.version !== row.version;
+  });
+  return { shown: rest.slice(0, HISTORY_SHOWN), older: rest.slice(HISTORY_SHOWN) };
 }

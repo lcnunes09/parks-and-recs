@@ -88,8 +88,8 @@ describe("Rosa's release board (spec: The office shows what Rosa is doing)", () 
   it("says plainly when there is nothing yet", () => {
     render(<ReleaseBoard view={view()} onReview={vi.fn()} onRelease={vi.fn()} onClose={vi.fn()} />);
     expect(screen.getByText("Nothing waiting for you.")).toBeTruthy();
-    expect(screen.getByText("Nothing held.")).toBeTruthy();
-    expect(screen.getByText("No releases yet.")).toBeTruthy();
+    expect(screen.queryByText("Nothing held.")).toBeNull();
+    expect(screen.queryByText("No releases yet.")).toBeNull();
   });
 });
 

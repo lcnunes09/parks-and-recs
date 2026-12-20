@@ -233,7 +233,7 @@ for (const [device, viewport] of [
         await table.getByRole("button", { name: "Open the release board" }).click();
         const board = page.getByRole("dialog", { name: "Release board" });
         await expect(board).toContainText("1 waiting for you · 3 held");
-        const group = board.getByRole("region", { name: "Asked, not recognised" });
+        const group = board.getByRole("region", { name: "Unknown thread asked for a release" });
         await expect(group.getByRole("listitem")).toHaveCount(3);
         await expect(group).toContainText("Your office has never heard from a thread with this id.");
         await expect(group).toContainText("This thread reported as Builder, not Release keeper.");
@@ -242,7 +242,7 @@ for (const [device, viewport] of [
         expect(await board.textContent()).not.toMatch(BANNED);
         await page.waitForTimeout(400);
         await shot(page, "request-board");
-        await group.getByRole("button", { name: "Open the card anyway" }).first().click();
+        await group.getByRole("button", { name: "Look at the card" }).first().click();
         await expect(group).toContainText("Card opened. It waits in Needs you.");
         await group.getByRole("button", { name: "Dismiss" }).first().click();
         await expect(group).toContainText("Dismissed. The thread was told it was not accepted.");
@@ -263,7 +263,7 @@ for (const [device, viewport] of [
         await page.getByRole("tab", { name: /^(Control tower|Tower)$/ }).click();
         await page.getByRole("button", { name: "Open the release board" }).click();
         const board = page.getByRole("dialog", { name: "Release board" });
-        await expect(board.getByRole("button", { name: "Open the card anyway" })).toHaveCount(5);
+        await expect(board.getByRole("button", { name: "Look at the card" })).toHaveCount(5);
         await expect(board.getByRole("button", { name: "Show 9 more" })).toBeVisible();
         await shot(page, "request-board-many");
       });
@@ -278,6 +278,6 @@ test("nothing held, nothing drawn", async ({ page }) => {
   await page.getByRole("button", { name: "Open the release board" }).click();
   const board = page.getByRole("dialog", { name: "Release board" });
   await expect(board).toBeVisible();
-  await expect(board.getByText(/Asked, not recognised/)).toHaveCount(0);
+  await expect(board.getByText(/Unknown thread asked for a release/)).toHaveCount(0);
   await expect(page.getByText(/^Requests ·/)).toHaveCount(0);
 });

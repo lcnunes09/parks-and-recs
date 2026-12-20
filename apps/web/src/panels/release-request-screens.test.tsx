@@ -170,18 +170,18 @@ describe("Rosa's board: askers the office does not recognise", () => {
 
   it("draws nothing for the list when nothing is held: no heading, count or empty message", () => {
     board(view());
-    expect(screen.queryByText(/Asked, not recognised/)).toBeNull();
+    expect(screen.queryByText(/Unknown thread asked for a release/)).toBeNull();
     expect(screen.queryByText(/\d+ held/)).toBeNull();
   });
 
   it("shows the header count and the group with its hint", () => {
     board(view({ open: [entry()], asked: [held("a"), held("b")] }));
-    expect(screen.getByText("1 waiting for you · 2 held")).toBeTruthy();
-    const group = screen.getByRole("region", { name: "Asked, not recognised" });
-    expect(within(group).getByRole("heading", { name: /Asked, not recognised/ })).toBeTruthy();
+    expect(screen.getByText("1 waiting for you")).toBeTruthy();
+    const group = screen.getByRole("region", { name: "Unknown thread asked for a release" });
+    expect(within(group).getByRole("heading", { name: /Unknown thread asked for a release/ })).toBeTruthy();
     expect(
       within(group).getByText(
-        "These asked for a release, but your office does not know who is asking. Nothing opens by itself.",
+        "A thread asked for a release, but your office has not seen it before. Nothing is released unless you open the card and press Release.",
       ),
     ).toBeTruthy();
     expect(within(group).getAllByRole("listitem")).toHaveLength(2);
@@ -200,14 +200,11 @@ describe("Rosa's board: askers the office does not recognise", () => {
     );
     const row = screen.getByRole("listitem", { name: /Release v0\.17\.0/ });
     expect(within(row).getByText("Release v0.17.0")).toBeTruthy();
-    expect(within(row).getByText("Claims to be the Release keeper")).toBeTruthy();
+    expect(within(row).getByText("Says it is the Release keeper")).toBeTruthy();
     expect(within(row).getByText("a3a91b")).toBeTruthy();
     expect(within(row).getByText("This thread reported as Builder, not Release keeper.")).toBeTruthy();
     expect(within(row).getByText("Said by the thread (not checked):")).toBeTruthy();
     expect(within(row).getByText("“Main is green and the notes are ready.”")).toBeTruthy();
-    expect(
-      within(row).getByText("Opening the card only shows it. Nothing is published until you press Release."),
-    ).toBeTruthy();
   });
 
   it("titles a request for any version", () => {
@@ -218,7 +215,7 @@ describe("Rosa's board: askers the office does not recognise", () => {
 
   it("opens the card anyway with one press, no question first, then says where it went", () => {
     const onAskedPress = board(view({ asked: [held("a")] }));
-    fireEvent.click(screen.getByRole("button", { name: "Open the card anyway" }));
+    fireEvent.click(screen.getByRole("button", { name: "Look at the card" }));
     expect(onAskedPress).toHaveBeenCalledWith({ action: "open-anyway", id: "a" });
     expect(screen.queryByRole("dialog", { name: /sure/i })).toBeNull();
     expect(
@@ -249,9 +246,9 @@ describe("Rosa's board: askers the office does not recognise", () => {
   it("shows the first five of many, then asks, and says what was dropped", () => {
     const many = Array.from({ length: 12 }, (_, i) => held(`m${String(i).padStart(2, "0")}`));
     board(view({ asked: many, askedDropped: 2 }));
-    expect(screen.getAllByRole("button", { name: "Open the card anyway" })).toHaveLength(5);
+    expect(screen.getAllByRole("button", { name: "Look at the card" })).toHaveLength(5);
     fireEvent.click(screen.getByRole("button", { name: "Show 7 more" }));
-    expect(screen.getAllByRole("button", { name: "Open the card anyway" })).toHaveLength(12);
+    expect(screen.getAllByRole("button", { name: "Look at the card" })).toHaveLength(12);
     expect(
       screen.getByText(
         "2 older requests were dropped to keep this list short. Their threads were told they were not accepted.",
@@ -269,9 +266,7 @@ describe("Rosa's board: askers the office does not recognise", () => {
         now={NOW}
       />,
     );
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Open the card anyway" }).disabled).toBe(
-      true,
-    );
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Look at the card" }).disabled).toBe(true);
   });
 
   it("writes expired and dismissed requests as quiet history lines, with no buttons", () => {

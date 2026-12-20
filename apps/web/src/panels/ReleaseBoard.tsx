@@ -5,8 +5,8 @@ import {
   heldTitle,
   projectColour,
   projectOf,
-  releaseHistory,
   requestHistoryLines,
+  shortHistory,
   shortThreadId,
   type HeldRequest,
   type ReleaseEntry,
@@ -15,6 +15,8 @@ import {
   type RequestLine,
 } from "../office-model/index.ts";
 import { ProjectChip } from "./Avatar.tsx";
+import { installLineWords } from "../office-model/release-install.ts";
+import { Icon } from "./InstallStatus.tsx";
 import type { AskedPress } from "./ReleaseCard.tsx";
 
 export interface ReleaseBoardProps {
@@ -31,6 +33,61 @@ export interface ReleaseBoardProps {
   readonly onAskedPress?: (press: AskedPress) => void;
   /** The time now. Left out, the clock. */
   readonly now?: number;
+}
+
+const whenWords = (at: number): string =>
+  new Date(at).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+/** The latest release of each project: version, time, link, and this computer's install line. */
+function LatestRelease({ view }: { readonly view: ReleasesView }) {
+  const order = [
+    ...view.projects,
+    ...Object.keys(view.latest).filter((repo) => !view.projects.includes(repo)),
+  ];
+  const latest = new Map(Object.entries(view.latest));
+  const blocks = order.flatMap((repo) => {
+    const one = latest.get(repo);
+    return one === undefined ? [] : [{ repo, one }];
+  });
+  if (blocks.length === 0) return null;
+  const computer = view.computerName ?? "This computer";
+  return (
+    <section aria-label="Latest release">
+      <h3>Latest release</h3>
+      <ul className="latest-list">
+        {blocks.map(({ repo, one }) => {
+          const line = one.install === undefined ? undefined : installLineWords(one.install);
+          return (
+            <li key={repo} className="latest-block" aria-label={`${projectOf(repo)} ${one.version}`}>
+              <p className="latest-head">
+                <Project repo={repo} />
+                <strong className="version">{one.version}</strong>
+              </p>
+              <p className="latest-meta">
+                <span className="when">{`Published ${whenWords(one.at)}`}</span>
+                {one.link !== undefined && (
+                  <a href={one.link} target="_blank" rel="noreferrer">
+                    Open ↗
+                  </a>
+                )}
+              </p>
+              {line !== undefined && (
+                <p className={`install-line ${line.look}`}>
+                  <Icon look={line.look} />
+                  <span>{`${computer} · ${line.text}`}</span>
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 }
 
 /** Rows shown before "Show more": a leaked key must not be able to fill the panel. */
@@ -63,14 +120,14 @@ function HeldRow({
 }) {
   const title = heldTitle(row.version);
   return (
-    <li className="held-row" aria-label={`${title}, not recognised`}>
+    <li className="held-row" aria-label={`${title}, from an unknown thread`}>
       <p className="held-title">
         <strong>{title}</strong>
         <span className="when">{askedWhen(row.at, Date.now())}</span>
       </p>
       <p className="held-meta">
         <Project repo={row.repo} />
-        <span>Claims to be the Release keeper</span>
+        <span>Says it is the Release keeper</span>
         <span aria-hidden="true">·</span>
         <span>
           {"thread "}
@@ -93,7 +150,7 @@ function HeldRow({
             onPress?.("open-anyway");
           }}
         >
-          Open the card anyway
+          Look at the card
         </button>
         <button
           type="button"
@@ -105,9 +162,6 @@ function HeldRow({
           Dismiss
         </button>
       </div>
-      <p className="held-foot">
-        Opening the card only shows it. Nothing is published until you press Release.
-      </p>
     </li>
   );
 }
@@ -129,7 +183,9 @@ function requestLineWords(line: RequestLine, now: number): string {
  * It holds no notes and no tokens; the card is where you read and decide.
  */
 export function ReleaseBoard({ view, onReview, onRelease, onClose, onAskedPress, now }: ReleaseBoardProps) {
-  const history = releaseHistory(view);
+  const { shown: recent, older } = shortHistory(view);
+  const [showOlder, setShowOlder] = useState(false);
+  const history = showOlder ? [...recent, ...older] : recent;
   const requestLines = requestHistoryLines(view);
   const stopped = (e: ReleaseEntry) => e.state !== "ready";
   const [answered, setAnswered] = useState<readonly Answered[]>([]);
@@ -149,7 +205,7 @@ export function ReleaseBoard({ view, onReview, onRelease, onClose, onAskedPress,
   const open = view.open.length;
   const summary = [
     open > 0 ? `${String(open)} waiting for you` : "",
-    live.length > 0 ? `${String(live.length)} held` : "",
+    view.held.length > 0 ? `${String(view.held.length)} held` : "",
   ]
     .filter((part) => part !== "")
     .join(" · ");
@@ -202,14 +258,43 @@ export function ReleaseBoard({ view, onReview, onRelease, onClose, onAskedPress,
         )}
       </section>
 
-      {list.length > 0 && (
-        <section className="asked-group" aria-label="Asked, not recognised">
+      <LatestRelease view={view} />
+
+      {view.held.length > 0 && (
+        <section aria-label="Held">
           <h3>
-            Asked, not recognised
+            Held (you said not now)
+            <span className="asked-count">{String(view.held.length)}</span>
+          </h3>
+          <ul className="board-list">
+            {view.held.map((e) => (
+              <li key={e.id}>
+                <Project repo={e.repo} />
+                <span className="version">{e.version}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onRelease(e.id);
+                  }}
+                >
+                  Release this now
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="calm">Release this now re-runs every check first.</p>
+        </section>
+      )}
+
+      {list.length > 0 && (
+        <section className="asked-group" aria-label="Unknown thread asked for a release">
+          <h3>
+            Unknown thread asked for a release
             <span className="asked-count">{String(live.length)}</span>
           </h3>
           <p className="calm">
-            These asked for a release, but your office does not know who is asking. Nothing opens by itself.
+            A thread asked for a release, but your office has not seen it before. Nothing is released unless
+            you open the card and press Release.
           </p>
           <ul className="held-list">
             {list.map((item) =>
@@ -251,38 +336,9 @@ export function ReleaseBoard({ view, onReview, onRelease, onClose, onAskedPress,
         </section>
       )}
 
-      <section aria-label="Held">
-        <h3>Held (you said not now)</h3>
-        {view.held.length === 0 ? (
-          <p className="calm">Nothing held.</p>
-        ) : (
-          <>
-            <ul className="board-list">
-              {view.held.map((e) => (
-                <li key={e.id}>
-                  <Project repo={e.repo} />
-                  <span className="version">{e.version}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onRelease(e.id);
-                    }}
-                  >
-                    Release this now
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <p className="calm">Release this now re-runs every check first.</p>
-          </>
-        )}
-      </section>
-
-      <section aria-label="History">
-        <h3>History</h3>
-        {lines.length === 0 ? (
-          <p className="calm">No releases yet.</p>
-        ) : (
+      {lines.length > 0 && (
+        <section aria-label="History">
+          <h3>History</h3>
           <ul className="board-list history">
             {lines.map((line) =>
               "request" in line ? (
@@ -308,8 +364,19 @@ export function ReleaseBoard({ view, onReview, onRelease, onClose, onAskedPress,
               ),
             )}
           </ul>
-        )}
-      </section>
+          {!showOlder && older.length > 0 && (
+            <button
+              type="button"
+              className="more"
+              onClick={() => {
+                setShowOlder(true);
+              }}
+            >
+              {`Show older (${String(older.length)})`}
+            </button>
+          )}
+        </section>
+      )}
     </section>
   );
 }

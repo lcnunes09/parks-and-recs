@@ -4008,6 +4008,66 @@ a.thread-link {
   margin-left: auto;
 }
 
+.latest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.latest-block {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 6px;
+}
+
+.latest-block p {
+  margin: 0;
+}
+
+.latest-head,
+.latest-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.latest-head .version {
+  font-size: 1.15em;
+}
+
+.latest-meta {
+  color: var(--muted);
+}
+
+.latest-meta a {
+  margin-left: auto;
+}
+
+.latest-block .install-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+  color: var(--muted);
+}
+
+.latest-block .install-line.ready,
+.latest-block .install-line.installed {
+  color: var(--good, #1f7a4d);
+}
+
+.latest-block .install-line svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
 .board-list.history li .when {
   display: grid;
   min-width: 96px;

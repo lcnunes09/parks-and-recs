@@ -20,6 +20,7 @@ export const E2E_GROUPS: Readonly<Record<string, readonly string[]>> = {
     "quiet-work.spec.ts",
     "model-notes-design.spec.ts",
     "no-desk-design.spec.ts",
+    "release-board-cleanup-design.spec.ts",
   ],
   panels: [
     "release-card.spec.ts",
