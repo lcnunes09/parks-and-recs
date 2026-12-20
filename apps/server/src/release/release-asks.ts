@@ -186,14 +186,15 @@ export class ReleaseAsks {
 
   /** A card changed (the owner pressed something, or it was checked again): tell its asker, if a request opened it. */
   async entryChanged(entry: ReleaseEntry): Promise<void> {
-    const seen = this.#deps.book.seenByEntry(entry.id);
-    if (seen === undefined) return;
+    // Every request that shares the card hears of the change, and none is left "open" to be brought back later.
     const { status, ...extra } = statusOf(entry);
-    if (status === "not-now" && entry.version !== "")
-      this.#deps.book.rememberNotNow(entry.repo, entry.version, this.#deps.now());
-    if (seen.outcome === status) return;
-    this.#deps.book.setOutcome(seen.id, status);
-    await this.#tell(seen.id, status, extra);
+    for (const seen of this.#deps.book.allSeenByEntry(entry.id)) {
+      if (status === "not-now" && entry.version !== "")
+        this.#deps.book.rememberNotNow(entry.repo, entry.version, this.#deps.now());
+      if (seen.outcome === status) continue;
+      this.#deps.book.setOutcome(seen.id, status);
+      await this.#tell(seen.id, status, extra);
+    }
   }
 
   /** After a restart the desk is empty: open again the cards of requests that were still waiting for the owner. */
