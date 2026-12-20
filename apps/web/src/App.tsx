@@ -155,6 +155,7 @@ export function App({
   const modelRules = useStore(store, (s) => s.modelRules);
   const alerts = useStore(store, (s) => s.alerts);
   const officeCode = useStore(store, (s) => s.officeCode);
+  const pullRequests = useStore(store, (s) => s.pullRequests);
   const releases = useStore(store, (s) => s.releases);
   const [releaseOpen, setReleaseOpen] = useState<string | undefined>();
   const [boardOpen, setBoardOpen] = useState(false);
@@ -435,6 +436,7 @@ export function App({
                 codeResult={codeResult}
                 phone={narrow}
                 releases={releases}
+                githubReading={pullRequests}
                 onOpenReleaseBoard={() => {
                   setBoardOpen(true);
                 }}

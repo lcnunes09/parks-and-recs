@@ -1,4 +1,4 @@
-import type { PullRequestRecord, PullRequestSource } from "@parks-and-recs/core";
+import type { PullRequestRecord, PullRequestSource, ReadRepo } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
 import { GithubRefusedError } from "./github-pull-requests.ts";
 import { PullRequestWatch, WATCH_MAX_MS, WATCH_MIN_MS } from "./pull-request-watch.ts";
@@ -27,7 +27,7 @@ function setup(
   const changes: string[] = [];
   const watch = new PullRequestWatch({
     source,
-    repos: options.repos ?? ["o/r"],
+    repos: (options.repos ?? ["o/r"]).map((repo): ReadRepo => ({ repo, source: "clone" })),
     hasToken: "token" in options ? options.token !== undefined : true,
     changed: () => changes.push("changed"),
   });
@@ -40,8 +40,48 @@ describe("the pull request watch", () => {
       const { watch, asked } = setup([[rec(1)]], options);
       expect(await watch.poll()).toBeGreaterThanOrEqual(WATCH_MAX_MS);
       expect(asked).toEqual([]);
-      expect(watch.reading()).toEqual({ status: "not_connected", records: [] });
+      expect(watch.reading()).toMatchObject({ status: "not_connected", records: [] });
     }
+  });
+
+  it("says which repositories it reads, and that it has no token, so a window can explain what is missing", async () => {
+    const none = setup([[rec(1)]], { token: undefined });
+    expect(none.watch.reading()).toMatchObject({
+      hasToken: false,
+      repos: [{ repo: "o/r", state: "not-yet" }],
+    });
+    const { watch } = setup([[rec(1)]], { repos: ["o/r", "o/s"] });
+    await watch.poll();
+    expect(watch.reading()).toMatchObject({
+      hasToken: true,
+      repos: [
+        { repo: "o/r", source: "clone", state: "read" },
+        { repo: "o/s", source: "clone", state: "read" },
+      ],
+    });
+  });
+
+  it("marks only the repository the token cannot see, and keeps reading the others", async () => {
+    const source: PullRequestSource = {
+      list: (repo) =>
+        repo === "o/s" ? Promise.reject(new GithubRefusedError(404)) : Promise.resolve([rec(1)]),
+    };
+    const watch = new PullRequestWatch({
+      source,
+      repos: [
+        { repo: "o/r", source: "clone" },
+        { repo: "o/s", source: "added" },
+      ],
+      hasToken: true,
+      changed: () => undefined,
+    });
+    await watch.poll();
+    expect(watch.reading().status).toBe("connected");
+    expect(watch.reading().records).toEqual([rec(1)]);
+    expect(watch.reading().repos).toEqual([
+      { repo: "o/r", source: "clone", state: "read" },
+      { repo: "o/s", source: "added", state: "refused" },
+    ]);
   });
 
   it("reads each listed repository and says it is connected", async () => {
@@ -88,14 +128,15 @@ describe("the pull request watch", () => {
     await watch.poll();
     expect(watch.reading().status).toBe("old");
     await watch.poll();
-    expect(watch.reading()).toEqual({ status: "connected", records: [rec(2)] });
+    expect(watch.reading()).toMatchObject({ status: "connected", records: [rec(2)] });
   });
 
   it("falls back to not connected, and drops what it read, when the token is refused", async () => {
     const { watch, changes } = setup([[rec(1)], new GithubRefusedError(401)]);
     await watch.poll();
     await watch.poll();
-    expect(watch.reading()).toEqual({ status: "not_connected", records: [] });
+    expect(watch.reading()).toMatchObject({ status: "not_connected", records: [] });
+    expect(watch.reading().repos).toEqual([{ repo: "o/r", source: "clone", state: "refused" }]);
     expect(changes).toHaveLength(2);
   });
 

@@ -13,6 +13,7 @@ import {
   type PlanLimits,
   type PlanView,
   mergedPullRequests,
+  resolveReadRepos,
   type PullRequestSource,
   type Roster,
   type SeatedMember,
@@ -100,6 +101,11 @@ export interface OfficeDeps {
    * office reads nothing and works from its threads alone.
    */
   readonly githubRepos?: readonly string[];
+  /**
+   * The address of this clone's own git origin. The office always reads that repository's pull requests, so nothing
+   * has to be typed for it. Others are added on this computer with `npm run office:github-repos`.
+   */
+  readonly githubOriginUrl?: string;
   /** Stands in for GitHub in tests. Left out, the real reader is used once a read token is set. */
   readonly pullRequestSource?: PullRequestSource;
 }
@@ -143,6 +149,7 @@ export async function startOffice({
   funWriter,
   updateChecks,
   githubRepos = [],
+  githubOriginUrl,
   pullRequestSource,
 }: OfficeDeps): Promise<RunningOffice> {
   const token = ensureToken(config.tokenPath);
@@ -218,9 +225,14 @@ export async function startOffice({
   // What the office can read of pull requests, read-only (read-pr-state-for-phases). The token stays in this file's
   // settings: it goes to GitHub and nowhere else, never to a window, a log or the database.
   const readToken = settingOf(officeEnv, "GITHUB_READ_TOKEN");
+  const addedRepos = settingOf(officeEnv, "GITHUB_REPOS");
   const pullRequestWatch = new PullRequestWatch({
     source: pullRequestSource ?? githubPullRequestSource({ token: readToken ?? "" }),
-    repos: githubRepos,
+    repos: resolveReadRepos({
+      ...(githubOriginUrl !== undefined ? { originUrl: githubOriginUrl } : {}),
+      ...(addedRepos !== undefined ? { added: addedRepos } : {}),
+      roster: githubRepos,
+    }),
     hasToken: readToken !== undefined && readToken.length > 0,
     changed: () => {
       projection.refresh();

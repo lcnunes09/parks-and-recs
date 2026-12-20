@@ -18,7 +18,11 @@ afterEach(async () => {
   for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-async function start(officeEnv?: string, funWriter?: Writer) {
+async function start(
+  officeEnv?: string,
+  funWriter?: Writer,
+  extra: Partial<Parameters<typeof startOffice>[0]> = {},
+) {
   const home = mkdtempSync(join(tmpdir(), "office-home-"));
   tempDirs.push(home);
   const config = loadConfig({ OFFICE_HOME: home, OFFICE_PORT: String(await freePort()) }, "/unused");
@@ -32,6 +36,7 @@ async function start(officeEnv?: string, funWriter?: Writer) {
     say: (message) => said.push(message),
     hostname: "home-pc.local",
     ...(funWriter !== undefined ? { funWriter } : {}),
+    ...extra,
   });
   running.push(office);
   return { office, config, said };
@@ -212,6 +217,47 @@ describe("startOffice", () => {
     const on = await start(`${TOKEN}OFFICE_ANSWERS=on\n`);
     expect((await ask(on.office.address.port)).status).toBe(201);
     expect(on.said).toContain("Answering approvals from the office is on.");
+  });
+});
+
+describe("the repositories the office reads for pull request state", () => {
+  async function pullRequestsSeen(port: number): Promise<{ repos: unknown; hasToken: unknown }> {
+    const socket = new WebSocket(`ws://127.0.0.1:${String(port)}/live`);
+    const first = new Promise<string>((resolve) => {
+      socket.addEventListener("message", (event) => {
+        resolve(String(event.data));
+      });
+    });
+    await new Promise((resolve) => {
+      socket.addEventListener("open", resolve, { once: true });
+    });
+    socket.send("t".repeat(43));
+    const message = JSON.parse(await first) as { pullRequests: { repos: unknown; hasToken: unknown } };
+    socket.close();
+    return message.pullRequests;
+  }
+
+  it("reads this clone's own repository with nothing listed, then the ones added on this computer", async () => {
+    const { office } = await start(
+      `${TOKEN}GITHUB_READ_TOKEN=github_pat_x\nGITHUB_REPOS=acme/hub\n`,
+      undefined,
+      {
+        githubOriginUrl: "git@github.com:me/office.git",
+        githubRepos: ["me/office", "team/shared"],
+      },
+    );
+    const seen = await pullRequestsSeen(office.address.port);
+    expect(seen.hasToken).toBe(true);
+    expect(seen.repos).toEqual([
+      { repo: "me/office", source: "clone", state: "not-yet" },
+      { repo: "acme/hub", source: "added", state: "not-yet" },
+      { repo: "team/shared", source: "roster", state: "not-yet" },
+    ]);
+  });
+
+  it("reads nothing when there is no origin, nothing added and no roster list", async () => {
+    const { office } = await start(TOKEN);
+    expect((await pullRequestsSeen(office.address.port)).repos).toEqual([]);
   });
 });
 

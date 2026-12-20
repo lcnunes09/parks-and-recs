@@ -3,6 +3,8 @@
  * text, author, comment or file, so nothing a pull request says can reach the office or steer it.
  */
 
+import type { ReadRepoSource } from "./github-repos.ts";
+
 export type PullRequestState = "draft" | "open" | "merged" | "closed";
 
 /** One pull request as the reader keeps it. `at` is when it was merged or closed (ms since the epoch), when known. */
@@ -25,10 +27,23 @@ export interface PullRequestSource {
 /** Whether the office can read GitHub right now: not set up, reading fine, or the last good answer has gone stale. */
 export type PullRequestStatus = "connected" | "not_connected" | "old";
 
-/** What windows are told: the records and how far to trust them. */
+/** How reading one repository went: not tried yet (or not possible), read fine, or GitHub said the token cannot see it. */
+export type RepoReadState = "not-yet" | "read" | "refused";
+
+/** One repository the office is set to read, where it came from, and how reading it went. */
+export interface RepoReading {
+  readonly repo: string;
+  readonly source: ReadRepoSource;
+  readonly state: RepoReadState;
+}
+
+/** What windows are told: the records and how far to trust them, and which repositories are read (or not). */
 export interface PullRequestReading {
   readonly status: PullRequestStatus;
   readonly records: readonly PullRequestRecord[];
+  readonly repos?: readonly RepoReading[];
+  /** Whether a read token is set on this computer (never the token itself). */
+  readonly hasToken?: boolean;
 }
 
 /** The same "owner/repo#12" name a thread's note carries for the pull request it opened. */

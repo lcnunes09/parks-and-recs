@@ -13,7 +13,7 @@
    author, comment or file (data minimisation; the same allow-list habit as the hooks). The server's adapter calls
    GitHub's REST API with `GET` only (`pulls` and the check-runs of each head), through the existing proxy-aware
    fetch. Core never imports the adapter (dependency inversion), so tests use a fake source.
-2. **Which repositories.** A `github_repos` list in the team list (`team/roster.yaml`), validated as `owner/name`.
+2. **Which repositories.** This clone's own repository (from its git origin), plus the ones added on this computer (`GITHUB_REPOS` in `office.env`, written by `npm run office:github-repos`), plus an optional `github_repos` list in the team list (`team/roster.yaml`). Every name is validated as `owner/name`. The Control tower card shows which are read.
    Empty or missing means "not connected". Nothing is read outside the list.
 3. **Token.** `GITHUB_READ_TOKEN` in `.env`, a fine-grained token with read-only access to pull requests, checks and
    metadata for the listed repositories. It is never logged, never sent to the browser and never committed. The
