@@ -483,6 +483,7 @@ export function App({
                 features={features}
                 threads={threads}
                 pullRequestHealth={pullRequestHealth}
+                pullRequestFacts={pullRequestFacts}
                 ceoLook={ceoLook}
                 onOpenYou={() => {
                   openYou(true);

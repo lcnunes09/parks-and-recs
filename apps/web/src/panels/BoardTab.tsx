@@ -1,11 +1,11 @@
 import { useState } from "react";
 import {
-  pullRequestBadge,
-  pullRequestUrl,
+  pullRequestLines,
   STAGES,
   stageWord,
   waitingForWords,
   type FeatureView,
+  type PullRequestFacts,
   type PullRequestHealthStatus,
   type ThreadBoard,
 } from "@parks-and-recs/core";
@@ -29,7 +29,7 @@ import { Avatar, ProjectChip } from "./Avatar.tsx";
 import { StepChip } from "./FeatureSteps.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 import { ModelChip } from "./ModelRule.tsx";
-import { PullRequestLine } from "./PullRequestLine.tsx";
+import { PullRequestLinesView } from "./PullRequestLines.tsx";
 import { TeammatesCount, TeammatesView } from "./TeammatesView.tsx";
 
 export interface BoardTabProps {
@@ -51,23 +51,27 @@ export interface BoardTabProps {
   readonly startView?: "threads" | "teammates";
   /** The status of each open pull request by "owner/repo#12", from a reading that can be trusted. */
   readonly pullRequestHealth?: ReadonlyMap<string, PullRequestHealthStatus>;
+  /** What GitHub says about each pull request, so ended ones fold into one quiet line. */
+  readonly pullRequestFacts?: PullRequestFacts;
 }
 
 const NO_HEALTH: ReadonlyMap<string, PullRequestHealthStatus> = new Map();
 
-/** The pull request line under "Doing now": the badge and the same status a thread row shows. */
+const NO_FACTS: PullRequestFacts = new Map();
+
+/** The pull request lines under "Doing now": one per pull request, the same lines and statuses a thread row shows. */
 function BoardPullRequest({
   row,
+  facts,
   health,
 }: {
   readonly row: AgentRow;
+  readonly facts: PullRequestFacts;
   readonly health: ReadonlyMap<string, PullRequestHealthStatus>;
 }) {
-  const ref = row.pullRequest;
-  const href = ref === undefined ? undefined : pullRequestUrl(ref);
-  const badge = ref === undefined ? undefined : pullRequestBadge(ref);
-  if (ref === undefined || href === undefined || badge === undefined) return null;
-  return <PullRequestLine pullRequest={{ href, badge }} status={health.get(ref.toLowerCase())} />;
+  const refs = row.pullRequests ?? (row.pullRequest === undefined ? [] : [row.pullRequest]);
+  if (refs.length === 0) return null;
+  return <PullRequestLinesView lines={pullRequestLines(refs, facts, health)} />;
 }
 
 const NO_THREADS: ThreadBoard = { lone: [], waiting: [] };
@@ -91,6 +95,7 @@ export function BoardTab({
   ceoLook,
   startView = "threads",
   pullRequestHealth = NO_HEALTH,
+  pullRequestFacts = NO_FACTS,
 }: BoardTabProps) {
   const [view, setView] = useState<"threads" | "teammates">(startView);
   // When nobody has reported a number, say so once and show dashes (spec: polish-office-ux, Quiet pages say so once).
@@ -171,7 +176,7 @@ export function BoardTab({
                     </td>
                     <td data-label="Doing now">
                       {doingWords(row)}
-                      <BoardPullRequest row={row} health={pullRequestHealth} />
+                      <BoardPullRequest row={row} facts={pullRequestFacts} health={pullRequestHealth} />
                     </td>
                     <td data-label="Project">
                       {row.project === undefined ? (

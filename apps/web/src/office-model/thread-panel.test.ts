@@ -1228,3 +1228,172 @@ describe("pull request health on rows (show-pull-request-health)", () => {
     }
   });
 });
+
+describe("one line per pull request on a row (show-one-line-per-pull-request)", () => {
+  type Status = "conflicts" | "failing" | "ready";
+  type Facts = Map<string, { state: "open" | "merged" | "closed" }>;
+  const waitingOn = (refs: string[], over: Partial<FeatureView> = {}): FeatureView =>
+    withoutHolder(
+      feature({
+        pullRequest: refs[0] as string,
+        pullRequests: refs,
+        waiting: "build",
+        canApprove: false,
+        working: [],
+        stage: "build",
+        ...over,
+      }),
+    );
+  const working = (refs: string[]): FeatureView =>
+    feature({ pullRequest: refs[0] as string, pullRequests: refs });
+  const build = (
+    features: FeatureView[],
+    facts: Facts,
+    health: ReadonlyMap<string, Status> = new Map(),
+    threads: ThreadBoard = NO_THREADS,
+  ) =>
+    buildThreadPanel({
+      rows: team,
+      features,
+      threads,
+      names: {},
+      now: NOW,
+      pullRequestFacts: facts,
+      pullRequestHealth: health,
+    });
+  const first = (result: ReturnType<typeof build>) => result.groups[0]?.rows[0];
+  const open = (...refs: string[]): Facts =>
+    new Map(refs.map((r) => [r.toLowerCase(), { state: "open" as const }]));
+
+  it("gives each open pull request a line, newest first, with its own status", () => {
+    const result = build(
+      [working(["o/r#247", "o/r#246"])],
+      open("o/r#246", "o/r#247"),
+      new Map<string, Status>([
+        ["o/r#246", "ready"],
+        ["o/r#247", "failing"],
+      ]),
+    );
+    const lines = first(result)?.pullRequestLines;
+    expect(lines?.open.map((l) => [l.number, l.status])).toEqual([
+      [247, "failing"],
+      [246, "ready"],
+    ]);
+  });
+
+  it("Show me and the badge open the newest open pull request, and the row has one Thread link", () => {
+    const result = build([working(["o/r#246", "o/r#247"])], open("o/r#246", "o/r#247"));
+    expect(first(result)?.links.pullRequest?.badge).toBe("PR 247");
+    expect(first(result)?.links.pullRequest?.href).toBe("https://github.com/o/r/pull/247");
+  });
+
+  it("folds ended pull requests into counts, and keeps the open line's status", () => {
+    const facts: Facts = new Map([
+      ["o/r#246", { state: "merged" }],
+      ["o/r#247", { state: "open" }],
+    ]);
+    const lines = first(
+      build([working(["o/r#246", "o/r#247"])], facts, new Map([["o/r#247", "ready"]])),
+    )?.pullRequestLines;
+    expect(lines?.open.map((l) => l.number)).toEqual([247]);
+    expect(lines?.merged).toBe(1);
+  });
+
+  it("makes two open pull requests one ask on her list, counted once", () => {
+    const result = build([waitingOn(["o/r#246", "o/r#247"])], open("o/r#246", "o/r#247"));
+    const rows = result.groups.flatMap((g) => g.rows);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.lookAt).toBe(2);
+    expect(result.groups[0]?.waiting).toBe(1);
+    expect(panelCounts(result)).toEqual(panelCounts(build([waitingOn(["o/r#246"])], open("o/r#246"))));
+  });
+
+  it("keeps the usual words for one open pull request", () => {
+    const result = build(
+      [waitingOn(["o/r#246", "o/r#240"])],
+      new Map([
+        ["o/r#246", { state: "open" }],
+        ["o/r#240", { state: "merged" }],
+      ]),
+    );
+    expect(first(result)?.lookAt).toBeUndefined();
+  });
+
+  it("says Ready to merge only when every open line is ready", () => {
+    const facts = open("o/r#246", "o/r#247");
+    const both = build(
+      [waitingOn(["o/r#246", "o/r#247"])],
+      facts,
+      new Map<string, Status>([
+        ["o/r#246", "ready"],
+        ["o/r#247", "ready"],
+      ]),
+    );
+    expect(first(both)?.readyToMerge).toBe(true);
+    const one = build(
+      [waitingOn(["o/r#246", "o/r#247"])],
+      facts,
+      new Map<string, Status>([
+        ["o/r#246", "ready"],
+        ["o/r#247", "conflicts"],
+      ]),
+    );
+    expect(first(one)?.readyToMerge).toBeUndefined();
+    expect(first(one)?.lookAt).toBe(2);
+  });
+
+  it("does not say Ready to merge when one open line has no reading", () => {
+    const result = build(
+      [waitingOn(["o/r#246", "o/r#247"])],
+      open("o/r#246", "o/r#247"),
+      new Map<string, Status>([["o/r#246", "ready"]]),
+    );
+    expect(first(result)?.readyToMerge).toBeUndefined();
+  });
+
+  it("counts a pull request nobody can read as open", () => {
+    const result = build([working(["o/r#9"])], new Map());
+    expect(first(result)?.pullRequestLines?.open).toHaveLength(1);
+  });
+
+  it("settles only when every pull request has ended", () => {
+    const merged: Facts = new Map([
+      ["o/r#246", { state: "merged" }],
+      ["o/r#247", { state: "open" }],
+    ]);
+    const stays = build([waitingOn(["o/r#246", "o/r#247"])], merged);
+    expect(stays.archived).toHaveLength(0);
+    const ended: Facts = new Map([
+      ["o/r#246", { state: "merged" }],
+      ["o/r#247", { state: "merged" }],
+    ]);
+    expect(build([waitingOn(["o/r#246", "o/r#247"])], ended).archived).toHaveLength(1);
+  });
+
+  it("shows the repository only when the row spans repositories", () => {
+    const same = first(build([working(["o/r#2", "o/r#1"])], open("o/r#1", "o/r#2")));
+    expect(same?.pullRequestLines?.spansRepos).toBe(false);
+    const across = first(build([working(["o/r#2", "p/other#1"])], open("o/r#2", "p/other#1")));
+    expect(across?.pullRequestLines?.spansRepos).toBe(true);
+  });
+
+  it("gives a thread with no feature the same lines", () => {
+    const threads: ThreadBoard = {
+      lone: [lone({ pullRequest: "o/r#5", pullRequests: ["o/r#6", "o/r#5"] })],
+      waiting: [],
+    };
+    const result = build([], open("o/r#5", "o/r#6"), new Map(), threads);
+    expect(first(result)?.pullRequestLines?.open.map((l) => l.number)).toEqual([6, 5]);
+  });
+
+  it("looks the same as today for one pull request", () => {
+    const result = build(
+      [working(["o/r#7"])],
+      open("o/r#7"),
+      new Map<string, Status>([["o/r#7", "failing"]]),
+    );
+    expect(first(result)?.health).toBe("failing");
+    expect(first(result)?.links.pullRequest?.badge).toBe("PR 7");
+    expect(first(result)?.pullRequestLines?.open).toHaveLength(1);
+  });
+});

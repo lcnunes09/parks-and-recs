@@ -159,3 +159,37 @@ describe("pull request line on Board (show-pull-request-health)", () => {
     expect(none.container.querySelector(".pr-line")).toBeNull();
   });
 });
+
+describe("one line per pull request on Board (show-one-line-per-pull-request)", () => {
+  const two = row("builder", "Builder", {
+    state: "thinking",
+    pullRequest: "o/r#247",
+    pullRequests: ["o/r#246", "o/r#247"],
+  });
+  const health = new Map([
+    ["o/r#246", "ready" as const],
+    ["o/r#247", "failing" as const],
+  ]);
+
+  it("shows the same lines in the same order under what the agent is doing now", () => {
+    const { container } = render(
+      <BoardTab rows={[two]} now={NOW} onSelect={noop} pullRequestHealth={health} />,
+    );
+    const cell = container.querySelector('td[data-label="Doing now"]') as HTMLElement;
+    const lines = [...cell.querySelectorAll(".pr-line")];
+    expect(lines.map((l) => l.querySelector("a")?.textContent)).toEqual(["PR 247", "PR 246"]);
+    expect(lines.map((l) => l.querySelector(".pr-chip")?.textContent)).toEqual([
+      "Checks failing",
+      "Ready to merge",
+    ]);
+  });
+
+  it("folds an ended pull request away, and keeps one line for a thread with one", () => {
+    const facts = new Map([["o/r#246", { state: "merged" as const }]]);
+    const { container } = render(
+      <BoardTab rows={[two]} now={NOW} onSelect={noop} pullRequestFacts={facts} pullRequestHealth={health} />,
+    );
+    expect(container.querySelectorAll(".pr-line")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /Show 1 merged pull request/ })).toBeTruthy();
+  });
+});

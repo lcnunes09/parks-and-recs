@@ -55,11 +55,14 @@ export function PullRequestLine({
   pullRequest,
   status,
   hideReady = false,
+  repoName,
 }: {
   readonly pullRequest: { readonly href: string; readonly badge: string };
   readonly status?: PullRequestHealthStatus | undefined;
   /** The row's own line already says "Ready to merge", so the chip is not repeated. */
   readonly hideReady?: boolean;
+  /** The repository's name, only on a row whose pull requests span repositories. */
+  readonly repoName?: string | undefined;
 }) {
   const shown = status !== undefined && !(hideReady && status === "ready") ? status : undefined;
   return (
@@ -69,10 +72,17 @@ export function PullRequestLine({
         href={pullRequest.href}
         target="_blank"
         rel="noreferrer noopener"
-        {...(shown !== undefined ? { "aria-label": `${pullRequest.badge}, ${healthWords(shown)}` } : {})}
+        {...(shown !== undefined || repoName !== undefined
+          ? {
+              "aria-label": `${pullRequest.badge}${repoName !== undefined ? ` in ${repoName}` : ""}${
+                shown !== undefined ? `, ${healthWords(shown)}` : ""
+              }`,
+            }
+          : {})}
       >
         {pullRequest.badge}
       </a>
+      {repoName !== undefined && <span className="pr-repo">{repoName}</span>}
       {shown !== undefined && (
         <span className={`pr-chip pr-${shown}`} aria-hidden="true">
           <Icon status={shown} />

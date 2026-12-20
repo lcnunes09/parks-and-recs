@@ -2,6 +2,7 @@ import { ASKED_LINE } from "./asked-line.ts";
 import { seatEnd } from "./seat-end.ts";
 import type { AgentEvent, PermissionMode, RunsIn, WorkKind } from "../events/index.ts";
 import { roleOfKey, roleOfTitle, type ThreadRole } from "../work/thread-role.ts";
+import { rememberPullRequest } from "../work/pull-request-lines.ts";
 import { isAskingTool } from "./asking-tools.ts";
 import { handOverOf } from "./hand-over-tools.ts";
 import { isOvertakenByEnd, TRANSITIONS, type WorkState } from "./work-states.ts";
@@ -48,6 +49,11 @@ export interface SessionState {
   readonly threadId?: string;
   /** The pull request the session opened, as owner/repo#number; the newest one wins (show-me-opens-pr-or-thread). */
   readonly pullRequest?: string;
+  /**
+   * Every pull request the session reported, oldest first, at most five, no repeats (show-one-line-per-pull-request).
+   * `pullRequest` is always the last of them.
+   */
+  readonly pullRequests?: readonly string[];
   /** The first words of the latest prompt, only when you switched the topic on. */
   readonly topic?: string;
   /** The permission mode from the latest note that had one (harness in the office). */
@@ -146,6 +152,10 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
   const startedFrom = event.startedFrom ?? previous?.startedFrom;
   const threadId = event.threadId ?? previous?.threadId;
   const pullRequest = event.pullRequest ?? previous?.pullRequest;
+  const pullRequests =
+    event.pullRequest === undefined
+      ? previous?.pullRequests
+      : rememberPullRequest(previous?.pullRequests ?? [], event.pullRequest);
   // The topic belongs to one prompt: a new prompt replaces it, even with nothing.
   const topic = event.type === "prompt_received" ? event.topic : (event.topic ?? previous?.topic);
   const permissionMode = event.permissionMode ?? previous?.permissionMode;
@@ -168,6 +178,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
     ...(startedFrom !== undefined ? { startedFrom } : {}),
     ...(threadId !== undefined ? { threadId } : {}),
     ...(pullRequest !== undefined ? { pullRequest } : {}),
+    ...(pullRequests !== undefined ? { pullRequests } : {}),
     ...(topic !== undefined ? { topic } : {}),
   };
 }

@@ -31,6 +31,7 @@ import { askForRow, type AskTarget } from "../office-model/questions.ts";
 import { projectFilterWords } from "./project-filter-words.ts";
 import { OutsideToolChip } from "./HarnessIcons.tsx";
 import { PullRequestLine } from "./PullRequestLine.tsx";
+import { PullRequestLinesView } from "./PullRequestLines.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
 import { JoinRequests } from "./JoinRequests.tsx";
 import { ReleaseRows } from "./ReleaseRows.tsx";
@@ -149,12 +150,16 @@ function Row({
           </a>
         )}
       </div>
-      {row.links.pullRequest !== undefined && (
-        <PullRequestLine
-          pullRequest={row.links.pullRequest}
-          status={row.health}
-          hideReady={row.readyToMerge === true}
-        />
+      {row.pullRequestLines !== undefined ? (
+        <PullRequestLinesView lines={row.pullRequestLines} hideReady={row.readyToMerge === true} />
+      ) : (
+        row.links.pullRequest !== undefined && (
+          <PullRequestLine
+            pullRequest={row.links.pullRequest}
+            status={row.health}
+            hideReady={row.readyToMerge === true}
+          />
+        )
       )}
       <div className={boxed ? "ask-box" : undefined}>
         <p className={`thread-state ${row.state}`}>
@@ -163,6 +168,12 @@ function Row({
               <b>Ready to merge</b>
             ) : (
               "Ready to merge"
+            )
+          ) : row.lookAt !== undefined ? (
+            boxed ? (
+              <b>{`Look at these ${String(row.lookAt)} pull requests`}</b>
+            ) : (
+              `Look at these ${String(row.lookAt)} pull requests`
             )
           ) : row.approvalStep === undefined ? (
             boxed ? (

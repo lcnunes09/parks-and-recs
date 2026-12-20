@@ -47,6 +47,8 @@ export interface AgentDisplayState {
   readonly threadId?: string;
   /** The pull request the deciding session opened, as owner/repo#number, for "Show me" (any session). */
   readonly pullRequest?: string;
+  /** Every pull request the deciding session reported (up to five, oldest first), for the Board's lines. */
+  readonly pullRequests?: readonly string[];
   /**
    * When the agent is busy on more than one of your computers: each busy session, most urgent first, with its
    * computer (absent for this one). Absent when all its work is in one place.
@@ -193,6 +195,7 @@ function displayFor(
     ...(winner.device !== undefined ? { device: winner.device } : {}),
     ...cloudFacts(winner),
     ...(winner.pullRequest !== undefined ? { pullRequest: winner.pullRequest } : {}),
+    ...(winner.pullRequests !== undefined ? { pullRequests: winner.pullRequests } : {}),
     ...(places !== undefined ? { places } : {}),
   };
 }

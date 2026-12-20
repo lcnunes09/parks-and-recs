@@ -26,6 +26,8 @@ export interface AgentView {
   readonly threadId?: string;
   /** The pull request the session opened, as owner/repo#number, for "Show me" (show-me-opens-pr-or-thread). */
   readonly pullRequest?: string;
+  /** Every pull request the deciding session reported (up to five, oldest first). */
+  readonly pullRequests?: readonly string[];
   /** Each busy session with its computer, when the agent works on more than one (one-office). */
   readonly places?: readonly AgentPlace[];
   /** Harness facts (harness in the office): when the office last heard from the agent, its permission mode… */

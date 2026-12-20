@@ -5073,6 +5073,71 @@ a.thread-link {
   margin-top: 4px;
 }
 
+/* One line per pull request (show-one-line-per-pull-request). One line alone is the single line it always was; with
+   more, every line and button is at least 24px tall with space between, words are never cut, and nothing animates. */
+.pr-lines.several .pr-line,
+.pr-lines.several .pr-tail {
+  min-height: 24px;
+  margin: 4px 0 0;
+}
+
+.pr-lines .pr-repo {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.pr-tail {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.6;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pr-lines:not(.several) .pr-tail {
+  min-height: 24px;
+}
+
+.pr-tail {
+  gap: 4px;
+}
+
+.pr-tail span {
+  text-decoration: underline;
+}
+
+.pr-tail:hover {
+  color: var(--ink);
+}
+
+.pr-tail:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.pr-ended {
+  color: var(--muted);
+}
+
+.pr-ended .link-pill {
+  padding-left: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.pr-ended-word {
+  font-size: 11px;
+}
+/* end one line per pull request */
+
 /* One quiet slate note on the "Pull requests on GitHub" card: housekeeping, never an ask. */
 .checks-note {
   display: flex;

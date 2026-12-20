@@ -3,6 +3,9 @@ import {
   featureCandidate,
   loneCandidate,
   openItems,
+  pullRequestBadge,
+  pullRequestLines,
+  pullRequestUrl,
   modelWords,
   projectLabel,
   readableName,
@@ -20,6 +23,7 @@ import {
   type OpenCandidate,
   type PullRequestFacts,
   type PullRequestHealthStatus,
+  type PullRequestLines,
   type ProjectNames,
   type WaitingThread,
   ROLE_TO_STAGE,
@@ -130,8 +134,17 @@ export interface PanelRow {
   readonly since?: number;
   /** The status of its pull request, when GitHub was read and said one (show-pull-request-health). Quiet: never counted. */
   readonly health?: PullRequestHealthStatus;
-  /** On her list as something to look at, with a pull request that is ready: the line reads "Ready to merge". */
+  /** On her list as something to look at, with every open pull request ready: the line reads "Ready to merge". */
   readonly readyToMerge?: true;
+  /**
+   * Every pull request of the thread, as the lines a row draws (show-one-line-per-pull-request): open ones newest
+   * first with their own status, and the ended ones counted. Absent for a row with no pull request.
+   */
+  readonly pullRequestLines?: PullRequestLines;
+  /** On her list, with two or more open pull requests: one ask, "Look at these N pull requests". */
+  readonly lookAt?: number;
+  /** The pull requests the thread knows, before they are read against GitHub; the lines are built from these. */
+  readonly pullRequestRefs?: readonly string[];
   /**
    * A thread that works with no teammate seated (show-working-threads-without-desk): what the row shows in place of
    * the teammate. Only what the office knows is present; nothing is guessed.
@@ -268,6 +281,15 @@ function holderOf(
     role: teammateRole(row, rows),
     ...(model !== undefined ? { model } : {}),
   };
+}
+
+/** The pull requests a row knows: its whole list, else the one it names (older rows carry only that one). */
+function pullRequestRefsOf(
+  all: readonly string[] | undefined,
+  one: string | undefined,
+): { readonly pullRequestRefs?: readonly string[] } {
+  const refs = all !== undefined && all.length > 0 ? all : one === undefined ? [] : [one];
+  return refs.length > 0 ? { pullRequestRefs: refs } : {};
 }
 
 /** The pull request badge and the Thread link, by the same rule as Show me, so no list can disagree with it. */
@@ -422,6 +444,7 @@ function featureRow(
     ...(feature.waiting !== undefined && ask === undefined
       ? { approvalStep: stageWord(feature.waiting) }
       : {}),
+    ...pullRequestRefsOf(feature.pullRequests, feature.pullRequest),
     steps: stepsOf(
       stages,
       // Between two steps the step it waits for is the next one: everything before it stays done.
@@ -490,6 +513,7 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): Panel
     stateWords,
     ...(doing !== undefined ? { doing } : {}),
     ...(thread.waiting !== undefined ? { ask: thread.waiting } : {}),
+    ...pullRequestRefsOf(thread.pullRequests, thread.pullRequest),
     steps: thread.stage === undefined ? [] : stepsOf([thread.stage], thread.stage, rows),
     ...(holder !== undefined ? { holder } : {}),
     links: linksOf({ runsIn: holderRow?.runsIn, threadId: thread.threadId, pullRequest: thread.pullRequest }),
@@ -700,18 +724,40 @@ export const isWorkingRow = (row: PanelRow): boolean => row.state === "working";
 export const workingIn = (panel: ThreadPanel): number => panel.groups.reduce((n, g) => n + g.working, 0);
 
 /**
- * Adds the status of the row's pull request. Only a quiet fact on the row: it is never read by the counts, and a row
- * that is already on her list as something to look at says "Ready to merge" in its own line instead of a second chip.
+ * Adds the row's pull request lines and their statuses. Only quiet facts on the row: they are never read by the
+ * counts. A row that is on her list as something to look at says "Ready to merge" in its own line, instead of a chip
+ * on each line, only when every open pull request is ready; with two or more open it is one ask, "Look at these N".
  */
-function withHealth(row: PanelRow, health: ReadonlyMap<string, PullRequestHealthStatus>): PanelRow {
-  const key = row.links.pullRequest?.key;
-  const status = key === undefined ? undefined : health.get(key);
-  if (status === undefined) return row;
-  const onHerList = row.state === "needs" && row.approvalStep !== undefined;
+function withHealth(
+  row: PanelRow,
+  facts: PullRequestFacts,
+  health: ReadonlyMap<string, PullRequestHealthStatus>,
+): PanelRow {
+  const { pullRequestRefs: refs, ...rest } = row;
+  if (refs === undefined) return row;
+  const lines = pullRequestLines(refs, facts, health);
+  const newest = lines.open[0];
+  // "Show me" and the badge open the newest open pull request; with none open the row keeps the link it had.
+  const links =
+    newest === undefined
+      ? rest.links
+      : {
+          ...rest.links,
+          pullRequest: {
+            href: pullRequestUrl(newest.ref) ?? "",
+            badge: pullRequestBadge(newest.ref) ?? "",
+            key: newest.ref.toLowerCase(),
+          },
+        };
+  const onHerList = rest.state === "needs" && rest.approvalStep !== undefined;
+  const everyReady = lines.open.length > 0 && lines.open.every((l) => l.status === "ready");
   return {
-    ...row,
-    health: status,
-    ...(status === "ready" && onHerList ? { readyToMerge: true as const } : {}),
+    ...rest,
+    links,
+    pullRequestLines: lines,
+    ...(newest?.status !== undefined ? { health: newest.status } : {}),
+    ...(everyReady && onHerList ? { readyToMerge: true as const } : {}),
+    ...(!everyReady && onHerList && lines.open.length >= 2 ? { lookAt: lines.open.length } : {}),
   };
 }
 
@@ -752,7 +798,9 @@ export function buildThreadPanel({
     pullRequestFacts,
   );
   const archivedKeys = new Map(split.archived.map((a) => [a.item.key, a]));
-  const all = every.filter((r) => !archivedKeys.has(r.key)).map((r) => withHealth(r, pullRequestHealth));
+  const all = every
+    .filter((r) => !archivedKeys.has(r.key))
+    .map((r) => withHealth(r, pullRequestFacts, pullRequestHealth));
   const archived: ArchivedRow[] = every.flatMap((r) => {
     const found = archivedKeys.get(r.key);
     if (found === undefined) return [];

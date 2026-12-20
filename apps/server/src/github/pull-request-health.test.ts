@@ -250,6 +250,64 @@ describe("how often health is read", () => {
     expect(records.filter((r) => r.health !== undefined)).toHaveLength(20);
   });
 
+  it("reads the newest open pull requests first when more are open than one reading may look at", async () => {
+    const list = Array.from({ length: 25 }, (_, i) => listed(i + 1));
+    const routes: Record<string, Route> = {
+      [PULLS]: { body: list },
+      ...Object.fromEntries(
+        Array.from({ length: 25 }, (_, i) => [`${PULLS}/${String(i + 1)}`, detail(true)]),
+      ),
+      [RUNS]: runs("success"),
+      [STATUS]: statuses(),
+    };
+    const { fetchFn } = fakeGithub(routes);
+    const records = await source(fetchFn).list(REPO);
+    const read = records.filter((r) => r.health !== undefined).map((r) => r.number);
+    expect(Math.min(...read)).toBe(6);
+    expect(records.find((r) => r.number === 5)?.health).toBeUndefined();
+    // The order the reading came in is kept for everything else that uses it.
+    expect(records.map((r) => r.number)).toEqual(list.map((p) => p.number));
+  });
+
+  it("shares the cap between repositories within one pass, so one repository cannot starve the others", async () => {
+    const OTHER = "o/other";
+    const mk = (repo: string, count: number): Record<string, Route> => ({
+      [`/repos/${repo}/pulls`]: { body: Array.from({ length: count }, (_, i) => listed(i + 1)) },
+      ...Object.fromEntries(
+        Array.from({ length: count }, (_, i) => [`/repos/${repo}/pulls/${String(i + 1)}`, detail(true)]),
+      ),
+      [`/repos/${repo}/commits/${SHA}/check-runs`]: runs("success"),
+      [`/repos/${repo}/commits/${SHA}/status`]: statuses(),
+    });
+    const { fetchFn } = fakeGithub({ ...mk(REPO, 15), ...mk(OTHER, 15) });
+    const src = source(fetchFn);
+    src.beginPass?.();
+    const first = await src.list(REPO);
+    const second = await src.list(OTHER);
+    src.endPass?.();
+    expect(first.filter((r) => r.health !== undefined)).toHaveLength(15);
+    expect(second.filter((r) => r.health !== undefined)).toHaveLength(5);
+    // A new pass gets a fresh budget.
+    src.beginPass?.();
+    const again = await src.list(OTHER);
+    src.endPass?.();
+    expect(again.filter((r) => r.health !== undefined).length).toBeGreaterThan(5);
+  });
+
+  it("shows no status for a pull request that was not read in this pass", async () => {
+    const list = Array.from({ length: 22 }, (_, i) => listed(i + 1));
+    const { fetchFn } = fakeGithub({
+      [PULLS]: { body: list },
+      ...Object.fromEntries(
+        Array.from({ length: 22 }, (_, i) => [`${PULLS}/${String(i + 1)}`, detail(true)]),
+      ),
+      [RUNS]: runs("success"),
+      [STATUS]: statuses(),
+    });
+    const records = await source(fetchFn).list(REPO);
+    expect(records.find((r) => r.number === 1)?.health).toBeUndefined();
+  });
+
   it("slows down to once every ten minutes when the allowance is low, and waits for the reset at zero", async () => {
     let t = 0;
     const low = { "x-ratelimit-remaining": "400", "x-ratelimit-reset": String(Math.floor(3_600_000 / 1000)) };
