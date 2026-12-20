@@ -1,0 +1,106 @@
+import type { FeatureView, LoneRow } from "./features.ts";
+
+/**
+ * What still needs the owner, in one place (spec: clear-stale-approvals). The panel, the header count, the tab
+ * number, the lantern and the N key all read `openItems`, so they cannot disagree about what is open.
+ *
+ * Nothing is stored and nothing is changed: archiving is worked out from the facts every time. A thread that speaks
+ * again simply stops matching the rules and shows at home, with no extra code.
+ */
+
+/** How long an ask may go without news before it moves to the Archive. Tune it here only. */
+export const ARCHIVE_AFTER_MS = 4 * 60 * 60 * 1000;
+
+/** What the office knows about a pull request, as GitHub reports it: only its state (never title or text). */
+export interface PullRequestFact {
+  readonly state: "open" | "merged" | "closed";
+  /** When it was merged or closed (milliseconds since the epoch), when known. */
+  readonly at?: number;
+}
+
+/** Facts keyed by "owner/repo#12". Absent means the office could not tell, and then it makes no claim. */
+export type PullRequestFacts = ReadonlyMap<string, PullRequestFact>;
+
+/** Why work left the home list: its pull request ended, its thread ended, or it went quiet while asking. */
+export type ArchiveReason = "merged" | "closed" | "ended" | "quiet";
+
+/** The few facts the rules need about one piece of work. Plain data, so any list can be turned into candidates. */
+export interface OpenCandidate {
+  readonly key: string;
+  /** It asks something or waits for approval. Work that is just going on is never archived. */
+  readonly waiting: boolean;
+  /** When its thread last sent news, in milliseconds since the epoch; absent when never heard. */
+  readonly lastNewsAt?: number;
+  /** The pull request it opened ("owner/repo#12"). */
+  readonly pullRequest?: string;
+  /** Its thread is resolved or ended. */
+  readonly ended?: boolean;
+}
+
+export interface Archived<T extends OpenCandidate> {
+  readonly item: T;
+  readonly reason: ArchiveReason;
+  /** When it moved to the Archive, for "archived 2 h ago". */
+  readonly at: number;
+}
+
+/** Whether, and why, one piece of work belongs in the Archive right now. Undefined means it stays at home. */
+export function archiveReasonOf(
+  item: OpenCandidate,
+  now: number,
+  facts: PullRequestFacts,
+): { readonly reason: ArchiveReason; readonly at: number } | undefined {
+  // Work that is going on is still alive, whatever its pull request says: a merged thread may start again.
+  if (!item.waiting) return undefined;
+
+  const pr = item.pullRequest === undefined ? undefined : facts.get(item.pullRequest);
+  // News after the merge or close means the thread is working on something new, so it is home again.
+  const newer = pr?.at !== undefined && item.lastNewsAt !== undefined && item.lastNewsAt > pr.at;
+  if (pr !== undefined && pr.state !== "open" && !newer) {
+    return { reason: pr.state, at: pr.at ?? now };
+  }
+  if (item.ended === true) return { reason: "ended", at: item.lastNewsAt ?? now };
+  if (item.lastNewsAt !== undefined && now - item.lastNewsAt >= ARCHIVE_AFTER_MS) {
+    return { reason: "quiet", at: item.lastNewsAt + ARCHIVE_AFTER_MS };
+  }
+  return undefined;
+}
+
+/** Splits work into what is open at home and what is archived. Order is kept. */
+export function openItems<T extends OpenCandidate>(
+  items: readonly T[],
+  now: number,
+  facts: PullRequestFacts,
+): { readonly open: T[]; readonly archived: Archived<T>[] } {
+  const open: T[] = [];
+  const archived: Archived<T>[] = [];
+  for (const item of items) {
+    const found = archiveReasonOf(item, now, facts);
+    if (found === undefined) open.push(item);
+    else archived.push({ item, ...found });
+  }
+  return { open, archived };
+}
+
+/** A feature waits when its finished step needs approval or its own thread asks something. */
+export function featureCandidate(feature: FeatureView): OpenCandidate {
+  const waiting = feature.waiting !== undefined || feature.live?.state === "blocked";
+  const step = feature.steps.find((s) => s.stage === feature.waiting);
+  const pullRequest = step?.pullRequest ?? feature.pullRequest;
+  return {
+    key: `feature:${feature.project}/${feature.name}`,
+    waiting,
+    lastNewsAt: Math.max(feature.lastSeenAt, feature.live?.lastEventAt ?? 0),
+    ...(pullRequest !== undefined ? { pullRequest } : {}),
+  };
+}
+
+/** A thread with no feature waits when it asks something or still needs a role. */
+export function loneCandidate(row: LoneRow): OpenCandidate {
+  return {
+    key: `thread:${row.sessionId}`,
+    waiting: row.waiting !== undefined || row.roleMissing === true,
+    ...(row.live !== undefined ? { lastNewsAt: row.live.lastEventAt } : {}),
+    ...(row.pullRequest !== undefined ? { pullRequest: row.pullRequest } : {}),
+  };
+}

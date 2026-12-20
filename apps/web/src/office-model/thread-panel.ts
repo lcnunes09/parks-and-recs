@@ -1,5 +1,8 @@
 import {
   approvalWords,
+  featureCandidate,
+  loneCandidate,
+  openItems,
   modelWords,
   projectLabel,
   readableName,
@@ -11,8 +14,11 @@ import {
   waitingForWords,
   waitingWords,
   type ChatRow,
+  type ArchiveReason,
   type FeatureView,
   type LoneRow,
+  type OpenCandidate,
+  type PullRequestFacts,
   type ProjectNames,
   type Stage,
   type ThreadBoard,
@@ -108,9 +114,19 @@ export interface FreeTeammate {
   readonly role: string;
 }
 
+/** Work that no longer needs you, kept in the Archive menu with why and when (clear-stale-approvals). */
+export interface ArchivedRow {
+  readonly row: PanelRow;
+  readonly reason: ArchiveReason;
+  /** When it moved to the Archive, in milliseconds since the epoch. */
+  readonly at: number;
+}
+
 export interface ThreadPanel {
   readonly groups: readonly ProjectGroup[];
   readonly free: readonly FreeTeammate[];
+  /** Newest first. Never counted anywhere: the header, tab, lantern and N key read only the open rows. */
+  readonly archived: readonly ArchivedRow[];
 }
 
 export interface ThreadPanelInput {
@@ -119,6 +135,46 @@ export interface ThreadPanelInput {
   readonly threads: ThreadBoard;
   readonly names: ProjectNames;
   readonly now: number;
+  /** What GitHub says about pull requests; absent until the office can read them, and then nothing is claimed. */
+  readonly pullRequestFacts?: PullRequestFacts;
+}
+
+const NO_FACTS: PullRequestFacts = new Map();
+
+/** The facts the archive rules need for one row; only rows that wait on you can ever be archived. */
+function candidatesOf(
+  features: readonly FeatureView[],
+  threads: ThreadBoard,
+  rows: readonly AgentRow[],
+  panelRows: readonly PanelRow[],
+): Map<string, OpenCandidate> {
+  const waiting = new Set(panelRows.filter((r) => r.state === "needs").map((r) => r.key));
+  const heard = (id: string | undefined) => rows.find((r) => r.agentId === id)?.lastHeardAt;
+  const out = new Map<string, OpenCandidate>();
+  for (const f of features) {
+    const base = featureCandidate(f);
+    const holder = f.holder ?? f.steps.find((s) => s.stage === (f.waiting ?? f.stage))?.teammate;
+    out.set(base.key, {
+      ...base,
+      waiting: waiting.has(base.key),
+      lastNewsAt: Math.max(base.lastNewsAt ?? 0, heard(holder) ?? 0),
+    });
+  }
+  for (const t of threads.lone) {
+    const base = loneCandidate(t);
+    out.set(base.key, { ...base, waiting: waiting.has(base.key) });
+  }
+  for (const r of rows) {
+    const key = `agent:${r.agentId}`;
+    const news = r.lastHeardAt ?? r.since;
+    out.set(key, {
+      key,
+      waiting: waiting.has(key),
+      ...(news !== undefined ? { lastNewsAt: news } : {}),
+      ...(r.pullRequest !== undefined ? { pullRequest: r.pullRequest } : {}),
+    });
+  }
+  return out;
 }
 
 const APPROVE_BUTTON = (stage: Stage): string => capital(approvalWords(stage));
@@ -393,16 +449,23 @@ function lineRows(threads: ThreadBoard, rows: readonly AgentRow[], now: number):
 }
 
 /** Every project once, with the rows in it ordered: waiting on you, working, quiet, then waiting for a teammate. */
-export function buildThreadPanel({ rows, features, threads, names, now }: ThreadPanelInput): ThreadPanel {
-  const all: PanelRow[] = [
+export function buildThreadPanel({
+  rows,
+  features,
+  threads,
+  names,
+  now,
+  pullRequestFacts = NO_FACTS,
+}: ThreadPanelInput): ThreadPanel {
+  const every: PanelRow[] = [
     ...features.map((f) => featureRow(f, rows, now)),
     ...threads.lone.map((t) => loneRow(t, rows, now)),
     ...lineRows(threads, rows, now),
     ...(threads.chats ?? []).map(chatRow),
   ];
-  const held = new Set(all.flatMap((r) => (r.holder === undefined ? [] : [r.holder.agentId])));
+  const held = new Set(every.flatMap((r) => (r.holder === undefined ? [] : [r.holder.agentId])));
   const group = (r: AgentRow) => STATUS[r.state].group;
-  all.push(
+  every.push(
     ...rows
       .filter(
         (r) =>
@@ -411,6 +474,20 @@ export function buildThreadPanel({ rows, features, threads, names, now }: Thread
       )
       .map((r) => agentRow(r, rows)),
   );
+  // One shared rule decides what is still open; archived rows leave the groups and every count (they stay listed).
+  const candidates = candidatesOf(features, threads, rows, every);
+  const split = openItems(
+    every.map((r) => candidates.get(r.key) ?? { key: r.key, waiting: false }),
+    now,
+    pullRequestFacts,
+  );
+  const archivedKeys = new Map(split.archived.map((a) => [a.item.key, a]));
+  const all = every.filter((r) => !archivedKeys.has(r.key));
+  const archived: ArchivedRow[] = every.flatMap((r) => {
+    const found = archivedKeys.get(r.key);
+    return found === undefined ? [] : [{ row: r, reason: found.reason, at: found.at }];
+  });
+  archived.sort((a, b) => b.at - a.at || a.row.key.localeCompare(b.row.key));
   const byProject = new Map<string, PanelRow[]>();
   for (const r of all) byProject.set(r.project, [...(byProject.get(r.project) ?? []), r]);
   const groups = [...byProject.entries()].map(([project, list]): ProjectGroup => {
@@ -438,10 +515,33 @@ export function buildThreadPanel({ rows, features, threads, names, now }: Thread
   const free = rows
     .filter((r) => STATUS[r.state].group === "free" && !holding.has(r.agentId))
     .map((r) => ({ agentId: r.agentId, name: nameOf(r), role: teammateRole(r, rows) }));
-  return { groups, free };
+  return { groups, free, archived };
 }
 
 /** The groups the filter shows; an empty choice shows every project. */
 export function visibleGroups(groups: readonly ProjectGroup[], chosen: readonly string[]): ProjectGroup[] {
   return chosen.length === 0 ? [...groups] : groups.filter((g) => chosen.includes(g.project));
+}
+
+/**
+ * Who and what the Archive holds, for everything that counts or lights up (header, tab, lantern, N key): a
+ * teammate is archived only when no open row of theirs still waits on you, so one live ask is never silenced.
+ */
+export function archivedSets(panel: ThreadPanel): {
+  readonly agents: ReadonlySet<string>;
+  readonly keys: ReadonlySet<string>;
+} {
+  const live = new Set(
+    panel.groups.flatMap((g) =>
+      g.rows.flatMap((r) => (r.state === "needs" && r.holder !== undefined ? [r.holder.agentId] : [])),
+    ),
+  );
+  return {
+    agents: new Set(
+      panel.archived.flatMap((a) =>
+        a.row.holder !== undefined && !live.has(a.row.holder.agentId) ? [a.row.holder.agentId] : [],
+      ),
+    ),
+    keys: new Set(panel.archived.map((a) => a.row.key)),
+  };
 }

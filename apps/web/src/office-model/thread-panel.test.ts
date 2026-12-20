@@ -549,3 +549,78 @@ describe("a quiet row says how its teammate is", () => {
     expect(thread).toMatchObject({ state: "working", doing: "Thinking" });
   });
 });
+
+describe("the Archive (clear-stale-approvals)", () => {
+  const HOUR = 60 * MIN;
+  const asking = (at: number): ThreadBoard => ({
+    lone: [
+      lone({
+        working: false,
+        waiting: { kind: "needs-you", text: "Needs you", canAnswer: false },
+        live: { state: "blocked", lastEventAt: at },
+      }),
+    ],
+    waiting: [],
+  });
+
+  it("keeps an ask that waited 2 hours at home", () => {
+    const result = panel({ threads: asking(NOW - 2 * HOUR) });
+    expect(waitingIn(result.groups)).toBe(1);
+    expect(result.archived).toHaveLength(0);
+  });
+
+  it("moves an ask that is 4 hours quiet to the Archive and out of the count", () => {
+    const result = panel({ threads: asking(NOW - 4 * HOUR) });
+    expect(waitingIn(result.groups)).toBe(0);
+    expect(result.groups).toHaveLength(0);
+    expect(result.archived.map((a) => [a.row.key, a.reason])).toEqual([["thread:s1", "quiet"]]);
+  });
+
+  it("brings it home at once when the thread speaks again", () => {
+    const result = panel({ threads: asking(NOW - MIN) });
+    expect(waitingIn(result.groups)).toBe(1);
+    expect(result.archived).toHaveLength(0);
+  });
+
+  it("archives a finished step whose pull request is merged, and never counts it", () => {
+    const done = withoutHolder(
+      feature({
+        waiting: "spec",
+        canApprove: false,
+        working: [],
+        steps: [{ stage: "spec", seen: true, teammate: "spec-writer", working: false, pullRequest: "o/r#7" }],
+      }),
+    );
+    const facts = new Map([["o/r#7", { state: "merged" as const }]]);
+    const result = buildThreadPanel({
+      rows: team,
+      features: [done],
+      threads: NO_THREADS,
+      names: {},
+      now: NOW,
+      pullRequestFacts: facts,
+    });
+    expect(waitingIn(result.groups)).toBe(0);
+    expect(result.archived[0]).toMatchObject({ reason: "merged" });
+  });
+
+  it("makes no claim about a pull request it knows nothing about", () => {
+    const done = withoutHolder(
+      feature({
+        waiting: "spec",
+        canApprove: false,
+        working: [],
+        steps: [{ stage: "spec", seen: true, teammate: "spec-writer", working: false, pullRequest: "o/r#7" }],
+      }),
+    );
+    const result = panel({ features: [done] });
+    expect(waitingIn(result.groups)).toBe(1);
+    expect(result.archived).toHaveLength(0);
+  });
+
+  it("never archives work that is still going", () => {
+    const result = panel({ features: [feature({ lastSeenAt: NOW - 9 * HOUR })] });
+    expect(result.groups[0]?.rows[0]?.state).toBe("working");
+    expect(result.archived).toHaveLength(0);
+  });
+});

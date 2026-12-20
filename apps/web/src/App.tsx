@@ -2,7 +2,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState, type ComponentType
 import { useStore } from "zustand";
 import { AgentCard } from "./panels/AgentCard.tsx";
 import { ChatSection } from "./panels/ChatSection.tsx";
-import { buildThreadPanel } from "./office-model/index.ts";
+import { archivedSets, buildThreadPanel } from "./office-model/index.ts";
 import { projectFilterWords } from "./panels/project-filter-words.ts";
 import { BoardTab } from "./panels/BoardTab.tsx";
 import type { OfficeCodeActions } from "./panels/OfficeCodeCard.tsx";
@@ -217,19 +217,36 @@ export function App({
     return now;
   }, [heardAgents, answered]);
 
+  // What the Archive holds (clear-stale-approvals): worked out once, from the same rows the panel shows, so the
+  // header, the tab, the lantern and the N key can never count what the panel has archived.
+  const panelRows = useMemo(
+    () => rowsOf({ team, agents, device, budget, work, projectNames }),
+    [team, agents, device, budget, work, projectNames],
+  );
+  const archive = useMemo(
+    () => archivedSets(buildThreadPanel({ rows: panelRows, features, threads, names: projectNames, now })),
+    [panelRows, features, threads, projectNames, now],
+  );
+  const openQuestions = useMemo(
+    () => questions.filter((q) => !archive.agents.has(q.agentId)),
+    [questions, archive],
+  );
   // Who waits, in the tray's order: the tab and the N key read the same queue as Needs you.
   const queue = useMemo(() => {
-    const waitingRows = rowsOf({ team, agents, device, budget, projectNames });
+    const waitingRows = panelRows.filter((r) => !archive.agents.has(r.agentId));
     const modelQuestions = onAnswer === undefined ? [] : questions.filter((q) => q.tool === MODEL_TOOL);
-    const noRole = threads.lone.filter((t) => t.roleMissing === true).map((t) => ({ agentId: t.teammate }));
+    const noRole = threads.lone
+      .filter((t) => t.roleMissing === true && !archive.keys.has(`thread:${t.sessionId}`))
+      .map((t) => ({ agentId: t.teammate }));
+    const openFeatures = features.filter((f) => !archive.keys.has(`feature:${f.project}/${f.name}`));
     return needsYouQueue(
       waitingRows,
       modelQuestions,
       modelRules.alerts,
-      featureAsks(features, waitingRows),
+      featureAsks(openFeatures, waitingRows),
       noRole,
     );
-  }, [team, agents, device, budget, projectNames, questions, modelRules, onAnswer, features, threads]);
+  }, [panelRows, archive, questions, modelRules, onAnswer, features, threads]);
   // One number for everything that waits on you: the summary line, the panel, the tab, the lantern and the N key.
   const waitingOnYou = queue.count + officeCode.waiting.length + releases.open.length;
   useTabAlert(queue.count, alerts.tabCount && status !== "no-key", iconSvg);
@@ -237,7 +254,12 @@ export function App({
 
   if (status === "no-key") return <KeyHelp />;
 
-  const rows = rowsOf({ team, agents, device, budget, work, projectNames });
+  // The panel reads every row, archived asks included; the room and the card see an archived ask as quiet, so no
+  // lantern burns and no Allow button shows for a question nobody is waiting on any more.
+  const rows = panelRows;
+  const shownRows = rows.map((r) =>
+    archive.agents.has(r.agentId) && r.state === "blocked" ? { ...r, state: "idle" as const } : r,
+  );
   const star = rows.find((r) => r.star === true);
   const card = rows.find((r) => r.agentId === selected);
   const titleOf = (agentId: string) =>
@@ -260,7 +282,7 @@ export function App({
       {floating ? (
         <Suspense fallback={<p className="room-loading">Opening the 3D room…</p>}>
           <Room
-            rows={rows}
+            rows={shownRows}
             reducedMotion={reducedMotion}
             onSelect={select}
             ceoLook={ceoLook}
@@ -280,7 +302,7 @@ export function App({
         )
       )}
       <section className="card side" aria-label="Office panels">
-        <SummaryLine rows={rows} now={now} version={version} waitingOnYou={waitingOnYou} />
+        <SummaryLine rows={shownRows} now={now} version={version} waitingOnYou={waitingOnYou} />
         <ThreadsPanel
           rows={rows}
           features={features}
@@ -295,7 +317,7 @@ export function App({
             openYou(true);
           }}
           ceoLook={ceoLook}
-          questions={questions}
+          questions={openQuestions}
           modelRules={modelRules}
           {...(onAnswer ? { onAnswer: answer } : {})}
           {...(onModelAction ? { onModelAction } : {})}
@@ -312,7 +334,7 @@ export function App({
           }}
         />
         <ChatSection
-          rows={rows}
+          rows={shownRows}
           chat={chat}
           projects={projectsShown}
           projectWords={projectFilterWords(projectsShown, panelGroups)}
