@@ -14,12 +14,16 @@ import {
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
+import { InstallStatus } from "./InstallStatus.tsx";
 import { ModelChip } from "./ModelRule.tsx";
 
 /** What a press on the card can be. Release is the only one that publishes; the office checks everything again. */
 export type ReleasePress =
   | { readonly action: "release" | "not-now" | "check-again"; readonly id: string }
   | { readonly action: "edit"; readonly id: string; readonly version?: string; readonly notes?: string };
+
+/** Check again on the install status: one read of the release's files. Quiet, never a publish. */
+export type InstallPress = { readonly action: "check-install"; readonly id: string };
 
 /** What a press can be, from the card or from the board's held list. Only the owner's own press counts. */
 export type AskedPress = { readonly action: "open-anyway" | "dismiss"; readonly id: string };
@@ -28,12 +32,14 @@ export interface ReleaseCardProps {
   readonly entry: ReleaseEntry;
   /** Rosa's row, for her portrait and role; the card still works without it. */
   readonly rosa?: AgentRow | undefined;
-  readonly onPress: (press: ReleasePress) => void;
+  readonly onPress: (press: ReleasePress | InstallPress) => void;
   readonly onClose: () => void;
   /** False when the window cannot send presses (as in tests): the buttons that send are disabled. */
   readonly canPress?: boolean;
   /** The time now, for "Today 10:41 AM". Left out, the clock. */
   readonly now?: number;
+  /** This computer's own name, for "Installed on {name}" in the install status. */
+  readonly computerName?: string;
 }
 
 /** How long the card waits for the office's answer before it gives the buttons back (the office is slow, never silent). */
@@ -214,7 +220,15 @@ const shortSha = (sha: string): string => sha.slice(0, 7);
  * publish from here and is disabled unless every check has a tick. The card only sends your press; the office
  * runs every check again before it publishes anything.
  */
-export function ReleaseCard({ entry, rosa, onPress, onClose, canPress = true, now }: ReleaseCardProps) {
+export function ReleaseCard({
+  entry,
+  rosa,
+  onPress,
+  onClose,
+  canPress = true,
+  now,
+  computerName,
+}: ReleaseCardProps) {
   const kind = cardKind(entry);
   const [editing, setEditing] = useState(false);
   const [version, setVersion] = useState(entry.version);
@@ -298,6 +312,21 @@ export function ReleaseCard({ entry, rosa, onPress, onClose, canPress = true, no
           <p className="release-box good">
             <strong>Published.</strong> {entry.version} is out on GitHub.
           </p>
+          {entry.install !== undefined && (
+            <section className="install-section" aria-label="Install file">
+              <h5>Install file</h5>
+              <InstallStatus
+                install={entry.install}
+                target={entry.id}
+                canPress={canPress}
+                onCheck={(id) => {
+                  onPress({ action: "check-install", id });
+                }}
+                {...(computerName === undefined ? {} : { computerName })}
+                {...(now === undefined ? {} : { now })}
+              />
+            </section>
+          )}
           {entry.link !== undefined && (
             <p>
               <a href={entry.link} target="_blank" rel="noreferrer">

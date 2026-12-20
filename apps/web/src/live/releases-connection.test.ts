@@ -84,4 +84,12 @@ describe("Rosa's releases over the live window", () => {
       notes: "My notes",
     });
   });
+
+  it("sends a quiet Check again for the install status, as its own press", () => {
+    const { connection, sent, say, open } = live();
+    open();
+    say(SNAPSHOT);
+    expect(connection.pressRelease({ action: "check-install", id: "o/r" })).toBe(true);
+    expect(JSON.parse(sent.at(-1) ?? "{}")).toEqual({ type: "release", action: "check-install", id: "o/r" });
+  });
 });

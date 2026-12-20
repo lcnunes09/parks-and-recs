@@ -89,6 +89,12 @@ Pictures: [`card-ready.png`](rosa-release/card-ready.png), [`card-editing.png`](
 [`card-stopbad.png`](rosa-release/card-stopbad.png), [`card-noconn.png`](rosa-release/card-noconn.png),
 [`board-wait.png`](rosa-release/board-wait.png), [`tower-fix.png`](rosa-release/tower-fix.png).
 
+The **done card** also shows the quiet install-file status (release-install-status, built from section 16 of the
+Team Area Threads page): [`card-done-building.png`](rosa-release/card-done-building.png) (light, desktop),
+[`card-done-ready.png`](rosa-release/card-done-ready.png) (ready, soft green),
+[`card-done-missing.png`](rosa-release/card-done-missing.png) (did not appear, dark),
+[`card-done-installed-phone.png`](rosa-release/card-done-installed-phone.png) (installed, phone).
+
 ## Temporary teammates (extras)
 
 Interactive prototype (temporary-teammates, 2026-12-08, awaiting the owner's approval):

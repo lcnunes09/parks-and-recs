@@ -16,6 +16,7 @@ export const E2E_GROUPS: Readonly<Record<string, readonly string[]>> = {
   panels: [
     "release-card.spec.ts",
     "release-requests.spec.ts",
+    "install-status-design.spec.ts",
     "release-board.spec.ts",
     "release-row-finished.spec.ts",
     "tokens.spec.ts",

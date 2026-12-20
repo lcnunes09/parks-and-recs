@@ -1,3 +1,4 @@
+import type { InstallView } from "../office-model/release-install.ts";
 import {
   projectColour,
   projectOf,
@@ -6,10 +7,13 @@ import {
   type ReleasesView,
 } from "../office-model/index.ts";
 import { ProjectChip } from "./Avatar.tsx";
+import { InstallStatus } from "./InstallStatus.tsx";
 
 export interface ReleasesTableProps {
   readonly view: ReleasesView;
   readonly onOpenBoard: () => void;
+  /** Check again on a project's install status. Left out, the button is disabled. */
+  readonly onCheckInstall?: (repo: string) => void;
 }
 
 const shortDate = (at: number): string =>
@@ -31,7 +35,7 @@ function Connected({ row }: { readonly row: ProjectRelease }) {
  * Each project Rosa may release, as standing facts like the rest of the tower: whether she is connected, the main
  * line, her last release and anything held. It shows only what she last saw; nothing here is guessed.
  */
-export function ReleasesTable({ view, onOpenBoard }: ReleasesTableProps) {
+export function ReleasesTable({ view, onOpenBoard, onCheckInstall }: ReleasesTableProps) {
   const rows = releaseProjects(view);
   if (rows.length === 0) return null;
   const broken = rows.filter((r) => r.connected === "no");
@@ -69,10 +73,10 @@ export function ReleasesTable({ view, onOpenBoard }: ReleasesTableProps) {
                 <th scope="row">
                   <ProjectChip name={projectOf(row.repo)} colour={projectColour(projectOf(row.repo))} />
                 </th>
-                <td>
+                <td data-label="Connected">
                   <Connected row={row} />
                 </td>
-                <td>
+                <td data-label="Main line">
                   {row.mainLine === "green" ? (
                     <span className="pill ok">✓ Green</span>
                   ) : row.mainLine === "failing" ? (
@@ -81,7 +85,7 @@ export function ReleasesTable({ view, onOpenBoard }: ReleasesTableProps) {
                     <span className="pill">? Unknown</span>
                   )}
                 </td>
-                <td>
+                <td data-label="Last release">
                   {row.last === undefined ? (
                     "None yet"
                   ) : (
@@ -90,10 +94,22 @@ export function ReleasesTable({ view, onOpenBoard }: ReleasesTableProps) {
                       <small>
                         {` ${shortDate(row.last.at)}${row.last.approval === "thread" ? ", asked in a thread" : row.last.approval === "card" ? ", with the card" : ""}`}
                       </small>
+                      {view.installs?.[row.repo]?.tag === row.last.version && (
+                        <div className="install-cell">
+                          <InstallStatus
+                            compact
+                            install={view.installs[row.repo] as InstallView}
+                            target={row.repo}
+                            canPress={onCheckInstall !== undefined}
+                            {...(onCheckInstall === undefined ? {} : { onCheck: onCheckInstall })}
+                            {...(view.computerName === undefined ? {} : { computerName: view.computerName })}
+                          />
+                        </div>
+                      )}
                     </>
                   )}
                 </td>
-                <td>{row.held.length === 0 ? "None" : `${row.held.join(", ")} held`}</td>
+                <td data-label="Held">{row.held.length === 0 ? "None" : `${row.held.join(", ")} held`}</td>
               </tr>
             ))}
           </tbody>

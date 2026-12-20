@@ -7,6 +7,6 @@
 - [x] 1.5 Test then build: the Check again press (window message only; one at a time, `busy`, result line, offered from minute 20 and after a refusal)
 - [x] 2.1 UX designer draws the status on the done card and in the Releases table (all statuses, offline "as of", Check again idle and working; section 16 of the Team Area Threads page), light and dark, desktop and phone, before any screen code
 - [x] 3.1 Test then build: `parks-update` says "still being built" or "did not finish" with steps; installs when ready; offline unchanged
-- [ ] 4.1 Screens from the approved drawing, with a design check
-- [ ] 4.2 Update the done-card picture in `docs/design/rosa-release`, then docs: release setup page and the update page
+- [x] 4.1 Screens from the approved drawing, with a design check
+- [x] 4.2 Update the done-card picture in `docs/design/rosa-release`, then docs: release setup page and the update page
 - [ ] 4.3 Check by hand with a real release: building, then ready, then run `parks-update`

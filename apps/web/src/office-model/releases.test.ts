@@ -267,4 +267,55 @@ describe("what waits on you does not include requests the office did not recogni
     expect(releaseNeedsYou(noisy)).toEqual(releaseNeedsYou(quiet));
     expect(boardFlags(noisy)).toEqual(boardFlags(quiet));
   });
+
+  describe("the install status", () => {
+    const install = {
+      tag: "v0.17.0",
+      status: "building",
+      publishedAt: 5,
+      watching: true,
+      busy: false,
+      buildUrl: "https://github.com/o/r/actions",
+    };
+    const base = {
+      open: [],
+      held: [],
+      history: [],
+      projects: [],
+      asked: [],
+      askedDropped: 0,
+      refusedToday: 0,
+    };
+
+    it("keeps the install block on a done card and the project's block for the table", () => {
+      const done = { ...entry({ state: "done" }), install };
+      const view = parseReleasesView({
+        ...base,
+        done: [done],
+        installs: { "o/parks-and-recs": install },
+        computerName: "Home-PC",
+      });
+      expect(view?.done[0]?.install).toEqual(install);
+      expect(view?.installs?.["o/parks-and-recs"]).toEqual(install);
+      expect(view?.computerName).toBe("Home-PC");
+    });
+
+    it("drops a block that is not the exact shape, and a computer name that is not a plain name", () => {
+      const view = parseReleasesView({
+        ...base,
+        done: [{ ...entry({ state: "done" }), install: { ...install, status: "boom" } }],
+        installs: { "not a repo": install, "o/r": { ...install, tag: "nope" } },
+        computerName: "<script>x</script>",
+      });
+      expect(view?.done[0]).not.toHaveProperty("install");
+      expect(view?.installs).toBeUndefined();
+      expect(view?.computerName).toBeUndefined();
+    });
+
+    it("the install status never makes a release need you", () => {
+      const done = { ...entry({ state: "done" }), install: { ...install, status: "missing" } };
+      const view = parseReleasesView({ ...base, done: [done], installs: { "o/parks-and-recs": install } });
+      expect(releaseNeedsYou(view as NonNullable<typeof view>)).toEqual([]);
+    });
+  });
 });

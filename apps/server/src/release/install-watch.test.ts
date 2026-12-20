@@ -281,4 +281,10 @@ describe("InstallWatch", () => {
     expect(watch.view(REPO)).toMatchObject({ tag: TAG, status: "building" });
     expect(watch.view(REPO)?.checkedAt).toBeUndefined();
   });
+
+  it("says when the release was published, so the screens can tell the first 10 minutes from the rest", () => {
+    const { watch } = setup();
+    watch.published({ repo: REPO, tag: TAG, at: T0 });
+    expect(watch.view(REPO)?.publishedAt).toBe(T0);
+  });
 });

@@ -1,3 +1,4 @@
+import { parseInstall, type InstallView } from "./release-install.ts";
 import type { AskedBy, HeldReason, HeldRequest } from "./release-requests.ts";
 
 /**
@@ -30,6 +31,8 @@ export interface ReleaseEntry {
   readonly suggested: boolean;
   /** Who asked for this card through the relay. Left out for a card opened on this computer. */
   readonly askedBy?: AskedBy;
+  /** Only on a done card: whether the release can be installed yet. A quiet status, never an ask. */
+  readonly install?: InstallView;
 }
 
 export interface ReleasesView {
@@ -45,6 +48,10 @@ export interface ReleasesView {
   readonly askedDropped: number;
   /** How many requests were refused today. Counted, never listed. */
   readonly refusedToday: number;
+  /** The install status of each project's latest release, by "owner/name": what the Releases table shows. */
+  readonly installs?: Readonly<Record<string, InstallView>>;
+  /** This computer's own name, for "Installed on {name}". */
+  readonly computerName?: string;
 }
 
 export const NO_RELEASES: ReleasesView = {
@@ -131,6 +138,7 @@ function parseEntry(v: unknown): ReleaseEntry | undefined {
   const link = typeof v.link === "string" && /^https:\/\//.test(v.link) ? v.link.slice(0, 300) : undefined;
   const lastTag = text(v.lastTag, 40);
   const askedBy = parseAskedBy(v.askedBy);
+  const install = parseInstall(v.install);
   return {
     id: id.slice(0, 64),
     repo: repo.slice(0, 140),
@@ -148,7 +156,22 @@ function parseEntry(v: unknown): ReleaseEntry | undefined {
     ...(lastTag === undefined ? {} : { lastTag }),
     suggested: v.suggested === true,
     ...(askedBy === undefined ? {} : { askedBy }),
+    ...(install === undefined ? {} : { install }),
   };
+}
+
+const REPO_KEY = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
+const DEVICE = /^[A-Za-z0-9][A-Za-z0-9 -]{0,23}$/;
+
+function parseInstalls(v: unknown): Record<string, InstallView> | undefined {
+  if (!isObject(v)) return undefined;
+  const found = Object.entries(v)
+    .slice(0, 50)
+    .flatMap(([repo, block]) => {
+      const install = REPO_KEY.test(repo) ? parseInstall(block) : undefined;
+      return install === undefined ? [] : [[repo, install] as const];
+    });
+  return found.length === 0 ? undefined : Object.fromEntries(found);
 }
 
 /** Reads the office's releases with a strict shape check; anything else is dropped, never trusted. */
@@ -160,6 +183,7 @@ export function parseReleasesView(value: unknown): ReleasesView | undefined {
     !Array.isArray(value.done)
   )
     return undefined;
+  const installs = parseInstalls(value.installs);
   const entries = (list: unknown[]) => list.map(parseEntry).filter((e): e is ReleaseEntry => e !== undefined);
   return {
     open: entries(value.open),
@@ -179,6 +203,10 @@ export function parseReleasesView(value: unknown): ReleasesView | undefined {
       : [],
     askedDropped: count(value.askedDropped),
     refusedToday: count(value.refusedToday),
+    ...(installs === undefined ? {} : { installs }),
+    ...(typeof value.computerName === "string" && DEVICE.test(value.computerName)
+      ? { computerName: value.computerName }
+      : {}),
   };
 }
 

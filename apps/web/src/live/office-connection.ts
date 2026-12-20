@@ -585,7 +585,8 @@ export class OfficeConnection {
   pressRelease(
     press:
       | {
-          readonly action: "release" | "not-now" | "check-again" | "open-anyway" | "dismiss";
+          readonly action:
+            "release" | "not-now" | "check-again" | "check-install" | "open-anyway" | "dismiss";
           readonly id: string;
         }
       | { readonly action: "edit"; readonly id: string; readonly version?: string; readonly notes?: string },

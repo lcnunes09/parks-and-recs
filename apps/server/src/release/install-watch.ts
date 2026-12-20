@@ -27,6 +27,8 @@ export type InstallError = "refused" | "unreachable";
 export interface InstallView {
   readonly tag: string;
   readonly status: InstallStatus;
+  /** When the release was published, in milliseconds since the epoch. */
+  readonly publishedAt: number;
   /** When the last successful look happened. Unset until the first one. */
   readonly checkedAt?: number;
   /** When the last look was tried, whether or not it worked. */
@@ -111,6 +113,7 @@ export class InstallWatch {
     return {
       tag: item.tag,
       status: this.#status(item),
+      publishedAt: item.publishedAt,
       ...(item.checkedAt === undefined ? {} : { checkedAt: item.checkedAt }),
       ...(item.lastLookAt === undefined ? {} : { lastLookAt: item.lastLookAt }),
       watching: item.watching,

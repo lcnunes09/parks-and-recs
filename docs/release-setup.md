@@ -82,6 +82,27 @@ Setup, once per computer: the office needs the relay lines it already uses (`OFF
 `OFFICE_RELAY_READ_KEY`, `OFFICE_RELAY_COMPUTER_KEY`) and Rosa's door above. The relay must be updated once
 (`parks-update` does it with your Cloudflare sign-in), and your office restarted (`parks-update` does that too).
 
+## After the release: is it ready to install?
+
+The install file (the package and its checksum) is attached by the Release workflow a few minutes after you publish.
+Until then `parks-update` has nothing to install. So the done card, and the **Last release** cell of the Releases
+table, show one quiet status (it never goes into Needs you, never lights the lantern and never makes a sound):
+
+| Status                               | What it means                                                                                                                                         | What to do                                                                           |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Published, building the install file | Both files are not attached yet. The office looks again by itself: every 30 seconds for 10 minutes, then every 2 minutes, and stops after 30 minutes. | Nothing.                                                                             |
+| Ready: run parks-update              | Both files are attached.                                                                                                                              | Run `parks-update` on your computer.                                                 |
+| The install file did not appear      | 20 minutes passed without both files. The build may have failed.                                                                                      | Open the build on GitHub and choose **Re-run all jobs**, then press **Check again**. |
+| Installed on (computer name)         | This computer already runs that version.                                                                                                              | Nothing.                                                                             |
+
+Rosa only reads the release (a read-only look at `releases/tags/<tag>` through the same door she already uses); she
+never needs a new permission. If GitHub cannot be reached the card keeps the last status with an "As of" time. If
+GitHub refuses the read (for example her access was removed) the office stops looking and says so; fix her access and
+press **Check again**. **Check again** is offered from minute 20 and after a refusal.
+
+`parks-update` uses the same rule. Under 20 minutes it says "The install file is still being built, try again in a few
+minutes" and changes nothing. Only after that does it tell you to re-run the Release workflow.
+
 ## Asking for a release from your own computer
 
 This is the fallback, and the way a script on your computer can open a card. Rosa (or you) opens a Release card with
