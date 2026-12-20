@@ -36,7 +36,7 @@ import { FoldHeader } from "./FoldHeader.tsx";
 import { JoinRequests } from "./JoinRequests.tsx";
 import { ReleaseRows } from "./ReleaseRows.tsx";
 import { ArchiveLink } from "./ArchiveLink.tsx";
-import { ModelChip, ModelNeeds, ModelNotes, type AnswerQuestion, type ModelAction } from "./ModelRule.tsx";
+import { ModelChip, ModelNeeds, ModelNotes, type AnswerQuestion } from "./ModelRule.tsx";
 
 export interface ThreadsPanelProps {
   readonly rows: readonly AgentRow[];
@@ -60,7 +60,6 @@ export interface ThreadsPanelProps {
   readonly onTeamDetails?: () => void;
   /** Other things that wait on you, kept in this panel until they have their own group. */
   readonly modelRules?: ModelRules;
-  readonly onModelAction?: ModelAction;
   readonly joinRequests?: OfficeCodeView["waiting"];
   /** Rosa's releases that wait for you (rosa-releases-any-project), each with a button that opens its card. */
   readonly releases?: readonly ReleaseEntry[];
@@ -545,7 +544,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
           }
           onAnswer={props.onAnswer}
         />
-        <ModelNotes rows={rows} alerts={modelRules.alerts} onModelAction={props.onModelAction} />
+        <ModelNotes rows={rows} alerts={modelRules.alerts} />
         {shown.map((group) => (
           <section key={group.project} className="thread-group" aria-label={group.name}>
             <button

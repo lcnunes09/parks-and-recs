@@ -74,29 +74,30 @@ test("Ask before a bigger model: Allow for this thread keeps an approval you can
   await expect(approvals).toContainText("None. Everyone follows the house rule.");
 });
 
-test("A session on a model you did not approve: a calm note, never in Needs you, until you allow it", async ({
+test("A session on a model you did not approve: a small warning, never in Needs you, until you dismiss it", async ({
   page,
 }) => {
   await page.goto(`${office.address}#key=${office.key}`);
   await office.post("session_started", "builder", { model: "claude-opus-5-5" });
   const tray = page.getByRole("complementary", { name: "Threads" });
   const models = tray.getByRole("region", { name: "Models" });
-  await expect(models).toContainText("Nothing is stopped.");
-  await expect(models).toContainText("Using: Opus 5.5");
-  await expect(models).toContainText("Your rule: Sonnet 5.5");
+  await expect(models).toContainText("Using Opus 5.5, not your default Sonnet 5.5");
+  await expect(models.getByRole("button")).toHaveText(["Dismiss"]);
+  await expect(models).not.toContainText(/plan limit|\/model|nothing (is|has) stopped/i);
   await expect(tray).toContainText("Opus 5.5 · not approved");
-  // A note is information: it adds nothing to the number in the tab title (the rules' own tests count exactly).
+  // A warning is information: it adds nothing to the number in the tab title (the rules' own tests count exactly).
   await expect(page).not.toHaveTitle(/\(2\)/);
   await page.getByRole("tab", { name: "Control tower" }).click();
   await expect(page.getByRole("status")).toContainText("Nothing is stopped");
   await page.screenshot({ path: `${SHOTS}/desktop-model-alert.png` });
 
   await page.getByRole("tab", { name: "Office" }).click();
-  await models.getByRole("button", { name: "Allow Opus 5.5 for this thread" }).click();
-  await expect(models).not.toContainText("Using: Opus 5.5");
-  await expect(models).toContainText("Allowed for this thread.");
+  await models.getByRole("button", { name: "Dismiss" }).click();
+  await expect(models).toHaveCount(0);
+  // The row chip stays, and nothing was approved.
+  await expect(tray).toContainText("Opus 5.5 · not approved");
   await page.getByRole("tab", { name: "Control tower" }).click();
-  await expect(page.getByRole("region", { name: "Your model approvals" })).toContainText(
-    "may use Opus 5.5 until it ends",
+  await expect(page.getByRole("region", { name: "Your model approvals" })).not.toContainText(
+    /may use Opus 5.5/,
   );
 });

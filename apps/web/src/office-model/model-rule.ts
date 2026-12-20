@@ -212,101 +212,8 @@ export type ModelActionRequest =
       readonly model: string;
     };
 
-/** The team's model, in the words of the help and the buttons. */
-const RULE_MODEL = "Sonnet 5.5";
-
-/** The only two texts Copy ever puts on the clipboard. Fixed, never built from anything a thread says. */
-export const COPY_MODEL_COMMAND = "/model";
-export const COPY_SWITCH_MESSAGE = `Please switch this thread to ${RULE_MODEL}.`;
-
-/** One line of help for switching back. `copy` is set only where there are words to type or paste. */
-export interface HelpStep {
-  readonly text: string;
-  readonly copy?: string;
-  /** Words shown in a quote box under the line, when the line says to paste them. */
-  readonly quote?: string;
-}
-
-/**
- * Plain help for bringing a model back to the rule, never a fix button: the office only listens, so it cannot
- * change a session's model, message a thread or stop work. /model belongs to Claude Code, so only a Claude
- * session on a computer or in the cloud gets a Copy.
- */
-export function switchBackHelp(alert: ModelAlertView, name: string): readonly HelpStep[] {
-  if (alert.runs === "local" || alert.runs === "cloud") {
-    const local: HelpStep = {
-      text: `In that thread, type ${COPY_MODEL_COMMAND} and choose ${RULE_MODEL}`,
-      copy: COPY_MODEL_COMMAND,
-    };
-    if (alert.runs === "local") return [local];
-    return [
-      local,
-      {
-        text: "Or paste this message into the thread. It works only if the thread can switch its own model.",
-        copy: COPY_SWITCH_MESSAGE,
-        quote: COPY_SWITCH_MESSAGE,
-      },
-    ];
-  }
-  if (alert.runs === "task")
-    return [
-      {
-        text: `Open ${name}'s scheduled task for ${alert.shift ?? "this shift"} and set the model to ${RULE_MODEL}`,
-      },
-    ];
-  return [{ text: `Change it in the team roster, on ${name}'s line` }];
-}
-
-/** One "Allow ..." button: the reach it records, and its label with the model and the reach in it. */
-export interface AllowChoice {
-  readonly scope: ApprovalScope;
-  readonly label: string;
-  /** "covers 2 threads", on a project button that reaches more than one thread. */
-  readonly covers?: string | undefined;
-}
-
-/** How many threads of this note's project are on the same model (what the project button would cover). */
-export function threadsCovered(alert: ModelAlertView, alerts: readonly ModelAlertView[]): number {
-  const same = alerts.filter(
-    (other) =>
-      other.where === "session" &&
-      other.sessionId !== undefined &&
-      other.project === alert.project &&
-      other.model === alert.model,
-  );
-  return new Set(same.map((other) => other.sessionId)).size;
-}
-
-/**
- * The buttons of a note: each records a real approval, and says what it covers. A thread button, and a project
- * button on the first note of that project only (with how many threads it covers); a shift or the roster offers
- * the teammate. A session whose thread the office cannot tell offers the teammate too. No hide, no "keep the rule".
- */
-export function allowChoices(
-  alert: ModelAlertView,
-  alerts: readonly ModelAlertView[],
-  name: string,
-  projectName: string | undefined,
-): AllowChoice[] {
-  const model = modelWords(alert.model);
-  if (alert.where !== "session" || alert.sessionId === undefined)
-    return [{ scope: "agent", label: `Allow ${model} for ${name}` }];
-  const choices: AllowChoice[] = [{ scope: "thread", label: `Allow ${model} for this thread` }];
-  const firstOfProject =
-    alert.project !== undefined &&
-    alerts.find(
-      (other) => other.where === "session" && other.project === alert.project && other.model === alert.model,
-    ) === alert;
-  if (firstOfProject && projectName !== undefined) {
-    const covered = threadsCovered(alert, alerts);
-    choices.push({
-      scope: "project",
-      label: `Allow ${model} for ${projectName}`,
-      covers: covered > 1 ? `covers ${String(covered)} threads` : undefined,
-    });
-  }
-  return choices;
-}
+/** The team's model, in the words of the warning. */
+export const RULE_MODEL = "Sonnet 5.5";
 
 /** The Control tower's line for one approval, with its reach: "Everything in next-game may use Opus 5.5". */
 export function approvalWords(approval: ModelApprovalView, target: string): string {
@@ -315,14 +222,4 @@ export function approvalWords(approval: ModelApprovalView, target: string): stri
   if (approval.scope === "thread") return `${target} may use ${model} until it ends, ${date}`;
   if (approval.scope === "project") return `Everything in ${target} may use ${model}, ${date}`;
   return `${target} may use ${model} in every thread and shift, ${date}`;
-}
-
-/** The quiet line that stays in the Models group after an allow, until the next change. */
-export function allowedLine(scope: ApprovalScope, model: string, target: string, name: string): string {
-  const words = modelWords(model);
-  if (scope === "thread")
-    return `Allowed for this thread. ${name} may use ${words} until it ends. Remove it in the Control tower.`;
-  if (scope === "project")
-    return `Allowed for ${target}. Every thread there may use ${words}. Remove it in the Control tower.`;
-  return `Allowed for ${target}. ${target} may use ${words} in every thread and shift. Remove it in the Control tower.`;
 }
