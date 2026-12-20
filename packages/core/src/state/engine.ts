@@ -75,6 +75,10 @@ export { ASKED_LINE };
  * waiting for her (blocked), not replied. Kept apart from `applyEvent` so the engine never names a tool.
  */
 function afterTurnEnd(previous: SessionState | undefined, event: AgentEvent) {
+  // A decision card stays open until the owner answers, even while the thread goes on working on its own pick
+  // (cloud-question-missing-from-office). Only her next message, a new session or its end closes it.
+  if (isOpenAsk(previous) && keepsAskOpen(event))
+    return { state: "blocked" as const, statusLine: ASKED_LINE };
   // A thread that put a reply or a decision card in front of the owner has handed the turn over already, even if
   // the note that ends its turn never arrives (fix-thread-names-and-status).
   const handOver = event.type === "tool_finished" ? handOverOf(event.tool) : undefined;
@@ -83,6 +87,14 @@ function afterTurnEnd(previous: SessionState | undefined, event: AgentEvent) {
   if (event.type !== "reply_ready" || previous?.askedThisTurn !== true) return undefined;
   return { state: "blocked" as const, statusLine: event.label ?? ASKED_LINE };
 }
+
+/** A session that put a question in front of the owner and has not been answered yet. */
+const isOpenAsk = (session: SessionState | undefined): boolean =>
+  session?.state === "blocked" && session.askedThisTurn === true;
+
+/** Notes that do not answer the question: the thread working on, or handing work to a helper. */
+const keepsAskOpen = (event: AgentEvent): boolean =>
+  ["tool_started", "tool_finished", "subagent_started", "subagent_finished"].includes(event.type);
 
 /** Whether the question flag is set after one note: set by an asking tool, cleared when a new turn or session starts. */
 function askedAfter(previous: SessionState | undefined, event: AgentEvent): boolean {
@@ -224,7 +236,7 @@ export function applyEvent(current: EngineState, event: AgentEvent): EngineState
     sessionSince: previous?.sessionSince ?? occurredAt,
     ...factsAfter(previous, event),
     ...(askedAfter(previous, event) ? { askedThisTurn: true as const } : {}),
-    ...(holdsTool(state) && event.tool !== undefined ? { tool: event.tool } : {}),
+    ...(holdsTool(state) && ended === undefined && event.tool !== undefined ? { tool: event.tool } : {}),
     ...(statusLine !== undefined ? { statusLine } : {}),
   };
   // A note after the seat was let go starts a new stay: the thread takes a seat again, or joins the back of the line.
