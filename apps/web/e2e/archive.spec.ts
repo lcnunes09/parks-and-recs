@@ -35,22 +35,30 @@ test("an ask with no news for 4 hours goes to the Archive and out of the count; 
   });
 
   await expect(page.getByRole("status")).toHaveText(/1 needs you/);
-  const archive = page.getByRole("region", { name: "Archive", exact: true });
-  await expect(archive).toBeVisible();
-  await expect(archive.getByRole("button")).toContainText("1");
+  // The column keeps one quiet link with the count; the tab carries no number.
+  const link = page.getByRole("button", { name: /^Archive, 1 item/ });
+  await expect(link).toBeVisible();
   await expect(page).toHaveTitle(/^\(1\) /);
+  await expect(page.getByRole("tab", { name: "Archive", exact: true })).toBeVisible();
 
-  await archive.getByRole("button", { name: /Archive/ }).click();
+  await link.click();
+  const archive = page.getByRole("region", { name: "Archive", exact: true });
+  await expect(page.getByRole("tab", { name: "Archive" })).toHaveAttribute("aria-selected", "true");
   await expect(archive).toContainText("Check the old change");
   await expect(archive).toContainText("No news for 4 hours");
   await expect(archive).toContainText("Was: ");
   await expect(archive).toContainText("Work that no longer needs you");
-  // Chat agrees with the header: only the live ask keeps its orange bar.
-  await expect(page.locator(".msg.needs")).toHaveCount(1);
+  await expect(archive.getByRole("heading", { name: "Today" })).toBeVisible();
   // Looking inside changes no count, and there is nothing to clear by hand.
-  await expect(page.getByRole("status")).toHaveText(/1 needs you/);
+  await expect(page).toHaveTitle(/^\(1\) /);
+  await expect(page.getByRole("button", { name: "Needs you 1" })).toBeVisible();
   await expect(page.getByRole("button", { name: /clear|dismiss/i })).toHaveCount(0);
   await page.screenshot({ path: "design-shots/desktop-archive.png" });
+
+  // Chat agrees with the header: only the live ask keeps its orange bar.
+  await page.getByRole("tab", { name: "Office" }).click();
+  await expect(page.locator(".msg.needs")).toHaveCount(1);
+  await page.getByRole("button", { name: /^Archive, 1 item/ }).click();
 
   // The old thread speaks again: it leaves the Archive and counts at once.
   await office.post("prompt_received", "reviewer", {
@@ -58,5 +66,7 @@ test("an ask with no news for 4 hours goes to the Archive and out of the count; 
     sessionName: "Reviewer: Check the old change",
     project: "archive-demo",
   });
-  await expect(archive).toBeHidden();
+  await expect(archive).toContainText("Nothing archived");
+  await page.getByRole("tab", { name: "Office" }).click();
+  await expect(page.getByRole("button", { name: /^Archive, / })).toHaveCount(0);
 });

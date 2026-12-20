@@ -1,4 +1,5 @@
 import { ARCHIVE_AFTER_MS, type ArchiveReason } from "@parks-and-recs/core";
+import type { ArchivedRow } from "./thread-panel.ts";
 
 /** Why work is in the Archive, in plain words (clear-stale-approvals). */
 export function archiveReasonWords(reason: ArchiveReason): string {
@@ -22,4 +23,37 @@ export function archivedAgoWords(at: number, now: number): string {
   if (minutes < 60) return `Archived ${String(minutes)} min ago`;
   const hours = Math.floor(minutes / 60);
   return hours < 24 ? `Archived ${String(hours)} h ago` : `Archived ${String(Math.floor(hours / 24))} d ago`;
+}
+
+/** How many archived rows the page shows at a time, and how many each "Show N more" adds. */
+export const ARCHIVE_PAGE = 20;
+
+export type ArchiveDay = "Today" | "Yesterday" | "Earlier";
+
+/** Which heading a row sits under, by the computer's own calendar day (never UTC). */
+export function archiveDay(at: number, now: number): ArchiveDay {
+  const startOfToday = new Date(now).setHours(0, 0, 0, 0);
+  if (at >= startOfToday) return "Today";
+  const startOfYesterday = new Date(startOfToday).setDate(new Date(startOfToday).getDate() - 1);
+  return at >= startOfYesterday ? "Yesterday" : "Earlier";
+}
+
+/** The page's own two filters. "all" means no filter on that side. */
+export interface ArchiveFilters {
+  readonly project: string;
+  readonly reason: ArchiveReason | "all";
+}
+
+export function filterArchived(rows: readonly ArchivedRow[], filters: ArchiveFilters): ArchivedRow[] {
+  return rows.filter(
+    (a) =>
+      (filters.project === "all" || a.row.project === filters.project) &&
+      (filters.reason === "all" || a.reason === filters.reason),
+  );
+}
+
+/** "Show 14 more", or nothing when everything is already showing. */
+export function moreWords(total: number, shown: number): string | undefined {
+  const rest = total - shown;
+  return rest > 0 ? `Show ${String(Math.min(rest, ARCHIVE_PAGE))} more` : undefined;
 }

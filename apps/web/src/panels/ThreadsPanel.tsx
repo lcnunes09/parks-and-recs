@@ -26,7 +26,7 @@ import { OutsideToolChip } from "./HarnessIcons.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
 import { JoinRequests } from "./JoinRequests.tsx";
 import { ReleaseRows } from "./ReleaseRows.tsx";
-import { ArchiveMenu } from "./ArchiveMenu.tsx";
+import { ArchiveLink } from "./ArchiveLink.tsx";
 import { ModelChip, ModelNeeds, type AnswerWithAlways, type ModelAction } from "./ModelRule.tsx";
 
 export interface ThreadsPanelProps {
@@ -48,6 +48,8 @@ export interface ThreadsPanelProps {
   readonly onAnswer?: AnswerWithAlways;
   readonly onApproveFeature?: (project: string, feature: string, stage: string) => void;
   readonly onChooseRole?: (sessionId: string, role: string) => void;
+  /** Opens the Archive page. Left out, the column draws no Archive link. */
+  readonly onOpenArchive?: () => void;
   /** Opens the Board's Teammates view. Left out, there is no link. */
   readonly onTeamDetails?: () => void;
   /** Other things that wait on you, kept in this panel until they have their own group. */
@@ -415,9 +417,6 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
   const rowsOf = (group: ProjectGroup) =>
     folding ? group.rows.filter((r) => r.state === "needs") : group.rows;
   const visible = visibleGroups(panel.groups, chosen);
-  // The Archive and its count follow the project filter, like the groups above it.
-  const archivedShown =
-    chosen.length === 0 ? panel.archived : panel.archived.filter((a) => chosen.includes(a.row.project));
   const hidden = visible.reduce((n, g) => n + g.rows.length - rowsOf(g).length, 0);
   const shown = visible.filter((g) => rowsOf(g).length > 0);
   const flip = (set: ReadonlySet<string>, key: string): Set<string> => {
@@ -538,7 +537,9 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
             {`${String(hidden)} more, folded`}
           </button>
         )}
-        <ArchiveMenu archived={archivedShown} names={names} now={now} />
+        {props.onOpenArchive !== undefined && (
+          <ArchiveLink count={panel.archived.length} onOpen={props.onOpenArchive} />
+        )}
       </div>
     </aside>
   );

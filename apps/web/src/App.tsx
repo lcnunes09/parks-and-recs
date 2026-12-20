@@ -6,6 +6,7 @@ import { FreeSection } from "./panels/FreeSection.tsx";
 import type { Turn } from "./panels/left-column-sizes.ts";
 import { archivedSets, buildThreadPanel } from "./office-model/index.ts";
 import { projectFilterWords } from "./panels/project-filter-words.ts";
+import { ArchiveTab } from "./panels/ArchiveTab.tsx";
 import { BoardTab } from "./panels/BoardTab.tsx";
 import type { OfficeCodeActions } from "./panels/OfficeCodeCard.tsx";
 import { ReleaseBoard } from "./panels/ReleaseBoard.tsx";
@@ -239,10 +240,11 @@ export function App({
     () => rowsOf({ team, agents, device, budget, work, projectNames }),
     [team, agents, device, budget, work, projectNames],
   );
-  const archive = useMemo(
-    () => archivedSets(buildThreadPanel({ rows: panelRows, features, threads, names: projectNames, now })),
+  const threadPanel = useMemo(
+    () => buildThreadPanel({ rows: panelRows, features, threads, names: projectNames, now }),
     [panelRows, features, threads, projectNames, now],
   );
+  const archive = useMemo(() => archivedSets(threadPanel), [threadPanel]);
   const openQuestions = useMemo(
     () => questions.filter((q) => !archive.agents.has(q.agentId)),
     [questions, archive],
@@ -343,6 +345,9 @@ export function App({
           {...(officeCodeActions ? { onJoinAnswer: officeCodeActions.answer } : {})}
           narrow={narrow}
           turn={turn}
+          onOpenArchive={() => {
+            setView("archive");
+          }}
           onTeamDetails={() => {
             setBoardStart("teammates");
             setView("board");
@@ -404,6 +409,12 @@ export function App({
                 {...(onChooseRole ? { onChooseRole } : {})}
               />
             ),
+          },
+          {
+            // No number and no colour: history never asks for attention (clear-stale-approvals).
+            id: "archive",
+            label: "Archive",
+            panel: <ArchiveTab archived={threadPanel.archived} names={projectNames} now={now} />,
           },
           {
             id: "tokens",
