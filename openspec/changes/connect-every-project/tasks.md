@@ -37,6 +37,7 @@
 - [ ] 5.1 Failing tests for every `agent-state` scenario: an untagged thread is a Generalist marked not chosen;
       a second one is an extra; choosing a role moves it once and sticks across computers; a role found later
       does not override her choice; the quiet count line leaves Needs you alone
+      (seating and the Needs you count are done; the row, mark and quiet line wait for the card answers)
 - [ ] 5.2 Build after `seat-threads-by-role` and `find-thread-role-reliably` are merged; adjust their holding-place wording
 
 ## 6. Screens and docs

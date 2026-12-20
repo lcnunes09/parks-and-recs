@@ -95,11 +95,11 @@ export function featureCandidate(feature: FeatureView): OpenCandidate {
   };
 }
 
-/** A thread with no feature waits when it asks something or still needs a role. */
+/** A thread with no feature waits only when it asks something; one with no role chosen is a normal thread. */
 export function loneCandidate(row: LoneRow): OpenCandidate {
   return {
     key: `thread:${row.sessionId}`,
-    waiting: row.waiting !== undefined || row.roleMissing === true,
+    waiting: row.waiting !== undefined,
     ...(row.live !== undefined ? { lastNewsAt: row.live.lastEventAt } : {}),
     ...(row.pullRequest !== undefined ? { pullRequest: row.pullRequest } : {}),
   };

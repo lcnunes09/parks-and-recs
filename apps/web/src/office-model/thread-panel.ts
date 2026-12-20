@@ -361,9 +361,6 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): Panel
   if (thread.waiting !== undefined) {
     state = "needs";
     stateWords = thread.waiting.text;
-  } else if (thread.roleMissing === true) {
-    state = "needs";
-    stateWords = "No role yet";
   } else if (thread.working && live?.state !== "replied") {
     ({ state, stateWords, doing } = liveness(
       live === undefined

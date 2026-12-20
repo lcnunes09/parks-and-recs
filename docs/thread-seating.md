@@ -23,8 +23,9 @@ fixed list:
 Whoever starts a thread (the coordinator, another thread, a helper, any other tool) writes the role. A request that
 is not specific enough to name one goes to the **Generalist**, who works out the job and the chain, hands on to the
 right specialist with a note, and does not do the later phases. The thread keeps its role for its whole life, and
-the office never guesses one from the branch, a verb in the title or the project. A title without a role keeps the
-thread at a holding place (Sam, or an extra generalist), marked "no role yet".
+the office never guesses one from the branch, a verb in the title or the project. A title without a role is seated as a
+Generalist thread (Sam, or an extra Generalist when Sam is busy) whose role is not chosen. It works like any other
+thread and never counts as something that needs you; tap a role on its row to choose one.
 
 ### The two lines of the first message
 
@@ -52,7 +53,7 @@ The first role found is kept for the thread's life. A feature on the branch wins
 message, the title and any line that does not match never leave your computer. This works the same in every project,
 on every computer and cloud environment that has the current reporter. After you update the reporter (`npm run
 office:publish-reporter` for cloud threads, then `parks-update` on each computer), new threads use it. A thread with
-neither lines nor a title tag still shows "no role yet".
+neither lines nor a title tag is a Generalist thread with its role not chosen.
 
 ## A feature is a chain of threads
 
