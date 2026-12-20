@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { TestOffice } from "./office.ts";
 
 /**
@@ -27,12 +27,21 @@ async function openOffice(page: Page) {
   await expect(page.getByRole("status")).toHaveText(/working/);
 }
 
+/** Free starts folded: open the list (once) so a free teammate can be picked from it. */
+async function openFree(page: Page): Promise<Locator> {
+  const free = page.getByRole("region", { name: "Free" });
+  const header = free.getByRole("button", { name: /free/ }).first();
+  if ((await header.getAttribute("aria-expanded")) === "false") await header.click();
+  return free;
+}
+
 /** Where a teammate's card says they are, such as "At the café". */
 async function placeOf(page: Page, name: string) {
   // Only the tab in front gets animation frames; a tab behind it shows where people were when it lost the front,
   // so two windows read from behind can disagree for as long as you look.
   await page.bringToFront();
-  await page.getByRole("complementary", { name: "Threads" }).getByRole("button", { name }).first().click();
+  const free = await openFree(page);
+  await free.getByRole("button", { name }).first().click();
   const card = page.getByRole("dialog", { name });
   // The card's "Where" line.
   const place = card.locator("dt", { hasText: /^Where$/ }).locator("xpath=following-sibling::dd[1]");
@@ -86,6 +95,9 @@ test("A refresh: someone out at a spot is shown there again after a reload, and 
   }
   expect(who, "a free teammate is out at a spot at 10:00, not at their desk").toBeDefined();
   const chat = reloaded.getByRole("region", { name: "Office chat" });
+  // Picking a free teammate opened Free and folded Chat; turn back to it to read the log.
+  const chatRow = chat.getByRole("button", { name: /^Chat/ });
+  if ((await chatRow.getAttribute("aria-expanded")) === "false") await chatRow.click();
   await expect(chat).toContainText("Started");
 
   await reloaded.reload();

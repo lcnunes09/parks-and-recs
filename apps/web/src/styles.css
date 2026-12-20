@@ -632,56 +632,26 @@ code {
   backdrop-filter: blur(6px);
 }
 
-/* The column is as tall as what it holds, up to the window, so a short team leaves the office clear. */
+/*
+ * The column is one box as tall as the window (fixed-height-left-column): it never grows or shrinks with what it
+ * holds, and each part scrolls inside it. Only a window too short for the smallest size of every part scrolls the
+ * column itself (the sizes are in panels/left-column-sizes.ts).
+ */
 .floating .side {
   position: fixed;
   top: 14px;
   left: 14px;
-  max-height: calc(100vh - 28px);
+  height: calc(100dvh - 28px);
   z-index: 3;
   display: flex;
   flex-direction: column;
   width: min(340px, calc(100vw - 28px));
-  overflow: hidden;
-}
-
-/*
- * Needs you stays in sight (tidy-office-panels): it never shrinks, takes what its asks need up to about half the
- * column, and scrolls inside beyond that. An open Team and an open Chat share what is left evenly (a zero basis, so
- * a long chat cannot take the team's half), each scrolling on its own. A folded section is just its header.
- */
-.floating .side > .needs-you {
-  flex: 0 0 auto;
-  max-height: 45%;
-  min-height: 2.4rem;
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
-.floating .side > .team-section {
-  flex: 3 1 0;
-  min-height: 7.5rem;
-  overflow-y: auto;
-}
-
-/* polish-office-ux: Chat gives way before Team, so four people always show (Team 3 parts, Chat 2). */
-.floating .side > .team-section:not(.chat) {
-  min-height: min(15rem, 32vh);
-}
-
-.floating .side > .team-section.chat {
-  flex-grow: 2;
-}
-
-.floating .side > .team-section:has([aria-expanded="false"]) {
+.floating .side > .summary {
   flex: none;
-  min-height: 2.4rem;
-}
-
-/* With Team or Chat open the column runs the window's height, as in the prototype, so the two have room to share. */
-@media (min-width: 761px) {
-  .floating .side:has(.team-section [aria-expanded="true"]) {
-    height: calc(100vh - 28px);
-  }
 }
 
 /*
@@ -1014,7 +984,8 @@ code {
     top: 12px;
     left: 12px;
     width: calc(100vw - 24px);
-    max-height: calc(100vh - 100px);
+    /* The same box as on a computer: the window's height, above the row of views. */
+    height: calc(100dvh - 100px);
   }
 
   .floating [role="tablist"] {
@@ -2886,21 +2857,6 @@ a.thread-link {
   font-size: 11px;
 }
 
-.free-box {
-  margin-top: 8px;
-  padding: 8px 4px 2px;
-  border-top: 1px solid var(--line);
-}
-
-.free-box .grp {
-  margin: 0 0 4px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .free-list {
   display: grid;
   gap: 0;
@@ -2945,19 +2901,158 @@ a.thread-link {
   background: var(--bg);
 }
 
-/* Always grows for threads that wait on you; Chat keeps room for its header and at least two lines. */
+/*
+ * The Threads panel takes what its rows need, up to 45% of the column, or what the rows that wait on you need if that
+ * is more (use-threads-cap.ts sets --threads-max from the same numbers the tests check; 45% stands until it measures).
+ * Beyond that it scrolls inside itself, with the waiting rows first. Only the smallest size of the open part below
+ * holds it back further.
+ */
 .floating .side > .threads-panel {
   flex: 0 1 auto;
+  min-height: 110px;
+  max-height: var(--threads-max, 45%);
 }
 
-/* Nothing waits: the panel leaves Chat at least two fifths of the column. A waiting thread lifts the cap. */
-.floating .side > .threads-panel.calm {
-  max-height: 58%;
-}
-
-.floating .side > .team-section.chat {
+/*
+ * Free and Chat take turns under it: the open one takes all the height Threads leaves, the other is one row of 44px.
+ * Either way the part is its own box that scrolls inside itself.
+ */
+.floating .side > .turn-part.open {
   flex: 1 1 0;
-  min-height: 8.5rem;
+  overflow-y: auto;
+}
+
+.floating .side > .turn-part.free-part.open {
+  min-height: 100px;
+}
+
+.floating .side > .turn-part.folded {
+  flex: none;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.floating .side > .team-section.chat.open {
+  /* Measured: the header row and exactly the newest two messages (use-strip-height.ts); the pixels are the fallback. */
+  min-height: var(--strip-min, 170px);
+}
+
+/* The one-row form of Free and Chat: a button across the column, 44px tall, as drawn in section 11. */
+.folded-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+
+.folded-row:hover {
+  border-color: var(--muted);
+}
+
+.folded-row .chevron {
+  flex: none;
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.folded-row b {
+  flex: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.folded-row .faces {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-left: auto;
+}
+
+.folded-row .faces .avatar {
+  width: 24px;
+  height: 24px;
+}
+
+.folded-row .more {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* The newest line of a folded Chat, cut at the row's edge, with the "N new" count pushed to the right. */
+.folded-row .preview {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folded-row .count {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--ink);
+  /* The inverse of the ink, so it reads in light and dark mode alike. */
+  color: var(--panel);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The open Free part is a box like Chat: its own header button, then one row for each free teammate. */
+.free-part.open {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.free-part .turn-head {
+  margin: 0;
+}
+
+.free-part .turn-head button {
+  min-height: 32px;
+}
+
+.free-part .note {
+  margin: 4px 4px 2px;
+  color: var(--muted);
+}
+
+/* Your own card: a small portrait in the Threads heading, since you are not listed in Free. */
+.threads-panel .you-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: none;
+}
+
+.threads-panel .you-button .avatar {
+  width: 22px;
+  height: 22px;
 }
 
 .threads-panel .folded-line {
@@ -3474,41 +3569,9 @@ a.thread-link {
   padding: 3px 0;
 }
 
-/* The squeezed strip keeps its header, filters and the newest two messages. */
-.floating .side > .team-section.chat {
-  /* Measured: the header row and exactly the newest two messages (use-strip-height.ts); the rem is the fallback. */
-  min-height: var(--strip-min, 11.5rem);
-}
-
 .chat .chat-head .fold-header button {
   background: none;
   border: 0;
-}
-
-/*
- * Folded (the phone's default): one full-width bar, the title on the left and what is new on the right, as drawn.
- * It is only as tall as its bar, so it never keeps an empty card open under it.
- */
-.floating .side > .team-section.chat.folded {
-  flex: none;
-  min-height: 0;
-}
-
-.chat.folded .chat-head,
-.chat.folded .chat-head .fold-header {
-  flex: 1 1 auto;
-  min-height: 40px;
-}
-
-.chat.folded .chat-head .fold-header button {
-  min-height: 40px;
-}
-
-.chat.folded .chat-head .count {
-  margin-left: auto;
-  background: var(--ink);
-  /* The inverse of the bar's ink, so it reads in light and dark mode alike. */
-  color: var(--panel);
 }
 
 /* Rosa's release board and the Releases table in the Control tower (rosa-releases-any-project). */

@@ -10,6 +10,8 @@ export interface FoldHeaderProps {
   readonly countLabel?: string;
   /** A word shown after the number ("9 new"), for a count that is not self-explanatory when folded. */
   readonly countWord?: string;
+  /** Marks the heading button that takes focus after a tap opens its part (Free and Chat take turns). */
+  readonly turnHead?: boolean;
 }
 
 /**
@@ -24,6 +26,7 @@ export function FoldHeader({
   urgent = false,
   countLabel,
   countWord,
+  turnHead = false,
 }: FoldHeaderProps) {
   if (onToggle === undefined) {
     return (
@@ -34,7 +37,12 @@ export function FoldHeader({
   }
   return (
     <h2 className="fold-header">
-      <button type="button" aria-expanded={open} onClick={onToggle}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        {...(turnHead ? { "data-turn-head": true } : {})}
+      >
         <span className="chevron" aria-hidden="true">
           {open ? "▾" : "▸"}
         </span>

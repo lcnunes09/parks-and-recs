@@ -224,18 +224,36 @@ describe("ChatSection", () => {
     });
   });
 
-  describe("the heading, as the drawing draws it", () => {
-    it("has no fold arrow on a computer: the log is always shown", () => {
-      render(<ChatSection rows={rows} chat={chat} open={false} onToggle={vi.fn()} foldable={false} />);
+  describe("Chat takes turns with Free: always one row when folded", () => {
+    it("is a heading button that says the log is open, and folds on press", () => {
+      const onToggle = vi.fn();
+      render(<ChatSection rows={rows} chat={chat} open onToggle={onToggle} />);
       const heading = screen.getByRole("heading", { name: "Chat" });
-      expect(within(heading).queryByRole("button")).toBeNull();
-      expect(screen.getAllByRole("listitem").length).toBeGreaterThan(0);
+      const button = within(heading).getByRole("button");
+      expect(button.getAttribute("aria-expanded")).toBe("true");
+      fireEvent.click(button);
+      expect(onToggle).toHaveBeenCalledOnce();
     });
 
-    it("keeps the fold button where the window can fold (the phone)", () => {
-      render(<ChatSection rows={rows} chat={chat} open={false} onToggle={vi.fn()} foldable />);
-      expect(screen.getByRole("button", { name: /^Chat/ }).getAttribute("aria-expanded")).toBe("false");
+    it("folded, is one row with the newest line, and no log", () => {
+      render(<ChatSection rows={rows} chat={chat} open={false} onToggle={vi.fn()} />);
+      const bar = screen.getByRole("button", { name: /^Chat/ });
+      expect(bar.getAttribute("aria-expanded")).toBe("false");
+      expect(bar.textContent).toContain("Priya: This coffee is doing its job.");
       expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+      expect(screen.queryByRole("button", { name: "Work" })).toBeNull();
+    });
+
+    it("folded, says so when nothing was said yet", () => {
+      render(<ChatSection rows={rows} chat={[]} open={false} onToggle={vi.fn()} />);
+      expect(screen.getByRole("button", { name: /^Chat/ }).textContent).toContain("Nothing said yet");
+    });
+
+    it("pressing the folded row asks to open it", () => {
+      const onToggle = vi.fn();
+      render(<ChatSection rows={rows} chat={chat} open={false} onToggle={onToggle} />);
+      fireEvent.click(screen.getByRole("button", { name: /^Chat/ }));
+      expect(onToggle).toHaveBeenCalledOnce();
     });
   });
 
@@ -269,16 +287,9 @@ describe("ChatSection", () => {
     });
   });
 
-  it("folds on its header, and says so when nothing was said yet", () => {
-    const toggle = vi.fn();
-    const { rerender } = render(<ChatSection rows={rows} chat={[]} open onToggle={toggle} />);
+  it("says so when nothing was said yet", () => {
+    render(<ChatSection rows={rows} chat={[]} open onToggle={vi.fn()} />);
     expect(screen.getByText("Nothing said yet.")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: /Chat/ }));
-    expect(toggle).toHaveBeenCalledOnce();
-
-    rerender(<ChatSection rows={rows} chat={chat} open={false} onToggle={toggle} />);
-    expect(screen.queryByRole("listitem")).toBeNull();
   });
 
   describe("follows the newest line (tidy-office-panels)", () => {

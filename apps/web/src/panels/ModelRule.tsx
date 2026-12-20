@@ -178,7 +178,7 @@ export function ModelNeeds({
   const asked = onAnswer === undefined ? [] : questions;
   if (asked.length === 0 && alerts.length === 0) return null;
   return (
-    <ul className="model-needs" aria-label="Models">
+    <ul className="model-needs" aria-label="Models" data-waiting>
       {onAnswer !== undefined &&
         asked.map((question) => (
           <ModelQuestionEntry

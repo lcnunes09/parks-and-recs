@@ -1,14 +1,18 @@
 # Design: a fixed-height left column
 
-## Context: how the column is built today
+## Context: how the column is built
 
-Read from the code, not run. Update this list from the code before the first task starts: the spec lists only what
-the owner sees.
+Checked against the code when the build started.
 
-- The left column is a flex column inside `apps/web/src/App.tsx` and `styles.css`. The Threads panel, the Free list
-  and Chat are children. The Threads panel and the Free list are sized by their content, and Chat takes what is
-  left, with a minimum set for the "waiting threads" rule.
-- The panel's component (`panels/`) renders the Free list at its bottom, always open.
+- The left column is the `section.side` in `apps/web/src/App.tsx`, styled in `styles.css` (`.floating .side`). Its
+  children are the summary line, the Threads panel, `FreeSection` and `ChatSection`.
+- `App` owns one value, `turn` (`"free" | "chat"`, starts as `"chat"`, never stored). `FreeSection` and `ChatSection`
+  each draw an open form and a folded form (`FoldedRow`), and only report a tap.
+- The Threads panel no longer draws Free. It sets `--threads-max` through `use-threads-cap.ts`, which measures the
+  waiting rows and asks `columnSizes` (`left-column-sizes.ts`), the function the unit tests check.
+- Chat's own smallest size is the measured `--strip-min` (header, filters and the newest two messages), which the
+  cap uses instead of the spec's 170px when it is known.
+- The CEO is not in Free. Her card opens from a small portrait button in the Threads heading, so it stays reachable.
 
 ## Decisions
 

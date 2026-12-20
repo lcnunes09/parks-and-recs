@@ -174,6 +174,10 @@ describe("the budget on cards, names and the chat", () => {
     });
     render(<App store={store} has3D={false} />);
 
+    // Free starts folded; the ★ shows by the name in the open list.
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "Free" })).getByRole("button", { name: /free/ }),
+    );
     expect(
       within(screen.getByRole("region", { name: "Free" })).getByRole("img", {
         name: "Agent of the Week",
