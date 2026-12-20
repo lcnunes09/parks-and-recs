@@ -64,7 +64,7 @@ so a difference is always a decision and never an accident.
   **Dismiss** button. Dismiss hides that thread on that model, is remembered on this computer, and records and
   changes nothing. There are no allow buttons, no plan-limit line, no help text and no Copy. The row chip still
   reads "Opus 5.5 · not approved". The design check is `e2e/model-notes-design.spec.ts`; pictures are in
-  [`model-notes/`](model-notes/) (`before-*` is the earlier, larger note; the others are the new warning).
+  [`model-notes/`](model-notes/) (`before-*` is the earlier, larger note; the others are the new warning; `*-links` shows the row with a project chip, pull request badge and thread link at phone width, before and after).
 - Version 5, 2026-12-04: the compact left column with slim scrollbars, always in the lakeside park.
 - Reference screenshots (sample data), in [`prototype-v6/`](prototype-v6/):
 

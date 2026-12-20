@@ -36,6 +36,7 @@ test.beforeAll(async () => {
     model: "claude-fable-5-2",
     runsIn: "cloud",
     threadId: "thread-3",
+    pullRequest: "lcnunes09/hub-site#16",
   });
 });
 
@@ -86,6 +87,9 @@ for (const view of VIEWS) {
       await models.screenshot({ path: `${SHOTS}/model-notes-${view.name}-${scheme}.png` });
 
       await models.getByRole("button", { name: "Show 1 more" }).click();
+      // The row with a project chip, a pull request badge and a thread link: the one that crowded a narrow column.
+      await expect(models.getByRole("link", { name: "PR 16" })).toBeVisible();
+      await models.screenshot({ path: `${SHOTS}/model-notes-${view.name}-${scheme}-links.png` });
       await expect(models.getByText("Using Fable 5.2, not your default Sonnet 5.5")).toBeVisible();
       await page.screenshot({ path: `${SHOTS}/model-notes-${view.name}-${scheme}-page.png` });
     });

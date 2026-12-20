@@ -426,7 +426,6 @@ export function App({
           questions={openQuestions}
           modelRules={modelRules}
           {...(onAnswer ? { onAnswer: answer } : {})}
-          {...(onModelAction ? { onModelAction } : {})}
           {...(onApproveFeature ? { onApproveFeature } : {})}
           {...(onChooseRole ? { onChooseRole } : {})}
           joinRequests={officeCode.waiting}

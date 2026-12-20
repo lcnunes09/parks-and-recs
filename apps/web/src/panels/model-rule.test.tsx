@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ModelRules } from "../office-model/index.ts";
+import { NO_MODEL_RULES, type ModelRules } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { named } from "../test-support/rows.ts";
 import { AgentCard } from "./AgentCard.tsx";
@@ -206,6 +206,38 @@ describe("Models group (spec: A small warning for a different model)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     rerender(<ModelNotes rows={[nova]} alerts={[warning({ model: "claude-fable-5-2" })]} />);
     expect(screen.getByText("Using Fable 5.2, not your default Sonnet 5.5")).toBeDefined();
+  });
+
+  it("a dismissed warning that goes away and later comes back shows again", () => {
+    const { rerender } = render(<ModelNotes rows={[nova]} alerts={[warning()]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    // The office says there is nothing to warn about (a loaded list, just empty), then the same warning returns.
+    rerender(<ModelNotes rows={[nova]} alerts={[]} />);
+    rerender(<ModelNotes rows={[nova]} alerts={[warning()]} />);
+    expect(screen.getByRole("button", { name: "Dismiss" })).toBeDefined();
+  });
+
+  it("a shift set to a bigger model again after it was fixed warns again", () => {
+    const shift = warning({
+      where: "shift",
+      shift: "Calendly check",
+      model: "claude-fable-5-2",
+      runs: "task",
+    });
+    const { rerender } = render(<ModelNotes rows={rows} alerts={[shift]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    rerender(<ModelNotes rows={rows} alerts={[]} />);
+    rerender(<ModelNotes rows={rows} alerts={[{ ...shift }]} />);
+    expect(screen.getByText("Set to Fable 5.2, not your default Sonnet 5.5")).toBeDefined();
+  });
+
+  it("a list that has not arrived yet does not forget what you dismissed", () => {
+    const first = render(<ModelNotes rows={[nova]} alerts={[warning()]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    first.unmount();
+    const { rerender, container } = render(<ModelNotes rows={[nova]} alerts={NO_MODEL_RULES.alerts} />);
+    rerender(<ModelNotes rows={[nova]} alerts={[warning()]} />);
+    expect(container.textContent).toBe("");
   });
 
   it("a dismissal is remembered when the page is opened again", () => {

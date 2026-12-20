@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { modelWords, showMeTarget } from "@parks-and-recs/core";
 import {
   approvalWords,
   modelChip,
   nameOrId,
+  NO_MODEL_RULES,
   RULE_MODEL,
   projectColour,
   type Behavior,
@@ -237,15 +238,23 @@ export function ModelNotes({
 }) {
   const [showAll, setShowAll] = useState(false);
   const [dismissed, setDismissed] = useState(readDismissed);
+  // A list that has not arrived yet is not "nothing to warn about": forget a dismissal only once the office has
+  // sent its list and that warning is no longer on it, so the same warning coming back later shows again.
+  const loaded = alerts !== NO_MODEL_RULES.alerts;
+  useEffect(() => {
+    if (!loaded) return;
+    const live = new Set(alerts.map(alertKey));
+    const kept = new Set([...dismissed].filter((key) => live.has(key)));
+    if (kept.size === dismissed.size) return;
+    setDismissed(kept);
+    writeDismissed(kept);
+  }, [alerts, loaded, dismissed]);
   const open = alerts.filter((a) => !dismissed.has(alertKey(a)));
   if (open.length === 0) return null;
   const shown = showAll ? open : open.slice(0, NOTES_SHOWN);
   const more = open.length - shown.length;
   const dismiss = (alert: ModelAlertView): void => {
-    // Keep only keys that still have a warning, so a finished thread's key does not pile up.
-    const live = new Set(alerts.map(alertKey));
-    const next = new Set([...dismissed].filter((key) => live.has(key)));
-    next.add(alertKey(alert));
+    const next = new Set(dismissed).add(alertKey(alert));
     setDismissed(next);
     writeDismissed(next);
   };
