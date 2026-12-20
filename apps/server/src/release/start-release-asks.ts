@@ -49,6 +49,9 @@ export function startReleaseAsks(deps: StartReleaseAsksDeps): ReleaseAsksRunning
     open: (request) => releases.request(request),
     answer: answerReleaseRequestOnRelay(relay, computerKey, deps.doFetch),
     say: deps.say,
+    history: (entry) => {
+      releases.writeHistory(entry);
+    },
   });
   releases.attachAsks(asks);
 
@@ -67,7 +70,10 @@ export function startReleaseAsks(deps: StartReleaseAsksDeps): ReleaseAsksRunning
       recovered = true;
       await asks.recover();
     }
-    return sync.pollOnce();
+    const wait = await sync.pollOnce();
+    // Old held requests leave the list, and the windows hear of anything the pass changed.
+    await releases.expireHeldAsks();
+    return wait;
   };
   // The first pass waits a few seconds, so the office is up before it reads; a nudge from the line brings it forward.
   const repeating = repeat(pollOnce, 5_000);

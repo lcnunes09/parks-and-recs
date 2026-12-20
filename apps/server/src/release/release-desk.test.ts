@@ -123,7 +123,14 @@ describe("the release request and card (spec: The owner approves each release)",
 });
 
 describe("who asked (release-requests)", () => {
-  const askedBy = { thread: "s-1", role: "release keeper", at: 5, recognised: true, line: "ready" };
+  const askedBy = {
+    thread: "s-1",
+    role: "release keeper",
+    at: 5,
+    pickedUpAt: 9,
+    recognised: true,
+    line: "ready",
+  };
 
   it("a card opened from a request says who asked, and keeps saying it after every re-check and edit", async () => {
     const entry = await desk.request({ repo: "o/r", askedBy });

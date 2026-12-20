@@ -142,6 +142,20 @@ describe("toEvent", () => {
       expect(note).toMatchObject({ role: "builder", feature: "thread-role-detection" });
     });
 
+    it("names the thread by the title line of the wrapped message, when Claude sent no title", () => {
+      const note = toEvent("PreToolUse", samples.PreToolUse, { ...context, firstMessage });
+      expect(note?.sessionName).toBe("Builder: Fix");
+    });
+
+    it("keeps the title Claude itself sent", () => {
+      const note = toEvent(
+        "PreToolUse",
+        { ...samples.PreToolUse, session_title: "Own title" },
+        { ...context, firstMessage },
+      );
+      expect(note?.sessionName).toBe("Own title");
+    });
+
     it("sends only the matched values, never the rest of the message", () => {
       const sent = JSON.stringify(toEvent("PreToolUse", samples.PreToolUse, { ...context, firstMessage }));
       for (const word of ["hunter2", "secret", "background"]) expect(sent).not.toContain(word);

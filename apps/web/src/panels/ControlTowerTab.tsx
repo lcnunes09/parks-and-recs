@@ -6,6 +6,7 @@ import {
   planLineWords,
   towerRow,
   type CodeResult,
+  type HiddenByChoice,
   type ModelRules,
   type OfficeCodeView,
   type PlanView,
@@ -20,6 +21,7 @@ import { OfficeCodeCard, type OfficeCodeActions } from "./OfficeCodeCard.tsx";
 import { ReleasesTable } from "./ReleasesTable.tsx";
 import { GithubReadCard } from "./GithubReadCard.tsx";
 import { ConnectionsCard } from "./ConnectionsCard.tsx";
+import { HearingLine } from "./HearingLine.tsx";
 import { ModelChip, ModelRulesPanel, type ModelAction } from "./ModelRule.tsx";
 
 export interface ControlTowerTabProps {
@@ -47,6 +49,10 @@ export interface ControlTowerTabProps {
   readonly connections?: Connections;
   /** Puts a cloud environment on your list. Left out, the card offers no Add. */
   readonly onAddEnvironment?: (name: string) => void;
+  /** What you named your projects, so the line about cloud threads uses your names. */
+  readonly projectNames?: Readonly<Record<string, string>>;
+  /** The projects your choice in the Threads panel is hiding, so the line can say so. */
+  readonly hiddenByChoice?: HiddenByChoice;
 }
 
 /**
@@ -69,6 +75,8 @@ export function ControlTowerTab({
   githubReading,
   connections,
   onAddEnvironment,
+  projectNames = {},
+  hiddenByChoice = { projects: [], threads: 0 },
 }: ControlTowerTabProps) {
   const titleOf = (agentId: string) => rows.find((r) => r.agentId === agentId)?.title ?? agentId;
   return (
@@ -84,6 +92,14 @@ export function ControlTowerTab({
         />
       )}
       {githubReading !== undefined && <GithubReadCard reading={githubReading} />}
+      {connections?.hearing !== undefined && (
+        <HearingLine
+          hearing={connections.hearing}
+          names={projectNames}
+          hiddenByChoice={hiddenByChoice}
+          now={now}
+        />
+      )}
       {connections !== undefined && (
         <ConnectionsCard
           connections={connections}

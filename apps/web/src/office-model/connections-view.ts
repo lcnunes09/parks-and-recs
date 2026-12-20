@@ -1,4 +1,10 @@
-import type { ConnectionReason, ConnectionRow, ConnectionState, Connections } from "@parks-and-recs/core";
+import type {
+  CloudHearing,
+  ConnectionReason,
+  ConnectionRow,
+  ConnectionState,
+  Connections,
+} from "@parks-and-recs/core";
 
 const KINDS: readonly ConnectionRow["kind"][] = [
   "computer-app",
@@ -52,6 +58,36 @@ function parseRow(value: unknown): ConnectionRow | undefined {
   };
 }
 
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 1_000_000;
+
+/** The counts of cloud threads heard in the last hour, rebuilt field by field; anything odd means "no counts". */
+function parseHearing(value: unknown): CloudHearing | undefined {
+  if (!isObject(value) || !isCount(value.heard) || !isObject(value.hidden)) return undefined;
+  const { quiet, chat } = value.hidden;
+  if (!isCount(quiet) || !isCount(chat)) return undefined;
+  if (!Array.isArray(value.projects) || value.projects.length > 20) return undefined;
+  const projects: CloudHearing["projects"][number][] = [];
+  for (const entry of value.projects as unknown[]) {
+    if (!isObject(entry) || !isText(entry.project, 128) || !isCount(entry.heard) || !isCount(entry.hidden))
+      return undefined;
+    projects.push({ project: entry.project, heard: entry.heard, hidden: entry.hidden });
+  }
+  if (!Array.isArray(value.silent) || value.silent.length > 20) return undefined;
+  const silent: CloudHearing["silent"][number][] = [];
+  for (const entry of value.silent as unknown[]) {
+    if (
+      !isObject(entry) ||
+      !isText(entry.project, 128) ||
+      typeof entry.lastHeardAt !== "number" ||
+      !Number.isFinite(entry.lastHeardAt)
+    )
+      return undefined;
+    silent.push({ project: entry.project, lastHeardAt: entry.lastHeardAt });
+  }
+  return { heard: value.heard, hidden: { quiet, chat }, projects, silent };
+}
+
 /** The Connections card's rows as the office sends them, or nothing when they are not that shape. */
 export function parseConnections(value: unknown): Connections | undefined {
   if (!isObject(value) || !Array.isArray(value.rows) || value.rows.length > 200) return undefined;
@@ -61,5 +97,12 @@ export function parseConnections(value: unknown): Connections | undefined {
   if (typeof everythingConnected !== "boolean" || !isText(footnote, 400)) return undefined;
   const rows = value.rows.map(parseRow);
   if (rows.some((row) => row === undefined)) return undefined;
-  return { rows: rows as ConnectionRow[], notConnectedCount, everythingConnected, footnote };
+  const hearing = parseHearing(value.hearing);
+  return {
+    rows: rows as ConnectionRow[],
+    notConnectedCount,
+    everythingConnected,
+    footnote,
+    ...(hearing === undefined ? {} : { hearing }),
+  };
 }

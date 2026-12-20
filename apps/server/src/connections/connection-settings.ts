@@ -3,6 +3,7 @@ import {
   isDeviceName,
   type Clock,
   type Connections,
+  cloudHearing,
   cloudSourcesFrom,
   type SessionSource,
 } from "@parks-and-recs/core";
@@ -36,7 +37,7 @@ export type AddEnvironmentResult =
 
 /**
  * What the Connections card shows, and the list of cloud environments you named. The office only reports what it has
- * heard: computer apps and project folders join the card when their checks are built (tasks 2.3 and 3.x of the change).
+ * heard: computer apps and project folders come from the computer's own checks (computer-scan.ts).
  * An environment is added only by your own tap, never because it was seen.
  */
 export class ConnectionSettings {
@@ -74,8 +75,9 @@ export class ConnectionSettings {
     const sources = cloudSourcesFrom(all);
     const computer = this.computer(all);
     const setupLine = this.deps.setupLine?.();
-    return connectionRows({
-      now: this.deps.clock.now().getTime(),
+    const now = this.deps.clock.now().getTime();
+    const connections = connectionRows({
+      now,
       silenceDays: SILENCE_DAYS,
       computerApps: computer.computerApps,
       localProjects: computer.localProjects,
@@ -87,6 +89,8 @@ export class ConnectionSettings {
       cloudProjects: sources.cloudProjects,
       ...(setupLine === undefined ? {} : { setupLine }),
     });
+    // Counts of what cloud threads were heard in the last hour, so a thread that is missing can be told from one that never came.
+    return { ...connections, hearing: cloudHearing(this.deps.sessions(), now) };
   }
 
   addEnvironment(input: string): AddEnvironmentResult {

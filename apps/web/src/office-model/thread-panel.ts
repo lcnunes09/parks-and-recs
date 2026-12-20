@@ -140,6 +140,7 @@ export interface ThreadPanelInput {
 }
 
 const NO_FACTS: PullRequestFacts = new Map();
+const ANSWERED_WORDS = "Has an answer for you";
 
 /** The facts the archive rules need for one row; only rows that wait on you can ever be archived. */
 function candidatesOf(
@@ -148,12 +149,24 @@ function candidatesOf(
   rows: readonly AgentRow[],
   panelRows: readonly PanelRow[],
 ): Map<string, OpenCandidate> {
-  const waiting = new Set(panelRows.filter((r) => r.state === "needs").map((r) => r.key));
+  // A row that only says ANSWERED_WORDS is settled by the same rules as an ask: its pull request ending,
+  // its thread ending, or four quiet hours (an answer nobody opened is a leftover, not work in progress).
+  const waiting = new Set(
+    panelRows.filter((r) => r.state === "needs" || r.stateWords === ANSWERED_WORDS).map((r) => r.key),
+  );
   const heard = (id: string | undefined) => rows.find((r) => r.agentId === id)?.lastHeardAt;
   const out = new Map<string, OpenCandidate>();
   for (const f of features) {
     const base = featureCandidate(f);
+    const inLine = panelRows.some((r) => r.key === base.key && r.state === "line");
     const holder = f.holder ?? f.steps.find((s) => s.stage === (f.waiting ?? f.stage))?.teammate;
+    if (inLine && base.pullRequest !== undefined) {
+      // Waiting in line for the next teammate: only its pull request ending settles it. Quiet time never does, so
+      // no news time is given (a queue is allowed to wait).
+      const { lastNewsAt: _quiet, ...rest } = base;
+      out.set(base.key, { ...rest, waiting: true });
+      continue;
+    }
     out.set(base.key, {
       ...base,
       waiting: waiting.has(base.key),
@@ -306,7 +319,7 @@ function featureRow(feature: FeatureView, rows: readonly AgentRow[], now: number
     stateWords = waitingForWords(betweenFor);
   } else if (facts?.state === "replied") {
     state = "quiet";
-    stateWords = "Has an answer for you";
+    stateWords = ANSWERED_WORDS;
   } else if (feature.working.length > 0) {
     ({ state, stateWords, doing } = liveness(facts, now));
   }
@@ -356,7 +369,7 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): Panel
   let state: RowState = "quiet";
   // Its own notes decide, never the teammate's other threads (a teammate may hold several).
   const live = thread.live;
-  let stateWords = live?.state === "replied" ? "Has an answer for you" : "Quiet";
+  let stateWords = live?.state === "replied" ? ANSWERED_WORDS : "Quiet";
   let doing: string | undefined;
   if (thread.waiting !== undefined) {
     state = "needs";
@@ -404,7 +417,7 @@ function agentRow(row: AgentRow, rows: readonly AgentRow[]): PanelRow {
     title: named === undefined || named === "" ? row.title : named,
     project: row.projectKey ?? row.project ?? UNKNOWN_PROJECT,
     state: ask !== undefined ? "needs" : replied ? "quiet" : "working",
-    stateWords: ask !== undefined ? ask.text : replied ? "Has an answer for you" : "Working",
+    stateWords: ask !== undefined ? ask.text : replied ? ANSWERED_WORDS : "Working",
     ...(ask !== undefined ? { ask } : {}),
     steps: [],
     holder: holderOf(rows, row.agentId, row.model) as PanelHolder,
@@ -445,6 +458,12 @@ function lineRows(threads: ThreadBoard, rows: readonly AgentRow[], now: number):
     since: thread.since,
   }));
 }
+
+/** The one rule for "working": a row drawn as working. The group headers and the top line both count with it. */
+export const isWorkingRow = (row: PanelRow): boolean => row.state === "working";
+
+/** Every row shown as working across all projects, for the top line: threads, not the teammates holding them. */
+export const workingIn = (panel: ThreadPanel): number => panel.groups.reduce((n, g) => n + g.working, 0);
 
 /** Every project once, with the rows in it ordered: waiting on you, working, quiet, then waiting for a teammate. */
 export function buildThreadPanel({
@@ -501,7 +520,7 @@ export function buildThreadPanel({
       project,
       name: projectLabel(project, names),
       waiting: sorted.filter((r) => r.state === "needs").length,
-      working: sorted.filter((r) => r.state === "working").length,
+      working: sorted.filter(isWorkingRow).length,
       rows: sorted,
     };
   });

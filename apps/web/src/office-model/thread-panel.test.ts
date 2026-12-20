@@ -1,7 +1,7 @@
 import type { FeatureView, LoneRow, ThreadBoard } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
 import type { AgentRow } from "../store/office-store.ts";
-import { buildThreadPanel, readableName, visibleGroups } from "./thread-panel.ts";
+import { buildThreadPanel, isWorkingRow, readableName, visibleGroups, workingIn } from "./thread-panel.ts";
 
 const NOW = Date.UTC(2026, 11, 8, 12, 0);
 const MIN = 60_000;
@@ -623,6 +623,78 @@ describe("the Archive (clear-stale-approvals)", () => {
     expect(result.archived[0]).toMatchObject({ reason: "merged" });
   });
 
+  it("archives a row waiting in line for the next teammate once its pull request is merged", () => {
+    const between = withoutHolder(
+      feature({
+        working: [],
+        waitingFor: "review",
+        pullRequest: "o/r#316",
+        steps: [{ stage: "build", seen: true, teammate: "builder", working: false, pullRequest: "o/r#316" }],
+      }),
+    );
+    const build = (facts: Map<string, { state: "open" | "merged" }>) =>
+      buildThreadPanel({
+        rows: team,
+        features: [between],
+        threads: NO_THREADS,
+        names: {},
+        now: NOW,
+        pullRequestFacts: facts,
+      });
+    expect(build(new Map([["o/r#316", { state: "open" }]])).archived).toHaveLength(0);
+    expect(build(new Map()).archived).toHaveLength(0);
+    expect(build(new Map([["o/r#316", { state: "merged" }]])).archived[0]).toMatchObject({
+      reason: "merged",
+    });
+  });
+
+  describe("rows that only say 'Has an answer for you'", () => {
+    const HOUR_MS = 60 * MIN;
+    const answered = (lastEventAt: number, pullRequest?: string): FeatureView =>
+      withoutHolder(
+        feature({
+          working: ["builder"],
+          ...(pullRequest !== undefined ? { pullRequest } : {}),
+          steps: [
+            {
+              stage: "build",
+              seen: true,
+              teammate: "builder",
+              working: false,
+              ...(pullRequest !== undefined ? { pullRequest } : {}),
+            },
+          ],
+          live: { state: "replied", lastEventAt },
+          lastSeenAt: lastEventAt,
+        }),
+      );
+    const build = (f: FeatureView, facts = new Map<string, { state: "merged" | "open" }>()) =>
+      buildThreadPanel({
+        rows: team,
+        features: [f],
+        threads: NO_THREADS,
+        names: {},
+        now: NOW,
+        pullRequestFacts: facts,
+      });
+
+    it("archives an answered row once its pull request is merged", () => {
+      const result = build(answered(NOW - 10 * MIN, "o/r#363"), new Map([["o/r#363", { state: "merged" }]]));
+      expect(result.groups).toHaveLength(0);
+      expect(result.archived[0]).toMatchObject({ reason: "merged" });
+    });
+
+    it("keeps a fresh answer at home while its pull request is open", () => {
+      const result = build(answered(NOW - 10 * MIN, "o/r#363"), new Map([["o/r#363", { state: "open" }]]));
+      expect(result.archived).toHaveLength(0);
+    });
+
+    it("archives an answer nobody has opened for 4 hours, with no pull request at all", () => {
+      expect(build(answered(NOW - 5 * HOUR_MS)).archived[0]).toMatchObject({ reason: "quiet" });
+      expect(build(answered(NOW - HOUR_MS)).archived).toHaveLength(0);
+    });
+  });
+
   it("makes no claim about a pull request it knows nothing about", () => {
     const done = withoutHolder(
       feature({
@@ -641,5 +713,47 @@ describe("the Archive (clear-stale-approvals)", () => {
     const result = panel({ features: [feature({ lastSeenAt: NOW - 9 * HOUR })] });
     expect(result.groups[0]?.rows[0]?.state).toBe("working");
     expect(result.archived).toHaveLength(0);
+  });
+});
+
+describe("the working count (one rule for the group header, the rows and the top line)", () => {
+  const busy = { state: "calling_tool", tool: "Bash", lastEventAt: NOW } as const;
+  /** Five working threads of mixed kinds: two features, two threads with no feature, and a scheduled agent. */
+  const five = () =>
+    panel({
+      rows: changed("builder", { state: "calling_tool", tool: "Bash" }).map((r) =>
+        r.agentId === "inbox" ? { ...r, state: "thinking" as const, project: "parks-and-recs" } : r,
+      ),
+      features: [feature({ name: "one", live: busy }), feature({ name: "two", live: busy })],
+      threads: {
+        lone: [
+          lone({ sessionId: "a", teammate: "builder", live: busy }),
+          lone({ sessionId: "b", teammate: "generalist", live: { ...busy, state: "thinking" } }),
+        ],
+        waiting: [],
+      },
+    });
+
+  it("counts every row shown as working, whatever its kind", () => {
+    const group = five().groups[0];
+    expect(group?.rows.filter(isWorkingRow)).toHaveLength(group?.working ?? -1);
+    expect(group?.working).toBe(5);
+  });
+
+  it("gives the top line the same number as the groups added together", () => {
+    const shown = five();
+    expect(workingIn(shown)).toBe(shown.groups.reduce((n, g) => n + g.working, 0));
+    expect(workingIn(shown)).toBe(5);
+  });
+
+  it("leaves a row that waits on you or has gone quiet out of the count", () => {
+    const shown = panel({
+      features: [feature({ name: "one", live: busy })],
+      threads: {
+        lone: [lone({ sessionId: "a", working: false, live: { ...busy, state: "idle" } })],
+        waiting: [],
+      },
+    });
+    expect(workingIn(shown)).toBe(1);
   });
 });

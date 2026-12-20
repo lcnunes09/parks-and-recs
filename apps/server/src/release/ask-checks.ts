@@ -5,6 +5,8 @@ export interface KnownThread {
   readonly project: string;
   /** The role the thread reported, as a teammate id such as "release-keeper". */
   readonly role?: string;
+  /** The address of the thread (a cloud thread's id), so the card can link to it. */
+  readonly threadId?: string;
   /** When the office last heard from it, in milliseconds since the epoch. */
   readonly lastEventAt: number;
 }
@@ -24,18 +26,27 @@ export interface AskFacts {
   readonly openCard: (repo: string) => string | undefined;
 }
 
+/**
+ * Why a request is held, as a code the window words itself (three reasons only, so nothing a thread wrote can
+ * reach the screen as a reason). `reported` is the role the thread really reported, when it reported one.
+ */
+export type HeldReason =
+  | { readonly code: "never-heard" }
+  | { readonly code: "role-differs"; readonly reported?: string }
+  | { readonly code: "project-differs" };
+
 export type AskOutcome =
   | { readonly kind: "open" }
   | { readonly kind: "expired" }
   | { readonly kind: "refused"; readonly reason: string }
-  | { readonly kind: "held"; readonly reason: string }
+  | { readonly kind: "held"; readonly reason: HeldReason }
   | { readonly kind: "not-now"; readonly reason: string }
   | { readonly kind: "already-open"; readonly entryId: string };
 
 /** Only the Release keeper may ask by itself; every other asker is held for the owner to look at. */
 const ASKER_ROLE = "release-keeper";
 
-const heldBecause = (reason: string): AskOutcome => ({ kind: "held", reason });
+const heldBecause = (reason: HeldReason): AskOutcome => ({ kind: "held", reason });
 
 /**
  * The checks on a request, in order (each is a small step, so a new rule is one more step). The relay is not
@@ -66,16 +77,14 @@ function connectedProject({ request, connected }: AskFacts): AskOutcome | undefi
 }
 
 function knownThread({ request, thread, now }: AskFacts): AskOutcome | undefined {
-  if (ROLE_TAGS.get(request.role)?.skill !== ASKER_ROLE)
-    return heldBecause("the asker is not the Release keeper");
   const seen = thread(request.sessionId);
-  if (seen === undefined) return heldBecause("the office has not heard from this thread");
-  if (now - seen.lastEventAt > RELEASE_REQUEST_LIMITS.lapseMs)
-    return heldBecause("the office has not heard from this thread today");
+  if (seen === undefined || now - seen.lastEventAt > RELEASE_REQUEST_LIMITS.lapseMs)
+    return heldBecause({ code: "never-heard" });
   const project = request.repo.split("/")[1] ?? "";
-  if (seen.project.toLowerCase() !== project.toLowerCase())
-    return heldBecause("this thread reported a different project");
-  if (seen.role !== ASKER_ROLE) return heldBecause("this thread did not report as the Release keeper");
+  if (seen.project.toLowerCase() !== project.toLowerCase()) return heldBecause({ code: "project-differs" });
+  const reported = seen.role === undefined ? {} : { reported: seen.role };
+  if (ROLE_TAGS.get(request.role)?.skill !== ASKER_ROLE || seen.role !== ASKER_ROLE)
+    return heldBecause({ code: "role-differs", ...reported });
   return undefined;
 }
 

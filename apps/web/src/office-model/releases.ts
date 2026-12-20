@@ -1,3 +1,5 @@
+import type { AskedBy, HeldReason, HeldRequest } from "./release-requests.ts";
+
 /**
  * What the window knows about Rosa's releases (rosa-releases-any-project). It holds the card's words and checks,
  * never a key or a token: the office sends only what the card shows.
@@ -26,6 +28,8 @@ export interface ReleaseEntry {
   readonly immutableReleases: boolean;
   readonly lastTag?: string;
   readonly suggested: boolean;
+  /** Who asked for this card through the relay. Left out for a card opened on this computer. */
+  readonly askedBy?: AskedBy;
 }
 
 export interface ReleasesView {
@@ -35,9 +39,24 @@ export interface ReleasesView {
   readonly history: readonly Record<string, unknown>[];
   /** The projects on Rosa's list ("owner/name"), looked at or not. */
   readonly projects: readonly string[];
+  /** Requests that came through the relay from an asker the office did not recognise. Never counted as waiting on you. */
+  readonly asked: readonly HeldRequest[];
+  /** How many held requests were dropped because the list was full. */
+  readonly askedDropped: number;
+  /** How many requests were refused today. Counted, never listed. */
+  readonly refusedToday: number;
 }
 
-export const NO_RELEASES: ReleasesView = { open: [], held: [], done: [], history: [], projects: [] };
+export const NO_RELEASES: ReleasesView = {
+  open: [],
+  held: [],
+  done: [],
+  history: [],
+  projects: [],
+  asked: [],
+  askedDropped: 0,
+  refusedToday: 0,
+};
 
 const MAX_NOTES = 20_000;
 const STATES: readonly string[] = ["ready", "stopped", "held", "done"];
@@ -50,6 +69,58 @@ function parseCheck(v: unknown): ReleaseCheck | undefined {
   return { id: v.id.slice(0, 40), ok: v.ok, reason: text(v.reason, 400) ?? "" };
 }
 
+const CODES: readonly unknown[] = ["never-heard", "role-differs", "project-differs"];
+const count = (v: unknown): number =>
+  typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? Math.min(v, 1_000_000) : 0;
+
+function parseReason(v: unknown): HeldReason | undefined {
+  if (!isObject(v) || !CODES.includes(v.code)) return undefined;
+  if (v.code !== "role-differs") return { code: v.code as "never-heard" | "project-differs" };
+  const reported = text(v.reported, 40);
+  return { code: "role-differs", ...(reported === undefined ? {} : { reported }) };
+}
+
+function parseHeld(v: unknown): HeldRequest | undefined {
+  if (!isObject(v) || typeof v.id !== "string" || typeof v.repo !== "string") return undefined;
+  if (typeof v.thread !== "string" || typeof v.role !== "string" || typeof v.at !== "number")
+    return undefined;
+  const reason = parseReason(v.reason);
+  if (reason === undefined) return undefined;
+  const version = text(v.version, 40);
+  const line = text(v.line, 140);
+  return {
+    id: v.id.slice(0, 64),
+    repo: v.repo.slice(0, 140),
+    ...(version === undefined ? {} : { version }),
+    thread: v.thread.slice(0, 128),
+    role: v.role.slice(0, 40),
+    at: v.at,
+    reason,
+    ...(line === undefined ? {} : { line }),
+  };
+}
+
+const THREAD_LINK = /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]{1,60}$/;
+
+function parseAskedBy(v: unknown): AskedBy | undefined {
+  if (!isObject(v) || typeof v.thread !== "string" || typeof v.role !== "string") return undefined;
+  if (typeof v.at !== "number" || typeof v.pickedUpAt !== "number" || typeof v.recognised !== "boolean")
+    return undefined;
+  const link = typeof v.threadLink === "string" && THREAD_LINK.test(v.threadLink) ? v.threadLink : undefined;
+  const version = text(v.version, 40);
+  const line = text(v.line, 140);
+  return {
+    thread: v.thread.slice(0, 128),
+    role: v.role.slice(0, 40),
+    at: v.at,
+    pickedUpAt: v.pickedUpAt,
+    recognised: v.recognised,
+    ...(link === undefined ? {} : { threadLink: link }),
+    ...(version === undefined ? {} : { version }),
+    ...(line === undefined ? {} : { line }),
+  };
+}
+
 function parseEntry(v: unknown): ReleaseEntry | undefined {
   if (!isObject(v)) return undefined;
   const { id, repo, version, sha, notes, state } = v;
@@ -59,6 +130,7 @@ function parseEntry(v: unknown): ReleaseEntry | undefined {
   const reason = text(v.reason, 600);
   const link = typeof v.link === "string" && /^https:\/\//.test(v.link) ? v.link.slice(0, 300) : undefined;
   const lastTag = text(v.lastTag, 40);
+  const askedBy = parseAskedBy(v.askedBy);
   return {
     id: id.slice(0, 64),
     repo: repo.slice(0, 140),
@@ -75,6 +147,7 @@ function parseEntry(v: unknown): ReleaseEntry | undefined {
     immutableReleases: v.immutableReleases === true,
     ...(lastTag === undefined ? {} : { lastTag }),
     suggested: v.suggested === true,
+    ...(askedBy === undefined ? {} : { askedBy }),
   };
 }
 
@@ -98,6 +171,14 @@ export function parseReleasesView(value: unknown): ReleasesView | undefined {
           .filter((p): p is string => typeof p === "string" && /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(p))
           .slice(0, 50)
       : [],
+    asked: Array.isArray(value.asked)
+      ? value.asked
+          .slice(0, 20)
+          .map(parseHeld)
+          .filter((h): h is HeldRequest => h !== undefined)
+      : [],
+    askedDropped: count(value.askedDropped),
+    refusedToday: count(value.refusedToday),
   };
 }
 

@@ -186,7 +186,13 @@ describe("App", () => {
     it("starts with the projects you saved and saves each change you make", () => {
       const saved = vi.fn();
       render(
-        <App store={withThreads()} clock={() => NOW} shownProjects={["parks"]} onShownProjects={saved} />,
+        <App
+          store={withThreads()}
+          clock={() => NOW}
+          shownProjects={["parks"]}
+          knownProjects={["parks", "lakeshore"]}
+          onShownProjects={saved}
+        />,
       );
       expect(screen.queryByText("Work in lakeshore")).toBeNull();
       expect(screen.getByText("Work in parks")).toBeDefined();
@@ -196,7 +202,28 @@ describe("App", () => {
         .find((b) => b.hasAttribute("aria-haspopup"));
       fireEvent.click(filter as HTMLElement);
       fireEvent.click(screen.getByRole("button", { name: "Show all" }));
-      expect(saved).toHaveBeenLastCalledWith([]);
+      expect(saved).toHaveBeenLastCalledWith([], ["lakeshore", "parks"]);
+      expect(screen.getByText("Work in lakeshore")).toBeDefined();
+    });
+
+    it("shows a project that came after your choice was saved, so a new project is never hidden by an old choice", () => {
+      render(
+        <App
+          store={withThreads()}
+          clock={() => NOW}
+          shownProjects={["parks"]}
+          knownProjects={["parks"]}
+          onShownProjects={vi.fn()}
+        />,
+      );
+      expect(screen.getByText("Work in parks")).toBeDefined();
+      expect(screen.getByText("Work in lakeshore")).toBeDefined();
+    });
+
+    it("shows every project for a choice saved by an older office, which did not remember what it knew", () => {
+      render(
+        <App store={withThreads()} clock={() => NOW} shownProjects={["parks"]} onShownProjects={vi.fn()} />,
+      );
       expect(screen.getByText("Work in lakeshore")).toBeDefined();
     });
 

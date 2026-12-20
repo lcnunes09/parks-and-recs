@@ -6,7 +6,9 @@ import {
   type ChatLine,
   type FeatureView,
   type PullRequestReading,
+  type PullRequestProblem,
   type PullRequestRecord,
+  type RepoReading,
   type ChatRow,
   type LoneRow,
   type ThreadBoard,
@@ -209,7 +211,35 @@ function pullRequestReadingOf(value: unknown): PullRequestReading | undefined {
     const record = pullRequestRecordOf(r);
     return record === undefined ? [] : [record];
   });
-  return { status, records };
+  const repos = Array.isArray(value.repos)
+    ? value.repos.flatMap((r: unknown) => {
+        const reading = repoReadingOf(r);
+        return reading === undefined ? [] : [reading];
+      })
+    : undefined;
+  const found = Array.isArray(value.found)
+    ? value.found.filter((f: unknown): f is string => typeof f === "string")
+    : undefined;
+  return {
+    status,
+    records,
+    ...(repos !== undefined ? { repos } : {}),
+    ...(typeof value.hasToken === "boolean" ? { hasToken: value.hasToken } : {}),
+    ...(found !== undefined ? { found } : {}),
+    ...(typeof value.checkedAt === "number" ? { checkedAt: value.checkedAt } : {}),
+    ...(PROBLEMS.includes(value.problem) ? { problem: value.problem as PullRequestProblem } : {}),
+  };
+}
+const REPO_SOURCES: readonly unknown[] = ["clone", "added", "roster"];
+const REPO_STATES: readonly unknown[] = ["not-yet", "read", "refused"];
+const PROBLEMS: readonly unknown[] = ["no-token", "no-repos", "refused", "unreachable"];
+/** One repository's reading, rebuilt from only its name, where it came from and how reading it went. */
+function repoReadingOf(value: unknown): RepoReading | undefined {
+  if (!isObject(value)) return undefined;
+  const { repo, source, state } = value;
+  if (typeof repo !== "string" || !REPO_SOURCES.includes(source) || !REPO_STATES.includes(state))
+    return undefined;
+  return { repo, source: source as RepoReading["source"], state: state as RepoReading["state"] };
 }
 const isFeatureView = (value: unknown): value is FeatureView =>
   isObject(value) &&
@@ -548,7 +578,10 @@ export class OfficeConnection {
    */
   pressRelease(
     press:
-      | { readonly action: "release" | "not-now" | "check-again"; readonly id: string }
+      | {
+          readonly action: "release" | "not-now" | "check-again" | "open-anyway" | "dismiss";
+          readonly id: string;
+        }
       | { readonly action: "edit"; readonly id: string; readonly version?: string; readonly notes?: string },
   ): boolean {
     if (!this.live || this.socket === undefined) return false;

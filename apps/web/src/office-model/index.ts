@@ -195,9 +195,12 @@ export {
   type CodeResult,
   type OfficeCodeView,
 } from "./office-code.ts";
+export { hearingWords, type HiddenByChoice } from "./hearing-words.ts";
 export {
   archivedSets,
   buildThreadPanel,
+  isWorkingRow,
+  workingIn,
   visibleGroups,
   type ArchivedRow,
   type FreeTeammate,
@@ -208,6 +211,20 @@ export {
   type RowState,
   type ThreadPanel,
 } from "./thread-panel.ts";
+export {
+  askedLineWords,
+  askedShort,
+  askedWhen,
+  heldReasonWords,
+  heldTitle,
+  requestHistoryLines,
+  shortThreadId,
+  waitedWords,
+  type AskedBy,
+  type HeldReason,
+  type HeldRequest,
+  type RequestLine,
+} from "./release-requests.ts";
 export {
   cardKind,
   NO_RELEASES,

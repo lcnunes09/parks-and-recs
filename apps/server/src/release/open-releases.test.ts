@@ -28,6 +28,7 @@ describe("opening Rosa's door", () => {
       projects: ["o/r"],
       asked: [],
       askedDropped: 0,
+      refusedToday: 0,
     });
   });
 });

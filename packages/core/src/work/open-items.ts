@@ -53,7 +53,7 @@ export function archiveReasonOf(
   // Work that is going on is still alive, whatever its pull request says: a merged thread may start again.
   if (!item.waiting) return undefined;
 
-  const pr = item.pullRequest === undefined ? undefined : facts.get(item.pullRequest);
+  const pr = item.pullRequest === undefined ? undefined : facts.get(item.pullRequest.toLowerCase());
   // News after the merge or close means the thread is working on something new, so it is home again.
   const newer = pr?.at !== undefined && item.lastNewsAt !== undefined && item.lastNewsAt > pr.at;
   if (pr !== undefined && pr.state !== "open" && !newer) {

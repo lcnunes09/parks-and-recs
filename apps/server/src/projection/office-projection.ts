@@ -45,6 +45,7 @@ export interface OfficeProjectionDeps {
 export interface ThreadFacts {
   readonly project: string;
   readonly role?: string;
+  readonly threadId?: string;
   readonly lastEventAt: number;
 }
 
@@ -120,6 +121,7 @@ export class OfficeProjection {
     return {
       project: session.project,
       ...(session.role === undefined ? {} : { role: session.role.skill }),
+      ...(session.threadId === undefined ? {} : { threadId: session.threadId }),
       lastEventAt: session.lastEventAt,
     };
   }
@@ -128,12 +130,19 @@ export class OfficeProjection {
    * Where each session ran, for the Connections card: its project, whether it ran in the cloud, the name of the
    * environment and when it was last heard. Never anything the session said.
    */
-  sessionSources(): readonly { project: string; runsIn?: string; cloudEnv?: string; lastEventAt: number }[] {
+  sessionSources(): readonly {
+    project: string;
+    runsIn?: string;
+    cloudEnv?: string;
+    lastEventAt: number;
+    chat?: boolean;
+  }[] {
     return [...this.engine.sessions.values()].map((session) => ({
       project: session.project,
       ...(session.runsIn === undefined ? {} : { runsIn: session.runsIn }),
       ...(session.cloudEnv === undefined ? {} : { cloudEnv: session.cloudEnv }),
       lastEventAt: session.lastEventAt,
+      ...(session.chat === true ? { chat: true } : {}),
     }));
   }
 

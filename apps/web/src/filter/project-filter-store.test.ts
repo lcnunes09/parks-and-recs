@@ -19,6 +19,22 @@ describe("ProjectFilterStore", () => {
     expect(new ProjectFilterStore({ storage }).read()).toEqual(["alpha", "beta"]);
   });
 
+  it("remembers which projects it knew when you chose, so a later project can be told from one you left out", () => {
+    const storage = memory();
+    new ProjectFilterStore({ storage }).save(["alpha"], ["alpha", "beta"]);
+    const again = new ProjectFilterStore({ storage });
+
+    expect(again.read()).toEqual(["alpha"]);
+    expect(again.readKnown()).toEqual(["alpha", "beta"]);
+  });
+
+  it("still reads a choice saved before it remembered what it knew, as knowing nothing", () => {
+    const old = new ProjectFilterStore({ storage: memory('["alpha","beta"]') });
+
+    expect(old.read()).toEqual(["alpha", "beta"]);
+    expect(old.readKnown()).toEqual([]);
+  });
+
   it("starts with every project (an empty choice) when nothing was saved", () => {
     expect(new ProjectFilterStore({ storage: memory() }).read()).toEqual([]);
   });
