@@ -12,12 +12,17 @@ import {
   type ArchivedRow,
 } from "../office-model/index.ts";
 
+/** "v0.17.0" from a row that a release finished ("Published v0.17.0"); nothing for any other row. */
+const publishedVersionOf = (row: ArchivedRow["row"]): string | undefined =>
+  row.stateWords.startsWith("Published ") ? row.stateWords.slice("Published ".length) : undefined;
+
 const DAYS: readonly ArchiveDay[] = ["Today", "Yesterday", "Earlier"];
 
 /** The reason filter's words are the short ones from the drawing; the rows keep the full words. */
 const REASON_CHIPS: readonly (readonly [ArchiveReason, string])[] = [
   ["ended", "Thread ended"],
   ["quiet", "No news for 4 hours"],
+  ["published", "Release published"],
   ["merged", "Pull request merged"],
   ["closed", "Pull request closed"],
 ];
@@ -154,11 +159,13 @@ export function ArchiveTab({
                                 >
                                   {projectLabel(row.project, names)}
                                 </span>
-                                <span>Was: {row.stateWords}</span>
+                                {why !== "published" && <span>Was: {row.stateWords}</span>}
                               </div>
                             </div>
                             <div className="archive-side">
-                              <span className="archive-why">{archiveReasonWords(why)}</span>
+                              <span className="archive-why">
+                                {archiveReasonWords(why, publishedVersionOf(row))}
+                              </span>
                               <span>{archivedAgoWords(at, now)}</span>
                               <span className="archive-links">
                                 {row.links.pullRequest !== undefined && (
@@ -169,6 +176,16 @@ export function ArchiveTab({
                                     rel="noreferrer noopener"
                                   >
                                     {row.links.pullRequest.badge}
+                                  </a>
+                                )}
+                                {row.links.release !== undefined && (
+                                  <a
+                                    className="link-pill"
+                                    href={row.links.release}
+                                    target="_blank"
+                                    rel="noreferrer noopener"
+                                  >
+                                    Release
                                   </a>
                                 )}
                                 {row.links.thread !== undefined && (
