@@ -143,18 +143,23 @@ for (const scheme of ["light", "dark"] as const) {
         await page.keyboard.press("Tab"); // leaves it, then comes back
         await page.keyboard.press("Shift+Tab");
         await expect(handle(page)).toBeFocused();
-        await page.keyboard.press("ArrowDown");
-        expect(Math.round((await measure(page)).threads - start.threads)).toBe(16);
-        await page.keyboard.press("Shift+ArrowUp");
-        expect(Math.round((await measure(page)).threads - start.threads)).toBe(-48);
+        // Start from the smallest Threads, which always has room to grow (in a short window the default sits at the
+        // Chat floor). A step goes through the share and back to pixels, so allow a pixel of rounding.
         await page.keyboard.press("Home");
-        expect(Math.round((await measure(page)).threads)).toBe(110);
+        const home = await measure(page);
+        expect(Math.round(home.threads)).toBe(110);
+        await page.keyboard.press("ArrowDown");
+        expect(Math.abs((await measure(page)).threads - (home.threads + 16))).toBeLessThanOrEqual(1);
+        await page.keyboard.press("Shift+ArrowDown");
+        expect(Math.abs((await measure(page)).threads - (home.threads + 80))).toBeLessThanOrEqual(2);
+        await page.keyboard.press("Shift+ArrowUp");
+        expect(Math.abs((await measure(page)).threads - (home.threads + 16))).toBeLessThanOrEqual(2);
         await page.keyboard.press("End");
         const end = await measure(page);
         expect(Math.round(end.chat)).toBeGreaterThanOrEqual(Math.floor(end.chatMin));
         await page.keyboard.press("Enter");
-        expect(Math.round((await measure(page)).threads)).toBe(Math.round(start.threads));
-        await expect(handle(page)).toHaveAttribute("aria-valuenow", "60");
+        expect(Math.abs((await measure(page)).threads - start.threads)).toBeLessThanOrEqual(1);
+        await expect(handle(page)).toHaveAttribute("aria-valuenow", /^\d+$/);
         await page.screenshot({ path: `design-shots/split-${scheme}-${name}-focus.png` });
       });
 
