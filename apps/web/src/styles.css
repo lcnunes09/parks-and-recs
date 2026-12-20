@@ -674,6 +674,7 @@ code {
   width: min(340px, calc(100vw - 28px));
   overflow-x: hidden;
   overflow-y: auto;
+  --handle-row: 16px;
 }
 
 .floating .side > .summary {
@@ -1012,6 +1013,8 @@ code {
     width: calc(100vw - 24px);
     /* The same box as on a computer: the window's height, above the row of views. */
     height: calc(100dvh - 100px);
+    /* Fingers need a row they can hit; only this row takes the touch. */
+    --handle-row: 44px;
   }
 
   .floating [role="tablist"] {
@@ -3156,15 +3159,98 @@ a.thread-link {
 }
 
 /*
- * The Threads panel takes what its rows need, up to 45% of the column, or what the rows that wait on you need if that
- * is more (use-threads-cap.ts sets --threads-max from the same numbers the tests check; 45% stands until it measures).
- * Beyond that it scrolls inside itself, with the waiting rows first. Only the smallest size of the open part below
- * holds it back further.
+ * The Threads panel is as tall as the split says (resize-threads-chat-split): use-column-split.ts sets
+ * --threads-height from the same numbers the tests check, and 60% of the column stands until it measures. Rows beyond
+ * that scroll inside it, with the waiting rows first; nothing grows it by itself.
  */
 .floating .side > .threads-panel {
-  flex: 0 1 auto;
+  flex: none;
   min-height: 110px;
-  max-height: var(--threads-max, 45%);
+  height: var(--threads-height, 60%);
+}
+
+/* The handle row on the lower edge of Threads is 16px on a computer and 44px on a phone (--handle-row, set above). */
+.split-handle {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  height: var(--handle-row, 16px);
+  border-radius: 8px;
+  cursor: row-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.split-handle::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--line);
+}
+
+.split-grip {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 40px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--muted);
+  box-shadow: 0 0 0 4px var(--panel);
+}
+
+.split-handle:hover .split-grip,
+.split-handle.drag .split-grip,
+.split-handle:focus-visible .split-grip {
+  background: var(--green-ink);
+}
+
+.split-handle:hover::before,
+.split-handle.drag::before {
+  height: 2px;
+  background: var(--green-ink);
+}
+
+.split-handle.drag .split-grip {
+  width: 56px;
+}
+
+.split-handle.floor .split-grip {
+  width: 24px;
+}
+
+.split-handle:focus-visible {
+  outline: 2px solid var(--green-ink);
+  outline-offset: 0;
+}
+
+/* The words for the split: shown while dragging, with the keyboard on it, or when a part is at its smallest. */
+.split-readout {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  z-index: 2;
+  display: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--panel);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.split-handle.drag .split-readout,
+.split-handle.floor .split-readout,
+.split-handle:focus-visible .split-readout {
+  display: block;
 }
 
 /*
@@ -5112,4 +5198,11 @@ a.thread-link {
   border: 1px solid var(--fix-line);
   background: var(--fix-bg);
   color: var(--fix-text);
+}
+
+@media (max-width: 760px) {
+  .split-grip {
+    width: 56px;
+    height: 5px;
+  }
 }

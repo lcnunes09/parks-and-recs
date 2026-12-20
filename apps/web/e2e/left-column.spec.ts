@@ -161,6 +161,9 @@ test("Many threads wait on you: Chat keeps its header, filters and exactly the n
   for (const id of ["generalist", "spec-writer", "ux-designer", "reviewer", "qa-tester", "release-keeper"]) {
     await office.post("approval_requested", id, { tool: "Bash" });
   }
+  // Chat has no more than its smallest size only when the split is at its end (the split no longer grows for waiting
+  // rows): drag Threads to its largest with the End key.
+  await page.getByRole("separator", { name: "Resize Threads and Chat" }).press("End");
   const chat = page.getByRole("region", { name: "Office chat" });
   await chat.evaluate((el) => {
     el.scrollTop = el.scrollHeight;

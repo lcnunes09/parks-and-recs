@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import {
   MODEL_TOOL,
   type FeatureView,
@@ -26,7 +26,8 @@ import {
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar, CeoAvatar } from "./Avatar.tsx";
 import { Star } from "./Star.tsx";
-import { useThreadsCap } from "./use-threads-cap.ts";
+import { SplitHandle } from "./SplitHandle.tsx";
+import { useColumnSplit } from "./use-column-split.ts";
 import type { Turn } from "./left-column-sizes.ts";
 import { askForRow, type AskTarget } from "../office-model/questions.ts";
 import { projectFilterWords } from "./project-filter-words.ts";
@@ -471,7 +472,8 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
   });
   const [showFolded, setShowFolded] = useState(false);
   const panelRef = useRef<HTMLElement>(null);
-  useThreadsCap(panelRef, props.turn ?? "chat");
+  const turn = props.turn ?? "chat";
+  const split = useColumnSplit(panelRef, turn);
   const folding = props.narrow === true && !showFolded;
   const rowsOf = (group: ProjectGroup) =>
     folding ? group.rows.filter((r) => r.state === "needs" || r.roleMissing === true) : group.rows;
@@ -484,125 +486,145 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
     if (!next.delete(key)) next.add(key);
     return next;
   };
+  const sizes = split.sizes;
   return (
-    <aside
-      ref={panelRef}
-      className={count > 0 ? "threads-panel waiting" : "threads-panel calm"}
-      aria-label="Threads"
-      data-part="threads"
-    >
-      <div className="threads-head">
-        <FoldHeader title="Threads" />
-        <div className="threads-tools">
-          <Filter groups={panel.groups} chosen={chosen} onChoose={setChosen} />
-          <button
-            type="button"
-            className="you-button"
-            aria-label="You, CEO"
-            title="You · CEO"
-            onClick={onOpenYou}
-          >
-            <CeoAvatar look={ceoLook} />
-          </button>
-          {onTeamDetails !== undefined && (
-            <button type="button" className="link-pill" onClick={onTeamDetails}>
-              Team details ↗
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="threads-body">
-        {needRole > 0 && (
-          <p className="role-line">{`${String(needRole)} thread${needRole === 1 ? " needs" : "s need"} a role`}</p>
-        )}
-        <p className="legend" aria-label="What the steps mean">
-          <span>
-            <i className="bar done" aria-hidden="true" />
-            done
-          </span>
-          <span>
-            <i className="bar now" aria-hidden="true" />
-            now
-          </span>
-          <span className="orange">
-            <i className="bar needs" aria-hidden="true" />
-            waiting on you
-          </span>
-          <span>
-            <i className="bar todo" aria-hidden="true" />
-            not started
-          </span>
-        </p>
-        <ReleaseRows
-          rosa={rows.find((r) => r.agentId === "release-keeper")}
-          entries={releases}
-          onReview={props.onReviewRelease ?? (() => undefined)}
-        />
-        <JoinRequests waiting={joinRequests} now={now} onAnswer={props.onJoinAnswer} />
-        <ModelNeeds
-          rows={rows}
-          questions={
-            props.onAnswer === undefined ? [] : (props.questions ?? []).filter((q) => q.tool === MODEL_TOOL)
-          }
-          onAnswer={props.onAnswer}
-        />
-        <ModelNotes rows={rows} alerts={modelRules.alerts} onModelAction={props.onModelAction} />
-        {shown.map((group) => (
-          <section key={group.project} className="thread-group" aria-label={group.name}>
+    <>
+      <aside
+        ref={panelRef}
+        className={count > 0 ? "threads-panel waiting" : "threads-panel calm"}
+        aria-label="Threads"
+        data-part="threads"
+        {...(sizes === undefined
+          ? {}
+          : { style: { "--threads-height": `${String(sizes.threads)}px` } as CSSProperties })}
+      >
+        <div className="threads-head">
+          <FoldHeader title="Threads" />
+          <div className="threads-tools">
+            <Filter groups={panel.groups} chosen={chosen} onChoose={setChosen} />
             <button
               type="button"
-              className="proj-h"
-              aria-expanded={!folded.has(group.project)}
+              className="you-button"
+              aria-label="You, CEO"
+              title="You · CEO"
+              onClick={onOpenYou}
+            >
+              <CeoAvatar look={ceoLook} />
+            </button>
+            {onTeamDetails !== undefined && (
+              <button type="button" className="link-pill" onClick={onTeamDetails}>
+                Team details ↗
+              </button>
+            )}
+          </div>
+        </div>
+        <div className="threads-body">
+          {needRole > 0 && (
+            <p className="role-line">{`${String(needRole)} thread${needRole === 1 ? " needs" : "s need"} a role`}</p>
+          )}
+          <p className="legend" aria-label="What the steps mean">
+            <span>
+              <i className="bar done" aria-hidden="true" />
+              done
+            </span>
+            <span>
+              <i className="bar now" aria-hidden="true" />
+              now
+            </span>
+            <span className="orange">
+              <i className="bar needs" aria-hidden="true" />
+              waiting on you
+            </span>
+            <span>
+              <i className="bar todo" aria-hidden="true" />
+              not started
+            </span>
+          </p>
+          <ReleaseRows
+            rosa={rows.find((r) => r.agentId === "release-keeper")}
+            entries={releases}
+            onReview={props.onReviewRelease ?? (() => undefined)}
+          />
+          <JoinRequests waiting={joinRequests} now={now} onAnswer={props.onJoinAnswer} />
+          <ModelNeeds
+            rows={rows}
+            questions={
+              props.onAnswer === undefined ? [] : (props.questions ?? []).filter((q) => q.tool === MODEL_TOOL)
+            }
+            onAnswer={props.onAnswer}
+          />
+          <ModelNotes rows={rows} alerts={modelRules.alerts} onModelAction={props.onModelAction} />
+          {shown.map((group) => (
+            <section key={group.project} className="thread-group" aria-label={group.name}>
+              <button
+                type="button"
+                className="proj-h"
+                aria-expanded={!folded.has(group.project)}
+                onClick={() => {
+                  setFolded(flip(folded, group.project));
+                }}
+              >
+                <span className="chevron" aria-hidden="true">
+                  {folded.has(group.project) ? "▸" : "▾"}
+                </span>
+                <span className="project" style={{ backgroundColor: projectColour(group.project) }}>
+                  {group.name}
+                </span>
+                <span className="since">
+                  {group.waiting > 0 && <b className="orange">{group.waiting} need you</b>}
+                  {group.waiting > 0 && phaseWords(group.counts).length > 0 && " · "}
+                  {phaseWords(group.counts).join(" · ")}
+                </span>
+              </button>
+              {!folded.has(group.project) &&
+                rowsOf(group).map((row) => (
+                  <Row
+                    key={row.key}
+                    row={row}
+                    rows={rows}
+                    allRows={panel.groups.flatMap(rowsOf)}
+                    open={unfolded.has(row.key)}
+                    onToggle={() => {
+                      setUnfolded(flip(unfolded, row.key));
+                      if (row.holder !== undefined) onSelect(row.holder.agentId);
+                    }}
+                    props={props}
+                  />
+                ))}
+            </section>
+          ))}
+          {folding && hidden > 0 && (
+            <button
+              type="button"
+              className="folded-line"
+              // The cap counts it with the waiting rows, so the phone's one summary line is never cut off under them.
+              data-waiting
               onClick={() => {
-                setFolded(flip(folded, group.project));
+                setShowFolded(true);
               }}
             >
-              <span className="chevron" aria-hidden="true">
-                {folded.has(group.project) ? "▸" : "▾"}
-              </span>
-              <span className="project" style={{ backgroundColor: projectColour(group.project) }}>
-                {group.name}
-              </span>
-              <span className="since">
-                {group.waiting > 0 && <b className="orange">{group.waiting} need you</b>}
-                {group.waiting > 0 && phaseWords(group.counts).length > 0 && " · "}
-                {phaseWords(group.counts).join(" · ")}
-              </span>
+              {`${String(hidden)} more, folded`}
             </button>
-            {!folded.has(group.project) &&
-              rowsOf(group).map((row) => (
-                <Row
-                  key={row.key}
-                  row={row}
-                  rows={rows}
-                  allRows={panel.groups.flatMap(rowsOf)}
-                  open={unfolded.has(row.key)}
-                  onToggle={() => {
-                    setUnfolded(flip(unfolded, row.key));
-                    if (row.holder !== undefined) onSelect(row.holder.agentId);
-                  }}
-                  props={props}
-                />
-              ))}
-          </section>
-        ))}
-        {folding && hidden > 0 && (
-          <button
-            type="button"
-            className="folded-line"
-            // The cap counts it with the waiting rows, so the phone's one summary line is never cut off under them.
-            data-waiting
-            onClick={() => {
-              setShowFolded(true);
-            }}
-          >
-            {`${String(hidden)} more, folded`}
-          </button>
-        )}
-        {props.onOpenArchive !== undefined && (
-          <ArchiveLink count={panel.archived.length} onOpen={props.onOpenArchive} />
-        )}
-      </div>
-    </aside>
+          )}
+          {props.onOpenArchive !== undefined && (
+            <ArchiveLink count={panel.archived.length} onOpen={props.onOpenArchive} />
+          )}
+        </div>
+      </aside>
+      {sizes?.handleVisible === true && (
+        <SplitHandle
+          threads={sizes.threads}
+          min={sizes.min}
+          max={sizes.max}
+          share={sizes.share}
+          shareMin={sizes.shareMin}
+          shareMax={sizes.shareMax}
+          lower={turn === "free" ? "Free" : "Chat"}
+          limit={sizes.limit}
+          onMove={split.move}
+          onReset={split.reset}
+        />
+      )}
+    </>
   );
 }
