@@ -126,6 +126,23 @@ describe("the install status on the done card and the Releases table", () => {
     expect(s.reads).toEqual([]);
   });
 
+  it("carries this computer's own name for the 'Installed on' line, and leaves it out when there is none", () => {
+    const github = new FakeGitHub();
+    const ledger = new ApprovalLedger(() => 1);
+    const history = ReleaseHistory.open(new Database(":memory:"), () => 1);
+    const door = new ReleaseDoor({ github, ledger, history, allowList: ["o/r"] });
+    const make = (computerName?: string) =>
+      new Releases({
+        desk: new ReleaseDesk({ door, ledger, newId: () => "r1" }),
+        history,
+        bus: new InProcessEventBus<OfficeMessage>(),
+        projects: ["o/r"],
+        ...(computerName === undefined ? {} : { computerName }),
+      });
+    expect(make("Home-PC").view().computerName).toBe("Home-PC");
+    expect(make().view()).not.toHaveProperty("computerName");
+  });
+
   it("works with no install watch at all (no key, no door): the view has no installs", () => {
     const github = new FakeGitHub();
     const ledger = new ApprovalLedger(() => 1);

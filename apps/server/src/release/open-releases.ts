@@ -25,6 +25,8 @@ export function openReleases(
   fetchFn: typeof fetch = fetch,
   /** The version this computer runs, so a release it already runs reads "Installed". */
   installedVersion: () => string | null = () => null,
+  /** This computer's own name, when the owner set one. */
+  computerName?: string,
 ): Releases | undefined {
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's own office.env
   if (!existsSync(rosa.keyFile)) return undefined;
@@ -47,5 +49,13 @@ export function openReleases(
       bus.publish({ kind: "releases_changed" });
     },
   });
-  return new Releases({ desk, history, bus, projects: rosa.repos, installs, now });
+  return new Releases({
+    desk,
+    history,
+    bus,
+    projects: rosa.repos,
+    installs,
+    now,
+    ...(computerName === undefined ? {} : { computerName }),
+  });
 }

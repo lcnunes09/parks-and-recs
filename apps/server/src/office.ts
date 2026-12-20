@@ -12,6 +12,7 @@ import {
   type HireRecord,
   type PlanLimits,
   type PlanView,
+  isDeviceName,
   mergedPullRequests,
   resolveReadRepos,
   type PullRequestSource,
@@ -459,6 +460,10 @@ export async function startOffice({
             const version = officeVersion(OFFICE_ROOT);
             return version === "dev" ? null : version;
           },
+          (() => {
+            const chosen = settingOf(officeEnv, "OFFICE_DEVICE");
+            return chosen !== undefined && isDeviceName(chosen) ? chosen : undefined;
+          })(),
         );
   releasesNow.current = releases;
   if (releases !== undefined) say("Rosa's release door is on.");

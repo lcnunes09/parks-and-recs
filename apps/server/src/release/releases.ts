@@ -21,6 +21,8 @@ export interface ReleasesView {
   readonly refusedToday: number;
   /** The install status of each project's latest release (release-install-status): the table's cell. */
   readonly installs: Readonly<Record<string, InstallView>>;
+  /** This computer's own name, for "Installed on {name}". Left out when none is set. */
+  readonly computerName?: string;
 }
 
 /** What Releases needs from the release requests: the held list, the two window presses, and card changes. */
@@ -98,6 +100,7 @@ export class Releases {
   readonly #projects: readonly string[];
   readonly #installs: InstallWatch | undefined;
   readonly #now: () => number;
+  readonly #computerName: string | undefined;
   #asks: AskDesk | undefined;
   /** What windows were last told about the held list and the refused count. */
   #askSignature = "";
@@ -110,7 +113,9 @@ export class Releases {
     /** Keeps the quiet "ready to install" status (release-install-status). Without it nothing is looked at. */
     installs?: InstallWatch;
     now?: () => number;
+    computerName?: string;
   }) {
+    this.#computerName = deps.computerName;
     this.#installs = deps.installs;
     this.#now = deps.now ?? Date.now;
     this.#projects = deps.projects;
@@ -179,6 +184,7 @@ export class Releases {
         return install?.tag === entry.version ? { ...entry, install } : entry;
       }),
       installs: byRepo,
+      ...(this.#computerName === undefined ? {} : { computerName: this.#computerName }),
       history: this.#history.list(50),
       projects: this.#projects,
       asked: this.#asks?.held() ?? [],
