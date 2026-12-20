@@ -106,8 +106,16 @@ const STATES: readonly (readonly [string, Record<string, unknown>])[] = [
   ],
 ];
 
-async function openOffice(page: Page, releases: Record<string, unknown>) {
+/** Opens the office with the stood-in releases. Returns a way to send the window a newer view, as the office does. */
+async function openOffice(
+  page: Page,
+  releases: Record<string, unknown>,
+): Promise<(next: Record<string, unknown>) => void> {
+  let push: (next: Record<string, unknown>) => void = () => undefined;
   await page.routeWebSocket(/\/live$/, (ws) => {
+    push = (next) => {
+      ws.send(JSON.stringify({ type: "releases", releases: next }));
+    };
     const server = ws.connectToServer();
     ws.onMessage((message) => {
       server.send(String(message));
@@ -121,6 +129,9 @@ async function openOffice(page: Page, releases: Record<string, unknown>) {
     });
   });
   await page.goto(`${office.address}#key=${office.key}`);
+  return (next) => {
+    push(next);
+  };
 }
 
 for (const [device, viewport] of [
@@ -154,25 +165,34 @@ for (const [device, viewport] of [
       }
 
       test("the card of a version that is already out", async ({ page }) => {
-        const settled = entry({
-          state: "ready",
-          version: "v0.18.0",
-          settled: {
-            at: Date.now() - 3_600_000,
-            link: `https://github.com/${MINE}/releases/tag/v0.18.0`,
-          },
-        });
-        await openOffice(page, { ...base, open: [settled] });
+        // The card is open and waiting; then the same version goes out another way and the open card turns into
+        // the Already published view (the real path), which closes by itself after ten seconds.
+        const waiting = entry({ state: "ready", version: "v0.18.0" });
+        const push = await openOffice(page, { ...base, open: [waiting] });
         await page.getByRole("tab", { name: /^(Control tower|Tower)$/ }).click({ timeout: 45_000 });
         await page.getByRole("button", { name: "Open the release board" }).click();
         await page
           .getByRole("dialog", { name: "Release board" })
           .getByRole("button", { name: "Review release" })
           .click();
+        await expect(page.getByRole("dialog", { name: "Release v0.18.0" })).toBeVisible();
+        push({
+          ...base,
+          open: [
+            {
+              ...waiting,
+              settled: {
+                at: Date.now() - 3_600_000,
+                link: `https://github.com/${MINE}/releases/tag/v0.18.0`,
+              },
+            },
+          ],
+        });
         const card = page.getByRole("dialog", { name: /already published/ });
         await expect(card.getByRole("link", { name: /Open release/ })).toBeVisible();
         await expect(card.getByRole("button", { name: /^Release|Not now/ })).toHaveCount(0);
         await page.screenshot({ path: `${SHOTS}/release-card-settled-${device}-${scheme}.png` });
+        await expect(card).toBeHidden({ timeout: 15_000 });
       });
     });
   }
