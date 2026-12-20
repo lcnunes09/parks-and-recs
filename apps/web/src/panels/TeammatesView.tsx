@@ -106,12 +106,8 @@ export function TeammatesView({
                     </span>
                   </span>
                 </th>
-                <td data-label="On now">
-                  <span className="quiet">Your card</span>
-                </td>
-                <td data-label="Model">—</td>
-                <td className="num" data-label="Work tokens">
-                  —
+                <td colSpan={3}>
+                  <span className="quiet">Your card: look, walk and alerts</span>
                 </td>
               </tr>
             )}

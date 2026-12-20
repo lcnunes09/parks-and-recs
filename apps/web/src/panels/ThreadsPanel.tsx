@@ -48,7 +48,6 @@ export interface ThreadsPanelProps {
   readonly count: number;
   /** Picks a teammate: their card opens and their bubble shows in the room. */
   readonly onSelect: (agentId: string) => void;
-  /** Opens your own card. */
   /** Open approvals you may answer here. Left out, rows only point to the thread. */
   readonly questions?: readonly Question[];
   readonly onAnswer?: AnswerQuestion;
