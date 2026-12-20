@@ -100,4 +100,43 @@ describe("a decision card that is still open while the thread keeps working", ()
     const events = [note("prompt_received", T0), note("tool_started", T0 + 1_000, { tool: "Bash" })];
     expect(shown(events, T0 + 2_000)?.state).toBe("calling_tool");
   });
+
+  it("names no tool on the kept question, so the row never reads as running a command", () => {
+    const events = [...withCard(), note("tool_started", T0 + 3_000, { tool: "Bash" })];
+    expect(shown(events, T0 + 4_000)?.tool).toBeUndefined();
+    // The card's own row holds no tool either: the question is the whole story.
+    expect(shown(withCard(), T0 + 2_500)?.tool).toBeUndefined();
+  });
+
+  it("shows a permission prompt as its own need, then goes back to the open question once it is allowed", () => {
+    const asked = [...withCard(), note("approval_requested", T0 + 3_000, { tool: "Bash" })];
+    expect(shown(asked, T0 + 4_000)?.state).toBe("blocked");
+    expect(shown(asked, T0 + 4_000)?.tool).toBe("Bash");
+    const allowed = [...asked, note("tool_started", T0 + 5_000, { tool: "Bash" })];
+    const row = shown(allowed, T0 + 6_000);
+    expect(row?.state).toBe("blocked");
+    expect(row?.statusLine).toBe(ASKED_LINE);
+    expect(row?.tool).toBeUndefined();
+  });
+
+  it("keeps the question open when a second card is posted", () => {
+    const events = [
+      ...withCard(),
+      note("tool_started", T0 + 3_000, { tool: "Bash" }),
+      note("tool_started", T0 + 4_000, { tool: CARD }),
+      note("tool_finished", T0 + 5_000, { tool: CARD }),
+      note("tool_started", T0 + 6_000, { tool: "Bash" }),
+    ];
+    const row = shown(events, T0 + 7_000);
+    expect(row?.state).toBe("blocked");
+    expect(row?.statusLine).toBe(ASKED_LINE);
+  });
+
+  it("behaves the same on the owner's own computer", () => {
+    const local = (e: AgentEvent): AgentEvent => ({ ...e, runsIn: "local" });
+    const events = [...withCard(), note("tool_started", T0 + 3_000, { tool: "Bash" })].map(local);
+    const row = shown(events, T0 + 4_000);
+    expect(row?.state).toBe("blocked");
+    expect(row?.statusLine).toBe(ASKED_LINE);
+  });
 });
