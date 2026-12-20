@@ -45,7 +45,6 @@ function renderPanel(...waiting: WaitingThread[]) {
     now: NOW,
     count: 0,
     onSelect: () => undefined,
-    onOpenYou: () => undefined,
     ceoLook: CEO_LOOK,
   };
   return render(<ThreadsPanel {...props} />);
