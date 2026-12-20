@@ -14,6 +14,7 @@ const SOURCE: Record<ReadRepoSource, string> = {
   clone: "this clone",
   added: "added on this computer",
   roster: "listed in the team file",
+  notes: "from notes",
 };
 const PROBLEM: Record<PullRequestProblem, string> = {
   "no-token": "there is no read token on this computer",

@@ -456,7 +456,8 @@ describe("the Threads panel", () => {
     };
 
     const SIX = ["Spec writer", "Builder", "Reviewer", "QA tester", "Release keeper", "UX designer"];
-    const rowOf9 = () => screen.getByText("Untitled thread").closest("article") as HTMLElement;
+    const rowOf9 = () =>
+      screen.getByText("Untitled thread in parks-and-recs · s9").closest("article") as HTMLElement;
 
     it("is a slate dashed row marked Role not chosen, in its project, and never an orange waiting row", () => {
       render9();
@@ -473,7 +474,9 @@ describe("the Threads panel", () => {
       render9();
       const row = rowOf9();
       expect(within(row).getByText("Generalist")).toBeTruthy();
-      const group = within(row).getByRole("group", { name: "Choose a role for Untitled thread" });
+      const group = within(row).getByRole("group", {
+        name: "Choose a role for Untitled thread in parks-and-recs · s9",
+      });
       expect(
         within(group)
           .getAllByRole("button")
@@ -523,8 +526,10 @@ describe("the Threads panel", () => {
         narrow: true,
         count: 0,
       });
-      expect(screen.getByText("Untitled thread")).toBeTruthy();
-      expect(screen.getByRole("group", { name: "Choose a role for Untitled thread" })).toBeTruthy();
+      expect(screen.getByText("Untitled thread in parks-and-recs · s9")).toBeTruthy();
+      expect(
+        screen.getByRole("group", { name: "Choose a role for Untitled thread in parks-and-recs · s9" }),
+      ).toBeTruthy();
       expect(screen.queryByText("Role seating")).toBeNull();
       expect(screen.getByRole("button", { name: "1 more, folded" })).toBeTruthy();
     });

@@ -3,12 +3,13 @@ import type { AgentEvent, EventType } from "../events/index.ts";
 import type { Clock, Roster, RosterAgent } from "../state/index.ts";
 import { deriveFeatures } from "./features.ts";
 import {
-  healthByPullRequest,
   mergedPullRequests,
   pullRequestFactsOf,
+  healthByPullRequest,
   pullRequestHealth,
   pullRequestKey,
   type PullRequestHealth,
+  pullRequestToShow,
   type PullRequestRecord,
 } from "./pull-requests.ts";
 
@@ -98,6 +99,55 @@ describe("a merged pull request approves its step", () => {
     const mixed: PullRequestRecord = { repo: "Me/Library", number: 316, branch: "b", state: "merged", at: 5 };
     expect(pullRequestFactsOf([mixed]).get("me/library#316")).toEqual({ state: "merged", at: 5 });
     expect(mergedPullRequests([mixed]).has("me/library#316")).toBe(true);
+  });
+});
+
+describe("which pull request a thread's row shows (cleanup-gaps)", () => {
+  const BRANCH = "claude/project-thread-abc123";
+  const onBranch = (number: number, state: PullRequestRecord["state"]): PullRequestRecord => ({
+    repo: REPO,
+    number,
+    branch: BRANCH,
+    state,
+  });
+  // A real thread's list: four merged ones, then two open ones.
+  const real = [
+    onBranch(343, "merged"),
+    onBranch(345, "merged"),
+    onBranch(347, "merged"),
+    onBranch(359, "merged"),
+    onBranch(368, "open"),
+    onBranch(369, "open"),
+  ];
+
+  it("shows the newest open pull request, not an old merged one the note named", () => {
+    expect(pullRequestToShow(`${REPO}#343`, BRANCH, real)).toBe(`${REPO}#369`);
+  });
+
+  it("treats a draft as open", () => {
+    expect(pullRequestToShow(`${REPO}#343`, BRANCH, [onBranch(343, "merged"), onBranch(370, "draft")])).toBe(
+      `${REPO}#370`,
+    );
+  });
+
+  it("shows a merged one only when all of them are merged, and then the newest", () => {
+    const merged = real.map((r) => ({ ...r, state: "merged" as const }));
+    expect(pullRequestToShow(`${REPO}#343`, BRANCH, merged)).toBe(`${REPO}#369`);
+  });
+
+  it("keeps the noted pull request when it is open itself and nothing newer is open", () => {
+    expect(pullRequestToShow(`${REPO}#368`, BRANCH, real.slice(0, 5))).toBe(`${REPO}#368`);
+  });
+
+  it("changes nothing when the office reads no pull requests or the thread has no branch", () => {
+    expect(pullRequestToShow(`${REPO}#343`, BRANCH, [])).toBe(`${REPO}#343`);
+    expect(pullRequestToShow(`${REPO}#343`, undefined, real)).toBe(`${REPO}#343`);
+    expect(pullRequestToShow(undefined, BRANCH, real)).toBeUndefined();
+  });
+
+  it("looks only in the repository the thread named, never a same-numbered one elsewhere", () => {
+    const elsewhere: PullRequestRecord[] = [{ repo: "me/other", number: 900, branch: BRANCH, state: "open" }];
+    expect(pullRequestToShow(`${REPO}#343`, BRANCH, [...real.slice(0, 1), ...elsewhere])).toBe(`${REPO}#343`);
   });
 });
 

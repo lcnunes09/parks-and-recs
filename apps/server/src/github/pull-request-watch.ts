@@ -1,5 +1,6 @@
 import {
   unreadRepos,
+  withHeardRepos,
   type PullRequestReading,
   type PullRequestRecord,
   type PullRequestSource,
@@ -25,6 +26,12 @@ export interface PullRequestWatchDeps {
   readonly changed: () => void;
   /** Names of repositories found on this computer (names only). Those not already read are passed on to windows. */
   readonly found?: () => readonly string[];
+  /**
+   * Repositories named by the office's own notes ("owner/repo" of each thread's pull request). They are read too,
+   * read-only, next to the saved list, so another project's merged pull requests settle its rows without anyone
+   * adding the repository by hand (cleanup-gaps).
+   */
+  readonly heard?: () => readonly string[];
 }
 
 /**
@@ -46,12 +53,27 @@ export class PullRequestWatch {
   constructor(deps: PullRequestWatchDeps) {
     this.deps = deps;
     this.status = "not_connected";
-    this.problem = this.deps.repos.length === 0 ? "no-repos" : this.deps.hasToken ? undefined : "no-token";
+    // Only the saved list here: the notes' repositories are asked for later, once the office has finished starting.
+    this.problem = this.startProblem(this.deps.repos);
     this.told = this.fingerprint();
   }
 
+  /** The saved repositories plus the ones notes named, worked out each time because notes keep arriving. */
+  private repos(): readonly ReadRepo[] {
+    return this.deps.heard === undefined
+      ? this.deps.repos
+      : withHeardRepos(this.deps.repos, this.deps.heard());
+  }
+
+  private startProblem(repos: readonly ReadRepo[]): PullRequestReading["problem"] {
+    return repos.length === 0 ? "no-repos" : this.deps.hasToken ? undefined : "no-token";
+  }
+
   reading(): PullRequestReading {
-    const repos: RepoReading[] = this.deps.repos.map((r) => ({
+    const current = this.repos();
+    // Before the first read, "no repositories" can stop being true when a note names one.
+    const problem = this.checkedAt === undefined ? this.startProblem(current) : this.problem;
+    const repos: RepoReading[] = current.map((r) => ({
       repo: r.repo,
       source: r.source,
       state: this.states.get(r.repo) ?? "not-yet",
@@ -61,7 +83,7 @@ export class PullRequestWatch {
         ? undefined
         : unreadRepos(
             this.deps.found(),
-            this.deps.repos.map((r) => r.repo),
+            current.map((r) => r.repo),
           );
     const unreadable = [
       ...new Set(this.records.filter((r) => r.health?.checks === "unreadable").map((r) => r.repo)),
@@ -73,17 +95,18 @@ export class PullRequestWatch {
       repos,
       hasToken: this.deps.hasToken,
       ...(this.checkedAt !== undefined ? { checkedAt: this.checkedAt } : {}),
-      ...(this.problem !== undefined ? { problem: this.problem } : {}),
+      ...(problem !== undefined ? { problem } : {}),
       ...(found !== undefined ? { found } : {}),
     };
   }
 
   /** Reads once and returns how long to wait before the next read. */
   async poll(): Promise<number> {
-    if (this.deps.repos.length === 0 || !this.deps.hasToken) return WATCH_MAX_MS;
+    const current = this.repos();
+    if (current.length === 0 || !this.deps.hasToken) return WATCH_MAX_MS;
     let failed = false;
     let refused = 0;
-    for (const { repo } of this.deps.repos) {
+    for (const { repo } of current) {
       try {
         this.byRepo.set(repo, [...(await this.deps.source.list(repo))]);
         this.states.set(repo, "read");
@@ -98,12 +121,12 @@ export class PullRequestWatch {
         }
       }
     }
-    const all = this.deps.repos.flatMap((r) => this.byRepo.get(r.repo) ?? []);
+    const all = current.flatMap((r) => this.byRepo.get(r.repo) ?? []);
     const changed = JSON.stringify(all) !== JSON.stringify(this.records);
     this.records = all;
     this.checkedAt = Date.now();
-    this.problem = refused === this.deps.repos.length ? "refused" : failed ? "unreachable" : undefined;
-    if (refused === this.deps.repos.length) {
+    this.problem = refused === current.length ? "refused" : failed ? "unreachable" : undefined;
+    if (refused === current.length) {
       this.status = "not_connected";
       this.tell();
       return WATCH_MAX_MS;

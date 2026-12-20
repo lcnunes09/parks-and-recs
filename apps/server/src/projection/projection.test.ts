@@ -310,6 +310,18 @@ describe("OfficeProjection.threadFacts (what the office heard from a thread, for
     expect(projection.threadFacts("s-none")).toEqual({ project: "parks-and-recs", lastEventAt: T0 });
     expect(projection.threadFacts("s-unknown")).toBeUndefined();
   });
+
+  it("names the repositories its threads' pull requests belong to, newest thread first, once each", () => {
+    const { record, projection, clock } = setup();
+    projection.start();
+    record(makeEvent("prompt_received", { sessionId: "s1", pullRequest: "me/next-game#316" }));
+    clock.advance(MINUTE);
+    record(makeEvent("prompt_received", { sessionId: "s2", pullRequest: "me/office#7" }));
+    clock.advance(MINUTE);
+    record(makeEvent("prompt_received", { sessionId: "s3", pullRequest: "me/next-game#317" }));
+    record(makeEvent("prompt_received", { sessionId: "s4" }));
+    expect(projection.pullRequestRepos()).toEqual(["me/next-game", "me/office"]);
+  });
 });
 
 describe("a published release finishes the row (finish-release-row-when-published)", () => {

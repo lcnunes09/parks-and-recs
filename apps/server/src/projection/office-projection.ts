@@ -16,6 +16,7 @@ import {
   type HeardProject,
   type Clock,
   type EngineState,
+  type PullRequestRecord,
   type Roster,
 } from "@parks-and-recs/core";
 import type { EventBus } from "../bus/event-bus.ts";
@@ -35,6 +36,8 @@ export interface OfficeProjectionDeps {
     roles?(): ReadonlyMap<string, string>;
     /** The pull requests the owner has merged ("owner/repo#12"): a merge approves the step that opened it. */
     merged?(): ReadonlySet<string>;
+    /** Every pull request the office reads, so a row shows its thread's newest open one (cleanup-gaps). */
+    records?(): readonly PullRequestRecord[];
     /** The releases the release door published, from its own record: a publish finishes the row that asked. */
     published?(): readonly PublishRecord[];
     /** The requests for a release that threads made and that are still on the desk. */
@@ -152,6 +155,20 @@ export class OfficeProjection {
     }));
   }
 
+  /**
+   * The GitHub repositories named by the pull requests in the threads' notes ("owner/repo" only, newest thread first,
+   * once each). The pull request reader may read these too, read-only (cleanup-gaps).
+   */
+  pullRequestRepos(): readonly string[] {
+    const repos: string[] = [];
+    const bySpeaking = [...this.engine.sessions.values()].sort((a, b) => b.lastEventAt - a.lastEventAt);
+    for (const session of bySpeaking) {
+      const repo = session.pullRequest?.split("#")[0];
+      if (repo !== undefined && !repos.some((r) => r.toLowerCase() === repo.toLowerCase())) repos.push(repo);
+    }
+    return repos;
+  }
+
   /** The engine as the office shows it: the roles the owner chose are added to threads that named none. */
   private seated(): EngineState {
     return withChosenRoles(this.engine, this.deps.featureNotes?.roles?.() ?? new Map());
@@ -172,11 +189,18 @@ export class OfficeProjection {
       notes?.merged?.(),
       notes?.published?.(),
       notes?.asks?.(),
+      notes?.records?.(),
     );
   }
 
   private threadsNow(): ThreadBoard {
-    return threadBoardFrom(this.seated(), this.deps.clock, this.deps.roster, this.deps.featureNotes?.names());
+    return threadBoardFrom(
+      this.seated(),
+      this.deps.clock,
+      this.deps.roster,
+      this.deps.featureNotes?.names(),
+      this.deps.featureNotes?.records?.(),
+    );
   }
 
   /** Every project with a note in the last 30 days, newest first (Projects tab). */

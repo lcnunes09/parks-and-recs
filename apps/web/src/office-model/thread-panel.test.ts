@@ -214,20 +214,41 @@ describe("the title of a row with no name (fix-thread-names-and-status)", () => 
       },
     }).groups[0]?.rows[0]?.title;
 
-  it("names a thread waiting in line by its branch when it has no name", () => {
-    expect(lineTitleOf({ branch: "claude/project-thread-zgwgq6" })).toBe("claude/project-thread-zgwgq6");
+  it("names a thread waiting in line that has only a made-up branch code by its project and the code's tail", () => {
+    expect(lineTitleOf({ branch: "claude/project-thread-zgwgq6" })).toBe(
+      "Untitled thread in parks-and-recs · zgwgq6",
+    );
   });
 
-  it("a thread in line with neither a name nor a branch is still Untitled thread", () => {
-    expect(lineTitleOf({})).toBe("Untitled thread");
+  it("uses the short end of the session id when a thread in line has no branch at all", () => {
+    expect(lineTitleOf({ sessionId: "cse_01ABCDEFGHJKMNPQRSTVWXYZ12" })).toBe(
+      "Untitled thread in parks-and-recs · WXYZ12",
+    );
   });
 
-  it("uses the branch name instead of Untitled thread", () => {
-    expect(titleOf({ branch: "claude/project-thread-0p5qwz" })).toBe("claude/project-thread-0p5qwz");
+  it("calls an untitled thread by its project's name and a short code, not the branch code", () => {
+    expect(titleOf({ branch: "claude/project-thread-0p5qwz", project: "next-game" })).toBe(
+      "Untitled thread in next-game · 0p5qwz",
+    );
   });
 
-  it("says Untitled thread when there is no branch either", () => {
-    expect(titleOf({})).toBe("Untitled thread");
+  it("uses the name the owner gave the project", () => {
+    const result = panel({
+      names: { "next-game": "Next Game" },
+      threads: {
+        lone: [lone({ project: "next-game", branch: "claude/project-thread-0p5qwz" })],
+        waiting: [],
+      },
+    });
+    expect(result.groups[0]?.rows[0]?.title).toBe("Untitled thread in Next Game · 0p5qwz");
+  });
+
+  it("keeps a branch a person chose, which says something", () => {
+    expect(titleOf({ branch: "fix/export-button" })).toBe("fix/export-button");
+  });
+
+  it("never shows the made-up branch code as the name", () => {
+    expect(titleOf({ branch: "claude/project-thread-0p5qwz" })).not.toContain("claude/");
   });
 
   it("prefers the thread's name to its branch", () => {
@@ -298,7 +319,7 @@ describe("a thread with no feature", () => {
 
   it("says Untitled thread and draws no steps when nothing is known", () => {
     const [thread] = panel({ threads: { lone: [lone()], waiting: [] } }).groups[0]?.rows ?? [];
-    expect(thread?.title).toBe("Untitled thread");
+    expect(thread?.title).toBe("Untitled thread in parks-and-recs · s1");
     expect(thread?.steps).toEqual([]);
   });
 
@@ -658,6 +679,67 @@ describe("the Archive (clear-stale-approvals)", () => {
     expect(build(new Map()).archived).toHaveLength(0);
     expect(build(new Map([["o/r#316", { state: "merged" }]])).archived[0]).toMatchObject({
       reason: "merged",
+    });
+  });
+
+  describe("rows waiting in line with no pull request (cleanup-gaps)", () => {
+    const HOUR_MS = 60 * MIN;
+    const lineThread = (over: Record<string, unknown>): ThreadBoard => ({
+      lone: [],
+      waiting: [
+        { sessionId: "w1", project: "parks-and-recs", skill: "builder", since: NOW - 6 * HOUR_MS, ...over },
+      ],
+    });
+    const betweenSteps = (lastSeenAt: number, pullRequest?: string): FeatureView =>
+      withoutHolder(
+        feature({
+          working: [],
+          waitingFor: "qa",
+          lastSeenAt,
+          ...(pullRequest !== undefined ? { pullRequest } : {}),
+          steps: [
+            {
+              stage: "build",
+              seen: true,
+              teammate: "builder",
+              working: false,
+              ...(pullRequest !== undefined ? { pullRequest } : {}),
+            },
+          ],
+        }),
+      );
+
+    it("archives a thread that waited for a seat and has been quiet for 4 hours", () => {
+      const result = panel({ threads: lineThread({ lastHeardAt: NOW - 5 * HOUR_MS }) });
+      expect(result.groups).toHaveLength(0);
+      expect(result.archived.map((a) => [a.row.key, a.reason])).toEqual([["line:w1", "quiet"]]);
+    });
+
+    it("keeps a thread that has waited only a short while at home", () => {
+      const result = panel({ threads: lineThread({ since: NOW - 30 * MIN, lastHeardAt: NOW - 2 * MIN }) });
+      expect(result.archived).toHaveLength(0);
+      expect(result.groups[0]?.rows[0]).toMatchObject({ state: "line" });
+    });
+
+    it("counts a line thread's wait as quiet time when no note time is known", () => {
+      expect(panel({ threads: lineThread({}) }).archived[0]).toMatchObject({ reason: "quiet" });
+    });
+
+    it("brings the row home again when the thread speaks", () => {
+      const result = panel({ threads: lineThread({ lastHeardAt: NOW - MIN }) });
+      expect(result.archived).toHaveLength(0);
+    });
+
+    it("archives a feature row waiting for the next teammate with no pull request after 4 quiet hours", () => {
+      expect(panel({ features: [betweenSteps(NOW - 5 * HOUR_MS)] }).archived[0]).toMatchObject({
+        reason: "quiet",
+      });
+      expect(panel({ features: [betweenSteps(NOW - HOUR_MS)] }).archived).toHaveLength(0);
+    });
+
+    it("still lets only the pull request settle a line row that has one", () => {
+      const f = betweenSteps(NOW - 30 * HOUR_MS, "o/r#9");
+      expect(panel({ features: [f] }).archived).toHaveLength(0);
     });
   });
 

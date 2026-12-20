@@ -244,6 +244,8 @@ export async function startOffice({
     }),
     hasToken: readToken !== undefined && readToken.length > 0,
     ...(foundRepos !== undefined ? { found: foundRepos } : {}),
+    // Repositories named by notes are read too (read-only); `projection` exists by the time the first read runs.
+    heard: () => projection.pullRequestRepos(),
     changed: () => {
       projection.refresh();
       bus.publish({ kind: "pull_requests_changed" });
@@ -261,6 +263,7 @@ export async function startOffice({
       names: () => featureDesk.names(),
       roles: () => featureDesk.roles(),
       merged: () => mergedPullRequests(pullRequestWatch.reading().records),
+      records: () => pullRequestWatch.reading().records,
       published: () => releasesNow.current?.published() ?? [],
       asks: () => releasesNow.current?.asks() ?? [],
     },
