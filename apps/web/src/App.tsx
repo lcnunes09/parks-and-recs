@@ -10,7 +10,7 @@ import { ArchiveTab } from "./panels/ArchiveTab.tsx";
 import { BoardTab } from "./panels/BoardTab.tsx";
 import type { OfficeCodeActions } from "./panels/OfficeCodeCard.tsx";
 import { ReleaseBoard } from "./panels/ReleaseBoard.tsx";
-import { ReleaseCard, type AskedPress, type ReleasePress } from "./panels/ReleaseCard.tsx";
+import { ReleaseCard, type AskedPress, type InstallPress, type ReleasePress } from "./panels/ReleaseCard.tsx";
 import { ControlTowerTab } from "./panels/ControlTowerTab.tsx";
 import { KeyHelp } from "./panels/KeyHelp.tsx";
 import { OfflineBanner } from "./panels/OfflineBanner.tsx";
@@ -108,7 +108,7 @@ export interface AppProps {
   /** Puts a cloud environment on your list (connect-every-project). */
   readonly onAddEnvironment?: (name: string) => void;
   /** Sends your press on a Release card (Release, Not now, Check again, edit). Left out (as in tests), the card only reads. */
-  readonly onReleasePress?: (press: ReleasePress | AskedPress) => void;
+  readonly onReleasePress?: (press: ReleasePress | AskedPress | InstallPress) => void;
   /** The office icon's own drawing, for the tab's waiting badge. Left out, only the tab title counts. */
   readonly iconSvg?: string;
   /** The projects the Threads panel showed last time (empty means every project), so a reload keeps your choice. */
@@ -508,6 +508,13 @@ export function App({
                 codeResult={codeResult}
                 phone={narrow}
                 releases={releases}
+                {...(onReleasePress === undefined
+                  ? {}
+                  : {
+                      onCheckInstall: (repo: string) => {
+                        onReleasePress({ action: "check-install", id: repo });
+                      },
+                    })}
                 githubReading={pullRequests}
                 projectNames={projectNames}
                 hiddenByChoice={hiddenByChoice}
@@ -556,6 +563,7 @@ export function App({
           rosa={rows.find((r) => r.agentId === "release-keeper")}
           onPress={onReleasePress ?? (() => undefined)}
           canPress={onReleasePress !== undefined}
+          {...(releases.computerName === undefined ? {} : { computerName: releases.computerName })}
           onClose={() => {
             setReleaseOpen(undefined);
           }}

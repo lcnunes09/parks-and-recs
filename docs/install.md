@@ -652,3 +652,8 @@ folder yourself.
 
 On GitHub: Releases → Draft a new release → choose a tag such as `v0.1.0` → Generate release notes →
 Publish. The Release workflow re-checks that code and attaches the package and its checksum.
+
+The package is attached a few minutes after you publish. Until it is, `parks-update` says "The install file is still
+being built, try again in a few minutes" and changes nothing. The office shows the same thing on the Release card
+(Building, then Ready: run `parks-update`). Only if the files are still missing after 20 minutes does `parks-update`
+tell you to re-run the Release workflow on GitHub. See [release-setup](release-setup.md#after-the-release-is-it-ready-to-install).

@@ -42,6 +42,8 @@ export interface ControlTowerTabProps {
   readonly phone?: boolean;
   /** Rosa's releases: the Releases table shows each project she may release. Left out, there is no table. */
   readonly releases?: ReleasesView;
+  /** Check again on a project's install status (a quiet press; it publishes nothing). */
+  readonly onCheckInstall?: (repo: string) => void;
   readonly onOpenReleaseBoard?: () => void;
   /** Which repositories the office reads pull requests from. Left out, there is no card. */
   readonly githubReading?: PullRequestReading;
@@ -71,6 +73,7 @@ export function ControlTowerTab({
   codeResult,
   phone = false,
   releases,
+  onCheckInstall,
   onOpenReleaseBoard,
   githubReading,
   connections,
@@ -187,7 +190,11 @@ export function ControlTowerTab({
         </table>
       </div>
       {releases !== undefined && onOpenReleaseBoard !== undefined && (
-        <ReleasesTable view={releases} onOpenBoard={onOpenReleaseBoard} />
+        <ReleasesTable
+          view={releases}
+          onOpenBoard={onOpenReleaseBoard}
+          {...(onCheckInstall === undefined ? {} : { onCheckInstall })}
+        />
       )}
     </section>
   );
