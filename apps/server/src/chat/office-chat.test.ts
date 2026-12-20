@@ -85,7 +85,7 @@ describe("startOfficeChat", () => {
     bus.publish({
       ...lived(TEN_AM + 1_000, []),
       said: [
-        { speaker: "extra:ada", text: "Nice weather.", fun: false, spot: "cafe", conversation: "cafe-1" },
+        { speaker: "extra:ada", text: "Nice weather.", fun: true, spot: "cafe", conversation: "cafe-1" },
       ],
     } as OfficeMessage);
     const social = told.find((line) => line.kind === "social");
