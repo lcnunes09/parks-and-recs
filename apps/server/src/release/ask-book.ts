@@ -116,6 +116,15 @@ export class SqliteAskBook {
     return row === undefined ? undefined : toSeen(row);
   }
 
+  /** Every request that shares this card: a second ask finds the first one's card still open and joins it. */
+  allSeenByEntry(entryId: string): SeenAsk[] {
+    return (
+      this.#db
+        .prepare("SELECT * FROM release_ask_seen WHERE entry_id = ? ORDER BY at")
+        .all(entryId) as SeenRow[]
+    ).map(toSeen);
+  }
+
   markSeen(ask: SeenAsk): void {
     this.#db
       .prepare(
