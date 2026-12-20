@@ -10,6 +10,8 @@ import {
   pullRequestKey,
   type PullRequestHealth,
   pullRequestToShow,
+  readyToMergePullRequests,
+  type PullRequestReading,
   type PullRequestRecord,
 } from "./pull-requests.ts";
 
@@ -221,5 +223,55 @@ describe("which pull requests health is shown for", () => {
   it("gives nothing from an old or not-connected reading", () => {
     expect(healthByPullRequest({ status: "old", records }).size).toBe(0);
     expect(healthByPullRequest({ status: "not_connected", records }).size).toBe(0);
+  });
+});
+
+describe("readyToMergePullRequests (ready-to-merge-pill 1.1, 1.2)", () => {
+  const open = (number: number, health?: PullRequestHealth, state: PullRequestRecord["state"] = "open") => ({
+    ...record(number, state),
+    ...(health === undefined ? {} : { health }),
+  });
+  const ready: PullRequestHealth = { merge: "clean", checks: "passing" };
+  const reading = (records: PullRequestRecord[], status: PullRequestReading["status"] = "connected") => ({
+    status,
+    records,
+  });
+
+  it("returns only open pull requests whose status is ready, newest pull request (highest number) first", () => {
+    const result = readyToMergePullRequests(
+      reading([
+        open(1, ready),
+        open(2, { merge: "clean", checks: "passing" }),
+        open(3),
+        open(4, ready, "draft"),
+      ]),
+    );
+    expect(result.map((r) => r.number)).toEqual([2, 1]);
+    expect(result[0]).toEqual({ key: `${REPO}#2`, repo: REPO, number: 2 });
+  });
+
+  it("gives nothing for an old or not-connected reading, so a stale ready never shows", () => {
+    const records = [open(1, ready)];
+    expect(readyToMergePullRequests(reading(records, "old"))).toEqual([]);
+    expect(readyToMergePullRequests(reading(records, "not_connected"))).toEqual([]);
+  });
+
+  it("agrees with the row chip for every health case", () => {
+    const cases: [PullRequestRecord, boolean][] = [
+      [open(1, ready, "draft"), false],
+      [open(2, { merge: "conflicts", checks: "passing" }), false],
+      [open(3, { merge: "clean", checks: "failing" }), false],
+      [open(4, { merge: "clean", checks: "running" as never }), false],
+      [open(5, { merge: "clean", checks: "unreadable" }), false],
+      [open(6, { merge: "unknown", checks: "passing" }), false],
+      [open(7, ready), true],
+      [open(8, ready, "merged"), false],
+      [open(9, ready, "closed"), false],
+    ];
+    for (const [rec, counted] of cases) {
+      const inPill = readyToMergePullRequests(reading([rec])).length === 1;
+      expect(inPill).toBe(counted);
+      expect(inPill).toBe(pullRequestHealth(rec) === "ready");
+    }
   });
 });

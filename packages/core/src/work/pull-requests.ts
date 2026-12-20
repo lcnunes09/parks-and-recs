@@ -61,6 +61,29 @@ export function healthByPullRequest(
   return out;
 }
 
+/** One pull request counted in the ready-to-merge pill: its key, repository and number, nothing a pull request says. */
+export interface ReadyToMergeEntry {
+  readonly key: string;
+  readonly repo: string;
+  readonly number: number;
+}
+
+/**
+ * The pull requests that are ready to merge (ready-to-merge-pill): exactly those `pullRequestHealth` calls "ready",
+ * so the pill and the row chips share one rule and cannot disagree. An old or not-connected reading gives none
+ * (it fails closed: a missing pill never means nothing is ready). Newest pull request (highest number) first,
+ * because the reader keeps no per-record reading time.
+ */
+export function readyToMergePullRequests(
+  reading: Pick<PullRequestReading, "status" | "records">,
+): readonly ReadyToMergeEntry[] {
+  if (reading.status !== "connected") return [];
+  return reading.records
+    .filter((record) => pullRequestHealth(record) === "ready")
+    .map((record) => ({ key: pullRequestKey(record), repo: record.repo, number: record.number }))
+    .sort((a, b) => b.number - a.number);
+}
+
 /**
  * The read-only port the server's GitHub reader fills. Core never imports the reader (dependency inversion), so
  * tests use a fake that returns canned records.

@@ -26,6 +26,8 @@ export {
 } from "./features.ts";
 export {
   healthByPullRequest,
+  readyToMergePullRequests,
+  type ReadyToMergeEntry,
   mergedPullRequests,
   pullRequestFactsOf,
   pullRequestHealth,
