@@ -16,6 +16,7 @@ const make = (
     key: `thread:s${String(n)}`,
     title: `Thing ${String(n)}`,
     project: "parks-and-recs",
+    phase: "needs",
     state: "needs",
     stateWords: "Asked you a question",
     steps: [],

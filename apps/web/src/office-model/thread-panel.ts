@@ -64,8 +64,26 @@ export interface PanelHolder {
   readonly model?: string;
 }
 
+/**
+ * What a row is doing, in the words the counts use. Every row has exactly one, so the numbers in a project's header
+ * and in the top line are counted from the same rows and always add up.
+ *  - needs: waiting on you
+ *  - working: a teammate is on it and the office heard from it lately
+ *  - silent: a teammate is on it but the office has had no news for a while
+ *  - review: its work is done and it waits for a Reviewer or a QA tester to start
+ *  - between: its work is done and it waits for the next teammate (Builder, Spec writer, Release keeper...)
+ *  - seat: a new thread waiting in line for a teammate with its role
+ *  - answered: the thread replied and waits for you to read it
+ *  - idle: open but nobody is on it
+ *  - chat: a project's own chat, which is not work
+ */
+export type RowPhase =
+  "needs" | "working" | "silent" | "review" | "between" | "seat" | "answered" | "idle" | "chat";
+
 export interface PanelRow {
   readonly key: string;
+  /** Which count the row belongs to (see RowPhase). */
+  readonly phase: RowPhase;
   readonly title: string;
   /** The office's own project name, which the filter and the groups are keyed by. */
   readonly project: string;
@@ -109,6 +127,8 @@ export interface ProjectGroup {
   /** How many rows wait on you. */
   readonly waiting: number;
   readonly working: number;
+  /** Every row of the group counted by its phase: the numbers in its header, all from the rows below it. */
+  readonly counts: PhaseCounts;
   readonly rows: readonly PanelRow[];
 }
 
@@ -280,12 +300,13 @@ const factsOfRow = (row: AgentRow): LiveFacts => ({
 function liveness(
   facts: LiveFacts | undefined,
   now: number,
-): { state: "working" | "quiet"; stateWords: string; doing?: string } {
+): { state: "working" | "quiet"; phase: "working" | "silent"; stateWords: string; doing?: string } {
   const quiet = facts === undefined ? undefined : quietNews(facts, now);
   const doing = facts === undefined ? undefined : doingNow(facts);
   const said = doing === undefined || doing === "Working" ? {} : { doing };
-  if (quiet !== undefined) return { state: "quiet", stateWords: capital(quiet.words), ...said };
-  return { state: "working", stateWords: "Working", ...said };
+  if (quiet !== undefined)
+    return { state: "quiet", phase: "silent", stateWords: capital(quiet.words), ...said };
+  return { state: "working", phase: "working", stateWords: "Working", ...said };
 }
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
@@ -322,25 +343,30 @@ function featureRow(
   const betweenFor =
     feature.holder === undefined && feature.waiting === undefined ? feature.waitingFor : undefined;
   let state: RowState = "quiet";
+  let phase: RowPhase = "idle";
   let stateWords = "Quiet";
   let doing: string | undefined;
   if (ask !== undefined || feature.waiting !== undefined) {
     state = "needs";
+    phase = "needs";
     stateWords = ask?.text ?? "Waiting for your approval";
   } else if (betweenFor !== undefined) {
     state = "line";
+    phase = betweenFor === "review" || betweenFor === "qa" ? "review" : "between";
     stateWords = waitingForWords(betweenFor);
   } else if (facts?.state === "replied") {
     state = "quiet";
+    phase = "answered";
     // A Ship row says where its release stands, instead of "has an answer", when a card of its thread is on the desk.
     stateWords =
       (feature.stage === "ship" ? releaseRowWords(feature.sessionId, releases) : undefined) ?? ANSWERED_WORDS;
   } else if (feature.working.length > 0) {
-    ({ state, stateWords, doing } = liveness(facts, now));
+    ({ state, phase, stateWords, doing } = liveness(facts, now));
   }
   const holder = holderOf(rows, holderId, model);
   return {
     key: `feature:${feature.project}/${feature.name}`,
+    phase,
     ...(feature.sessionId !== undefined ? { sessionId: feature.sessionId } : {}),
     title: readableName(feature.name),
     project: feature.project,
@@ -387,15 +413,17 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): Panel
   const holder = holderOf(rows, thread.teammate, thread.model);
   const holderRow = rows.find((r) => r.agentId === thread.teammate);
   let state: RowState = "quiet";
+  let phase: RowPhase = thread.live?.state === "replied" ? "answered" : "idle";
   // Its own notes decide, never the teammate's other threads (a teammate may hold several).
   const live = thread.live;
   let stateWords = live?.state === "replied" ? ANSWERED_WORDS : "Quiet";
   let doing: string | undefined;
   if (thread.waiting !== undefined) {
     state = "needs";
+    phase = "needs";
     stateWords = thread.waiting.text;
   } else if (thread.working && live?.state !== "replied") {
-    ({ state, stateWords, doing } = liveness(
+    ({ state, phase, stateWords, doing } = liveness(
       live === undefined
         ? undefined
         : {
@@ -409,6 +437,7 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): Panel
   }
   return {
     key: `thread:${thread.sessionId}`,
+    phase,
     title: thread.title ?? thread.branch ?? "Untitled thread",
     project: thread.project,
     state,
@@ -434,6 +463,7 @@ function agentRow(row: AgentRow, rows: readonly AgentRow[]): PanelRow {
   const named = titleWithoutRole(row.sessionName);
   return {
     key: `agent:${row.agentId}`,
+    phase: ask !== undefined ? "needs" : replied ? "answered" : "working",
     title: named === undefined || named === "" ? row.title : named,
     project: row.projectKey ?? row.project ?? UNKNOWN_PROJECT,
     state: ask !== undefined ? "needs" : replied ? "quiet" : "working",
@@ -450,6 +480,7 @@ function agentRow(row: AgentRow, rows: readonly AgentRow[]): PanelRow {
 function chatRow(chat: ChatRow): PanelRow {
   return {
     key: `chat:${chat.sessionId}`,
+    phase: "chat",
     title: "Project chat",
     project: chat.project,
     state: "quiet",
@@ -468,6 +499,7 @@ const nonEmpty = (text: string | undefined): string | undefined =>
 function lineRows(threads: ThreadBoard, rows: readonly AgentRow[], now: number): PanelRow[] {
   return threads.waiting.map((thread, index) => ({
     key: `line:${thread.sessionId}`,
+    phase: "seat" as const,
     title: nonEmpty(titleWithoutRole(thread.sessionName)) ?? thread.branch ?? "Untitled thread",
     project: thread.project,
     state: "line" as const,
@@ -501,6 +533,46 @@ function finishedRow(row: PanelRow, release: NonNullable<FeatureView["published"
     },
   };
 }
+
+export type PhaseCounts = Readonly<Record<RowPhase, number>>;
+
+/** How many of the rows are in each phase. */
+export function countPhases(rows: readonly PanelRow[]): PhaseCounts {
+  const count = (phase: RowPhase): number => rows.filter((r) => r.phase === phase).length;
+  return {
+    needs: count("needs"),
+    working: count("working"),
+    silent: count("silent"),
+    review: count("review"),
+    between: count("between"),
+    seat: count("seat"),
+    answered: count("answered"),
+    idle: count("idle"),
+    chat: count("chat"),
+  };
+}
+
+/** The words for each count, in the order they are said. "Needs you" and "idle" are left out: see phaseWords. */
+const PHASE_WORDS: readonly (readonly [(counts: PhaseCounts) => number, string])[] = [
+  [(c) => c.working, "working"],
+  [(c) => c.review, "in review"],
+  [(c) => c.between, "between steps"],
+  [(c) => c.seat, "waiting for a seat"],
+  [(c) => c.silent, "no news"],
+  [(c) => c.answered, "answered"],
+];
+
+/**
+ * What the rows are doing in plain words, such as ["2 working", "3 in review", "1 waiting for a seat"]. A phase
+ * with no rows is not said. "Needs you" has its own place in the header and the top line, and idle rows and
+ * chats are not work in progress, so neither appears here.
+ */
+export const phaseWords = (counts: PhaseCounts): string[] =>
+  PHASE_WORDS.flatMap(([of, words]) => (of(counts) > 0 ? [`${String(of(counts))} ${words}`] : []));
+
+/** The counts of every group added together, for the top line. */
+export const panelCounts = (panel: ThreadPanel): PhaseCounts =>
+  countPhases(panel.groups.flatMap((g) => g.rows));
 
 /** The one rule for "working": a row drawn as working. The group headers and the top line both count with it. */
 export const isWorkingRow = (row: PanelRow): boolean => row.state === "working";
@@ -568,6 +640,7 @@ export function buildThreadPanel({
       name: projectLabel(project, names),
       waiting: sorted.filter((r) => r.state === "needs").length,
       working: sorted.filter(isWorkingRow).length,
+      counts: countPhases(sorted),
       rows: sorted,
     };
   });

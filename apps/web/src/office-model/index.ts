@@ -199,7 +199,12 @@ export { hearingWords, type HiddenByChoice } from "./hearing-words.ts";
 export {
   archivedSets,
   buildThreadPanel,
+  countPhases,
   isWorkingRow,
+  panelCounts,
+  phaseWords,
+  type PhaseCounts,
+  type RowPhase,
   workingIn,
   visibleGroups,
   type ArchivedRow,
