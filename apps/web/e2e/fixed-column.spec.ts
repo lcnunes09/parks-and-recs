@@ -107,17 +107,17 @@ for (const [name, width, height] of [
   });
 }
 
-test.describe("Threads takes what it needs, up to 45%, unless threads wait on you", () => {
+test.describe("Threads starts at 60% of the room and scrolls inside, whatever waits on you", () => {
   test.use({ viewport: { width: 1440, height: 700 } });
 
-  test("many working threads: Threads is no taller than 45% of the column and scrolls inside", async ({
-    page,
-  }) => {
+  test("many working threads: Threads stays at 60 / 40 of the room and scrolls inside", async ({ page }) => {
     await open(page);
     await busy();
     const size = await measure(page);
     const column = size.bottom - size.top;
-    expect(size.threads).toBeLessThanOrEqual(column * 0.45 + 2);
+    // The room is what Threads and the open Chat share (the folded Free row and the handle row are not in it).
+    expect(Math.abs(size.threads / (size.threads + size.chat) - 0.6)).toBeLessThan(0.02);
+    expect(column).toBeGreaterThan(size.threads + size.chat);
     expect(size.columnScrolls).toBe(false);
   });
 
@@ -162,8 +162,10 @@ test.describe("phone", () => {
         .getByText(/Allow this action/)
         .first(),
     ).toBeVisible();
-    // The others fold under one summary line, which sits whole under the waiting thread.
+    // The others fold under one summary line. The split no longer grows for waiting rows, so the line may sit below
+    // the part's edge: Threads scrolls inside itself, and the line is whole once scrolled to.
     const summary = page.getByRole("button", { name: /more, folded/ });
+    await summary.scrollIntoViewIfNeeded();
     await expect(summary).toBeVisible();
     const [line, panelBox] = await Promise.all([
       summary.boundingBox(),

@@ -13,7 +13,7 @@
  * A file nobody has named lands in the "rest" group, so a new test file can never be skipped by accident.
  */
 export const E2E_GROUPS: Readonly<Record<string, readonly string[]>> = {
-  design: ["design.spec.ts"],
+  design: ["design.spec.ts", "split-handle.spec.ts"],
   life: [
     "life.spec.ts",
     "continuous.spec.ts",
