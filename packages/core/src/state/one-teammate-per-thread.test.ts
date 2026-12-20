@@ -81,14 +81,24 @@ describe("one teammate per thread", () => {
     expect(shown(events, T0 + 41 * MINUTE).find((a) => a.agentId === "generalist")?.state).toBe("thinking");
   });
 
-  it("keeps a teammate while their thread waits for you, however long", () => {
+  it("keeps a teammate while their thread waits for you, up to 4 hours", () => {
+    const events = [
+      note("a", "approval_requested", T0, { tool: "Bash" }),
+      note("b", "prompt_received", T0 + 180 * MINUTE),
+    ];
+    const everyone = shown(events, T0 + 181 * MINUTE);
+    expect(everyone.find((a) => a.agentId === "generalist")?.state).toBe("blocked");
+    expect(everyone.find((a) => a.agentId === "extra:nova")?.state).toBe("thinking");
+  });
+
+  it("frees a teammate whose thread waited for you for 4 hours (free-seat-when-turn-ends)", () => {
     const events = [
       note("a", "approval_requested", T0, { tool: "Bash" }),
       note("b", "prompt_received", T0 + 600 * MINUTE),
     ];
     const everyone = shown(events, T0 + 601 * MINUTE);
-    expect(everyone.find((a) => a.agentId === "generalist")?.state).toBe("blocked");
-    expect(everyone.find((a) => a.agentId === "extra:nova")?.state).toBe("thinking");
+    expect(everyone.find((a) => a.agentId === "generalist")?.state).toBe("thinking");
+    expect(everyone.find((a) => a.agentId === "extra:nova")).toBeUndefined();
   });
 
   it("puts a thread that names the spec writer on the spec writer", () => {

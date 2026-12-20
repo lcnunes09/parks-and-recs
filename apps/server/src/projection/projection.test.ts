@@ -374,4 +374,33 @@ describe("a published release finishes the row (finish-release-row-when-publishe
     record(makeEvent("session_started", { ...ship, at: T0 }));
     expect(projection.features()[0]?.published).toBeUndefined();
   });
+
+  it("seats a sixth Builder thread with no line row once four of five finished threads let go (free-seat-when-turn-ends)", () => {
+    const roster: Roster = {
+      agents: () => [
+        { id: "generalist", scheduled: false, kind: "main-session" },
+        { id: "builder", scheduled: false, kind: "claude-code-subagent" },
+      ],
+      maxExtras: () => 4,
+    };
+    const { record, clock, projection } = setup(roster);
+    projection.start();
+    const thread = (n: number, type: Parameters<typeof makeEvent>[0], at: number) =>
+      makeEvent(type, {
+        agentId: "generalist",
+        sessionId: `t${String(n)}`,
+        runsIn: "cloud",
+        sessionName: `Builder: thread ${String(n)}`,
+        at,
+      });
+    for (let n = 1; n <= 5; n += 1) record(thread(n, "prompt_received", T0 + n * SECOND));
+    for (let n = 1; n <= 4; n += 1) record(thread(n, "reply_ready", T0 + MINUTE + n * SECOND));
+    record(thread(5, "tool_started", T0 + 3 * MINUTE));
+
+    clock.advance(4 * MINUTE);
+    record(thread(6, "prompt_received", T0 + 4 * MINUTE));
+    projection.refresh();
+
+    expect(projection.threads().waiting).toEqual([]);
+  });
 });

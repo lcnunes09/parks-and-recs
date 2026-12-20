@@ -114,3 +114,24 @@ ending kinds are added to the table without changing the seating.
 No new input: only note kinds the office already receives (turn end, session end, helper start/finish) and PR facts
 it already reads. Nothing new leaves the computer, nothing is stored. If any fact is missing or unclear the seat is
 kept for the 30-minute fallback (fails closed).
+
+## What was found and built
+
+Checked against the code (task 1.1; no live cloud notes were available to the builder, so the replay in the tests
+uses the same note kinds the reporter already sends):
+
+- A turn end arrives as `reply_ready` (state `replied`); a turn that used an asking tool becomes `blocked` with the
+  question line. A session end is `session_finished` (`done`). Both carry the time the note was made, not arrived.
+- The engine drops a note older than the session's latest one, so an old "reported back" note after newer news
+  changes nothing, and a late end note is placed at its own time. Because seating is a pure replay of the notes,
+  no clamp inside `seatThreads` was needed: tests pin that a late end frees the seat and moves nobody who sits.
+- A session was one record with one `sessionSince`, so a thread that spoke again looked as if it never left its
+  seat. The engine now keeps `seatSince`: the first note after the seat had been let go starts a new stay, and the
+  seating and the line count from there.
+- `seatEnd` moved to `seat-end.ts` so the engine and seating share it. Rows keep their own rule (`shownUntil`), so
+  a thread that lets go of its seat keeps its row and words; only the desk and the line follow the new rule.
+- The work layer passes `closedAt` (pull request merged or closed, no news after the grace) through
+  `withSeatClosures`. This covers merged, closed, and so the archived-for-those-reasons case. Quiet archiving needs no
+  fact: the 4 hours are the same number (`WAIT_FOR_OWNER_MS`, from which `ARCHIVE_AFTER_MS` is derived).
+- A "resolved" thread: the office has no separate resolved signal. A resolved thread ends its session, which
+  is the `done` case.

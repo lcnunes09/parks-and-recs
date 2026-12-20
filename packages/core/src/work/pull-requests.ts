@@ -4,6 +4,7 @@
  */
 
 import type { ReadRepoSource } from "./github-repos.ts";
+import { MERGE_GRACE_MS } from "./open-items.ts";
 
 export type PullRequestState = "draft" | "open" | "merged" | "closed";
 
@@ -155,4 +156,29 @@ export function pullRequestToShow(
   const open = candidates.filter((r) => r.state === "open" || r.state === "draft");
   const pick = open.length > 0 ? newest(open) : candidates.length > 0 ? newest(candidates) : undefined;
   return pick === undefined ? noted : `${pick.repo}#${String(pick.number)}`;
+}
+
+/**
+ * The moment each thread's work was over, for seating (free-seat-when-turn-ends): its pull request was merged or
+ * closed and it sent no news well after that (a closing note inside the grace is the thread wrapping up). Keyed by
+ * session id. A pull request the office could not tell about gives nothing, so a seat is never freed on a guess.
+ */
+export function seatClosuresOf(
+  sessions: Iterable<{
+    readonly sessionId: string;
+    readonly pullRequest?: string;
+    readonly lastEventAt: number;
+  }>,
+  records: readonly PullRequestRecord[],
+): Map<string, number> {
+  const closures = new Map<string, number>();
+  if (records.length === 0) return closures;
+  const facts = pullRequestFactsOf(records);
+  for (const session of sessions) {
+    const fact = session.pullRequest === undefined ? undefined : facts.get(session.pullRequest.toLowerCase());
+    if (fact === undefined || fact.state === "open" || fact.at === undefined) continue;
+    if (session.lastEventAt > fact.at + MERGE_GRACE_MS) continue;
+    closures.set(session.sessionId, fact.at);
+  }
+  return closures;
 }

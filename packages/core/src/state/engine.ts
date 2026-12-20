@@ -1,3 +1,5 @@
+import { ASKED_LINE } from "./asked-line.ts";
+import { seatEnd } from "./seat-end.ts";
 import type { AgentEvent, PermissionMode, RunsIn, WorkKind } from "../events/index.ts";
 import { roleOfKey, roleOfTitle, type ThreadRole } from "../work/thread-role.ts";
 import { isAskingTool } from "./asking-tools.ts";
@@ -52,12 +54,21 @@ export interface SessionState {
   readonly permissionMode?: PermissionMode;
   /** Roster helpers this session has started and not yet seen finish (open hand-offs). */
   readonly helpers?: readonly string[];
+  /**
+   * Set by the work layer only, never by a note: when the thread's work was over (its pull request merged or closed
+   * with no news after it). The seat is let go from then on (free-seat-when-turn-ends).
+   */
+  readonly closedAt?: number;
+  /**
+   * When the thread's current stay at a desk began: its first note, or the first note after it had let go of its
+   * seat (free-seat-when-turn-ends). A thread that speaks again counts its wait from here, not from its first note.
+   */
+  readonly seatSince?: number;
   /** True once this turn used an asking tool (decision card, question tool); lasts until the turn ends. */
   readonly askedThisTurn?: true;
 }
 
-/** The status line of a turn that ended on a question for the owner. */
-export const ASKED_LINE = "Asked you a question";
+export { ASKED_LINE };
 
 /**
  * The turn-end rule (show-questions-in-needs-you): a turn that asked the owner a question and then ended is
@@ -216,5 +227,9 @@ export function applyEvent(current: EngineState, event: AgentEvent): EngineState
     ...(holdsTool(state) && event.tool !== undefined ? { tool: event.tool } : {}),
     ...(statusLine !== undefined ? { statusLine } : {}),
   };
-  return { sessions: new Map(current.sessions).set(key, next), seenEventIds };
+  // A note after the seat was let go starts a new stay: the thread takes a seat again, or joins the back of the line.
+  const seatSince =
+    previous !== undefined && seatEnd(previous) < occurredAt ? occurredAt : previous?.seatSince;
+  const withSeat = seatSince === undefined ? next : { ...next, seatSince };
+  return { sessions: new Map(current.sessions).set(key, withSeat), seenEventIds };
 }

@@ -2,6 +2,7 @@ import type { AgentEvent, PermissionMode, RunsIn } from "../events/index.ts";
 import { projectBase } from "./project-label.ts";
 import { CLOUD_QUIET_MS, isCloudCrew, mainAgentOf } from "./cloud-crew.ts";
 import { applyEvent, emptyEngineState, sessionKey, type EngineState, type SessionState } from "./engine.ts";
+import { SEAT_QUIET_MS, seatEnd } from "./seat-end.ts";
 import { outsideToolOf } from "../team/outside-tools.ts";
 import { seatThreads, type ExtraTeammate, type Seat, type SeatingInput } from "./thread-seating.ts";
 import type { Clock, Roster, RosterAgent } from "./ports.ts";
@@ -246,12 +247,19 @@ function groupSessions(
   const nowMs = clock.now().getTime();
   const sessionsByAgent = new Map<string, SessionState[]>();
   const extras = new Map<string, ExtraTeammate>();
-  for (const { agentId, session, extra } of seatedSessionsFrom(engine, clock, roster, featureNames)) {
-    // An extra teammate is there only while their thread is: a thread gone quiet has already let them go.
+  const seated = seatedSessionsFrom(engine, clock, roster, featureNames);
+  // A thread that let go of its seat no longer shows at the desk when it would hide the work of whoever sits there
+  // now (free-seat-when-turn-ends). Its row keeps its words.
+  const freed = (s: SeatedSession) => s.session.seatEndsAt <= nowMs && s.session.state.state !== "done";
+  const occupied = new Set(seated.filter((s) => !freed(s)).map((s) => s.agentId));
+  for (const entry of seated) {
+    const { agentId, session, extra } = entry;
+    // An extra teammate is there only while their thread is: a thread that let go of its seat has already let them go.
     if (extra !== undefined) {
-      if (session.endsAt <= nowMs) continue;
+      if (session.seatEndsAt <= nowMs) continue;
       extras.set(agentId, extra);
     }
+    if (freed(entry) && (session.state.runsIn === "cloud" || occupied.has(agentId))) continue;
     const list = sessionsByAgent.get(agentId) ?? [];
     list.push(session.state);
     sessionsByAgent.set(agentId, list);
@@ -276,7 +284,13 @@ export function deciderSessions(engine: EngineState, clock: Clock, roster: Roste
 /** One session as the office shows it: on its teammate, with its quiet period applied. */
 export interface SeatedSession {
   readonly agentId: string;
-  readonly session: { readonly state: SessionState; readonly endsAt: number };
+  readonly session: {
+    readonly state: SessionState;
+    /** When the row stops being live (unchanged rule). */
+    readonly endsAt: number;
+    /** When the thread lets go of its teammate or extra (free-seat-when-turn-ends). */
+    readonly seatEndsAt: number;
+  };
   readonly extra?: ExtraTeammate;
 }
 
@@ -315,7 +329,8 @@ export function seatedSessionsFrom(
           ...withQuietPeriod({ ...raw, agentId }, nowMs),
           ...(seat !== undefined && raw.role === undefined ? { roleMissing: true as const } : {}),
         },
-        endsAt: seatEnd(raw),
+        endsAt: shownUntil(raw),
+        seatEndsAt: seatEnd(raw),
       },
       ...(seat?.extra !== undefined ? { extra: seat.extra } : {}),
     });
@@ -327,7 +342,7 @@ export function seatedSessionsFrom(
 export function chatSessionsFrom(engine: EngineState, clock: Clock): SessionState[] {
   const nowMs = clock.now().getTime();
   return [...engine.sessions.values()]
-    .filter((s) => s.chat === true && s.state !== "done" && seatEnd(s) > nowMs)
+    .filter((s) => s.chat === true && s.state !== "done" && shownUntil(s) > nowMs)
     .sort((a, b) => a.sessionSince - b.sessionSince || a.sessionId.localeCompare(b.sessionId));
 }
 
@@ -383,13 +398,12 @@ export function waitingThreads(events: Iterable<AgentEvent>, clock: Clock, roste
   return waitingFrom(engine, clock, roster);
 }
 
-/** A thread that sends nothing for this long lets its teammate go (the same 30 minutes the Cloud crew uses). */
-const SEAT_QUIET_MS = CLOUD_QUIET_MS;
-
-/** When a session stops holding its teammate: when it ends, 30 quiet minutes after its last note, never while it waits for you (on your own computer). */
-function seatEnd(session: SessionState): number {
-  // A cloud thread that goes quiet has gone, even while it waited for you: the office shows it no longer, and it must
-  // not hold a teammate or a place in the line for a thread that is still alive.
+/**
+ * When a session stops being shown as live on its row: when it ends, 30 quiet minutes after its last note, never
+ * while it waits for you on your own computer. Rows keep this rule; the seat has its own (`seatEnd`), so a thread
+ * that lets go of its seat keeps its row and its words.
+ */
+function shownUntil(session: SessionState): number {
   if (session.state === "blocked" && session.runsIn !== "cloud") return Number.POSITIVE_INFINITY;
   if (session.state === "done") return session.lastEventAt;
   return session.lastEventAt + SEAT_QUIET_MS;
@@ -447,7 +461,7 @@ function seatsOf(
     inputs.push({
       key: sessionKey(raw),
       sessionId: raw.sessionId,
-      start: raw.sessionSince,
+      start: raw.seatSince ?? raw.sessionSince,
       end: seatEnd(raw),
       skill: raw.role?.skill,
       pool: toolKind === undefined ? pool : [raw.agentId],

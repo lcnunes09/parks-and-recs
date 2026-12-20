@@ -1,3 +1,4 @@
+import { WAIT_FOR_OWNER_MS } from "../state/work-states.ts";
 import type { FeatureView, LoneRow } from "./features.ts";
 import { RELEASE_GRACE_MS } from "./release-publish.ts";
 
@@ -10,7 +11,7 @@ import { RELEASE_GRACE_MS } from "./release-publish.ts";
  */
 
 /** How long an ask may go without news before it moves to the Archive. Tune it here only. */
-export const ARCHIVE_AFTER_MS = 4 * 60 * 60 * 1000;
+export const ARCHIVE_AFTER_MS = WAIT_FOR_OWNER_MS;
 
 /**
  * A note this soon after a pull request ended is the thread closing up (answering the merge notice), not new work,

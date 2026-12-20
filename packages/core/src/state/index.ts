@@ -1,6 +1,14 @@
-export { WORK_STATE_PRIORITY, TRANSITIONS, QUIET_PERIODS_MS, type WorkState } from "./work-states.ts";
+export {
+  WORK_STATE_PRIORITY,
+  TRANSITIONS,
+  QUIET_PERIODS_MS,
+  REPLY_GRACE_MS,
+  WAIT_FOR_OWNER_MS,
+  type WorkState,
+} from "./work-states.ts";
 export type { AgentLook, Clock, ModelChoice, Roster, RosterAgent, Shift } from "./ports.ts";
 export { withChosenRoles } from "./chosen-roles.ts";
+export { withSeatClosures } from "./seat-closures.ts";
 export { applyEvent, ASKED_LINE, emptyEngineState, type EngineState, type SessionState } from "./engine.ts";
 export {
   agentStatesFrom,
