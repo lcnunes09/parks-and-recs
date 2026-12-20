@@ -202,6 +202,8 @@ function candidatesOf(
   const waiting = new Set(
     panelRows.filter((r) => r.state === "needs" || r.stateWords === ANSWERED_WORDS).map((r) => r.key),
   );
+  // A row that just says Quiet asks nothing, but its pull request ending still settles it (quiet-row-merged-pr).
+  const idle = new Set(panelRows.filter((r) => r.state === "quiet").map((r) => r.key));
   const heard = (id: string | undefined) => rows.find((r) => r.agentId === id)?.lastHeardAt;
   const out = new Map<string, OpenCandidate>();
   for (const f of features) {
@@ -219,6 +221,7 @@ function candidatesOf(
       ...base,
       // With no pull request a row in line settles like an answer: after the same quiet hours (cleanup-gaps).
       waiting: inLine || waiting.has(base.key),
+      ...(idle.has(base.key) ? { idle: true } : {}),
       // The teammate's own row only stands in when the feature has no notes of its own thread: a teammate may hold
       // several threads, and another thread's news must not keep a finished one at home.
       lastNewsAt: Math.max(base.lastNewsAt ?? 0, f.live === undefined ? (heard(holder) ?? 0) : 0),
@@ -226,7 +229,11 @@ function candidatesOf(
   }
   for (const t of threads.lone) {
     const base = loneCandidate(t);
-    out.set(base.key, { ...base, waiting: waiting.has(base.key) });
+    out.set(base.key, {
+      ...base,
+      waiting: waiting.has(base.key),
+      ...(idle.has(base.key) ? { idle: true } : {}),
+    });
   }
   for (const w of threads.waiting) {
     // A thread still waiting for a seat has said nothing since its last note; the same quiet hours archive it.

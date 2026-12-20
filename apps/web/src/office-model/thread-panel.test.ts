@@ -675,6 +675,49 @@ describe("the Archive (clear-stale-approvals)", () => {
     });
   });
 
+  describe("a quiet row whose pull request ended", () => {
+    const quietFeature = withoutHolder(
+      feature({
+        working: [],
+        steps: [
+          { stage: "spec", seen: true, teammate: "spec-writer", working: false, pullRequest: "o/r#326" },
+        ],
+        pullRequest: "o/r#326",
+      }),
+    );
+    const build = (facts: Map<string, { state: "open" | "merged" | "closed" }>, rowFeature = quietFeature) =>
+      buildThreadPanel({
+        rows: team,
+        features: [rowFeature],
+        threads: NO_THREADS,
+        names: {},
+        now: NOW,
+        pullRequestFacts: facts,
+      });
+
+    it("shows as Quiet while the pull request is open, and stays at home", () => {
+      const result = build(new Map([["o/r#326", { state: "open" }]]));
+      expect(result.groups[0]?.rows[0]).toMatchObject({ stateWords: "Quiet" });
+      expect(result.archived).toHaveLength(0);
+    });
+
+    it("moves to the Archive once the pull request is merged", () => {
+      const result = build(new Map([["o/r#326", { state: "merged" }]]));
+      expect(result.groups).toHaveLength(0);
+      expect(result.archived[0]).toMatchObject({ reason: "merged" });
+    });
+
+    it("moves to the Archive once the pull request is closed without merging", () => {
+      expect(build(new Map([["o/r#326", { state: "closed" }]])).archived[0]).toMatchObject({
+        reason: "closed",
+      });
+    });
+
+    it("does not archive a quiet row on quiet time alone (only its pull request settles it)", () => {
+      expect(build(new Map()).archived).toHaveLength(0);
+    });
+  });
+
   describe("rows waiting in line with no pull request (cleanup-gaps)", () => {
     const HOUR_MS = 60 * MIN;
     const lineThread = (over: Record<string, unknown>): ThreadBoard => ({
