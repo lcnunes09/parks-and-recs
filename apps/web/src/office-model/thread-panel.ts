@@ -459,6 +459,12 @@ function lineRows(threads: ThreadBoard, rows: readonly AgentRow[], now: number):
   }));
 }
 
+/** The one rule for "working": a row drawn as working. The group headers and the top line both count with it. */
+export const isWorkingRow = (row: PanelRow): boolean => row.state === "working";
+
+/** Every row shown as working across all projects, for the top line: threads, not the teammates holding them. */
+export const workingIn = (panel: ThreadPanel): number => panel.groups.reduce((n, g) => n + g.working, 0);
+
 /** Every project once, with the rows in it ordered: waiting on you, working, quiet, then waiting for a teammate. */
 export function buildThreadPanel({
   rows,
@@ -514,7 +520,7 @@ export function buildThreadPanel({
       project,
       name: projectLabel(project, names),
       waiting: sorted.filter((r) => r.state === "needs").length,
-      working: sorted.filter((r) => r.state === "working").length,
+      working: sorted.filter(isWorkingRow).length,
       rows: sorted,
     };
   });

@@ -16,6 +16,8 @@ describe("summaryLine", () => {
   it("says the count you give for what waits on you, so it agrees with the panel", () => {
     expect(summaryLine([agent("a", "idle")], 1)).toBe("0 working · 1 needs you · 1 free");
     expect(summaryLine([agent("a", "idle")], 3)).toBe("0 working · 3 need you · 1 free");
+    // The panel's own count of working threads wins over counting teammates: one teammate may hold several threads.
+    expect(summaryLine([agent("a", "calling_tool")], 0, 5)).toBe("5 working · 0 need you · 0 free");
   });
 
   it('reads "2 working · 1 needs you · 5 free"', () => {
