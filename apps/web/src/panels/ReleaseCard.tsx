@@ -249,6 +249,12 @@ export function ReleaseCard({
       clearTimeout(timer);
     };
   }, [busy]);
+  // Not now puts the release aside: the office answers with the same release held on Rosa's board, so the card has
+  // nothing left to say and closes (a held release opened later from the board stays open).
+  const putAside = waiting?.action === "not-now" && waiting.entry !== entry && entry.state === "held";
+  useEffect(() => {
+    if (putAside) onClose();
+  }, [putAside, onClose]);
   const send = (next: ReleasePress) => {
     if (busy !== undefined) return;
     setWaiting({ action: next.action, entry });

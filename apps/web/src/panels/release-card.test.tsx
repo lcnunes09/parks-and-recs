@@ -67,6 +67,24 @@ describe("the Release card, ready (spec: The owner approves each release)", () =
     expect(onPress).toHaveBeenCalledWith({ action: "not-now", id: "r1" });
   });
 
+  it("closes itself once the office has put the release aside after Not now", () => {
+    const onPress = vi.fn();
+    const onClose = vi.fn();
+    const stopped = entry({ state: "stopped" });
+    const { rerender } = render(<ReleaseCard entry={stopped} onPress={onPress} onClose={onClose} />);
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(onClose).not.toHaveBeenCalled();
+    // The office's answer arrives as a fresh card: the same release, now held on Rosa's board.
+    rerender(<ReleaseCard entry={{ ...stopped, state: "held" }} onPress={onPress} onClose={onClose} />);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays open when a held release is opened from the board without pressing Not now", () => {
+    const onClose = vi.fn();
+    render(<ReleaseCard entry={entry({ state: "held" })} onPress={vi.fn()} onClose={onClose} />);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("names what publishing will start, and that an immutable version can never be reused", () => {
     setup(entry({ releaseWorkflows: ["Release package"], immutableReleases: true }));
     expect(screen.getByText(/Publishing will start these in the project/)).toBeTruthy();
