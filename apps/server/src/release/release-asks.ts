@@ -1,0 +1,263 @@
+import {
+  looksLikeSecret,
+  parseReleaseRequest,
+  RELEASE_REQUEST_LIMITS,
+  type ReleaseRequest,
+  type ReleaseRequestStatus,
+} from "@parks-and-recs/core";
+import type { SeenAsk, SqliteAskBook } from "./ask-book.ts";
+import { decideAsk, type KnownThread } from "./ask-checks.ts";
+import type { AskedBy, ReleaseEntry } from "./release-desk.ts";
+
+/** One request as the relay lists it. The relay is not trusted: `request` is parsed again here. */
+export interface RelayAsk {
+  readonly seq: number;
+  readonly id: string;
+  readonly status: string;
+  /** When the relay took the request, in milliseconds since the epoch. */
+  readonly at: number;
+  readonly request: unknown;
+}
+
+/** One request in the "Asked, not recognised" list, as a window shows it. Every text is plain, never markup. */
+export interface HeldView {
+  readonly id: string;
+  readonly repo: string;
+  readonly version?: string;
+  /** The session id the request claims to come from. */
+  readonly thread: string;
+  readonly role: string;
+  readonly at: number;
+  /** Why the office did not recognise it, in fixed words. */
+  readonly reason: string;
+  /** What the thread wrote about itself. Unchecked: shown as "said by the thread". */
+  readonly line?: string;
+}
+
+export interface ReleaseAsksDeps {
+  readonly book: SqliteAskBook;
+  readonly now: () => number;
+  /** Whether Rosa may release this project. */
+  readonly connected: (repo: string) => boolean;
+  /** What the office has heard from a thread (never what it said). */
+  readonly thread: (sessionId: string) => KnownThread | undefined;
+  /** The card open for a project, if any. */
+  readonly openCard: (repo: string) => string | undefined;
+  /** Whether a card still exists on the desk. */
+  readonly cardExists: (entryId: string) => boolean;
+  /** Opens the Release card (the same path the owner's own computer uses). */
+  readonly open: (request: { repo: string; version?: string; askedBy: AskedBy }) => Promise<ReleaseEntry>;
+  /** Tells the relay what became of a request. Rejects when the relay cannot be reached. */
+  readonly answer: (
+    id: string,
+    status: ReleaseRequestStatus,
+    extra: { reason?: string; link?: string },
+  ) => Promise<void>;
+  readonly say?: (text: string) => void;
+}
+
+/** A short, plain, secret-free reason for the asker; nothing when there is none worth sending. */
+function plainReason(text: string | undefined): string | undefined {
+  if (text === undefined) return undefined;
+  const plain = text.replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 140);
+  return plain === "" || looksLikeSecret(plain) ? undefined : plain;
+}
+
+/** The status word and extras a card's state means for its asker. */
+function statusOf(entry: ReleaseEntry): { status: ReleaseRequestStatus; reason?: string; link?: string } {
+  if (entry.state === "done")
+    return { status: "released", ...(entry.link === undefined ? {} : { link: entry.link }) };
+  if (entry.state === "held") return { status: "not-now" };
+  if (entry.state === "stopped") {
+    const reason = plainReason(entry.reason);
+    return { status: "stopped", ...(reason === undefined ? {} : { reason }) };
+  }
+  return { status: "card-open" };
+}
+
+/**
+ * Release requests that came through the relay (release-requests). It picks up each waiting request once, runs the
+ * office's own checks, opens the Release card for a good one, holds a stranger aside, and tells the asker what
+ * became of it with public facts only. It never publishes and never approves: opening a card is not an approval,
+ * and only the owner's press in a window publishes.
+ */
+export class ReleaseAsks {
+  readonly #deps: ReleaseAsksDeps;
+  #told = false;
+
+  constructor(deps: ReleaseAsksDeps) {
+    this.#deps = deps;
+  }
+
+  /** The requests waiting for the owner to look at, oldest first. */
+  held(): HeldView[] {
+    return this.#deps.book.held().map(({ id, request, at, reason }) => ({
+      id,
+      repo: request.repo,
+      ...(request.version === undefined ? {} : { version: request.version }),
+      thread: request.sessionId,
+      role: request.role,
+      at,
+      reason,
+      ...(request.line === undefined ? {} : { line: request.line }),
+    }));
+  }
+
+  /** How many held requests were dropped because the list is full. */
+  heldDropped(): number {
+    return this.#deps.book.droppedHeld();
+  }
+
+  /** Handles the waiting requests the relay listed, one at a time and each once. */
+  async take(rows: readonly RelayAsk[]): Promise<void> {
+    for (const row of rows) {
+      if (row.status !== "waiting" || this.#deps.book.seen(row.id) !== undefined) continue;
+      await this.#handle(row);
+    }
+  }
+
+  /** The owner pressed "Open the card anyway" on a held request. */
+  async openAnyway(id: string): Promise<void> {
+    const held = this.#deps.book.heldRow(id);
+    if (held === undefined) return;
+    this.#deps.book.removeHeld(id);
+    if (this.#deps.now() - held.at > RELEASE_REQUEST_LIMITS.lapseMs) {
+      this.#deps.book.setOutcome(id, "expired");
+      await this.#tell(id, "expired", {});
+      return;
+    }
+    await this.#openCard(id, held.request, held.at, false);
+  }
+
+  /** The owner dismissed a held request. */
+  async dismiss(id: string): Promise<void> {
+    if (this.#deps.book.heldRow(id) === undefined) return;
+    this.#deps.book.removeHeld(id);
+    this.#deps.book.setOutcome(id, "dismissed");
+    await this.#tell(id, "dismissed", {});
+  }
+
+  /** A card changed (the owner pressed something, or it was checked again): tell its asker, if a request opened it. */
+  async entryChanged(entry: ReleaseEntry): Promise<void> {
+    const seen = this.#deps.book.seenByEntry(entry.id);
+    if (seen === undefined) return;
+    const { status, ...extra } = statusOf(entry);
+    if (status === "not-now" && entry.version !== "")
+      this.#deps.book.rememberNotNow(entry.repo, entry.version, this.#deps.now());
+    if (seen.outcome === status) return;
+    this.#deps.book.setOutcome(seen.id, status);
+    await this.#tell(seen.id, status, extra);
+  }
+
+  /** After a restart the desk is empty: open again the cards of requests that were still waiting for the owner. */
+  async recover(): Promise<void> {
+    const { book, now } = this.#deps;
+    for (const seen of book.withCards()) {
+      const lapsed = now() - seen.at > RELEASE_REQUEST_LIMITS.lapseMs;
+      if (lapsed || (seen.entryId !== undefined && this.#deps.cardExists(seen.entryId))) continue;
+      await this.#reopen(seen);
+    }
+  }
+
+  async #handle(row: RelayAsk): Promise<void> {
+    const { book, now } = this.#deps;
+    const parsed = parseReleaseRequest(row.request);
+    if (!parsed.ok) {
+      book.markSeen({ id: row.id, outcome: "refused", request: fallbackRequest, at: row.at });
+      await this.#tell(row.id, "refused", { reason: "the request is not valid" });
+      return;
+    }
+    const { request } = parsed;
+    const outcome = decideAsk({
+      request,
+      askedAt: row.at,
+      now: now(),
+      connected: this.#deps.connected,
+      thread: this.#deps.thread,
+      notNow: (repo, version) => book.notNowSince(repo, version, now() - RELEASE_REQUEST_LIMITS.notNowMs),
+      openCard: this.#deps.openCard,
+    });
+    if (outcome.kind === "expired") {
+      book.markSeen({ id: row.id, outcome: "expired", request, at: row.at });
+      return this.#tell(row.id, "expired", {});
+    }
+    if (outcome.kind === "refused" || outcome.kind === "not-now") {
+      book.markSeen({ id: row.id, outcome: outcome.kind, request, at: row.at });
+      return this.#tell(row.id, outcome.kind, { reason: outcome.reason });
+    }
+    if (outcome.kind === "held") {
+      book.markSeen({ id: row.id, outcome: "held", request, at: row.at });
+      book.addHeld({ id: row.id, request, at: row.at, reason: outcome.reason });
+      this.#deps.say?.("A release request from a thread I do not recognise is waiting in the held list.");
+      return this.#tell(row.id, "held", { reason: outcome.reason });
+    }
+    if (outcome.kind === "already-open") {
+      book.markSeen({ id: row.id, outcome: "card-open", entryId: outcome.entryId, request, at: row.at });
+      return this.#tell(row.id, "card-open", {});
+    }
+    await this.#openCard(row.id, request, row.at, true);
+  }
+
+  async #openCard(id: string, request: ReleaseRequest, at: number, recognised: boolean): Promise<void> {
+    const { book } = this.#deps;
+    const askedBy: AskedBy = {
+      thread: request.sessionId,
+      role: request.role,
+      at,
+      recognised,
+      ...(request.line === undefined ? {} : { line: request.line }),
+    };
+    try {
+      const entry = await this.#deps.open({
+        repo: request.repo,
+        ...(request.version === undefined ? {} : { version: request.version }),
+        askedBy,
+      });
+      const { status, ...extra } = statusOf(entry);
+      book.markSeen({ id, outcome: status, entryId: entry.id, request, at });
+      await this.#tell(id, status, extra);
+    } catch {
+      book.markSeen({ id, outcome: "stopped", request, at });
+      await this.#tell(id, "stopped", { reason: "the office could not check the project" });
+    }
+  }
+
+  async #reopen(seen: SeenAsk): Promise<void> {
+    const { request } = seen;
+    const askedBy: AskedBy = {
+      thread: request.sessionId,
+      role: request.role,
+      at: seen.at,
+      recognised: true,
+      ...(request.line === undefined ? {} : { line: request.line }),
+    };
+    try {
+      const entry = await this.#deps.open({
+        repo: request.repo,
+        ...(request.version === undefined ? {} : { version: request.version }),
+        askedBy,
+      });
+      this.#deps.book.setOutcome(seen.id, statusOf(entry).status, entry.id);
+    } catch {
+      // The card stays unopened; the owner can ask again, and nothing was published.
+    }
+  }
+
+  async #tell(
+    id: string,
+    status: ReleaseRequestStatus,
+    extra: { reason?: string; link?: string },
+  ): Promise<void> {
+    try {
+      await this.#deps.answer(id, status, extra);
+    } catch {
+      if (!this.#told) {
+        this.#told = true;
+        this.#deps.say?.("A release request was handled here but the relay could not be told.");
+      }
+    }
+  }
+}
+
+/** What is kept for a request whose shape was refused: nothing the asker sent. */
+const fallbackRequest: ReleaseRequest = { repo: "none/none", sessionId: "none", role: "generalist" };

@@ -281,3 +281,28 @@ describe("OfficeProjection: features (work-pipeline)", () => {
     expect(stateOf(projection.snapshot(), "reviewer")?.feature).toBe("inbox-zero");
   });
 });
+
+describe("OfficeProjection.threadFacts (what the office heard from a thread, for release requests)", () => {
+  it("tells the project, the role the thread named and when it was last heard, and never what it said", () => {
+    const { record, projection } = setup();
+    projection.start();
+    record(
+      makeEvent("prompt_received", { sessionId: "s-rel", project: "parks-and-recs", role: "release keeper" }),
+    );
+
+    expect(projection.threadFacts("s-rel")).toEqual({
+      project: "parks-and-recs",
+      role: "release-keeper",
+      lastEventAt: T0,
+    });
+  });
+
+  it("leaves the role out when the thread named none, and knows nothing of a thread never heard from", () => {
+    const { record, projection } = setup();
+    projection.start();
+    record(makeEvent("prompt_received", { sessionId: "s-none" }));
+
+    expect(projection.threadFacts("s-none")).toEqual({ project: "parks-and-recs", lastEventAt: T0 });
+    expect(projection.threadFacts("s-unknown")).toBeUndefined();
+  });
+});
