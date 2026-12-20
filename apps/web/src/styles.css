@@ -3249,24 +3249,6 @@ a.thread-link {
   color: var(--muted);
 }
 
-/* Your own card: a small portrait in the Threads heading, since you are not listed in Free. */
-.threads-panel .you-button {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: none;
-}
-
-.threads-panel .you-button .avatar {
-  width: 22px;
-  height: 22px;
-}
-
 .threads-panel .folded-line {
   width: 100%;
   min-height: 32px;

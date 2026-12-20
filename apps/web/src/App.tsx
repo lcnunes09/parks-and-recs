@@ -385,10 +385,6 @@ export function App({
           onSelect={select}
           chosen={projectsShown}
           onChoose={chooseProjects}
-          onOpenYou={() => {
-            openYou(true);
-          }}
-          ceoLook={ceoLook}
           questions={openQuestions}
           modelRules={modelRules}
           {...(onAnswer ? { onAnswer: answer } : {})}
