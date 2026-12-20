@@ -38,15 +38,26 @@ and in the terminal can never disagree.
   clock. It starts again after a restart by listing recent releases (`history` already knows each publish time).
   Cost: at most about 25 small reads per release, then none.
 - **Where the answer lives.** `ReleaseEntry` (state `done`) and each project's last-release row in
-  `ReleasesView` gain one optional field, `install: { status, checkedAt, buildUrl? }`. Both screens read the same
+  `ReleasesView` gain one optional field, `install: { status, checkedAt, lastLookAt, watching, stoppedAt?, busy,
+  buildUrl?, error? }`. `watching` says whether the office is still looking or stopped (so the last line can say
+  which), `stoppedAt` is the time it stopped, and `busy` is true while a Check again read runs (the button
+  disables and the screens show the working look). `error` is a code from a closed list of plain reasons, never
+  GitHub's own text. Both screens read the same
   field, which is how "the same words everywhere" is guaranteed. `buildUrl` is the release page's workflow link,
   built from the repo and tag, never taken from GitHub text.
 - **Installed.** The office already knows the version it runs (show-version). `installedVersion` comes from there.
 - **Offline.** A failed read keeps the previous `install` and only leaves `checkedAt` as it was. The screens show
-  "as of {time}" when `checkedAt` is older than two minutes and the status is `building`. A refusal (401/403) sets
+  "As of {time}" for any status the office is still looking at (building, or "did not appear" before minute 30)
+  when `checkedAt` is older than two minutes. A final status (ready, installed) never fails a read. A refusal (401/403) sets
   `install.error` to a plain reason and stops the schedule.
 - **Check again.** A new window message, `release: check-install` with the entry id (same strict parser as the
-  other presses; no HTTP route). It performs one read.
+  other presses; no HTTP route). It performs one read and sets `busy` until it ends. A second press while `busy` is
+  ignored. It is offered from minute 20 and when the read was refused.
+- **Installed name.** The computer's own name comes from the setting the office already keeps for this computer; if
+  none is set, the screens fall back to "this computer".
+- **Screens.** The card section and the table cell render the same component, so the words, icons, button and
+  accessibility (a polite live region, no focus move) cannot drift. The Releases table becomes one card per project
+  on a phone. The done-card picture in `docs/design/rosa-release` is updated.
 - **Quiet.** The field is not an ask: `needsYou`, the lantern, tab count and sounds are computed from
   `kind: "ask"` entries only, and `install` never creates one. A test pins this.
 

@@ -12,7 +12,7 @@ know the moment is safe is to ask someone.
 
 - **One quiet status per release.** After a release is published, the office shows one of four plain statuses:
   "Published, building the install file…", "Ready: run parks-update", "The install file did not appear" (the
-  build did not finish) and "Installed on this computer".
+  build did not finish) and "Installed on" followed by this computer's own name.
 - **Where you see it.** On the Release card once it is done, and in the "Last release" column of the Releases
   table in the Control tower. Both always say the same thing.
 - **The office keeps looking by itself.** It reads the release on GitHub (read only) every little while after a
@@ -24,6 +24,13 @@ know the moment is safe is to ask someone.
   the build really did not finish, and then it says what to do in plain steps.
 - **Edge cases covered.** Build failed or never finished, release already installed, no internet, a newer
   release arriving, and only one of the two files being there.
+
+## Decided in the drawing
+
+The drawing (section 16 of the Team Area Threads page) adds: one icon per status so colour is never the only clue,
+soft green for ready and installed, and everything else slate. Until the owner answers, the recommended choices
+stand: the computer's own name in "Installed on …", no Copy button for the command, Check again from minute 20,
+and green for ready.
 
 ## Out of scope
 
@@ -42,4 +49,4 @@ know the moment is safe is to ask someone.
 2. **Tell me when it is ready?** Recommended: no. The status is quiet and visible; you asked to be able to see it,
    not to be alerted. If you later want a soft one-time sound, it is a small follow-up.
 3. **When the office stops looking.** Recommended: it looks closely for the first 10 minutes, then less often until
-   30 minutes after publishing, then stops and shows "The install file did not appear" with a Check again button.
+   30 minutes after publishing, shows "The install file did not appear" with a Check again button from the 20th minute, then stops looking and says when.
