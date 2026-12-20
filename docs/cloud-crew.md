@@ -243,6 +243,20 @@ Claude setting that adds hooks to every project, computer and cloud environment 
 cloud environment (and once per computer: `npm run office:connect-claude` also offers the team's helpers to every
 project there).
 
+### Cloud projects need the rules too
+
+The standing rules block that `npm run office:connect-claude` can add to `~/.claude/CLAUDE.md` is read only by
+Claude on your own computer. **Cloud project threads never read it.** For each Claude cloud project, paste these
+lines into that project's own instructions, once:
+
+- When you start a thread, begin its title with its role (for example `Builder: ...`) and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of its instructions.
+- After you open a pull request, subscribe to its check and review activity and wait for the event instead of polling.
+- Report to the owner only once checks have passed on the current head and the pull request merges cleanly.
+- If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status.
+- Never ask the owner to check whether checks are green.
+
+This is the same text the office's Connections card copies for you, one project at a time.
+
 ## 6. Check it works
 
 Start a cloud thread in a connected repository and ask it something. Within a few seconds **Sam** goes to

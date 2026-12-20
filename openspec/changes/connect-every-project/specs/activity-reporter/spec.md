@@ -49,3 +49,43 @@ use for this, never what a session holds, and SHALL NOT send either off the comp
 #### Scenario: Nothing inside the records is read
 - **WHEN** the office builds that list
 - **THEN** it uses only folder names and times, and no message, file or prompt text
+
+### Requirement: Standing rules can be added to the owner's personal instructions
+The setup command SHALL offer, asking first, to add a short block of standing rules to the owner's personal Claude
+instructions on that computer. The block SHALL be marked at both ends, never change her other lines, be added only
+once however often the setup runs, keep a backup, and be removed cleanly, and only it, when she disconnects.
+
+#### Scenario: Adding the rules
+- **WHEN** the owner says yes to the standing rules during setup
+- **THEN** one marked block is added to the end of her personal instructions and her own lines are unchanged
+
+#### Scenario: Running setup again
+- **WHEN** the setup runs again with the block already there
+- **THEN** no second block appears
+
+#### Scenario: Disconnecting
+- **WHEN** she disconnects Claude from the office
+- **THEN** exactly that block is removed and everything else in the file stays as it was
+
+#### Scenario: A damaged block is left alone
+- **WHEN** only one of the two markers can be found
+- **THEN** the setup changes nothing and says why
+
+### Requirement: The standing rules say how to work with pull requests
+The block SHALL tell sessions to start a thread with its role; after opening a pull request, to subscribe to its
+check and review activity and wait for the event instead of polling; to report to the owner only once checks have
+passed on the current head and the pull request merges cleanly; to re-check at once when told a pull request is
+green; and never to ask the owner to check status.
+
+#### Scenario: A session reads the rules
+- **WHEN** a session on this computer opens a pull request after the rules were added
+- **THEN** its instructions tell it to wait for check events and report only once the current head is green
+
+### Requirement: Cloud project threads are told they need the rules in the project itself
+The office's documents SHALL say plainly that threads running in a Claude cloud project do not read the owner's
+personal instructions on her computer, and SHALL give the same rules to paste into each cloud project's own
+instructions.
+
+#### Scenario: Reading the cloud guide
+- **WHEN** the owner reads the cloud guide
+- **THEN** it states that cloud projects ignore her personal instructions and lists the rules to paste into each project
