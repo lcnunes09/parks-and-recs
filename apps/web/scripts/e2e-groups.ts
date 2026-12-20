@@ -5,8 +5,8 @@
  * office's day runs on a clock). Each spec file starts its own office on its own random port, so files never
  * share anything, and different groups can safely run at the same time on different machines.
  *
- * The groups are balanced by how many tests and lines each file holds (CI times are per job, not per file):
- *   design 1 file · life 3 files · panels 9 files (the release and left-column screens) · everything else.
+ * The groups are balanced by measured CI time per file (release-requests alone takes about 4.5 minutes, so it stays in "rest"):
+ *   design 1 file · life 3 files · panels 8 files (the release, token and column screens) · everything else.
  * The old single catch-all took 11 of its 12 minutes, so the release, token and column screens moved to "panels".
  * A file nobody has named lands in the "rest" group, so a new test file can never be skipped by accident.
  */
@@ -15,7 +15,6 @@ export const E2E_GROUPS: Readonly<Record<string, readonly string[]>> = {
   life: ["life.spec.ts", "continuous.spec.ts", "quiet-work.spec.ts"],
   panels: [
     "release-card.spec.ts",
-    "release-requests.spec.ts",
     "install-status-design.spec.ts",
     "release-board.spec.ts",
     "release-row-finished.spec.ts",
