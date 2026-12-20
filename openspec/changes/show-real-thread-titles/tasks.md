@@ -9,8 +9,7 @@
 
 ## 2. Office
 - [ ] 2.1 Failing tests: no title gives the warning, never a branch or one-word label, on rows, line rows, Chat and Archive
-- [ ] 2.2 Failing test: the existing Control tower line counts flagged threads, outside Needs you
-- [ ] 2.3 Make them pass; check the design screenshots against section 20.4 of the Team Area Threads drawing
+- [ ] 2.2 Make them pass; check the design screenshots against section 20.4 of the Team Area Threads drawing
 
 ## 3. Docs and check
 - [ ] 3.1 Update `docs/thread-seating.md` and `docs/cloud-project-setup.md` (title sources and order)
