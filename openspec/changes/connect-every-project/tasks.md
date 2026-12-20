@@ -13,7 +13,7 @@
 - [x] 2.1 Failing tests for every `office-view` and `cloud-crew` scenario: connected, never-heard, silent after the
       limit, hooks-off, never-reported project, calm "everything connected"
 - [x] 2.2 Add the row builder and the closed list of reasons and fixes; make the tests pass
-- [ ] 2.3 Failing test: only folder names and times are used; no other session text is read
+- [x] 2.3 Failing test: only folder names and times are used; no other session text is read
 
 ## 3. Computer connection
 

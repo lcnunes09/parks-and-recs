@@ -9,6 +9,7 @@ import {
 } from "@parks-and-recs/core";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
+import type { ComputerScan } from "./computer-scan.ts";
 
 /** How many environments you can name: a short list, not a database. */
 export const MAX_ENVIRONMENTS = 20;
@@ -23,20 +24,27 @@ export interface ConnectionSettingsDeps {
   readonly sessions: () => Iterable<SessionSource>;
   /** The signed setup line for a cloud environment, when the office has one. */
   readonly setupLine?: () => string | undefined;
+  /** What this computer says about its own connection, given the projects that have reported. Left out in tests. */
+  readonly scan?: (reportedProjects: readonly string[]) => ComputerScan;
 }
+
+/** How long a look at the computer's folders is reused, so a busy office does not read the disk on every note. */
+const SCAN_REUSE_MS = 30_000;
+const NO_SCAN: ComputerScan = { computerApps: [], localProjects: [], hooksOffProjects: [] };
 
 export type AddEnvironmentResult =
   { readonly ok: true } | { readonly ok: false; readonly reason: "invalid" | "full" };
 
 /**
  * What the Connections card shows, and the list of cloud environments you named. The office only reports what it has
- * heard: computer apps and project folders join the card when their checks are built (tasks 2.3 and 3.x of the change).
+ * heard: computer apps and project folders come from the computer's own checks (computer-scan.ts).
  * An environment is added only by your own tap, never because it was seen.
  */
 export class ConnectionSettings {
   private readonly deps: ConnectionSettingsDeps;
   private expected: readonly string[];
   private told = "";
+  private scanned: { readonly at: number; readonly result: ComputerScan } | undefined;
 
   constructor(deps: ConnectionSettingsDeps) {
     this.deps = deps;
@@ -44,17 +52,37 @@ export class ConnectionSettings {
     this.told = JSON.stringify(this.view());
   }
 
+  /** The computer's own checks, reused for half a minute. A failed look is a quiet empty one, never an error. */
+  private computer(sessions: readonly SessionSource[]): ComputerScan {
+    if (this.deps.scan === undefined) return NO_SCAN;
+    const now = this.deps.clock.now().getTime();
+    if (this.scanned !== undefined && now - this.scanned.at < SCAN_REUSE_MS) return this.scanned.result;
+    let result = NO_SCAN;
+    try {
+      const reported = [
+        ...new Set(sessions.filter((s) => s.runsIn !== "cloud").map((s) => s.project)),
+      ].sort();
+      result = this.deps.scan(reported);
+    } catch {
+      // The disk could not be read: say nothing about this computer rather than guess.
+    }
+    this.scanned = { at: now, result };
+    return result;
+  }
+
   view(): Connections {
-    const sources = cloudSourcesFrom(this.deps.sessions());
+    const all = [...this.deps.sessions()];
+    const sources = cloudSourcesFrom(all);
+    const computer = this.computer(all);
     const setupLine = this.deps.setupLine?.();
     const now = this.deps.clock.now().getTime();
     const connections = connectionRows({
       now,
       silenceDays: SILENCE_DAYS,
-      computerApps: [],
-      localProjects: [],
-      reportedProjects: [],
-      hooksOffProjects: [],
+      computerApps: computer.computerApps,
+      localProjects: computer.localProjects,
+      reportedProjects: [...new Set(all.filter((s) => s.runsIn !== "cloud").map((s) => s.project))],
+      hooksOffProjects: computer.hooksOffProjects,
       expectedEnvironments: this.expected,
       environmentLastHeard: sources.environmentLastHeard,
       seenEnvironments: sources.seenEnvironments,
