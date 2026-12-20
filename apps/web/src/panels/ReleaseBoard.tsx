@@ -207,7 +207,7 @@ export function ReleaseBoard({ view, onReview, onRelease, onClose, onAskedPress,
   const open = waiting.length;
   const summary = [
     open > 0 ? `${String(open)} waiting for you` : "",
-    view.held.length > 0 ? `${String(view.held.length)} held` : "",
+    view.held.length + live.length > 0 ? `${String(view.held.length + live.length)} held` : "",
   ]
     .filter((part) => part !== "")
     .join(" · ");

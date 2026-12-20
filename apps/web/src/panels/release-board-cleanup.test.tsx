@@ -310,3 +310,32 @@ describe("a settled card on the board", () => {
     expect(screen.getAllByRole("button", { name: "Review release" })).toHaveLength(1);
   });
 });
+
+describe("the header's quiet held count", () => {
+  it("adds the versions you held and the requests from unknown threads", () => {
+    board(
+      view({
+        held: [entry({ id: "h", state: "held" })],
+        asked: [
+          {
+            id: "a",
+            repo: REPO,
+            thread: "t1",
+            role: "release keeper",
+            at: NOW,
+            reason: { code: "never-heard" },
+          },
+          {
+            id: "b",
+            repo: REPO,
+            thread: "t2",
+            role: "release keeper",
+            at: NOW,
+            reason: { code: "never-heard" },
+          },
+        ],
+      }),
+    );
+    expect(screen.getByText("3 held")).toBeTruthy();
+  });
+});

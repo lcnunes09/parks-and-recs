@@ -176,7 +176,7 @@ describe("Rosa's board: askers the office does not recognise", () => {
 
   it("shows the header count and the group with its hint", () => {
     board(view({ open: [entry()], asked: [held("a"), held("b")] }));
-    expect(screen.getByText("1 waiting for you")).toBeTruthy();
+    expect(screen.getByText("1 waiting for you · 2 held")).toBeTruthy();
     const group = screen.getByRole("region", { name: "Unknown thread asked for a release" });
     expect(within(group).getByRole("heading", { name: /Unknown thread asked for a release/ })).toBeTruthy();
     expect(
