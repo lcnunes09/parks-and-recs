@@ -121,3 +121,29 @@ describe("the release request and card (spec: The owner approves each release)",
     expect(desk.view().open).toHaveLength(0);
   });
 });
+
+describe("who asked (release-requests)", () => {
+  const askedBy = { thread: "s-1", role: "release keeper", at: 5, recognised: true, line: "ready" };
+
+  it("a card opened from a request says who asked, and keeps saying it after every re-check and edit", async () => {
+    const entry = await desk.request({ repo: "o/r", askedBy });
+    expect(entry.askedBy).toEqual(askedBy);
+
+    expect((await desk.checkAgain(entry.id))?.askedBy).toEqual(askedBy);
+    expect((await desk.edit(entry.id, { notes: "mine" }))?.askedBy).toEqual(askedBy);
+    expect((await desk.release(entry.id))?.askedBy).toEqual(askedBy);
+  });
+
+  it("a card opened locally has no asker line", async () => {
+    const entry = await desk.request({ repo: "o/r" });
+    expect(entry).not.toHaveProperty("askedBy");
+  });
+
+  it("finds the open card of a project, and not a held or finished one", async () => {
+    expect(desk.openCardFor("o/r")).toBeUndefined();
+    const { id } = await desk.request({ repo: "o/r" });
+    expect(desk.openCardFor("o/r")).toBe(id);
+    desk.notNow(id);
+    expect(desk.openCardFor("o/r")).toBeUndefined();
+  });
+});

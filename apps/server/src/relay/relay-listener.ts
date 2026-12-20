@@ -24,6 +24,8 @@ export interface RelayListenerDeps {
   readonly onNews: (seq: number) => void;
   /** The relay says the hired list changed (new-agents-join-office). Left out, the list is only asked for now and then. */
   readonly onHiresNews?: () => void;
+  /** The relay says release requests changed (release-requests). Left out, they are only asked for now and then. */
+  readonly onReleaseRequestsNews?: () => void;
   /** The line came up (true) or went away after having been up (false). Not called for a line that never opened. */
   readonly onChange: (up: boolean) => void;
 }
@@ -31,12 +33,13 @@ export interface RelayListenerDeps {
 const isNumber = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
 
 /** News on the line is `{"seq": N}` (notes) or `{"hires": N}` (the hired list); anything else (a "pong", garbage) is not news. */
-function newsOf(text: string): { notes?: number; hires?: true } | undefined {
+function newsOf(text: string): { notes?: number; hires?: true; releaseRequests?: true } | undefined {
   try {
     const value: unknown = JSON.parse(text);
     if (typeof value !== "object" || value === null) return undefined;
     if ("seq" in value && isNumber(value.seq)) return { notes: value.seq };
     if ("hires" in value && isNumber(value.hires)) return { hires: true };
+    if ("releaseRequests" in value && isNumber(value.releaseRequests)) return { releaseRequests: true };
     return undefined;
   } catch {
     return undefined;
@@ -98,6 +101,7 @@ export class RelayListener {
         const news = newsOf(text);
         if (news?.notes !== undefined) this.deps.onNews(news.notes);
         if (news?.hires === true) this.deps.onHiresNews?.();
+        if (news?.releaseRequests === true) this.deps.onReleaseRequestsNews?.();
       },
       onClose: () => {
         if (current()) this.lost();

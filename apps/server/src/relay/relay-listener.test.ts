@@ -62,6 +62,31 @@ describe("RelayListener hired-list news", () => {
   });
 });
 
+describe("RelayListener release request news", () => {
+  it("says there are release requests to read, and is not mistaken for a note or the hired list", () => {
+    const { opened, open } = lines();
+    const news: number[] = [];
+    let asks = 0;
+    let hires = 0;
+    const l = new RelayListener({
+      open,
+      onNews: (seq) => news.push(seq),
+      onHiresNews: () => (hires += 1),
+      onReleaseRequestsNews: () => (asks += 1),
+      onChange: () => undefined,
+    });
+    l.start();
+    opened[0]?.handlers.onOpen();
+
+    opened[0]?.handlers.onMessage('{"releaseRequests": 2}');
+    opened[0]?.handlers.onMessage('{"releaseRequests": "x"}');
+
+    expect(asks).toBe(1);
+    expect(hires).toBe(0);
+    expect(news).toEqual([]);
+  });
+});
+
 describe("RelayListener", () => {
   it("opens the line at once and says so when it is up", () => {
     const { l, opened, changes } = listener();

@@ -136,3 +136,25 @@ secret `RELEASE_KEY`, with the relay accepting only that key on the request rout
   thread before anything else is built.
 - Are Rosa's cloud threads reported as `role: release-keeper` today? Task 1.1 checks; if not, the thread-role rule
   is the dependency (`find-thread-role-reliably`).
+
+## Build notes (2026-12-20, first build pull request)
+
+What the build did differently from the plan above, and why:
+
+- **Who the thread is.** A command a thread runs by hand has no hook payload, so the cloud reporter now writes a tiny
+  file (`session.json`: session id, project, reported role, nothing else) each time it sends a note, and the
+  commands read it. Unverified: that the session id in the hook payload is the same one the office sees in notes
+  (it is the same field), and that a cloud thread has exactly one session. Task 1.1 still has to confirm this with a
+  real cloud thread.
+- **The role claim.** The command sends the thread's own reported role, or the plain `generalist` when it has none, so
+  a thread never claims to be the Release keeper without having reported as one. The office then holds it, which is the
+  safe outcome (the owner can open it anyway).
+- **"A thread I started myself."** Decision 2 of the proposal also allowed the owner's own threads. The office cannot
+  tell who started a thread, so only the Release keeper role is recognised in this build. Everything else is held.
+- **Command names.** `release-request` and `status`, as planned, on the bundled reporter (`reporter.mjs`).
+- **Not-now memory by version.** A request that names no version cannot be matched to an earlier Not now; the
+  existing card checks still apply. A request that names one is matched exactly.
+- **Held list in `GET /releases`.** Held requests appear as `asked` (and `askedDropped`) in the releases view, ready for
+  the screen. No screen was built here.
+- **What was not run for real.** No real relay, no real cloud thread and no real GitHub were used; the tests use a
+  pretend relay, a pretend GitHub and the relay's own storage on Node's SQLite.

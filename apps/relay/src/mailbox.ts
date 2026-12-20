@@ -3,7 +3,14 @@
  * logic over a small storage port (a `Shelf`), so tests use memory and the deployed relay uses its Durable
  * Object's storage. Nothing here knows about HTTP or Cloudflare.
  */
-import { HIRE_LIMITS, type HireRecord, type Introduction } from "@parks-and-recs/core";
+import {
+  HIRE_LIMITS,
+  RELEASE_REQUEST_LIMITS,
+  type HireRecord,
+  type Introduction,
+  type ReleaseRequest,
+  type ReleaseRequestStatus,
+} from "@parks-and-recs/core";
 
 export const MAX_AGE_MS = 24 * 60 * 60 * 1_000;
 export const MAX_NOTES = 5_000;
@@ -59,6 +66,34 @@ export interface Shelf {
   putJoin(id: string, status: string, record: JoinRow["record"]): number;
   /** Marks waiting requests asked before `before` as expired, so they stop taking a place. */
   expireJoins(before: number): void;
+  /** One release request, by its id (a keyed read). */
+  releaseRequest(id: string): ReleaseRequestRow | undefined;
+  /** Release requests changed after number `seq`, oldest change first, at most `limit` (an indexed read). */
+  releaseRequestsAfter(seq: number, limit: number): ReleaseRequestRow[];
+  /** How many requests have this status (an indexed read). */
+  countReleaseRequests(status: string): number;
+  /** The id of the waiting request for this project, if any (an indexed read). */
+  waitingReleaseRequest(repo: string): string | undefined;
+  /** Stores a request under its id with the next change number, and returns that number. */
+  putReleaseRequest(id: string, status: string, record: ReleaseRequestRow["record"]): number;
+  /** Marks waiting requests asked before `before` as expired, so they stop taking a place. */
+  expireReleaseRequests(before: number): void;
+  /** Drops requests asked before `before`, whatever their status. */
+  dropReleaseRequests(before: number): void;
+}
+
+/** One release request (release-requests): what was asked, when, and what became of it. Never holds notes. */
+export interface ReleaseRequestRow {
+  readonly id: string;
+  /** One of the closed list of status words. */
+  readonly status: string;
+  readonly record: {
+    readonly request: ReleaseRequest;
+    readonly at: number;
+    readonly reason?: string;
+    readonly link?: string;
+  };
+  readonly seq: number;
 }
 
 /** One request to join the office (join-with-office-code): who asked, when, and the answer once there is one. */
@@ -175,6 +210,46 @@ export class MemoryShelf implements Shelf {
         this.joinRows.set(id, { ...row, status: "expired" });
   }
 
+  private readonly requestRows = new Map<string, ReleaseRequestRow>();
+  private requestSeq = 0;
+
+  releaseRequest(id: string): ReleaseRequestRow | undefined {
+    return this.requestRows.get(id);
+  }
+
+  releaseRequestsAfter(seq: number, limit: number): ReleaseRequestRow[] {
+    return [...this.requestRows.values()]
+      .filter((row) => row.seq > seq)
+      .sort((a, b) => a.seq - b.seq)
+      .slice(0, limit);
+  }
+
+  countReleaseRequests(status: string): number {
+    return [...this.requestRows.values()].filter((row) => row.status === status).length;
+  }
+
+  waitingReleaseRequest(repo: string): string | undefined {
+    return [...this.requestRows.values()].find(
+      (row) => row.status === "waiting" && row.record.request.repo === repo,
+    )?.id;
+  }
+
+  putReleaseRequest(id: string, status: string, record: ReleaseRequestRow["record"]): number {
+    this.requestSeq += 1;
+    this.requestRows.set(id, { id, status, record, seq: this.requestSeq });
+    return this.requestSeq;
+  }
+
+  expireReleaseRequests(before: number): void {
+    for (const [id, row] of this.requestRows)
+      if (row.status === "waiting" && row.record.at < before)
+        this.requestRows.set(id, { ...row, status: "expired" });
+  }
+
+  dropReleaseRequests(before: number): void {
+    for (const [id, row] of this.requestRows) if (row.record.at < before) this.requestRows.delete(id);
+  }
+
   lastSeq(): number {
     return this.last;
   }
@@ -206,7 +281,27 @@ export interface MailboxDeps {
   readonly onAdded?: (seq: number) => void;
   /** Called after each change to the hired list, with the newest change number (new-agents-join-office). */
   readonly onHiresChanged?: (seq: number) => void;
+  /** Makes the id of a release request. Left out, a random one (32 hex digits). */
+  readonly newId?: () => string;
+  /** Called after each change to the release requests, with the newest change number (release-requests). */
+  readonly onReleaseRequestsChanged?: (seq: number) => void;
 }
+
+/** Release requests are kept for a week at most, then dropped on the next write. */
+export const RELEASE_REQUEST_KEPT_MS = 7 * 24 * 60 * 60 * 1_000;
+export type AskReleaseResult =
+  { readonly result: "taken"; readonly id: string } | { readonly result: "too-many-waiting" };
+export type ReleaseAnswerResult = "saved" | "not-found" | "not-allowed";
+/** The words the owner's office may write back. "waiting", "expired" and "replaced" belong to the relay. */
+export const OFFICE_RELEASE_STATUSES: readonly ReleaseRequestStatus[] = [
+  "card-open",
+  "released",
+  "not-now",
+  "held",
+  "dismissed",
+  "stopped",
+  "refused",
+];
 
 /** Why an introduction was not taken. */
 /** Waiting requests to join at once, and how long one may wait for an answer. */
@@ -369,4 +464,59 @@ export class Mailbox {
   joinsAfter(seq: number): JoinRow[] {
     return this.deps.shelf.joinsAfter(seq, PAGE);
   }
+
+  /**
+   * Keeps a release request as a waiting one (release-requests). It never opens anything: only the owner's office
+   * does, and only her press publishes. A waiting request for the same project is replaced by the newer one; at most
+   * five wait, and a request lapses after a day.
+   */
+  askRelease(request: ReleaseRequest): AskReleaseResult {
+    const { shelf, now, newId = () => randomHex() } = this.deps;
+    shelf.expireReleaseRequests(now() - RELEASE_REQUEST_LIMITS.lapseMs);
+    shelf.dropReleaseRequests(now() - RELEASE_REQUEST_KEPT_MS);
+    const older = shelf.waitingReleaseRequest(request.repo);
+    if (older === undefined && shelf.countReleaseRequests("waiting") >= RELEASE_REQUEST_LIMITS.waiting)
+      return { result: "too-many-waiting" };
+    if (older !== undefined) {
+      const row = shelf.releaseRequest(older);
+      if (row !== undefined) shelf.putReleaseRequest(older, "replaced", row.record);
+    }
+    const id = newId();
+    const seq = shelf.putReleaseRequest(id, "waiting", { request, at: now() });
+    this.deps.onReleaseRequestsChanged?.(seq);
+    return { result: "taken", id };
+  }
+
+  /** A request as it stands now: a waiting one older than a day reads as expired. */
+  releaseRequestStatus(id: string): ReleaseRequestRow | undefined {
+    const { shelf, now } = this.deps;
+    const row = shelf.releaseRequest(id);
+    if (row?.status === "waiting" && row.record.at < now() - RELEASE_REQUEST_LIMITS.lapseMs)
+      return { ...row, status: "expired" };
+    return row;
+  }
+
+  /** The owner's office writes back what became of a request. A lapsed or replaced request cannot be answered. */
+  answerReleaseRequest(
+    id: string,
+    status: ReleaseRequestStatus,
+    extra: { reason?: string; link?: string },
+  ): ReleaseAnswerResult {
+    const row = this.releaseRequestStatus(id);
+    if (row === undefined) return "not-found";
+    if (row.status === "expired" || row.status === "replaced") return "not-allowed";
+    const { reason: _r, link: _l, ...kept } = row.record;
+    const seq = this.deps.shelf.putReleaseRequest(id, status, { ...kept, ...extra });
+    this.deps.onReleaseRequestsChanged?.(seq);
+    return "saved";
+  }
+
+  releaseRequestsAfter(seq: number): ReleaseRequestRow[] {
+    return this.deps.shelf
+      .releaseRequestsAfter(seq, PAGE)
+      .map((row) => this.releaseRequestStatus(row.id) ?? row);
+  }
 }
+
+const randomHex = (): string =>
+  [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");

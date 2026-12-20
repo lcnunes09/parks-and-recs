@@ -1,4 +1,11 @@
-import { KEPT_REPORTERS, type Entry, type HireRow, type JoinRow, type Shelf } from "./mailbox.ts";
+import {
+  KEPT_REPORTERS,
+  type Entry,
+  type HireRow,
+  type JoinRow,
+  type ReleaseRequestRow,
+  type Shelf,
+} from "./mailbox.ts";
 
 /**
  * The part of a Durable Object's SQLite storage (`ctx.storage.sql`) the relay uses. Written as a small
@@ -44,6 +51,13 @@ export class SqlShelf implements Shelf {
     );
     sql.exec("CREATE INDEX IF NOT EXISTS joins_seq ON joins (updated_seq)");
     sql.exec("CREATE INDEX IF NOT EXISTS joins_status ON joins (status)");
+    // Release requests (release-requests): at most a handful of rows, read by id, change number, status or project.
+    sql.exec(
+      "CREATE TABLE IF NOT EXISTS release_requests (id TEXT PRIMARY KEY, repo TEXT NOT NULL, status TEXT NOT NULL, json TEXT NOT NULL, at INTEGER NOT NULL, updated_seq INTEGER NOT NULL)",
+    );
+    sql.exec("CREATE INDEX IF NOT EXISTS release_requests_seq ON release_requests (updated_seq)");
+    sql.exec("CREATE INDEX IF NOT EXISTS release_requests_status ON release_requests (status, repo)");
+    sql.exec("CREATE INDEX IF NOT EXISTS release_requests_at ON release_requests (at)");
     sql.exec("CREATE TABLE IF NOT EXISTS seed (id INTEGER PRIMARY KEY CHECK (id = 1), seed TEXT NOT NULL)");
   }
 
@@ -159,6 +173,64 @@ export class SqlShelf implements Shelf {
     this.sql.exec("UPDATE joins SET status = 'expired' WHERE status = 'waiting' AND at < ?", before);
   }
 
+  releaseRequest(id: string): ReleaseRequestRow | undefined {
+    const row = this.sql
+      .exec("SELECT id, status, json, updated_seq FROM release_requests WHERE id = ?", id)
+      .toArray()[0];
+    return row === undefined ? undefined : releaseRequestRow(row);
+  }
+
+  releaseRequestsAfter(seq: number, limit: number): ReleaseRequestRow[] {
+    return this.sql
+      .exec(
+        "SELECT id, status, json, updated_seq FROM release_requests WHERE updated_seq > ? ORDER BY updated_seq LIMIT ?",
+        seq,
+        limit,
+      )
+      .toArray()
+      .map(releaseRequestRow);
+  }
+
+  countReleaseRequests(status: string): number {
+    return num(
+      this.sql.exec("SELECT COUNT(*) AS n FROM release_requests WHERE status = ?", status).toArray()[0]?.n,
+    );
+  }
+
+  waitingReleaseRequest(repo: string): string | undefined {
+    const row = this.sql
+      .exec("SELECT id FROM release_requests WHERE status = 'waiting' AND repo = ? LIMIT 1", repo)
+      .toArray()[0];
+    return row === undefined ? undefined : String(row.id);
+  }
+
+  putReleaseRequest(id: string, status: string, record: ReleaseRequestRow["record"]): number {
+    const last = num(
+      this.sql.exec("SELECT MAX(updated_seq) AS last FROM release_requests").toArray()[0]?.last,
+    );
+    this.sql.exec(
+      "INSERT OR REPLACE INTO release_requests (id, repo, status, json, at, updated_seq) VALUES (?, ?, ?, ?, ?, ?)",
+      id,
+      record.request.repo,
+      status,
+      JSON.stringify(record),
+      record.at,
+      last + 1,
+    );
+    return last + 1;
+  }
+
+  expireReleaseRequests(before: number): void {
+    this.sql.exec(
+      "UPDATE release_requests SET status = 'expired' WHERE status = 'waiting' AND at < ?",
+      before,
+    );
+  }
+
+  dropReleaseRequests(before: number): void {
+    this.sql.exec("DELETE FROM release_requests WHERE at < ?", before);
+  }
+
   lastSeq(): number {
     return num(this.sql.exec("SELECT last FROM counter WHERE id = 1").toArray()[0]?.last);
   }
@@ -221,6 +293,15 @@ function joinRow(row: Record<string, unknown>): JoinRow {
     id: String(row.id),
     status: String(row.status),
     record: JSON.parse(String(row.json)) as JoinRow["record"],
+    seq: num(row.updated_seq),
+  };
+}
+
+function releaseRequestRow(row: Record<string, unknown>): ReleaseRequestRow {
+  return {
+    id: String(row.id),
+    status: String(row.status),
+    record: JSON.parse(String(row.json)) as ReleaseRequestRow["record"],
     seq: num(row.updated_seq),
   };
 }

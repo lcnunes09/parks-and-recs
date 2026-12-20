@@ -25,7 +25,9 @@ import type { OfficeMessage } from "./bus/office-messages.ts";
 import { GATHER_MS } from "./relay/connect-relay.ts";
 import { ensureInstallId, ensureToken, type OfficeConfig } from "./config.ts";
 import { SqliteEventLog } from "./event-log/sqlite-event-log.ts";
+import Database from "better-sqlite3";
 import { openReleases } from "./release/open-releases.ts";
+import { startReleaseAsks } from "./release/start-release-asks.ts";
 import { rosaSettings } from "./release/rosa-setup.ts";
 import { funKeyFrom } from "./budget/anthropic-writer.ts";
 import type { Writer } from "./budget/fun-desk.ts";
@@ -360,11 +362,17 @@ export async function startOffice({
     onHiresNews: () => {
       hireSync?.nudge(GATHER_MS);
     },
+    onReleaseRequestsNews: () => {
+      releaseAsks?.nudge(GATHER_MS);
+    },
   });
   // The hired list follows the relay, so a hire made on one computer shows on the others within about a minute.
   const relayLine = relaySettings(officeEnv);
   const computerKey = settingOf(officeEnv, "OFFICE_RELAY_COMPUTER_KEY");
   let hireSync: Repeating | undefined;
+  // Release requests through the relay (release-requests): started below, once Rosa's door is known.
+  let releaseAsks: Repeating | undefined;
+  let releasesDb: Database.Database | undefined;
   if (relayLine !== undefined) {
     if (computerKey !== undefined) sendHire = sendHireToRelay(relayLine, computerKey);
     const sync = new HireSync({
@@ -431,6 +439,20 @@ export async function startOffice({
   const releases =
     rosa === undefined ? undefined : openReleases(rosa, config.dbPath, bus, () => clock.now().getTime());
   if (releases !== undefined) say("Rosa's release door is on.");
+  // The Release keeper may ask for a card through the relay: only when this office has a relay and Rosa's door.
+  if (releases !== undefined && relayLine !== undefined && computerKey !== undefined) {
+    releasesDb = new Database(config.dbPath);
+    releaseAsks = startReleaseAsks({
+      releases,
+      db: releasesDb,
+      relay: relayLine,
+      computerKey,
+      threadFacts: (sessionId) => projection.threadFacts(sessionId),
+      now: () => clock.now().getTime(),
+      say,
+      listening: () => relay?.lineUp() === true,
+    });
+  }
 
   // Today's chat is kept here, so a reload, a second tab and the next start show the same lines.
   const chatBook = SqliteChatBook.open(config.dbPath);
@@ -563,6 +585,8 @@ export async function startOffice({
       relay?.stop();
       joinSync?.stop();
       hireSync?.stop();
+      releaseAsks?.stop();
+      releasesDb?.close();
       stopTeamWatch();
       life.stop();
       chat.stop();
@@ -600,7 +624,10 @@ export function answersSwitchedOn(officeEnv: string): boolean {
 /** Reads the relay settings from office.env and connects, or returns undefined when there is no relay. */
 function connectRelayFrom(
   officeEnvPath: string,
-  deps: Pick<ConnectRelayDeps, "record" | "now" | "say" | "onCloudCrewChange" | "onHiresNews"> & {
+  deps: Pick<
+    ConnectRelayDeps,
+    "record" | "now" | "say" | "onCloudCrewChange" | "onHiresNews" | "onReleaseRequestsNews"
+  > & {
     readonly hostname: string;
   },
 ) {

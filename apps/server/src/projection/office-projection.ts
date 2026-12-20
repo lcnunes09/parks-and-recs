@@ -41,6 +41,13 @@ export interface OfficeProjectionDeps {
  * new notes from the bus, and publishes `agent_changed` only for agents whose display actually changed,
  * so windows are not flooded with repeats. All decisions come from the pure core functions.
  */
+/** What the office knows of a thread, as far as a release request needs. */
+export interface ThreadFacts {
+  readonly project: string;
+  readonly role?: string;
+  readonly lastEventAt: number;
+}
+
 export class OfficeProjection {
   private readonly deps: OfficeProjectionDeps;
   private engine: EngineState = emptyEngineState();
@@ -101,6 +108,20 @@ export class OfficeProjection {
   /** Whether the office has heard from this thread, so only a real thread can be given a role. */
   hasThread(sessionId: string): boolean {
     return [...this.engine.sessions.values()].some((session) => session.sessionId === sessionId);
+  }
+
+  /**
+   * What the office has heard from a thread, for checking a release request's claim: its project, the role it
+   * named (a teammate id) and when it was last heard. Never anything the thread said.
+   */
+  threadFacts(sessionId: string): ThreadFacts | undefined {
+    const session = [...this.engine.sessions.values()].find((one) => one.sessionId === sessionId);
+    if (session === undefined) return undefined;
+    return {
+      project: session.project,
+      ...(session.role === undefined ? {} : { role: session.role.skill }),
+      lastEventAt: session.lastEventAt,
+    };
   }
 
   /** The engine as the office shows it: the roles the owner chose are added to threads that named none. */
