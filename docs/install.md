@@ -124,6 +124,21 @@ It then offers (and asks first) to link the team's helpers into `~/.claude/agent
 computer can hand work to them. It never replaces a file you already have, and `office:disconnect-claude` removes
 only those links.
 
+### Standing rules in your personal instructions (optional)
+
+`office:connect-claude` also offers, and asks first, to add a short block to `~/.claude/CLAUDE.md` so that every
+Claude session on this computer follows the same standing rules: start a thread with its role, subscribe to a pull
+request's check and review activity after opening it instead of polling, report only when checks have passed on the
+current head and it merges cleanly, re-check at once when told a pull request is green, and never ask you to check
+status. The block sits between two marker lines (`<!-- parks-and-recs:start ... -->` and
+`<!-- parks-and-recs:end -->`), never touches your other lines, is added only once however often you run the
+command, keeps a backup of your file, and `office:disconnect-claude` removes exactly that block.
+
+**Claude threads that run in the cloud do not read this file.** For a cloud project, paste the same rules into that
+project's own instructions (see [Cloud projects need the rules too](cloud-crew.md#cloud-projects-need-the-rules-too)).
+On Windows, the desktop app's own settings folder is separate from Ubuntu's; the block is written only to the
+Ubuntu computer's file until the app is confirmed to read a file of its own.
+
 Every thread you run at once shows on its own teammate, chosen by the role the thread names at the start of its
 title (`Builder: ...`, `Reviewer: ...`), in any project, with or without a repository. See
 [Seating threads](thread-seating.md). The only thing the office learns about a branch is one word, for the stage of

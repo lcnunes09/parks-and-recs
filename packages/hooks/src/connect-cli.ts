@@ -3,6 +3,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { answersOn } from "./answer-hook.ts";
 import { ask, readIfThere as read, writeAtomically, writeBackup } from "./cli-io.ts";
+import { addNoteToFile, noteIsInFile, removeNoteFromFile } from "./personal-notes-files.ts";
+import { NOTE_RULES } from "./personal-notes.ts";
 import { linkTeam, planTeamLinks, unlinkTeam } from "./team-links.ts";
 import { withoutPlanLine } from "./plan-line-settings.ts";
 import { answerCommand, gateCommand, planConnect, planDisconnect, reporterCommand } from "./settings.ts";
@@ -39,6 +41,29 @@ async function offerTeam(): Promise<void> {
   console.log(`Linked ${String(linkTeam(teamSource, teamTarget).length)} helpers.`);
 }
 
+const notePath = join(homedir(), ".claude", "CLAUDE.md");
+
+/**
+ * Offers the office's standing rules as a managed block in your personal instructions (connect-every-project);
+ * asks first. Only Claude on this computer reads that file: cloud project threads never do.
+ */
+async function offerNote(): Promise<void> {
+  if (noteIsInFile(notePath)) return;
+  console.log(`\nOptionally, this adds a short block of standing rules to ${notePath}:\n`);
+  for (const rule of NOTE_RULES) console.log(`  - ${rule}`);
+  console.log(
+    "\nIt sits between two marker lines, never touches your other lines, a backup is kept, and disconnecting removes\n" +
+      "exactly that block. Claude threads that run in the cloud do not read this file; paste the same rules into each\n" +
+      "cloud project's own instructions (the office's Connections card and docs/cloud-crew.md show them).",
+  );
+  if (!(await ask("Add the standing rules? [y/N] "))) {
+    console.log("The standing rules were not added.");
+    return;
+  }
+  addNoteToFile(notePath);
+  console.log("Added.");
+}
+
 /** The connect plan for the current settings: nothing to add means Claude Code is already connected. */
 function currentPlan(): ReturnType<typeof planConnect> & { readonly answering: boolean } {
   // The waiting hook only when you switched on answering from the office in office.env.
@@ -62,6 +87,7 @@ async function connect(): Promise<number> {
   if (plan.added.length === 0) {
     console.log("Claude Code is already connected to the office. Nothing to change.");
     await offerTeam();
+    await offerNote();
     return 0;
   }
   console.log(`This adds ${String(plan.added.length)} background hooks to ${settingsPath}:\n`);
@@ -82,12 +108,14 @@ async function connect(): Promise<number> {
   writeAtomically(settingsPath, plan.newText);
   console.log("Connected. New Claude Code sessions will show up in the office.");
   await offerTeam();
+  await offerNote();
   return 0;
 }
 
 function disconnect(): number {
   const unlinked = unlinkTeam(teamSource, teamTarget);
   if (unlinked.length > 0) console.log(`Removed ${String(unlinked.length)} team helper links.`);
+  if (removeNoteFromFile(notePath) === "removed") console.log("Removed the standing rules block.");
   const current = read(settingsPath);
   if (current === undefined) {
     console.log("There is no Claude Code settings file, so nothing to disconnect.");

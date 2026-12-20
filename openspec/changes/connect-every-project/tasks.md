@@ -20,10 +20,15 @@
 - [ ] 3.1 Failing tests (temp home): the Windows app target is offered, shows its file, keeps a backup, is removed
       by disconnect
 - [ ] 3.2 Update repairs only previously approved targets, says so in one line, and does nothing when complete
-- [ ] 3.3 Optional personal-instructions note: asked first, tagged, removed cleanly by disconnect
+- [x] 3.3 Optional personal-instructions note: asked first, tagged, removed cleanly by disconnect
+- [x] 3.4 The note carries the standing rules (role at thread start, subscribe to a pull request's checks, report
+      only when green on the current head); the cloud guide lists the same text (a test keeps them equal)
+- [ ] 3.5 Windows desktop app: write the same block to its own instructions file only once task 1.1 confirms the
+      app reads one
 
 ## 4. Cloud environments
 
+- [ ] 4.0 Connections read model: one "copy the rules" fix per cloud project the office has heard from
 - [ ] 4.1 Settings for the expected environments and the silence limit; "Add this environment" for one seen reporting
 - [ ] 4.2 Failing server test: a named environment that stops reporting becomes silent, without changing the Needs you count
 

@@ -38,3 +38,12 @@ project's name, a "Role not chosen" mark when it has none, and the one-tap choic
 #### Scenario: A hub project thread
 - **WHEN** a thread in a project the owner has never used before starts reporting with no role
 - **THEN** it appears in the panel with that project's name and the one-tap role choice
+
+### Requirement: A cloud project's standing rules can be copied in one tap
+For each project the office has heard from that runs in the cloud, the Connections card SHALL offer a Copy button
+for the standing rules, with the line "Paste into this project's instructions; cloud threads do not read your
+personal file". The card SHALL NOT claim to know whether the rules are already there.
+
+#### Scenario: Copy the rules for a cloud project
+- **WHEN** she taps Copy on a cloud project's row
+- **THEN** the standing rules are copied and the row says where to paste them

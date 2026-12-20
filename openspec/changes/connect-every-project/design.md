@@ -42,6 +42,16 @@ Changes:
   ("When you start a thread, begin its title with its role and its first message with the Role and Feature
   lines"). The tag lets disconnect remove exactly that block.
 
+The same block carries the owner's standing rules (see the `activity-reporter` delta), because the one place a
+computer's sessions read is that file. Cloud project threads run elsewhere and never read it, so the Connections card
+offers the same text per cloud project to paste into the project's own instructions (the text lives once, in
+`personal-notes.ts`, and a test keeps `docs/cloud-crew.md` equal to it).
+
+**Finding for task 1.1 (2026-12-20):** on the owner's Windows computer the home folder holds no `.claude` folder, so
+there is no Windows-side settings file to write. The Windows target therefore stays "offered only when that folder
+exists" and nothing is written there blind. Whether the desktop app reads Ubuntu's files is still to be seen on a
+real session (ask her to start a thread in the app after connecting and see if it appears).
+
 ### 2. Connections card (read model)
 
 A pure function `connectionRows(inputs) -> rows` in `packages/core`, so it is testable without I/O. Inputs:

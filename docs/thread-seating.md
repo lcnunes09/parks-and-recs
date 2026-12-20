@@ -36,12 +36,23 @@ Role: Reviewer
 Feature: seat-threads
 ```
 
-`Feature: none` says the work has no feature. The reporter on your computer reads only those two lines, and only at
-the very start of the message. It checks the role against the eight above and the feature against a plain topic name
-(letters, numbers and dashes), and sends **only the matched values**. The rest of the message, and any line that does
-not match, never leaves your computer. The title tag stays as a second source, and the first role found is kept for
-the thread's life. A feature on the branch wins over the line. After you update the reporter (`npm run
-office:publish-reporter` for cloud threads), new threads use it.
+`Feature: none` says the work has no feature. Put the two lines at the very top of the instructions you give a thread,
+one under the other. The reporter on your computer sends **only the matched values**: it checks the role against
+the eight above and the feature against a plain topic name (letters, numbers and dashes).
+
+Where the reporter looks, in this order:
+
+1. The two lines at the very start of the first message.
+2. A pair of neighbouring `Role:` and `Feature:` lines **anywhere** in the first 64,000 characters, in either order,
+   even indented or quoted. Some tools wrap the first message in background text, so the pair can come late. A
+   single `Role:` line that is not at the start is ignored.
+3. The role tag at the start of the `Thread title: "..."` line, when the first message states the thread's title.
+
+The first role found is kept for the thread's life. A feature on the branch wins over the line. The rest of the
+message, the title and any line that does not match never leave your computer. This works the same in every project,
+on every computer and cloud environment that has the current reporter. After you update the reporter (`npm run
+office:publish-reporter` for cloud threads, then `parks-update` on each computer), new threads use it. A thread with
+neither lines nor a title tag still shows "no role yet".
 
 ## A feature is a chain of threads
 

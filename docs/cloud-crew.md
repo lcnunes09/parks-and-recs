@@ -216,6 +216,9 @@ relay without it can at worst serve an older genuine reporter.
 3. Deploy the relay once so it serves the note and file without a key: `cd apps/relay && npx wrangler deploy`
    (`parks-update` does it for you from then on). A cloud computer's setup script runs before its environment adds
    the key to requests, so a download that needs a key answers 401 and nothing installs. Notes still need their keys.
+   The command ends with one line: "Nothing to do" or "Nothing to paste" when the line did not change, or the
+   one step needed (with the line) when it did. `--show-line` prints the line whenever you want it. Running it
+   again with the same reporter changes nothing online.
 4. When you update the office, `parks-update` does steps 1 and 3 for you. It says "Your cloud setup line is
    unchanged" when there is nothing to paste. `npm run office:sync-cloud` runs just those two steps (for example
    after `npx wrangler login`).
@@ -242,6 +245,20 @@ publishes the reporter again; the line you pasted keeps working, so cloud thread
 Claude setting that adds hooks to every project, computer and cloud environment at once. This is once per
 cloud environment (and once per computer: `npm run office:connect-claude` also offers the team's helpers to every
 project there).
+
+### Cloud projects need the rules too
+
+The standing rules block that `npm run office:connect-claude` can add to `~/.claude/CLAUDE.md` is read only by
+Claude on your own computer. **Cloud project threads never read it.** For each Claude cloud project, paste these
+lines into that project's own instructions, once:
+
+- When you start a thread, begin its title with its role (for example `Builder: ...`) and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of its instructions.
+- After you open a pull request, subscribe to its check and review activity and wait for the event instead of polling.
+- Report to the owner only once checks have passed on the current head and the pull request merges cleanly.
+- If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status.
+- Never ask the owner to check whether checks are green.
+
+This is the same text the office's Connections card copies for you, one project at a time.
 
 ## 6. Check it works
 

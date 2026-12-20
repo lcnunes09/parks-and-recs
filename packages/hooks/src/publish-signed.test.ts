@@ -9,7 +9,7 @@ const HASH = "a".repeat(64);
 const RELAY = "https://relay.example.dev";
 const COMPUTER_KEY = "c".repeat(43);
 
-function fakeRelay(options: { currentN?: number; refuse?: "bundle" | "note" } = {}) {
+function fakeRelay(options: { currentN?: number; currentHash?: string; refuse?: "bundle" | "note" } = {}) {
   const puts: { path: string; body: string; key: string }[] = [];
   const calls: RelayCalls = {
     put: (path, body, key) => {
@@ -22,7 +22,11 @@ function fakeRelay(options: { currentN?: number; refuse?: "bundle" | "note" } = 
       path === "/reporter/current" && options.currentN !== undefined
         ? Promise.resolve(
             JSON.stringify({
-              manifest: JSON.stringify({ v: 1, n: options.currentN, sha256: "b".repeat(64) }),
+              manifest: JSON.stringify({
+                v: 1,
+                n: options.currentN,
+                sha256: options.currentHash ?? "b".repeat(64),
+              }),
               signature: "c2ln",
             }),
           )
@@ -100,5 +104,23 @@ describe("publishSigned", () => {
     const relay = fakeRelay({ refuse: "bundle" });
     await publish(relay).catch(() => undefined);
     expect(relay.puts.map((put) => put.path)).toEqual([`/reporter/${HASH}`]);
+  });
+
+  it("changes nothing online when the note already names this exact reporter", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "publish-"));
+    await publish(fakeRelay(), folder);
+    const relay = fakeRelay({ currentN: 6, currentHash: HASH });
+    const { result } = await publish(relay, folder);
+    expect(relay.puts).toEqual([]);
+    expect(result.unchanged).toBe(true);
+    expect(result.n).toBe(6);
+  });
+
+  it("puts a new note online when the reporter changed", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "publish-"));
+    await publish(fakeRelay(), folder);
+    const { result } = await publish(fakeRelay({ currentN: 6 }), folder);
+    expect(result.unchanged).toBe(false);
+    expect(result.n).toBe(7);
   });
 });
