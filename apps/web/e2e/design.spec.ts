@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { TestOffice } from "./office.ts";
+import { openYouCard, TestOffice } from "./office.ts";
 
 /**
  * The design check. It takes the same screenshots on every run, so a reviewer (and the UX designer)
@@ -244,7 +244,7 @@ test.describe("needs you alert", () => {
     await expect(page.getByRole("dialog", { name: "Priya" })).toBeVisible();
     await page.keyboard.press("Escape");
 
-    await page.getByRole("complementary", { name: "Threads" }).getByRole("button", { name: /You/ }).click();
+    await openYouCard(page, false);
     const switches = page.getByRole("group", { name: "Needs you alerts" });
     await expect(switches.getByRole("switch")).toHaveCount(4);
     await page.screenshot({ path: `${SHOTS}/desktop-alert-switches.png` });

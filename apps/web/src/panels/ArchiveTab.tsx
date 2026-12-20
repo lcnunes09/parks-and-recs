@@ -95,14 +95,14 @@ export function ArchiveTab({
 
   return (
     <section className="page archive-page" aria-label="Archive">
+      <div className="archive-head">
+        <h2>Archive</h2>
+        <span className="archive-note">{note}</span>
+      </div>
+      <p className="lede">
+        Work that no longer needs you. It comes back by itself if its thread speaks again.
+      </p>
       <div className="archive-card">
-        <div className="archive-head">
-          <h2>Archive</h2>
-          <span className="archive-note">{note}</span>
-        </div>
-        <p className="lede">
-          Work that no longer needs you. It comes back by itself if its thread speaks again.
-        </p>
         {total === 0 ? (
           <div className="archive-empty">
             <b>Nothing archived</b>

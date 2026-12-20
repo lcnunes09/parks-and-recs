@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Page } from "@playwright/test";
 
 const REPO = new URL("../../../", import.meta.url).pathname;
 
@@ -121,4 +122,15 @@ export class TestOffice {
     await this.stop();
     rmSync(this.home, { recursive: true, force: true });
   }
+}
+
+/**
+ * Opens your own card the way you do: Board, the Teammates view, then the You row. The card stays open when you go
+ * back to the Office tab, so a test can still click the room with it showing.
+ */
+export async function openYouCard(page: Page, backToOffice = true): Promise<void> {
+  await page.getByRole("tab", { name: "Board", exact: true }).click();
+  await page.getByRole("button", { name: "Teammates", exact: true }).click();
+  await page.getByRole("button", { name: /^You/ }).click();
+  if (backToOffice) await page.getByRole("tab", { name: "Office", exact: true }).click();
 }
