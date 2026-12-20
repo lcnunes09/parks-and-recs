@@ -84,6 +84,18 @@ describe("the pull requests a session reported (spec: show-one-line-per-pull-req
     expect(reported(events)).toEqual(["a/b#1"]);
   });
 
+  it("keeps an address carried over from before the list existed as the first entry", () => {
+    const first = applyEvent(emptyEngineState(), note("tool_finished", T0, { pullRequest: "a/b#1" }));
+    const [key, old] = [...first.sessions.entries()][0] as [
+      string,
+      NonNullable<ReturnType<typeof first.sessions.get>>,
+    ];
+    const { pullRequests: _dropped, ...legacy } = old;
+    const carried = { ...first, sessions: new Map([[key, legacy]]) };
+    const next = applyEvent(carried, note("tool_finished", T0 + 1, { pullRequest: "a/b#2" }));
+    expect([...next.sessions.values()][0]?.pullRequests).toEqual(["a/b#1", "a/b#2"]);
+  });
+
   it("is on the teammate's row too, for the Board", () => {
     const events = [
       note("tool_finished", T0, { pullRequest: "a/b#1" }),

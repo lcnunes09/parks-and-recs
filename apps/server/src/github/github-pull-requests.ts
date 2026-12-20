@@ -108,8 +108,9 @@ export function githubPullRequestSource(settings: GithubSettings): PullRequestSo
   // What GitHub last said about the hourly allowance; health reads slow down, then stop, as it runs out.
   let remaining = Number.POSITIVE_INFINITY;
   let resetsAt = 0;
-  // Health reads made in the current pass. A pass (see beginPass) spans every repository, so the cap is shared:
-  // a repository with many open pull requests cannot starve the others (show-one-line-per-pull-request).
+  // Health reads made in the current pass. A pass (see beginPass) spans every repository, so the cap is one shared
+  // budget, not a cap per repository. Within a repository the newest open pull request is read first; across
+  // repositories the budget goes in the order they are read (show-one-line-per-pull-request).
   let passReads = 0;
   let inPass = false;
 

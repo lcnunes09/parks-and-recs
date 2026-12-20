@@ -269,7 +269,7 @@ describe("how often health is read", () => {
     expect(records.map((r) => r.number)).toEqual(list.map((p) => p.number));
   });
 
-  it("shares the cap between repositories within one pass, so one repository cannot starve the others", async () => {
+  it("shares the cap between repositories within one pass, so the cap is one budget, not one per repository", async () => {
     const OTHER = "o/other";
     const mk = (repo: string, count: number): Record<string, Route> => ({
       [`/repos/${repo}/pulls`]: { body: Array.from({ length: count }, (_, i) => listed(i + 1)) },

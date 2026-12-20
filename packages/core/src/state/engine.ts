@@ -155,7 +155,11 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
   const pullRequests =
     event.pullRequest === undefined
       ? previous?.pullRequests
-      : rememberPullRequest(previous?.pullRequests ?? [], event.pullRequest);
+      : // State carried over from before the list existed has only the single address: keep it as the first entry.
+        rememberPullRequest(
+          previous?.pullRequests ?? (previous?.pullRequest === undefined ? [] : [previous.pullRequest]),
+          event.pullRequest,
+        );
   // The topic belongs to one prompt: a new prompt replaces it, even with nothing.
   const topic = event.type === "prompt_received" ? event.topic : (event.topic ?? previous?.topic);
   const permissionMode = event.permissionMode ?? previous?.permissionMode;
