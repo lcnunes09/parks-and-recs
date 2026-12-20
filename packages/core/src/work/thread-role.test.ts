@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { roleOfTitle, ROLE_NAMES, ROLE_TAGS, titleWithoutRole } from "./thread-role.ts";
+import { roleKeyOfTag, roleOfTitle, ROLE_NAMES, ROLE_TAGS, titleWithoutRole } from "./thread-role.ts";
 
 describe("roleOfTitle", () => {
   it.each([
@@ -77,5 +77,40 @@ describe("titleWithoutRole", () => {
     expect(titleWithoutRole("Fix: export")).toBe("Fix: export");
     expect(titleWithoutRole("Untitled thread")).toBe("Untitled thread");
     expect(titleWithoutRole(undefined)).toBeUndefined();
+  });
+});
+
+describe("quick fix title tags", () => {
+  it("reads the real example as the Builder on the quick track, keeping the title text", () => {
+    const title = "Quick fix: Broken cover image on game card";
+    expect(roleOfTitle(title)).toEqual({ skill: "builder", quick: true });
+    expect(titleWithoutRole(title)).toBe("Broken cover image on game card");
+  });
+
+  it.each(["Quick-fix: typo", "Quickfix: typo", "QUICK FIX: typo", "quick-FIX : typo", "QuickFix: typo"])(
+    "reads %s as a quick fix",
+    (title) => {
+      expect(roleOfTitle(title)).toEqual({ skill: "builder", quick: true });
+      expect(titleWithoutRole(title)).toBe("typo");
+    },
+  );
+
+  it("does not stretch to other words", () => {
+    for (const title of ["Quick: typo", "Quick fixes: typo", "Quick-fix-it: typo", "Quick fix typo"])
+      expect(roleOfTitle(title)).toBeUndefined();
+  });
+});
+
+describe("roleKeyOfTag", () => {
+  it("names the one table key for a tag in any spelling", () => {
+    expect(roleKeyOfTag("Quick-fix")).toBe("quick fix");
+    expect(roleKeyOfTag(" quickfix ")).toBe("quick fix");
+    expect(roleKeyOfTag("QA  Tester")).toBe("qa tester");
+    expect(roleKeyOfTag("Spec-writer")).toBe("spec writer");
+  });
+
+  it("gives nothing for a word outside the table", () => {
+    expect(roleKeyOfTag("Janitor")).toBeUndefined();
+    expect(roleKeyOfTag("")).toBeUndefined();
   });
 });

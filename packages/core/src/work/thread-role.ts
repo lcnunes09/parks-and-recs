@@ -32,10 +32,29 @@ export const ROLE_NAMES: ReadonlyMap<string, string> = new Map<string, string>([
   ["generalist", "Generalist"],
 ]);
 
+/** A tag with capitals, spaces and hyphens ignored: "Quick-fix", "Quickfix" and "QUICK FIX" all read "quickfix". */
+const compact = (tag: string): string => tag.replace(/[\s-]+/g, "").toLowerCase();
+
+/** The table's keys by their compact spelling, so every spelling of a tag finds the one key. */
+const KEYS_BY_SPELLING: ReadonlyMap<string, string> = new Map(
+  [...ROLE_TAGS.keys()].map((key) => [compact(key), key]),
+);
+
+/**
+ * The one table key a written tag stands for ("Quick-fix" as "quick fix"), or nothing for a word outside the table.
+ * The office and the reporter both read tags through this, so there is one list and one way of reading it.
+ */
+export function roleKeyOfTag(tag: string | undefined): string | undefined {
+  return tag === undefined ? undefined : KEYS_BY_SPELLING.get(compact(tag));
+}
+
+/** The words before the first colon of a title: letters, spaces and hyphens only, up to 20 characters. */
+export const TITLE_TAG = /^\s*([A-Za-z -]{1,20}?)\s*:/;
+
 /** The role a title starts with ("Builder: ..."), or nothing. Never guessed from other words in the title. */
 export function roleOfTitle(title: string | undefined): ThreadRole | undefined {
-  const tag = /^\s*([A-Za-z ]{1,20}?)\s*:/.exec(title ?? "")?.[1];
-  return tag === undefined ? undefined : ROLE_TAGS.get(tag.trim().replace(/\s+/g, " ").toLowerCase());
+  const key = roleKeyOfTag(TITLE_TAG.exec(title ?? "")?.[1]);
+  return key === undefined ? undefined : ROLE_TAGS.get(key);
 }
 
 /** A role as a note names it: one of the closed list's tags, in lowercase ("quick fix"). */
