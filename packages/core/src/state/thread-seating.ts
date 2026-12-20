@@ -1,3 +1,4 @@
+import { EXTRA_NAMES, EXTRA_PREFIX, extraDesk, extraIdFor, extraLookFor } from "./extra-identity.ts";
 import type { AgentLook } from "./ports.ts";
 
 /**
@@ -5,12 +6,6 @@ import type { AgentLook } from "./ports.ts";
  * start, end and kind, never on the order notes arrived in or on a clock, so every office and every replay of the
  * same notes seats the same people ("same history, same picture").
  */
-
-/** Spare names for extra teammates, then numbered ("Nova 2"). */
-export const EXTRA_NAMES = ["Nova", "Juno", "Milo", "Ada", "Theo", "Lux", "Kai", "Bea"] as const;
-
-/** Extra teammates' ids start like this, so they can never clash with a roster id. */
-export const EXTRA_PREFIX = "extra:";
 
 /** One session to seat. `end` is when it stops holding its teammate (see `seatEnd`: its end, a finished report, or quiet time). */
 export interface SeatingInput {
@@ -64,65 +59,16 @@ export const DEFAULT_MAX_EXTRAS = 4;
 export interface SeatingOptions {
   /** The most extras held at one moment; past it work waits in a queue. Zero never hires. */
   readonly maxExtras?: number;
+  /** Names already used by regular teammates and hires. An extra never takes one (capitals do not matter). */
+  readonly reservedNames?: readonly string[];
 }
 
-const SKINS = ["#f1c9a5", "#c68b5e", "#8d5a3b", "#e8b48a", "#a8714a", "#f6d2b5"];
-const HAIRS = ["#2a2320", "#7a4b2a", "#d8b26a", "#1e1a18", "#8a5a3a", "#5a3a28"];
-const STYLES = ["short", "long", "bun", "pony", "afro"] as const;
-const ACCESSORIES = ["none", "glasses", "headphones", "beanie"] as const;
-const SHIRTS = ["#5d6f80", "#c4573f", "#8a62b8", "#3f7cc4", "#2e9a95", "#d08a2c", "#6a9e48", "#b84a78"];
-const DESK = [
-  "mug",
-  "plant",
-  "cactus",
-  "photo",
-  "frame",
-  "books",
-  "lamp",
-  "figure",
-  "palette",
-  "flag",
-] as const;
-
-/** FNV-1a: a small, fixed hash, so a session id always gives the same number on every computer. */
-function hash(text: string): number {
-  let value = 0x811c9dc5;
-  for (let i = 0; i < text.length; i += 1) {
-    value ^= text.charCodeAt(i);
-    value = Math.imul(value, 0x01000193) >>> 0;
-  }
-  return value;
-}
-
-/** One choice from a table, steered by a different slice of the hash for each table. */
-function pick<T>(table: readonly T[], seed: number, slice: number): T {
-  return table[Math.floor(seed / 7 ** slice) % table.length] as T;
-}
-
-/** An extra's look and desk, made from the session id alone. */
-function extraLook(sessionId: string): Pick<ExtraTeammate, "look" | "desk"> {
-  const seed = hash(sessionId);
-  return {
-    look: {
-      skin: pick(SKINS, seed, 0),
-      hair: pick(HAIRS, seed, 1),
-      style: pick(STYLES, seed, 2),
-      accessory: pick(ACCESSORIES, seed, 3),
-      shirt: pick(SHIRTS, seed, 4),
-    },
-    desk: [pick(DESK, seed, 5), pick(DESK, seed, 6), pick(DESK, seed, 7)].filter(
-      (item, index, all) => all.indexOf(item) === index,
-    ),
-  };
-}
-
+/** The spare name at a position: the list in order, then numbered ("Nova 2") once every name is in use. */
 const extraName = (index: number): string => {
   const base = EXTRA_NAMES[index % EXTRA_NAMES.length] as string;
   const round = Math.floor(index / EXTRA_NAMES.length);
   return round === 0 ? base : `${base} ${String(round + 1)}`;
 };
-
-const extraId = (name: string): string => `${EXTRA_PREFIX}${name.toLowerCase().replaceAll(" ", "-")}`;
 
 /**
  * Seats every thread. Threads are taken in the order they are ready (they start, or stop waiting); ties go by
@@ -138,6 +84,8 @@ export function seatThreads(
   options: SeatingOptions = {},
 ): Map<string, Seat> {
   const maxExtras = options.maxExtras ?? DEFAULT_MAX_EXTRAS;
+  const reserved = new Set((options.reservedNames ?? []).map((name) => name.trim().toLowerCase()));
+  const isReserved = (name: string) => reserved.has(name.toLowerCase());
   interface Pending {
     readonly input: SeatingInput;
     readonly ready: number;
@@ -169,15 +117,16 @@ export function seatThreads(
       seat = { agentId: free, from: ready, ...waited };
     } else if (hired < maxExtras) {
       let index = 0;
-      while (taken.has(extraId(extraName(index)))) index += 1;
+      while (taken.has(extraIdFor(extraName(index))) || isReserved(extraName(index))) index += 1;
       const name = extraName(index);
       seat = {
-        agentId: extraId(name),
+        agentId: extraIdFor(name),
         from: ready,
         ...waited,
         extra: {
           name,
-          ...extraLook(input.sessionId),
+          look: extraLookFor(extraIdFor(name)),
+          desk: extraDesk(extraIdFor(name)),
           ...(input.memberKind !== undefined ? { kind: input.memberKind } : {}),
           skill,
         },

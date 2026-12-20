@@ -98,7 +98,7 @@ describe("hiring extras with the same role, then waiting in view", () => {
     const hires = [1, 2].map((i) => builder(i * MINUTE, { end: 100 * MINUTE }));
     const waiter = builder(5 * MINUTE, { end: 200 * MINUTE });
     const seats = seatThreads([leo, ...hires, waiter], { maxExtras: 2 });
-    expect(hires.map((h) => who(seats, h))).toEqual(["extra:nova", "extra:juno"]);
+    expect(hires.map((h) => who(seats, h))).toEqual(["extra:nova", "extra:milo"]);
     const seat = seats.get(waiter.key);
     expect(seat?.waitedSince).toBe(5 * MINUTE);
     expect(seat?.from).toBe(100 * MINUTE);

@@ -25,11 +25,13 @@ export { CLOUD_CREW_PREFIX, CLOUD_QUIET_MS, isCloudCrew, mainAgentOf } from "./c
 export {
   EXTRA_NAMES,
   EXTRA_PREFIX,
-  seatThreads,
-  type ExtraTeammate,
-  type Seat,
-  type SeatingInput,
-} from "./thread-seating.ts";
+  extraDesk,
+  extraIdFor,
+  extraLookFor,
+  extraNameFromId,
+  extraRoleLabel,
+} from "./extra-identity.ts";
+export { seatThreads, type ExtraTeammate, type Seat, type SeatingInput } from "./thread-seating.ts";
 export {
   claudePool,
   unknownWorkPool,

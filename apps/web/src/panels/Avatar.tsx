@@ -1,5 +1,5 @@
 import { lookFor, PORTRAIT_SIZE, portraitShapes, type FullLook, type Shape } from "../office-model/index.ts";
-import type { AgentRow } from "../store/office-store.ts";
+import type { Face } from "../office-model/chat/speaker.ts";
 
 /** One shape from the portrait model as SVG. Colours go in attributes, so the page's CSP needs no inline styles. */
 function ShapeSvg({ shape }: { readonly shape: Shape }) {
@@ -42,7 +42,7 @@ function Portrait({ look, className }: { readonly look: FullLook; readonly class
 }
 
 /** An agent's face. */
-export function Avatar({ row }: { readonly row: Pick<AgentRow, "member"> }) {
+export function Avatar({ row }: { readonly row: { readonly member: Face } }) {
   return <Portrait look={lookFor(row.member)} className="avatar" />;
 }
 

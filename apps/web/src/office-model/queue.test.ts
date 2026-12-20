@@ -19,7 +19,14 @@ describe("who a role is (seat-threads-by-role)", () => {
 
   it("marks a hired extra with its role", () => {
     expect(teammateRole(leo, rows)).toBe("Builder");
-    expect(teammateRole(nova, rows)).toBe("Builder, extra");
+    expect(teammateRole(nova, rows)).toBe("Extra Builder");
+  });
+});
+
+describe("an extra's role in every screen's words", () => {
+  it("says 'Extra Builder', and 'Extra, role not known' only when no role is known", () => {
+    const noRole = { ...nova, extra: {} };
+    expect(teammateRole(noRole, rows)).toBe("Extra, role not known");
   });
 });
 

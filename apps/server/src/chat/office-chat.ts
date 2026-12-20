@@ -49,8 +49,11 @@ export function startOfficeChat(deps: OfficeChatDeps): OfficeChat {
   const started = new Set<string>();
   const openStops = new Set<string>();
 
-  const add = (line: ChatLine | undefined) => {
-    if (line === undefined) return;
+  const add = (said: ChatLine | undefined) => {
+    if (said === undefined) return;
+    // An extra's lines of every kind carry the role they were hired for, so Chat can word it after they leave.
+    const skill = agents.get(said.from)?.extra?.skill;
+    const line = skill === undefined || said.skill !== undefined ? said : { ...said, skill };
     const day = localMidnight(line.at);
     if (day > today) {
       // A new day: yesterday's chat goes.
