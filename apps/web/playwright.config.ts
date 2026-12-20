@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs";
 import { defineConfig } from "@playwright/test";
 import { runsInGroup } from "./scripts/e2e-groups.ts";
 
-// CI runs the spec files in groups on separate machines (E2E_GROUP=design|life|rest, see scripts/e2e-groups.ts).
+// CI runs the spec files in groups on separate machines (E2E_GROUP=design|life|panels|rest, see scripts/e2e-groups.ts).
 // With no E2E_GROUP, as on your computer, every file runs.
 const group = process.env.E2E_GROUP;
 const testMatch = readdirSync("e2e").filter((file) => file.endsWith(".spec.ts") && runsInGroup(group, file));
@@ -15,7 +15,7 @@ export default defineConfig({
   workers: 1,
   fullyParallel: false,
   retries: 0,
-  reporter: process.env.CI ? "github" : "list",
+  reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: {
     browserName: "chromium",
     trace: "off",
