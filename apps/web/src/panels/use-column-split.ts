@@ -23,8 +23,8 @@ const same = (a: Measured | undefined, b: Measured) =>
 export interface ColumnSplit {
   /** The heights the column's rules give right now; undefined until the page has measured itself (a test has none). */
   readonly sizes: ColumnSizes | undefined;
-  /** Move the boundary so Threads is this tall; the share is what is remembered. */
-  readonly move: (threads: number) => void;
+  /** Move the boundary so Threads is this tall; the share is what is remembered, once the move is final. */
+  readonly move: (threads: number, final: boolean) => void;
   /** Back to 60 / 40, and forget the saved share. */
   readonly reset: () => void;
 }
@@ -92,11 +92,11 @@ export function useColumnSplit(panel: RefObject<HTMLElement | null>, open: Turn)
         });
 
   const move = useCallback(
-    (threads: number) => {
+    (threads: number, final: boolean) => {
       if (measured === undefined) return;
       const next = shareFor(threads, measured.column, measured.handle);
       setShare(next);
-      saveSplit(next);
+      if (final) saveSplit(next);
     },
     [measured],
   );

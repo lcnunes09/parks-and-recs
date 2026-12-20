@@ -20,7 +20,8 @@ export interface SplitHandleProps {
   readonly lower: "Chat" | "Free";
   /** Which part is at its smallest, if either is. */
   readonly limit?: "threads" | "lower" | undefined;
-  readonly onMove: (threads: number) => void;
+  /** `final` is false while a drag is under way (nothing is saved yet) and true once the user has settled on it. */
+  readonly onMove: (threads: number, final: boolean) => void;
   readonly onReset: () => void;
 }
 
@@ -40,7 +41,7 @@ export function splitWords(share: number, lower: string, limit?: "threads" | "lo
 export function SplitHandle(props: SplitHandleProps) {
   const { threads, min, max, share, shareMin, shareMax, lower, limit, onMove, onReset } = props;
   const clamp = (px: number) => Math.min(max, Math.max(min, px));
-  const drag = useRef<{ y: number; start: number } | undefined>(undefined);
+  const drag = useRef<{ y: number; start: number; last: number } | undefined>(undefined);
   const lastTap = useRef<{ at: number; y: number } | undefined>(undefined);
   const [dragging, setDragging] = useState(false);
   const words = splitWords(share, lower, limit);
@@ -55,7 +56,7 @@ export function SplitHandle(props: SplitHandleProps) {
     if (!dragging) return;
     const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape" || drag.current === undefined) return;
-      onMove(drag.current.start);
+      onMove(drag.current.start, false);
       stop();
     };
     document.addEventListener("keydown", onKey);
@@ -66,7 +67,7 @@ export function SplitHandle(props: SplitHandleProps) {
 
   const down = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
-    drag.current = { y: event.clientY, start: threads };
+    drag.current = { y: event.clientY, start: threads, last: threads };
     setDragging(true);
     // The handle keeps the pointer until it lets go, even when the pointer leaves the thin row.
     try {
@@ -78,11 +79,14 @@ export function SplitHandle(props: SplitHandleProps) {
   };
   const moved = (event: PointerEvent<HTMLDivElement>) => {
     if (drag.current === undefined) return;
-    onMove(clamp(drag.current.start + event.clientY - drag.current.y));
+    drag.current.last = clamp(drag.current.start + event.clientY - drag.current.y);
+    onMove(drag.current.last, false);
   };
   const up = (event: PointerEvent<HTMLDivElement>) => {
     const was = drag.current;
     stop();
+    // The drag is over: now the share is worth remembering (and only if it actually moved).
+    if (was !== undefined && was.last !== was.start) onMove(was.last, true);
     if (event.pointerType !== "touch" || was === undefined) return;
     // A tap that did not drag; two of them close together reset (touch has no double-click on this row).
     if (Math.abs(event.clientY - was.y) > TAP_SLOP) {
@@ -118,7 +122,7 @@ export function SplitHandle(props: SplitHandleProps) {
       onReset();
     } else if (next !== undefined) {
       event.preventDefault();
-      onMove(next);
+      onMove(next, true);
     }
   };
 

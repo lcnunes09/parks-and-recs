@@ -55,6 +55,28 @@ describe("the Threads panel and its split handle", () => {
     expect(localStorage.getItem(SPLIT_KEY)).not.toBeNull();
   });
 
+  it("does not save anything for a drag that was cancelled with Escape", () => {
+    renderPanel();
+    const box = handle();
+    fireEvent.pointerDown(box, { clientY: 100, pointerId: 1, pointerType: "mouse", button: 0 });
+    fireEvent.pointerMove(box, { clientY: 160, pointerId: 1, pointerType: "mouse" });
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(localStorage.getItem(SPLIT_KEY)).toBeNull();
+    expect(handle().getAttribute("aria-valuenow")).toBe("60");
+  });
+
+  it("saves once, when the drag ends, not on every move", () => {
+    const set = vi.spyOn(Storage.prototype, "setItem");
+    renderPanel();
+    const box = handle();
+    fireEvent.pointerDown(box, { clientY: 100, pointerId: 1, pointerType: "mouse", button: 0 });
+    for (const y of [110, 120, 130, 140])
+      fireEvent.pointerMove(box, { clientY: y, pointerId: 1, pointerType: "mouse" });
+    expect(set).not.toHaveBeenCalled();
+    fireEvent.pointerUp(box, { clientY: 140, pointerId: 1, pointerType: "mouse" });
+    expect(set).toHaveBeenCalledTimes(1);
+  });
+
   it("restores the saved share at the next visit", () => {
     localStorage.setItem(SPLIT_KEY, "70");
     renderPanel();

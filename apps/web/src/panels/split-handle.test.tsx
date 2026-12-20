@@ -84,35 +84,35 @@ describe("SplitHandle: the keyboard", () => {
   it("moves 16 pixels with Up and Down", () => {
     const { handle, onMove } = show();
     fireEvent.keyDown(handle, { key: "ArrowDown" });
-    expect(onMove).toHaveBeenLastCalledWith(316);
+    expect(onMove).toHaveBeenLastCalledWith(316, true);
     fireEvent.keyDown(handle, { key: "ArrowUp" });
-    expect(onMove).toHaveBeenLastCalledWith(284);
+    expect(onMove).toHaveBeenLastCalledWith(284, true);
   });
 
   it("moves 64 pixels with Shift", () => {
     const { handle, onMove } = show();
     fireEvent.keyDown(handle, { key: "ArrowDown", shiftKey: true });
-    expect(onMove).toHaveBeenLastCalledWith(364);
+    expect(onMove).toHaveBeenLastCalledWith(364, true);
     fireEvent.keyDown(handle, { key: "ArrowUp", shiftKey: true });
-    expect(onMove).toHaveBeenLastCalledWith(236);
+    expect(onMove).toHaveBeenLastCalledWith(236, true);
   });
 
   it("never asks for more than the limits", () => {
     const { handle, onMove, unmount } = show({ threads: 395 });
     fireEvent.keyDown(handle, { key: "ArrowDown", shiftKey: true });
-    expect(onMove).toHaveBeenLastCalledWith(400);
+    expect(onMove).toHaveBeenLastCalledWith(400, true);
     unmount();
     const small = show({ threads: 120 });
     fireEvent.keyDown(small.handle, { key: "ArrowUp", shiftKey: true });
-    expect(small.onMove).toHaveBeenLastCalledWith(110);
+    expect(small.onMove).toHaveBeenLastCalledWith(110, true);
   });
 
   it("jumps to the smallest Threads with Home and the largest with End", () => {
     const { handle, onMove } = show();
     fireEvent.keyDown(handle, { key: "Home" });
-    expect(onMove).toHaveBeenLastCalledWith(110);
+    expect(onMove).toHaveBeenLastCalledWith(110, true);
     fireEvent.keyDown(handle, { key: "End" });
-    expect(onMove).toHaveBeenLastCalledWith(400);
+    expect(onMove).toHaveBeenLastCalledWith(400, true);
   });
 
   it("resets with Enter", () => {
@@ -135,18 +135,18 @@ describe("SplitHandle: dragging", () => {
     const { handle, onMove } = show();
     press(handle, 100);
     move(handle, 140);
-    expect(onMove).toHaveBeenLastCalledWith(340);
+    expect(onMove).toHaveBeenLastCalledWith(340, false);
     move(handle, 70);
-    expect(onMove).toHaveBeenLastCalledWith(270);
+    expect(onMove).toHaveBeenLastCalledWith(270, false);
   });
 
   it("stops at the limits however far the pointer goes", () => {
     const { handle, onMove } = show();
     press(handle, 100);
     move(handle, 900);
-    expect(onMove).toHaveBeenLastCalledWith(400);
+    expect(onMove).toHaveBeenLastCalledWith(400, false);
     move(handle, -900);
-    expect(onMove).toHaveBeenLastCalledWith(110);
+    expect(onMove).toHaveBeenLastCalledWith(110, false);
   });
 
   it("shows the readout while dragging and drops it afterwards", () => {
@@ -168,10 +168,25 @@ describe("SplitHandle: dragging", () => {
     press(handle, 100);
     move(handle, 160);
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(onMove).toHaveBeenLastCalledWith(300);
+    // Not final: an abandoned drag is never saved.
+    expect(onMove).toHaveBeenLastCalledWith(300, false);
+    expect(onMove).not.toHaveBeenCalledWith(expect.anything(), true);
     expect(handle.className).not.toContain("drag");
     onMove.mockClear();
     move(handle, 200);
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("says the move is final only when the pointer lets go, and only if it moved", () => {
+    const { handle, onMove } = show();
+    press(handle, 100);
+    move(handle, 140);
+    expect(onMove).toHaveBeenLastCalledWith(340, false);
+    fireEvent.pointerUp(handle, { clientY: 140, pointerId: 1, pointerType: "mouse" });
+    expect(onMove).toHaveBeenLastCalledWith(340, true);
+    onMove.mockClear();
+    press(handle, 100);
+    fireEvent.pointerUp(handle, { clientY: 100, pointerId: 1, pointerType: "mouse" });
     expect(onMove).not.toHaveBeenCalled();
   });
 
@@ -180,7 +195,7 @@ describe("SplitHandle: dragging", () => {
       const { handle, onMove, unmount } = show();
       fireEvent.pointerDown(handle, { clientY: 10, pointerId: 2, pointerType, button: 0 });
       fireEvent.pointerMove(handle, { clientY: 30, pointerId: 2, pointerType });
-      expect(onMove).toHaveBeenLastCalledWith(320);
+      expect(onMove).toHaveBeenLastCalledWith(320, false);
       fireEvent.pointerCancel(handle, { pointerId: 2, pointerType });
       expect(handle.className).not.toContain("drag");
       unmount();
