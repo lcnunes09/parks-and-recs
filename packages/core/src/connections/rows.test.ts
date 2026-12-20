@@ -152,3 +152,52 @@ describe("connection rows", () => {
     expect(rulesToPaste().split("\n")).toHaveLength(STANDING_RULES.length);
   });
 });
+
+describe("connection rows: the states the card draws", () => {
+  it("counts a Windows app with no settings folder as not connected, with no command to copy", () => {
+    const result = rows({
+      computerApps: [{ name: "Windows app", connected: false, settingsFolderFound: false }],
+    });
+    const row = result.rows.find((r) => r.label === "Windows app");
+    expect(row).toMatchObject({ state: "not-connected", reason: "windows-no-folder" });
+    expect(row?.fix).toBeUndefined();
+    expect(row?.note).toContain("Start a thread in the app");
+    expect(result.notConnectedCount).toBe(1);
+  });
+
+  it("still offers the command when the Windows settings folder was found", () => {
+    const result = rows({
+      computerApps: [{ name: "Windows app", connected: false, settingsFolderFound: true }],
+    });
+    expect(result.rows.find((r) => r.label === "Windows app")?.fix?.text).toBe(
+      "npm run office:connect-claude",
+    );
+  });
+
+  it("lists an environment seen reporting but not on the list, offers Add, and does not count it", () => {
+    const result = rows({ seenEnvironments: ["lab-env"] });
+    const row = result.rows.find((r) => r.label === "lab-env");
+    expect(row).toMatchObject({ kind: "cloud-environment", state: "not-on-list", canAdd: true });
+    expect(row?.fix).toBeUndefined();
+    expect(result.notConnectedCount).toBe(0);
+  });
+
+  it("keeps the rows open while something is not on the list, so Add is never hidden", () => {
+    expect(rows({ seenEnvironments: ["lab-env"] }).everythingConnected).toBe(false);
+  });
+
+  it("does not list a seen environment twice once it is on the list", () => {
+    const result = rows({
+      expectedEnvironments: ["lab-env"],
+      seenEnvironments: ["lab-env"],
+      environmentLastHeard: { "lab-env": now - 1000 },
+    });
+    expect(result.rows.filter((r) => r.label === "lab-env")).toHaveLength(1);
+    expect(result.rows.find((r) => r.label === "lab-env")?.state).toBe("connected");
+  });
+
+  it("gives a cloud project's rules as exactly the text that Copy puts on the clipboard", () => {
+    const result = rows({ cloudProjects: ["Hub site"] });
+    expect(result.rows.find((r) => r.kind === "cloud-project")?.fix?.text).toBe(rulesToPaste());
+  });
+});

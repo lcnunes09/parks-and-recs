@@ -188,6 +188,23 @@ describe("office store", () => {
     expect(store.getState().cloudCrew).toEqual({ on: true });
   });
 
+  it("keeps the Connections rows from the picture and from each change (connect-every-project)", () => {
+    const store = createOfficeStore();
+    expect(store.getState().connections).toBeUndefined();
+    const connections = {
+      rows: [{ kind: "computer-app" as const, label: "Windows app", state: "not-connected" as const }],
+      notConnectedCount: 1,
+      everythingConnected: false,
+      footnote: "x",
+    };
+    store.getState().apply({ type: "snapshot", team: [], agents: [], connections });
+    expect(store.getState().connections).toEqual(connections);
+    store.getState().apply({ type: "connections", connections: { ...connections, notConnectedCount: 0 } });
+    expect(store.getState().connections?.notConnectedCount).toBe(0);
+    store.getState().apply({ type: "snapshot", team: [], agents: [] });
+    expect(store.getState().connections).toBeUndefined();
+  });
+
   it("keeps the plan meter from the picture and each reading (show-work-tokens)", () => {
     const store = createOfficeStore();
     expect(store.getState().plan).toEqual({ line: false });

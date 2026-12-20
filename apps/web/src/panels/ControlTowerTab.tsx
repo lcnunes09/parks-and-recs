@@ -1,4 +1,4 @@
-import type { PullRequestReading } from "@parks-and-recs/core";
+import type { Connections, PullRequestReading } from "@parks-and-recs/core";
 import {
   nameOf,
   NO_MODEL_RULES,
@@ -19,6 +19,7 @@ import { runBadge } from "../office-model/index.ts";
 import { OfficeCodeCard, type OfficeCodeActions } from "./OfficeCodeCard.tsx";
 import { ReleasesTable } from "./ReleasesTable.tsx";
 import { GithubReadCard } from "./GithubReadCard.tsx";
+import { ConnectionsCard } from "./ConnectionsCard.tsx";
 import { ModelChip, ModelRulesPanel, type ModelAction } from "./ModelRule.tsx";
 
 export interface ControlTowerTabProps {
@@ -42,6 +43,10 @@ export interface ControlTowerTabProps {
   readonly onOpenReleaseBoard?: () => void;
   /** Which repositories the office reads pull requests from. Left out, there is no card. */
   readonly githubReading?: PullRequestReading;
+  /** What is and is not connected (connect-every-project). Left out, there is no card. */
+  readonly connections?: Connections;
+  /** Puts a cloud environment on your list. Left out, the card offers no Add. */
+  readonly onAddEnvironment?: (name: string) => void;
 }
 
 /**
@@ -62,6 +67,8 @@ export function ControlTowerTab({
   releases,
   onOpenReleaseBoard,
   githubReading,
+  connections,
+  onAddEnvironment,
 }: ControlTowerTabProps) {
   const titleOf = (agentId: string) => rows.find((r) => r.agentId === agentId)?.title ?? agentId;
   return (
@@ -77,6 +84,14 @@ export function ControlTowerTab({
         />
       )}
       {githubReading !== undefined && <GithubReadCard reading={githubReading} />}
+      {connections !== undefined && (
+        <ConnectionsCard
+          connections={connections}
+          now={now}
+          phone={phone}
+          {...(onAddEnvironment ? { onAddEnvironment } : {})}
+        />
+      )}
       <ModelRulesPanel rows={rows} rules={modelRules} onModelAction={onModelAction} />
       <p className="lede">
         How each agent is set up to work: standing rules, not what is happening now. What waits for you right
