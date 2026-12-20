@@ -7,6 +7,7 @@ import {
   waitingForWords,
   type FeatureView,
   type PullRequestHealthStatus,
+  minutesBehind,
   type ThreadBoard,
 } from "@parks-and-recs/core";
 import {
@@ -51,23 +52,39 @@ export interface BoardTabProps {
   readonly startView?: "threads" | "teammates";
   /** The status of each open pull request by "owner/repo#12", from a reading that can be trusted. */
   readonly pullRequestHealth?: ReadonlyMap<string, PullRequestHealthStatus>;
+  /** When each "Checks running" pull request was last looked at, so the chip can say how old it is. */
+  readonly pullRequestReadAt?: ReadonlyMap<string, number>;
 }
 
 const NO_HEALTH: ReadonlyMap<string, PullRequestHealthStatus> = new Map();
+const NO_READ_AT: ReadonlyMap<string, number> = new Map();
 
 /** The pull request line under "Doing now": the badge and the same status a thread row shows. */
 function BoardPullRequest({
   row,
   health,
+  readAt,
+  now,
 }: {
   readonly row: AgentRow;
   readonly health: ReadonlyMap<string, PullRequestHealthStatus>;
+  readonly readAt: ReadonlyMap<string, number>;
+  readonly now: number;
 }) {
   const ref = row.pullRequest;
   const href = ref === undefined ? undefined : pullRequestUrl(ref);
   const badge = ref === undefined ? undefined : pullRequestBadge(ref);
   if (ref === undefined || href === undefined || badge === undefined) return null;
-  return <PullRequestLine pullRequest={{ href, badge }} status={health.get(ref.toLowerCase())} />;
+  const key = ref.toLowerCase();
+  const status = health.get(key);
+  const behind = status === "running" ? minutesBehind(readAt.get(key), now) : undefined;
+  return (
+    <PullRequestLine
+      pullRequest={{ href, badge }}
+      status={status}
+      {...(behind !== undefined ? { readMinutesAgo: behind } : {})}
+    />
+  );
 }
 
 const NO_THREADS: ThreadBoard = { lone: [], waiting: [] };
@@ -91,6 +108,7 @@ export function BoardTab({
   ceoLook,
   startView = "threads",
   pullRequestHealth = NO_HEALTH,
+  pullRequestReadAt = NO_READ_AT,
 }: BoardTabProps) {
   const [view, setView] = useState<"threads" | "teammates">(startView);
   // When nobody has reported a number, say so once and show dashes (spec: polish-office-ux, Quiet pages say so once).
@@ -171,7 +189,12 @@ export function BoardTab({
                     </td>
                     <td data-label="Doing now">
                       {doingWords(row)}
-                      <BoardPullRequest row={row} health={pullRequestHealth} />
+                      <BoardPullRequest
+                        row={row}
+                        health={pullRequestHealth}
+                        readAt={pullRequestReadAt}
+                        now={now}
+                      />
                     </td>
                     <td data-label="Project">
                       {row.project === undefined ? (

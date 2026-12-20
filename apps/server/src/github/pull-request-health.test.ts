@@ -78,7 +78,7 @@ describe("reading pull request health", () => {
       }),
     );
     const [record] = await source(fetchFn).list(REPO);
-    expect(record?.health).toEqual({ merge: "clean", checks: "passing" });
+    expect(record?.health).toEqual({ merge: "clean", checks: "passing", readAt: 0 });
     expect(calls.every((c) => c.method === "GET")).toBe(true);
     expect(calls.map((c) => c.url.replace("https://api.github.com", "").replace(/\?.*/, ""))).toEqual([
       PULLS,
@@ -135,7 +135,34 @@ describe("reading pull request health", () => {
 
   it("reads a repository with no checks at all as passing", async () => {
     const { fetchFn } = fakeGithub(routesFor({ [ONE]: detail(true), [RUNS]: runs(), [STATUS]: statuses() }));
-    expect((await source(fetchFn).list(REPO))[0]?.health).toEqual({ merge: "clean", checks: "passing" });
+    expect((await source(fetchFn).list(REPO))[0]?.health).toEqual({
+      merge: "clean",
+      checks: "passing",
+      readAt: 0,
+    });
+  });
+
+  it("keeps only whether any check is going, plus the time it looked, and keeps that time while it reuses a reading", async () => {
+    let t = 1_000;
+    const { fetchFn } = fakeGithub(
+      routesFor({ [ONE]: detail(true), [RUNS]: runs(null, "success"), [STATUS]: statuses() }),
+    );
+    const reader = source(fetchFn, () => t);
+    const first = (await reader.list(REPO))[0];
+    expect(first?.health).toEqual({ merge: "clean", checks: "running", readAt: 1_000 });
+    t = 1_000 + 60_000;
+    // Within two minutes and unchanged: reused, so the time stays that of the real look.
+    expect((await reader.list(REPO))[0]?.health?.readAt).toBe(1_000);
+    t = 1_000 + 3 * 60_000;
+    expect((await reader.list(REPO))[0]?.health?.readAt).toBe(t);
+  });
+
+  it("reads a queued run as running too", async () => {
+    const queued = {
+      body: { check_runs: [{ name: "SECRET", status: "queued", conclusion: null }] },
+    };
+    const { fetchFn } = fakeGithub(routesFor({ [ONE]: detail(true), [RUNS]: queued, [STATUS]: statuses() }));
+    expect((await source(fetchFn).list(REPO))[0]?.health?.checks).toBe("running");
   });
 
   it("reads merge as unknown while GitHub has not worked it out", async () => {
@@ -150,7 +177,7 @@ describe("reading pull request health", () => {
       routesFor({ [ONE]: detail(false, "dirty"), [RUNS]: { status: 403 }, [STATUS]: { status: 403 } }),
     );
     const [record] = await source(fetchFn).list(REPO);
-    expect(record?.health).toEqual({ merge: "conflicts", checks: "unreadable" });
+    expect(record?.health).toEqual({ merge: "conflicts", checks: "unreadable", readAt: 0 });
   });
 
   it("reads nothing extra for drafts, merged and closed pull requests", async () => {
@@ -195,7 +222,7 @@ describe("how often health is read", () => {
     t = 60_000;
     const again = await src.list(REPO);
     expect(calls.length).toBe(first + 1); // only the list call
-    expect(again[0]?.health).toEqual({ merge: "clean", checks: "passing" });
+    expect(again[0]?.health).toEqual({ merge: "clean", checks: "passing", readAt: 0 });
     t = 121_000;
     await src.list(REPO);
     expect(calls.length).toBe(first + 1 + 1 + 3);

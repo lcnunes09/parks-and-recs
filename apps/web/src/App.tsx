@@ -34,6 +34,7 @@ import type { AnswerQuestion, ModelAction } from "./panels/ModelRule.tsx";
 import {
   MODEL_TOOL,
   healthByPullRequest,
+  healthReadAtByPullRequest,
   pullRequestFactsOf,
   type NeedsYouAlerts,
 } from "@parks-and-recs/core";
@@ -184,6 +185,7 @@ export function App({
   const pullRequestFacts = useMemo(() => pullRequestFactsOf(pullRequests.records), [pullRequests.records]);
   // Only from a fresh reading: an old or not-connected one gives no status, so a stale "Ready to merge" cannot show.
   const pullRequestHealth = useMemo(() => healthByPullRequest(pullRequests), [pullRequests]);
+  const pullRequestReadAt = useMemo(() => healthReadAtByPullRequest(pullRequests), [pullRequests]);
   const releases = useStore(store, (s) => s.releases);
   const connections = useStore(store, (s) => s.connections);
   const [releaseOpen, setReleaseOpen] = useState<string | undefined>();
@@ -273,9 +275,20 @@ export function App({
         now,
         pullRequestFacts,
         pullRequestHealth,
+        pullRequestReadAt,
         releases,
       }),
-    [panelRows, features, threads, projectNames, now, pullRequestFacts, pullRequestHealth, releases],
+    [
+      panelRows,
+      features,
+      threads,
+      projectNames,
+      now,
+      pullRequestFacts,
+      pullRequestHealth,
+      pullRequestReadAt,
+      releases,
+    ],
   );
   const archive = useMemo(() => archivedSets(threadPanel), [threadPanel]);
   const openQuestions = useMemo(
@@ -328,6 +341,7 @@ export function App({
     now,
     pullRequestFacts,
     pullRequestHealth,
+    pullRequestReadAt,
     releases,
   });
   const panelGroups = builtPanel.groups;
@@ -412,6 +426,7 @@ export function App({
           now={now}
           pullRequestFacts={pullRequestFacts}
           pullRequestHealth={pullRequestHealth}
+          pullRequestReadAt={pullRequestReadAt}
           count={waitingOnYou}
           onSelect={select}
           chosen={projectsShown}
@@ -501,6 +516,7 @@ export function App({
                 features={features}
                 threads={threads}
                 pullRequestHealth={pullRequestHealth}
+                pullRequestReadAt={pullRequestReadAt}
                 ceoLook={ceoLook}
                 onOpenYou={() => {
                   openYou(true);

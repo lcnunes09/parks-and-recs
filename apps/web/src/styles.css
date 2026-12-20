@@ -35,6 +35,10 @@
   --pr-failing-fill: #f3ece0;
   --pr-ready-ink: #2f6f4f;
   --pr-ready-fill: #e8f2ea;
+  /* "Checks running": slate with a dashed edge, so it reads as undecided next to the three decided chips. */
+  --pr-running-ink: #3f5a75;
+  --pr-running-fill: #eef2f6;
+  --pr-running-edge: #7e93a8;
   /* A row that needs fixing (no title or no role): yellow, dashed and marked, never the orange of an ask. */
   --radius: 12px;
   /* The Board's Threads | Teammates switch: track and pill, each with words that read on it. */
@@ -71,6 +75,9 @@
     --pr-failing-fill: #38301f;
     --pr-ready-ink: #8fd1a5;
     --pr-ready-fill: #1f3a2c;
+    --pr-running-ink: #b9cde0;
+    --pr-running-fill: #26303a;
+    --pr-running-edge: #6f879e;
     --seg-track: #26332b;
     --seg-ink: #e6efe8;
     --seg-on-fill: #3f6b52;
@@ -5072,6 +5079,18 @@ a.thread-link {
 .pr-ready {
   background: var(--pr-ready-fill);
   color: var(--pr-ready-ink);
+}
+
+/* The one dashed chip: still, never animated. */
+.pr-running {
+  border: 1px dashed var(--pr-running-edge);
+  background: var(--pr-running-fill);
+  color: var(--pr-running-ink);
+}
+
+.pr-age {
+  font-weight: 500;
+  white-space: normal;
 }
 
 /* On Board the line sits under what the agent is doing now. */

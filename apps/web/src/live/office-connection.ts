@@ -215,6 +215,7 @@ function pullRequestHealthOf(value: unknown): PullRequestHealth | undefined {
   return {
     merge: value.merge as PullRequestHealth["merge"],
     checks: value.checks as PullRequestHealth["checks"],
+    ...(typeof value.readAt === "number" ? { readAt: value.readAt } : {}),
   };
 }
 function pullRequestReadingOf(value: unknown): PullRequestReading | undefined {

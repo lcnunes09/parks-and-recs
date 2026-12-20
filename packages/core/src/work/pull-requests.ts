@@ -15,6 +15,8 @@ export type PullRequestState = "draft" | "open" | "merged" | "closed";
 export interface PullRequestHealth {
   readonly merge: "clean" | "conflicts" | "unknown";
   readonly checks: "passing" | "failing" | "running" | "unreadable";
+  /** When the reader last looked at this pull request (ms since the epoch); lets a running chip say how old it is. */
+  readonly readAt?: number;
 }
 
 /** One pull request as the reader keeps it. `at` is when it was merged or closed (ms since the epoch), when known. */
@@ -29,11 +31,12 @@ export interface PullRequestRecord {
 }
 
 /** The one status a row may show: the first that applies, in this order. */
-export type PullRequestHealthStatus = "conflicts" | "failing" | "ready";
+export type PullRequestHealthStatus = "conflicts" | "failing" | "running" | "ready";
 
 /**
- * The status of one pull request, or none. Conflicts come first, then failing checks, then ready (clean and passing).
- * Checks that cannot be read, are still running or are not known never produce "failing" or "ready", and a draft,
+ * The status of one pull request, or none. Conflicts come first, then failing checks, then running checks (at least
+ * one queued or in progress, no count), then ready (clean and passing). Checks that cannot be read or are not known
+ * never produce "failing", "running" or "ready", and a draft,
  * merged or closed pull request has no status at all.
  */
 export function pullRequestHealth(record: PullRequestRecord): PullRequestHealthStatus | undefined {
@@ -41,6 +44,7 @@ export function pullRequestHealth(record: PullRequestRecord): PullRequestHealthS
   if (record.state !== "open" || health === undefined) return undefined;
   if (health.merge === "conflicts") return "conflicts";
   if (health.checks === "failing") return "failing";
+  if (health.checks === "running") return "running";
   if (health.merge === "clean" && health.checks === "passing") return "ready";
   return undefined;
 }
@@ -82,6 +86,32 @@ export function readyToMergePullRequests(
     .filter((record) => pullRequestHealth(record) === "ready")
     .map((record) => ({ key: pullRequestKey(record), repo: record.repo, number: record.number }))
     .sort((a, b) => b.number - a.number);
+}
+
+/** A reading counts as "behind" once it is older than this; "Checks running" then says how old it is. */
+export const READ_BEHIND_MS = 5 * 60_000;
+
+/**
+ * When a "Checks running" pull request was last looked at, by key, from a reading that can be trusted. Only running
+ * ones are listed: no other status shows its age.
+ */
+export function healthReadAtByPullRequest(
+  reading: Pick<PullRequestReading, "status" | "records">,
+): ReadonlyMap<string, number> {
+  const out = new Map<string, number>();
+  if (reading.status !== "connected") return out;
+  for (const record of reading.records) {
+    const readAt = record.health?.readAt;
+    if (readAt !== undefined && pullRequestHealth(record) === "running")
+      out.set(pullRequestKey(record), readAt);
+  }
+  return out;
+}
+
+/** Whole minutes a reading is behind, only when that is more than 5 minutes; otherwise nothing to say. */
+export function minutesBehind(readAt: number | undefined, now: number): number | undefined {
+  if (readAt === undefined || now - readAt <= READ_BEHIND_MS) return undefined;
+  return Math.floor((now - readAt) / 60_000);
 }
 
 /**
