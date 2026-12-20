@@ -9,7 +9,7 @@
 
 ## 2. Office
 - [ ] 2.1 Failing tests: no title gives the warning, never a branch or one-word label, on rows, line rows, Chat and Archive
-- [ ] 2.2 Failing test: Control tower counts untitled threads and names the fix
+- [ ] 2.2 Failing test: the existing Control tower line counts flagged threads, outside Needs you
 - [ ] 2.3 Make them pass; check the design screenshots against section 20.4 of the Team Area Threads drawing
 
 ## 3. Docs and check
