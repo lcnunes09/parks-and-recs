@@ -7,6 +7,15 @@ import type { ReadRepoSource } from "./github-repos.ts";
 
 export type PullRequestState = "draft" | "open" | "merged" | "closed";
 
+/**
+ * What the office reads about an open pull request beyond its state (show-pull-request-health): whether it merges
+ * cleanly, and how its checks are doing. Never a check's name, log or reason.
+ */
+export interface PullRequestHealth {
+  readonly merge: "clean" | "conflicts" | "unknown";
+  readonly checks: "passing" | "failing" | "running" | "unreadable";
+}
+
 /** One pull request as the reader keeps it. `at` is when it was merged or closed (ms since the epoch), when known. */
 export interface PullRequestRecord {
   readonly repo: string;
@@ -14,6 +23,41 @@ export interface PullRequestRecord {
   readonly branch: string;
   readonly state: PullRequestState;
   readonly at?: number;
+  /** Only on open (not draft) pull requests the reader could look at. */
+  readonly health?: PullRequestHealth;
+}
+
+/** The one status a row may show: the first that applies, in this order. */
+export type PullRequestHealthStatus = "conflicts" | "failing" | "ready";
+
+/**
+ * The status of one pull request, or none. Conflicts come first, then failing checks, then ready (clean and passing).
+ * Checks that cannot be read, are still running or are not known never produce "failing" or "ready", and a draft,
+ * merged or closed pull request has no status at all.
+ */
+export function pullRequestHealth(record: PullRequestRecord): PullRequestHealthStatus | undefined {
+  const health = record.health;
+  if (record.state !== "open" || health === undefined) return undefined;
+  if (health.merge === "conflicts") return "conflicts";
+  if (health.checks === "failing") return "failing";
+  if (health.merge === "clean" && health.checks === "passing") return "ready";
+  return undefined;
+}
+
+/**
+ * Statuses by "owner/repo#12", from a reading that can be trusted. An old or not-connected reading gives none, so a
+ * stale "Ready to merge" can never show.
+ */
+export function healthByPullRequest(
+  reading: Pick<PullRequestReading, "status" | "records">,
+): ReadonlyMap<string, PullRequestHealthStatus> {
+  const out = new Map<string, PullRequestHealthStatus>();
+  if (reading.status !== "connected") return out;
+  for (const record of reading.records) {
+    const status = pullRequestHealth(record);
+    if (status !== undefined) out.set(pullRequestKey(record), status);
+  }
+  return out;
 }
 
 /**
@@ -48,6 +92,8 @@ export interface PullRequestReading {
   readonly found?: readonly string[];
   /** When the office last finished a read (ms since the epoch); absent until it has read once. */
   readonly checkedAt?: number;
+  /** Repositories where the token cannot read checks, so only conflicts can show there (names only). */
+  readonly checksUnreadable?: readonly string[];
   /** Why it is not reading fine, when it is not; absent when all is well. */
   readonly problem?: PullRequestProblem;
 }

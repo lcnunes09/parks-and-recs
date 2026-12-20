@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { FeatureView } from "@parks-and-recs/core";
 import { describe, expect, it, vi } from "vitest";
-import { named } from "../test-support/rows.ts";
+import { named, row } from "../test-support/rows.ts";
 import { AgentCard } from "./AgentCard.tsx";
 import { BoardTab } from "./BoardTab.tsx";
 import { ProjectsTab } from "./ProjectsTab.tsx";
@@ -131,5 +131,31 @@ describe("The card: the feature and naming one", () => {
     render(<AgentCard row={{ ...leo, state: "thinking" }} now={NOW} onClose={noop} onNameFeature={noop} />);
     fireEvent.change(screen.getByLabelText("Name its feature"), { target: { value: "a/b!" } });
     expect(screen.getByRole("button", { name: "Save name" }).hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("pull request line on Board (show-pull-request-health)", () => {
+  const withPr = (pullRequest?: string) =>
+    row("builder", "Builder", { state: "thinking", ...(pullRequest !== undefined ? { pullRequest } : {}) });
+  const health = new Map([["o/r#243", "ready" as const]]);
+
+  it("shows the badge and the status under what the agent is doing now", () => {
+    const { container } = render(
+      <BoardTab rows={[withPr("o/r#243")]} now={NOW} onSelect={noop} pullRequestHealth={health} />,
+    );
+    const cell = container.querySelector('td[data-label="Doing now"]') as HTMLElement;
+    const line = cell.querySelector(".pr-line") as HTMLElement;
+    expect(line.textContent).toContain("PR 243");
+    expect(line.textContent).toContain("Ready to merge");
+    expect(line.querySelector("a")?.getAttribute("href")).toBe("https://github.com/o/r/pull/243");
+  });
+
+  it("shows the badge alone when no status is known, and no line without a pull request", () => {
+    const badge = render(<BoardTab rows={[withPr("o/r#243")]} now={NOW} onSelect={noop} />);
+    expect(badge.container.querySelector(".pr-line")).not.toBeNull();
+    expect(badge.container.querySelector(".pr-chip")).toBeNull();
+    badge.unmount();
+    const none = render(<BoardTab rows={[withPr()]} now={NOW} onSelect={noop} pullRequestHealth={health} />);
+    expect(none.container.querySelector(".pr-line")).toBeNull();
   });
 });

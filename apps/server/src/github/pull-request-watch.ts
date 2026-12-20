@@ -85,9 +85,13 @@ export class PullRequestWatch {
             this.deps.found(),
             current.map((r) => r.repo),
           );
+    const unreadable = [
+      ...new Set(this.records.filter((r) => r.health?.checks === "unreadable").map((r) => r.repo)),
+    ];
     return {
       status: this.status,
       records: this.records,
+      ...(unreadable.length > 0 ? { checksUnreadable: unreadable } : {}),
       repos,
       hasToken: this.deps.hasToken,
       ...(this.checkedAt !== undefined ? { checkedAt: this.checkedAt } : {}),

@@ -11,7 +11,9 @@ link to GitHub.
 
 1. On GitHub: **Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token**.
 2. Resource owner: you. Repository access: **Only select repositories**, then pick this repository and any other you want the office to read (see "Which repositories are read").
-3. Permissions: **Pull requests: Read-only** (Metadata read-only is added for you). Nothing else.
+3. Permissions: **Pull requests: Read-only** (Metadata read-only is added for you). To also show whether checks
+   passed, add **Checks: Read-only** and **Commit statuses: Read-only** (see "Pull request health on rows" below).
+   Nothing else, and never a write permission.
 4. Choose a short expiry (90 days is fine) and copy the token (it starts with `github_pat_`).
 5. Save it on the computer that runs the office. Paste this into a terminal, then paste the token when it asks
    (nothing shows while you paste; press Enter). It replaces an older token line if there is one:
@@ -51,6 +53,33 @@ for each repository, whether it is read, waiting for its first read, or not read
 
 `team/roster.yaml` may also have an optional `github_repos:` list for repositories everyone who uses that file
 should read. Normally leave it out.
+
+## Pull request health on rows (optional permissions)
+
+For each **open pull request that is not a draft**, the office also reads whether it merges cleanly with `main` and
+whether its checks have passed, failed or are still running. A thread row and its Board entry then show one quiet chip
+next to the pull request badge, the first that applies: **Needs an update from main** (merge conflicts), **Checks
+failing**, or **Ready to merge** (checks passed and no conflicts). Nothing else shows: a draft, checks still running,
+or "GitHub has not worked it out yet" show no chip. A chip never adds anything to Needs you, the lantern, a sound or
+the tab count, and the office never fixes, updates, re-runs or merges anything because of it.
+
+What each part needs:
+
+| What shows                     | Token permission                                                             |
+| ------------------------------ | ---------------------------------------------------------------------------- |
+| Needs an update from main      | Pull requests: Read-only (already in the setup above)                        |
+| Checks failing, Ready to merge | Pull requests, plus **Checks: Read-only** and **Commit statuses: Read-only** |
+
+Without the two optional permissions nothing breaks: rows still show **Needs an update from main**, never "Checks
+failing" or "Ready to merge" (the office will not guess), and the Control tower's "Pull requests on GitHub" card shows
+one quiet dashed note naming the repositories where checks cannot be read. To allow it, edit the token on GitHub
+(Settings, Developer settings, Fine-grained tokens, your token, Permissions), add the two read-only permissions, and
+save. The token string does not change, so there is nothing to paste again.
+
+Only `GET` requests are made. Check names, logs, reasons, titles and authors are never read into the office, only
+whether checks passed, failed or are running. Per reading it looks at no more than 20 open pull requests, each at most
+every 2 minutes (it looks again at once when a pull request gets a new commit), and it slows to every 10 minutes when
+GitHub says the hourly allowance is below 500, and waits for the reset when it is used up.
 
 ## How it behaves
 
