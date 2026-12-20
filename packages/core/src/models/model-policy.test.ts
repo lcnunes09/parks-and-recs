@@ -86,26 +86,64 @@ describe("sameModel", () => {
 });
 
 describe("verdict", () => {
-  const approvals = [{ agentId: "builder", model: "claude-opus-5-5", approvedOn: "2026-12-08" }];
+  const forAgent = [
+    { scope: "agent", key: "builder", model: "claude-opus-5-5", approvedOn: "2026-12-08" },
+  ] as const;
+  const builder = { agentId: "builder" };
 
   it("passes an allowed model by the rule", () => {
-    expect(verdict("builder", "claude-sonnet-5-5", [])).toEqual({ ok: true, source: "rule" });
+    expect(verdict(builder, "claude-sonnet-5-5", [])).toEqual({ ok: true, source: "rule" });
   });
 
-  it("passes a bigger model only with that agent's standing approval", () => {
-    expect(verdict("builder", "claude-opus-5-5[1m]", approvals)).toEqual({
+  it("passes a bigger model only with that teammate's standing approval", () => {
+    expect(verdict(builder, "claude-opus-5-5[1m]", forAgent)).toEqual({
       ok: true,
       source: "approval",
       approvedOn: "2026-12-08",
+      scope: "agent",
     });
-    expect(verdict("reviewer", "claude-opus-5-5", approvals)).toEqual({ ok: false });
+    expect(verdict({ agentId: "reviewer" }, "claude-opus-5-5", forAgent)).toEqual({ ok: false });
   });
 
   it("asks again for a newer version than the one you approved", () => {
-    expect(verdict("builder", "claude-opus-6", approvals)).toEqual({ ok: false });
+    expect(verdict(builder, "claude-opus-6", forAgent)).toEqual({ ok: false });
   });
 
   it("refuses Fable with no approval", () => {
-    expect(verdict("inbox-manager", "claude-fable-5-2", [])).toEqual({ ok: false });
+    expect(verdict({ agentId: "inbox-manager" }, "claude-fable-5-2", [])).toEqual({ ok: false });
+  });
+
+  describe("scopes (Standing approvals)", () => {
+    const thread = [
+      { scope: "thread", key: "s1", model: "claude-opus-5-5", approvedOn: "2026-12-20" },
+    ] as const;
+    const project = [
+      { scope: "project", key: "next-game", model: "claude-opus-5-5", approvedOn: "2026-12-20" },
+    ] as const;
+
+    it("a thread approval covers that thread only", () => {
+      expect(verdict({ agentId: "a", sessionId: "s1" }, "claude-opus-5-5", thread).ok).toBe(true);
+      expect(verdict({ agentId: "a", sessionId: "s2" }, "claude-opus-5-5", thread).ok).toBe(false);
+    });
+
+    it("a project approval covers every thread of that project, also later ones", () => {
+      expect(
+        verdict({ agentId: "a", sessionId: "s1", project: "next-game" }, "claude-opus-5-5", project).ok,
+      ).toBe(true);
+      expect(
+        verdict({ agentId: "b", sessionId: "s9", project: "next-game" }, "claude-opus-5-5", project).ok,
+      ).toBe(true);
+      expect(
+        verdict({ agentId: "a", sessionId: "s1", project: "other" }, "claude-opus-5-5", project).ok,
+      ).toBe(false);
+    });
+
+    it("an unknown thread or project never matches a thread or project approval (fails closed)", () => {
+      expect(verdict({ agentId: "a" }, "claude-opus-5-5", [...thread, ...project]).ok).toBe(false);
+    });
+
+    it("a newer version asks again, whatever the scope", () => {
+      expect(verdict({ agentId: "a", sessionId: "s1" }, "claude-opus-6", thread).ok).toBe(false);
+    });
   });
 });

@@ -41,6 +41,7 @@ import {
   type ReleasesView,
   type CodeResult,
   type OfficeCodeView,
+  type ModelActionRequest,
 } from "../office-model/index.ts";
 
 /** WebSocket close code the office uses when the key is wrong (see the server's live window). */
@@ -397,7 +398,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     return changed === undefined ? undefined : { type: "alerts", alerts: changed };
   }
   if (message.type === "model_rules") {
-    const modelRules = { approvals: message.approvals, alerts: message.alerts };
+    const modelRules = { approvals: message.approvals, alerts: message.alerts, sessions: message.sessions };
     return isModelRules(modelRules) ? { type: "model_rules", modelRules } : undefined;
   }
   if (message.type === "cloud_crew") {
@@ -496,21 +497,26 @@ export class OfficeConnection {
    * Sends your Approve or Deny for an open question. Only on a live connection, which has already proved it has the
    * key; otherwise nothing is sent and Claude Code still asks you. Returns whether it was sent.
    */
-  answer(id: string, behavior: Behavior, always = false): boolean {
+  answer(id: string, behavior: Behavior, allowFor?: "thread"): boolean {
     if (!this.live || this.socket === undefined) return false;
-    this.socket.send(JSON.stringify({ type: "answer", id, behavior, ...(always ? { always: true } : {}) }));
+    this.socket.send(
+      JSON.stringify({ type: "answer", id, behavior, ...(allowFor === undefined ? {} : { allowFor }) }),
+    );
     return true;
   }
 
   /**
-   * Approve on a model alert, or Remove on a standing approval (spec: model-rules). The office only accepts an
-   * Approve for an alert that is really open. Returns whether it was sent.
+   * An "Allow ..." button on a model note, or Remove on a standing approval (spec: model-rules). The office only
+   * accepts an approve for a note that is really open, and finds the thread or project itself. Returns whether it
+   * was sent.
    */
-  modelAction(action: "approve" | "remove", agentId: string, model: string): boolean {
+  modelAction(request: ModelActionRequest): boolean {
     if (!this.live || this.socket === undefined) return false;
-    this.socket.send(
-      JSON.stringify({ type: action === "approve" ? "model_approve" : "model_remove", agentId, model }),
-    );
+    const message =
+      request.action === "approve"
+        ? { type: "model_approve", agentId: request.agentId, model: request.model, scope: request.scope }
+        : { type: "model_remove", scope: request.scope, key: request.key, model: request.model };
+    this.socket.send(JSON.stringify(message));
     return true;
   }
 

@@ -219,13 +219,19 @@ describe("answers from an office window", () => {
       id: "q1",
       behavior: "deny",
     });
+    expect(parseAnswer('{"type":"answer","id":"q1","behavior":"allow","allowFor":"thread"}')).toEqual({
+      id: "q1",
+      behavior: "allow",
+      allowFor: "thread",
+    });
+    expect(parseAnswer('{"type":"answer","id":"q1","behavior":"deny","allowFor":"thread"}')).toBeUndefined();
+    expect(
+      parseAnswer('{"type":"answer","id":"q1","behavior":"allow","allowFor":"everyone"}'),
+    ).toBeUndefined();
     expect(parseAnswer('{"type":"answer","id":"q1","behavior":"allow","always":true}')).toEqual({
       id: "q1",
       behavior: "allow",
-      always: true,
     });
-    expect(parseAnswer('{"type":"answer","id":"q1","behavior":"deny","always":true}')).toBeUndefined();
-    expect(parseAnswer('{"type":"answer","id":"q1","behavior":"allow","always":"yes"}')).toBeUndefined();
     expect(parseAnswer("null")).toBeUndefined();
     expect(parseAnswer('{"type":"answer","id":7,"behavior":"deny"}')).toBeUndefined();
     expect(

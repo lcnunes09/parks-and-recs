@@ -2,6 +2,7 @@ import {
   agentStatesFrom,
   applyEvent,
   deciderSessions,
+  type RunsIn,
   emptyEngineState,
   featuresFrom,
   type NewerAsk,
@@ -108,6 +109,37 @@ export class OfficeProjection {
   /** Open threads with no feature, and threads waiting in line (seat-threads-by-role). */
   threads(): ThreadBoard {
     return this.threadBoard;
+  }
+
+  /**
+   * What the model rule needs about each teammate: what its deciding session reported, and which thread that is,
+   * so an approval can reach the thread. Never anything the thread said.
+   */
+  modelFacts(): readonly {
+    readonly agentId: string;
+    readonly model?: string;
+    readonly sessionId?: string;
+    readonly project?: string;
+    readonly runsIn?: RunsIn;
+  }[] {
+    const deciders = deciderSessions(this.seated(), this.deps.clock, this.deps.roster);
+    return this.agents.map((agent) => {
+      const sessionId = deciders.get(agent.agentId);
+      return {
+        agentId: agent.agentId,
+        ...(agent.model === undefined ? {} : { model: agent.model }),
+        ...(sessionId === undefined ? {} : { sessionId }),
+        ...(agent.project === undefined ? {} : { project: agent.project }),
+        ...(agent.runsIn === undefined ? {} : { runsIn: agent.runsIn }),
+      };
+    });
+  }
+
+  /** The threads that have not ended: a thread approval lasts as long as its thread does. */
+  liveSessionIds(): ReadonlySet<string> {
+    return new Set(
+      [...this.engine.sessions.values()].filter((s) => s.state !== "done").map((s) => s.sessionId),
+    );
   }
 
   /** The session a teammate's card is about right now, so a feature name given on the card goes to the right thread. */

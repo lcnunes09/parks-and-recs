@@ -74,11 +74,28 @@ describe("runModelGate (spec: Ask before a bigger model)", () => {
     expect(await runModelGate(all)).toBeUndefined();
   });
 
+  it("names the thread and project it knows, so a thread or project approval can apply", async () => {
+    const { all, asked } = deps([{ status: 200, body: { approved: true } }]);
+    await runModelGate(all);
+    expect(asked[0]?.path).toContain("&session=abc123&project=parks-and-recs");
+  });
+
+  it("leaves out a project it cannot tell, so a project approval does not apply and the question is asked", async () => {
+    const { all, asked } = deps([{ status: 200, body: { approved: false } }], {
+      projectFor: () => "unknown",
+    });
+    await runModelGate(all);
+    expect(asked[0]?.path).not.toContain("project=");
+    expect(asked[0]?.path).toContain("session=abc123");
+  });
+
   it("lets a standing approval through without a question", async () => {
     const { all, asked } = deps([{ status: 200, body: { approved: true } }]);
     expect(await runModelGate(all)).toBeUndefined();
     expect(asked).toHaveLength(1);
-    expect(asked[0]?.path).toBe("/model-approvals?agent=generalist&model=opus");
+    expect(asked[0]?.path).toBe(
+      "/model-approvals?agent=generalist&model=opus&session=abc123&project=parks-and-recs",
+    );
   });
 
   it("Asking: puts the question in Needs you with the model, never the prompt, and Approve lets it start", async () => {

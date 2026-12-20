@@ -26,7 +26,9 @@ async function setup() {
   const modelRules = new ModelRules({
     store: SqliteModelApprovals.open(":memory:"),
     team,
-    agents: () => projection.snapshot(),
+    agents: () => projection.modelFacts(),
+    liveSessions: () => projection.liveSessionIds(),
+    projectOf: (sessionId) => projection.threadFacts(sessionId)?.project,
     bus,
     today: () => "2026-12-08",
   });
@@ -93,14 +95,22 @@ async function eventually(check: () => void, timeoutMs = 1_000): Promise<void> {
 }
 
 const opusStart = () =>
-  makeEvent("session_started", { agentId: "builder", sessionId: "s9", model: "claude-opus-5-5" });
+  makeEvent("session_started", {
+    agentId: "builder",
+    sessionId: "s9",
+    project: "next-game",
+    model: "claude-opus-5-5",
+  });
 
 describe("the model rule in a window", () => {
   it("sends the approvals and alerts with the snapshot", async () => {
     const { port } = await setup();
     const { received } = await openWindow(port);
     await eventually(() => {
-      expect(received[0]).toMatchObject({ type: "snapshot", modelRules: { approvals: [], alerts: [] } });
+      expect(received[0]).toMatchObject({
+        type: "snapshot",
+        modelRules: { approvals: [], alerts: [], sessions: {} },
+      });
     });
   });
 
@@ -115,35 +125,87 @@ describe("the model rule in a window", () => {
       expect(received).toContainEqual({
         type: "model_rules",
         approvals: [],
-        alerts: [{ agentId: "builder", model: "claude-opus-5-5", where: "session" }],
+        alerts: [
+          {
+            agentId: "builder",
+            model: "claude-opus-5-5",
+            where: "session",
+            runs: "local",
+            sessionId: "s9",
+            project: "next-game",
+          },
+        ],
+        sessions: { builder: "s9" },
       });
     });
   });
 
-  it("Approve from the alert and Remove, from the window", async () => {
+  it("Allow for this thread, then Remove, from the window", async () => {
     const { port, post, modelRules } = await setup();
     await post(opusStart());
     const { socket } = await openWindow(port);
     await eventually(() => {
       expect(modelRules.view().alerts).toHaveLength(1);
     });
-    socket.send(JSON.stringify({ type: "model_approve", agentId: "builder", model: "claude-opus-5-5" }));
+    socket.send(
+      JSON.stringify({
+        type: "model_approve",
+        agentId: "builder",
+        model: "claude-opus-5-5",
+        scope: "thread",
+      }),
+    );
     await eventually(() => {
       expect(modelRules.view()).toEqual({
-        approvals: [{ agentId: "builder", model: "claude-opus-5-5", approvedOn: "2026-12-08" }],
+        approvals: [{ scope: "thread", key: "s9", model: "claude-opus-5-5", approvedOn: "2026-12-08" }],
         alerts: [],
+        sessions: { builder: "s9" },
       });
     });
-    socket.send(JSON.stringify({ type: "model_remove", agentId: "builder", model: "claude-opus-5-5" }));
+    socket.send(
+      JSON.stringify({
+        type: "model_remove",
+        scope: "thread",
+        key: "s9",
+        model: "claude-opus-5-5",
+      }),
+    );
     await eventually(() => {
       expect(modelRules.view().approvals).toEqual([]);
+    });
+  });
+
+  it("Allow for the project reaches a later thread of that project too", async () => {
+    const { port, post, modelRules } = await setup();
+    await post(opusStart());
+    const { socket } = await openWindow(port);
+    await eventually(() => {
+      expect(modelRules.view().alerts).toHaveLength(1);
+    });
+    socket.send(
+      JSON.stringify({
+        type: "model_approve",
+        agentId: "builder",
+        model: "claude-opus-5-5",
+        scope: "project",
+      }),
+    );
+    await eventually(() => {
+      expect(modelRules.view().approvals[0]).toMatchObject({ scope: "project", key: "next-game" });
     });
   });
 
   it("ignores an approval for a model that is not an open alert", async () => {
     const { port, modelRules } = await setup();
     const { socket } = await openWindow(port);
-    socket.send(JSON.stringify({ type: "model_approve", agentId: "builder", model: "claude-fable-5-2" }));
+    socket.send(
+      JSON.stringify({
+        type: "model_approve",
+        agentId: "builder",
+        model: "claude-fable-5-2",
+        scope: "agent",
+      }),
+    );
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(modelRules.view().approvals).toEqual([]);
   });
@@ -155,8 +217,29 @@ describe("GET /model-approvals (for the hook that asks before a bigger model)", 
     expect((await ask("agent=builder&model=claude-sonnet-5-5")).json()).toEqual({ approved: true });
     expect((await ask("agent=builder&model=claude-opus-5-5")).json()).toEqual({ approved: false });
     await post(opusStart());
-    modelRules.approveAlert("builder", "claude-opus-5-5");
+    modelRules.approveNote("builder", "claude-opus-5-5", "agent");
     expect((await ask("agent=builder&model=claude-opus-5-5-20261201")).json()).toEqual({ approved: true });
+  });
+
+  it("a thread approval applies only when the hook names that thread", async () => {
+    const { ask, modelRules, post } = await setup();
+    await post(opusStart());
+    modelRules.approveNote("builder", "claude-opus-5-5", "thread");
+    const model = "model=claude-opus-5-5";
+    expect((await ask(`agent=builder&${model}&session=s9`)).json()).toEqual({ approved: true });
+    expect((await ask(`agent=builder&${model}&session=other`)).json()).toEqual({ approved: false });
+    // The office cannot tell which thread: it asks.
+    expect((await ask(`agent=builder&${model}`)).json()).toEqual({ approved: false });
+  });
+
+  it("a project approval applies only when the hook names that project", async () => {
+    const { ask, modelRules, post } = await setup();
+    await post(opusStart());
+    modelRules.approveNote("builder", "claude-opus-5-5", "project");
+    const query = "agent=reviewer&model=claude-opus-5-5";
+    expect((await ask(`${query}&project=next-game`)).json()).toEqual({ approved: true });
+    expect((await ask(`${query}&project=elsewhere`)).json()).toEqual({ approved: false });
+    expect((await ask(query)).json()).toEqual({ approved: false });
   });
 
   it("refuses without the key, and refuses names that are not plain", async () => {
@@ -165,25 +248,44 @@ describe("GET /model-approvals (for the hook that asks before a bigger model)", 
     expect((await ask("agent=builder&model=<b>")).statusCode).toBe(400);
     expect((await ask("agent=../x&model=claude-opus-5-5")).statusCode).toBe(400);
     expect((await ask("agent=builder")).statusCode).toBe(400);
+    expect((await ask("agent=builder&model=claude-opus-5-5&session=<x>")).statusCode).toBe(400);
+    expect((await ask("agent=builder&model=claude-opus-5-5&project=%3Cx%3E")).statusCode).toBe(400);
   });
 });
 
 describe("parseModelAction", () => {
-  it("reads approve and remove, and nothing else", () => {
-    const good = { type: "model_approve", agentId: "builder", model: "claude-opus-5-5" };
-    expect(parseModelAction(JSON.stringify(good))).toEqual({
+  const approve = { type: "model_approve", agentId: "builder", model: "claude-opus-5-5", scope: "thread" };
+
+  it("reads an approve with its reach", () => {
+    expect(parseModelAction(JSON.stringify(approve))).toEqual({
       action: "approve",
       agentId: "builder",
       model: "claude-opus-5-5",
+      scope: "thread",
     });
-    expect(parseModelAction(JSON.stringify({ ...good, type: "model_remove" }))).toEqual({
+  });
+
+  it("reads a remove with the reach and key it names", () => {
+    const remove = { type: "model_remove", scope: "project", key: "next-game", model: "claude-opus-5-5" };
+    expect(parseModelAction(JSON.stringify(remove))).toEqual({
       action: "remove",
-      agentId: "builder",
+      scope: "project",
+      key: "next-game",
       model: "claude-opus-5-5",
     });
-    expect(parseModelAction(JSON.stringify({ ...good, model: "<script>" }))).toBeUndefined();
-    expect(parseModelAction(JSON.stringify({ ...good, agentId: 7 }))).toBeUndefined();
-    expect(parseModelAction(JSON.stringify({ ...good, type: "answer" }))).toBeUndefined();
+  });
+
+  it("ignores anything else", () => {
+    expect(parseModelAction(JSON.stringify({ ...approve, scope: "everyone" }))).toBeUndefined();
+    expect(parseModelAction(JSON.stringify({ ...approve, scope: undefined }))).toBeUndefined();
+    expect(parseModelAction(JSON.stringify({ ...approve, model: "<script>" }))).toBeUndefined();
+    expect(parseModelAction(JSON.stringify({ ...approve, agentId: 7 }))).toBeUndefined();
+    expect(parseModelAction(JSON.stringify({ ...approve, type: "answer" }))).toBeUndefined();
+    expect(
+      parseModelAction(
+        JSON.stringify({ type: "model_remove", scope: "thread", key: "<x>", model: "claude-opus-5-5" }),
+      ),
+    ).toBeUndefined();
     expect(parseModelAction("not json")).toBeUndefined();
   });
 });

@@ -1,10 +1,13 @@
 import {
   MODEL_NAME,
+  type RunsIn,
   modelAlerts,
   verdict,
   type AlertTeamMember,
   type ModelAlert,
+  type ApprovalScope,
   type ModelApproval,
+  type ModelSubject,
 } from "@parks-and-recs/core";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
@@ -13,20 +16,35 @@ import type { OfficeMessage } from "../bus/office-messages.ts";
 export interface ApprovalStore {
   list(): ModelApproval[];
   add(approval: ModelApproval): void;
-  remove(agentId: string, model: string): boolean;
+  remove(scope: ApprovalScope, key: string, model: string): boolean;
 }
 
 /** What a window shows for the model rule: the owner's standing approvals and every open alert. */
 export interface ModelRulesView {
   readonly approvals: readonly ModelApproval[];
   readonly alerts: readonly ModelAlert[];
+  /** The thread each teammate's deciding session is, so a window can tell which approval covers which chip. */
+  readonly sessions: Readonly<Record<string, string>>;
 }
 
 export interface ModelRulesDeps {
   readonly store: ApprovalStore;
   readonly team: readonly AlertTeamMember[];
   /** What each agent's deciding session reported right now (the projection's snapshot). */
-  readonly agents: () => readonly { readonly agentId: string; readonly model?: string | undefined }[];
+  readonly agents: () => readonly {
+    readonly agentId: string;
+    readonly model?: string | undefined;
+    readonly sessionId?: string | undefined;
+    readonly project?: string | undefined;
+    readonly runsIn?: RunsIn | undefined;
+  }[];
+  /**
+   * The threads still running. A thread approval ends with its thread: once its session is not in this set, the
+   * next change drops it. Left out, thread approvals stay until you remove them.
+   */
+  readonly liveSessions?: () => ReadonlySet<string>;
+  /** The project a thread belongs to, as far as the office has heard (for "Allow <model> for <project>" on a question). */
+  readonly projectOf?: (sessionId: string) => string | undefined;
   readonly bus: EventBus<OfficeMessage>;
   /** Today's local date, "2026-12-08", for the approval's date. */
   readonly today: () => string;
@@ -55,7 +73,9 @@ export class ModelRules {
   start(): void {
     this.#shown = JSON.stringify(this.view());
     this.#unsubscribe = this.#deps.bus.subscribe((message) => {
-      if (message.kind === "agent_changed") this.#publishIfChanged();
+      if (message.kind !== "agent_changed") return;
+      this.#dropEndedThreads();
+      this.#publishIfChanged();
     });
   }
 
@@ -66,44 +86,84 @@ export class ModelRules {
 
   view(): ModelRulesView {
     const approvals = this.#deps.store.list();
+    const agents = this.#deps.agents();
     return {
       approvals,
-      alerts: modelAlerts({ team: this.#deps.team, agents: this.#deps.agents(), approvals }),
+      alerts: modelAlerts({ team: this.#deps.team, agents, approvals }),
+      sessions: Object.fromEntries(
+        agents.flatMap((agent) => (agent.sessionId === undefined ? [] : [[agent.agentId, agent.sessionId]])),
+      ),
     };
   }
 
-  /** Whether this agent may use this model: by the house rule or a standing approval. */
-  isApproved(agentId: string, model: string): boolean {
-    return verdict(agentId, model, this.#deps.store.list()).ok;
+  /** Whether this subject may use this model: by the house rule or a standing approval of any reach. */
+  isApproved(subject: ModelSubject, model: string): boolean {
+    return verdict(subject, model, this.#deps.store.list()).ok;
   }
 
   /**
-   * The owner pressed Approve on an alert. Only a model that is an open alert for that agent can be approved
-   * here, so a window cannot grant an agent a model nobody asked about.
+   * The owner pressed an "Allow <model> for ..." button on a note. Only a model that is an open note for that
+   * teammate can be approved here, so a window cannot grant a model nobody asked about. The reach's key (the
+   * thread, the project, the teammate) comes from the note itself, never from the window, so a press can only
+   * ever approve what the note is about. A thread or project the office cannot name is refused.
    */
-  approveAlert(agentId: string, model: string): boolean {
-    const open = this.view().alerts.some((alert) => alert.agentId === agentId && alert.model === model);
-    if (!open) return false;
-    this.#deps.store.add({ agentId, model, approvedOn: this.#deps.today() });
+  approveNote(agentId: string, model: string, scope: ApprovalScope): boolean {
+    const note = this.view().alerts.find((alert) => alert.agentId === agentId && alert.model === model);
+    if (note === undefined) return false;
+    const key =
+      scope === "agent"
+        ? agentId
+        : note.where !== "session"
+          ? undefined
+          : scope === "thread"
+            ? note.sessionId
+            : note.project;
+    if (key === undefined) return false;
+    this.#deps.store.add({ scope, key, model, approvedOn: this.#deps.today() });
     this.#publishIfChanged();
     return true;
   }
 
   /**
-   * The owner pressed "Always for <name>" on a model question in Needs you. Only the live window calls this, and
-   * only for a question the hook really asked.
+   * The owner pressed "Allow <model> for this thread" on a helper question in Needs you. Only the live window
+   * calls this, and only for a question the hook really asked; the thread is the question's own session.
    */
-  approveAsked(agentId: string, model: string): void {
+  approveAsked(
+    asker: { readonly agentId: string; readonly sessionId: string },
+    model: string,
+    scope: ApprovalScope,
+  ): void {
     if (!MODEL_NAME.test(model)) return;
-    this.#deps.store.add({ agentId, model, approvedOn: this.#deps.today() });
+    const key =
+      scope === "thread"
+        ? asker.sessionId
+        : scope === "project"
+          ? this.#deps.projectOf?.(asker.sessionId)
+          : asker.agentId;
+    if (key === undefined) return;
+    this.#deps.store.add({ scope, key, model, approvedOn: this.#deps.today() });
     this.#publishIfChanged();
   }
 
+  /** Hiring an agent on a bigger model is the owner's OK for that teammate, everywhere. */
+  approveForTeammate(agentId: string, model: string): void {
+    this.approveAsked({ agentId, sessionId: agentId }, model, "agent");
+  }
+
   /** The owner pressed Remove: the next use asks again. */
-  remove(agentId: string, model: string): boolean {
-    const removed = this.#deps.store.remove(agentId, model);
+  remove(scope: ApprovalScope, key: string, model: string): boolean {
+    const removed = this.#deps.store.remove(scope, key, model);
     if (removed) this.#publishIfChanged();
     return removed;
+  }
+
+  /** A thread approval ends with its thread: drop each one whose thread is no longer running. */
+  #dropEndedThreads(): void {
+    const live = this.#deps.liveSessions?.();
+    if (live === undefined) return;
+    for (const approval of this.#deps.store.list())
+      if (approval.scope === "thread" && !live.has(approval.key))
+        this.#deps.store.remove("thread", approval.key, approval.model);
   }
 
   #publishIfChanged(): void {
