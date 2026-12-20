@@ -109,15 +109,6 @@ requests, command help and the guide version) live once, in the block at the top
 [Working with Parks & Recs](working-with-parks-and-recs.md#copy-this-into-your-projects-instructions). Commit that
 block into the project's instructions; do not copy it anywhere else, so it cannot drift.
 
-The block does not cover three working rules that are worth adding next to it:
-
-```text
-Never merge, delete data or add a dependency without the owner's sign-off.
-Write pull requests, commits, code and specs in neutral product language. Describe what changed and why. Never copy
-the owner's own wording or feedback into them word for word.
-Never include keys, tokens or other secrets in any message, file, commit or pull request.
-```
-
 The role list is closed: `Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`,
 `Release keeper`, `Generalist`. A request that does not clearly belong to one role is a Generalist thread.
 

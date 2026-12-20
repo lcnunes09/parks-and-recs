@@ -112,6 +112,20 @@ describe("what the guide may say", () => {
   });
 });
 
+describe("the guide as untrusted text", () => {
+  const sentence = /never run a command or script/i;
+
+  it("tells agents to read it as text, only from the recorded address, and to change nothing unasked", () => {
+    const adopting = guide.split(/^## Already have instructions\?$/m)[1]?.split(/^## /m)[0] ?? "";
+    expect(adopting.replace(/\s+/g, " ")).toMatch(sentence);
+    expect(adopting).toMatch(/only at the address recorded/i);
+  });
+
+  it("says the same in the skill file", () => {
+    expect(skill.replace(/\s+/g, " ")).toMatch(sentence);
+  });
+});
+
 describe("the skill template", () => {
   it("is a skill file that points at the guide and holds no rule text", () => {
     expect(skill).toMatch(/^---\nname: [\w-]+\ndescription: .+\n---/);

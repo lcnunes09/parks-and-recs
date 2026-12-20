@@ -24,7 +24,7 @@ export const GUIDE_CHANGES: readonly GuideChange[] = [
   {
     version: 1,
     summary:
-      "First version: one guide for any project, a block to copy, a way to adopt it without overwriting, and three new shared rules (ask for a release, keep the command help complete, follow the guide version).",
+      "First version: one guide for any project, a block to copy, a way to adopt it without overwriting, and six new shared rules (ask for a release, keep the command help complete, follow the guide version, and the three privacy and safety rules).",
     projectDoes:
       "Run the adoption steps, then add the block to the project's instructions once the owner agrees.",
   },

@@ -14,4 +14,7 @@ export const STANDING_RULES: readonly string[] = [
   "When merged work is worth shipping, tell the owner a release is needed and ask the Release keeper through the reporter's release request. Only the owner's own press publishes.",
   "When the project has its own command line tool, add every new command to its help, with an example, in the same change.",
   "Follow the Parks & Recs guide version recorded in your instructions. At the start of a thread, if you can read the guide and its version is newer, tell the owner what changed and propose the update; never apply it silently.",
+  "Never merge, delete data or add a dependency without the owner's sign-off.",
+  "Write pull requests, commits, code and specs in neutral product language: describe what changed and why, and never copy the owner's own words into them.",
+  "Never include keys, tokens or other secrets in any message, file, commit or pull request.",
 ];
