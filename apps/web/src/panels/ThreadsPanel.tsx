@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import {
   MODEL_TOOL,
   type FeatureView,
@@ -137,7 +137,13 @@ function Row({
       {...(row.state === "needs" ? { "data-waiting": true } : {})}
     >
       <div className="thread-top">
-        <button type="button" className="thread-title" aria-expanded={open} onClick={onToggle}>
+        <button
+          type="button"
+          className={`thread-title${row.titleMissing === true ? " needs-fixing" : ""}`}
+          aria-expanded={open}
+          onClick={onToggle}
+        >
+          {row.titleMissing === true && <FixMark />}
           {row.title}
         </button>
         {row.links.thread !== undefined && (
@@ -174,7 +180,12 @@ function Row({
             </>
           )}
           {row.doing !== undefined && <span className="doing"> · {row.doing}</span>}
-          {row.roleMissing === true && <span className="role-mark">Role not chosen</span>}
+          {row.roleMissing === true && row.titleMissing !== true && (
+            <span className="role-mark needs-fixing">
+              <FixMark />
+              Needs fixing: no role
+            </span>
+          )}
           {row.ask?.tool !== undefined && <span className="gate"> · {toolActionWords(row.ask.tool)}</span>}
         </p>
         {question !== undefined && props.onAnswer !== undefined && (
@@ -261,6 +272,16 @@ const ROLE_CHOICES: readonly (readonly [key: string, name: string])[] = [
   ["release keeper", "Release keeper"],
   ["ux designer", "UX designer"],
 ];
+
+/** The warning triangle of a "Needs fixing" line: words carry the meaning, the mark only helps the eye. */
+function FixMark(): ReactElement {
+  return (
+    <svg className="fix-mark" viewBox="0 0 16 16" aria-hidden="true" width="14" height="14">
+      <path d="M8 1.8 15 14H1z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M8 6v4M8 11.6v.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 /**
  * One tap per role, always visible on a "Role not chosen" row however many there are (section 13 of the Team Area

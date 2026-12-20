@@ -100,6 +100,8 @@ export interface PanelRow {
   readonly steps: readonly PanelStep[];
   /** The thread named no role, so the row offers the choice of one (even while it also asks something). */
   readonly roleMissing?: true;
+  /** The thread reported no title: the row says it needs fixing, never a made-up name (show-real-thread-titles). */
+  readonly titleMissing?: true;
   readonly holder?: PanelHolder;
   /** The badge with its number, and the one Thread link. Either is absent when the office has no address. */
   readonly links: {
@@ -434,7 +436,7 @@ function featureRow(
   };
 }
 
-function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number, names: ProjectNames): PanelRow {
+function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): PanelRow {
   const holder = holderOf(rows, thread.teammate, thread.model);
   const holderRow = rows.find((r) => r.agentId === thread.teammate);
   let state: RowState = "quiet";
@@ -463,7 +465,8 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number, names:
   return {
     key: `thread:${thread.sessionId}`,
     phase,
-    title: thread.title ?? untitledName(thread, names),
+    title: thread.title ?? missingTitleWords(thread.roleMissing === true),
+    ...(thread.title === undefined ? { titleMissing: true as const } : {}),
     project: thread.project,
     state,
     stateWords,
@@ -517,39 +520,24 @@ function chatRow(chat: ChatRow): PanelRow {
   };
 }
 
-/** Branches the tools make up themselves ("claude/project-thread-0p5qwz"): a code, not something a person chose. */
-const MADE_UP_BRANCH = /^claude\/.*-([a-z0-9]{4,12})$/i;
-
 /**
- * What an untitled thread is called: "Untitled thread in next-game · 0p5qwz", never the made-up branch code. The
- * short code tells two untitled threads of one project apart: the tail of the made-up branch, else the end of the
- * session id. A branch a person chose says something, so it is kept (cleanup-gaps).
+ * What a row says when its thread reported no title (show-real-thread-titles, section 20.4 of the Team Area Threads
+ * drawing): a plain warning, never a branch name, a project name or a made-up label.
  */
-function untitledName(
-  thread: { readonly project: string; readonly sessionId: string; readonly branch?: string },
-  names: ProjectNames,
-): string {
-  const branch = thread.branch?.trim();
-  const code = branch === undefined ? undefined : MADE_UP_BRANCH.exec(branch);
-  if (branch !== undefined && branch !== "" && code === null) return branch;
-  const short = code?.[1] ?? thread.sessionId.slice(-6);
-  return `Untitled thread in ${projectLabel(thread.project, names)} · ${short}`;
+function missingTitleWords(roleAlsoMissing: boolean): string {
+  return roleAlsoMissing ? "Needs fixing: no title and no role" : "Needs fixing: no title";
 }
 
 /** The text itself, or nothing when there is none. */
 const nonEmpty = (text: string | undefined): string | undefined =>
   text === undefined || text === "" ? undefined : text;
 
-function lineRows(
-  threads: ThreadBoard,
-  rows: readonly AgentRow[],
-  now: number,
-  names: ProjectNames,
-): PanelRow[] {
+function lineRows(threads: ThreadBoard, rows: readonly AgentRow[], now: number): PanelRow[] {
   return threads.waiting.map((thread, index) => ({
     key: `line:${thread.sessionId}`,
     phase: "seat" as const,
-    title: nonEmpty(titleWithoutRole(thread.sessionName)) ?? untitledName(thread, names),
+    title: nonEmpty(titleWithoutRole(thread.sessionName)) ?? missingTitleWords(false),
+    ...(nonEmpty(titleWithoutRole(thread.sessionName)) === undefined ? { titleMissing: true as const } : {}),
     project: thread.project,
     state: "line" as const,
     stateWords: inLineWords(thread, index + 1, now, rows),
@@ -659,8 +647,8 @@ export function buildThreadPanel({
   const cards = releases === undefined ? undefined : [...releases.open, ...releases.held, ...releases.done];
   const every: PanelRow[] = [
     ...features.map((f) => featureRow(f, rows, now, cards)),
-    ...threads.lone.map((t) => loneRow(t, rows, now, names)),
-    ...lineRows(threads, rows, now, names),
+    ...threads.lone.map((t) => loneRow(t, rows, now)),
+    ...lineRows(threads, rows, now),
     ...(threads.chats ?? []).map(chatRow),
   ];
   const held = new Set(every.flatMap((r) => (r.holder === undefined ? [] : [r.holder.agentId])));

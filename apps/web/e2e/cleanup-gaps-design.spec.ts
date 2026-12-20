@@ -45,9 +45,9 @@ for (const view of VIEWS) {
       await page.setViewportSize({ width: view.width, height: view.height });
       await page.emulateMedia({ colorScheme: scheme });
       await open(page);
-      await expect(page.getByText("Untitled thread in next-game · 0p5qwz").first()).toBeAttached();
+      await expect(page.getByText(/Needs fixing: no title/).first()).toBeAttached();
       if (view.name === "desktop") {
-        await expect(page.getByText("Untitled thread in next-game · o5qa91").first()).toBeVisible();
+        await expect(page.getByText(/Needs fixing: no title/).first()).toBeVisible();
       }
       await expect(page.getByText("claude/project-thread-0p5qwz")).toHaveCount(0);
       await page.screenshot({ path: `${SHOTS}/untitled-${view.name}-${scheme}.png` });

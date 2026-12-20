@@ -151,6 +151,10 @@ The reporter sends only the matched values: a role from the closed list and a fe
 The rest of the message never leaves the computer. The first role found is kept for the thread's life; a feature
 named by the branch wins over the line.
 
+The thread's **title** is read separately and from more places: the title the app passes with each note, then the
+`Thread title:` line, then the name the thread's session log records. When none is found the row says "Needs fixing:
+no title" in yellow. See [Seating threads](thread-seating.md).
+
 **What this means for whoever starts threads:**
 
 - Put `Role:` and `Feature:` as the first two lines of the thread's instructions, one under the other. Also start the

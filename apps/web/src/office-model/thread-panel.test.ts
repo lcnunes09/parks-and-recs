@@ -214,37 +214,30 @@ describe("the title of a row with no name (fix-thread-names-and-status)", () => 
       },
     }).groups[0]?.rows[0]?.title;
 
-  it("names a thread waiting in line that has only a made-up branch code by its project and the code's tail", () => {
-    expect(lineTitleOf({ branch: "claude/project-thread-zgwgq6" })).toBe(
-      "Untitled thread in parks-and-recs · zgwgq6",
-    );
+  it("never names a thread in line by its branch or its session: it says Needs fixing: no title", () => {
+    expect(lineTitleOf({ branch: "claude/project-thread-zgwgq6" })).toBe("Needs fixing: no title");
+    expect(lineTitleOf({ sessionId: "cse_01ABCDEFGHJKMNPQRSTVWXYZ12" })).toBe("Needs fixing: no title");
   });
 
-  it("uses the short end of the session id when a thread in line has no branch at all", () => {
-    expect(lineTitleOf({ sessionId: "cse_01ABCDEFGHJKMNPQRSTVWXYZ12" })).toBe(
-      "Untitled thread in parks-and-recs · WXYZ12",
-    );
-  });
-
-  it("calls an untitled thread by its project's name and a short code, not the branch code", () => {
+  it("says Needs fixing: no title, never a made-up name or the branch, for an untitled thread", () => {
     expect(titleOf({ branch: "claude/project-thread-0p5qwz", project: "next-game" })).toBe(
-      "Untitled thread in next-game · 0p5qwz",
+      "Needs fixing: no title",
     );
+    expect(titleOf({ branch: "fix/export-button" })).toBe("Needs fixing: no title");
+    expect(titleOf({ branch: "work" })).toBe("Needs fixing: no title");
   });
 
-  it("uses the name the owner gave the project", () => {
-    const result = panel({
-      names: { "next-game": "Next Game" },
-      threads: {
-        lone: [lone({ project: "next-game", branch: "claude/project-thread-0p5qwz" })],
-        waiting: [],
-      },
-    });
-    expect(result.groups[0]?.rows[0]?.title).toBe("Untitled thread in Next Game · 0p5qwz");
+  it("says Needs fixing: no title and no role when the role is missing too, and flags the row", () => {
+    const [row] =
+      panel({ threads: { lone: [lone({ roleMissing: true })], waiting: [] } }).groups[0]?.rows ?? [];
+    expect(row).toMatchObject({ title: "Needs fixing: no title and no role", titleMissing: true });
   });
 
-  it("keeps a branch a person chose, which says something", () => {
-    expect(titleOf({ branch: "fix/export-button" })).toBe("fix/export-button");
+  it("flags no row, and shows the title as it is, when a thread has one", () => {
+    const [row] =
+      panel({ threads: { lone: [lone({ title: "Fix export" })], waiting: [] } }).groups[0]?.rows ?? [];
+    expect(row?.title).toBe("Fix export");
+    expect(row).not.toHaveProperty("titleMissing");
   });
 
   it("never shows the made-up branch code as the name", () => {
@@ -319,7 +312,7 @@ describe("a thread with no feature", () => {
 
   it("says Untitled thread and draws no steps when nothing is known", () => {
     const [thread] = panel({ threads: { lone: [lone()], waiting: [] } }).groups[0]?.rows ?? [];
-    expect(thread?.title).toBe("Untitled thread in parks-and-recs · s1");
+    expect(thread?.title).toBe("Needs fixing: no title");
     expect(thread?.steps).toEqual([]);
   });
 

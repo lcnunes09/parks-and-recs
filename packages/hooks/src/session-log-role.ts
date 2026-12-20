@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { readFirstMessage } from "./first-message.ts";
+import { readLogTitle } from "./session-title.ts";
 import type { ReporterDeps } from "./reporter.ts";
 
 /* eslint-disable security/detect-non-literal-fs-filename --
@@ -16,6 +17,7 @@ export function realSessionLog(
   home: string = homedir(),
 ): NonNullable<ReporterDeps["sessionLog"]> {
   const markers = join(folder, "role-read");
+  const titles = join(folder, "title-sent");
   return {
     firstMessage: (payload) =>
       readFirstMessage(
@@ -24,6 +26,24 @@ export function realSessionLog(
           : undefined,
         home,
       ),
+    title: (payload) =>
+      readLogTitle(
+        typeof payload === "object" && payload !== null && "transcript_path" in payload
+          ? payload.transcript_path
+          : undefined,
+        home,
+      ),
+    titleSent: (sessionId) => {
+      try {
+        return readFileSync(join(titles, sessionId), "utf8");
+      } catch {
+        return undefined;
+      }
+    },
+    markTitle: (sessionId, title) => {
+      mkdirSync(titles, { recursive: true });
+      writeFileSync(join(titles, sessionId), title);
+    },
     isRead: (sessionId) => existsSync(join(markers, sessionId)),
     markRead: (sessionId) => {
       mkdirSync(markers, { recursive: true });

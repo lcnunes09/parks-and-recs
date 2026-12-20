@@ -5031,3 +5031,33 @@ a.thread-link {
 .checks-note code {
   font-size: 12px;
 }
+
+/* "Needs fixing" lines (show-real-thread-titles, section 20.4): yellow with a triangle, so colour is never alone. */
+:root {
+  --fix-bg: #fff4e0;
+  --fix-line: #e0b060;
+  --fix-text: #7a4a00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fix-bg: #3a2e1a;
+    --fix-line: #8a6a2a;
+    --fix-text: #f2c98a;
+  }
+}
+.fix-mark {
+  flex: none;
+  margin-right: 5px;
+  vertical-align: -2px;
+}
+.thread-title.needs-fixing {
+  color: var(--fix-text);
+  background: var(--fix-bg);
+  border-radius: 6px;
+  padding: 0 6px;
+}
+.role-mark.needs-fixing {
+  border: 1px solid var(--fix-line);
+  background: var(--fix-bg);
+  color: var(--fix-text);
+}
