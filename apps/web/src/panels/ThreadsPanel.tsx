@@ -535,7 +535,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
           }
           onAnswer={props.onAnswer}
         />
-        <ModelNotes rows={rows} alerts={modelRules.alerts} onModelAction={props.onModelAction} />
+        <ModelNotes rows={rows} alerts={modelRules.alerts} />
         {shown.map((group) => (
           <section key={group.project} className="thread-group" aria-label={group.name}>
             <button

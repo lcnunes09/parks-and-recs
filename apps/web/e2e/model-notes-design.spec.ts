@@ -2,11 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { TestOffice } from "./office.ts";
 
 /**
- * Design check for the calm model note (approve-model-changes, section 18 of the approved drawing).
- * It takes the same screenshots on every run, light and dark, desktop and phone, so a reviewer can put them next
- * to the drawing. It checks the facts a picture cannot prove: the Models group is there above the projects, it is
- * not counted in Needs you, nothing says "Keep the rule", and the buttons say what they cover. How it looks is a
- * human call against the drawing.
+ * Design check for the small model warning (approve-model-changes, task 7.11).
+ * It takes the same screenshots on every run, light and dark, desktop and phone, so a reviewer can look at them.
+ * It checks the facts a picture cannot prove: the Models group is there above the projects, it says which thread
+ * uses which model, its only button is Dismiss, and Dismiss hides one warning and nothing else. How it looks is a
+ * human call.
  */
 const office = new TestOffice();
 const SHOTS = "design-shots";
@@ -16,7 +16,7 @@ test.describe.configure({ timeout: 120_000 });
 test.beforeAll(async () => {
   test.setTimeout(90_000);
   await office.start();
-  // Two threads of one project on Opus (so the project button says it covers 2), and a third, in the cloud.
+  // Two threads of one project on Opus, and a third, in the cloud.
   await office.post("session_started", "builder", {
     sessionId: "note-1",
     project: "next-game",
@@ -64,16 +64,14 @@ for (const view of VIEWS) {
 
       const models = page.getByRole("region", { name: "Models" });
       await expect(models).toBeVisible();
-      await expect(models).toContainText("3 notes");
-      await expect(models).toContainText("Nothing is stopped.");
-      // Two notes whole, the third behind "Show 1 more".
+      await expect(models).toContainText("3 warnings");
+      await expect(models).toContainText("Using Opus 5.5, not your default Sonnet 5.5");
+      // Two warnings whole, the third behind "Show 1 more".
       await expect(models.getByRole("button", { name: "Show 1 more" })).toBeVisible();
-      // Buttons say what they cover; one project button for the two next-game threads.
-      await expect(
-        models.getByRole("button", { name: /Allow Opus 5.5 for next-game.*covers 2 threads/ }),
-      ).toHaveCount(1);
-      // Nothing that hides a note or pretends to fix it.
-      await expect(models.getByRole("button", { name: /keep the rule|hide|dismiss/i })).toHaveCount(0);
+      // One button on a warning, and it is Dismiss: no allow, no help, no Copy, no plan-limit line.
+      await expect(models.getByRole("button", { name: /allow|copy|keep the rule/i })).toHaveCount(0);
+      await expect(models.getByRole("button", { name: "Dismiss" })).toHaveCount(2);
+      await expect(models).not.toContainText(/plan limit|\/model|nothing (is|has) stopped/i);
       // The Models group sits above the project groups.
       const order = await page.evaluate(() => {
         const notes = document.querySelector(".model-notes");
@@ -88,21 +86,19 @@ for (const view of VIEWS) {
       await models.screenshot({ path: `${SHOTS}/model-notes-${view.name}-${scheme}.png` });
 
       await models.getByRole("button", { name: "Show 1 more" }).click();
-      await expect(models.getByText("Using: Fable 5.2")).toBeVisible();
+      await expect(models.getByText("Using Fable 5.2, not your default Sonnet 5.5")).toBeVisible();
       await page.screenshot({ path: `${SHOTS}/model-notes-${view.name}-${scheme}-page.png` });
     });
   }
 }
 
-test("allowing for the project clears both notes at once and leaves one quiet line", async ({ page }) => {
+test("dismissing one warning hides only it and records nothing in the Control tower", async ({ page }) => {
   await open(page);
   const models = page.getByRole("region", { name: "Models" });
-  await models.getByRole("button", { name: /Allow Opus 5.5 for next-game/ }).click();
-  await expect(models).toContainText("Allowed for next-game.");
-  await expect(models).toContainText("1 note");
+  await models.getByRole("button", { name: "Dismiss" }).first().click();
+  await expect(models).toContainText("2 warnings");
   await page.getByRole("tab", { name: /^(Control tower|Tower)/ }).click();
-  await expect(page.getByRole("region", { name: "Your model approvals" })).toContainText(
-    "Everything in next-game may use Opus 5.5",
+  await expect(page.getByRole("region", { name: "Your model approvals" })).not.toContainText(
+    /may use Opus 5.5/,
   );
-  await page.screenshot({ path: `${SHOTS}/model-notes-control-tower.png` });
 });

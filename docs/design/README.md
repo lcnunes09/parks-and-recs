@@ -57,16 +57,14 @@ so a difference is always a decision and never an accident.
   a cloud-only day, and have a third card, "Plan: Weekly · Fable", that reads "Not reported by Claude Code yet"
   until Claude Code reports that limit ([`tokens-plan-meters.png`](prototype-v6/tokens-plan-meters.png)). These sections are drawn by the UX designer in the built page first; the prototype artifact itself is not edited by this change
   (other changes are editing it), so it does not show the section yet.
-  Version 6.11 (approve-model-changes, section 18 of the Team Area Threads drawing, 2026-12-20): the calm model
-  note. A model you did not approve shows in its own **Models** group above the projects ("Nothing is stopped",
-  slate and dashed, never red), not in Needs you and not in its number, lantern, N key or tab title. Each note
-  names the thread, project and pull request, says "Using" or "Set to" and "Your rule: Sonnet 5.5", and offers only
-  buttons that record an approval and say what they cover ("Allow Opus 5.5 for this thread", "Allow Opus 5.5 for
-  next-game · covers 2 threads"); help for switching back is plain words with a Copy only for fixed text. The row
-  chip reads "Opus 5.5 · not approved". The Control tower lists each approval with its reach and Remove. Built as
-  drawn; the design check is `e2e/model-notes-design.spec.ts` and the pictures are in
-  [`model-notes/`](model-notes/) (light and dark, desktop and phone, and the Control tower). The prototype artifact
-  itself is not edited by the build.
+  Version 6.12 (approve-model-changes, task 7.11, 2026-12-20): the model note shrinks to a small warning. A model that
+  is not your default shows in the **Models** group above the projects (slate, never red, not in Needs you or its
+  number, lantern, N key or tab title). Each warning names the thread, then the teammate, then the project and links,
+  then one line ("Using Opus 5.5, not your default Sonnet 5.5", or "Set to ..." for a shift or the roster) and one
+  **Dismiss** button. Dismiss hides that thread on that model, is remembered on this computer, and records and
+  changes nothing. There are no allow buttons, no plan-limit line, no help text and no Copy. The row chip still
+  reads "Opus 5.5 · not approved". The design check is `e2e/model-notes-design.spec.ts`; pictures are in
+  [`model-notes/`](model-notes/) (`before-*` is the earlier, larger note; the others are the new warning).
 - Version 5, 2026-12-04: the compact left column with slim scrollbars, always in the lakeside park.
 - Reference screenshots (sample data), in [`prototype-v6/`](prototype-v6/):
 
