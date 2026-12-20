@@ -109,6 +109,11 @@ curl http://127.0.0.1:4317/health     # {"status":"ok"}
 | `~/.parks-and-recs/dashboard.env`   | the read-only dashboard key for widgets, readable only by you            |
 | `~/.parks-and-recs/logs/office.log` | the office log on macOS (`journalctl --user -u parks-and-recs` on Linux) |
 
+**Keep `office.env` out of the project folder.** The real file is the one in your home folder. If a copy ends up
+inside the project (made by hand, say), git ignores it, the commit check refuses to commit it, and the setup tells
+you. Move it with one command: `sh scripts/move-office-env.sh`. It makes the file private (mode 600), never
+overwrites a file already in place, and never prints a value.
+
 The office only listens on `127.0.0.1`, so nothing else on your Wi-Fi or the internet can reach it.
 
 ## Connect Claude Code

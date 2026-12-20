@@ -168,3 +168,23 @@ export const restartStep: SetupStep = {
     ];
   },
 };
+
+/**
+ * The office's keys belong in `~/.parks-and-recs/office.env`, outside the project, so a careless `git add .`
+ * can never commit them. If a copy sits inside the project folder, this says so and where the one command
+ * is that moves it. It never moves, reads or prints the file itself.
+ */
+export const strayKeyFileStep: SetupStep = {
+  name: "Keys file location",
+  run({ system }) {
+    const stray = join(system.repoDir, "office.env");
+    if (!system.exists(stray)) return Promise.resolve([{ name: this.name, status: "already" }]);
+    return Promise.resolve([
+      {
+        name: this.name,
+        status: "needs_you",
+        note: "an office.env sits inside the project folder, where it could be committed by mistake. The real file lives at ~/.parks-and-recs/office.env. Move it safely with: sh scripts/move-office-env.sh",
+      },
+    ]);
+  },
+};
