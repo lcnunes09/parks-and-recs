@@ -170,6 +170,18 @@ export {
   type ModelRules,
 } from "./model-rule.ts";
 export {
+  hasNewArrival,
+  nextReadyList,
+  pillWords,
+  pullRequestUrl,
+  readWords,
+  readyCount,
+  readyOwners,
+  type ReadyOwner,
+  SHOWN_AT_FIRST,
+  type ReadyListEntry,
+} from "./ready-to-merge.ts";
+export {
   badgedIcon,
   BASE_TITLE,
   needsYouQueue,

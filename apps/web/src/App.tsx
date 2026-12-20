@@ -24,7 +24,9 @@ import { KeyHelp } from "./panels/KeyHelp.tsx";
 import { OfflineBanner } from "./panels/OfflineBanner.tsx";
 import { ProjectsTab } from "./panels/ProjectsTab.tsx";
 import { SummaryLine } from "./panels/SummaryLine.tsx";
+import { ReadyToMergePill } from "./panels/ReadyToMergePill.tsx";
 import { Tabs } from "./panels/Tabs.tsx";
+import { useReadyToMerge } from "./panels/use-ready-to-merge.ts";
 import { NoDeskLabel } from "./panels/NoDeskLabel.tsx";
 import { ThreadsPanel } from "./panels/ThreadsPanel.tsx";
 import { TokensTab } from "./panels/TokensTab.tsx";
@@ -45,6 +47,8 @@ import {
   nameOf,
   nameOrId,
   needsYouQueue,
+  readyCount,
+  readyOwners,
   type FullLook,
   type ReleasesView,
 } from "./office-model/index.ts";
@@ -301,7 +305,11 @@ export function App({
   }, [panelRows, archive, questions, onAnswer, features]);
   // One number for everything that waits on you: the summary line, the panel, the tab, the lantern and the N key.
   const waitingOnYou = queue.count + officeCode.waiting.length + releaseNeedsYou(releases).length;
-  useTabAlert(queue.count, alerts.tabCount && status !== "no-key", iconSvg);
+  // Pull requests ready to merge: their own count and list, read from the same GitHub reading as the row chips.
+  // Never part of the Needs you queue above, the lantern, the N key or any sound.
+  const readyToMerge = useReadyToMerge(pullRequests);
+  const readyOwnersByKey = useMemo(() => readyOwners(threadPanel), [threadPanel]);
+  useTabAlert(queue.count, alerts.tabCount && status !== "no-key", iconSvg, readyCount(readyToMerge.list));
   useJumpKey(queue.agents, selected, select, alerts.jumpKey && status !== "no-key");
 
   if (status === "no-key") return <KeyHelp />;
@@ -468,6 +476,16 @@ export function App({
       <Tabs
         selected={view}
         onSelect={setView}
+        trailing={
+          <ReadyToMergePill
+            list={readyToMerge.list}
+            now={now}
+            checkedAt={pullRequests.checkedAt}
+            phone={narrow}
+            owners={readyOwnersByKey}
+            pulse={readyToMerge.pulse}
+          />
+        }
         tabs={[
           { id: "office", label: "Office", panel: null },
           {
@@ -499,6 +517,7 @@ export function App({
                 features={features}
                 threads={threads}
                 pullRequestHealth={pullRequestHealth}
+                pullRequestFacts={pullRequestFacts}
                 pullRequestReadAt={pullRequestReadAt}
                 ceoLook={ceoLook}
                 onOpenYou={() => {

@@ -38,9 +38,14 @@ export function nextToShow(agents: readonly string[], current: string | undefine
   return agents.at((at + 1) % Math.max(agents.length, 1));
 }
 
-/** "(2) Parks & Recs office": the number first, so it still shows in a narrow tab. Never a name. */
-export function tabTitle(count: number): string {
-  return count > 0 ? `(${String(count)}) ${BASE_TITLE}` : BASE_TITLE;
+/**
+ * "(2) Parks & Recs office": the number first, so it still shows in a narrow tab. Never a name. Pull requests ready
+ * to merge add their own part after it, "(2) ✓ 3 · Parks & Recs office"; the two figures are never added together.
+ */
+export function tabTitle(count: number, ready = 0): string {
+  const waiting = count > 0 ? `(${String(count)}) ` : "";
+  const merge = ready > 0 ? `✓ ${String(ready)} · ` : "";
+  return `${waiting}${merge}${BASE_TITLE}`;
 }
 
 /**

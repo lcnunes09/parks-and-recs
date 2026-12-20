@@ -26,6 +26,8 @@ export {
 } from "./features.ts";
 export {
   healthByPullRequest,
+  readyToMergePullRequests,
+  type ReadyToMergeEntry,
   healthReadAtByPullRequest,
   minutesBehind,
   READ_BEHIND_MS,
@@ -93,3 +95,18 @@ export {
   type ReleaseTie,
   type ShipRow,
 } from "./release-publish.ts";
+export {
+  allEnded,
+  capLines,
+  knownPullRequests,
+  MAX_LINES,
+  MAX_REMEMBERED_PULL_REQUESTS,
+  newestFirst,
+  pullRequestLines,
+  pullRequestsOnBranch,
+  rememberPullRequest,
+  type CappedLines,
+  type EndedLine,
+  type PullRequestLine,
+  type PullRequestLines,
+} from "./pull-request-lines.ts";

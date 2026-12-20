@@ -106,20 +106,26 @@ export class PullRequestWatch {
     if (current.length === 0 || !this.deps.hasToken) return WATCH_MAX_MS;
     let failed = false;
     let refused = 0;
-    for (const { repo } of current) {
-      try {
-        this.byRepo.set(repo, [...(await this.deps.source.list(repo))]);
-        this.states.set(repo, "read");
-      } catch (error) {
-        if (error instanceof GithubRefusedError) {
-          // The token cannot see this one: drop what it said and carry on with the others.
-          this.byRepo.delete(repo);
-          this.states.set(repo, "refused");
-          refused += 1;
-        } else {
-          failed = true;
+    // One pass over every repository, so the cap on detail reads is shared between them.
+    this.deps.source.beginPass?.();
+    try {
+      for (const { repo } of current) {
+        try {
+          this.byRepo.set(repo, [...(await this.deps.source.list(repo))]);
+          this.states.set(repo, "read");
+        } catch (error) {
+          if (error instanceof GithubRefusedError) {
+            // The token cannot see this one: drop what it said and carry on with the others.
+            this.byRepo.delete(repo);
+            this.states.set(repo, "refused");
+            refused += 1;
+          } else {
+            failed = true;
+          }
         }
       }
+    } finally {
+      this.deps.source.endPass?.();
     }
     const all = current.flatMap((r) => this.byRepo.get(r.repo) ?? []);
     const changed = JSON.stringify(all) !== JSON.stringify(this.records);
