@@ -142,7 +142,30 @@ describe("which pull request a thread's row shows (cleanup-gaps)", () => {
   it("changes nothing when the office reads no pull requests or the thread has no branch", () => {
     expect(pullRequestToShow(`${REPO}#343`, BRANCH, [])).toBe(`${REPO}#343`);
     expect(pullRequestToShow(`${REPO}#343`, undefined, real)).toBe(`${REPO}#343`);
-    expect(pullRequestToShow(undefined, BRANCH, real)).toBeUndefined();
+    expect(pullRequestToShow(undefined, undefined, real)).toBeUndefined();
+    expect(pullRequestToShow(undefined, BRANCH, [])).toBeUndefined();
+  });
+
+  describe("a thread whose note named no pull request", () => {
+    it("shows the newest open pull request on the thread's own branch", () => {
+      expect(pullRequestToShow(undefined, BRANCH, real)).toBe(`${REPO}#369`);
+    });
+
+    it("shows the newest merged one when none is open", () => {
+      expect(pullRequestToShow(undefined, BRANCH, [onBranch(5, "merged"), onBranch(9, "merged")])).toBe(
+        `${REPO}#9`,
+      );
+    });
+
+    it("makes no guess when the branch matches pull requests in more than one repository", () => {
+      const other: PullRequestRecord = { repo: "me/other", number: 4, branch: BRANCH, state: "open" };
+      expect(pullRequestToShow(undefined, BRANCH, [onBranch(1, "open"), other])).toBeUndefined();
+    });
+
+    it("never matches on a shared branch name such as main", () => {
+      const main = (n: number): PullRequestRecord => ({ ...onBranch(n, "open"), branch: "main" });
+      expect(pullRequestToShow(undefined, "main", [main(1)])).toBeUndefined();
+    });
   });
 
   it("looks only in the repository the thread named, never a same-numbered one elsewhere", () => {

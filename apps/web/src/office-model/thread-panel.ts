@@ -202,6 +202,8 @@ function candidatesOf(
   const waiting = new Set(
     panelRows.filter((r) => r.state === "needs" || r.stateWords === ANSWERED_WORDS).map((r) => r.key),
   );
+  // A row that just says Quiet asks nothing, but its pull request ending still settles it (quiet-row-merged-pr).
+  const idle = new Set(panelRows.filter((r) => r.state === "quiet").map((r) => r.key));
   const heard = (id: string | undefined) => rows.find((r) => r.agentId === id)?.lastHeardAt;
   const out = new Map<string, OpenCandidate>();
   for (const f of features) {
@@ -219,6 +221,7 @@ function candidatesOf(
       ...base,
       // With no pull request a row in line settles like an answer: after the same quiet hours (cleanup-gaps).
       waiting: inLine || waiting.has(base.key),
+      ...(idle.has(base.key) ? { idle: true } : {}),
       // The teammate's own row only stands in when the feature has no notes of its own thread: a teammate may hold
       // several threads, and another thread's news must not keep a finished one at home.
       lastNewsAt: Math.max(base.lastNewsAt ?? 0, f.live === undefined ? (heard(holder) ?? 0) : 0),
@@ -226,7 +229,11 @@ function candidatesOf(
   }
   for (const t of threads.lone) {
     const base = loneCandidate(t);
-    out.set(base.key, { ...base, waiting: waiting.has(base.key) });
+    out.set(base.key, {
+      ...base,
+      waiting: waiting.has(base.key),
+      ...(idle.has(base.key) ? { idle: true } : {}),
+    });
   }
   for (const w of threads.waiting) {
     // A thread still waiting for a seat has said nothing since its last note; the same quiet hours archive it.
@@ -345,6 +352,10 @@ function liveness(
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** Whether the current step's thread reported a pull request (one found only by branch never hides the tap). */
+const notedPullRequest = (feature: FeatureView): boolean =>
+  feature.steps.find((s) => s.stage === feature.stage)?.pullRequest !== undefined;
+
 function featureRow(
   feature: FeatureView,
   rows: readonly AgentRow[],
@@ -373,7 +384,7 @@ function featureRow(
     live !== undefined ? waitingWords(live) : holderRow === undefined ? undefined : waitingWords(holderRow);
   const model = feature.steps.find((s) => s.teammate === holderId && s.stage === current)?.model;
   const approveStage =
-    feature.canApprove === true && feature.pullRequest === undefined ? feature.waiting : undefined;
+    feature.canApprove === true && !notedPullRequest(feature) ? feature.waiting : undefined;
   const betweenFor =
     feature.holder === undefined && feature.waiting === undefined ? feature.waitingFor : undefined;
   let state: RowState = "quiet";
