@@ -3,10 +3,10 @@
 ## ADDED Requirements
 
 ### Requirement: A pull request's row says quietly when it needs an update, fails its checks or is ready to merge
-A thread row with a pull request, and that pull request's card on Board, SHALL show one quiet status beside the
-badge while the pull request is open and not a draft: "Needs an update from main" (merge conflicts), "Checks
-failing" or "Ready to merge" (checks passed and no conflicts), the first that applies. Both places SHALL use the
-same words, with no check names or reasons. In every other case no status shows.
+A thread row with a pull request, and that pull request's entry on Board, SHALL show one quiet status chip right
+after the badge while the pull request is open and not a draft: "Needs an update from main" (conflicts), "Checks
+failing" or "Ready to merge" (checks passed, no conflicts), the first that applies. Both places SHALL use the same
+words and look, with no check names or reasons. Otherwise no status shows, and a draft has no "draft" word.
 
 #### Scenario: Merge conflicts
 - **WHEN** a thread's open pull request has merge conflicts with the main line of work
@@ -35,6 +35,50 @@ same words, with no check names or reasons. In every other case no status shows.
 #### Scenario: Several rows, one pull request
 - **WHEN** more than one row carries the same pull request badge
 - **THEN** each of those rows shows the same status
+
+### Requirement: The badge and the status share a pull request line under the title
+A thread row SHALL show the pull request badge and its chip together on a "pull request line" under the title, with
+the Thread link alone at the top right. Board SHALL show the same line under the thread's title in "Doing now" (a
+card on a phone), so Board gains the badge as well as the status. The line is there whether or not a status shows,
+so a status coming or going does not change the row's height.
+
+#### Scenario: A row with a pull request
+- **WHEN** a thread has an open pull request
+- **THEN** its row shows the badge on a line under the title, the chip right after it when one applies, and the Thread link alone at the top right
+
+#### Scenario: A row without a pull request
+- **WHEN** a thread has no pull request
+- **THEN** its row has no pull request line
+
+#### Scenario: Board
+- **WHEN** a teammate's thread has an open pull request
+- **THEN** Board shows the badge and the status under the thread's title in "Doing now", on desktop and on a phone, with the same words as the row
+
+#### Scenario: The status changes
+- **WHEN** a status appears, changes or goes away
+- **THEN** it swaps in place with no animation, and neither the row's height nor the other rows move
+
+#### Scenario: A narrow screen
+- **WHEN** the line is too narrow for the badge and the chip together
+- **THEN** the chip wraps under the badge, its words are never shortened or cut off, and nothing scrolls sideways
+
+### Requirement: The status is quiet information that opens nothing
+The chip SHALL be plain information: it opens nothing, is not reachable by keyboard and has no hover text; the
+badge beside it keeps opening the pull request. Each status SHALL have its own icon, words and calm tint, never the
+orange of something waiting on the owner, readable in light and dark. A screen reader SHALL read the line as one
+phrase, for example "PR 243, Ready to merge", and SHALL NOT announce a change.
+
+#### Scenario: Tapping the chip
+- **WHEN** the owner taps or clicks the chip
+- **THEN** nothing opens or changes
+
+#### Scenario: Three looks, each with its own icon
+- **WHEN** the three statuses are shown
+- **THEN** each has its own icon and words in its own calm tint, none of them orange, and each stays readable in light and dark
+
+#### Scenario: A screen reader
+- **WHEN** a screen reader reaches a row's pull request line
+- **THEN** it reads the badge and the status as one phrase, and a later change of status is not announced
 
 ### Requirement: The status clears by itself
 A pull request's status SHALL change or go away as soon as the office reads that the pull request is different,
@@ -69,7 +113,11 @@ re-run, comment on, merge or message anything because of a status.
 
 #### Scenario: Ready to merge on her list
 - **WHEN** a pull request that is already on her list as something to look at becomes "Ready to merge"
-- **THEN** its line there reads "Ready to merge" and the count does not change
+- **THEN** its line there reads "Ready to merge", the chip is not repeated on that row, and the count does not change
+
+#### Scenario: Conflicts or failing checks on a row that is on her list
+- **WHEN** a pull request that is already on her list as something to look at has merge conflicts or failing checks
+- **THEN** its line stays as it is and its row shows the chip, since the line says nothing about that
 
 #### Scenario: Ready to merge elsewhere
 - **WHEN** a pull request that is not on her list becomes "Ready to merge"
@@ -88,7 +136,7 @@ state in the same reading.
 
 #### Scenario: GitHub cannot be reached
 - **WHEN** the office has failed to read GitHub three times in a row
-- **THEN** every status goes away until a reading works, and none is guessed
+- **THEN** every status goes away at once until a reading works, and none is guessed, dimmed or kept as the last known
 
 #### Scenario: Rate limited
 - **WHEN** GitHub asks the office to slow down
@@ -96,11 +144,19 @@ state in the same reading.
 
 #### Scenario: Checks cannot be read
 - **WHEN** the token lets the office read pull requests but not checks
-- **THEN** "Needs an update from main" still shows, "Checks failing" and "Ready to merge" never show, and the Control tower's GitHub card says that checks cannot be read and how to allow it
+- **THEN** "Needs an update from main" still shows, "Checks failing" and "Ready to merge" never show, and the Control tower's "Pull requests on GitHub" card shows one quiet dashed slate note, never in Needs you, that names the repositories where checks cannot be read, says that only "Needs an update from main" can show there, and says how to allow it
+
+#### Scenario: A row without a status when checks cannot be read
+- **WHEN** checks cannot be read for a pull request's repository and it has no conflicts
+- **THEN** its row shows no status, and the Control tower note is what tells the owner that no status does not mean the checks are fine
 
 #### Scenario: A pull request in another repository
 - **WHEN** a thread's pull request is in a repository the owner has not listed
 - **THEN** its row shows its badge and no status
+
+#### Scenario: Archived work
+- **WHEN** a pull request has been merged or closed and its work is in the Archive
+- **THEN** the Archive shows its badge and no status
 
 #### Scenario: GitHub has not worked it out yet
 - **WHEN** GitHub has not yet said whether a new or just-updated pull request merges cleanly
