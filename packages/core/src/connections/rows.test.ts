@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { STANDING_RULES, connectionRows, rulesToPaste, type ConnectionInputs } from "./rows.ts";
 
@@ -145,6 +146,23 @@ describe("connection rows", () => {
       expectedEnvironments: ["Work"],
     });
     for (const row of result.rows) if (row.reason !== undefined) expect(reasons.has(row.reason)).toBe(true);
+  });
+
+  it("holds the review and QA steps for any project with a build step", () => {
+    const text = rulesToPaste();
+    expect(text).toMatch(/Reviewer/);
+    expect(text).toMatch(/QA tester/);
+    expect(text).toMatch(/quick fix/i);
+    expect(text).toMatch(/without being asked/i);
+  });
+
+  it("is the same list the cloud guide shows, so an edit in one place cannot be forgotten in the other", () => {
+    const guide = readFileSync(new URL("../../../../docs/cloud-crew.md", import.meta.url), "utf8");
+    const shown = guide
+      .split("\n")
+      .filter((line) => line.startsWith("- "))
+      .map((line) => line.slice(2));
+    for (const rule of STANDING_RULES) expect(shown).toContain(rule);
   });
 
   it("holds the same rules the setup command writes", () => {

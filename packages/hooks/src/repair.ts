@@ -40,7 +40,7 @@ export function clearApproval(officeHome: string): void {
   rmSync(approvalsPath(officeHome), { force: true });
 }
 
-const isApproved = (officeHome: string): boolean =>
+export const isApproved = (officeHome: string): boolean =>
   targetsIn(readIfThere(approvalsPath(officeHome))).claudeCode === true;
 
 export interface RepairInput {
