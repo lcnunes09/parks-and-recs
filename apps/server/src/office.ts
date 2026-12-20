@@ -12,6 +12,7 @@ import {
   type HireRecord,
   type PlanLimits,
   type PlanView,
+  isDeviceName,
   mergedPullRequests,
   resolveReadRepos,
   type PullRequestSource,
@@ -211,7 +212,7 @@ export async function startOffice({
     seats,
     now: () => clock.now().getTime(),
     approveModel: (agentId, model) => {
-      modelRules.approveAsked(agentId, model);
+      modelRules.approveForTeammate(agentId, model);
     },
     publish: (record, introduced) => {
       void sendHire?.(record, introduced).catch(() => {
@@ -279,7 +280,9 @@ export async function startOffice({
   const modelRules = new ModelRules({
     store: approvals,
     team,
-    agents: () => projection.snapshot(),
+    agents: () => projection.modelFacts(),
+    liveSessions: () => projection.liveSessionIds(),
+    projectOf: (sessionId) => projection.threadFacts(sessionId)?.project,
     bus,
     today: () => localDate(clock.now()),
   });
@@ -450,9 +453,34 @@ export async function startOffice({
   // Rosa's release door: only when office.env names her GitHub App, its key file and the projects she may release.
   const rosa = rosaSettings(officeEnv);
   const releases =
-    rosa === undefined ? undefined : openReleases(rosa, config.dbPath, bus, () => clock.now().getTime());
+    rosa === undefined
+      ? undefined
+      : openReleases(
+          rosa,
+          config.dbPath,
+          bus,
+          () => clock.now().getTime(),
+          fetch,
+          () => {
+            const version = officeVersion(OFFICE_ROOT);
+            return version === "dev" ? null : version;
+          },
+          (() => {
+            const chosen = settingOf(officeEnv, "OFFICE_DEVICE");
+            return chosen !== undefined && isDeviceName(chosen) ? chosen : undefined;
+          })(),
+        );
   releasesNow.current = releases;
   if (releases !== undefined) say("Rosa's release door is on.");
+  // After a publish the office looks, read only, for the install file (release-install-status). It looks only
+  // while a release is less than 30 minutes old, so this timer costs nothing the rest of the time.
+  const installWatch =
+    releases === undefined
+      ? undefined
+      : repeat(async () => {
+          await releases.installTick().catch(() => undefined);
+          return 10_000;
+        }, 3_000);
   // Releases published before this start finish their rows as soon as the door is open.
   if (releases !== undefined) projection.refresh();
   // The Release keeper may ask for a card through the relay: only when this office has a relay and Rosa's door.
@@ -619,6 +647,7 @@ export async function startOffice({
       relay?.stop();
       joinSync?.stop();
       hireSync?.stop();
+      installWatch?.stop();
       releaseAsks?.stop();
       releasesDb?.close();
       stopTeamWatch();

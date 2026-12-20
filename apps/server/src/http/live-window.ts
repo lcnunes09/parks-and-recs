@@ -1,4 +1,5 @@
 import {
+  type ApprovalScope,
   checkWalk,
   MODEL_NAME,
   MODEL_TOOL,
@@ -78,7 +79,7 @@ export interface LiveWindowDeps {
   /** The plan meter: whether the office's status line is on here, and its last reading (show-work-tokens). */
   readonly plan?: () => PlanView;
   /** The model rule: approvals and alerts, and the owner's Approve and Remove. */
-  readonly modelRules?: Pick<ModelRules, "view" | "approveAlert" | "approveAsked" | "remove">;
+  readonly modelRules?: Pick<ModelRules, "view" | "approveNote" | "approveAsked" | "remove">;
   /** Your feature approvals and thread names (work-pipeline). Left out, windows get no features and cannot approve. */
   readonly features?: Pick<FeatureDesk, "approve" | "name" | "chooseRole">;
   /** What the office can read of pull requests (read-pr-state-for-phases). Left out, windows are told nothing. */
@@ -114,18 +115,21 @@ function cloudCrewFlag(deps: Pick<LiveWindowDeps, "cloudCrew" | "relayRefused">)
   return { on: deps.cloudCrew === true, ...(deps.relayRefused?.() === true ? { refused: true } : {}) };
 }
 
-/** Your answer to an open question, one of the few messages a window may send after the key. */
+/**
+ * Your answer to an open question, one of the few messages a window may send after the key. `allowFor: "thread"`
+ * is "Allow <model> for this thread" on a helper question: a yes that also keeps a thread approval. It never goes
+ * with a no.
+ */
 export function parseAnswer(
   text: string,
-): { readonly id: string; readonly behavior: Behavior; readonly always?: true } | undefined {
+): { readonly id: string; readonly behavior: Behavior; readonly allowFor?: "thread" } | undefined {
   const message = parseJson(text);
   if (message === undefined) return undefined;
-  const { type, id, behavior, always } = message;
+  const { type, id, behavior, allowFor } = message;
   if (type !== "answer" || typeof id !== "string" || id.length > 64) return undefined;
   if (behavior !== "allow" && behavior !== "deny") return undefined;
-  // "Always for <name>" is an Approve that also keeps a standing approval; it never goes with Deny.
-  if (always !== undefined && (always !== true || behavior !== "allow")) return undefined;
-  return { id, behavior, ...(always === true ? { always } : {}) };
+  if (allowFor !== undefined && (allowFor !== "thread" || behavior !== "allow")) return undefined;
+  return { id, behavior, ...(allowFor === "thread" ? { allowFor } : {}) };
 }
 
 function parseJson(text: string): Record<string, unknown> | undefined {
@@ -140,17 +144,44 @@ function parseJson(text: string): Record<string, unknown> | undefined {
 /** An agent id as the roster and the notes write it. */
 export const AGENT_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
-/** The owner pressed Approve on a model alert, or Remove on a standing approval. Anything else is ignored. */
-export function parseModelAction(
-  text: string,
-): { readonly action: "approve" | "remove"; readonly agentId: string; readonly model: string } | undefined {
+const SCOPES: ReadonlySet<unknown> = new Set(["thread", "project", "agent"]);
+/** A thread id or a project name as the office writes them: plain, short, no markup. */
+const PLAIN_KEY = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+export const isPlainKey = (value: unknown): value is string =>
+  typeof value === "string" && PLAIN_KEY.test(value);
+
+export type ModelAction =
+  | {
+      readonly action: "approve";
+      readonly agentId: string;
+      readonly model: string;
+      readonly scope: ApprovalScope;
+    }
+  | {
+      readonly action: "remove";
+      readonly scope: ApprovalScope;
+      readonly key: string;
+      readonly model: string;
+    };
+
+/**
+ * The owner pressed an "Allow <model> for ..." button on a note, or Remove on a standing approval. An approve names
+ * the teammate and model of a note and how far it reaches; the office finds the thread or project itself. Anything
+ * else is ignored.
+ */
+export function parseModelAction(text: string): ModelAction | undefined {
   const message = parseJson(text);
   if (message === undefined) return undefined;
-  const { type, agentId, model } = message;
-  const action = type === "model_approve" ? "approve" : type === "model_remove" ? "remove" : undefined;
-  if (action === undefined || typeof agentId !== "string" || !AGENT_ID.test(agentId)) return undefined;
+  const { type, agentId, model, scope, key } = message;
   if (typeof model !== "string" || !MODEL_NAME.test(model)) return undefined;
-  return { action, agentId, model };
+  if (!SCOPES.has(scope)) return undefined;
+  const reach = scope as ApprovalScope;
+  if (type === "model_approve") {
+    if (typeof agentId !== "string" || !AGENT_ID.test(agentId)) return undefined;
+    return { action: "approve", agentId, model, scope: reach };
+  }
+  if (type === "model_remove" && isPlainKey(key)) return { action: "remove", scope: reach, key, model };
+  return undefined;
 }
 
 /** Your four "Needs you alerts" switches, from your card. Anything but exactly four true/false values is ignored. */
@@ -340,9 +371,13 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (answer !== undefined && questions !== undefined) {
         const asked = questions.questions().find((q) => q.id === answer.id);
         if (asked !== undefined && questions.answer(answer.id, answer.behavior)) {
-          // "Always for <name>" on a model question: the agent may use that model from now on.
-          if (answer.always === true && asked.tool === MODEL_TOOL) {
-            deps.modelRules?.approveAsked(asked.agentId, asked.preview);
+          // "Allow <model> for this thread" on a model question: this thread may use that model until it ends.
+          if (answer.allowFor === "thread" && asked.tool === MODEL_TOOL) {
+            deps.modelRules?.approveAsked(
+              { agentId: asked.agentId, sessionId: asked.sessionId },
+              asked.preview,
+              "thread",
+            );
           }
           deps.onAnswer?.({ answered: answer.behavior, agentId: asked.agentId });
         }
@@ -358,8 +393,8 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (modelAction !== undefined && deps.modelRules !== undefined) {
         // Both refuse quietly when there is nothing to approve or remove; the window gets the new view on change.
         if (modelAction.action === "approve")
-          deps.modelRules.approveAlert(modelAction.agentId, modelAction.model);
-        else deps.modelRules.remove(modelAction.agentId, modelAction.model);
+          deps.modelRules.approveNote(modelAction.agentId, modelAction.model, modelAction.scope);
+        else deps.modelRules.remove(modelAction.scope, modelAction.key, modelAction.model);
         return;
       }
       const alerts = deps.alerts === undefined ? undefined : parseAlertsMessage(text);

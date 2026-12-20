@@ -162,22 +162,34 @@ describe("OfficeConnection", () => {
     expect(h.connection.answer("q1", "allow")).toBe(true);
     expect(h.last().sent.at(-1)).toBe(JSON.stringify({ type: "answer", id: "q1", behavior: "allow" }));
 
-    expect(h.connection.answer("q2", "allow", true)).toBe(true);
+    expect(h.connection.answer("q2", "allow", "thread")).toBe(true);
     expect(h.last().sent.at(-1)).toBe(
-      JSON.stringify({ type: "answer", id: "q2", behavior: "allow", always: true }),
+      JSON.stringify({ type: "answer", id: "q2", behavior: "allow", allowFor: "thread" }),
     );
-    expect(h.connection.modelAction("approve", "builder", "claude-opus-5-5")).toBe(true);
+    const approve = {
+      action: "approve",
+      agentId: "builder",
+      model: "claude-opus-5-5",
+      scope: "project",
+    } as const;
+    expect(h.connection.modelAction(approve)).toBe(true);
     expect(h.last().sent.at(-1)).toBe(
-      JSON.stringify({ type: "model_approve", agentId: "builder", model: "claude-opus-5-5" }),
+      JSON.stringify({
+        type: "model_approve",
+        agentId: "builder",
+        model: "claude-opus-5-5",
+        scope: "project",
+      }),
     );
-    expect(h.connection.modelAction("remove", "builder", "claude-opus-5-5")).toBe(true);
+    const remove = { action: "remove", scope: "thread", key: "s1", model: "claude-opus-5-5" } as const;
+    expect(h.connection.modelAction(remove)).toBe(true);
     expect(h.last().sent.at(-1)).toBe(
-      JSON.stringify({ type: "model_remove", agentId: "builder", model: "claude-opus-5-5" }),
+      JSON.stringify({ type: "model_remove", scope: "thread", key: "s1", model: "claude-opus-5-5" }),
     );
 
     h.last().handlers.onClose(1006);
     expect(h.connection.answer("q1", "deny")).toBe(false);
-    expect(h.connection.modelAction("approve", "builder", "claude-opus-5-5")).toBe(false);
+    expect(h.connection.modelAction(approve)).toBe(false);
   });
 
   it("ignores messages it does not understand", () => {
@@ -437,8 +449,17 @@ describe("parseMessage", () => {
 
   it("reads the model rules from the snapshot and from news, and drops a shape it does not know", () => {
     const rules = {
-      approvals: [{ agentId: "builder", model: "claude-opus-5-5", approvedOn: "2026-12-08" }],
-      alerts: [{ agentId: "generalist", model: "claude-fable-5-2", where: "session" }],
+      approvals: [{ scope: "thread", key: "s1", model: "claude-opus-5-5", approvedOn: "2026-12-08" }],
+      alerts: [
+        {
+          agentId: "generalist",
+          model: "claude-fable-5-2",
+          where: "session",
+          runs: "local",
+          sessionId: "s1",
+        },
+      ],
+      sessions: { generalist: "s1" },
     };
     expect(
       parseMessage(JSON.stringify({ type: "snapshot", agents: [], team: [], modelRules: rules })),
@@ -456,6 +477,7 @@ describe("parseMessage", () => {
           type: "model_rules",
           approvals: [],
           alerts: [{ agentId: "x", model: "m", where: "moon" }],
+          sessions: {},
         }),
       ),
     ).toBeUndefined();

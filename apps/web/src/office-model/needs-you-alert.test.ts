@@ -13,18 +13,23 @@ import {
 const waiting = (agentId: string, since: number) => ({ agentId, state: "blocked" as const, since });
 
 describe("needsYouQueue: one order of who waits", () => {
-  it("lists waiting agents longest first, then model questions and alerts, and counts them as Needs you does", () => {
+  it("lists waiting agents longest first, then model questions, and counts them as Needs you does", () => {
     const queue = needsYouQueue(
       [waiting("reviewer", 300), waiting("builder", 100), { agentId: "qa", state: "idle" as const }],
       [{ agentId: "iris" }],
-      [{ agentId: "kenji" }, { agentId: "builder" }],
     );
-    expect(queue.agents).toEqual(["builder", "reviewer", "iris", "kenji"]);
-    expect(queue.count).toBe(5);
+    expect(queue.agents).toEqual(["builder", "reviewer", "iris"]);
+    expect(queue.count).toBe(3);
+  });
+
+  it("a model note is not in the queue: it never counts toward the number, the lantern, the N key or the tab", () => {
+    // The helper question still counts; a note has no way in, because the queue takes no notes.
+    expect(needsYouQueue([{ agentId: "qa", state: "idle" as const }], [])).toEqual({ agents: [], count: 0 });
+    expect(needsYouQueue([{ agentId: "qa", state: "idle" as const }], [{ agentId: "iris" }]).count).toBe(1);
   });
 
   it("is empty when nothing waits", () => {
-    expect(needsYouQueue([{ agentId: "qa", state: "idle" as const }], [], [])).toEqual({
+    expect(needsYouQueue([{ agentId: "qa", state: "idle" as const }], [])).toEqual({
       agents: [],
       count: 0,
     });

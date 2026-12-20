@@ -1,5 +1,6 @@
 import type { ApprovalLedger } from "./approval.ts";
 import { failures, proposeVersion, type CheckResult } from "./checks.ts";
+import type { InstallView } from "./install-watch.ts";
 import { buildNotes, kindOf, type Polish } from "./notes.ts";
 import type { ReleaseDoor } from "./release-door.ts";
 
@@ -24,6 +25,8 @@ export interface ReleaseEntry {
   readonly suggested: boolean;
   /** Who asked for this card through the relay (release-requests). Left out for a card opened on this computer. */
   readonly askedBy?: AskedBy;
+  /** Only on a done card, added by the Releases view: whether the release can be installed yet. Never an ask. */
+  readonly install?: InstallView;
 }
 
 /** The asker of a card. `line` is what the thread wrote about itself: unchecked, shown as "said by the thread". */

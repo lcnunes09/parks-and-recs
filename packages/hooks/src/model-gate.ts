@@ -7,6 +7,7 @@ import {
   parseOfficeToken,
   parseRoster,
   tierOf,
+  UNKNOWN_PROJECT,
 } from "@parks-and-recs/core";
 import { answersOn, WAIT_LIMIT_MS, type AnswerDeps } from "./answer-hook.ts";
 import { DEFAULT_AGENT } from "./default-agent.ts";
@@ -75,6 +76,21 @@ export function helperModel(
   return file === undefined ? undefined : frontMatter(readDefinition(file)).model;
 }
 
+/**
+ * The question to the office: may this teammate use this model? It also names the thread and, when known, the
+ * project, so an approval for "this thread" or "this project" can apply. A project the hook cannot tell is left
+ * out, never guessed, so a project approval does not apply to it and the owner is asked.
+ */
+function approvalPath(event: { agentId: string; sessionId: string; project: string }, model: string): string {
+  const query = [
+    `agent=${encodeURIComponent(event.agentId)}`,
+    `model=${encodeURIComponent(model)}`,
+    `session=${encodeURIComponent(event.sessionId)}`,
+    ...(event.project === UNKNOWN_PROJECT ? [] : [`project=${encodeURIComponent(event.project)}`]),
+  ];
+  return `/model-approvals?${query.join("&")}`;
+}
+
 const behaviorOf = (body: unknown): unknown =>
   typeof body === "object" && body !== null ? (body as { behavior?: unknown }).behavior : undefined;
 
@@ -106,7 +122,7 @@ export async function runModelGate(deps: ModelGateDeps): Promise<string | undefi
     const standing = await deps.ask(
       {
         method: "GET",
-        path: `/model-approvals?agent=${encodeURIComponent(event.agentId)}&model=${encodeURIComponent(model)}`,
+        path: approvalPath(event, model),
         timeoutMs: OPEN_TIMEOUT_MS,
       },
       address,
