@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { hostname as machineHostname } from "node:os";
+import { homedir, hostname as machineHostname } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -41,6 +41,7 @@ import { startOfficeLife } from "./life/office-life.ts";
 import { AlertSettings } from "./alerts/alert-settings.ts";
 import { SqliteAlertBook } from "./alerts/sqlite-alert-book.ts";
 import { ProjectNameSettings } from "./project-names/project-names.ts";
+import { REAL_SCAN_FILES, scanComputer } from "./connections/computer-scan.ts";
 import { ConnectionSettings } from "./connections/connection-settings.ts";
 import { SqliteEnvironmentBook } from "./connections/sqlite-environment-book.ts";
 import { SqliteProjectNameBook } from "./project-names/sqlite-project-name-book.ts";
@@ -489,6 +490,15 @@ export async function startOffice({
     bus,
     clock,
     sessions: () => projection.sessionSources(),
+    // This computer's own checks (apps wired, session folders, hooks switched off): names and times only.
+    scan: (reportedProjects) =>
+      scanComputer({
+        files: REAL_SCAN_FILES,
+        home: homedir(),
+        env: process.env,
+        now: clock.now().getTime(),
+        reportedProjects,
+      }),
   });
 
   // With sharing on, every computer plays the day from the relay's seed; otherwise (or if the relay cannot say) from

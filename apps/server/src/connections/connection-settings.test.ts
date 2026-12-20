@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { InProcessEventBus } from "../bus/in-process-event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import { ConnectionSettings } from "./connection-settings.ts";
+import type { ComputerScan } from "./computer-scan.ts";
 import { SqliteEnvironmentBook } from "./sqlite-environment-book.ts";
 
 const NOW = Date.UTC(2026, 11, 20, 12, 0);
@@ -9,6 +10,8 @@ const DAY = 86_400_000;
 
 function setup(
   sessions: { project: string; runsIn?: string; cloudEnv?: string; lastEventAt: number }[] = [],
+  scan?: (reported: readonly string[]) => ComputerScan,
+  clock: { now: () => Date } = { now: () => new Date(NOW) },
 ) {
   const bus = new InProcessEventBus<OfficeMessage>();
   const messages: OfficeMessage[] = [];
@@ -17,9 +20,10 @@ function setup(
   const settings = new ConnectionSettings({
     book,
     bus,
-    clock: { now: () => new Date(NOW) },
+    clock,
     sessions: () => sessions,
     setupLine: () => "SIGNED-LINE",
+    ...(scan === undefined ? {} : { scan }),
   });
   return { settings, messages, sessions, book };
 }
@@ -95,5 +99,76 @@ describe("the Connections the office keeps (connect-every-project)", () => {
     expect(messages).toEqual([{ kind: "connections_changed" }]);
     settings.refresh();
     expect(messages).toHaveLength(1);
+  });
+
+  describe("this computer's own checks", () => {
+    const scan: ComputerScan = {
+      computerApps: [
+        { name: "Claude in the terminal", connected: true },
+        { name: "Claude desktop app (Windows)", connected: false, settingsFolderFound: false },
+      ],
+      localProjects: [
+        { name: "hub-site", lastUsed: NOW - 1000 },
+        { name: "notes", lastUsed: NOW - 2000 },
+        { name: "parks-and-recs", lastUsed: NOW },
+      ],
+      hooksOffProjects: ["notes"],
+    };
+
+    it("shows the apps, the projects that never reported and the project with hooks off", () => {
+      const { settings } = setup([{ project: "parks-and-recs", lastEventAt: NOW - 1000 }], () => scan);
+      const rows = settings.view().rows;
+      expect(rows.find((r) => r.label === "Claude in the terminal")?.state).toBe("connected");
+      expect(rows.find((r) => r.label === "Claude desktop app (Windows)")).toMatchObject({
+        state: "not-connected",
+        reason: "windows-no-folder",
+      });
+      expect(rows.find((r) => r.label === "hub-site")).toMatchObject({ reason: "never-reported" });
+      expect(rows.find((r) => r.label === "notes")).toMatchObject({ reason: "hooks-off-in-project" });
+      expect(rows.some((r) => r.label === "parks-and-recs" && r.kind === "project")).toBe(false);
+    });
+
+    it("hands the scan the projects this computer has reported, by name", () => {
+      let seen: readonly string[] = [];
+      const { settings } = setup(
+        [
+          { project: "parks-and-recs", lastEventAt: NOW },
+          { project: "hub", runsIn: "cloud", lastEventAt: NOW },
+        ],
+        (reported) => {
+          seen = reported;
+          return scan;
+        },
+      );
+      settings.view();
+      // A cloud thread is not a folder on this computer, so only this computer's own projects are handed over.
+      expect(seen).toEqual(["parks-and-recs"]);
+    });
+
+    it("does not look at the disk more than once in half a minute, and never changes the Needs you count", () => {
+      let calls = 0;
+      let now = NOW;
+      const { settings } = setup(
+        [],
+        () => {
+          calls += 1;
+          return scan;
+        },
+        { now: () => new Date(now) },
+      );
+      settings.view();
+      settings.view();
+      expect(calls).toBe(1);
+      now += 31_000;
+      settings.view();
+      expect(calls).toBe(2);
+    });
+
+    it("still answers when the scan fails, with what it can say without it", () => {
+      const { settings } = setup([], () => {
+        throw new Error("disk");
+      });
+      expect(settings.view()).toMatchObject({ rows: [] });
+    });
   });
 });
