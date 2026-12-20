@@ -470,7 +470,7 @@ describe("the Threads panel", () => {
       const row = screen.getByText("Untitled thread").closest("article") as HTMLElement;
       expect(row.className).toContain("holding");
       expect(row.className).not.toContain("needs");
-      expect(within(row).getByText("No role yet")).toBeTruthy();
+      expect(within(row).getByText(/Role not chosen/)).toBeTruthy();
       expect(
         within(row).getByRole("button", { name: "Holding place on Sam · tap to choose a role" }),
       ).toBeTruthy();

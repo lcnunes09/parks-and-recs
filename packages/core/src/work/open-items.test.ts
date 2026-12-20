@@ -134,7 +134,7 @@ describe("candidates from the work rows", () => {
     expect(featureCandidate(feature).waiting).toBe(false);
   });
 
-  it("a thread with no role waits and ages like an ask", () => {
+  it("a thread with no role chosen is a normal thread: it does not wait on the owner", () => {
     const row = {
       project: "p",
       sessionId: "s",
@@ -144,7 +144,6 @@ describe("candidates from the work rows", () => {
       since: NOW - 9 * HOUR,
       live: { state: "idle" as const, lastEventAt: NOW - 9 * HOUR },
     };
-    expect(loneCandidate(row).waiting).toBe(true);
-    expect(openItems([loneCandidate(row)], NOW, noFacts).archived).toHaveLength(1);
+    expect(loneCandidate(row).waiting).toBe(false);
   });
 });

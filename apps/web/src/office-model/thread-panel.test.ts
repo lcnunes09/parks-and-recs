@@ -289,10 +289,11 @@ describe("a thread with no feature", () => {
     expect(thread?.steps).toEqual([]);
   });
 
-  it("asks for a role when the thread named none", () => {
+  it("keeps a thread with no role chosen as a normal row, flagged, not as one that waits on the owner", () => {
     const l = lone({ roleMissing: true });
     const [thread] = panel({ threads: { lone: [l], waiting: [] } }).groups[0]?.rows ?? [];
-    expect(thread).toMatchObject({ state: "needs", stateWords: "No role yet", sessionId: "s1" });
+    expect(thread).toMatchObject({ roleMissing: true, sessionId: "s1" });
+    expect(thread?.state).not.toBe("needs");
   });
 
   it("puts a thread with no role last in its project, after the threads that work or wait", () => {

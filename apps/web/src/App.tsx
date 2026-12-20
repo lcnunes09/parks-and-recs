@@ -235,18 +235,14 @@ export function App({
   const queue = useMemo(() => {
     const waitingRows = panelRows.filter((r) => !archive.agents.has(r.agentId));
     const modelQuestions = onAnswer === undefined ? [] : questions.filter((q) => q.tool === MODEL_TOOL);
-    const noRole = threads.lone
-      .filter((t) => t.roleMissing === true && !archive.keys.has(`thread:${t.sessionId}`))
-      .map((t) => ({ agentId: t.teammate }));
     const openFeatures = features.filter((f) => !archive.keys.has(`feature:${f.project}/${f.name}`));
     return needsYouQueue(
       waitingRows,
       modelQuestions,
       modelRules.alerts,
       featureAsks(openFeatures, waitingRows),
-      noRole,
     );
-  }, [panelRows, archive, questions, modelRules, onAnswer, features, threads]);
+  }, [panelRows, archive, questions, modelRules, onAnswer, features]);
   // One number for everything that waits on you: the summary line, the panel, the tab, the lantern and the N key.
   const waitingOnYou = queue.count + officeCode.waiting.length + releases.open.length;
   useTabAlert(queue.count, alerts.tabCount && status !== "no-key", iconSvg);

@@ -148,6 +148,7 @@ function Row({
             </>
           )}
           {row.doing !== undefined && <span className="doing"> · {row.doing}</span>}
+          {row.roleMissing === true && <span className="needs-role"> · Role not chosen</span>}
           {row.ask?.tool !== undefined && <span className="gate"> · {toolActionWords(row.ask.tool)}</span>}
         </p>
         {question !== undefined && props.onAnswer !== undefined && (

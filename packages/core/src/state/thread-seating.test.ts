@@ -39,6 +39,16 @@ describe("seatThreads", () => {
     ]);
   });
 
+  it("seats two threads with no role as Generalists: Sam, then an extra Generalist (role not chosen)", () => {
+    const only = { unknown: ["generalist"] };
+    const first = thread(0, only);
+    const second = thread(MINUTE, only);
+    const seats = seatThreads([first, second]);
+    expect(agentOf(seats, first)).toBe("generalist");
+    expect(agentOf(seats, second)).toMatch(/^extra:/);
+    expect(seats.get(second.key)?.extra?.skill).toBe("generalist");
+  });
+
   it("gives the same answer whatever order the sessions are listed in", () => {
     const threads = [0, 1, 2, 3, 4].map((i) => thread(i * MINUTE));
     const forwards = seatThreads(threads);
