@@ -133,19 +133,42 @@ export function mergedPullRequests(records: readonly PullRequestRecord[]): Reado
   return new Set(records.filter((r) => r.state === "merged").map(pullRequestKey));
 }
 
+/** Branch names every repository has, which say nothing about which thread a pull request belongs to. */
+const SHARED_BRANCHES: ReadonlySet<string> = new Set(["main", "master", "develop", "trunk"]);
+
+/**
+ * The pull request a thread opened when its notes never named one (the badge relies on a note, and a pull request
+ * opened by another tool, or by a command that printed only its number, sends none). The thread's own branch is the
+ * link: the newest open pull request on it wins, else the newest ended one. It makes no guess for a shared branch
+ * name such as main, or when the branch has pull requests in more than one repository.
+ */
+export function pullRequestOnBranch(
+  branch: string,
+  records: readonly PullRequestRecord[],
+): string | undefined {
+  if (SHARED_BRANCHES.has(branch)) return undefined;
+  const onBranch = records.filter((r) => r.branch === branch);
+  if (onBranch.length === 0 || new Set(onBranch.map((r) => r.repo.toLowerCase())).size > 1) return undefined;
+  const newest = (list: readonly PullRequestRecord[]) => list.reduce((a, b) => (b.number > a.number ? b : a));
+  const open = onBranch.filter((r) => r.state === "open" || r.state === "draft");
+  const pick = newest(open.length > 0 ? open : onBranch);
+  return `${pick.repo}#${String(pick.number)}`;
+}
+
 /**
  * The pull request a thread's row shows (cleanup-gaps). A note names the pull request its thread opened last, but a
  * thread can have several on its branch, and the office may not have heard of the newest. So, among the noted one
  * and the others on the thread's branch in the same repository, the newest open one wins. Only when all of them
- * are merged or closed does an ended one show, and then the newest. With no records, no branch or no noted pull
- * request, the noted one is shown as it is.
+ * are merged or closed does an ended one show, and then the newest. With no records or no branch, the noted one is shown as it is;
+ * with no noted one, the branch alone decides (see `pullRequestOnBranch`).
  */
 export function pullRequestToShow(
   noted: string | undefined,
   branch: string | undefined,
   records: readonly PullRequestRecord[],
 ): string | undefined {
-  if (noted === undefined || branch === undefined || records.length === 0) return noted;
+  if (noted === undefined) return branch === undefined ? undefined : pullRequestOnBranch(branch, records);
+  if (branch === undefined || records.length === 0) return noted;
   const at = noted.lastIndexOf("#");
   if (at < 0) return noted;
   const repo = noted.slice(0, at).toLowerCase();

@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ThreadBoard, WaitingThread } from "@parks-and-recs/core";
 import { describe, expect, it, vi } from "vitest";
-import { CEO_LOOK } from "../office-model/index.ts";
 import { named } from "../test-support/rows.ts";
 import { NoDeskLabel } from "./NoDeskLabel.tsx";
 import { ThreadsPanel, type ThreadsPanelProps } from "./ThreadsPanel.tsx";
@@ -45,8 +44,6 @@ function renderPanel(...waiting: WaitingThread[]) {
     now: NOW,
     count: 0,
     onSelect: () => undefined,
-    onOpenYou: () => undefined,
-    ceoLook: CEO_LOOK,
   };
   return render(<ThreadsPanel {...props} />);
 }
