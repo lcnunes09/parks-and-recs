@@ -9,6 +9,8 @@
  * here; the UX designer owns them.
  */
 
+import { PINNED_NPM } from "./pinned-npm.ts";
+
 export type ItemState = "up to date" | "behind" | "not known yet" | "not applicable";
 export type CloneState = { readonly ok: true } | { readonly ok: false; readonly why: string };
 
@@ -63,7 +65,7 @@ const STUCK_HELP: Record<StuckStep, { readonly what: string; readonly command: s
   },
   install_dependencies: {
     what: "Installing the project's packages failed several times, so the office stopped trying.",
-    command: "npx -y npm@12.2.3 ci",
+    command: `npx -y ${PINNED_NPM} ci`,
   },
   relay_and_reporter: {
     what: "Putting the relay or the cloud reporter online failed several times, so the office stopped trying.",
