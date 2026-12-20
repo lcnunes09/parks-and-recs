@@ -211,7 +211,7 @@ export async function startOffice({
     seats,
     now: () => clock.now().getTime(),
     approveModel: (agentId, model) => {
-      modelRules.approveAsked(agentId, model);
+      modelRules.approveForTeammate(agentId, model);
     },
     publish: (record, introduced) => {
       void sendHire?.(record, introduced).catch(() => {
@@ -276,7 +276,9 @@ export async function startOffice({
   const modelRules = new ModelRules({
     store: approvals,
     team,
-    agents: () => projection.snapshot(),
+    agents: () => projection.modelFacts(),
+    liveSessions: () => projection.liveSessionIds(),
+    projectOf: (sessionId) => projection.threadFacts(sessionId)?.project,
     bus,
     today: () => localDate(clock.now()),
   });

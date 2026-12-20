@@ -12,24 +12,23 @@ export const BASE_TITLE = "Parks & Recs office";
 export interface NeedsYouQueue {
   /** Agents to visit, in the order Needs you lists them: waiting agents longest first, then model asks. */
   readonly agents: readonly string[];
-  /** The number on Needs you: every waiting agent, model question and model alert. */
+  /** The number on Needs you: every waiting agent and model question. A model note is information, never counted. */
   readonly count: number;
 }
 
-/** Who waits, in the tray's order. `modelAsks` are the model questions and alerts Needs you shows. */
+/** Who waits, in the tray's order. Only a model question counts; a calm model note sits in the Models group instead. */
 export function needsYouQueue(
   team: readonly AgentView[],
   modelQuestions: readonly { readonly agentId: string }[],
-  modelAlerts: readonly { readonly agentId: string }[],
   /** Stages that wait for your approval (work-pipeline): each counts, and "Show me" opens who did it. */
   featureAsks: readonly { readonly agentId?: string }[] = [],
 ): NeedsYouQueue {
   const asks: Ask[] = needsYou(team);
   const featureAgents = featureAsks.flatMap((ask) => (ask.agentId === undefined ? [] : [ask.agentId]));
-  const order = [...asks, ...modelQuestions, ...modelAlerts].map((ask) => ask.agentId).concat(featureAgents);
+  const order = [...asks, ...modelQuestions].map((ask) => ask.agentId).concat(featureAgents);
   return {
     agents: [...new Set(order)],
-    count: asks.length + modelQuestions.length + modelAlerts.length + featureAsks.length,
+    count: asks.length + modelQuestions.length + featureAsks.length,
   };
 }
 

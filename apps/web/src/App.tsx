@@ -20,7 +20,7 @@ import { Tabs } from "./panels/Tabs.tsx";
 import { ThreadsPanel } from "./panels/ThreadsPanel.tsx";
 import { TokensTab } from "./panels/TokensTab.tsx";
 import { YouCard } from "./panels/YouCard.tsx";
-import type { AnswerWithAlways, ModelAction } from "./panels/ModelRule.tsx";
+import type { AnswerQuestion, ModelAction } from "./panels/ModelRule.tsx";
 import { MODEL_TOOL, pullRequestFactsOf, type NeedsYouAlerts } from "@parks-and-recs/core";
 import { useJumpKey } from "./alert/use-jump-key.ts";
 import { useTabAlert } from "./alert/use-tab-alert.ts";
@@ -85,7 +85,7 @@ export interface AppProps {
   /** Office life, passed through to the room. */
   readonly life?: LifeStore;
   /** Sends your Approve or Deny to the office. Left out (as in tests), Needs you only points to Claude Code. */
-  readonly onAnswer?: AnswerWithAlways;
+  readonly onAnswer?: AnswerQuestion;
   /** Approve on a model alert or Remove on a standing approval. Left out, those buttons are hidden. */
   readonly onModelAction?: ModelAction;
   /** Sends your "Needs you alerts" switches to the office. Left out (as in tests), your card has no switches. */
@@ -215,15 +215,15 @@ export function App({
   // An agent you just answered stops waiting at once, not when its next note arrives: its note is the one that was
   // current when you answered, so a newer note (a new ask) brings the wait back.
   const [answered, setAnswered] = useState<ReadonlyMap<string, number>>(new Map());
-  const answer = useCallback<AnswerWithAlways>(
-    (id, behavior, always) => {
+  const answer = useCallback<AnswerQuestion>(
+    (id, behavior, allowFor) => {
       const asked = questions.find((q) => q.id === id);
       const agent = asked === undefined ? undefined : heardAgents.get(asked.agentId);
       if (agent?.state === "blocked") {
         setAnswered((before) => new Map(before).set(agent.agentId, agent.since ?? 0));
       }
-      if (always === undefined) onAnswer?.(id, behavior);
-      else onAnswer?.(id, behavior, always);
+      if (allowFor === undefined) onAnswer?.(id, behavior);
+      else onAnswer?.(id, behavior, allowFor);
     },
     [questions, heardAgents, onAnswer],
   );
@@ -267,13 +267,8 @@ export function App({
     const waitingRows = panelRows.filter((r) => !archive.agents.has(r.agentId));
     const modelQuestions = onAnswer === undefined ? [] : questions.filter((q) => q.tool === MODEL_TOOL);
     const openFeatures = features.filter((f) => !archive.keys.has(`feature:${f.project}/${f.name}`));
-    return needsYouQueue(
-      waitingRows,
-      modelQuestions,
-      modelRules.alerts,
-      featureAsks(openFeatures, waitingRows),
-    );
-  }, [panelRows, archive, questions, modelRules, onAnswer, features]);
+    return needsYouQueue(waitingRows, modelQuestions, featureAsks(openFeatures, waitingRows));
+  }, [panelRows, archive, questions, onAnswer, features]);
   // One number for everything that waits on you: the summary line, the panel, the tab, the lantern and the N key.
   const waitingOnYou = queue.count + officeCode.waiting.length + releases.open.length;
   useTabAlert(queue.count, alerts.tabCount && status !== "no-key", iconSvg);

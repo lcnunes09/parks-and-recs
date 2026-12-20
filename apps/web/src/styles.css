@@ -1724,9 +1724,9 @@ code {
 }
 
 .mchip-not-approved {
-  border-color: #d9534f;
-  background: #fdecea;
-  color: #a12622;
+  border: 1px dashed var(--slate);
+  background: var(--slate-soft);
+  color: var(--slate);
   font-weight: 600;
 }
 
@@ -1758,21 +1758,136 @@ code {
   font-weight: 600;
 }
 
-.malert .what {
-  color: #a12622;
+/* The calm "Models" group (calm-model-note): slate like the Connections card, never red, never in the Needs you count. */
+.model-notes {
+  margin: 8px 0;
+  padding: 8px 10px 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
 }
 
-.malert .where {
+.model-notes-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.model-notes-head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.model-notes-head .count {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--slate-soft);
+  color: var(--slate);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.model-notes .calm-line,
+.model-notes .saved-line,
+.model-notes .facts,
+.model-notes .help-step {
   color: var(--muted);
+  font-size: 12px;
+}
+
+.model-notes .calm-line {
+  margin: 2px 0 4px;
+}
+
+.model-notes ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mnote {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.mnote .who,
+.mnote .thread-line,
+.mnote .help-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.mnote .who {
+  font-weight: 600;
+}
+
+.mnote .role {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 12px;
+}
+
+.mnote .thread-title {
+  font-weight: 600;
+}
+
+.mnote .answer-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.mnote .answer-buttons .saved-line {
+  flex-basis: 100%;
+}
+
+.mnote .help-quote {
+  display: block;
+  flex-basis: 100%;
+  padding: 4px 8px;
+  border-left: 3px solid var(--slate);
+  background: var(--slate-soft);
+  color: var(--ink);
+  font-size: 12px;
+  quotes: none;
+}
+
+.mnote .how-back summary {
+  color: var(--slate);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.model-notes .show-more {
+  margin: 4px 0;
+}
+
+.model-notes .allowed-line {
+  margin: 6px 0 2px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--slate-soft);
+  color: var(--slate);
+  font-size: 12px;
 }
 
 .model-banner {
   margin: 0 0 10px;
   padding: 8px 10px;
-  border: 1px solid #d9534f;
+  border: 1px dashed var(--slate);
   border-radius: var(--radius);
-  background: #fdecea;
-  color: #a12622;
+  background: var(--slate-soft);
+  color: var(--slate);
   font-weight: 600;
 }
 
@@ -1800,18 +1915,6 @@ code {
   padding: 4px 0;
   border-bottom: 1px solid var(--line);
   font-size: 0.8rem;
-}
-
-@media (prefers-color-scheme: dark) {
-  .mchip-not-approved,
-  .model-banner {
-    background: #3b1a19;
-    color: #ffb4ae;
-  }
-
-  .malert .what {
-    color: #ffb4ae;
-  }
 }
 
 /* show-work-tokens: the card's Tokens section, the Team row's "N today", the Tokens tab's Work table */

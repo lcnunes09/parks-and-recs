@@ -74,23 +74,52 @@ export function sameModel(a: string, b: string): boolean {
   return left.family === right.family && left.version === right.version;
 }
 
-/** A standing approval: this agent may use this model. `approvedOn` is a local date, "2026-12-08". */
+/** How far a standing approval reaches: one thread, every thread of a project, or one teammate everywhere. */
+export type ApprovalScope = "thread" | "project" | "agent";
+
+/**
+ * A standing approval: one model version for one reach. `key` is the thread's session id, the project's name or
+ * the teammate's id, by `scope`. `approvedOn` is a local date, "2026-12-08".
+ */
 export interface ModelApproval {
-  readonly agentId: string;
+  readonly scope: ApprovalScope;
+  readonly key: string;
   readonly model: string;
   readonly approvedOn: string;
 }
 
+/** Who is asking to use a model. Thread and project are only known when the office could tell. */
+export interface ModelSubject {
+  readonly agentId: string;
+  readonly sessionId?: string | undefined;
+  readonly project?: string | undefined;
+}
+
 export type Verdict =
   | { readonly ok: true; readonly source: "rule" }
-  | { readonly ok: true; readonly source: "approval"; readonly approvedOn: string }
+  | {
+      readonly ok: true;
+      readonly source: "approval";
+      readonly approvedOn: string;
+      readonly scope: ApprovalScope;
+    }
   | { readonly ok: false };
 
-/** Whether an agent may use a model: by the house rule, by a standing approval, or not at all. */
-export function verdict(agentId: string, model: string, approvals: readonly ModelApproval[]): Verdict {
+/** The key a subject has for an approval's scope; undefined when the office could not tell (never matches). */
+function keyFor(subject: ModelSubject, scope: ApprovalScope): string | undefined {
+  if (scope === "thread") return subject.sessionId;
+  if (scope === "project") return subject.project;
+  return subject.agentId;
+}
+
+/** Whether a subject may use a model: by the house rule, by a standing approval, or not at all. */
+export function verdict(subject: ModelSubject, model: string, approvals: readonly ModelApproval[]): Verdict {
   if (tierOf(model) === "allowed") return { ok: true, source: "rule" };
-  const approval = approvals.find((a) => a.agentId === agentId && sameModel(a.model, model));
+  const approval = approvals.find((a) => {
+    const key = keyFor(subject, a.scope);
+    return key !== undefined && key === a.key && sameModel(a.model, model);
+  });
   return approval === undefined
     ? { ok: false }
-    : { ok: true, source: "approval", approvedOn: approval.approvedOn };
+    : { ok: true, source: "approval", approvedOn: approval.approvedOn, scope: approval.scope };
 }
