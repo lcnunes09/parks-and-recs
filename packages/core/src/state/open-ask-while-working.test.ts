@@ -133,7 +133,7 @@ describe("a decision card that is still open while the thread keeps working", ()
   });
 
   it("behaves the same on the owner's own computer", () => {
-    const local = (e: AgentEvent): AgentEvent => ({ ...e, runsIn: "local" });
+    const local = (e: AgentEvent): AgentEvent => ({ ...e, runsIn: "terminal" });
     const events = [...withCard(), note("tool_started", T0 + 3_000, { tool: "Bash" })].map(local);
     const row = shown(events, T0 + 4_000);
     expect(row?.state).toBe("blocked");
