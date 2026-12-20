@@ -25,6 +25,7 @@ import { OutsideToolChip } from "./HarnessIcons.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
 import { JoinRequests } from "./JoinRequests.tsx";
 import { ReleaseRows } from "./ReleaseRows.tsx";
+import { ArchiveMenu } from "./ArchiveMenu.tsx";
 import { ModelChip, ModelNeeds, type AnswerWithAlways, type ModelAction } from "./ModelRule.tsx";
 
 export interface ThreadsPanelProps {
@@ -509,6 +510,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
             {`${String(hidden)} more, folded`}
           </button>
         )}
+        <ArchiveMenu archived={panel.archived} names={names} now={now} />
         <section className="free-box" aria-label="Free">
           <h3 className="grp">Free</h3>
           <ul className="free-list">

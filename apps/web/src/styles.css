@@ -3638,3 +3638,57 @@ a.thread-link {
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* The Archive menu (clear-stale-approvals): quiet, closed by default, never counted. Look awaits the UX designer. */
+.archive-menu {
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+
+.archive-h {
+  width: 100%;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: left;
+}
+
+.archive-count {
+  margin-left: auto;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--bg);
+  font-variant-numeric: tabular-nums;
+}
+
+.archive-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.archive-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.archive-name {
+  color: var(--ink, inherit);
+  overflow-wrap: anywhere;
+}
+
+.archive-why {
+  flex-basis: 100%;
+}
