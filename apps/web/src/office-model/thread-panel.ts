@@ -187,21 +187,27 @@ function candidatesOf(
     const inLine = panelRows.some((r) => r.key === base.key && r.state === "line");
     const holder = f.holder ?? f.steps.find((s) => s.stage === (f.waiting ?? f.stage))?.teammate;
     if (inLine && base.pullRequest !== undefined) {
-      // Waiting in line for the next teammate: only its pull request ending settles it. Quiet time never does, so
-      // no news time is given (a queue is allowed to wait).
+      // Waiting in line for the next teammate with a pull request: only that pull request ending settles it. Quiet
+      // time never does, so no news time is given (a queue is allowed to wait).
       const { lastNewsAt: _quiet, ...rest } = base;
       out.set(base.key, { ...rest, waiting: true });
       continue;
     }
     out.set(base.key, {
       ...base,
-      waiting: waiting.has(base.key),
+      // With no pull request a row in line settles like an answer: after the same quiet hours (cleanup-gaps).
+      waiting: inLine || waiting.has(base.key),
       lastNewsAt: Math.max(base.lastNewsAt ?? 0, heard(holder) ?? 0),
     });
   }
   for (const t of threads.lone) {
     const base = loneCandidate(t);
     out.set(base.key, { ...base, waiting: waiting.has(base.key) });
+  }
+  for (const w of threads.waiting) {
+    // A thread still waiting for a seat has said nothing since its last note; the same quiet hours archive it.
+    const key = `line:${w.sessionId}`;
+    out.set(key, { key, waiting: true, lastNewsAt: w.lastHeardAt ?? w.since });
   }
   for (const r of rows) {
     const key = `agent:${r.agentId}`;
@@ -409,7 +415,7 @@ function featureRow(
   };
 }
 
-function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): PanelRow {
+function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number, names: ProjectNames): PanelRow {
   const holder = holderOf(rows, thread.teammate, thread.model);
   const holderRow = rows.find((r) => r.agentId === thread.teammate);
   let state: RowState = "quiet";
@@ -438,7 +444,7 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): Panel
   return {
     key: `thread:${thread.sessionId}`,
     phase,
-    title: thread.title ?? thread.branch ?? "Untitled thread",
+    title: thread.title ?? untitledName(thread, names),
     project: thread.project,
     state,
     stateWords,
@@ -492,15 +498,39 @@ function chatRow(chat: ChatRow): PanelRow {
   };
 }
 
+/** Branches the tools make up themselves ("claude/project-thread-0p5qwz"): a code, not something a person chose. */
+const MADE_UP_BRANCH = /^claude\/.*-([a-z0-9]{4,12})$/i;
+
+/**
+ * What an untitled thread is called: "Untitled thread in next-game · 0p5qwz", never the made-up branch code. The
+ * short code tells two untitled threads of one project apart: the tail of the made-up branch, else the end of the
+ * session id. A branch a person chose says something, so it is kept (cleanup-gaps).
+ */
+function untitledName(
+  thread: { readonly project: string; readonly sessionId: string; readonly branch?: string },
+  names: ProjectNames,
+): string {
+  const branch = thread.branch?.trim();
+  const code = branch === undefined ? undefined : MADE_UP_BRANCH.exec(branch);
+  if (branch !== undefined && branch !== "" && code === null) return branch;
+  const short = code?.[1] ?? thread.sessionId.slice(-6);
+  return `Untitled thread in ${projectLabel(thread.project, names)} · ${short}`;
+}
+
 /** The text itself, or nothing when there is none. */
 const nonEmpty = (text: string | undefined): string | undefined =>
   text === undefined || text === "" ? undefined : text;
 
-function lineRows(threads: ThreadBoard, rows: readonly AgentRow[], now: number): PanelRow[] {
+function lineRows(
+  threads: ThreadBoard,
+  rows: readonly AgentRow[],
+  now: number,
+  names: ProjectNames,
+): PanelRow[] {
   return threads.waiting.map((thread, index) => ({
     key: `line:${thread.sessionId}`,
     phase: "seat" as const,
-    title: nonEmpty(titleWithoutRole(thread.sessionName)) ?? thread.branch ?? "Untitled thread",
+    title: nonEmpty(titleWithoutRole(thread.sessionName)) ?? untitledName(thread, names),
     project: thread.project,
     state: "line" as const,
     stateWords: inLineWords(thread, index + 1, now, rows),
@@ -593,8 +623,8 @@ export function buildThreadPanel({
   const cards = releases === undefined ? undefined : [...releases.open, ...releases.held, ...releases.done];
   const every: PanelRow[] = [
     ...features.map((f) => featureRow(f, rows, now, cards)),
-    ...threads.lone.map((t) => loneRow(t, rows, now)),
-    ...lineRows(threads, rows, now),
+    ...threads.lone.map((t) => loneRow(t, rows, now, names)),
+    ...lineRows(threads, rows, now, names),
     ...(threads.chats ?? []).map(chatRow),
   ];
   const held = new Set(every.flatMap((r) => (r.holder === undefined ? [] : [r.holder.agentId])));

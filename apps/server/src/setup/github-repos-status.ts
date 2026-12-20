@@ -19,6 +19,7 @@ const WORDS: Record<ReadRepoSource, string> = {
   clone: "this clone",
   added: "added on this computer",
   roster: "listed in team/roster.yaml",
+  notes: "from notes",
 };
 const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? "" : "s"}`;
 

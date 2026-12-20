@@ -12,6 +12,12 @@ import { RELEASE_GRACE_MS } from "./release-publish.ts";
 /** How long an ask may go without news before it moves to the Archive. Tune it here only. */
 export const ARCHIVE_AFTER_MS = 4 * 60 * 60 * 1000;
 
+/**
+ * A note this soon after a pull request ended is the thread closing up (answering the merge notice), not new work,
+ * so it does not bring the row home. Same length as the grace after a release is published.
+ */
+export const MERGE_GRACE_MS = RELEASE_GRACE_MS;
+
 /** What the office knows about a pull request, as GitHub reports it: only its state (never title or text). */
 export interface PullRequestFact {
   readonly state: "open" | "merged" | "closed";
@@ -23,10 +29,10 @@ export interface PullRequestFact {
 export type PullRequestFacts = ReadonlyMap<string, PullRequestFact>;
 
 /**
- * Why work left the home list: its pull request ended, its release was published, its thread ended, or it went
- * quiet while asking.
+ * Why work left the home list: its pull request ended, its release was published, or it went quiet while asking or
+ * waiting.
  */
-export type ArchiveReason = "merged" | "closed" | "published" | "ended" | "quiet";
+export type ArchiveReason = "merged" | "closed" | "published" | "quiet";
 
 /** The few facts the rules need about one piece of work. Plain data, so any list can be turned into candidates. */
 export interface OpenCandidate {
@@ -37,8 +43,6 @@ export interface OpenCandidate {
   readonly lastNewsAt?: number;
   /** The pull request it opened ("owner/repo#12"). */
   readonly pullRequest?: string;
-  /** Its thread is resolved or ended. */
-  readonly ended?: boolean;
   /** When the release it asked for was published, in milliseconds since the epoch (finish-release-row-when-published). */
   readonly publishedAt?: number;
 }
@@ -60,19 +64,20 @@ export function archiveReasonOf(
   if (!item.waiting && item.publishedAt === undefined) return undefined;
 
   const pr = item.pullRequest === undefined ? undefined : facts.get(item.pullRequest.toLowerCase());
-  // News after the merge or close means the thread is working on something new, so it is home again.
-  const newer = pr?.at !== undefined && item.lastNewsAt !== undefined && item.lastNewsAt > pr.at;
+  // News well after the merge or close means the thread is working on something new, so it is home again. A closing
+  // note inside the grace does not.
+  const newer =
+    pr?.at !== undefined && item.lastNewsAt !== undefined && item.lastNewsAt > pr.at + MERGE_GRACE_MS;
   if (pr !== undefined && pr.state !== "open" && !newer) {
     return { reason: pr.state, at: pr.at ?? now };
   }
-  // A published release is the real reason, so it wins over the thread ending or going quiet. Closing remarks from
-  // the thread within the grace window are part of finishing the release; later news means new work.
+  // A published release is the real reason, so it wins over going quiet. Closing remarks from the thread within the
+  // grace window are part of finishing the release; later news means new work.
   if (item.publishedAt !== undefined) {
     const again = item.lastNewsAt !== undefined && item.lastNewsAt > item.publishedAt + RELEASE_GRACE_MS;
     if (!again) return { reason: "published", at: item.publishedAt };
   }
   if (!item.waiting) return undefined;
-  if (item.ended === true) return { reason: "ended", at: item.lastNewsAt ?? now };
   if (item.lastNewsAt !== undefined && now - item.lastNewsAt >= ARCHIVE_AFTER_MS) {
     return { reason: "quiet", at: item.lastNewsAt + ARCHIVE_AFTER_MS };
   }

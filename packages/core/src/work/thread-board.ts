@@ -8,6 +8,7 @@ import {
   type Roster,
   type WaitingThread,
 } from "../state/index.ts";
+import type { PullRequestRecord } from "./pull-requests.ts";
 import { chatRowsFrom, loneRowsFrom, type ChatRow, type LoneRow } from "./features.ts";
 
 /** What the Threads views need beyond the team list: threads with no feature, and threads waiting in line. */
@@ -26,10 +27,11 @@ export function threadBoardFrom(
   clock: Clock,
   roster: Roster,
   names: ReadonlyMap<string, string> = new Map(),
+  records: readonly PullRequestRecord[] = [],
 ): ThreadBoard {
   const chats = chatRowsFrom(engine, clock);
   return {
-    lone: loneRowsFrom(engine, clock, roster, names),
+    lone: loneRowsFrom(engine, clock, roster, names, records),
     waiting: waitingFrom(engine, clock, roster),
     ...(chats.length > 0 ? { chats } : {}),
   };
