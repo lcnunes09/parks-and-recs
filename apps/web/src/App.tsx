@@ -460,6 +460,10 @@ export function App({
                 features={features}
                 threads={threads}
                 pullRequestHealth={pullRequestHealth}
+                ceoLook={ceoLook}
+                onOpenYou={() => {
+                  openYou(true);
+                }}
                 {...(onChooseRole ? { onChooseRole } : {})}
               />
             ),

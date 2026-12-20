@@ -19,6 +19,7 @@ import {
   readyWords,
   sinceWords,
   STATUS,
+  type FullLook,
   type ModelRules,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
@@ -43,6 +44,9 @@ export interface BoardTabProps {
   readonly threads?: ThreadBoard;
   /** Sends the role you chose for a thread with no role yet (seat-threads-by-role). */
   readonly onChooseRole?: (sessionId: string, role: string) => void;
+  /** Opens your own card from the Teammates view's You row. */
+  readonly onOpenYou?: () => void;
+  readonly ceoLook?: FullLook;
   /** Which view opens first: the Threads panel's "Team details" link opens the Teammates view. */
   readonly startView?: "threads" | "teammates";
   /** The status of each open pull request by "owner/repo#12", from a reading that can be trusted. */
@@ -83,6 +87,8 @@ export function BoardTab({
   features = [],
   threads = NO_THREADS,
   onChooseRole,
+  onOpenYou,
+  ceoLook,
   startView = "threads",
   pullRequestHealth = NO_HEALTH,
 }: BoardTabProps) {
@@ -117,6 +123,8 @@ export function BoardTab({
           threads={threads}
           modelRules={modelRules}
           {...(onChooseRole ? { onChooseRole } : {})}
+          {...(onOpenYou ? { onOpenYou } : {})}
+          {...(ceoLook ? { ceoLook } : {})}
         />
       ) : (
         <>
