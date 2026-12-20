@@ -19,6 +19,8 @@ export interface ConnectRelayDeps {
   readonly openLine?: (handlers: LineHandlers) => LineSocket;
   /** The relay says the hired list changed (new-agents-join-office). */
   readonly onHiresNews?: () => void;
+  /** The relay says release requests changed (release-requests). */
+  readonly onReleaseRequestsNews?: () => void;
   /** Called when what the Cloud crew panel should say changes (the relay started or stopped refusing). */
   readonly onCloudCrewChange?: () => void;
 }
@@ -83,6 +85,9 @@ export function connectRelay(deps: ConnectRelayDeps): RelayConnection {
         collecting.nudge(GATHER_MS);
       },
       ...(deps.onHiresNews !== undefined ? { onHiresNews: deps.onHiresNews } : {}),
+      ...(deps.onReleaseRequestsNews !== undefined
+        ? { onReleaseRequestsNews: deps.onReleaseRequestsNews }
+        : {}),
       onChange: (up) => {
         deps.say(up ? LISTENING_LINE : LINE_DROPPED_LINE);
         collecting.nudge(0);

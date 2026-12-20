@@ -69,6 +69,31 @@ describe("releases over HTTP and in the window (spec: The owner approves each re
     expect((await post(port, { repo: "o/r", approved: true })).status).toBe(400);
   });
 
+  it("a card asked for on this computer has no asker line, and a local request cannot claim an asker", async () => {
+    const { port, releases } = await setup();
+    expect((await post(port, { repo: "o/r", askedBy: { thread: "x" } })).status).toBe(400);
+    expect((await post(port, { repo: "o/r" })).status).toBe(201);
+    expect(releases.view().open[0]).not.toHaveProperty("askedBy");
+  });
+
+  it("no HTTP route can open a held request or dismiss it (only a window press can)", async () => {
+    const { port } = await setup();
+    for (const path of [
+      "/releases/asked/abc/open-anyway",
+      "/releases/open-anyway",
+      "/release-requests/abc",
+    ]) {
+      for (const method of ["POST", "PUT"]) {
+        const attempt = await fetch(`http://127.0.0.1:${String(port)}${path}`, {
+          method,
+          headers: { authorization: `Bearer ${TEST_TOKEN}`, "content-type": "application/json" },
+          body: "{}",
+        });
+        expect(attempt.status).toBeGreaterThanOrEqual(400);
+      }
+    }
+  });
+
   it("a window sees the releases in its first picture, and a press of Release publishes", async () => {
     const { port, github } = await setup();
     await post(port, { repo: "o/r" });
