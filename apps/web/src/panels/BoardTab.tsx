@@ -7,6 +7,7 @@ import {
   type FeatureView,
   type PullRequestFacts,
   type PullRequestHealthStatus,
+  minutesBehind,
   type ThreadBoard,
 } from "@parks-and-recs/core";
 import {
@@ -53,9 +54,12 @@ export interface BoardTabProps {
   readonly pullRequestHealth?: ReadonlyMap<string, PullRequestHealthStatus>;
   /** What GitHub says about each pull request, so ended ones fold into one quiet line. */
   readonly pullRequestFacts?: PullRequestFacts;
+  /** When each "Checks running" pull request was last looked at, so the chip can say how old it is. */
+  readonly pullRequestReadAt?: ReadonlyMap<string, number>;
 }
 
 const NO_HEALTH: ReadonlyMap<string, PullRequestHealthStatus> = new Map();
+const NO_READ_AT: ReadonlyMap<string, number> = new Map();
 
 const NO_FACTS: PullRequestFacts = new Map();
 
@@ -64,14 +68,24 @@ function BoardPullRequest({
   row,
   facts,
   health,
+  readAt,
+  now,
 }: {
   readonly row: AgentRow;
   readonly facts: PullRequestFacts;
   readonly health: ReadonlyMap<string, PullRequestHealthStatus>;
+  readonly readAt: ReadonlyMap<string, number>;
+  readonly now: number;
 }) {
   const refs = row.pullRequests ?? (row.pullRequest === undefined ? [] : [row.pullRequest]);
   if (refs.length === 0) return null;
-  return <PullRequestLinesView lines={pullRequestLines(refs, facts, health)} />;
+  return (
+    <PullRequestLinesView
+      lines={pullRequestLines(refs, facts, health, (key) =>
+        health.get(key) === "running" ? minutesBehind(readAt.get(key), now) : undefined,
+      )}
+    />
+  );
 }
 
 const NO_THREADS: ThreadBoard = { lone: [], waiting: [] };
@@ -96,6 +110,7 @@ export function BoardTab({
   startView = "threads",
   pullRequestHealth = NO_HEALTH,
   pullRequestFacts = NO_FACTS,
+  pullRequestReadAt = NO_READ_AT,
 }: BoardTabProps) {
   const [view, setView] = useState<"threads" | "teammates">(startView);
   // When nobody has reported a number, say so once and show dashes (spec: polish-office-ux, Quiet pages say so once).
@@ -176,7 +191,13 @@ export function BoardTab({
                     </td>
                     <td data-label="Doing now">
                       {doingWords(row)}
-                      <BoardPullRequest row={row} facts={pullRequestFacts} health={pullRequestHealth} />
+                      <BoardPullRequest
+                        row={row}
+                        facts={pullRequestFacts}
+                        health={pullRequestHealth}
+                        readAt={pullRequestReadAt}
+                        now={now}
+                      />
                     </td>
                     <td data-label="Project">
                       {row.project === undefined ? (

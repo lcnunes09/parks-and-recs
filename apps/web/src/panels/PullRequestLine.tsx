@@ -7,12 +7,14 @@ export function healthWords(status: PullRequestHealthStatus): string {
       return "Needs an update from main";
     case "failing":
       return "Checks failing";
+    case "running":
+      return "Checks running";
     case "ready":
       return "Ready to merge";
   }
 }
 
-/** One small decorative icon per status, so the three never rely on colour alone. */
+/** One small decorative icon per status, so the four never rely on colour alone. */
 function Icon({ status }: { readonly status: PullRequestHealthStatus }) {
   const common = {
     width: 12,
@@ -32,6 +34,14 @@ function Icon({ status }: { readonly status: PullRequestHealthStatus }) {
         <path d="M2.5 6.5l2.5 2.5 4.5-5.5" />
       </svg>
     );
+  if (status === "running")
+    // A still clock: a ring with two hands. Nothing on it moves.
+    return (
+      <svg {...common}>
+        <circle cx="6" cy="6" r="4.2" />
+        <path d="M6 3.6V6l1.7 1" />
+      </svg>
+    );
   if (status === "failing")
     return (
       <svg {...common}>
@@ -47,7 +57,7 @@ function Icon({ status }: { readonly status: PullRequestHealthStatus }) {
 
 /**
  * The pull request line under a title (show-pull-request-health): the badge, which opens the pull request, then one
- * quiet chip. The line is there for every pull request badge, with or without a chip, so a status coming or going never
+ * quiet chip ("Checks running" may add how old its reading is). The line is there for every pull request badge, with or without a chip, so a status coming or going never
  * changes the row's height. The chip is plain information: not a link or button, no tab stop, no hover text, and no
  * live region, so a change is not announced. A screen reader gets the badge and the status as one phrase.
  */
@@ -56,6 +66,7 @@ export function PullRequestLine({
   status,
   hideReady = false,
   repoName,
+  readMinutesAgo,
 }: {
   readonly pullRequest: { readonly href: string; readonly badge: string };
   readonly status?: PullRequestHealthStatus | undefined;
@@ -63,6 +74,8 @@ export function PullRequestLine({
   readonly hideReady?: boolean;
   /** The repository's name, only on a row whose pull requests span repositories. */
   readonly repoName?: string | undefined;
+  /** "Checks running" only: how many minutes behind its reading is, when that is more than 5. */
+  readonly readMinutesAgo?: number | undefined;
 }) {
   const shown = status !== undefined && !(hideReady && status === "ready") ? status : undefined;
   return (
@@ -87,6 +100,9 @@ export function PullRequestLine({
         <span className={`pr-chip pr-${shown}`} aria-hidden="true">
           <Icon status={shown} />
           {healthWords(shown)}
+          {shown === "running" && readMinutesAgo !== undefined && (
+            <span className="pr-age"> · read {readMinutesAgo} min ago</span>
+          )}
         </span>
       )}
     </p>

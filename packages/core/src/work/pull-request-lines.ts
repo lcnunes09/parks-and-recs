@@ -55,6 +55,8 @@ export interface PullRequestLine {
   /** The repository's own name (after the slash); the row shows it only when its lines span repositories. */
   readonly repoName: string;
   readonly status?: PullRequestHealthStatus;
+  /** "Checks running" only: whole minutes its reading is behind, when that is more than 5. */
+  readonly readMinutes?: number;
 }
 
 export interface EndedLine {
@@ -83,6 +85,8 @@ export function pullRequestLines(
   refs: readonly string[],
   facts: PullRequestFacts,
   health: ReadonlyMap<string, PullRequestHealthStatus>,
+  /** How far behind a pull request's reading is, by lower-case key (only asked for "Checks running"). */
+  behind: (key: string) => number | undefined = () => undefined,
 ): PullRequestLines {
   const unique = knownPullRequests(refs, []);
   const open: PullRequestLine[] = [];
@@ -96,7 +100,12 @@ export function pullRequestLines(
       continue;
     }
     const status = health.get(key);
-    open.push(status === undefined ? base : { ...base, status });
+    const minutes = status === "running" ? behind(key) : undefined;
+    open.push(
+      status === undefined
+        ? base
+        : { ...base, status, ...(minutes !== undefined ? { readMinutes: minutes } : {}) },
+    );
   }
   return {
     open,

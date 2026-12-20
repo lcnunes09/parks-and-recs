@@ -59,19 +59,22 @@ should read. Normally leave it out.
 For each **open pull request that is not a draft**, the office also reads whether it merges cleanly with `main` and
 whether its checks have passed, failed or are still running. A thread row and its Board entry then show one quiet chip
 next to the pull request badge, the first that applies: **Needs an update from main** (merge conflicts), **Checks
-failing**, or **Ready to merge** (checks passed and no conflicts). Nothing else shows: a draft, checks still running,
-or "GitHub has not worked it out yet" show no chip. A chip never adds anything to Needs you, the lantern, a sound or
+failing**, **Checks running** (at least one check queued or in progress, no conflict, no failure; slate with a dashed
+edge, no count) or **Ready to merge** (checks passed and no conflicts). "Checks running" adds "· read N min ago" only
+when the office's last look at that pull request is more than 5 minutes old, and it goes away once the reading is
+too old to trust. Nothing else shows: a draft, a repository with no checks, or "GitHub has not worked it out yet"
+show no chip. A chip never adds anything to Needs you, the lantern, a sound or
 the tab count, and the office never fixes, updates, re-runs or merges anything because of it.
 
 What each part needs:
 
-| What shows                     | Token permission                                                             |
-| ------------------------------ | ---------------------------------------------------------------------------- |
-| Needs an update from main      | Pull requests: Read-only (already in the setup above)                        |
-| Checks failing, Ready to merge | Pull requests, plus **Checks: Read-only** and **Commit statuses: Read-only** |
+| What shows                                     | Token permission                                                             |
+| ---------------------------------------------- | ---------------------------------------------------------------------------- |
+| Needs an update from main                      | Pull requests: Read-only (already in the setup above)                        |
+| Checks failing, Checks running, Ready to merge | Pull requests, plus **Checks: Read-only** and **Commit statuses: Read-only** |
 
 Without the two optional permissions nothing breaks: rows still show **Needs an update from main**, never "Checks
-failing" or "Ready to merge" (the office will not guess), and the Control tower's "Pull requests on GitHub" card shows
+running", "Checks failing" or "Ready to merge" (the office will not guess), and the Control tower's "Pull requests on GitHub" card shows
 one quiet dashed note naming the repositories where checks cannot be read. To allow it, edit the token on GitHub
 (Settings, Developer settings, Fine-grained tokens, your token, Permissions), add the two read-only permissions, and
 save. The token string does not change, so there is nothing to paste again.

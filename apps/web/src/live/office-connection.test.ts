@@ -306,6 +306,28 @@ describe("parseMessage: pull requests (read-pr-state-for-phases)", () => {
     });
   });
 
+  it("keeps the time of a health reading only when it is a number", () => {
+    const open = { repo: "o/r", number: 4, branch: "b", state: "open" };
+    const reading = {
+      status: "connected",
+      records: [
+        { ...open, health: { merge: "clean", checks: "running", readAt: 5_000 } },
+        { ...open, number: 5, health: { merge: "clean", checks: "running", readAt: "SECRET" } },
+      ],
+    };
+    const message = parseMessage(JSON.stringify({ type: "pull_requests", pullRequests: reading }));
+    expect(message).toEqual({
+      type: "pull_requests",
+      pullRequests: {
+        status: "connected",
+        records: [
+          { ...open, health: { merge: "clean", checks: "running", readAt: 5_000 } },
+          { ...open, number: 5, health: { merge: "clean", checks: "running" } },
+        ],
+      },
+    });
+  });
+
   it("keeps only the five facts and drops anything else a message carries", () => {
     const reading = { status: "old", records: [{ ...pr, title: "SECRET" }, { number: "x" }, 4] };
     const message = parseMessage(JSON.stringify({ type: "pull_requests", pullRequests: reading }));

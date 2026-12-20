@@ -96,6 +96,22 @@ describe("pullRequestLines", () => {
     ]);
   });
 
+  it("carries how far behind a Checks running reading is, for that status only", () => {
+    const lines = pullRequestLines(
+      [ref(1), ref(2)],
+      new Map(),
+      new Map<string, PullRequestHealthStatus>([
+        [ref(1), "running"],
+        [ref(2), "ready"],
+      ]),
+      () => 9,
+    );
+    expect(lines.open.map((l) => [l.number, l.readMinutes])).toEqual([
+      [2, undefined],
+      [1, 9],
+    ]);
+  });
+
   it("counts a pull request the office cannot tell about as open, with no status", () => {
     const lines = pullRequestLines([ref(9)], new Map(), NO_HEALTH);
     expect(lines.open).toHaveLength(1);

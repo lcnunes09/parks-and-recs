@@ -150,6 +150,25 @@ describe("pull request line on Board (show-pull-request-health)", () => {
     expect(line.querySelector("a")?.getAttribute("href")).toBe("https://github.com/o/r/pull/243");
   });
 
+  it("shows Checks running on the card, with its age only when the reading is behind", () => {
+    const running = new Map([["o/r#243", "running" as const]]);
+    const fresh = render(
+      <BoardTab rows={[withPr("o/r#243")]} now={NOW} onSelect={noop} pullRequestHealth={running} />,
+    );
+    expect(fresh.container.querySelector(".pr-chip")?.textContent).toBe("Checks running");
+    fresh.unmount();
+    const behind = render(
+      <BoardTab
+        rows={[withPr("o/r#243")]}
+        now={NOW}
+        onSelect={noop}
+        pullRequestHealth={running}
+        pullRequestReadAt={new Map([["o/r#243", NOW - 8 * 60_000]])}
+      />,
+    );
+    expect(behind.container.querySelector(".pr-chip")?.textContent).toBe("Checks running · read 8 min ago");
+  });
+
   it("shows the badge alone when no status is known, and no line without a pull request", () => {
     const badge = render(<BoardTab rows={[withPr("o/r#243")]} now={NOW} onSelect={noop} />);
     expect(badge.container.querySelector(".pr-line")).not.toBeNull();
