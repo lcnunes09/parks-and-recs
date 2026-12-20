@@ -58,6 +58,14 @@ describe("what is settled (no clock needed)", () => {
     const facts: PullRequestFacts = new Map([["o/r#1", { state: "merged" }]]);
     expect(archiveReasonOf(ask({ waiting: false, pullRequest: "o/r#1" }), NOW, facts)).toBeUndefined();
   });
+
+  it("a quiet row is archived by a merged pull request, but never by quiet time alone", () => {
+    const merged: PullRequestFacts = new Map([["o/r#1", { state: "merged" }]]);
+    const quiet = ask({ waiting: false, idle: true, pullRequest: "o/r#1", lastNewsAt: NOW - 9 * HOUR });
+    expect(archiveReasonOf(quiet, NOW, merged)).toMatchObject({ reason: "merged" });
+    expect(archiveReasonOf(quiet, NOW, new Map([["o/r#1", { state: "open" }]]))).toBeUndefined();
+    expect(archiveReasonOf(quiet, NOW, noFacts)).toBeUndefined();
+  });
 });
 
 describe("a note shortly after the merge (cleanup-gaps)", () => {

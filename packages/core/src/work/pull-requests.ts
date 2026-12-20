@@ -15,6 +15,8 @@ export type PullRequestState = "draft" | "open" | "merged" | "closed";
 export interface PullRequestHealth {
   readonly merge: "clean" | "conflicts" | "unknown";
   readonly checks: "passing" | "failing" | "running" | "unreadable";
+  /** When the reader last looked at this pull request (ms since the epoch); lets a running chip say how old it is. */
+  readonly readAt?: number;
 }
 
 /** One pull request as the reader keeps it. `at` is when it was merged or closed (ms since the epoch), when known. */
@@ -29,11 +31,12 @@ export interface PullRequestRecord {
 }
 
 /** The one status a row may show: the first that applies, in this order. */
-export type PullRequestHealthStatus = "conflicts" | "failing" | "ready";
+export type PullRequestHealthStatus = "conflicts" | "failing" | "running" | "ready";
 
 /**
- * The status of one pull request, or none. Conflicts come first, then failing checks, then ready (clean and passing).
- * Checks that cannot be read, are still running or are not known never produce "failing" or "ready", and a draft,
+ * The status of one pull request, or none. Conflicts come first, then failing checks, then running checks (at least
+ * one queued or in progress, no count), then ready (clean and passing). Checks that cannot be read or are not known
+ * never produce "failing", "running" or "ready", and a draft,
  * merged or closed pull request has no status at all.
  */
 export function pullRequestHealth(record: PullRequestRecord): PullRequestHealthStatus | undefined {
@@ -41,6 +44,7 @@ export function pullRequestHealth(record: PullRequestRecord): PullRequestHealthS
   if (record.state !== "open" || health === undefined) return undefined;
   if (health.merge === "conflicts") return "conflicts";
   if (health.checks === "failing") return "failing";
+  if (health.checks === "running") return "running";
   if (health.merge === "clean" && health.checks === "passing") return "ready";
   return undefined;
 }
@@ -59,6 +63,32 @@ export function healthByPullRequest(
     if (status !== undefined) out.set(pullRequestKey(record), status);
   }
   return out;
+}
+
+/** A reading counts as "behind" once it is older than this; "Checks running" then says how old it is. */
+export const READ_BEHIND_MS = 5 * 60_000;
+
+/**
+ * When a "Checks running" pull request was last looked at, by key, from a reading that can be trusted. Only running
+ * ones are listed: no other status shows its age.
+ */
+export function healthReadAtByPullRequest(
+  reading: Pick<PullRequestReading, "status" | "records">,
+): ReadonlyMap<string, number> {
+  const out = new Map<string, number>();
+  if (reading.status !== "connected") return out;
+  for (const record of reading.records) {
+    const readAt = record.health?.readAt;
+    if (readAt !== undefined && pullRequestHealth(record) === "running")
+      out.set(pullRequestKey(record), readAt);
+  }
+  return out;
+}
+
+/** Whole minutes a reading is behind, only when that is more than 5 minutes; otherwise nothing to say. */
+export function minutesBehind(readAt: number | undefined, now: number): number | undefined {
+  if (readAt === undefined || now - readAt <= READ_BEHIND_MS) return undefined;
+  return Math.floor((now - readAt) / 60_000);
 }
 
 /**
@@ -133,19 +163,42 @@ export function mergedPullRequests(records: readonly PullRequestRecord[]): Reado
   return new Set(records.filter((r) => r.state === "merged").map(pullRequestKey));
 }
 
+/** Branch names every repository has, which say nothing about which thread a pull request belongs to. */
+const SHARED_BRANCHES: ReadonlySet<string> = new Set(["main", "master", "develop", "trunk"]);
+
+/**
+ * The pull request a thread opened when its notes never named one (the badge relies on a note, and a pull request
+ * opened by another tool, or by a command that printed only its number, sends none). The thread's own branch is the
+ * link: the newest open pull request on it wins, else the newest ended one. It makes no guess for a shared branch
+ * name such as main, or when the branch has pull requests in more than one repository.
+ */
+export function pullRequestOnBranch(
+  branch: string,
+  records: readonly PullRequestRecord[],
+): string | undefined {
+  if (SHARED_BRANCHES.has(branch)) return undefined;
+  const onBranch = records.filter((r) => r.branch === branch);
+  if (onBranch.length === 0 || new Set(onBranch.map((r) => r.repo.toLowerCase())).size > 1) return undefined;
+  const newest = (list: readonly PullRequestRecord[]) => list.reduce((a, b) => (b.number > a.number ? b : a));
+  const open = onBranch.filter((r) => r.state === "open" || r.state === "draft");
+  const pick = newest(open.length > 0 ? open : onBranch);
+  return `${pick.repo}#${String(pick.number)}`;
+}
+
 /**
  * The pull request a thread's row shows (cleanup-gaps). A note names the pull request its thread opened last, but a
  * thread can have several on its branch, and the office may not have heard of the newest. So, among the noted one
  * and the others on the thread's branch in the same repository, the newest open one wins. Only when all of them
- * are merged or closed does an ended one show, and then the newest. With no records, no branch or no noted pull
- * request, the noted one is shown as it is.
+ * are merged or closed does an ended one show, and then the newest. With no records or no branch, the noted one is shown as it is;
+ * with no noted one, the branch alone decides (see `pullRequestOnBranch`).
  */
 export function pullRequestToShow(
   noted: string | undefined,
   branch: string | undefined,
   records: readonly PullRequestRecord[],
 ): string | undefined {
-  if (noted === undefined || branch === undefined || records.length === 0) return noted;
+  if (noted === undefined) return branch === undefined ? undefined : pullRequestOnBranch(branch, records);
+  if (branch === undefined || records.length === 0) return noted;
   const at = noted.lastIndexOf("#");
   if (at < 0) return noted;
   const repo = noted.slice(0, at).toLowerCase();

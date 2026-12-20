@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { EXTRA_NAMES, seatThreads, type SeatingInput } from "./thread-seating.ts";
+import { EXTRA_NAMES, extraLookFor } from "./extra-identity.ts";
+import { seatThreads, type SeatingInput } from "./thread-seating.ts";
 
 const MINUTE = 60_000;
 const POOL = [
@@ -105,15 +106,44 @@ describe("seatThreads", () => {
     expect(agentOf(seats, second)).toBe("extra:nova");
   });
 
-  it("names a second overlapping extra Juno and numbers them after the spare names", () => {
+  it("gives overlapping extras different names, numbered after the spare names run out", () => {
     const seven = Array.from({ length: 7 }, (_, i) => thread(i * MINUTE, { end: 600 * MINUTE }));
     const extras = Array.from({ length: EXTRA_NAMES.length + 1 }, (_, i) =>
       thread((10 + i) * MINUTE, { end: 600 * MINUTE }),
     );
-    const seats = seatThreads([...seven, ...extras], { maxExtras: 20 });
-    expect(agentOf(seats, extras[0] as SeatingInput)).toBe("extra:nova");
-    expect(agentOf(seats, extras[1] as SeatingInput)).toBe("extra:juno");
-    expect(agentOf(seats, extras[EXTRA_NAMES.length] as SeatingInput)).toBe("extra:nova-2");
+    const seats = seatThreads([...seven, ...extras], { maxExtras: 40 });
+    const ids = extras.map((extra) => agentOf(seats, extra));
+    expect(new Set(ids).size).toBe(extras.length);
+    expect(ids.filter((id) => /-2$/.test(id ?? "")).length).toBe(1);
+  });
+
+  it("never names an extra like a regular teammate or a hire", () => {
+    const seven = Array.from({ length: 7 }, (_, i) => thread(i * MINUTE, { end: 600 * MINUTE }));
+    const extras = Array.from({ length: EXTRA_NAMES.length }, (_, i) =>
+      thread((10 + i) * MINUTE, { end: 600 * MINUTE }),
+    );
+    const reservedNames = ["Nova", "juno", "Milo"];
+    const seats = seatThreads([...seven, ...extras], { maxExtras: 40, reservedNames });
+    const names = extras.map((extra) => seats.get(extra.key)?.extra?.name.toLowerCase() ?? "");
+    for (const taken of reservedNames) expect(names).not.toContain(taken.toLowerCase());
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("gives the same name, role and look to the same session in every office", () => {
+    const seven = Array.from({ length: 7 }, (_, i) => thread(i * MINUTE, { end: 600 * MINUTE }));
+    const eighth = thread(8 * MINUTE, { sessionId: "abc-123" });
+    const ninth = thread(9 * MINUTE, { sessionId: "xyz-789" });
+    const first = seatThreads([...seven, eighth, ninth]);
+    const second = seatThreads([...seven, ninth, eighth]);
+    expect(first.get(eighth.key)?.extra?.name).toBe(second.get(eighth.key)?.extra?.name);
+    expect(first.get(eighth.key)?.extra?.name).not.toBe(first.get(ninth.key)?.extra?.name);
+  });
+
+  it("gives an extra a look that depends on the name only, so Chat can draw them after they leave", () => {
+    const seven = Array.from({ length: 7 }, (_, i) => thread(i * MINUTE, { end: 600 * MINUTE }));
+    const eighth = thread(8 * MINUTE);
+    const extra = seatThreads([...seven, eighth]).get(eighth.key);
+    expect(extra?.extra?.look).toEqual(extraLookFor(extra?.agentId ?? ""));
   });
 
   it("gives an extra the same name and look from the same session id", () => {
@@ -133,6 +163,6 @@ describe("seatThreads", () => {
     const seats = seatThreads([one, two, three]);
     expect(agentOf(seats, one)).toBe("codex");
     expect(agentOf(seats, two)).toBe("extra:nova");
-    expect(agentOf(seats, three)).toBe("extra:juno");
+    expect(agentOf(seats, three)).toBe("extra:milo");
   });
 });

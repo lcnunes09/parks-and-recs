@@ -602,7 +602,8 @@ describe("pull request health on rows (show-pull-request-health)", () => {
   const REF = "lcnunes09/parks-and-recs#243";
   const withPr = (over: Partial<FeatureView> = {}) =>
     feature({ pullRequest: REF, threadId: THREAD, ...over });
-  const health = (status: "conflicts" | "failing" | "ready") => new Map([[REF.toLowerCase(), status]]);
+  const health = (status: "conflicts" | "failing" | "running" | "ready") =>
+    new Map([[REF.toLowerCase(), status]]);
 
   it("puts the badge and the chip on a line under the title, with the Thread link alone at the top", () => {
     const { container } = renderPanel({ features: [withPr()], pullRequestHealth: health("conflicts") });
@@ -665,6 +666,25 @@ describe("pull request health on rows (show-pull-request-health)", () => {
     const { container } = renderPanel({ features: [waiting], pullRequestHealth: health("conflicts") });
     expect(container.querySelector(".thread-state")?.textContent).toContain("waiting for your approval");
     expect(container.querySelector(".pr-chip")?.textContent).toBe("Needs an update from main");
+  });
+
+  it("shows Checks running right after the badge, and its age once the reading is behind", () => {
+    const fresh = renderPanel({ features: [withPr()], pullRequestHealth: health("running") });
+    expect(fresh.container.querySelector(".pr-chip")?.textContent).toBe("Checks running");
+    fresh.unmount();
+    const behind = renderPanel({
+      features: [withPr()],
+      pullRequestHealth: health("running"),
+      pullRequestReadAt: new Map([[REF.toLowerCase(), NOW - 7 * 60_000]]),
+    });
+    expect(behind.container.querySelector(".pr-chip")?.textContent).toBe("Checks running · read 7 min ago");
+  });
+
+  it("on her list, keeps the line and adds Checks running without moving the count", () => {
+    const waiting = withPr({ waiting: "build", canApprove: false, working: [], stage: "build" });
+    const { container } = renderPanel({ features: [waiting], pullRequestHealth: health("running") });
+    expect(container.querySelector(".thread-state")?.textContent).toContain("waiting for your approval");
+    expect(container.querySelector(".pr-chip")?.textContent).toBe("Checks running");
   });
 
   it("does not make a chip a tab stop: only the badge and the Thread link can be tabbed to in the line", () => {

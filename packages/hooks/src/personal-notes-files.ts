@@ -1,6 +1,7 @@
 import { rmSync } from "node:fs";
 import { readIfThere, writeAtomically, writeBackup } from "./cli-io.ts";
 import { hasNote, planAddNote, planRemoveNote } from "./personal-notes.ts";
+import { isApproved } from "./repair.ts";
 
 /** Whether the owner's instructions file already holds the managed block. */
 export const noteIsInFile = (path: string): boolean => hasNote(readIfThere(path) ?? "");
@@ -23,4 +24,36 @@ export function removeNoteFromFile(path: string): "removed" | "absent" {
   if (left.trim() === "") rmSync(path);
   else writeAtomically(path, left);
   return "removed";
+}
+
+/**
+ * Brings a block that is already in the file up to the current rules (run by the update). It never adds a block
+ * where there is none, writes nothing when the block is current, and leaves a damaged block alone.
+ */
+export function refreshNoteInFile(path: string): "refreshed" | "current" | "absent" | "damaged" {
+  const original = readIfThere(path);
+  if (original === undefined || !hasNote(original)) {
+    try {
+      // `hasNote` also says no for a damaged pair of markers; planning tells the two cases apart.
+      if (original !== undefined) planRemoveNote(original);
+    } catch {
+      return "damaged";
+    }
+    return "absent";
+  }
+  const plan = planAddNote(original);
+  if (!plan.changed) return "current";
+  // Keep the first backup: it may hold her file as it was before the office ever touched it.
+  const backup = `${path}.parks-and-recs-backup`;
+  if (readIfThere(backup) === undefined) writeBackup(backup, original);
+  writeAtomically(path, plan.newText);
+  return "refreshed";
+}
+
+/** The update's call: only on a computer she connected (disconnecting forgets that), so a disconnect stays one. */
+export function refreshApprovedNote(
+  path: string,
+  officeHome: string,
+): ReturnType<typeof refreshNoteInFile> | "not connected" {
+  return isApproved(officeHome) ? refreshNoteInFile(path) : "not connected";
 }

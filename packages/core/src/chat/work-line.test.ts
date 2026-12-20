@@ -203,8 +203,13 @@ describe("isChatLine", () => {
     ["no words", { text: undefined }],
     ["a kind the chat does not show", { kind: "growth" }],
     ["small print that is not text", { place: 4 }],
+    ["a role that is not text", { skill: 7 }],
   ])("refuses a line with %s", (_, broken) => {
     expect(isChatLine({ ...line, ...broken })).toBe(false);
+  });
+
+  it("accepts the role an extra teammate was hired for", () => {
+    expect(isChatLine({ ...line, from: "extra:ada", skill: "builder" })).toBe(true);
   });
 
   it("refuses anything that is not a line", () => {

@@ -19,9 +19,10 @@
    /repos/{repo}/commits/{head_sha}/status` (needs Commit statuses: read). `merge` is `conflicts` when
    `mergeable_state` is `dirty`, `clean` when GitHub says it is mergeable, otherwise `unknown`. `checks` is
    `failing` if any run concluded failure, timed out, cancelled or action-required, or a status is failure or
-   error; `running` if any run or status is not finished; `passing` only when at least one finished and all
+   error; `running` if any run or status is not finished (queued, in progress or pending); `passing` only when at least one finished and all
    finished ones succeeded, skipped or neutral. A repository with no checks at all reads as `passing` (nothing to
-   wait for), so a project without CI can still show "Ready to merge".
+   wait for), so a project without CI can still show "Ready to merge", and never as `running`: the office does not
+   claim checks it has not seen.
 3. **GitHub computes "mergeable" lazily.** Right after a push it can answer `null`. That reads as `unknown`, shows
    no status, and is asked again on the next reading (not retried in a loop).
 4. **A token that cannot read checks.** A 403 or 404 on check runs or statuses only (the pull request read worked)
@@ -29,7 +30,7 @@
    returns `failing` or `ready` for `unreadable`, but still returns `conflicts`. This keeps the existing rule that a
    refused token means "not connected" for the pull request read itself.
 5. **Pure function in core.** `pullRequestHealth(record) => "conflicts" | "failing" | "ready" | undefined`, with
-   conflicts first, then failing, then ready (`merge: clean` and `checks: passing`). Drafts, `unknown`, `running`
+   conflicts first, then failing, then running, then ready (`merge: clean` and `checks: passing`). Drafts, `unknown`, `running`
    and `unreadable` return undefined for the parts they cannot vouch for. The screen only renders this result, so
    there is one place to test the rules and Board and the Threads panel cannot disagree.
 6. **Cost and pace.** The list call stays once a minute with the existing back-off. The extra detail reads run for
@@ -64,6 +65,14 @@
 13. **The unreadable-checks note.** One note per "Pull requests on GitHub" card, listing every repository whose
     `checks` read is `unreadable`, built from the per-repository flag in decision 4. It is never an ask. It refers
     to `docs/github-read-token.md` (task 3.1).
+
+14. **Checks running (section 22).** `pullRequestHealth` gains `running`, returned when `merge` is not `conflicts`,
+    `checks` is `running` and nothing failed. It carries no count: the reader keeps only the `running` verdict, so the
+    screen cannot show "N of M". The chip is the same element as the others with a dashed edge, a still clock icon
+    and slate tint (no animation of any kind). Each record keeps the time of its reading; the line adds "· read N
+    min ago" only when that is over 5 minutes and the existing old rule has not yet hidden it. On her list the
+    ask line is untouched for `running` (only `ready` rewords it); the chip shows on that row. The Control tower note
+    from decision 13 also names "Checks running" among the statuses that cannot show.
 
 ## Security
 

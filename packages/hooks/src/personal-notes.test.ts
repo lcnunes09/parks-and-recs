@@ -94,3 +94,32 @@ describe("the docs", () => {
     for (const rule of NOTE_RULES) expect(flat).toContain(`- ${rule}`);
   });
 });
+
+describe("a file saved with Windows line endings", () => {
+  const crlf = (text: string) => text.replaceAll("\n", "\r\n");
+  const withBlock = crlf(`before\n\n${noteBlock()}\nafter\n`);
+
+  it("recognises its block, so connecting again adds no second one", () => {
+    expect(hasNote(withBlock)).toBe(true);
+    const plan = planAddNote(withBlock);
+    expect(plan.changed).toBe(false);
+    expect(plan.newText).toBe(withBlock);
+  });
+
+  it("refreshes an older block in place and keeps the file's own line endings", () => {
+    const old = crlf(`before\n\n${NOTE_START}\nold text\n${NOTE_END}\n\nafter\n`);
+    const plan = planAddNote(old);
+    expect(plan.newText).toBe(withBlock);
+    expect(plan.newText.replaceAll("\r\n", "")).not.toContain("\n");
+  });
+
+  it("adds a block at the end using the same line endings", () => {
+    const plan = planAddNote(crlf("mine\n"));
+    expect(plan.newText.replaceAll("\r\n", "")).not.toContain("\n");
+    expect(planRemoveNote(plan.newText)).toBe(crlf("mine\n"));
+  });
+
+  it("removes exactly its block", () => {
+    expect(planRemoveNote(withBlock)).toBe(crlf("before\n\nafter\n"));
+  });
+});

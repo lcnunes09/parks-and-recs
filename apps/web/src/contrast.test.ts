@@ -66,7 +66,7 @@ describe("contrast", () => {
   });
 
   for (const scheme of ["light", "dark"] as const) {
-    for (const status of ["conflicts", "failing", "ready"] as const) {
+    for (const status of ["conflicts", "failing", "running", "ready"] as const) {
       it(`the pull request ${status} chip's words are readable on their tint (${scheme})`, () => {
         const ink = token(`pr-${status}-ink`, scheme);
         const fill = token(`pr-${status}-fill`, scheme);

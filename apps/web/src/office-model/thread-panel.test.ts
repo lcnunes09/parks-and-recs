@@ -173,6 +173,28 @@ describe("what a row waits for", () => {
     expect(thread?.links.pullRequest).toMatchObject({ badge: "PR 246" });
   });
 
+  it("shows a pull request found by branch and still offers Approve on a step whose thread reported none", () => {
+    const waiting = feature({
+      waiting: "build",
+      canApprove: true,
+      working: [],
+      stage: "build",
+      pullRequest: "lcnunes09/parks-and-recs#402",
+      steps: [
+        {
+          stage: "build",
+          seen: true,
+          teammate: "builder",
+          working: false,
+          branchPullRequest: "lcnunes09/parks-and-recs#402",
+        },
+      ],
+    });
+    const [thread] = panel({ features: [waiting] }).groups[0]?.rows ?? [];
+    expect(thread?.links.pullRequest).toMatchObject({ badge: "PR 402" });
+    expect(thread?.approve).toMatchObject({ stage: "build" });
+  });
+
   it("says a row between steps waits for a teammate", () => {
     const between = withoutHolder(feature({ working: [], waitingFor: "review" }));
     const [thread] = panel({ features: [between] }).groups[0]?.rows ?? [];
@@ -675,6 +697,74 @@ describe("the Archive (clear-stale-approvals)", () => {
     });
   });
 
+  describe("a quiet row whose pull request ended", () => {
+    const quietFeature = withoutHolder(
+      feature({
+        working: [],
+        steps: [
+          { stage: "spec", seen: true, teammate: "spec-writer", working: false, pullRequest: "o/r#326" },
+        ],
+        pullRequest: "o/r#326",
+      }),
+    );
+    const build = (facts: Map<string, { state: "open" | "merged" | "closed" }>, rowFeature = quietFeature) =>
+      buildThreadPanel({
+        rows: team,
+        features: [rowFeature],
+        threads: NO_THREADS,
+        names: {},
+        now: NOW,
+        pullRequestFacts: facts,
+      });
+
+    it("shows as Quiet while the pull request is open, and stays at home", () => {
+      const result = build(new Map([["o/r#326", { state: "open" }]]));
+      expect(result.groups[0]?.rows[0]).toMatchObject({ stateWords: "Quiet" });
+      expect(result.archived).toHaveLength(0);
+    });
+
+    it("moves to the Archive once the pull request is merged", () => {
+      const result = build(new Map([["o/r#326", { state: "merged" }]]));
+      expect(result.groups).toHaveLength(0);
+      expect(result.archived[0]).toMatchObject({ reason: "merged" });
+    });
+
+    it("moves to the Archive once the pull request is closed without merging", () => {
+      expect(build(new Map([["o/r#326", { state: "closed" }]])).archived[0]).toMatchObject({
+        reason: "closed",
+      });
+    });
+
+    it("brings the row home when its thread speaks well after the merge", () => {
+      const spoke = { ...quietFeature, lastSeenAt: NOW - MIN };
+      const result = build(new Map([["o/r#326", { state: "merged", at: NOW - 3 * 60 * MIN }]]), spoke);
+      expect(result.archived).toHaveLength(0);
+      expect(result.groups).toHaveLength(1);
+    });
+
+    it("also archives a quiet thread with no feature once its pull request is merged", () => {
+      const threads: ThreadBoard = {
+        lone: [lone({ working: false, pullRequest: "o/r#326" })],
+        waiting: [],
+      };
+      const run = (state: "open" | "merged") =>
+        buildThreadPanel({
+          rows: team,
+          features: [],
+          threads,
+          names: {},
+          now: NOW,
+          pullRequestFacts: new Map([["o/r#326", { state }]]),
+        });
+      expect(run("open").archived).toHaveLength(0);
+      expect(run("merged").archived[0]).toMatchObject({ reason: "merged" });
+    });
+
+    it("does not archive a quiet row on quiet time alone (only its pull request settles it)", () => {
+      expect(build(new Map()).archived).toHaveLength(0);
+    });
+  });
+
   describe("rows waiting in line with no pull request (cleanup-gaps)", () => {
     const HOUR_MS = 60 * MIN;
     const lineThread = (over: Record<string, unknown>): ThreadBoard => ({
@@ -1052,9 +1142,10 @@ describe("pull request health on rows (show-pull-request-health)", () => {
   const withPr = (over: Partial<FeatureView> = {}) => feature({ pullRequest: REF, ...over });
   const build = (
     features: FeatureView[],
-    health: ReadonlyMap<string, "conflicts" | "failing" | "ready">,
+    health: ReadonlyMap<string, "conflicts" | "failing" | "running" | "ready">,
     facts?: Map<string, { state: "open" | "merged" }>,
     threads: ThreadBoard = NO_THREADS,
+    readAt?: ReadonlyMap<string, number>,
   ) =>
     buildThreadPanel({
       rows: team,
@@ -1063,6 +1154,7 @@ describe("pull request health on rows (show-pull-request-health)", () => {
       names: {},
       now: NOW,
       pullRequestHealth: health,
+      ...(readAt !== undefined ? { pullRequestReadAt: readAt } : {}),
       ...(facts !== undefined ? { pullRequestFacts: facts } : {}),
     });
   const firstRow = (result: ReturnType<typeof build>) => result.groups[0]?.rows[0];
@@ -1097,6 +1189,50 @@ describe("pull request health on rows (show-pull-request-health)", () => {
     const result = build([done], new Map([["o/r#7", "ready"]]), merged);
     expect(result.archived).toHaveLength(1);
     expect(result.archived[0]?.row.health).toBeUndefined();
+  });
+
+  describe("checks running", () => {
+    const running = new Map([["o/r#7", "running" as const]]);
+
+    it("puts running on the row, with its age only once the reading is over 5 minutes behind", () => {
+      const fresh = build([withPr()], running, undefined, NO_THREADS, new Map([["o/r#7", NOW - 4 * 60_000]]));
+      expect(firstRow(fresh)).toMatchObject({ health: "running" });
+      expect(firstRow(fresh)?.healthReadMinutes).toBeUndefined();
+      const behind = build(
+        [withPr()],
+        running,
+        undefined,
+        NO_THREADS,
+        new Map([["o/r#7", NOW - 7 * 60_000]]),
+      );
+      expect(firstRow(behind)?.healthReadMinutes).toBe(7);
+    });
+
+    it("never shows an age for another status", () => {
+      const result = build(
+        [withPr()],
+        new Map([["o/r#7", "ready" as const]]),
+        undefined,
+        NO_THREADS,
+        new Map([["o/r#7", NOW - 9 * 60_000]]),
+      );
+      expect(firstRow(result)?.healthReadMinutes).toBeUndefined();
+    });
+
+    it("on her list keeps the approval line and adds the chip, without changing any count", () => {
+      const waiting = (): FeatureView =>
+        withoutHolder(withPr({ waiting: "build", canApprove: false, working: [], stage: "build" }));
+      const plain = build([waiting()], new Map());
+      const withRunning = build([waiting()], running);
+      expect(firstRow(withRunning)).toMatchObject({ state: "needs", health: "running" });
+      expect(firstRow(withRunning)?.readyToMerge).toBeUndefined();
+      expect(withRunning.groups.map((g) => [g.waiting, g.working])).toEqual(
+        plain.groups.map((g) => [g.waiting, g.working]),
+      );
+      expect(withRunning.groups.flatMap((g) => g.rows).length).toBe(
+        plain.groups.flatMap((g) => g.rows).length,
+      );
+    });
   });
 
   describe("on her list", () => {
