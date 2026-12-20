@@ -3,9 +3,9 @@
 ## ADDED Requirements
 
 ### Requirement: A thread missing its title or role shows a short warning
-A thread that reports no title, no role, or neither SHALL show one short warning on its row: "Needs fixing: no
-title", "Needs fixing: no role" or "Needs fixing: no title and no role". The row SHALL carry nothing else for it (no extra
-line, link, count, code or button). It SHALL NOT show a branch name, a project name or a one-word label as if it were a title. The
+A thread with no title, no role, or neither SHALL show one yellow warning with a triangle mark: "Needs fixing: no
+title", "Needs fixing: no role" or "Needs fixing: no title and no role". The row SHALL carry nothing else for it (no
+line, link, count, code or button) and SHALL NOT show a branch name, project name or one-word label as a title. The
 same wording SHALL be used in the Threads panel, line rows, Chat entries and the Archive.
 
 #### Scenario: Cloud thread with a made-up branch

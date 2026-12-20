@@ -439,6 +439,7 @@ describe("the Threads panel", () => {
       project: "parks-and-recs",
       sessionId: "s9",
       teammate: "generalist",
+      title: "Weekly digest",
       working: false,
       roleMissing: true,
       since: NOW,
@@ -456,18 +457,17 @@ describe("the Threads panel", () => {
     };
 
     const SIX = ["Spec writer", "Builder", "Reviewer", "QA tester", "Release keeper", "UX designer"];
-    const rowOf9 = () =>
-      screen.getByText("Untitled thread in parks-and-recs · s9").closest("article") as HTMLElement;
+    const rowOf9 = () => screen.getByText("Weekly digest").closest("article") as HTMLElement;
 
-    it("is a slate dashed row marked Role not chosen, in its project, and never an orange waiting row", () => {
+    it("is a dashed row marked Needs fixing: no role, in its project, and never an orange waiting row", () => {
       render9();
       const row = rowOf9();
       expect(row.className).toContain("holding");
       expect(row.className).not.toContain("needs");
       expect(row.hasAttribute("data-waiting")).toBe(false);
-      const mark = within(row).getByText("Role not chosen");
+      const mark = within(row).getByText("Needs fixing: no role");
       expect(mark.className).toContain("role-mark");
-      expect(mark.className).not.toMatch(/orange|needs/);
+      expect(mark.className).not.toMatch(/orange|needs-you/);
     });
 
     it("shows the holder, and one tap per role that is always visible without opening anything", () => {
@@ -475,7 +475,7 @@ describe("the Threads panel", () => {
       const row = rowOf9();
       expect(within(row).getByText("Generalist")).toBeTruthy();
       const group = within(row).getByRole("group", {
-        name: "Choose a role for Untitled thread in parks-and-recs · s9",
+        name: "Choose a role for Weekly digest",
       });
       expect(
         within(group)
@@ -497,8 +497,30 @@ describe("the Threads panel", () => {
 
     it("shows the mark and no buttons when the window cannot send a choice", () => {
       renderPanel({ rows: [sam], features: [], threads: { lone: [lone], waiting: [] }, count: 1 });
-      expect(screen.getByText("Role not chosen")).toBeTruthy();
+      expect(screen.getByText("Needs fixing: no role")).toBeTruthy();
       expect(screen.queryByRole("group", { name: /Choose a role/ })).toBeNull();
+    });
+
+    it("says Needs fixing: no title and no role in the title's place, with nothing made up, when both are missing", () => {
+      const { title: _title, ...untitled } = lone;
+      renderPanel({
+        rows: [sam, leo],
+        features: [],
+        threads: { lone: [untitled], waiting: [] },
+        onChooseRole: vi.fn(),
+        count: 1,
+      });
+      const warning = screen.getByText("Needs fixing: no title and no role");
+      expect(warning.className).toContain("needs-fixing");
+      expect(screen.queryByText("Needs fixing: no role")).toBeNull();
+      expect(screen.queryByText(/Untitled/)).toBeNull();
+    });
+
+    it("says Needs fixing: no title for a thread that has a role but no title", () => {
+      const { title: _title, roleMissing: _missing, ...untitled } = lone;
+      renderPanel({ rows: [sam, leo], features: [], threads: { lone: [untitled], waiting: [] }, count: 0 });
+      expect(screen.getByText("Needs fixing: no title").className).toContain("needs-fixing");
+      expect(screen.queryByText("Needs fixing: no role")).toBeNull();
     });
 
     it("says in one quiet line how many threads need a role, and leaves the Needs you count alone", () => {
@@ -526,10 +548,8 @@ describe("the Threads panel", () => {
         narrow: true,
         count: 0,
       });
-      expect(screen.getByText("Untitled thread in parks-and-recs · s9")).toBeTruthy();
-      expect(
-        screen.getByRole("group", { name: "Choose a role for Untitled thread in parks-and-recs · s9" }),
-      ).toBeTruthy();
+      expect(screen.getByText("Weekly digest")).toBeTruthy();
+      expect(screen.getByRole("group", { name: "Choose a role for Weekly digest" })).toBeTruthy();
       expect(screen.queryByText("Role seating")).toBeNull();
       expect(screen.getByRole("button", { name: "1 more, folded" })).toBeTruthy();
     });

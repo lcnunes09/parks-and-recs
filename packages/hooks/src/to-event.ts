@@ -37,6 +37,8 @@ export interface ReporterContext {
    * Only the role and feature it names are kept.
    */
   readonly firstMessage?: string | undefined;
+  /** The thread's name from its session log, the last source of a title (show-real-thread-titles). */
+  readonly logTitle?: string | undefined;
 }
 
 /** The topic is the first words of a prompt: one line, at most 60 characters. */
@@ -123,7 +125,8 @@ export function toEvent(
     model: textField(fields, "model"),
     sessionName:
       textField(fields, "session_title") ??
-      (table.topics && helperOnRoster === undefined ? threadTitleOf(message) : undefined),
+      (table.topics && helperOnRoster === undefined ? threadTitleOf(message) : undefined) ??
+      (helperOnRoster === undefined ? context.logTitle : undefined),
     runsIn: context.runsIn,
     // Only a main session's work is seated by kind; a helper on the roster already is a teammate.
     workKind: helperOnRoster === undefined ? context.kind : undefined,

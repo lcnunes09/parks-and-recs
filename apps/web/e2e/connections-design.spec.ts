@@ -55,7 +55,7 @@ for (const view of VIEWS) {
 
       // The role row: slate dashed mark, the six buttons always visible.
       const row = page.locator("article.thread-row.holding").first();
-      await expect(row).toContainText("Role not chosen");
+      await expect(row).toContainText(/Needs fixing: no (title and no )?role/);
       await expect(row.getByRole("button", { name: "Builder" })).toBeVisible();
       await expect(page.locator(".role-line").first()).toContainText(/need a role|needs a role/);
       await page.screenshot({ path: `${SHOTS}/connections-${view.name}-${scheme}-role-row.png` });

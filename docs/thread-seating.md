@@ -55,6 +55,15 @@ on every computer and cloud environment that has the current reporter. After you
 office:publish-reporter` for cloud threads, then `parks-update` on each computer), new threads use it. A thread with
 neither lines nor a title tag is a Generalist thread with its role not chosen.
 
+**A thread's title.** The title shown for a thread is the first plain title (one line, at most 80 characters) found
+in this order: the title the app passes with each note; the `Thread title: "..."` line of the first message; the name
+the thread's own session log records (read from the start and the end of the log, and again when a turn ends, so a
+rename is picked up). Only the title is sent, never the rest of the log. A branch name, a project name or the first
+words of a prompt are never used as a title. A thread with no title shows a yellow line, "Needs fixing: no title" (or
+"no role", or "no title and no role"), so the gap is seen instead of hidden behind a made-up name. Fix it by starting
+threads with a title, as above; cloud environments need `npm run office:publish-reporter` and each computer
+`parks-update` before threads started afterwards use this.
+
 **A cloud thread whose first prompt was read by an older reporter.** A cloud environment keeps its setup between
 threads, so a new thread can start with the reporter that was installed before your last update, and that one only
 swaps itself for the new one a moment later. The first prompt is the only note that carries the role, so it would be
