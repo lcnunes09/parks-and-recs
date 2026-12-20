@@ -172,7 +172,16 @@ export {
   tabTitle,
   type NeedsYouQueue,
 } from "./needs-you-alert.ts";
-export { archivedAgoWords, archiveReasonWords } from "./archive-words.ts";
+export {
+  archiveDay,
+  archivedAgoWords,
+  archiveReasonWords,
+  ARCHIVE_PAGE,
+  filterArchived,
+  moreWords,
+  type ArchiveDay,
+  type ArchiveFilters,
+} from "./archive-words.ts";
 export { QUIET_NEWS_MS, quietNews } from "./quiet.ts";
 export * from "./work.ts";
 export * from "./threads.ts";

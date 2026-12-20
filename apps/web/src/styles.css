@@ -997,7 +997,8 @@ code {
 
   /* polish-office-ux: all five views on one line, and Needs you leaves room for the office. */
   .floating [role="tablist"] button {
-    padding: 6px 8px;
+    padding: 6px 7px;
+    font-size: 13px;
   }
 
   .floating .side > .needs-you {
@@ -3709,20 +3710,17 @@ a.thread-link {
   white-space: nowrap;
 }
 
-/* The Archive menu (clear-stale-approvals, drawing section 12): quiet, closed by default, never counted. */
-.archive-menu {
-  margin-top: 6px;
-  border-top: 1px solid var(--line);
-}
-
-.archive-h {
-  width: 100%;
-  min-height: 36px;
+/* The Archive (clear-stale-approvals, drawing section 14): a quiet link in the column and a page of its own. */
+.archive-link {
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  margin-top: 6px;
   padding: 4px 6px;
   border: 0;
+  border-top: 1px solid var(--line);
   border-radius: 0;
   background: transparent;
   color: var(--muted);
@@ -3730,7 +3728,7 @@ a.thread-link {
   text-align: left;
 }
 
-.archive-title {
+.archive-link-title {
   font-weight: 500;
 }
 
@@ -3742,10 +3740,79 @@ a.thread-link {
   font-variant-numeric: tabular-nums;
 }
 
-.archive-hint {
-  margin: 0 4px 2px;
-  font-size: 12px;
+.archive-card {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.archive-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.archive-head h2 {
+  margin: 0;
+}
+
+.archive-note {
+  margin-left: auto;
   color: var(--muted);
+  font-size: 12px;
+}
+
+.archive-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+}
+
+.archive-filter-label {
+  margin-right: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.archive-chip {
+  min-height: 28px;
+  padding: 2px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.archive-chip[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--panel);
+}
+
+.archive-day {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.archive-day::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--line);
 }
 
 .archive-list {
@@ -3754,24 +3821,24 @@ a.thread-link {
   padding: 0;
 }
 
-.archive-list li {
-  padding: 7px 4px;
+.archive-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px;
+  gap: 4px 16px;
+  padding: 9px 2px;
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 12px;
 }
 
-.archive-top {
-  display: flex;
-  gap: 6px;
-  align-items: flex-start;
+.archive-list > .archive-row:first-child {
+  border-top: 0;
 }
 
 .archive-name {
-  flex: 1;
-  color: var(--ink, inherit);
+  color: var(--ink);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 500;
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -3787,25 +3854,73 @@ a.thread-link {
   margin-top: 2px;
 }
 
+.archive-side {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+}
+
 .archive-why {
-  margin-top: 1px;
+  color: var(--ink);
+}
+
+.archive-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.archive-empty {
+  padding: 18px 6px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.archive-empty b {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--ink);
+  font-size: 15px;
 }
 
 .archive-more {
-  width: 100%;
-  min-height: 32px;
+  min-height: 40px;
+  padding: 6px 2px;
   border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
   background: transparent;
   color: var(--accent);
-  font-size: 12px;
+  font-size: 13px;
   text-align: left;
-  padding: 4px;
+}
+
+.archive-card > .archive-more {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
 }
 
 @media (max-width: 700px) {
-  .archive-h {
+  .archive-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .archive-chip,
+  .archive-more {
+    min-height: 44px;
+    padding: 4px 14px;
+  }
+
+  .archive-links .link-pill {
+    min-height: 32px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .archive-link {
     min-height: 44px;
   }
 }
