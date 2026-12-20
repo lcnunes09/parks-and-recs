@@ -210,7 +210,9 @@ function candidatesOf(
       ...base,
       // With no pull request a row in line settles like an answer: after the same quiet hours (cleanup-gaps).
       waiting: inLine || waiting.has(base.key),
-      lastNewsAt: Math.max(base.lastNewsAt ?? 0, heard(holder) ?? 0),
+      // The teammate's own row only stands in when the feature has no notes of its own thread: a teammate may hold
+      // several threads, and another thread's news must not keep a finished one at home.
+      lastNewsAt: Math.max(base.lastNewsAt ?? 0, f.live === undefined ? (heard(holder) ?? 0) : 0),
     });
   }
   for (const t of threads.lone) {

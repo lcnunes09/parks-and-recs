@@ -788,6 +788,37 @@ describe("the Archive (clear-stale-approvals)", () => {
       expect(build(answered(NOW - 5 * HOUR_MS)).archived[0]).toMatchObject({ reason: "quiet" });
       expect(build(answered(NOW - HOUR_MS)).archived).toHaveLength(0);
     });
+
+    it("does not let the teammate's other threads keep a finished answer at home", () => {
+      // The same teammate is busy on another thread, so her own row was heard from a minute ago. That is not news
+      // from this finished thread, which has been quiet for 5 hours.
+      const busyTeammate = changed("builder", { lastHeardAt: NOW - MIN });
+      const result = buildThreadPanel({
+        rows: busyTeammate,
+        features: [answered(NOW - 5 * HOUR_MS)],
+        threads: NO_THREADS,
+        names: {},
+        now: NOW,
+        pullRequestFacts: new Map(),
+      });
+      expect(result.archived[0]).toMatchObject({ reason: "quiet" });
+    });
+
+    it("does not let the teammate's other threads keep a finished plain thread at home", () => {
+      const busyTeammate = changed("generalist", { lastHeardAt: NOW - MIN });
+      const result = buildThreadPanel({
+        rows: busyTeammate,
+        features: [],
+        threads: {
+          lone: [lone({ working: false, live: { state: "replied", lastEventAt: NOW - 5 * HOUR_MS } })],
+          waiting: [],
+        },
+        names: {},
+        now: NOW,
+        pullRequestFacts: new Map(),
+      });
+      expect(result.archived[0]).toMatchObject({ reason: "quiet" });
+    });
   });
 
   it("makes no claim about a pull request it knows nothing about", () => {
