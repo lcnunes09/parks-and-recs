@@ -255,4 +255,30 @@ describe("InstallWatch", () => {
     await advance(10 * MIN);
     expect(reads).toHaveLength(0);
   });
+
+  it("ignores the answer of a read that a newer release overtook, and never starts two reads of one project", async () => {
+    const clock = { now: T0 };
+    const pending: ((value: InstallRead) => void)[] = [];
+    let reads = 0;
+    const watch = new InstallWatch({
+      read: () => {
+        reads += 1;
+        return new Promise<InstallRead>((resolve) => pending.push(resolve));
+      },
+      now: () => clock.now,
+      installedVersion: () => null,
+      changed: () => undefined,
+    });
+    watch.published({ repo: REPO, tag: "v1.1.0", at: T0 });
+    const first = watch.tick();
+    await watch.tick(); // a second pass while the first read runs starts nothing new
+    expect(reads).toBe(1);
+
+    watch.published({ repo: REPO, tag: TAG, at: T0 });
+    pending[0]?.(both); // the old release's answer arrives late: files for another version
+    await first;
+
+    expect(watch.view(REPO)).toMatchObject({ tag: TAG, status: "building" });
+    expect(watch.view(REPO)?.checkedAt).toBeUndefined();
+  });
 });
