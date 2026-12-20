@@ -80,12 +80,18 @@ prompt is never read into memory beyond JSON parsing and never sent.
 1. Work out the helper's model: `tool_input.model`, else the definition's `model:`, else the parent session's
    model from the SessionStart note (asked from the office), else "unknown".
 2. If `tierOf(model)` is `allowed`, print nothing (Claude Code carries on).
-3. Ask the office `GET /api/model-approvals?agent=&model=` (OFFICE_TOKEN, localhost). Standing approval → print
-   nothing.
+3. Ask the office `GET /api/model-approvals?agent=&model=&session=&project=` (OFFICE_TOKEN, localhost). A
+   matching approval in any of the three scopes → print nothing. A thread or project approval matches only when
+   the session id or project id is known and equal; if the hook cannot tell the session or project, only an agent
+   approval can match, so the answer falls to "ask" (fail closed, as everywhere in the gate). The approval is
+   never read from anything the thread wrote.
 4. Otherwise open a model question on the existing `QuestionDesk` (new kind `model`, tool text "use Opus 5.5 for
    a helper") and wait, like `answer-hook.ts`.
-   - Approve once / Always → print nothing; "Always" also stores the approval.
-   - Deny → print `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny",
+   - Allow once → print nothing and store nothing. Allow for this thread → print nothing and store a `thread`
+     approval keyed by the session id. (The question's buttons are "Allow this helper once", "Allow <model> for
+     this thread" and "Don't start it"; "Always for <name>" is retired from the question, and existing agent
+     approvals keep working.)
+   - Don't start it → print `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny",
      "permissionDecisionReason":"The owner has not approved <model> for <agent>."}}`.
    - Office closed, `OFFICE_ANSWERS` off, timeout, odd reply, any error → print
      `permissionDecision: "ask"`, so Claude Code shows its own prompt. That is the project's fail-closed meaning,
@@ -94,45 +100,73 @@ prompt is never read into memory beyond JSON parsing and never sent.
 Alternative considered: deny outright when the office is closed. Rejected: it would block you on a computer with
 no office running; "ask" keeps you in control without a dead end.
 
-### 5. Alerts: derived, not stored
+### 5. Notes: derived, not stored
 
-`model-alerts.ts` in the server projection derives alerts from (a) the latest model each live session reported
-and (b) each agent's and shift's roster model, run through `verdict()`. Nothing is stored: when the next note says
-Sonnet 5.5, the alert disappears by itself. Each alert has `{ agentId, model, where: "session" | "roster" |
-"shift", shiftName? }`, so the page can say where to change it. "Keep the rule" only hides the Approve button for
-that alert until the model changes; it never touches the session.
+`model-alerts.ts` in the server projection derives notes from (a) the latest model each live session reported
+and (b) each agent's and shift's roster model, run through `verdict()`. Nothing is stored: when the next report
+says Sonnet 5.5, the thread ends or is archived, the note disappears by itself. Each note has `{ agentId, model,
+where: "session" | "roster" | "shift", runs: "local" | "cloud" | "task" | "other", sessionId?, shiftName? }`.
+The page joins a note to the thread row of the same teammate (the join the Threads panel already does) to get the
+title, project, pull request and thread link; `runs` picks the help text. A thread with no title reads "Untitled
+session".
 
-### 6. Standing approvals: a small SQLite table
+**Corrected on the page (found in the shipped build).** The earlier build put model alerts into the Needs you
+queue (`needsYouQueue` in `office-model/needs-you-alert.ts`, the count in `App.tsx`, and the `data-waiting` mark on
+`ModelNeeds`). Notes now leave that queue: they are kept out of the count, the lantern, the N key and the tab
+title. Only the helper question (a real `QuestionDesk` item) stays in it. Notes render in their own "Models"
+group (`ModelNotes`), above the project groups, slate-coloured with the same tokens as the Connections card,
+with a dashed slate chip on the row. No red token is used anywhere in the model flow. "Keep the rule" (local
+React state that only hid two buttons and printed `whereToChange`) is deleted with its tests; `whereToChange`
+becomes the always-visible help text. Two notes render whole, the rest behind "Show N more", and the help folds
+after the first note.
 
-`model_approvals(agent_id TEXT, model_family TEXT, model_version TEXT, approved_at TEXT, PRIMARY KEY (agent_id,
-model_family, model_version))` in the office's existing database. Endpoints (localhost + OFFICE_TOKEN, like the
-rest): `GET /api/model-approvals`, `POST` (from a Needs you answer only), `DELETE /api/model-approvals/:agent/:model`
-(the Remove button). An approval is for one version ("Opus 5.5"), so a new, pricier version asks again. Approvals
-are per computer for now (one-office will share them later).
+**Help text and Copy.** The help line is built from `runs`. Copy writes only two fixed strings, `/model` and
+"Please switch this thread to Sonnet 5.5.", via the clipboard API; neither is ever built from thread text. The
+office has no channel to message a thread and none is added here. Cloud threads have a model-switch tool of their
+own, but the office cannot know whether a given thread can use it, so the help says "works only if the thread can
+switch itself".
+
+### 6. Standing approvals: a small SQLite table with a scope
+
+`model_approvals(scope TEXT, scope_key TEXT, model_family TEXT, model_version TEXT, approved_at TEXT, ends_at
+TEXT NULL, PRIMARY KEY (scope, scope_key, model_family, model_version))` in the office's existing database, where
+`scope` is `thread` (key: session id, with the thread's end time written to `ends_at` when it ends or is
+archived), `project` (key: project id) or `agent` (key: agent id; used for shifts, the roster and the earlier
+"Always for" approvals, which migrate to `scope = 'agent'` unchanged). Endpoints (localhost + OFFICE_TOKEN, like
+the rest): `GET /api/model-approvals`, `POST` (from a button press only: a model question answer or a note
+button, carrying the scope), `DELETE /api/model-approvals/:scope/:key/:model` (the Remove button). An approval is
+for one version ("Opus 5.5"), so a new, pricier version asks again. Thread approvals are removed by the
+projection when their thread ends. Approvals are per computer for now (one-office will share them later).
 
 ### 7. Page
 
 - `model-words.ts` in `apps/web/src/office-model` wraps `modelWords` and the chip state
   (`ok | approved | not-approved | unknown`). `howItRuns` replaces `DEFAULT_MODEL` with
   "Sonnet 5.5 (team default)" and adds the source.
-- Team row chip, card line, Control tower rule line + "Not approved" column + approvals list, Tokens tab model
+- Team row chip, card line, Control tower "Not approved" column + approvals list, Tokens tab model
   column and the "Fun lines: Haiku 5.5" note. The prototype (v6) gets these first, made as the UX designer; the
-  build PR includes the design-check screenshots.
-- Colour is never the only signal: every chip has words ("Not approved: Fable 5.2").
+  build PR includes the design-check screenshots. The calm note group, its buttons and help follow the drawing in
+  section 18 of the Team Area Threads design page.
+- Colour is never the only signal: every chip has words ("Opus 5.5 · not approved"), and none uses red.
 
 ## Security
 
 - No new data leaves Claude Code: the gate sends agent id, model name and session id, all already allow-listed.
   It never sends the helper's prompt.
-- Server endpoints keep localhost binding and the OFFICE_TOKEN check. Approvals can only be created from a Needs
-  you answer, so a stray request cannot grant itself a model without the token.
+- Server endpoints keep localhost binding and the OFFICE_TOKEN check. Approvals are created only from a button
+  press (a question answer or a note button), so a stray request cannot grant itself a model without the token.
+- The copied help strings are two fixed constants, so nothing a thread says can reach your clipboard or be
+  sent anywhere. The office adds no way to message or control a session.
 - Model names are validated with the existing pattern before storing or showing them.
 - The gate fails closed to Claude Code's own prompt on every error path, and its tests cover each path.
 
 ## Risks / Trade-offs
 
-- [A session switched with `/model` is only seen afterwards] → The alert shows it within one note; hooks offer no
+- [A session switched with `/model` is only seen afterwards] → The note shows it within one report; hooks offer no
   earlier point. Stated in the proposal.
+- [A thread approval needs the thread's end] → The projection already learns when a session ends or is archived;
+  until then the approval stays, which is the safe side (it never outlives its row by being forgotten, only by
+  one report).
 - [Cloud scheduled tasks don't report their model] → The roster's shift models stand in; a test compares them with
   nothing outside the repo, so keeping them true is a manual step noted in `team/README.md`.
 - [`.claude/settings.json` model overrides your personal default in this project] → That is the point, and it is a
