@@ -1,6 +1,7 @@
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import { REPO_NAME } from "./github-port.ts";
+import type { InstallView, InstallWatch } from "./install-watch.ts";
 import type { HistoryEntry, HistoryRow, PublishedRelease, ReleaseHistory } from "./history.ts";
 import type { ReleaseAsks, HeldView } from "./release-asks.ts";
 import type { AskedBy, ReleaseDesk, ReleaseEntry } from "./release-desk.ts";
@@ -18,6 +19,10 @@ export interface ReleasesView {
   readonly askedDropped: number;
   /** How many requests were refused today. Counted, never listed. */
   readonly refusedToday: number;
+  /** The install status of each project's latest release (release-install-status): the table's cell. */
+  readonly installs: Readonly<Record<string, InstallView>>;
+  /** This computer's own name, for "Installed on {name}". Left out when none is set. */
+  readonly computerName?: string;
 }
 
 /** What Releases needs from the release requests: the held list, the two window presses, and card changes. */
@@ -36,7 +41,7 @@ export interface ReleaseRequestBody {
 /** What the owner presses in an office window. Only a window can send these (never an HTTP route). */
 export type ReleasePress =
   | {
-      readonly action: "release" | "not-now" | "check-again" | "open-anyway" | "dismiss";
+      readonly action: "release" | "not-now" | "check-again" | "check-install" | "open-anyway" | "dismiss";
       readonly id: string;
     }
   | { readonly action: "edit"; readonly id: string; readonly version?: string; readonly notes?: string };
@@ -71,6 +76,7 @@ export function parseReleasePress(message: Record<string, unknown>): ReleasePres
     action === "release" ||
     action === "not-now" ||
     action === "check-again" ||
+    action === "check-install" ||
     action === "open-anyway" ||
     action === "dismiss"
   )
@@ -92,6 +98,9 @@ export class Releases {
   readonly #history: ReleaseHistory;
   readonly #bus: EventBus<OfficeMessage>;
   readonly #projects: readonly string[];
+  readonly #installs: InstallWatch | undefined;
+  readonly #now: () => number;
+  readonly #computerName: string | undefined;
   #asks: AskDesk | undefined;
   /** What windows were last told about the held list and the refused count. */
   #askSignature = "";
@@ -101,7 +110,14 @@ export class Releases {
     history: ReleaseHistory;
     bus: EventBus<OfficeMessage>;
     projects: readonly string[];
+    /** Keeps the quiet "ready to install" status (release-install-status). Without it nothing is looked at. */
+    installs?: InstallWatch;
+    now?: () => number;
+    computerName?: string;
   }) {
+    this.#computerName = deps.computerName;
+    this.#installs = deps.installs;
+    this.#now = deps.now ?? Date.now;
     this.#projects = deps.projects;
     this.#desk = deps.desk;
     this.#history = deps.history;
@@ -134,9 +150,41 @@ export class Releases {
     return [...open, ...held, ...done].some((entry) => entry.id === id);
   }
 
+  /**
+   * One pass of the install watch: takes up the newest release each project published in the last 30 minutes
+   * (from the history, so a restart or any publish path is covered), then looks at whatever is due. Read only.
+   */
+  async installTick(): Promise<void> {
+    const installs = this.#installs;
+    if (installs === undefined) return;
+    const newest = new Map<string, { repo: string; version: string; at: number }>();
+    for (const release of this.#history.published()) newest.set(release.repo, release);
+    for (const release of newest.values()) {
+      if (this.#now() - release.at >= 30 * 60_000) continue;
+      if (installs.view(release.repo)?.tag === release.version) continue;
+      installs.published({ repo: release.repo, tag: release.version, at: release.at });
+    }
+    await installs.tick();
+  }
+
   view(): ReleasesView {
+    const installs = this.#installs;
+    const byRepo = Object.fromEntries(
+      (installs?.repos() ?? []).flatMap((repo) => {
+        const view = installs?.view(repo);
+        return view === undefined ? [] : [[repo, view] as const];
+      }),
+    );
+    const desk = this.#desk.view();
     return {
-      ...this.#desk.view(),
+      ...desk,
+      // The card of a release shows the status of that same release, and only while it is the project's latest.
+      done: desk.done.map((entry) => {
+        const install = byRepo[entry.repo];
+        return install?.tag === entry.version ? { ...entry, install } : entry;
+      }),
+      installs: byRepo,
+      ...(this.#computerName === undefined ? {} : { computerName: this.#computerName }),
       history: this.#history.list(50),
       projects: this.#projects,
       asked: this.#asks?.held() ?? [],
@@ -178,6 +226,13 @@ export class Releases {
   }
 
   async press(press: ReleasePress): Promise<void> {
+    if (press.action === "check-install") {
+      // The id is a done card's, or the project's own name from the Releases table. Anything else is ignored.
+      const card = this.#desk.view().done.find((entry) => entry.id === press.id);
+      const repo = card?.repo ?? (REPO_NAME.test(press.id) ? press.id : undefined);
+      if (repo !== undefined) await this.#installs?.checkAgain(repo);
+      return;
+    }
     if (press.action === "open-anyway" || press.action === "dismiss") {
       // Opening a card is not an approval: the card still waits for the owner's own press of Release.
       if (press.action === "open-anyway") await this.#asks?.openAnyway(press.id);
