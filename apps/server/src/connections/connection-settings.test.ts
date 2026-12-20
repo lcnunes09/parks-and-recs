@@ -8,7 +8,13 @@ const NOW = Date.UTC(2026, 11, 20, 12, 0);
 const DAY = 86_400_000;
 
 function setup(
-  sessions: { project: string; runsIn?: string; cloudEnv?: string; lastEventAt: number }[] = [],
+  sessions: {
+    project: string;
+    runsIn?: string;
+    cloudEnv?: string;
+    lastEventAt: number;
+    chat?: boolean;
+  }[] = [],
 ) {
   const bus = new InProcessEventBus<OfficeMessage>();
   const messages: OfficeMessage[] = [];
@@ -25,6 +31,20 @@ function setup(
 }
 
 describe("the Connections the office keeps (connect-every-project)", () => {
+  it("counts the cloud threads heard in the last hour by project, and says why some are not drawn", () => {
+    const { settings } = setup([
+      { project: "other-app", runsIn: "cloud", lastEventAt: NOW - 60_000 },
+      { project: "other-app", runsIn: "cloud", lastEventAt: NOW - 40 * 60_000 },
+      { project: "other-app", runsIn: "cloud", chat: true, lastEventAt: NOW - 60_000 },
+      { project: "mine", runsIn: "local", lastEventAt: NOW - 60_000 },
+    ]);
+    expect(settings.view().hearing).toEqual({
+      heard: 3,
+      hidden: { quiet: 1, chat: 1 },
+      projects: [{ project: "other-app", heard: 3, hidden: 2 }],
+    });
+  });
+
   it("is calm and empty when nothing is named and no cloud thread has reported", () => {
     const { settings } = setup();
     expect(settings.view()).toMatchObject({ rows: [], notConnectedCount: 0, everythingConnected: true });

@@ -21,6 +21,21 @@ describe("reading the connections the office sends", () => {
     expect(parseConnections(JSON.parse(JSON.stringify(real)))).toEqual(real);
   });
 
+  it("carries the counts of cloud threads heard, and drops them when they are not plain counts", () => {
+    const hearing = {
+      heard: 2,
+      hidden: { quiet: 1, chat: 0 },
+      projects: [{ project: "hub", heard: 2, hidden: 1 }],
+    };
+    expect(parseConnections(JSON.parse(JSON.stringify({ ...real, hearing })))?.hearing).toEqual(hearing);
+    expect(parseConnections({ ...real, hearing: { ...hearing, heard: -1 } })?.hearing).toBeUndefined();
+    expect(
+      parseConnections({ ...real, hearing: { ...hearing, projects: [{ project: 5 }] } })?.hearing,
+    ).toBeUndefined();
+    // The card itself still shows when only the counts are bad.
+    expect(parseConnections({ ...real, hearing: "x" })).toBeDefined();
+  });
+
   it("refuses anything that is not that shape", () => {
     expect(parseConnections(undefined)).toBeUndefined();
     expect(parseConnections({ rows: "x" })).toBeUndefined();

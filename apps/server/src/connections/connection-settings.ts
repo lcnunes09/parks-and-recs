@@ -3,6 +3,7 @@ import {
   isDeviceName,
   type Clock,
   type Connections,
+  cloudHearing,
   cloudSourcesFrom,
   type SessionSource,
 } from "@parks-and-recs/core";
@@ -46,8 +47,9 @@ export class ConnectionSettings {
   view(): Connections {
     const sources = cloudSourcesFrom(this.deps.sessions());
     const setupLine = this.deps.setupLine?.();
-    return connectionRows({
-      now: this.deps.clock.now().getTime(),
+    const now = this.deps.clock.now().getTime();
+    const connections = connectionRows({
+      now,
       silenceDays: SILENCE_DAYS,
       computerApps: [],
       localProjects: [],
@@ -59,6 +61,8 @@ export class ConnectionSettings {
       cloudProjects: sources.cloudProjects,
       ...(setupLine === undefined ? {} : { setupLine }),
     });
+    // Counts of what cloud threads were heard in the last hour, so a thread that is missing can be told from one that never came.
+    return { ...connections, hearing: cloudHearing(this.deps.sessions(), now) };
   }
 
   addEnvironment(input: string): AddEnvironmentResult {

@@ -89,8 +89,9 @@ const show = (iconSvg?: string) => {
         narrow={isNarrow(window.matchMedia.bind(window))}
         life={life}
         shownProjects={shown.read()}
-        onShownProjects={(projects) => {
-          shown.save(projects);
+        knownProjects={shown.readKnown()}
+        onShownProjects={(projects, known) => {
+          shown.save(projects, known);
         }}
         onAnswer={(id, behavior, always) => {
           connection.answer(id, behavior, always);

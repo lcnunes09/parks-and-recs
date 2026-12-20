@@ -195,6 +195,7 @@ export {
   type CodeResult,
   type OfficeCodeView,
 } from "./office-code.ts";
+export { hearingWords, type HiddenByChoice } from "./hearing-words.ts";
 export {
   archivedSets,
   buildThreadPanel,
