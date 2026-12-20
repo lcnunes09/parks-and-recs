@@ -890,7 +890,7 @@ describe("what each count means (one phase per row, one set of rows for every nu
     expect(panelCounts(day()).between).toBe(1);
   });
 
-  it("names a thread waiting in line as waiting for a seat, and a reply as answered", () => {
+  it("names a thread waiting in line as waiting, and a reply as answered", () => {
     const counts = panelCounts(day());
     expect(counts.seat).toBe(1);
     expect(counts.answered).toBe(1);
@@ -901,7 +901,7 @@ describe("what each count means (one phase per row, one set of rows for every nu
       "3 working",
       "3 in review",
       "1 between steps",
-      "1 waiting for a seat",
+      "1 waiting",
       "1 no news",
       "1 answered",
     ]);

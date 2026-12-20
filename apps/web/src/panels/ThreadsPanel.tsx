@@ -133,7 +133,8 @@ function Row({
   const boxed = row.ask?.kind === "allow" || row.approve !== undefined;
   return (
     <article
-      className={`thread-row ${row.roleMissing === true ? "holding" : row.state}`}
+      className={`thread-row ${row.roleMissing === true ? "holding" : row.state}${row.titleMissing === true || row.roleMissing === true ? " fix" : ""}`}
+      data-row-key={row.key}
       {...(row.state === "needs" ? { "data-waiting": true } : {})}
     >
       <div className="thread-top">
@@ -249,6 +250,7 @@ function Row({
           <ModelChip row={holderRow} rules={props.modelRules ?? NO_MODEL_RULES} />
         </p>
       )}
+      {row.holder === undefined && row.noDesk !== undefined && <NoDesk facts={row.noDesk} />}
       {open && done.length > 0 && (
         <ul className="trail-list" aria-label={`Who did each step of ${row.title}`}>
           {done.map((step) => (
@@ -260,6 +262,29 @@ function Row({
         </ul>
       )}
     </article>
+  );
+}
+
+/**
+ * Where a seated row shows its teammate, a thread with no desk shows a dashed portrait with a small desk, its role, the
+ * cloud mark and the model where the office knows them, and one quiet note (show-working-threads-without-desk).
+ * Nothing is guessed: no name, no expected desk. The state is in words, never in the outline alone.
+ */
+function NoDesk({ facts }: { readonly facts: NonNullable<PanelRow["noDesk"]> }) {
+  return (
+    <>
+      <p className="holder no-desk">
+        <span className="avatar ghost" role="img" aria-label="No teammate seated yet">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M3 9h18v3H3zM5 12v7M19 12v7" fill="none" stroke="currentColor" strokeWidth="1.6" />
+          </svg>
+        </span>
+        {facts.role !== undefined && <span className="chip">{facts.role}</span>}
+        {facts.cloud === true && <span className="chip chip-cloud">In the cloud</span>}
+        {facts.model !== undefined && <span className="mchip">{facts.model}</span>}
+      </p>
+      <p className="seat-note">It takes a seat when one frees up. Its work is not paused.</p>
+    </>
   );
 }
 

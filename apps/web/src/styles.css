@@ -35,6 +35,7 @@
   --pr-failing-fill: #f3ece0;
   --pr-ready-ink: #2f6f4f;
   --pr-ready-fill: #e8f2ea;
+  /* A row that needs fixing (no title or no role): yellow, dashed and marked, never the orange of an ask. */
   --radius: 12px;
   color-scheme: light;
 }
@@ -2751,6 +2752,57 @@ a.thread-link {
 
 .thread-row.holding {
   border-color: var(--slate);
+}
+
+/* A row that reports no title or role: yellow, dashed and marked with a triangle (show-working-threads-without-desk). */
+.thread-row.fix {
+  border: 1px dashed var(--fix-line);
+  background: var(--fix-bg);
+}
+
+/* No teammate yet: a dashed round portrait with a small desk, and one quiet note under the chips. */
+.threads-panel .holder .avatar.ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--slate);
+  border-radius: 50%;
+  background: var(--slate-soft);
+  color: var(--slate);
+}
+
+.avatar.ghost svg {
+  width: 16px;
+  height: 16px;
+}
+
+.thread-row .seat-note {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+/* The room's one small label for threads that work with no desk: plain, still, no character. */
+.no-desk-label {
+  position: fixed;
+  left: 366px;
+  bottom: 14px;
+  z-index: 3;
+  padding: 3px 10px;
+  border: 1px dashed var(--slate);
+  border-radius: 999px;
+  background: var(--slate-soft);
+  color: var(--slate);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* On a phone the panels cover the whole room, so the label would sit under them: the rows say it instead. */
+@media (max-width: 760px) {
+  .no-desk-label {
+    display: none;
+  }
 }
 
 /* A thread with no role chosen: a slate dashed row, a normal row in its project and never a waiting row. */

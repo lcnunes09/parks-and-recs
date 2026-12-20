@@ -33,6 +33,45 @@ describe("App", () => {
     expect(screen.queryByRole("navigation", { name: "Team" })).toBeNull();
   });
 
+  it("labels threads that work with no desk in the room, and opens their row when pressed", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "idle" }] });
+    store.getState().apply({
+      type: "threads",
+      threads: {
+        lone: [],
+        waiting: [
+          {
+            sessionId: "w1",
+            project: "parks-and-recs",
+            sessionName: "Builder: Show it",
+            skill: "builder",
+            since: NOW - 60_000,
+            lastHeardAt: NOW - 10_000,
+            state: "thinking",
+            worked: true,
+          },
+        ],
+      },
+    });
+    render(<App store={store} clock={() => NOW} />);
+
+    const label = screen.getByRole("button", { name: "1 working, no desk yet" });
+    expect(screen.getAllByText("Working · no desk yet").length).toBeGreaterThan(0);
+    const scrolled = vi.fn();
+    const row = document.querySelector('[data-row-key="line:w1"]') as HTMLElement;
+    row.scrollIntoView = scrolled;
+    fireEvent.click(label);
+    expect(scrolled).toHaveBeenCalled();
+  });
+
+  it("shows no label when every working thread has a desk", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "idle" }] });
+    render(<App store={store} clock={() => NOW} />);
+    expect(screen.queryByText(/no desk yet/)).toBeNull();
+  });
+
   it("does not count a thread with no role chosen as waiting on you, in the summary line or the panel", () => {
     const store = createOfficeStore();
     store.getState().apply({ type: "snapshot", team, agents: [{ agentId: "builder", state: "idle" }] });

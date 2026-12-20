@@ -4,7 +4,14 @@ import { AgentCard } from "./panels/AgentCard.tsx";
 import { ChatSection } from "./panels/ChatSection.tsx";
 import { FreeSection } from "./panels/FreeSection.tsx";
 import type { Turn } from "./panels/left-column-sizes.ts";
-import { archivedSets, buildThreadPanel, panelCounts, phaseWords } from "./office-model/index.ts";
+import {
+  archivedSets,
+  buildThreadPanel,
+  noDeskCount,
+  visibleGroups,
+  panelCounts,
+  phaseWords,
+} from "./office-model/index.ts";
 import { projectFilterWords } from "./panels/project-filter-words.ts";
 import { ArchiveTab } from "./panels/ArchiveTab.tsx";
 import { BoardTab } from "./panels/BoardTab.tsx";
@@ -17,6 +24,7 @@ import { OfflineBanner } from "./panels/OfflineBanner.tsx";
 import { ProjectsTab } from "./panels/ProjectsTab.tsx";
 import { SummaryLine } from "./panels/SummaryLine.tsx";
 import { Tabs } from "./panels/Tabs.tsx";
+import { NoDeskLabel } from "./panels/NoDeskLabel.tsx";
 import { ThreadsPanel } from "./panels/ThreadsPanel.tsx";
 import { TokensTab } from "./panels/TokensTab.tsx";
 import { YouCard } from "./panels/YouCard.tsx";
@@ -365,6 +373,21 @@ export function App({
           <p className="note">The 3D room is unavailable in this browser. Everything else still works.</p>
         )
       )}
+      <NoDeskLabel
+        count={noDeskCount({ ...builtPanel, groups: visibleGroups(panelGroups, projectsShown) })}
+        onOpen={() => {
+          // The first row without a desk: bring it into view and focus its title, so the owner lands on it.
+          const first = visibleGroups(panelGroups, projectsShown)
+            .flatMap((g) => g.rows)
+            .find((r) => r.noDesk !== undefined && (r.phase === "working" || r.phase === "answered"));
+          const row =
+            first === undefined
+              ? null
+              : document.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(first.key)}"]`);
+          row?.scrollIntoView({ block: "nearest" });
+          row?.querySelector<HTMLElement>(".thread-title")?.focus();
+        }}
+      />
       <section ref={column} className="card side" aria-label="Office panels">
         <SummaryLine
           rows={shownRows}

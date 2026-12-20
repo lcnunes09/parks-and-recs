@@ -209,6 +209,7 @@ export {
   buildThreadPanel,
   countPhases,
   isWorkingRow,
+  noDeskCount,
   panelCounts,
   phaseWords,
   type PhaseCounts,
