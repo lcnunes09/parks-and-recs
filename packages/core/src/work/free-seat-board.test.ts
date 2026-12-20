@@ -109,4 +109,39 @@ describe("what the owner sees when a seat is let go", () => {
     const builder = agentStatesFrom(closed, clock(now), roster).find((s) => s.agentId === "builder");
     expect(builder?.state).toBe("thinking");
   });
+
+  it("keeps a row for a thread that finished while it was still in line (it never vanishes)", () => {
+    const line = [
+      note("a", "prompt_received", T0, { sessionName: "Builder: first" }),
+      note("a", "tool_started", T0 + 10 * MINUTE, { tool: "Edit" }),
+      note("b", "prompt_received", T0 + MINUTE, { sessionName: "Builder: second" }),
+      note("b", "reply_ready", T0 + 2 * MINUTE),
+    ];
+    const engine = engineOf(line);
+    const waitingAt = (min: number) =>
+      threadBoardFrom(engine, clock(T0 + min * MINUTE), roster).waiting.map((w) => w.sessionId);
+    // Still in line while it is within its 2 minutes of grace.
+    expect(waitingAt(3)).toEqual(["b"]);
+    // Finished: no longer in the line, but its row is still there, and it sits at no desk.
+    const board = threadBoardFrom(engine, clock(T0 + 5 * MINUTE), roster);
+    expect(board.waiting).toEqual([]);
+    expect(board.lone.map((r) => r.sessionId).sort()).toEqual(["a", "b"]);
+    const builder = agentStatesFrom(engine, clock(T0 + 5 * MINUTE), roster).find(
+      (s) => s.agentId === "builder",
+    );
+    expect(builder?.state).toBe("calling_tool");
+  });
+
+  it("keeps a working thread in line only until a seat is free", () => {
+    const line = [
+      note("a", "prompt_received", T0, { sessionName: "Builder: first" }),
+      note("a", "tool_started", T0 + 10 * MINUTE, { tool: "Edit" }),
+      note("b", "prompt_received", T0 + MINUTE, { sessionName: "Builder: second" }),
+      note("b", "tool_started", T0 + 5 * MINUTE, { tool: "Bash" }),
+    ];
+    const engine = engineOf(line);
+    const waitingAt = (min: number) =>
+      threadBoardFrom(engine, clock(T0 + min * MINUTE), roster).waiting.map((w) => w.sessionId);
+    expect(waitingAt(6)).toEqual(["b"]);
+  });
 });

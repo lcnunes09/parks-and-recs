@@ -254,6 +254,7 @@ function groupSessions(
   const occupied = new Set(seated.filter((s) => !freed(s)).map((s) => s.agentId));
   for (const entry of seated) {
     const { agentId, session, extra } = entry;
+    if (entry.unseated === true) continue;
     // An extra teammate is there only while their thread is: a thread that let go of its seat has already let them go.
     if (extra !== undefined) {
       if (session.seatEndsAt <= nowMs) continue;
@@ -292,6 +293,8 @@ export interface SeatedSession {
     readonly seatEndsAt: number;
   };
   readonly extra?: ExtraTeammate;
+  /** The thread finished while still in line, so it never sat down: it has a row but no desk. */
+  readonly unseated?: true;
 }
 
 /**
@@ -319,8 +322,13 @@ export function seatedSessionsFrom(
     // A thread gets its own teammate; one from an older cloud reporter with no seat is the main agent's (Sam's).
     const seat = seats.get(key);
     // A thread still waiting for a teammate or a hire slot sits at no desk (see `waitingThreads`).
-    if (seat !== undefined && isWaiting(seat, nowMs)) continue;
-    const agentId = seat?.agentId ?? (isCloudCrew(raw.agentId) ? main : raw.agentId);
+    const inLine = seat !== undefined && isWaiting(seat, nowMs);
+    if (inLine && seatEnd(raw) > nowMs) continue;
+    // A thread that finished while still in line never sat down: it keeps its row (no vanishing) but has no desk.
+    const unseated = inLine && seat.agentId === "";
+    const agentId =
+      (unseated ? (seat.skill !== undefined && seat.skill !== "" ? seat.skill : main) : seat?.agentId) ??
+      (isCloudCrew(raw.agentId) ? main : raw.agentId);
     if (agentId === undefined) continue;
     out.push({
       agentId,
@@ -333,6 +341,7 @@ export function seatedSessionsFrom(
         seatEndsAt: seatEnd(raw),
       },
       ...(seat?.extra !== undefined ? { extra: seat.extra } : {}),
+      ...(unseated ? { unseated: true as const } : {}),
     });
   }
   return out;
