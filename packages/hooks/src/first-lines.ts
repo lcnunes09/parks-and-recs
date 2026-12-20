@@ -1,4 +1,4 @@
-import { isFeatureName, ROLE_TAGS } from "@parks-and-recs/core";
+import { isFeatureName, roleKeyOfTag, TITLE_TAG } from "@parks-and-recs/core";
 
 /** What the two labelled lines of a first message gave: only matched values, never the message. */
 export interface FirstLines {
@@ -38,9 +38,13 @@ function matched(lines: readonly Labelled[]): FirstLines {
   let role: string | undefined;
   let feature: string | undefined;
   for (const { label, value } of lines) {
-    const plain = value.replace(/\s+/g, " ").toLowerCase();
-    if (label === "role" && role === undefined && ROLE_TAGS.has(plain)) role = plain;
-    if (label === "feature" && feature === undefined && plain !== "none" && isFeatureName(value))
+    if (label === "role" && role === undefined) role = roleKeyOfTag(value);
+    if (
+      label === "feature" &&
+      feature === undefined &&
+      value.toLowerCase() !== "none" &&
+      isFeatureName(value)
+    )
       feature = value;
   }
   return { ...(role === undefined ? {} : { role }), ...(feature === undefined ? {} : { feature }) };
@@ -81,9 +85,8 @@ export function firstLinesOf(message: string | undefined): FirstLines {
   }
 
   const title = TITLE_LINE.exec(text)?.[1];
-  const tag = title === undefined ? undefined : /^\s*([A-Za-z ]{1,20}?)\s*:/.exec(title)?.[1];
-  const plain = tag?.trim().replace(/\s+/g, " ").toLowerCase();
-  const fromTitle = plain !== undefined && ROLE_TAGS.has(plain) ? { role: plain } : {};
+  const fromTitleTag = roleKeyOfTag(title === undefined ? undefined : TITLE_TAG.exec(title)?.[1]);
+  const fromTitle = fromTitleTag === undefined ? {} : { role: fromTitleTag };
   return { ...atStart, ...fromTitle };
 }
 

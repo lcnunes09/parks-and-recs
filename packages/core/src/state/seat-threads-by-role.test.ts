@@ -58,6 +58,13 @@ describe("a thread is seated by the role its title names", () => {
     expect(working(events, T0 + 5_000)).toEqual(["spec-writer", "reviewer", "qa-tester"]);
   });
 
+  it("seats every spelling of a quick fix title on the builder, quick", () => {
+    for (const title of ["Quick fix: Broken cover image on game card", "quick-fix: x", "Quickfix: x"]) {
+      const events = [start("q", title)];
+      expect(working(events, T0 + 5_000)).toEqual(["builder"]);
+    }
+  });
+
   it("seats a Quick fix on the builder and says it is quick", () => {
     const events = [start("a", "Quick fix: typo on the Team panel")];
     const states = shown(events, T0 + 1_000);
