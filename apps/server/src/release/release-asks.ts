@@ -1,12 +1,16 @@
 import {
   looksLikeSecret,
+  threadUrl,
+  ROLE_NAMES,
+  ROLE_TAGS,
   parseReleaseRequest,
   RELEASE_REQUEST_LIMITS,
   type ReleaseRequest,
   type ReleaseRequestStatus,
 } from "@parks-and-recs/core";
 import type { SeenAsk, SqliteAskBook } from "./ask-book.ts";
-import { decideAsk, type KnownThread } from "./ask-checks.ts";
+import { decideAsk, type HeldReason, type KnownThread } from "./ask-checks.ts";
+import type { HistoryEntry } from "./history.ts";
 import type { AskedBy, ReleaseEntry } from "./release-desk.ts";
 
 /** One request as the relay lists it. The relay is not trusted: `request` is parsed again here. */
@@ -28,8 +32,8 @@ export interface HeldView {
   readonly thread: string;
   readonly role: string;
   readonly at: number;
-  /** Why the office did not recognise it, in fixed words. */
-  readonly reason: string;
+  /** Why the office did not recognise it, as one of three codes (the window words them itself). */
+  readonly reason: HeldReason;
   /** What the thread wrote about itself. Unchecked: shown as "said by the thread". */
   readonly line?: string;
 }
@@ -54,7 +58,16 @@ export interface ReleaseAsksDeps {
     extra: { reason?: string; link?: string },
   ) => Promise<void>;
   readonly say?: (text: string) => void;
+  /** Writes a quiet line into the release board's history (an expired or dismissed request). */
+  readonly history?: (entry: HistoryEntry) => void;
 }
+
+/** What a request claimed, in plain words for a history line: its role and the first six characters of its id. */
+const claimWords = (request: ReleaseRequest): string => {
+  const skill = ROLE_TAGS.get(request.role)?.skill;
+  const role = (skill === undefined ? undefined : ROLE_NAMES.get(skill)) ?? "a role";
+  return `claimed ${role} · thread ${request.sessionId.slice(0, 6)}`;
+};
 
 /** A short, plain, secret-free reason for the asker; nothing when there is none worth sending. */
 function plainReason(text: string | undefined): string | undefined {
@@ -108,6 +121,19 @@ export class ReleaseAsks {
     return this.#deps.book.droppedHeld();
   }
 
+  /** How many requests were refused today (since local midnight). They are counted, never listed. */
+  refusedToday(): number {
+    return this.#deps.book.refusedToday(this.#deps.now());
+  }
+
+  /** Held requests more than a day old leave the list: a quiet history line, and the asker is told. */
+  async expireHeld(): Promise<number> {
+    const { book, now } = this.#deps;
+    const old = book.heldAskedBefore(now() - RELEASE_REQUEST_LIMITS.lapseMs);
+    for (const held of old) await this.#expire(held.id, held.request, held.at);
+    return old.length;
+  }
+
   /** Handles the waiting requests the relay listed, one at a time and each once. */
   async take(rows: readonly RelayAsk[]): Promise<void> {
     for (const row of rows) {
@@ -122,19 +148,40 @@ export class ReleaseAsks {
     if (held === undefined) return;
     this.#deps.book.removeHeld(id);
     if (this.#deps.now() - held.at > RELEASE_REQUEST_LIMITS.lapseMs) {
-      this.#deps.book.setOutcome(id, "expired");
-      await this.#tell(id, "expired", {});
+      await this.#expire(id, held.request, held.at);
       return;
     }
-    await this.#openCard(id, held.request, held.at, false);
+    await this.#openCard(id, held.request, held.at, held.pickedUpAt, false);
   }
 
   /** The owner dismissed a held request. */
   async dismiss(id: string): Promise<void> {
-    if (this.#deps.book.heldRow(id) === undefined) return;
+    const held = this.#deps.book.heldRow(id);
+    if (held === undefined) return;
     this.#deps.book.removeHeld(id);
     this.#deps.book.setOutcome(id, "dismissed");
+    this.#deps.history?.({
+      action: "request",
+      repo: held.request.repo,
+      ...(held.request.version === undefined ? {} : { version: held.request.version }),
+      result: "dismissed",
+      reason: claimWords(held.request),
+      askedAt: held.at,
+    });
     await this.#tell(id, "dismissed", {});
+  }
+
+  async #expire(id: string, request: ReleaseRequest, askedAt: number): Promise<void> {
+    this.#deps.book.removeHeld(id);
+    this.#deps.book.setOutcome(id, "expired");
+    this.#deps.history?.({
+      action: "request",
+      repo: request.repo,
+      ...(request.version === undefined ? {} : { version: request.version }),
+      result: "expired",
+      askedAt,
+    });
+    await this.#tell(id, "expired", {});
   }
 
   /** A card changed (the owner pressed something, or it was checked again): tell its asker, if a request opened it. */
@@ -164,6 +211,7 @@ export class ReleaseAsks {
     const parsed = parseReleaseRequest(row.request);
     if (!parsed.ok) {
       book.markSeen({ id: row.id, outcome: "refused", request: fallbackRequest, at: row.at });
+      book.addRefused(now());
       await this.#tell(row.id, "refused", { reason: "the request is not valid" });
       return;
     }
@@ -179,63 +227,86 @@ export class ReleaseAsks {
     });
     if (outcome.kind === "expired") {
       book.markSeen({ id: row.id, outcome: "expired", request, at: row.at });
+      this.#deps.history?.({
+        action: "request",
+        repo: request.repo,
+        ...(request.version === undefined ? {} : { version: request.version }),
+        result: "expired",
+        askedAt: row.at,
+      });
       return this.#tell(row.id, "expired", {});
     }
     if (outcome.kind === "refused" || outcome.kind === "not-now") {
       book.markSeen({ id: row.id, outcome: outcome.kind, request, at: row.at });
+      if (outcome.kind === "refused") book.addRefused(now());
       return this.#tell(row.id, outcome.kind, { reason: outcome.reason });
     }
     if (outcome.kind === "held") {
       book.markSeen({ id: row.id, outcome: "held", request, at: row.at });
-      book.addHeld({ id: row.id, request, at: row.at, reason: outcome.reason });
+      const dropped = book.addHeld({
+        id: row.id,
+        request,
+        at: row.at,
+        reason: outcome.reason,
+        pickedUpAt: now(),
+      });
       this.#deps.say?.("A release request from a thread I do not recognise is waiting in the held list.");
-      return this.#tell(row.id, "held", { reason: outcome.reason });
+      // The asker reads only "held": a wrong guess teaches nothing. Requests the full list pushed out are told so.
+      for (const id of dropped) {
+        book.setOutcome(id, "dismissed");
+        await this.#tell(id, "dismissed", {});
+      }
+      return this.#tell(row.id, "held", {});
     }
     if (outcome.kind === "already-open") {
       book.markSeen({ id: row.id, outcome: "card-open", entryId: outcome.entryId, request, at: row.at });
       return this.#tell(row.id, "card-open", {});
     }
-    await this.#openCard(row.id, request, row.at, true);
+    await this.#openCard(row.id, request, row.at, now(), true);
   }
 
-  async #openCard(id: string, request: ReleaseRequest, at: number, recognised: boolean): Promise<void> {
+  async #openCard(
+    id: string,
+    request: ReleaseRequest,
+    at: number,
+    pickedUpAt: number,
+    recognised: boolean,
+  ): Promise<void> {
     const { book } = this.#deps;
-    const askedBy: AskedBy = {
-      thread: request.sessionId,
-      role: request.role,
-      at,
-      recognised,
-      ...(request.line === undefined ? {} : { line: request.line }),
-    };
     try {
       const entry = await this.#deps.open({
         repo: request.repo,
         ...(request.version === undefined ? {} : { version: request.version }),
-        askedBy,
+        askedBy: askedByOf(
+          request,
+          at,
+          pickedUpAt,
+          recognised,
+          this.#deps.thread(request.sessionId)?.threadId,
+        ),
       });
       const { status, ...extra } = statusOf(entry);
-      book.markSeen({ id, outcome: status, entryId: entry.id, request, at });
+      book.markSeen({ id, outcome: status, entryId: entry.id, request, at, pickedUpAt, recognised });
       await this.#tell(id, status, extra);
     } catch {
-      book.markSeen({ id, outcome: "stopped", request, at });
+      book.markSeen({ id, outcome: "stopped", request, at, pickedUpAt, recognised });
       await this.#tell(id, "stopped", { reason: "the office could not check the project" });
     }
   }
 
   async #reopen(seen: SeenAsk): Promise<void> {
     const { request } = seen;
-    const askedBy: AskedBy = {
-      thread: request.sessionId,
-      role: request.role,
-      at: seen.at,
-      recognised: true,
-      ...(request.line === undefined ? {} : { line: request.line }),
-    };
     try {
       const entry = await this.#deps.open({
         repo: request.repo,
         ...(request.version === undefined ? {} : { version: request.version }),
-        askedBy,
+        askedBy: askedByOf(
+          request,
+          seen.at,
+          seen.pickedUpAt ?? seen.at,
+          seen.recognised !== false,
+          this.#deps.thread(request.sessionId)?.threadId,
+        ),
       });
       this.#deps.book.setOutcome(seen.id, statusOf(entry).status, entry.id);
     } catch {
@@ -257,6 +328,28 @@ export class ReleaseAsks {
       }
     }
   }
+}
+
+/** The asker block of a card: only what the request said and what this office knows, never a judgement. */
+function askedByOf(
+  request: ReleaseRequest,
+  at: number,
+  pickedUpAt: number,
+  recognised: boolean,
+  threadId?: string,
+): AskedBy {
+  // A thread the office does not recognise gets no link: it does not know that thread.
+  const link = recognised && threadId !== undefined ? threadUrl(threadId) : undefined;
+  return {
+    thread: request.sessionId,
+    role: request.role,
+    at,
+    pickedUpAt,
+    recognised,
+    ...(request.version === undefined ? {} : { version: request.version }),
+    ...(link === undefined ? {} : { threadLink: link }),
+    ...(request.line === undefined ? {} : { line: request.line }),
+  };
 }
 
 /** What is kept for a request whose shape was refused: nothing the asker sent. */

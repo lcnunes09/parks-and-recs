@@ -26,7 +26,16 @@ const entry = (change: Partial<ReleaseEntry> = {}): ReleaseEntry => ({
 
 describe("reading the releases the office sends", () => {
   it("keeps a well-formed view", () => {
-    const view = { open: [entry()], held: [], done: [], history: [], projects: [] };
+    const view = {
+      open: [entry()],
+      held: [],
+      done: [],
+      history: [],
+      projects: [],
+      asked: [],
+      askedDropped: 0,
+      refusedToday: 0,
+    };
     expect(parseReleasesView(view)).toEqual(view);
   });
 
@@ -55,7 +64,16 @@ describe("reading the releases the office sends", () => {
   });
 
   it("starts with nothing", () => {
-    expect(NO_RELEASES).toEqual({ open: [], held: [], done: [], history: [], projects: [] });
+    expect(NO_RELEASES).toEqual({
+      open: [],
+      held: [],
+      done: [],
+      history: [],
+      projects: [],
+      asked: [],
+      askedDropped: 0,
+      refusedToday: 0,
+    });
   });
 });
 
@@ -86,6 +104,9 @@ describe("which releases need you", () => {
       done: [entry({ id: "r4", state: "done" })],
       history: [],
       projects: [],
+      asked: [],
+      askedDropped: 0,
+      refusedToday: 0,
     };
     expect(releaseNeedsYou(view).map((e) => e.id)).toEqual(["r1", "r2"]);
   });
@@ -228,5 +249,22 @@ describe("the flags on Rosa's cork board (spec: The office shows what Rosa is do
       held: [entry({ id: "r3", state: "held" })],
     };
     expect(boardFlags(view)).toEqual([{ repo: "o/parks-and-recs", kind: "waiting" }]);
+  });
+});
+
+describe("what waits on you does not include requests the office did not recognise", () => {
+  it("counts only the cards, whatever is held or refused", () => {
+    const held = {
+      id: "a",
+      repo: "o/r",
+      thread: "7f3a91",
+      role: "release keeper",
+      at: 1,
+      reason: { code: "never-heard" as const },
+    };
+    const quiet = { ...NO_RELEASES, open: [entry()] };
+    const noisy = { ...quiet, asked: [held, { ...held, id: "b" }], askedDropped: 4, refusedToday: 9 };
+    expect(releaseNeedsYou(noisy)).toEqual(releaseNeedsYou(quiet));
+    expect(boardFlags(noisy)).toEqual(boardFlags(quiet));
   });
 });

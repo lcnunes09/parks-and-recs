@@ -35,6 +35,13 @@ export function ReleasesTable({ view, onOpenBoard }: ReleasesTableProps) {
   const rows = releaseProjects(view);
   if (rows.length === 0) return null;
   const broken = rows.filter((r) => r.connected === "no");
+  // One quiet line: requests the office did not recognise are only counted here and on Rosa's board.
+  const requests = [
+    view.asked.length > 0 ? `${String(view.asked.length)} held` : "",
+    view.refusedToday > 0 ? `${String(view.refusedToday)} refused today` : "",
+  ]
+    .filter((part) => part !== "")
+    .join(" · ");
   return (
     <section className="releases-table" aria-label="Releases">
       <header>
@@ -43,6 +50,7 @@ export function ReleasesTable({ view, onOpenBoard }: ReleasesTableProps) {
         <button type="button" onClick={onOpenBoard}>
           Open the release board
         </button>
+        {requests !== "" && <p className="requests-line">{`Requests · ${requests}`}</p>}
       </header>
       <div className="table-wrap">
         <table className="board tower">

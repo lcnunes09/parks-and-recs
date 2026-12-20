@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { SqliteAskBook } from "./ask-book.ts";
 import type { KnownThread } from "./ask-checks.ts";
 import type { AskedBy, ReleaseEntry } from "./release-desk.ts";
+import type { HistoryEntry } from "./history.ts";
 import { ReleaseAsks, type RelayAsk } from "./release-asks.ts";
 
 const NOW = Date.parse("2026-12-20T12:00:00Z");
@@ -41,6 +42,7 @@ interface Setup {
   opened: { repo: string; version?: string; askedBy: AskedBy }[];
   answers: { id: string; status: string; extra: { reason?: string; link?: string } }[];
   said: string[];
+  history: HistoryEntry[];
   state: {
     entry: ReleaseEntry;
     open: string | undefined;
@@ -69,6 +71,7 @@ function build(now = NOW): Setup {
   const opened: Setup["opened"] = [];
   const answers: Setup["answers"] = [];
   const said: string[] = [];
+  const history: HistoryEntry[] = [];
   const asks = new ReleaseAsks({
     book,
     now: () => now,
@@ -87,8 +90,9 @@ function build(now = NOW): Setup {
       return state.failAnswer ? Promise.reject(new Error("relay down")) : Promise.resolve();
     },
     say: (text) => said.push(text),
+    history: (entry) => history.push(entry),
   });
-  return { asks, book, opened, answers, said, state };
+  return { asks, book, opened, answers, said, history, state };
 }
 
 beforeEach(() => {
@@ -108,13 +112,32 @@ describe("picking up requests", () => {
           thread: "s-1",
           role: "release keeper",
           at: NOW - HOUR,
+          pickedUpAt: NOW,
           recognised: true,
+          version: "v1.1.0",
           line: "all merged",
         },
       },
     ]);
     expect(s.answers).toEqual([{ id: "a", status: "card-open", extra: {} }]);
     expect(s.book.seen("a")).toMatchObject({ outcome: "card-open", entryId: "e1" });
+  });
+
+  it("links the thread of a recognised asker, built from its thread id, and never for a stranger", async () => {
+    s.state.thread = {
+      project: "project",
+      role: "release-keeper",
+      threadId: "cse_abc1234567890",
+      lastEventAt: NOW - HOUR,
+    };
+    await s.asks.take([row("a")]);
+    expect(s.opened[0]?.askedBy.threadLink).toBe("https://claude.ai/code/session_abc1234567890");
+
+    s.asks.held();
+    s.state.thread = undefined;
+    await s.asks.take([row("b", {}, { repo: "o/project", sessionId: "s-2" })]);
+    await s.asks.openAnyway("b");
+    expect(s.opened[1]?.askedBy).not.toHaveProperty("threadLink");
   });
 
   it("opens without a version when the request names none (the desk proposes one)", async () => {
@@ -153,6 +176,19 @@ describe("picking up requests", () => {
     expect(s.answers).toEqual([{ id: "a", status: "expired", extra: {} }]);
   });
 
+  it("leaves a quiet history line for a request that expired before the office picked it up", async () => {
+    await s.asks.take([row("a", { at: NOW - 25 * HOUR }, { version: "v1.1.0" })]);
+    expect(s.history).toEqual([
+      {
+        action: "request",
+        repo: "o/project",
+        version: "v1.1.0",
+        result: "expired",
+        askedAt: NOW - 25 * HOUR,
+      },
+    ]);
+  });
+
   it("refuses a project that is not connected, with the reason", async () => {
     s.state.connected = false;
     await s.asks.take([row("a")]);
@@ -160,6 +196,14 @@ describe("picking up requests", () => {
     expect(s.answers).toEqual([
       { id: "a", status: "refused", extra: { reason: "this project is not connected" } },
     ]);
+  });
+
+  it("counts a refused request and lists it nowhere", async () => {
+    s.state.connected = false;
+    await s.asks.take([row("a"), row("b", {}, { version: "banana" })]);
+    expect(s.asks.refusedToday()).toBe(2);
+    expect(s.asks.held()).toEqual([]);
+    expect(s.history).toEqual([]);
   });
 
   it("holds an unknown asker aside: no card, listed with who it claims to be, asker told it is held", async () => {
@@ -175,10 +219,17 @@ describe("picking up requests", () => {
         thread: "s-1",
         role: "release keeper",
         at: NOW - HOUR,
-        reason: "the office has not heard from this thread",
+        reason: { code: "never-heard" },
         line: "please release",
       },
     ]);
+  });
+
+  it("tells the asker only that it is held, never why", async () => {
+    s.state.thread = { project: "project", role: "builder", lastEventAt: NOW - HOUR };
+    await s.asks.take([row("a")]);
+    expect(s.answers).toEqual([{ id: "a", status: "held", extra: {} }]);
+    expect(s.asks.held()[0]?.reason).toEqual({ code: "role-differs", reported: "builder" });
   });
 
   it("does not open a second card for a project that already has one, and says so", async () => {
@@ -238,7 +289,8 @@ describe("the held list", () => {
     expect(s.opened[0]).toMatchObject({
       repo: "o/project",
       version: "v2.0.0",
-      askedBy: { recognised: false },
+      // The wait is how long the request sat before the office picked it up, not how long it sat in the list.
+      askedBy: { recognised: false, at: NOW - HOUR, pickedUpAt: NOW, version: "v2.0.0" },
     });
     expect(s.asks.held()).toEqual([]);
     expect(s.answers[0]).toMatchObject({ id: "a", status: "card-open" });
@@ -250,6 +302,20 @@ describe("the held list", () => {
     expect(s.asks.held()).toEqual([]);
     expect(s.opened).toEqual([]);
     expect(s.answers).toEqual([{ id: "a", status: "dismissed", extra: {} }]);
+  });
+
+  it("writes a history line for a dismissed request saying what it claimed, in plain words", async () => {
+    await s.asks.dismiss("a");
+    expect(s.history).toEqual([
+      {
+        action: "request",
+        repo: "o/project",
+        version: "v2.0.0",
+        result: "dismissed",
+        reason: "claimed Release keeper · thread s-1",
+        askedAt: NOW - HOUR,
+      },
+    ]);
   });
 
   it("does nothing for an id that is not held", async () => {
@@ -264,6 +330,55 @@ describe("the held list", () => {
     await later.asks.openAnyway("a");
     expect(later.opened).toEqual([]);
     expect(later.asks.held()).toEqual([]);
+  });
+});
+
+describe("held requests that grow old or too many", () => {
+  it("expires a held request more than a day old: it leaves the list, a history line is written, the asker is told", async () => {
+    s.state.thread = undefined;
+    await s.asks.take([row("a", { at: NOW - 23 * HOUR }, { version: "v2.0.0" })]);
+    s.answers.length = 0;
+
+    const later = build(NOW + 2 * HOUR);
+    expect(await later.asks.expireHeld()).toBe(1);
+
+    expect(later.asks.held()).toEqual([]);
+    expect(later.answers).toEqual([{ id: "a", status: "expired", extra: {} }]);
+    expect(later.history).toEqual([
+      {
+        action: "request",
+        repo: "o/project",
+        version: "v2.0.0",
+        result: "expired",
+        askedAt: NOW - 23 * HOUR,
+      },
+    ]);
+    expect(later.book.seen("a")?.outcome).toBe("expired");
+  });
+
+  it("leaves a younger held request alone, and says nothing", async () => {
+    s.state.thread = undefined;
+    await s.asks.take([row("a")]);
+    expect(await s.asks.expireHeld()).toBe(0);
+    expect(s.asks.held()).toHaveLength(1);
+    expect(s.history).toEqual([]);
+  });
+
+  it("keeps twenty, drops the oldest, counts them and tells their threads they were not accepted", async () => {
+    s.state.thread = undefined;
+    const rows = Array.from({ length: 22 }, (_, i) =>
+      row(
+        `r${String(i)}`,
+        { seq: i + 1, at: NOW - HOUR + i },
+        { repo: "o/project", sessionId: `s-${String(i)}` },
+      ),
+    );
+    await s.asks.take(rows);
+
+    expect(s.asks.held()).toHaveLength(20);
+    expect(s.asks.heldDropped()).toBe(2);
+    const dismissed = s.answers.filter((a) => a.status === "dismissed").map((a) => a.id);
+    expect(dismissed).toEqual(["r0", "r1"]);
   });
 });
 
@@ -328,6 +443,23 @@ describe("after a restart", () => {
     await restarted.asks.recover();
 
     expect(restarted.opened.map((o) => o.repo)).toEqual(["o/other"]);
+  });
+
+  it("opens a card again with the same asker block: still not recognised, same wait", async () => {
+    s.state.thread = undefined;
+    await s.asks.take([row("a", { at: NOW - 3 * HOUR }, { version: "v2.0.0" })]);
+    await s.asks.openAnyway("a");
+    const restarted = build(NOW + HOUR);
+    restarted.state.cards = new Set();
+
+    await restarted.asks.recover();
+
+    expect(restarted.opened[0]?.askedBy).toMatchObject({
+      recognised: false,
+      at: NOW - 3 * HOUR,
+      pickedUpAt: NOW,
+      version: "v2.0.0",
+    });
   });
 
   it("does not reopen a card that still exists, or a request older than a day", async () => {

@@ -1,7 +1,7 @@
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import { REPO_NAME } from "./github-port.ts";
-import type { HistoryRow, ReleaseHistory } from "./history.ts";
+import type { HistoryEntry, HistoryRow, ReleaseHistory } from "./history.ts";
 import type { ReleaseAsks, HeldView } from "./release-asks.ts";
 import type { AskedBy, ReleaseDesk, ReleaseEntry } from "./release-desk.ts";
 
@@ -16,10 +16,15 @@ export interface ReleasesView {
   readonly asked: readonly HeldView[];
   /** How many held requests were dropped because the list is full. */
   readonly askedDropped: number;
+  /** How many requests were refused today. Counted, never listed. */
+  readonly refusedToday: number;
 }
 
 /** What Releases needs from the release requests: the held list, the two window presses, and card changes. */
-export type AskDesk = Pick<ReleaseAsks, "held" | "heldDropped" | "openAnyway" | "dismiss" | "entryChanged">;
+export type AskDesk = Pick<
+  ReleaseAsks,
+  "held" | "heldDropped" | "refusedToday" | "expireHeld" | "openAnyway" | "dismiss" | "entryChanged"
+>;
 
 /** What Rosa may ask: a project, and optionally a version and the pull requests that must go in first. */
 export interface ReleaseRequestBody {
@@ -88,6 +93,8 @@ export class Releases {
   readonly #bus: EventBus<OfficeMessage>;
   readonly #projects: readonly string[];
   #asks: AskDesk | undefined;
+  /** What windows were last told about the held list and the refused count. */
+  #askSignature = "";
 
   constructor(deps: {
     desk: ReleaseDesk;
@@ -124,7 +131,34 @@ export class Releases {
       projects: this.#projects,
       asked: this.#asks?.held() ?? [],
       askedDropped: this.#asks?.heldDropped() ?? 0,
+      refusedToday: this.#asks?.refusedToday() ?? 0,
     };
+  }
+
+  /** Tells every window when the held list or the refused count differs from what it was last told. */
+  askListsChanged(): void {
+    const { asked, askedDropped, refusedToday } = this.view();
+    const signature = JSON.stringify([
+      asked.map((row) => row.id),
+      askedDropped,
+      refusedToday,
+      this.#history.list(1)[0],
+    ]);
+    if (signature === this.#askSignature) return;
+    this.#askSignature = signature;
+    this.#bus.publish({ kind: "releases_changed" });
+  }
+
+  /** Writes a quiet line into the board's history (an expired or dismissed request). */
+  writeHistory(entry: HistoryEntry): void {
+    this.#history.add(entry);
+  }
+
+  /** Held requests more than a day old leave the list. Returns how many left. */
+  async expireHeldAsks(): Promise<number> {
+    const left = (await this.#asks?.expireHeld()) ?? 0;
+    this.askListsChanged();
+    return left;
   }
 
   async request(body: ReleaseRequestBody & { readonly askedBy?: AskedBy }): Promise<ReleaseEntry> {
