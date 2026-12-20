@@ -2729,12 +2729,29 @@ a.thread-link {
 
 /* The drawing's project chip: Outfit 11px, weight 600, a little narrower than a card chip. */
 .threads-panel .proj-h .project {
+  /* The project tag never breaks: it keeps its width and stays on one line (an ellipsis only if the name alone is
+     wider than the column). The counts beside it give way instead. */
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: 0 7px;
   font:
     600 11px Outfit,
     Inter,
     system-ui,
     sans-serif;
+}
+
+/* The counts take what room is left on the same line and are cut with an ellipsis (the full text is on hover). */
+.threads-panel .proj-h .since {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .threads-panel .proj-h:hover {
