@@ -11,6 +11,7 @@ const SOURCE: Record<ReadRepoSource, string> = {
   roster: "listed in the team file",
 };
 const ADD = "npm run office:github-repos -- add owner/name";
+const SCAN = "npm run office:github-repos";
 
 /**
  * The Control tower's "Pull requests on GitHub" card (read-pr-state-for-phases): which repositories the office
@@ -37,6 +38,19 @@ export function GithubReadCard({ reading }: { readonly reading: PullRequestReadi
             </li>
           ))}
         </ul>
+      )}
+      {reading.found !== undefined && reading.found.length > 0 && (
+        <>
+          <p className="lede">Found on this computer, not read yet:</p>
+          <ul aria-label="Found on this computer" className="plain-list">
+            {reading.found.map((repo) => (
+              <li key={repo}>{repo}</li>
+            ))}
+          </ul>
+          <p className="hint">
+            Add them (it asks first), in a terminal in the office folder: <code>{SCAN}</code>
+          </p>
+        </>
       )}
       <p className="hint">
         Add another repository, in a terminal in the office folder: <code>{ADD}</code>

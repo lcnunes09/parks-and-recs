@@ -68,3 +68,31 @@ export function resolveReadRepos(sources: {
   for (const repo of sources.roster ?? []) add(parseRepoName(repo), "roster");
   return result;
 }
+
+/**
+ * The address of the `origin` remote in the text of a git copy's `.git/config`. Only that one line is read, so
+ * nothing else in the file (a token inside another remote's address, for instance) is ever looked at or kept.
+ */
+export function originUrlFromGitConfig(config: string): string | undefined {
+  let inOrigin = false;
+  for (const raw of config.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.startsWith("[")) {
+      inOrigin = /^\[remote\s+"origin"\]$/.test(line);
+      continue;
+    }
+    if (!inOrigin) continue;
+    const match = /^url\s*=\s*(.+)$/.exec(line);
+    if (match?.[1] !== undefined) return match[1].trim();
+  }
+  return undefined;
+}
+
+/** The repositories in `found` that are not in `read`, once each, ignoring upper and lower case. */
+export function unreadRepos(found: readonly string[], read: readonly string[]): string[] {
+  const kept: string[] = [];
+  for (const repo of found) {
+    if (![...read, ...kept].some((r) => same(r, repo))) kept.push(repo);
+  }
+  return kept;
+}

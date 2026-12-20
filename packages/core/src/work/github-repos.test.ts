@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { parseRepoList, parseRepoName, repoWithout, reposWith, resolveReadRepos } from "./github-repos.ts";
+import {
+  originUrlFromGitConfig,
+  parseRepoList,
+  parseRepoName,
+  repoWithout,
+  reposWith,
+  resolveReadRepos,
+  unreadRepos,
+} from "./github-repos.ts";
 
 describe("repository names", () => {
   it("accepts owner/name, and a github.com address or a trailing .git", () => {
@@ -61,5 +69,38 @@ describe("which repositories the office reads", () => {
 
   it("reads nothing when there is no origin, nothing added and an empty roster", () => {
     expect(resolveReadRepos({})).toEqual([]);
+  });
+});
+
+describe("the origin of a local git copy", () => {
+  it("reads the address of the origin remote and ignores other remotes", () => {
+    const config = [
+      "[core]",
+      "\trepositoryformatversion = 0",
+      '[remote "upstream"]',
+      "\turl = https://github.com/other/thing.git",
+      '[remote "origin"]',
+      "\turl = git@github.com:me/office.git",
+      "\tfetch = +refs/heads/*:refs/remotes/origin/*",
+    ].join("\n");
+    expect(originUrlFromGitConfig(config)).toBe("git@github.com:me/office.git");
+  });
+
+  it("copes with spaces and Windows line ends", () => {
+    expect(originUrlFromGitConfig('[remote "origin"]\r\n  url=https://github.com/a/b.git\r\n')).toBe(
+      "https://github.com/a/b.git",
+    );
+  });
+
+  it("says nothing when there is no origin", () => {
+    expect(originUrlFromGitConfig("[core]\n\tbare = false\n")).toBeUndefined();
+    expect(originUrlFromGitConfig('[remote "upstream"]\n\turl = x\n')).toBeUndefined();
+  });
+});
+
+describe("repositories found locally but not read", () => {
+  it("keeps only the github.com ones that are not read yet, once each, ignoring case", () => {
+    const found = ["me/office", "Acme/Hub", "acme/hub", "x/y"];
+    expect(unreadRepos(found, ["ME/office"])).toEqual(["Acme/Hub", "x/y"]);
   });
 });

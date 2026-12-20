@@ -12,7 +12,7 @@ const rec = (number: number, state: PullRequestRecord["state"] = "open"): PullRe
 
 function setup(
   answers: Array<readonly PullRequestRecord[] | Error>,
-  options: { repos?: string[]; token?: string | undefined } = {},
+  options: { repos?: string[]; token?: string | undefined; found?: () => string[] } = {},
 ) {
   let i = 0;
   const asked: string[] = [];
@@ -30,6 +30,7 @@ function setup(
     repos: (options.repos ?? ["o/r"]).map((repo): ReadRepo => ({ repo, source: "clone" })),
     hasToken: "token" in options ? options.token !== undefined : true,
     changed: () => changes.push("changed"),
+    ...(options.found !== undefined ? { found: options.found } : {}),
   });
   return { watch, asked, changes };
 }
@@ -145,5 +146,14 @@ describe("the pull request watch", () => {
     await watch.poll();
     await watch.poll();
     expect(changes).toHaveLength(1);
+  });
+
+  it("tells which repositories were found on this computer but are not read, never one already read", () => {
+    const { watch } = setup([[]], { repos: ["me/office"], found: () => ["ME/Office", "acme/hub"] });
+    expect(watch.reading().found).toEqual(["acme/hub"]);
+  });
+
+  it("says nothing about found repositories when it is not told to look", () => {
+    expect(setup([[]]).watch.reading().found).toBeUndefined();
   });
 });

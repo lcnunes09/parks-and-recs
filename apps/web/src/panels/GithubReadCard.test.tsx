@@ -52,4 +52,20 @@ describe("The GitHub reading card", () => {
     render(<GithubReadCard reading={reading({})} />);
     expect(screen.getByText("npm run office:github-repos -- add owner/name")).toBeDefined();
   });
+
+  it("names the repositories found on this computer but not read, with the one command that adds them", () => {
+    render(<GithubReadCard reading={reading({ found: ["acme/hub", "acme/tools"] })} />);
+    const list = screen.getByRole("list", { name: "Found on this computer" });
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["acme/hub", "acme/tools"]);
+    expect(screen.getByText("npm run office:github-repos")).toBeDefined();
+  });
+
+  it("shows no found list when there is nothing new on this computer", () => {
+    render(<GithubReadCard reading={reading({ found: [] })} />);
+    expect(screen.queryByRole("list", { name: "Found on this computer" })).toBeNull();
+  });
 });
