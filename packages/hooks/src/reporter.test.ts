@@ -137,6 +137,51 @@ describe("runReporter", () => {
     });
   });
 
+  describe("remembering who the cloud thread is (for release requests)", () => {
+    const cloud = { CLAUDE_CODE_REMOTE: "true", OFFICE_RELAY_URL: "https://relay.example.workers.dev" };
+
+    it("hands the session, project and role of each cloud note to the memory, and nothing else", async () => {
+      const remembered: object[] = [];
+      const d = deps({
+        hookName: "UserPromptSubmit",
+        readStdin: () =>
+          Promise.resolve(
+            JSON.stringify({ ...payloads.UserPromptSubmit, prompt: "Role: Release keeper\nShip it" }),
+          ),
+        cloudOnly: true,
+        env: cloud,
+        sendToRelay: vi.fn(() => Promise.resolve("sent" as const)),
+        rememberSession: (session) => remembered.push(session),
+      });
+      await runReporter(d);
+
+      expect(remembered).toHaveLength(1);
+      expect(Object.keys(remembered[0] ?? {}).sort()).toEqual(["project", "role", "sessionId"]);
+      expect(remembered[0]).toMatchObject({ role: "release keeper" });
+    });
+
+    it("does not remember anything on your own computer, where the office is next door", async () => {
+      const remembered: object[] = [];
+      const d = deps({ rememberSession: (session) => remembered.push(session) });
+      await runReporter(d);
+      expect(remembered).toEqual([]);
+    });
+
+    it("never lets a memory that fails stop the note from being sent", async () => {
+      const sendToRelay = vi.fn(() => Promise.resolve("sent" as const));
+      const d = deps({
+        cloudOnly: true,
+        env: cloud,
+        sendToRelay,
+        rememberSession: () => {
+          throw new Error("disk full");
+        },
+      });
+      await runReporter(d);
+      expect(sendToRelay).toHaveBeenCalledOnce();
+    });
+  });
+
   describe("the outside hooks (a session that opens above the repository)", () => {
     const cloudEnv = { CLAUDE_CODE_REMOTE: "true", OFFICE_RELAY_URL: "https://relay.example.workers.dev" };
     const outside = (readProjectSettings?: () => string) => {

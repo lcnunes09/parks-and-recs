@@ -7,6 +7,7 @@ import {
   type WorkUsage,
 } from "@parks-and-recs/core";
 import type { OfficeAddress, SendOutcome } from "./send.ts";
+import type { RememberedSession } from "./session-memory.ts";
 import { cloudOriginFrom } from "./cloud-origin.ts";
 import { runsInFrom } from "./runs-in.ts";
 import { reportsItself } from "./settings.ts";
@@ -76,6 +77,11 @@ export interface ReporterDeps {
     readonly isRead: (sessionId: string) => boolean;
     readonly markRead: (sessionId: string) => void;
   };
+  /**
+   * Cloud only: told who the thread is each time a note is sent (its session, project and role), so a command the
+   * thread runs by hand, such as asking for a release, can say which thread is asking.
+   */
+  readonly rememberSession?: (session: RememberedSession) => void;
   /** A log's token totals so far, per model (show-work-tokens); left out, notes carry no totals. */
   readonly readUsage?: (target: UsageTarget) => UsageReading | undefined;
 }
@@ -308,6 +314,15 @@ async function reportFromTheCloud(deps: ReporterDeps, payload: unknown): Promise
   if (event === null) return;
   // The role is said once: a note that names it, from the prompt or the log, ends the looking.
   if (event.role !== undefined && sessionId !== undefined) markRead(deps, sessionId);
+  try {
+    deps.rememberSession?.({
+      sessionId: event.sessionId,
+      project: event.project,
+      ...(event.role === undefined ? {} : { role: event.role }),
+    });
+  } catch {
+    // Never in the way: the note is sent whether or not the memory could be kept.
+  }
   const build = buildOf(deps);
   await deps.sendToRelay(
     { ...event, ...cloudOriginFrom(deps.env), ...(build !== undefined ? { reporterBuild: build } : {}) },

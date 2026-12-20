@@ -9,6 +9,8 @@ import { refreshReporter } from "./reporter-refresh.ts";
 import { realRefreshPorts } from "./reporter-refresh-real.ts";
 import { sendNote, sendToRelay } from "./send.ts";
 import { realSessionLog } from "./session-log-role.ts";
+import { runReleaseCommand } from "./release-ask.ts";
+import { realSessionMemory } from "./session-memory.ts";
 import { readStdin } from "./stdin.ts";
 import { readUsage } from "./usage/read-usage.ts";
 import { realUsageOptions } from "./usage/real-files.ts";
@@ -33,7 +35,21 @@ function readBuild(): number | undefined {
   return realRefreshPorts(installedFolder).readTrust()?.n;
 }
 
-if (process.argv[2] === "install") {
+const sessionMemory = realSessionMemory(installedFolder);
+
+/*
+ * The two commands the Release keeper runs by hand (release-requests): `release-request <owner/name> [version]` and
+ * `status <id>`. Each prints one plain line, and like every reporter command it always exits 0.
+ */
+const releaseSaid = await runReleaseCommand(process.argv.slice(2), {
+  env: process.env,
+  readSession: () => sessionMemory.read(),
+  doFetch: fetch,
+});
+
+if (releaseSaid !== undefined) {
+  console.log(releaseSaid);
+} else if (process.argv[2] === "install") {
   try {
     const trust = trustFromEnv(process.env);
     const { agents } = installInCloud({
@@ -72,6 +88,9 @@ if (process.argv[2] === "install") {
     reporterBuild: readBuild,
     // A later note names the thread's role from its log when the first prompt could not (find-thread-role-reliably).
     sessionLog: realSessionLog(installedFolder),
+    rememberSession: (session) => {
+      sessionMemory.remember(session);
+    },
     // Stays quiet when the session's own folder already reports (the repository's committed hooks), so nothing is sent twice.
     outside: true,
     readProjectSettings: () => {
