@@ -581,3 +581,79 @@ describe("the Threads panel", () => {
     expect(screen.queryByText("Role seating")).toBeNull();
   });
 });
+
+describe("pull request health on rows (show-pull-request-health)", () => {
+  const REF = "lcnunes09/parks-and-recs#243";
+  const withPr = (over: Partial<FeatureView> = {}) =>
+    feature({ pullRequest: REF, threadId: THREAD, ...over });
+  const health = (status: "conflicts" | "failing" | "ready") => new Map([[REF.toLowerCase(), status]]);
+
+  it("puts the badge and the chip on a line under the title, with the Thread link alone at the top", () => {
+    const { container } = renderPanel({ features: [withPr()], pullRequestHealth: health("conflicts") });
+    const top = container.querySelector(".thread-top") as HTMLElement;
+    expect(
+      within(top)
+        .getAllByRole("link")
+        .map((a) => a.textContent),
+    ).toEqual(["Thread"]);
+    const line = container.querySelector(".pr-line") as HTMLElement;
+    expect(line.textContent).toContain("PR 243");
+    expect(line.textContent).toContain("Needs an update from main");
+    expect(top.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("draws the line without a chip when no status is known, and no line without a pull request", () => {
+    const withBadge = renderPanel({ features: [withPr()] });
+    expect(withBadge.container.querySelector(".pr-line")).not.toBeNull();
+    expect(withBadge.container.querySelector(".pr-chip")).toBeNull();
+    withBadge.unmount();
+    const without = renderPanel({ features: [feature()] });
+    expect(without.container.querySelector(".pr-line")).toBeNull();
+  });
+
+  it("shows the same status on every row that has the same pull request", () => {
+    const threads: ThreadBoard = {
+      lone: [
+        {
+          project: "parks-and-recs",
+          sessionId: "s2",
+          teammate: "builder",
+          working: true,
+          since: NOW,
+          pullRequest: REF,
+        },
+      ],
+      waiting: [],
+    };
+    const { container } = renderPanel({
+      features: [withPr()],
+      threads,
+      pullRequestHealth: health("failing"),
+    });
+    expect([...container.querySelectorAll(".pr-chip")].map((c) => c.textContent)).toEqual([
+      "Checks failing",
+      "Checks failing",
+    ]);
+  });
+
+  it("on her list, says Ready to merge in the row's own line and does not repeat the chip", () => {
+    const waiting = withPr({ waiting: "build", canApprove: false, working: [], stage: "build" });
+    const { container } = renderPanel({ features: [waiting], pullRequestHealth: health("ready") });
+    expect(container.querySelector(".pr-chip")).toBeNull();
+    expect(screen.getAllByText(/Ready to merge/)).toHaveLength(1);
+    expect(container.querySelector(".thread-state")?.textContent).toContain("Ready to merge");
+  });
+
+  it("on her list, keeps its line and shows the chip for conflicts", () => {
+    const waiting = withPr({ waiting: "build", canApprove: false, working: [], stage: "build" });
+    const { container } = renderPanel({ features: [waiting], pullRequestHealth: health("conflicts") });
+    expect(container.querySelector(".thread-state")?.textContent).toContain("waiting for your approval");
+    expect(container.querySelector(".pr-chip")?.textContent).toBe("Needs an update from main");
+  });
+
+  it("does not make a chip a tab stop: only the badge and the Thread link can be tabbed to in the line", () => {
+    const { container } = renderPanel({ features: [withPr()], pullRequestHealth: health("ready") });
+    const line = container.querySelector(".pr-line") as HTMLElement;
+    expect(line.querySelectorAll("a,button,[tabindex]")).toHaveLength(1);
+  });
+});

@@ -116,3 +116,24 @@ describe("The GitHub reading card", () => {
     });
   });
 });
+
+describe("The note about checks that cannot be read (show-pull-request-health)", () => {
+  it("shows nothing when checks can be read everywhere", () => {
+    const { container } = render(<GithubReadCard reading={reading({})} />);
+    expect(container.querySelector(".checks-note")).toBeNull();
+  });
+
+  it("names the repositories, says what can still show, and says how to allow it, as one quiet note", () => {
+    const { container } = render(
+      <GithubReadCard reading={reading({ checksUnreadable: ["me/office", "acme/hub"] })} />,
+    );
+    const notes = container.querySelectorAll(".checks-note");
+    expect(notes).toHaveLength(1);
+    const text = notes[0]?.textContent ?? "";
+    expect(text).toContain("me/office");
+    expect(text).toContain("acme/hub");
+    expect(text).toContain("Needs an update from main");
+    expect(text).toContain("docs/github-read-token.md");
+    expect(notes[0]?.getAttribute("role")).toBeNull();
+  });
+});

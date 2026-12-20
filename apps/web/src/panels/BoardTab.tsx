@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { STAGES, stageWord, waitingForWords, type FeatureView, type ThreadBoard } from "@parks-and-recs/core";
+import {
+  pullRequestBadge,
+  pullRequestUrl,
+  STAGES,
+  stageWord,
+  waitingForWords,
+  type FeatureView,
+  type PullRequestHealthStatus,
+  type ThreadBoard,
+} from "@parks-and-recs/core";
 import {
   byUrgency,
   doingNow,
@@ -19,6 +28,7 @@ import { Avatar, ProjectChip } from "./Avatar.tsx";
 import { StepChip } from "./FeatureSteps.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 import { ModelChip } from "./ModelRule.tsx";
+import { PullRequestLine } from "./PullRequestLine.tsx";
 import { TeammatesCount, TeammatesView } from "./TeammatesView.tsx";
 
 export interface BoardTabProps {
@@ -35,6 +45,25 @@ export interface BoardTabProps {
   readonly onChooseRole?: (sessionId: string, role: string) => void;
   /** Which view opens first: the Threads panel's "Team details" link opens the Teammates view. */
   readonly startView?: "threads" | "teammates";
+  /** The status of each open pull request by "owner/repo#12", from a reading that can be trusted. */
+  readonly pullRequestHealth?: ReadonlyMap<string, PullRequestHealthStatus>;
+}
+
+const NO_HEALTH: ReadonlyMap<string, PullRequestHealthStatus> = new Map();
+
+/** The pull request line under "Doing now": the badge and the same status a thread row shows. */
+function BoardPullRequest({
+  row,
+  health,
+}: {
+  readonly row: AgentRow;
+  readonly health: ReadonlyMap<string, PullRequestHealthStatus>;
+}) {
+  const ref = row.pullRequest;
+  const href = ref === undefined ? undefined : pullRequestUrl(ref);
+  const badge = ref === undefined ? undefined : pullRequestBadge(ref);
+  if (ref === undefined || href === undefined || badge === undefined) return null;
+  return <PullRequestLine pullRequest={{ href, badge }} status={health.get(ref.toLowerCase())} />;
 }
 
 const NO_THREADS: ThreadBoard = { lone: [], waiting: [] };
@@ -55,6 +84,7 @@ export function BoardTab({
   threads = NO_THREADS,
   onChooseRole,
   startView = "threads",
+  pullRequestHealth = NO_HEALTH,
 }: BoardTabProps) {
   const [view, setView] = useState<"threads" | "teammates">(startView);
   // When nobody has reported a number, say so once and show dashes (spec: polish-office-ux, Quiet pages say so once).
@@ -131,7 +161,10 @@ export function BoardTab({
                     <td data-label="Status">
                       <StatusDot agent={row} /> {STATUS[row.state].word}
                     </td>
-                    <td data-label="Doing now">{doingWords(row)}</td>
+                    <td data-label="Doing now">
+                      {doingWords(row)}
+                      <BoardPullRequest row={row} health={pullRequestHealth} />
+                    </td>
                     <td data-label="Project">
                       {row.project === undefined ? (
                         "—"

@@ -52,11 +52,11 @@ const PAGE = [
 ];
 
 describe("the GitHub reader", () => {
-  it("only reads: one GET with the token, to the listed repository", async () => {
+  it("only reads: GETs with the token, the first to the listed repository's pull request list", async () => {
     const { calls, fetchFn } = fakeGithub({ body: PAGE });
     await githubPullRequestSource({ token: "ghp_test", fetch: fetchFn }).list("lcnunes09/parks-and-recs");
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.method).toBe("GET");
+    expect(calls.every((c) => c.method === "GET")).toBe(true);
+    expect(calls.every((c) => c.authorization === "Bearer ghp_test")).toBe(true);
     expect(calls[0]?.url.startsWith("https://api.github.com/repos/lcnunes09/parks-and-recs/pulls?")).toBe(
       true,
     );

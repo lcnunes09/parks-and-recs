@@ -19,6 +19,7 @@ import {
   type LoneRow,
   type OpenCandidate,
   type PullRequestFacts,
+  type PullRequestHealthStatus,
   type ProjectNames,
   type Stage,
   type ThreadBoard,
@@ -102,7 +103,12 @@ export interface PanelRow {
   readonly holder?: PanelHolder;
   /** The badge with its number, and the one Thread link. Either is absent when the office has no address. */
   readonly links: {
-    readonly pullRequest?: { readonly href: string; readonly badge: string };
+    readonly pullRequest?: {
+      readonly href: string;
+      readonly badge: string;
+      /** "owner/repo#12" in lower case, the name GitHub's reading is looked up by. */
+      readonly key: string;
+    };
     readonly thread?: string;
     /** The published release, for a row that a release finished. */
     readonly release?: string;
@@ -118,6 +124,10 @@ export interface PanelRow {
   readonly sessionId?: string;
   /** When the row started waiting on you, to order the longest wait first. */
   readonly since?: number;
+  /** The status of its pull request, when GitHub was read and said one (show-pull-request-health). Quiet: never counted. */
+  readonly health?: PullRequestHealthStatus;
+  /** On her list as something to look at, with a pull request that is ready: the line reads "Ready to merge". */
+  readonly readyToMerge?: true;
 }
 
 export interface ProjectGroup {
@@ -161,11 +171,14 @@ export interface ThreadPanelInput {
   readonly now: number;
   /** What GitHub says about pull requests; absent until the office can read them, and then nothing is claimed. */
   readonly pullRequestFacts?: PullRequestFacts;
+  /** The status of each open pull request by "owner/repo#12", from a reading that can be trusted. */
+  readonly pullRequestHealth?: ReadonlyMap<string, PullRequestHealthStatus>;
   /** The release cards on the desk, so a Ship row can say where its release stands. Absent: the usual words. */
   readonly releases?: Pick<ReleasesView, "open" | "held" | "done">;
 }
 
 const NO_FACTS: PullRequestFacts = new Map();
+const NO_HEALTH: ReadonlyMap<string, PullRequestHealthStatus> = new Map();
 const ANSWERED_WORDS = "Has an answer for you";
 
 /** The facts the archive rules need for one row; only rows that wait on you can ever be archived. */
@@ -244,7 +257,11 @@ function linksOf(session: Parameters<typeof showMeTarget>[0]): PanelRow["links"]
   const target = showMeTarget(session);
   if (target.kind === "pull-request") {
     return {
-      pullRequest: { href: target.href, badge: target.badge },
+      pullRequest: {
+        href: target.href,
+        badge: target.badge,
+        key: (session.pullRequest ?? "").toLowerCase(),
+      },
       ...(target.threadHref !== undefined ? { thread: target.threadHref } : {}),
     };
   }
@@ -610,6 +627,22 @@ export const isWorkingRow = (row: PanelRow): boolean => row.state === "working";
 /** Every row shown as working across all projects, for the top line: threads, not the teammates holding them. */
 export const workingIn = (panel: ThreadPanel): number => panel.groups.reduce((n, g) => n + g.working, 0);
 
+/**
+ * Adds the status of the row's pull request. Only a quiet fact on the row: it is never read by the counts, and a row
+ * that is already on her list as something to look at says "Ready to merge" in its own line instead of a second chip.
+ */
+function withHealth(row: PanelRow, health: ReadonlyMap<string, PullRequestHealthStatus>): PanelRow {
+  const key = row.links.pullRequest?.key;
+  const status = key === undefined ? undefined : health.get(key);
+  if (status === undefined) return row;
+  const onHerList = row.state === "needs" && row.approvalStep !== undefined;
+  return {
+    ...row,
+    health: status,
+    ...(status === "ready" && onHerList ? { readyToMerge: true as const } : {}),
+  };
+}
+
 /** Every project once, with the rows in it ordered: waiting on you, working, quiet, then waiting for a teammate. */
 export function buildThreadPanel({
   rows,
@@ -618,6 +651,7 @@ export function buildThreadPanel({
   names,
   now,
   pullRequestFacts = NO_FACTS,
+  pullRequestHealth = NO_HEALTH,
   releases,
 }: ThreadPanelInput): ThreadPanel {
   const cards = releases === undefined ? undefined : [...releases.open, ...releases.held, ...releases.done];
@@ -646,7 +680,7 @@ export function buildThreadPanel({
     pullRequestFacts,
   );
   const archivedKeys = new Map(split.archived.map((a) => [a.item.key, a]));
-  const all = every.filter((r) => !archivedKeys.has(r.key));
+  const all = every.filter((r) => !archivedKeys.has(r.key)).map((r) => withHealth(r, pullRequestHealth));
   const archived: ArchivedRow[] = every.flatMap((r) => {
     const found = archivedKeys.get(r.key);
     if (found === undefined) return [];
