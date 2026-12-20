@@ -83,10 +83,7 @@ describe("startOfficeChat", () => {
       },
     });
     bus.publish({
-      kind: "life_lived",
-      life: { ...VIEW, tick: 1 },
-      at: TEN_AM + 1000,
-      moves: [],
+      ...lived(TEN_AM + 1_000, []),
       said: [
         { speaker: "extra:ada", text: "Nice weather.", fun: false, spot: "cafe", conversation: "cafe-1" },
       ],
