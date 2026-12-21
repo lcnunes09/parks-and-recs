@@ -12,8 +12,16 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { publishSigned } from "../packages/hooks/src/publish-signed.ts";
 import { describePublish } from "../packages/hooks/src/publish-status.ts";
+import { librariesMissingMessage, npmVersionProblem } from "../packages/updater/src/library-check.ts";
 import { FileCloudState } from "../packages/updater/src/cloud-adapters.ts";
 import { missingShellCommandHintIn } from "../packages/updater/src/shell-hint.ts";
+
+// Say plainly when npm is too old (the libraries could not have been installed), before anything else runs.
+const npmProblem = npmVersionProblem(/\bnpm\/(\S+)/.exec(process.env.npm_config_user_agent ?? "")?.[1]);
+if (npmProblem !== undefined) {
+  console.error(npmProblem);
+  process.exit(1);
+}
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const officeHome = process.env.OFFICE_HOME ?? join(homedir(), ".parks-and-recs");
@@ -35,9 +43,22 @@ if (url === undefined || key === undefined || !url.startsWith("https://")) {
 }
 
 const file = join(root, "dist", "reporter", "parks-reporter.mjs");
-const hash = execFileSync("node", [join(root, "scripts", "build-reporter-bundle.mjs"), file], {
-  encoding: "utf8",
-}).trim();
+let hash;
+try {
+  hash = execFileSync("node", [join(root, "scripts", "build-reporter-bundle.mjs"), file], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+  }).trim();
+} catch (error) {
+  // The bundle script already prints a plain message when the libraries are missing; show that, not a stack trace.
+  const said = String(error?.stderr ?? "").trim();
+  console.error(
+    librariesMissingMessage(error) ??
+      librariesMissingMessage(new Error(said)) ??
+      (said || "The reporter could not be built."),
+  );
+  process.exit(1);
+}
 
 const relayUrl = url.replace(/\/$/, "");
 // The relay calls, as plain functions: the only place the computer key leaves this computer, and only to your relay.
