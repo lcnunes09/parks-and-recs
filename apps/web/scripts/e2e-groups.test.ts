@@ -5,6 +5,7 @@ import {
   DEFAULT_FILE_SECONDS,
   E2E_FILE_SECONDS,
   GROUP_BUDGET_SECONDS,
+  GROUP_COUNT,
   GROUP_NAMES,
   groupLoad,
   runsInGroup,
@@ -57,12 +58,12 @@ describe("browser test groups", () => {
   });
 
   it("splits a pile of equal files evenly and puts the slowest file first on a machine of its own", () => {
-    const files = ["a.spec.ts", "b.spec.ts", "c.spec.ts", "d.spec.ts", "e.spec.ts", "f.spec.ts"];
+    const files = Array.from({ length: GROUP_COUNT + 1 }, (_, i) => `untimed-${i}.spec.ts`);
     const groups = assignGroups(files);
-    // Nobody is timed, so all six count the default: five groups hold one file each and the sixth file doubles up.
+    // Nobody is timed, so every file counts the default: each group holds one file and the extra file doubles up.
     const sizes = Object.values(groups).map((list) => list.length);
     expect(Math.max(...sizes)).toBe(2);
-    expect(groupLoad(["a.spec.ts"])).toBe(DEFAULT_FILE_SECONDS);
+    expect(groupLoad(["untimed-0.spec.ts"])).toBe(DEFAULT_FILE_SECONDS);
     const [slowest] = Object.entries(E2E_FILE_SECONDS).sort((a, b) => b[1] - a[1])[0] ?? [];
     const home = Object.values(assignGroups(specFiles)).find((list) => list.includes(slowest ?? ""));
     expect(home?.[0]).toBe(slowest);
