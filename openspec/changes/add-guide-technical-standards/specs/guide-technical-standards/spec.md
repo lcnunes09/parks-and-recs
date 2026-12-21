@@ -1,0 +1,86 @@
+# Spec Delta
+
+## Purpose
+The public guide holds a short technical section that any project can follow, so commit messages and pull request
+titles read the same across projects. A project with its own conventions raises the differences instead of being
+overwritten.
+
+## ADDED Requirements
+
+### Requirement: The guide has a Technical standards section
+The guide SHALL have a short section named "Technical standards" that gives the Conventional Commits format for commit
+messages and for pull request titles, and lists the other agreed standards one line each.
+
+#### Scenario: Reading the commit format
+- **WHEN** an agent or the owner reads the section
+- **THEN** it shows the form "type(scope): summary" with the scope optional and the summary in the imperative and under 72 characters
+- **AND** it lists the types feat, fix, docs, refactor, perf, test, build, ci and chore
+- **AND** it gives one example with a scope and one without
+
+#### Scenario: The same format for titles
+- **WHEN** an agent opens a pull request
+- **THEN** the section tells it to give the pull request the same form as a commit message
+
+#### Scenario: A breaking change
+- **WHEN** a change breaks what users or other projects rely on
+- **THEN** the section says to put "!" after the type or scope and to explain the break in the message body
+
+#### Scenario: The other standards stay short
+- **WHEN** the owner reads the rest of the section
+- **THEN** it lists branch names, tests first, small pull requests and checks passing before a pull request is marked ready, each in one line
+- **AND** each line points to the guide section that already says it instead of repeating it
+- **AND** it says the owner can add a standard later through a change to the guide
+
+### Requirement: A project with its own conventions raises differences
+The guide SHALL tell an agent in a project that already has its own conventions to report each difference from the
+technical standards to the owner and never to overwrite the project's way.
+
+#### Scenario: The project has its own commit style
+- **WHEN** an agent compares a project's conventions with the technical standards
+- **THEN** each difference appears in the adoption report's "conflicts" group with a recommendation
+- **AND** nothing is changed until the owner answers
+
+#### Scenario: The owner keeps a difference
+- **WHEN** the owner keeps the project's own convention
+- **THEN** the project's block names it under "Differences kept on purpose"
+- **AND** later guide checks do not raise that difference again
+
+#### Scenario: Past history
+- **WHEN** a project adopts the standards
+- **THEN** the standards apply to new commits and pull requests only
+- **AND** no existing commit or pull request is rewritten
+
+#### Scenario: A project with no convention
+- **WHEN** a project has no convention for commit messages
+- **THEN** the agent recommends the standard and may suggest a check that rejects badly formed titles
+- **AND** it adds nothing to the project without the owner's sign-off
+
+### Requirement: The shared rules point to the section
+The shared rules SHALL carry one line that tells sessions to follow the guide's Technical standards and raise
+differences, and the list SHALL stay at no more than 18 lines.
+
+#### Scenario: The pointer line
+- **WHEN** the owner reads the shared rules
+- **THEN** one line says to follow the Technical standards section of the guide, naming Conventional Commits for commit messages and pull request titles
+- **AND** it says that a project's own conventions are raised with the owner, not overwritten
+
+#### Scenario: Green checks stay covered
+- **WHEN** the owner reads the shared rules
+- **THEN** one line says that when the owner says a pull request is already green the agent re-checks at once, never relies on an earlier status and never asks the owner to check
+- **AND** the list holds 18 lines in total
+
+#### Scenario: Every copy matches
+- **WHEN** the setup, the Connections card text for cloud projects and the guide's copy block are compared
+- **THEN** all three hold the same rules as the list, including the pointer line
+
+### Requirement: Projects learn the section exists
+The guide's version SHALL go up by one with this change, and its change list SHALL gain an entry that names the
+Technical standards section, so a project that follows the guide sees it is behind.
+
+#### Scenario: A project is behind
+- **WHEN** a session reads the guide and its version is newer than the one the project's instructions record
+- **THEN** the change list names the Technical standards section and what the project does about it
+
+#### Scenario: The version is shown everywhere
+- **WHEN** the owner reads the top of the guide, the first line of the copy block and the change list
+- **THEN** all three show the same new number
