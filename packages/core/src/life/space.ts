@@ -59,6 +59,17 @@ function inTheWay(at: Point, heading: Point, others: readonly Point[], left: num
   return nearest;
 }
 
+/**
+ * The rest of the walk without the turns that lie within personal space of the person in the way. A turn that
+ * close is where the walker was heading when it met them: going round and then back to it would put the walker
+ * in front of them again, to step aside again, for ever. The walk's end is always kept.
+ */
+function pastThe(blocker: Point, rest: readonly Point[]): Point[] {
+  const [here, ...turns] = rest;
+  const kept = turns.filter((turn, i) => i === turns.length - 1 || gap(turn, blocker) >= SPACE);
+  return here === undefined ? [] : [here, ...kept];
+}
+
 /** A point beside the person in the way, to the walker's right first, then its left; undefined if neither is free. */
 function besides(
   at: Point,
@@ -123,10 +134,10 @@ function piece(
       : undefined;
 
   if (blocker !== undefined) {
-    const rest = restOf(route, walked);
-    const side = besides(at, blocker, rest.at(1) ?? rest[0] ?? at, others, clear);
+    const ahead = pastThe(blocker, restOf(route, walked));
+    const side = besides(at, blocker, ahead.at(1) ?? ahead[0] ?? at, others, clear);
     if (side !== undefined) {
-      const detour = [at, side, ...rest.slice(1)];
+      const detour = [at, side, ...ahead.slice(1)];
       return move({ route: detour, walked: 0, aside: gap(at, side) }, distance);
     }
     const waited = (walking.waited ?? 0) + seconds;

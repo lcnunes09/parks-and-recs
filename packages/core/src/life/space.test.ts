@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { pathLength, WALK_SPEED, type Point } from "./paths.ts";
+import { placeForSeat } from "../view/places.ts";
+import { DOOR, pathBetween, pathLength, pointAlong, WALK_SPEED, type Point } from "./paths.ts";
+import { SPOTS } from "./spots.ts";
 import { MAX_WAIT, SPACE, stride, type Walking } from "./space.ts";
 
 /** An open stretch of floor in the middle of the room, away from furniture. */
@@ -69,6 +71,68 @@ describe("stride", () => {
 
     expect(waitedFor).toBeGreaterThan(MAX_WAIT - 0.5);
     expect(waitedFor).toBeLessThanOrEqual(MAX_WAIT + 0.25);
+  });
+
+  it("Never walks in place: someone standing just past a corner of the route cannot trap the walker", () => {
+    // The route turns at (-4, 0.2) and the walker comes up to that corner with someone standing just beyond
+    // it. Stepping aside must not lead back to the corner, or the walker steps aside again and again, forever.
+    const start = { x: -2.3, z: -2.4 };
+    const route: Walking = {
+      route: [start, { x: -2.425, z: -1.2 }, { x: -0.675, z: -1.2 }, { x: 7.45, z: -2.25 }],
+      walked: 0,
+    };
+    // One-second moves, as the office takes them.
+    let here = start;
+    let walking = route;
+    let seconds = 0;
+    while (walking.walked < pathLength(walking.route) && seconds < 60) {
+      ({ at: here, walking } = stride(here, walking, WALK_SPEED, 1, [{ x: -1.87, z: -1.2 }], 0));
+      seconds += 1;
+    }
+
+    expect(here).toEqual({ x: 7.45, z: -2.25 });
+    expect(seconds).toBeLessThan(15);
+  });
+
+  it("Never walks in place: wherever someone stands along the real routes, the walker arrives in time", () => {
+    // From each desk's neighbour to every other place, with a person standing on or beside the route at a
+    // few points. Arriving takes the walk, plus at most a few seconds of waiting and stepping aside.
+    const places = [
+      placeForSeat(0),
+      placeForSeat(4),
+      placeForSeat(9),
+      ...SPOTS.flatMap((s) => s.seats),
+      DOOR,
+    ];
+    const late: string[] = [];
+    for (const a of places) {
+      for (const b of places) {
+        const route = pathBetween(a, b, 0);
+        const length = pathLength(route);
+        if (length < 2) continue;
+        for (const fraction of [0.1, 0.3, 0.6, 0.9]) {
+          for (const sideways of [-0.4, 0, 0.4]) {
+            const c = pointAlong(route, length * fraction);
+            const d = pointAlong(route, length * fraction + 0.1);
+            const norm = Math.hypot(d.x - c.x, d.z - c.z) || 1;
+            const blocker = {
+              x: c.x - ((d.z - c.z) / norm) * sideways,
+              z: c.z + ((d.x - c.x) / norm) * sideways,
+            };
+            let here: Point = a;
+            let walking: Walking = { route, walked: 0 };
+            let seconds = 0;
+            while (walking.walked < pathLength(walking.route) && seconds < 600) {
+              ({ at: here, walking } = stride(here, walking, WALK_SPEED, 1, [blocker], 0));
+              seconds += 1;
+            }
+            if (seconds > length / WALK_SPEED + 4 * MAX_WAIT)
+              late.push(`${JSON.stringify(a)}>${JSON.stringify(b)} ${String(fraction)} ${String(sideways)}`);
+          }
+        }
+      }
+    }
+    expect(late).toEqual([]);
   });
 
   it("keeps its personal-space numbers as the proposal says", () => {
