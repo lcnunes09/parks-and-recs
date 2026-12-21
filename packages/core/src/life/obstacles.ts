@@ -1,4 +1,5 @@
 import { DESKS_PER_WING, placeForSeat, ROOM, WING_WIDTH, type Place } from "../view/places.ts";
+import { QUEUE_COUNTER } from "../siren/siren.ts";
 import type { Point } from "./paths.ts";
 
 /**
@@ -67,6 +68,7 @@ const FIXED: readonly Piece[] = [
   { x: -11.6, z: -1.5, w: 3, d: 0.3 }, // sofa back (people sit on the seat in front of it)
   { x: -12.95, z: -1, w: 0.3, d: 1.1 }, // sofa arm
   { x: -11.6, z: 0.6, w: 1.4, d: 0.8 }, // coffee table
+  QUEUE_COUNTER.footprint, // the queue counter outside her corner office (office-siren)
 ];
 
 /** A desk's top, in the desk's own frame: in front of the chair (see `Desk` in scene/Desk.tsx). */

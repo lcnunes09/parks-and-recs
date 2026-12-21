@@ -205,7 +205,7 @@ test.describe("desktop", () => {
 /**
  * The louder "needs you" alert (needs-you-alert): the Reviewer has waited since the start, so her desk has the
  * lantern and Pixel sits beside it. The tab counts what waits and its icon has a badge; N opens her card; your card has the
- * four switches, and turning "Count in the tab" off reaches the office and back.
+ * six switches, and turning "Count in the tab" off reaches the office and back.
  */
 test.describe("needs you alert", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
@@ -246,7 +246,7 @@ test.describe("needs you alert", () => {
 
     await openYouCard(page, false);
     const switches = page.getByRole("group", { name: "Needs you alerts" });
-    await expect(switches.getByRole("switch")).toHaveCount(4);
+    await expect(switches.getByRole("switch")).toHaveCount(6);
     await page.screenshot({ path: `${SHOTS}/desktop-alert-switches.png` });
     await switches.getByLabel("Count in the tab").click();
     await expect(page).toHaveTitle("Parks & Recs office");

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ALERTS_ON } from "@parks-and-recs/core";
 import {
   KEY_REFUSED,
   OfficeConnection,
@@ -223,7 +224,7 @@ describe("your walks", () => {
 
   it("Turn each part off: sends your four alert switches to the office, only while live", () => {
     const h = liveHarness();
-    const switches = { lantern: false, pixel: true, jumpKey: true, tabCount: true };
+    const switches = { ...ALERTS_ON, lantern: false };
 
     expect(h.connection.setAlerts(switches)).toBe(true);
     expect(h.last().sent.at(-1)).toBe(JSON.stringify({ type: "alerts", alerts: switches }));
@@ -632,7 +633,7 @@ describe("parseMessage", () => {
   });
 
   it("keeps the alert switches from the picture and each change, and drops a broken set", () => {
-    const on = { lantern: true, pixel: true, jumpKey: true, tabCount: true };
+    const on = ALERTS_ON;
     const snapshot = parseMessage(JSON.stringify({ type: "snapshot", agents: [], team: [], alerts: on }));
     expect(snapshot).toMatchObject({ type: "snapshot", alerts: on });
     expect(parseMessage(JSON.stringify({ type: "alerts", alerts: { ...on, pixel: false } }))).toEqual({
@@ -640,6 +641,12 @@ describe("parseMessage", () => {
       alerts: { ...on, pixel: false },
     });
     expect(parseMessage(JSON.stringify({ type: "alerts", alerts: { pixel: false } }))).toBeUndefined();
+    // An older office sends the first four switches only: the chime stays off and the green lamp on.
+    const old = { lantern: false, pixel: true, jumpKey: true, tabCount: true };
+    expect(parseMessage(JSON.stringify({ type: "alerts", alerts: old }))).toEqual({
+      type: "alerts",
+      alerts: { ...ALERTS_ON, lantern: false },
+    });
     const broken = parseMessage(JSON.stringify({ type: "snapshot", agents: [], team: [], alerts: "off" }));
     expect(broken).not.toHaveProperty("alerts");
   });

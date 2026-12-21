@@ -38,6 +38,7 @@ export const E2E_FILE_SECONDS: Readonly<Record<string, number>> = {
   "split-handle.spec.ts": 190,
   "install-status-design.spec.ts": 183,
   "ready-to-merge-design.spec.ts": 175,
+  "queue-counter-design.spec.ts": 120,
   "release-requests.spec.ts": 169,
   "release-board-cleanup-design.spec.ts": 139,
   "release-card.spec.ts": 85,

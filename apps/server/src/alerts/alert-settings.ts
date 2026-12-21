@@ -8,7 +8,13 @@ export interface AlertSettingsDeps {
 }
 
 const same = (a: NeedsYouAlerts, b: NeedsYouAlerts) =>
-  a.lantern === b.lantern && a.pixel === b.pixel && a.jumpKey === b.jumpKey && a.tabCount === b.tabCount;
+  a.lantern === b.lantern &&
+  a.pixel === b.pixel &&
+  a.jumpKey === b.jumpKey &&
+  a.tabCount === b.tabCount &&
+  a.chime === b.chime &&
+  a.greenLamp === b.greenLamp &&
+  a.quietUntil === b.quietUntil;
 
 /**
  * The office's one set of "Needs you alerts" switches (spec: needs-you-alert). A change is saved and then told to
