@@ -105,3 +105,16 @@ export function planRemoveNote(text: string): string {
   }
   return `${text.slice(0, from)}${text.slice(to + lineBreakAt(text, to).length)}`;
 }
+
+/** How many of the current rules the existing block does not hold yet (nothing when there is no block). */
+export function countRulesToAdd(original: string): number {
+  const found = find(original);
+  if (found === undefined) return 0;
+  const present = new Set(
+    original
+      .slice(found.from, found.to)
+      .split(/\r?\n/)
+      .map((line) => line.replace(/^- /, "")),
+  );
+  return NOTE_RULES.filter((rule) => !present.has(rule)).length;
+}

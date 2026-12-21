@@ -3,6 +3,8 @@
  * cloud projects and the public guide). Pure data. Raise GUIDE_VERSION (version.ts) whenever this text changes; a test
  * fails until you do.
  */
+import { LEAN_HABITS } from "./lean-habits.ts";
+
 export const STANDING_RULES: readonly string[] = [
   "When you start a thread, begin its title with its role (for example `Builder: ...`) and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of its instructions.",
   "After you open a pull request, subscribe to its check and review activity and wait for the event instead of polling.",
@@ -17,4 +19,5 @@ export const STANDING_RULES: readonly string[] = [
   "Never merge, delete data or add a dependency without the owner's sign-off.",
   "Write pull requests, commits, code and specs in neutral product language: describe what changed and why, and never copy the owner's own words into them.",
   "Never include keys, tokens or other secrets in any message, file, commit or pull request.",
+  ...LEAN_HABITS,
 ];

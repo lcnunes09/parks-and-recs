@@ -1,6 +1,6 @@
 # Working with Parks & Recs
 
-Guide version: 1
+Guide version: 2
 
 Parks & Recs is a small 3D office on your computer where your AI agents show up working and relaxing. This guide is
 for any project that wants its agents to work well with it: a code project, a writing project or a project of
@@ -15,7 +15,7 @@ The owner approves this block once and it goes into the project's own instructio
 office keeps for every computer, plus the version of this guide the project follows.
 
 ```text
-Parks & Recs guide, version 1  (https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md)
+Parks & Recs guide, version 2  (https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md)
 When you start a thread, begin its title with its role (for example `Builder: ...`) and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of its instructions.
 After you open a pull request, subscribe to its check and review activity and wait for the event instead of polling.
 Report to the owner only once checks have passed on the current head and the pull request merges cleanly.
@@ -29,6 +29,11 @@ Follow the Parks & Recs guide version recorded in your instructions. At the star
 Never merge, delete data or add a dependency without the owner's sign-off.
 Write pull requests, commits, code and specs in neutral product language: describe what changed and why, and never copy the owner's own words into them.
 Never include keys, tokens or other secrets in any message, file, commit or pull request.
+Start each separate task in a new thread. When a thread has finished its task, do not carry on into unrelated work in it.
+Use the lightest model the owner has approved for the job: routine edits, lookups and writing on the lighter models, and the strongest model only for design, review and risky work. If that model is not already approved, ask the owner first.
+Give wide searches, long test runs and long logs to a helper, so only a short summary comes back to the main thread.
+Search first, then read only the part of a file you need, not the whole file.
+Use low effort for mechanical tasks and keep high effort for planning and hard problems.
 Differences kept on purpose by this project: none
 ```
 
@@ -182,6 +187,12 @@ If the introduction step is not available yet, tell the owner the agent exists a
 - Comparing instructions happens inside the project. Your instructions are never sent anywhere.
 
 ## Changelog
+
+### Version 2
+
+Five lean token habits added to the shared rules: start each separate task in a new thread, use the lightest approved model, give wide searches and long logs to a helper, search before reading, and match effort to the task. See [Lean token use](lean-token-use.md) for why each one helps.
+
+What a project does: Replace the rules in the project's instructions with the new block, once the owner agrees.
 
 ### Version 1
 
