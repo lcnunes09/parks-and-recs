@@ -94,15 +94,15 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     # The 3D room is drawn in software on CI, so the browser tests are slow, and some wait in real time. They run
-    # in five groups on five machines at once (see apps/web/scripts/e2e-groups.ts), split by each file's measured
-    # time. The slowest group should take about 6 minutes, so 12 leaves room to grow without a slow run being cut
+    # in six groups on six machines at once (see apps/web/scripts/e2e-groups.ts), split by each file's measured
+    # time. The slowest group should take about 6 minutes on a normal runner, so 12 leaves room to grow without a slow run being cut
     # off and shown as failing. A test fails before any group could pass its time budget.
     timeout-minutes: 12
     strategy:
       # Let the other groups finish, so one red group still shows what the rest did.
       fail-fast: false
       matrix:
-        group: [group-1, group-2, group-3, group-4, group-5]
+        group: [group-1, group-2, group-3, group-4, group-5, group-6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
