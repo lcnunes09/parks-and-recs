@@ -1,4 +1,4 @@
-import { STANDING_RULES } from "@parks-and-recs/core";
+import { GUIDE_URL, GUIDE_VERSION, STANDING_RULES } from "@parks-and-recs/core";
 
 /*
  * A short managed block in the owner's personal Claude instructions (`~/.claude/CLAUDE.md`), holding the office's
@@ -7,7 +7,7 @@ import { STANDING_RULES } from "@parks-and-recs/core";
  * writes it after asking; this file is pure text planning with no disk access.
  *
  * Only Claude on this computer reads that file. A Claude cloud project's threads run in the cloud and never see it:
- * the same text must be pasted into that project's own instructions (see `docs/cloud-crew.md`).
+ * the same text must be pasted into that project's own instructions (see `docs/working-with-parks-and-recs.md`).
  */
 
 export const NOTE_START =
@@ -19,7 +19,7 @@ export const NOTE_RULES: readonly string[] = STANDING_RULES;
 
 /** The whole block, markers included, ending with one newline. */
 export function noteBlock(): string {
-  return `${NOTE_START}\n## Parks & Recs office\n\n${NOTE_RULES.map((rule) => `- ${rule}`).join("\n")}\n${NOTE_END}\n`;
+  return `${NOTE_START}\n## Parks & Recs office\n\nParks & Recs guide, version ${GUIDE_VERSION}  (${GUIDE_URL})\n\n${NOTE_RULES.map((rule) => `- ${rule}`).join("\n")}\n${NOTE_END}\n`;
 }
 
 /** The text of the instructions that holds this block's markers: each on a line of its own. */

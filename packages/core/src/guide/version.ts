@@ -1,0 +1,34 @@
+/*
+ * The version of the Parks & Recs guide (docs/working-with-parks-and-recs.md) and the list of what changed in each.
+ * Pure data, no file or network access. The guide, the copy-this block and a project's own instructions all name this
+ * one number, so a project can tell when it is behind.
+ */
+
+/** Where the guide lives. Public and the same for everyone. */
+export const GUIDE_URL =
+  "https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md";
+
+/** One whole number. Raise it by one whenever the guide's rules change. */
+export const GUIDE_VERSION = 1;
+
+export interface GuideChange {
+  readonly version: number;
+  /** What changed, in plain words. */
+  readonly summary: string;
+  /** What a project does about it. */
+  readonly projectDoes: string;
+}
+
+/** Oldest first; the versions rise by one and the last equals GUIDE_VERSION. */
+export const GUIDE_CHANGES: readonly GuideChange[] = [
+  {
+    version: 1,
+    summary:
+      "First version: one guide for any project, a block to copy, a way to adopt it without overwriting, and six new shared rules (ask for a release, keep the command help complete, follow the guide version, and the three privacy and safety rules).",
+    projectDoes:
+      "Run the adoption steps, then add the block to the project's instructions once the owner agrees.",
+  },
+];
+
+/** The first line of the copy-this block: the version a project follows, and where to read the guide. */
+export const guideVersionLine = (): string => `Parks & Recs guide, version ${GUIDE_VERSION}  (${GUIDE_URL})`;

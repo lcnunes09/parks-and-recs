@@ -143,7 +143,8 @@ that block. When the rules change, `parks-update` brings a block that is already
 have none, and leaves a damaged block alone.
 
 **Claude threads that run in the cloud do not read this file.** For a cloud project, paste the same rules into that
-project's own instructions (see [Cloud projects need the rules too](cloud-crew.md#cloud-projects-need-the-rules-too)).
+project's own instructions (see [Working with Parks & Recs](working-with-parks-and-recs.md), which also tells any
+project how to adopt the rules without overwriting its own).
 On Windows, the desktop app's own settings folder is separate from Ubuntu's; the block is written only to the
 Ubuntu computer's file until the app is confirmed to read a file of its own.
 

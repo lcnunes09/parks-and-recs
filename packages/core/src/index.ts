@@ -15,3 +15,4 @@ export * from "./hires/index.ts";
 export * from "./join/index.ts";
 export * from "./connections/index.ts";
 export * from "./release-requests/index.ts";
+export * from "./guide/index.ts";
