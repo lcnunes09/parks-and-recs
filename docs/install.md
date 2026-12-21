@@ -129,13 +129,19 @@ It then offers (and asks first) to link the team's helpers into `~/.claude/agent
 computer can hand work to them. It never replaces a file you already have, and `office:disconnect-claude` removes
 only those links.
 
+The Spec writer, Builder, Reviewer and Release keeper each carry one line about commit messages and pull request
+titles: use the project's own convention if it has one, otherwise the guide's Technical standards (Conventional
+Commits), and report each difference to you instead of rewriting the project's way. An office update carries that line
+through the links to every local project. Cloud threads do not see the links, so they follow it only through the rules
+block in their own project.
+
 ### Standing rules in your personal instructions (optional)
 
 `office:connect-claude` also offers, and asks first, to add a short block to `~/.claude/CLAUDE.md` so that every
 Claude session on this computer follows the same standing rules: start a thread with its role, subscribe to a pull
 request's check and review activity after opening it instead of polling, report only when checks have passed on the
 current head and it merges cleanly, re-check at once when told a pull request is green, and never ask you to check
-status. For a project that has a build step, they also have a Reviewer check each build before you hear about it
+status, and follow the guide's Technical standards for commit messages and pull request titles. For a project that has a build step, they also have a Reviewer check each build before you hear about it
 and a QA tester check main before each release. They also carry five lean token habits (see
 [Lean token use](lean-token-use.md)). The block sits between two marker lines
 (`<!-- parks-and-recs:start ... -->` and `<!-- parks-and-recs:end -->`), never touches your other lines, is added only once however often you run the

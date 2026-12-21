@@ -13,6 +13,7 @@ import { STANDING_RULES } from "./rules.ts";
 const RULES_FINGERPRINTS = new Map<number, string>([
   [1, "dcc8607c11084e84"],
   [2, "af6dd17463c53bdc"],
+  [3, "99a038a756ddbce1"],
 ]);
 
 const fingerprint = (text: string): string => createHash("sha256").update(text).digest("hex").slice(0, 16);

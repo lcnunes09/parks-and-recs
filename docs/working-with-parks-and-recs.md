@@ -1,6 +1,6 @@
 # Working with Parks & Recs
 
-Guide version: 2
+Guide version: 3
 
 Parks & Recs is a small 3D office on your computer where your AI agents show up working and relaxing. This guide is
 for any project that wants its agents to work well with it: a code project, a writing project or a project of
@@ -15,17 +15,17 @@ The owner approves this block once and it goes into the project's own instructio
 office keeps for every computer, plus the version of this guide the project follows.
 
 ```text
-Parks & Recs guide, version 2  (https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md)
+Parks & Recs guide, version 3  (https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md)
 When you start a thread, begin its title with its role (for example `Builder: ...`) and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of its instructions.
 After you open a pull request, subscribe to its check and review activity and wait for the event instead of polling.
 Report to the owner only once checks have passed on the current head and the pull request merges cleanly.
-If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status.
-Never ask the owner to check whether checks are green.
+If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status, and never ask the owner to check whether checks are green.
 For a project that has a build step: after a Builder finishes a build and before its pull request goes to the owner, start a Reviewer thread (`Role: Reviewer`) on that pull request, and tell the owner about it only after the review is done and its findings are fixed.
 For a project that has a build step: before each release, and after merges the owner will test by hand, start a QA tester thread (`Role: QA tester`) on the main branch. A quick fix still gets a Reviewer. Start these steps without being asked.
 When merged work is worth shipping, tell the owner a release is needed and ask the Release keeper through the reporter's release request. Only the owner's own press publishes.
 When the project has its own command line tool, add every new command to its help, with an example, in the same change.
 Follow the Parks & Recs guide version recorded in your instructions. At the start of a thread, if you can read the guide and its version is newer, tell the owner what changed and propose the update; never apply it silently.
+Follow the Technical standards section of the Parks & Recs guide: Conventional Commits for commit messages and pull request titles, plus the other standards listed there. If your project already has its own conventions, tell the owner about each difference instead of overwriting; never change them silently.
 Never merge, delete data or add a dependency without the owner's sign-off.
 Write pull requests, commits, code and specs in neutral product language: describe what changed and why, and never copy the owner's own words into them.
 Never include keys, tokens or other secrets in any message, file, commit or pull request.
@@ -70,7 +70,9 @@ owner answers.
    project usually asks the owner questions. Do not apply anything yet.
 4. After the owner answers, write the agreed block. For each conflict the owner keeps, add a line under "Differences
    kept on purpose" naming the project's own rule. Later version checks skip those.
-5. Never delete a rule the project has. Never change instructions without the owner's answer.
+5. Include the [Technical standards](#technical-standards) in the comparison: a commit or pull request title
+   convention that differs is a conflict, and a kept one goes under "Differences kept on purpose".
+6. Never delete a rule the project has. Never change instructions without the owner's answer.
 
 ## How the office works
 
@@ -109,6 +111,55 @@ owner answers.
   earlier status.
 - Keep pull requests small and describe the change in neutral product language: what changed and why.
 - Never ask the owner to check whether the checks are green.
+
+## Technical standards
+
+Every project that follows this guide writes commit messages and pull request titles in one format, so the history reads
+the same everywhere. The format is [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/).
+
+The form is `type(scope): summary`. The scope is optional. Write the summary in the imperative ("add", not "added") and
+keep the whole first line under 72 characters. The types are:
+
+- `feat`: a new behaviour for users
+- `fix`: a bug fixed
+- `docs`: documentation only
+- `refactor`: a code change that keeps behaviour the same
+- `perf`: a change that makes something faster
+- `test`: tests added or fixed
+- `build`: the build or its dependencies
+- `ci`: the checks that run on a change
+- `chore`: anything else that is not part of the product
+
+Examples:
+
+```text
+feat(chat): show the thread name on each line
+fix: stop the panel jumping when a thread ends
+```
+
+A pull request title has the same form as a commit message, because a squashed merge turns the title into the commit.
+
+A change that breaks what users or other projects rely on puts "!" after the type or scope, for example
+`feat(api)!: rename the status endpoint`, and explains the break in the message body.
+
+The other standards are one line each. The line that says each one in full is linked, so a rule lives in one place:
+
+- Branch names are `<type>/<topic>`: see [Starting a thread](#starting-a-thread).
+- Tests first: write the failing test, then the change: see [The process](#the-process).
+- Small pull requests, described in neutral product language: see [Pull requests](#pull-requests).
+- Checks pass on the current head before a pull request is marked ready: see [Pull requests](#pull-requests).
+
+The owner can add a standard later through a change to this guide.
+
+**If your project already has its own conventions.** Each difference from the standards goes in the "conflicts" group of the report
+described in [Already have instructions?](#already-have-instructions), with a recommendation. Nothing is changed until
+the owner answers. A difference the owner keeps goes under "Differences kept on purpose" and is not raised again. The
+standards apply to new commits and pull requests only: never rewrite existing history. A project with no convention
+gets a recommendation for this one, and may be offered a check that rejects badly formed titles; nothing is added to the
+project without the owner's sign-off.
+
+**Cloud projects.** A thread in the cloud does not read the helpers linked on the owner's computer or the personal
+instructions file. It follows the standards only through the block committed into the project's own instructions.
 
 ## The process
 
@@ -187,6 +238,12 @@ If the introduction step is not available yet, tell the owner the agent exists a
 - Comparing instructions happens inside the project. Your instructions are never sent anywhere.
 
 ## Changelog
+
+### Version 3
+
+The guide has a Technical standards section: Conventional Commits for commit messages and pull request titles, the other standards in one line each, and how to raise differences. The shared rules gain one pointer line, and the two green-checks lines are joined into one.
+
+What a project does: Replace the rules in the project's instructions with the new block, once the owner agrees, and report any difference from the standards as a conflict.
 
 ### Version 2
 
