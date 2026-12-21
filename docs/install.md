@@ -448,6 +448,9 @@ Why both? `office:update` installs the new office (the part that runs in the bac
 `~/.parks-and-recs`. The `npm run` commands themselves come from your copy of the project, so that copy
 needs `git pull` too. If npm says "Missing script", your copy is behind: run the first two lines again.
 
+If `npm ci` stops with an "EBADENGINE" message, this computer's npm is older than the project needs (12.2.3 or
+later 12.x). Nothing was installed. Run `npx -y npm@12.2.3 ci` instead, and never update npm globally.
+
 If `git pull` says "Your local changes to the following files would be overwritten by merge" and names
 `package.json` or `package-lock.json`, you did nothing wrong. Something on your computer rewrote that file,
 usually only its line endings (Windows and Linux end lines differently), so `git diff` may even show nothing.

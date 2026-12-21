@@ -121,3 +121,9 @@ window is the only approval; nothing sent over the network can press it.
 ## If a check cannot be answered
 
 Rosa publishes nothing, saves a draft release on GitHub when she can, and shows the notes and the reason.
+
+## If a command says the libraries are not installed
+
+Commands such as `npm run office:publish-reporter` need the project's libraries. If npm is older than the project
+needs (12.2.3 or later 12.x), `npm ci` installs nothing, and the command now says so in one plain line. Run
+`npx -y npm@12.2.3 ci` in the clone, then try again. Never update npm globally; `parks-update` does this install too.

@@ -9,11 +9,15 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { librariesMissingMessage } from "../packages/updater/src/library-check.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const out = resolve(process.argv[2] ?? join(root, "dist", "reporter", "parks-reporter.mjs"));
 
-const { build } = await import("esbuild");
+const { build } = await import("esbuild").catch((error) => {
+  console.error(librariesMissingMessage(error) ?? (error instanceof Error ? error.message : String(error)));
+  process.exit(1);
+});
 
 const agentsDir = join(root, "team", "agents");
 const agents = Object.fromEntries(
