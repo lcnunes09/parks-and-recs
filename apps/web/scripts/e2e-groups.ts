@@ -24,10 +24,10 @@ export const GROUP_NAMES: readonly string[] = Array.from({ length: GROUP_COUNT }
 /**
  * The most test time one group may hold, in seconds. Runner speed varies a lot: the same file took up to 1.7 times
  * longer on a slow machine, and a slow machine slows every file in its group. CI cuts a job off at 12 minutes (720 s),
- * so 340 s of estimated test time (about 10 minutes on the slowest machine seen, about 6 on a normal one) keeps a
+ * so 360 s of estimated test time (about 10 minutes on the slowest machine seen, about 6 on a normal one; the groups hold about 320 s today, which leaves room for one more untimed file) keeps a
  * slow day from being cancelled.
  */
-export const GROUP_BUDGET_SECONDS = 340;
+export const GROUP_BUDGET_SECONDS = 360;
 
 /** What a spec file with no measured time counts as, in seconds. Slightly above the median file. */
 export const DEFAULT_FILE_SECONDS = 30;

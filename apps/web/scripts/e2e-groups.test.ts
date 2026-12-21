@@ -21,7 +21,11 @@ describe("browser test groups", () => {
   it("has a measured time for every spec file, so the balance is never a guess (copy it from the CI log)", () => {
     const timed = new Set(Object.keys(E2E_FILE_SECONDS));
     const untimed = specFiles.filter((file) => !timed.has(file));
-    expect(untimed).toEqual([]);
+    expect(
+      untimed,
+      `New browser test file(s) have no time in E2E_FILE_SECONDS (apps/web/scripts/e2e-groups.ts). Add one line per file with its ` +
+        `seconds from the CI browser log (the per-test times of its jobs, summed), or a rough 30 for now.`,
+    ).toEqual([]);
   });
 
   it("runs every spec file in exactly one group, including a file nobody has timed yet", () => {
@@ -45,7 +49,11 @@ describe("browser test groups", () => {
     // add the new name to the matrix in .github/workflows/ci.yml (the test below checks they match).
     const groups = assignGroups(specFiles);
     for (const [name, files] of Object.entries(groups)) {
-      expect(groupLoad(files), name).toBeLessThanOrEqual(GROUP_BUDGET_SECONDS);
+      expect(
+        groupLoad(files),
+        `${name} is over its time budget. Raise GROUP_COUNT in apps/web/scripts/e2e-groups.ts and add the new group-N name to the ` +
+          `browser matrix in .github/workflows/ci.yml.`,
+      ).toBeLessThanOrEqual(GROUP_BUDGET_SECONDS);
     }
   });
 
