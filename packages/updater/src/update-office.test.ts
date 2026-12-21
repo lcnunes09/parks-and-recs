@@ -16,6 +16,8 @@ function fakes(options: {
   serviceInstalled?: boolean;
   /** Another office (for example one started from your code folder) already holds the port and answers as this. */
   otherOffice?: string;
+  /** What the background service wrote while the new version tried to start. */
+  startLog?: string[];
 }) {
   const log: string[] = [];
   const state = {
@@ -67,6 +69,7 @@ function fakes(options: {
     },
     service: {
       isInstalled: () => Promise.resolve(options.serviceInstalled ?? true),
+      ...(options.startLog !== undefined ? { recentLog: () => Promise.resolve(options.startLog ?? []) } : {}),
       restart: () => {
         log.push("restart");
         return Promise.resolve();
@@ -172,6 +175,40 @@ describe("updateOffice", () => {
     expect(log).not.toContain("install v1.1.0");
     expect(state.current).toBe("v1.0.0");
     expect(state.removedDownloads).toBe(1);
+  });
+
+  it("shows what the office said while it tried to start, before going back", async () => {
+    const { ports, log } = fakes({
+      installed: ["v1.0.0"],
+      current: "v1.0.0",
+      healthy: (tag) => tag !== "v1.1.0",
+      startLog: ["Error: Cannot find module 'x'", "    at main.ts:3"],
+    });
+    await updateOffice(ports);
+    const said = log.filter((l) => l.startsWith("log:")).join("\n");
+    expect(said).toContain("What the office said while it tried to start");
+    expect(said).toContain("Cannot find module 'x'");
+    // Shown before the switch back, because going back restarts the service and its log moves on.
+    expect(log.findIndex((l) => l.includes("Cannot find module"))).toBeLessThan(
+      log.indexOf("activate v1.0.0"),
+    );
+  });
+
+  it("says plainly when the service wrote nothing, so the failure is not silent", async () => {
+    const { ports, log } = fakes({
+      installed: ["v1.0.0"],
+      current: "v1.0.0",
+      healthy: (tag) => tag !== "v1.1.0",
+      startLog: [],
+    });
+    await updateOffice(ports);
+    expect(log.join("\n")).toContain("wrote nothing");
+  });
+
+  it("does not print a start log when the new version was healthy", async () => {
+    const { ports, log } = fakes({ installed: ["v1.0.0"], current: "v1.0.0", startLog: ["noise"] });
+    await updateOffice(ports);
+    expect(log.join("\n")).not.toContain("noise");
   });
 
   it("switches back and restarts when the new version fails its health check", async () => {

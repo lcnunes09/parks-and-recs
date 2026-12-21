@@ -33,3 +33,14 @@ export function librariesMissingMessage(error: unknown): string | undefined {
   if (code !== "ERR_MODULE_NOT_FOUND" && !/ERR_MODULE_NOT_FOUND/.test(text)) return undefined;
   return `The libraries are not installed for this version of the project. ${HOW}`;
 }
+
+/**
+ * The npm check for the reporter publish script. npm tells every program it starts which npm started it, and that
+ * answer is passed on to programs those start in turn. The update runs under the computer's own npm, so a publish
+ * started by the update would be blamed for an npm that has nothing to do with it. The check only applies when the
+ * person ran the publish command itself.
+ */
+export function reporterNpmProblem(env: Readonly<Record<string, string | undefined>>): string | undefined {
+  if (env.npm_lifecycle_event !== "office:publish-reporter") return undefined;
+  return npmVersionProblem(/\bnpm\/(\S+)/.exec(env.npm_config_user_agent ?? "")?.[1]);
+}

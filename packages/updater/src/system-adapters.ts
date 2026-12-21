@@ -73,6 +73,19 @@ export class SystemService implements OfficeService {
       throw new Error("Automatic restart is only set up for macOS and Linux so far.");
     }
   }
+
+  /** The service's last lines: the user journal under systemd, the office log file under launchd. */
+  async recentLog(): Promise<string[]> {
+    try {
+      const { stdout } =
+        platform() === "linux"
+          ? await run("journalctl", ["--user", "-u", "parks-and-recs", "-n", "40", "--no-pager", "-o", "cat"])
+          : await run("tail", ["-n", "40", join(officeHome(), "logs", "office.log")]);
+      return stdout.split(/\r?\n/).filter((line) => line.trim() !== "");
+    } catch {
+      return [];
+    }
+  }
 }
 
 /** A release tag or "dev"; anything else from the port is shown only as "an unknown version". */

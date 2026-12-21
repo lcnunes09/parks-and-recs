@@ -12,12 +12,12 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { publishSigned } from "../packages/hooks/src/publish-signed.ts";
 import { describePublish } from "../packages/hooks/src/publish-status.ts";
-import { librariesMissingMessage, npmVersionProblem } from "../packages/updater/src/library-check.ts";
+import { librariesMissingMessage, reporterNpmProblem } from "../packages/updater/src/library-check.ts";
 import { FileCloudState } from "../packages/updater/src/cloud-adapters.ts";
 import { missingShellCommandHintIn } from "../packages/updater/src/shell-hint.ts";
 
 // Say plainly when npm is too old (the libraries could not have been installed), before anything else runs.
-const npmProblem = npmVersionProblem(/\bnpm\/(\S+)/.exec(process.env.npm_config_user_agent ?? "")?.[1]);
+const npmProblem = reporterNpmProblem(process.env);
 if (npmProblem !== undefined) {
   console.error(npmProblem);
   process.exit(1);

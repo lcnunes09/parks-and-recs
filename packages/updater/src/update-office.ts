@@ -46,6 +46,22 @@ function sayPortTaken(ports: UpdaterPorts, tag: string, answering: string): void
   );
 }
 
+/** How many of the service's last lines are shown after a failed start. */
+const START_LOG_LINES = 20;
+
+/** Says what the service wrote while the new version tried to start, so a failed start is never silent. */
+async function showStartLog(ports: UpdaterPorts): Promise<void> {
+  if (ports.service.recentLog === undefined) return;
+  const lines = await ports.service.recentLog().catch(() => undefined);
+  if (lines === undefined) return;
+  if (lines.length === 0) {
+    ports.log("The office wrote nothing while it tried to start.");
+    return;
+  }
+  ports.log("What the office said while it tried to start:");
+  for (const line of lines.slice(-START_LOG_LINES)) ports.log(`  ${line}`);
+}
+
 /** Deletes every installed version except the running one and the one before it. */
 async function pruneOldVersions(
   ports: UpdaterPorts,
@@ -139,10 +155,13 @@ export async function updateOffice(ports: UpdaterPorts): Promise<UpdateResult> {
   }
 
   if (previous === null) {
+    await showStartLog(ports);
     ports.log(`${latest} did not start correctly and there is no earlier version to go back to.`);
     return { status: "failed", version: latest };
   }
 
+  // Before going back: restarting the service moves its log on to the older version.
+  await showStartLog(ports);
   ports.log(`${latest} did not start correctly. Going back to ${previous}...`);
   await switchTo(ports, previous);
   await ports.versions.remove(latest);
