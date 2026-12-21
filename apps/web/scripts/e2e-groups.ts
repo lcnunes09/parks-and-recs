@@ -16,63 +16,65 @@
  */
 
 /** How many CI machines run the browser tests at once. When a group goes over budget, raise this and the CI matrix. */
-export const GROUP_COUNT = 5;
+export const GROUP_COUNT = 6;
 
 /** The names CI passes as E2E_GROUP, in the same order as the matrix in .github/workflows/ci.yml. */
 export const GROUP_NAMES: readonly string[] = Array.from({ length: GROUP_COUNT }, (_, i) => `group-${i + 1}`);
 
 /**
- * The most test time one group may hold, in seconds. A machine also spends about 5% on starting offices and half a
- * minute on setup, and CI cuts a job off at 12 minutes (720 s), so this keeps a slow day from being cancelled.
+ * The most test time one group may hold, in seconds. Runner speed varies a lot: the same file took up to 1.7 times
+ * longer on a slow machine, and a slow machine slows every file in its group. CI cuts a job off at 12 minutes (720 s),
+ * so 360 s of estimated test time (about 10 minutes on the slowest machine seen, about 6 on a normal one; the groups hold about 320 s today, which leaves room for one more untimed file) keeps a
+ * slow day from being cancelled.
  */
-export const GROUP_BUDGET_SECONDS = 420;
+export const GROUP_BUDGET_SECONDS = 360;
 
 /** What a spec file with no measured time counts as, in seconds. Slightly above the median file. */
 export const DEFAULT_FILE_SECONDS = 30;
 
-/** Seconds of test time per spec file, measured on CI (run 50707813457, 2026-12-21; the sum was about 28 minutes). */
+/** Seconds of test time per spec file, the average of two CI runs on 2026-12-21 (50707813457 and the first run of this split; about 32 minutes in total). */
 export const E2E_FILE_SECONDS: Readonly<Record<string, number>> = {
   "design.spec.ts": 230,
-  "split-handle.spec.ts": 221,
-  "install-status-design.spec.ts": 186,
-  "ready-to-merge-design.spec.ts": 129,
+  "split-handle.spec.ts": 190,
+  "install-status-design.spec.ts": 183,
+  "ready-to-merge-design.spec.ts": 175,
   "queue-counter-design.spec.ts": 120,
-  "release-requests.spec.ts": 122,
-  "release-board-cleanup-design.spec.ts": 112,
-  "release-card.spec.ts": 71,
-  "life.spec.ts": 59,
-  "fixed-column.spec.ts": 47,
-  "no-desk-design.spec.ts": 47,
-  "model-notes-design.spec.ts": 44,
-  "continuous.spec.ts": 41,
-  "tokens.spec.ts": 40,
-  "release-row-finished.spec.ts": 35,
-  "answers.spec.ts": 29,
-  "release-board.spec.ts": 26,
-  "left-column.spec.ts": 26,
-  "heading-row.spec.ts": 21,
-  "compact-chat-entries.spec.ts": 21,
-  "archive.spec.ts": 19,
-  "connections-design.spec.ts": 17,
-  "filter-popup.spec.ts": 16,
-  "office.spec.ts": 16,
-  "quick-fix-row.spec.ts": 13,
-  "projects.spec.ts": 13,
-  "role-choice.spec.ts": 13,
-  "teammates.spec.ts": 9,
+  "release-requests.spec.ts": 169,
+  "release-board-cleanup-design.spec.ts": 139,
+  "release-card.spec.ts": 85,
+  "model-notes-design.spec.ts": 66,
+  "life.spec.ts": 61,
+  "no-desk-design.spec.ts": 57,
+  "fixed-column.spec.ts": 57,
+  "continuous.spec.ts": 54,
+  "release-row-finished.spec.ts": 46,
+  "tokens.spec.ts": 37,
+  "left-column.spec.ts": 35,
+  "release-board.spec.ts": 31,
+  "answers.spec.ts": 28,
+  "connections-design.spec.ts": 26,
+  "compact-chat-entries.spec.ts": 26,
+  "office.spec.ts": 24,
+  "filter-popup.spec.ts": 23,
+  "heading-row.spec.ts": 22,
+  "archive.spec.ts": 18,
+  "chat-strip-follow.spec.ts": 17,
+  "projects.spec.ts": 14,
+  "quick-fix-row.spec.ts": 14,
+  "role-choice.spec.ts": 14,
+  "teammates.spec.ts": 14,
+  "drawing-colours.spec.ts": 11,
   "chat-header-clean.spec.ts": 8,
-  "drawing-colours.spec.ts": 6,
-  "chat-strip-follow.spec.ts": 6,
-  "quiet-work.spec.ts": 4,
+  "quiet-work.spec.ts": 7,
+  "chat-scroll.spec.ts": 7,
+  "chat-inline-title.spec.ts": 6,
+  "phone-chat.spec.ts": 5,
   "trail.spec.ts": 4,
-  "chat-inline-title.spec.ts": 4,
-  "chat-scroll.spec.ts": 4,
-  "phone-chat.spec.ts": 4,
-  "cleanup-gaps-design.spec.ts": 4,
+  "cleanup-gaps-design.spec.ts": 3,
   "extra-names.spec.ts": 3,
-  "working-count.spec.ts": 1,
+  "chat-needs-bar.spec.ts": 2,
   "chat-look.spec.ts": 1,
-  "chat-needs-bar.spec.ts": 1,
+  "working-count.spec.ts": 1,
 };
 
 const SECONDS = new Map(Object.entries(E2E_FILE_SECONDS));

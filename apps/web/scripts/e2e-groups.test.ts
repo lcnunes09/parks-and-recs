@@ -5,6 +5,7 @@ import {
   DEFAULT_FILE_SECONDS,
   E2E_FILE_SECONDS,
   GROUP_BUDGET_SECONDS,
+  GROUP_COUNT,
   GROUP_NAMES,
   groupLoad,
   runsInGroup,
@@ -20,7 +21,11 @@ describe("browser test groups", () => {
   it("has a measured time for every spec file, so the balance is never a guess (copy it from the CI log)", () => {
     const timed = new Set(Object.keys(E2E_FILE_SECONDS));
     const untimed = specFiles.filter((file) => !timed.has(file));
-    expect(untimed).toEqual([]);
+    expect(
+      untimed,
+      `New browser test file(s) have no time in E2E_FILE_SECONDS (apps/web/scripts/e2e-groups.ts). Add one line per file with its ` +
+        `seconds from the CI browser log (the per-test times of its jobs, summed), or a rough 30 for now.`,
+    ).toEqual([]);
   });
 
   it("runs every spec file in exactly one group, including a file nobody has timed yet", () => {
@@ -44,7 +49,11 @@ describe("browser test groups", () => {
     // add the new name to the matrix in .github/workflows/ci.yml (the test below checks they match).
     const groups = assignGroups(specFiles);
     for (const [name, files] of Object.entries(groups)) {
-      expect(groupLoad(files), name).toBeLessThanOrEqual(GROUP_BUDGET_SECONDS);
+      expect(
+        groupLoad(files),
+        `${name} is over its time budget. Raise GROUP_COUNT in apps/web/scripts/e2e-groups.ts and add the new group-N name to the ` +
+          `browser matrix in .github/workflows/ci.yml.`,
+      ).toBeLessThanOrEqual(GROUP_BUDGET_SECONDS);
     }
   });
 
@@ -57,12 +66,12 @@ describe("browser test groups", () => {
   });
 
   it("splits a pile of equal files evenly and puts the slowest file first on a machine of its own", () => {
-    const files = ["a.spec.ts", "b.spec.ts", "c.spec.ts", "d.spec.ts", "e.spec.ts", "f.spec.ts"];
+    const files = Array.from({ length: GROUP_COUNT + 1 }, (_, i) => `untimed-${i}.spec.ts`);
     const groups = assignGroups(files);
-    // Nobody is timed, so all six count the default: five groups hold one file each and the sixth file doubles up.
+    // Nobody is timed, so every file counts the default: each group holds one file and the extra file doubles up.
     const sizes = Object.values(groups).map((list) => list.length);
     expect(Math.max(...sizes)).toBe(2);
-    expect(groupLoad(["a.spec.ts"])).toBe(DEFAULT_FILE_SECONDS);
+    expect(groupLoad(["untimed-0.spec.ts"])).toBe(DEFAULT_FILE_SECONDS);
     const [slowest] = Object.entries(E2E_FILE_SECONDS).sort((a, b) => b[1] - a[1])[0] ?? [];
     const home = Object.values(assignGroups(specFiles)).find((list) => list.includes(slowest ?? ""));
     expect(home?.[0]).toBe(slowest);
