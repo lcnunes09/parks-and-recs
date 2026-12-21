@@ -18,6 +18,7 @@ describe("npmVersionProblem", () => {
 
   it("rejects 13 and later, and a version it cannot read", () => {
     expect(npmVersionProblem("13.0.0")).toContain(FIX);
+    expect(npmVersionProblem("13.5.1")).toContain(FIX);
     expect(npmVersionProblem("12.2.2")).toContain(FIX);
     expect(npmVersionProblem(undefined)).toBeUndefined();
     expect(npmVersionProblem("nonsense")).toBeUndefined();
