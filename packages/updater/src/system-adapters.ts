@@ -103,12 +103,18 @@ function versionIn(body: string): string | undefined {
   }
 }
 
+/**
+ * How long a new version gets to start before it counts as broken. A busy computer (WSL on Windows, with other
+ * work running) took 22 to 37 seconds to open the port, so 30 seconds was too short and a good version was rolled back.
+ */
+export const START_WAIT_MS = 120_000;
+
 /** Polls the office's local /health endpoint until it answers or the time runs out. */
 export class LocalHealthCheck implements HealthCheck {
   private readonly url: string;
   private readonly timeoutMs: number;
 
-  constructor(port = officePort(process.env), timeoutMs = 30_000) {
+  constructor(port = officePort(process.env), timeoutMs = START_WAIT_MS) {
     this.url = `http://127.0.0.1:${String(port)}/health`;
     this.timeoutMs = timeoutMs;
   }
