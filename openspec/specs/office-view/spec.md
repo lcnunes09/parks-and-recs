@@ -228,3 +228,285 @@ reached the office, it SHALL show only "Parks & Recs".
 #### Scenario: Not connected yet
 - **WHEN** the window has not reached the office yet
 - **THEN** the top reads "Parks & Recs", with no release
+
+### Requirement: A published release finishes the row that asked for it
+When a release is published, the office SHALL show the Ship step of the row that asked for it as done and SHALL
+move that row to the Archive by itself, with the reason "Published" and the version (for example
+"Published v0.17.0"). The row SHALL stop saying that it has an answer for the owner, SHALL leave the header count,
+the lantern, the tab number and the N key, and SHALL NOT add a sound or an alert.
+
+#### Scenario: The release goes out
+- **WHEN** the owner presses Release on the card a release thread asked for and the release is published
+- **THEN** that thread's row shows Ship done, moves to the Archive with "Published v0.17.0" and "Archived just now",
+  and no longer shows "Has an answer for you"
+
+#### Scenario: Quiet
+- **WHEN** a row is finished by a published release
+- **THEN** nothing is added to Needs you, the lantern stays as it was, no sound plays and the tab count does not
+  change
+
+#### Scenario: Links only
+- **WHEN** the owner looks at the finished row in the Archive
+- **THEN** it links to the published release and to its thread, and offers no Approve, Allow, Clear or Dismiss
+
+#### Scenario: The Archive filter knows it
+- **WHEN** the owner filters the Archive by reason
+- **THEN** "Release published" is one of the choices, next to thread ended, no news for 4 hours, pull request merged
+  and pull request closed
+
+### Requirement: A row is tied to the release its thread asked for
+The office SHALL finish a row only for the release that was asked for from that row's own thread, in that row's own
+project, and for that version. A release of another project SHALL NOT finish the row, and neither SHALL a release of
+a different version than the one the thread asked for.
+
+#### Scenario: Asked through the relay
+- **WHEN** a release card was opened because a thread asked for it, and that release is published
+- **THEN** that thread's row, and only that row, is finished
+
+#### Scenario: Another project
+- **WHEN** a release is published for a different project than the row's
+- **THEN** the row is not finished and does not change
+
+#### Scenario: Several releases the same day
+- **WHEN** two releases of the same project are published the same day, one asked for by each of two threads
+- **THEN** each row finishes with its own version, and neither row finishes with the other's
+
+#### Scenario: A replaced request
+- **WHEN** a thread's request for a version is replaced by a newer request for another version and the newer one is
+  published
+- **THEN** the row finishes with the newer version, and the older version is never shown as published
+
+#### Scenario: The card was opened some other way
+- **WHEN** a card was opened on this computer, with no thread asking, and one release row in that project could be
+  the one it belongs to
+- **THEN** that row is finished by the publish
+
+#### Scenario: Two rows could match
+- **WHEN** a release is published without a known asker and two rows in that project could be the one it belongs to
+- **THEN** neither row is finished, both stay as they were, and nothing is guessed
+
+### Requirement: Only a published release finishes the row
+A release that is not published SHALL NOT finish the row or move it to the Archive. The row SHALL keep showing its
+real state in plain words.
+
+#### Scenario: Stopped
+- **WHEN** the release was stopped (a check failed, or GitHub refused it)
+- **THEN** the Ship step stays open, the row stays at home and says the release was stopped with the card's reason,
+  and nothing is archived
+
+#### Scenario: Not now
+- **WHEN** the owner puts the release aside with "Not now"
+- **THEN** the row stays at home, says the release is on hold, and keeps the held note on Rosa's board
+
+#### Scenario: Still waiting for the owner
+- **WHEN** the card is open and Release has not been pressed
+- **THEN** the row stays at home and says the release waits for the owner
+
+#### Scenario: Only a draft
+- **WHEN** the release was saved on GitHub as a draft and not published
+- **THEN** the row stays at home and says it was saved as a draft, and it is not shown as "Published"
+
+#### Scenario: Expired or dismissed
+- **WHEN** the request expired, or the owner dismissed it, without a release
+- **THEN** the row stays as it was, and nothing says the release went out
+
+### Requirement: The install file does not hold the row open
+A published release SHALL finish its row whether or not the install file is attached yet. The install status of the
+release SHALL keep being shown on the Release card and in the Releases table, and SHALL NOT change the row.
+
+#### Scenario: Still building
+- **WHEN** a release is published and its install file is still being built
+- **THEN** the row finishes and is archived as "Published v0.17.0", and the card and the Releases table say
+  "Published, building the install file…"
+
+#### Scenario: The install file does not appear
+- **WHEN** the install status later says "The install file did not appear"
+- **THEN** the row stays in the Archive, unchanged and quiet; the card and the table carry the message
+
+#### Scenario: Ready
+- **WHEN** the install file arrives
+- **THEN** the card and the table say "Ready: run parks-update" and the row does not change
+
+### Requirement: The record of what was published decides
+The office SHALL decide that a release is published from its own record of what the release door published, and SHALL
+NOT need a new reading of GitHub for it. The record SHALL be kept across a restart.
+
+#### Scenario: The office restarts after a publish
+- **WHEN** the office is restarted after a release was published
+- **THEN** the row is still finished and archived as "Published v0.17.0", and the release is not published again
+
+#### Scenario: No internet
+- **WHEN** the office has no internet after a publish
+- **THEN** the row is already finished from the record, and only the install status says "as of" its last good look
+
+#### Scenario: The release was published elsewhere
+- **WHEN** a release was published outside the office, for example by hand on GitHub
+- **THEN** the office has no record of it, no row is finished, and nothing claims the release went out through the
+  office
+
+#### Scenario: The GitHub token is missing
+- **WHEN** no GitHub read token is set but the release door published a release
+- **THEN** the row still finishes, because the record is the office's own and needs no token
+
+### Requirement: Finished work comes back when a new release is asked for
+A row finished by a published release SHALL leave the Archive and show at home when its thread asks for another
+release or starts new work. News from the thread within 15 minutes after the publish SHALL be counted as part of
+finishing the release and SHALL NOT bring the row back.
+
+#### Scenario: The thread says it is done
+- **WHEN** the thread sends a closing note 2 minutes after the release was published
+- **THEN** the row stays finished in the Archive
+
+#### Scenario: A second release is asked for
+- **WHEN** the same thread asks for another version after the first was published
+- **THEN** the row leaves the Archive, shows the new request at home with Ship open, and the first version stays in
+  the History of the release board
+
+#### Scenario: Much later news
+- **WHEN** the thread sends new work notes an hour after the publish
+- **THEN** the row leaves the Archive and shows its real state at home, like any archived work that starts again
+
+### Requirement: Free teammates are those with no thread
+A teammate SHALL count as free when they hold no active thread. Every teammate, free or not, SHALL have a portrait.
+Where the Threads panel lists free teammates, and the link that opens the teammates page, is set by the Threads
+panel change (`name-the-ask-in-needs-you`).
+
+#### Scenario: A free teammate
+- **WHEN** a teammate has no thread
+- **THEN** they count as free and show their portrait and role
+
+#### Scenario: A teammate on a thread
+- **WHEN** a teammate holds an active thread
+- **THEN** they do not count as free
+
+### Requirement: A Teammates view on the Board
+The Board page SHALL offer a switch between Threads and Teammates, without a sixth tab. The Teammates view SHALL
+list every teammate, free ones last, each with a portrait, their role, what they are on now with its project, their
+model and their work tokens today. It SHALL NOT list earlier steps.
+
+#### Scenario: A teammate on a thread
+- **WHEN** the owner opens the Teammates view while Leo has a build thread
+- **THEN** Leo's row shows the thread, its project, his model and his work tokens
+
+### Requirement: The Teammates view counts and opens
+Above the list the Teammates view SHALL count the teammates, the hired extras and the threads waiting in line.
+Tapping a teammate SHALL open their card, as in the office. Hired extras SHALL be marked ("Builder, extra"), and
+the thread with no role yet SHALL show held on Sam.
+
+#### Scenario: The count line
+- **WHEN** nine teammates are listed, one of them hired, and one thread is waiting in line
+- **THEN** the view says nine teammates, one extra and one waiting in line
+
+#### Scenario: Open a teammate
+- **WHEN** the owner taps a teammate in the view
+- **THEN** the teammate's card opens
+
+#### Scenario: A hired extra
+- **WHEN** an extra builder has been hired
+- **THEN** the view lists them as "Builder, extra" until their thread ends
+
+#### Scenario: The phone
+- **WHEN** the owner uses the phone
+- **THEN** the switch keeps the five tabs, and the Teammates view shows one card per teammate
+
+### Requirement: A thread in line that is working says so
+A thread in line (no teammate of its role is free and no extra seat is open) SHALL show its own state, followed by
+"· no desk yet": "Working · no desk yet" when its latest note says it is working, "Has an answer for you · no desk
+yet" when it replied, and the ordinary quiet line ("No news for N min") plus "· no desk yet" when it went quiet. A
+thread that asks the owner something SHALL be shown as Needs you, like any asking thread, with no desk note.
+
+#### Scenario: Working with no desk
+- **WHEN** a Spec writer thread is working and every Spec writer seat is taken
+- **THEN** its row reads "Working · no desk yet", not "Waiting"
+
+#### Scenario: Replied with no desk
+- **WHEN** a thread in line has replied and is quiet
+- **THEN** its row reads "Has an answer for you · no desk yet", in the quiet style, apart from "Working"
+
+#### Scenario: Asking
+- **WHEN** a thread in line asks the owner a question
+- **THEN** it is shown as Needs you with no desk note
+
+### Requirement: "Waiting" is only for a thread that has done no work yet
+A row SHALL read "Waiting N min for a <role> · first in line" (or "Nth in line") only for a thread that has started
+but done no work yet. Minutes and place in line SHALL NOT be shown for a thread that is working.
+
+#### Scenario: Not started
+- **WHEN** a thread has started but has done no work yet and no desk is free
+- **THEN** its row reads "Waiting 3 min for a Spec writer · first in line"
+
+#### Scenario: It starts working
+- **WHEN** that thread then does work with no desk free
+- **THEN** the row changes to "Working · no desk yet" and the minutes and place in line disappear
+
+### Requirement: Every row in line carries a status, bar, role and project
+A row in line SHALL show a status line, the stage bar of its stage, its role, its project and, only where the office
+knows them, the cloud mark and the model. A part the office does not know SHALL be left out, never guessed. No
+teammate name, no expected desk and no waiting estimate SHALL be shown.
+
+#### Scenario: Cloud thread on a known model
+- **WHEN** a cloud UX designer thread on Sonnet 5.5 works with no desk
+- **THEN** its row shows "Working · no desk yet", the stage bar, "UX designer", "In the cloud" and "Sonnet 5.5"
+
+#### Scenario: Model unknown
+- **WHEN** a thread in line has not reported its model
+- **THEN** the row shows no model and does not guess one
+
+### Requirement: A row with no teammate looks unseated
+A row in line SHALL show a dashed portrait with a small desk and the role name where a seated row shows the
+teammate's portrait and name, and one quiet note: "It takes a seat when one frees up. Its work is not paused." The
+portrait SHALL have the text name "No teammate seated yet" for screen readers. The state SHALL always be in words,
+never in outline or colour alone.
+
+#### Scenario: Seated row for comparison
+- **WHEN** a thread has a desk
+- **THEN** its row shows the teammate's portrait, name and role, and no desk note
+
+### Requirement: A desk freeing up changes the row quietly
+When a desk frees up for a thread in line, its row SHALL swap to the teammate's portrait, name and role with no
+sound, no Chat line, no movement and no flash. Who gets the desk and in what order SHALL stay as the seating
+requirements say.
+
+#### Scenario: Desk arrives
+- **WHEN** a teammate's thread ends and the first thread in line takes the desk
+- **THEN** that row now shows the teammate and loses the desk note, and Chat gets no new line
+
+### Requirement: The office view labels threads without a desk
+When one or more threads work without a desk, the office view SHALL show a small label in a lower corner of the
+room, "N working, no desk yet". The label SHALL NOT be animated, no character SHALL be added to the room, and the
+limit on extras SHALL NOT change. Clicking it SHALL open the Threads panel on that row.
+
+#### Scenario: The label opens the panel
+- **WHEN** the owner clicks "1 working, no desk yet"
+- **THEN** the Threads panel opens on that thread's row
+
+### Requirement: The label and header count the right threads
+The label SHALL count only threads that are working or have replied, never threads that have done no work yet. The
+Threads panel header SHALL count threads working and threads waiting separately.
+
+#### Scenario: One thread without a desk
+- **WHEN** five desks are taken and one more thread is working
+- **THEN** the room shows "1 working, no desk yet" and still only five characters
+
+#### Scenario: Nobody without a desk
+- **WHEN** every working thread has a desk
+- **THEN** no label is shown
+
+#### Scenario: Header counts
+- **WHEN** three threads work and one has not started working yet
+- **THEN** the header says "3 working · 1 waiting"
+
+### Requirement: A missing title or role is yellow, dashed and marked
+A row carrying the warning from the missing-title requirement ("Needs fixing: no title", "Needs fixing: no role" or
+"Needs fixing: no title and no role") SHALL have a yellow background, a dashed edge and a triangle mark in front of
+the warning, in light and dark looks. The warning SHALL NOT be shown with orange, which means waiting on the owner.
+The rest of the row (status, stage bar, project) SHALL stay as for any row.
+
+#### Scenario: Role missing in line
+- **WHEN** a thread in line has a title but no role
+- **THEN** its row shows the title, "Working · no desk yet" and, where the role name would be, the triangle and
+  "Needs fixing: no role", on a yellow dashed row
+
+#### Scenario: Title and role missing
+- **WHEN** a thread reports neither
+- **THEN** the row shows "Needs fixing: no title and no role" and nothing else added for it
