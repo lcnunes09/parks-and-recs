@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { GUIDE_VERSION } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
 import {
   NOTE_END,
@@ -88,10 +89,16 @@ describe("the block when it is the only thing in the file", () => {
 
 describe("the docs", () => {
   it("print the same rules for cloud projects, so the two cannot drift", () => {
-    const doc = readFileSync(new URL("../../../docs/cloud-crew.md", import.meta.url), "utf8");
-    // The docs are wrapped by the formatter, so compare with line breaks and indents folded into single spaces.
-    const flat = doc.replace(/\s+/g, " ");
-    for (const rule of NOTE_RULES) expect(flat).toContain(`- ${rule}`);
+    const doc = readFileSync(
+      new URL("../../../docs/working-with-parks-and-recs.md", import.meta.url),
+      "utf8",
+    );
+    const lines = doc.split("\n");
+    for (const rule of NOTE_RULES) expect(lines).toContain(rule);
+  });
+
+  it("names the guide version the rules belong to", () => {
+    expect(noteBlock()).toContain(`version ${GUIDE_VERSION}`);
   });
 });
 

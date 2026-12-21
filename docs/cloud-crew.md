@@ -250,15 +250,9 @@ project there).
 
 The standing rules block that `npm run office:connect-claude` can add to `~/.claude/CLAUDE.md` is read only by
 Claude on your own computer. **Cloud project threads never read it.** For each Claude cloud project, paste these
-lines into that project's own instructions, once:
-
-- When you start a thread, begin its title with its role (for example `Builder: ...`) and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of its instructions.
-- After you open a pull request, subscribe to its check and review activity and wait for the event instead of polling.
-- Report to the owner only once checks have passed on the current head and the pull request merges cleanly.
-- If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status.
-- Never ask the owner to check whether checks are green.
-- For a project that has a build step: after a Builder finishes a build and before its pull request goes to the owner, start a Reviewer thread (`Role: Reviewer`) on that pull request, and tell the owner about it only after the review is done and its findings are fixed.
-- For a project that has a build step: before each release, and after merges the owner will test by hand, start a QA tester thread (`Role: QA tester`) on the main branch. A quick fix still gets a Reviewer. Start these steps without being asked.
+block into that project's own instructions, once. The block, with the guide's version, is at the top of
+[Working with Parks & Recs](working-with-parks-and-recs.md#copy-this-into-your-projects-instructions); a cloud project
+cannot read the guide itself, so the owner approves a pull request that commits it.
 
 This is the same text the office's Connections card copies for you, one project at a time.
 
