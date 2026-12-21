@@ -107,6 +107,21 @@ export class GitHubApi implements GitHubPort {
     return answer.status === 200 ? (answer.body as T) : undefined;
   }
 
+  /** Every tag name, a hundred a page (at most 20 pages), so an old version is never missed by the new-version check. */
+  async #allTags(repo: string, token: string): Promise<string[]> {
+    const names: string[] = [];
+    for (let page = 1; page <= 20; page += 1) {
+      const rows = await this.#get<{ name: string }[]>(
+        `/repos/${repo}/tags?per_page=100&page=${String(page)}`,
+        token,
+      );
+      if (rows === undefined) break;
+      names.push(...rows.map((t) => t.name));
+      if (rows.length < 100) break;
+    }
+    return names;
+  }
+
   async inspect(repo: string): Promise<ReleaseFacts> {
     if (!REPO_NAME.test(repo)) throw new Error("not a plain owner/name");
     const access = await this.#installationToken(repo);
@@ -121,9 +136,7 @@ export class GitHubApi implements GitHubPort {
 
     const rules = await this.#get<{ type: string }[]>(`/repos/${repo}/rules/branches/${branch}`, token);
     const appCanBypass = await this.#appCanBypass(repo, token);
-    const tags =
-      (await this.#get<{ name: string }[]>(`/repos/${repo}/tags?per_page=100`, token))?.map((t) => t.name) ??
-      [];
+    const tags = await this.#allTags(repo, token);
     const lastTag = tags
       .filter((t) => VERSION_STYLE.test(t))
       .sort(compareVersions)

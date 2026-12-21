@@ -11,6 +11,7 @@ import {
   visibleGroups,
   panelCounts,
   phaseWords,
+  releaseNeedsYou,
 } from "./office-model/index.ts";
 import { projectFilterWords } from "./panels/project-filter-words.ts";
 import { ArchiveTab } from "./panels/ArchiveTab.tsx";
@@ -316,7 +317,7 @@ export function App({
     return needsYouQueue(waitingRows, modelQuestions, featureAsks(openFeatures, waitingRows));
   }, [panelRows, archive, questions, onAnswer, features]);
   // One number for everything that waits on you: the summary line, the panel, the tab, the lantern and the N key.
-  const waitingOnYou = queue.count + officeCode.waiting.length + releases.open.length;
+  const waitingOnYou = queue.count + officeCode.waiting.length + releaseNeedsYou(releases).length;
   // Pull requests ready to merge: their own count and list, read from the same GitHub reading as the row chips.
   // Never part of the Needs you queue above, the lantern, the N key or any sound.
   const readyToMerge = useReadyToMerge(pullRequests);
@@ -469,7 +470,7 @@ export function App({
           {...(onApproveFeature ? { onApproveFeature } : {})}
           {...(onChooseRole ? { onChooseRole } : {})}
           joinRequests={officeCode.waiting}
-          releases={releases.open}
+          releases={releaseNeedsYou(releases)}
           releaseCards={releases}
           onReviewRelease={setReleaseOpen}
           {...(officeCodeActions ? { onJoinAnswer: officeCodeActions.answer } : {})}

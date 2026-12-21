@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   askedLineWords,
   askedWhen,
@@ -20,6 +20,8 @@ import { ModelChip } from "./ModelRule.tsx";
 /** What a press on the card can be. Release is the only one that publishes; the office checks everything again. */
 export type ReleasePress =
   | { readonly action: "release" | "not-now" | "check-again"; readonly id: string }
+  /** Sent by the card of an already published version when its ten seconds are up. Publishes nothing. */
+  | { readonly action: "close-settled"; readonly id: string }
   | { readonly action: "edit"; readonly id: string; readonly version?: string; readonly notes?: string };
 
 /** Check again on the install status: one read of the release's files. Quiet, never a publish. */
@@ -48,6 +50,8 @@ const GIVE_UP_MS = 60_000;
 /** What each press says while the office works on it: the button's new label and the line under the card. */
 function working(action: ReleasePress["action"]): { readonly label: string; readonly line: string } {
   switch (action) {
+    case "close-settled":
+      return { label: "Closing…", line: "Closing this card." };
     case "check-again":
       return { label: "Checking…", line: "Checking with GitHub. This can take a few seconds." };
     case "release":
@@ -214,13 +218,93 @@ function Label({ busy, text }: { readonly busy: boolean; readonly text: string }
 
 const shortSha = (sha: string): string => sha.slice(0, 7);
 
+/** How long a card for an already published version stays before it closes by itself. */
+export const SETTLED_CARD_MS = 10_000;
+
+/** A card for a version that is already out: no Release, no Not now, one line, and it closes by itself. */
+function SettledCard({
+  entry,
+  rosa,
+  onPress,
+  onClose,
+  now,
+}: Pick<ReleaseCardProps, "entry" | "rosa" | "onPress" | "onClose" | "now">) {
+  const project = projectOf(entry.repo);
+  const settled = entry.settled;
+  const { id } = entry;
+  // The latest callbacks, so a redraw of the window never restarts the ten seconds.
+  const latest = useRef({ onPress, onClose });
+  latest.current = { onPress, onClose };
+  useEffect(() => {
+    // The office closes the card for good; a second window sending the same press changes nothing.
+    const timer = setTimeout(() => {
+      latest.current.onPress({ action: "close-settled", id });
+      latest.current.onClose();
+    }, SETTLED_CARD_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [id]);
+  const published =
+    settled === undefined
+      ? ""
+      : new Date(settled.at).toLocaleString(undefined, {
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        });
+  return (
+    <section
+      className="release-card done settled"
+      role="dialog"
+      aria-label={`Release ${entry.version} · already published`}
+    >
+      <header className="release-head">
+        {rosa !== undefined && <Avatar row={rosa} />}
+        <div>
+          <h2>{`Release ${entry.version}`}</h2>
+          <p className="chips">
+            <ProjectChip name={project} colour={projectColour(project)} />
+            <span className="chip">
+              {rosa !== undefined ? `${nameOf(rosa)} · ${rosa.member.title}` : "Rosa · Release keeper"}
+            </span>
+          </p>
+        </div>
+        <span className="state-chip done">Already published</span>
+        <button type="button" className="close" aria-label="Close" onClick={onClose}>
+          ×
+        </button>
+      </header>
+      {entry.askedBy !== undefined && (
+        <AskedByBlock asked={entry.askedBy} rosa={rosa} now={now ?? Date.now()} />
+      )}
+      <p className="release-box good" role="status">
+        <strong>Already published.</strong>
+        {` ${entry.version} went out ${published}. Nothing is left to do. This card closes by itself.`}
+      </p>
+      {settled?.link !== undefined && (
+        <div className="release-buttons">
+          <a className="button" href={settled.link} target="_blank" rel="noreferrer">
+            Open release ↗
+          </a>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /**
  * The Release card (rosa-releases-any-project, the approved prototype): who and what, the version, the notes,
  * one line per check, what publishing will start, a plain promise, then the buttons. Release is the only way to
  * publish from here and is disabled unless every check has a tick. The card only sends your press; the office
  * runs every check again before it publishes anything.
  */
-export function ReleaseCard({
+export function ReleaseCard(props: ReleaseCardProps) {
+  return props.entry.settled === undefined ? <LiveReleaseCard {...props} /> : <SettledCard {...props} />;
+}
+
+function LiveReleaseCard({
   entry,
   rosa,
   onPress,

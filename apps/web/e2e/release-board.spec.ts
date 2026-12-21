@@ -60,6 +60,14 @@ const RELEASES = {
       link: "https://github.com/lcnunes09/lakeshore-app/releases/tag/v0.3.1",
     },
   ],
+  // The office sends each project's latest release; History then leaves it out.
+  latest: {
+    "lcnunes09/parks-and-recs": {
+      version: "v0.16.1",
+      at: Date.parse("2026-12-12T17:20:00"),
+      link: "https://github.com/lcnunes09/parks-and-recs/releases/tag/v0.16.1",
+    },
+  },
   projects: ["lcnunes09/parks-and-recs", "lcnunes09/lakeshore-app"],
 };
 
@@ -116,6 +124,7 @@ for (const [name, viewport] of [
       await table.getByRole("button", { name: "Open the release board" }).click();
       const board = page.getByRole("dialog", { name: "Release board" });
       await expect(board.getByRole("region", { name: "Now" })).toContainText("v0.17.0");
+      await expect(board.getByRole("region", { name: "Latest release" })).toContainText("v0.16.1");
       await expect(board.getByRole("region", { name: "Held" })).toContainText("v0.3.2");
       await expect(board.getByRole("region", { name: "History" })).toContainText("Your request in a thread");
       await page.screenshot({ path: `${SHOTS}/${name}-release-board.png` });

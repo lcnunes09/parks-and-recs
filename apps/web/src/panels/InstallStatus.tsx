@@ -33,7 +33,7 @@ const ICONS: Record<InstallLookName, string> = {
 };
 
 /** One icon per look, drawn as outlines in the text colour. Hidden from a screen reader: the words say it. */
-function Icon({ look }: { readonly look: InstallLookName }) {
+export function Icon({ look }: { readonly look: InstallLookName }) {
   const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const };
   return (
     <svg

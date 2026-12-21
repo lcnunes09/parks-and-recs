@@ -301,6 +301,7 @@ export const OFFICE_RELEASE_STATUSES: readonly ReleaseRequestStatus[] = [
   "dismissed",
   "stopped",
   "refused",
+  "already-published",
 ];
 
 /** Why an introduction was not taken. */

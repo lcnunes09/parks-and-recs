@@ -46,6 +46,7 @@ export function startReleaseAsks(deps: StartReleaseAsksDeps): ReleaseAsksRunning
     thread: deps.threadFacts,
     openCard: (repo) => releases.openCardFor(repo),
     cardExists: (id) => releases.has(id),
+    settled: (repo, version) => releases.isSettled(repo, version),
     open: (request) => releases.request(request),
     answer: answerReleaseRequestOnRelay(relay, computerKey, deps.doFetch),
     say: deps.say,

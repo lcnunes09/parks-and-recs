@@ -25,8 +25,19 @@ export interface ReleaseEntry {
   readonly suggested: boolean;
   /** Who asked for this card through the relay (release-requests). Left out for a card opened on this computer. */
   readonly askedBy?: AskedBy;
+  /**
+   * Added by the Releases view when this version is already out (release-board-cleanup): when it was published and
+   * where to read it. Such a card offers no Release and closes by itself.
+   */
+  readonly settled?: SettledInfo;
   /** Only on a done card, added by the Releases view: whether the release can be installed yet. Never an ask. */
   readonly install?: InstallView;
+}
+
+/** A version that is already out: when it was published, and a link to it when there is one. */
+export interface SettledInfo {
+  readonly at: number;
+  readonly link?: string;
 }
 
 /** The asker of a card. `line` is what the thread wrote about itself: unchecked, shown as "said by the thread". */
@@ -143,6 +154,17 @@ export class ReleaseDesk {
       held: all.filter((e) => e.state === "held"),
       done: all.filter((e) => e.state === "done"),
     };
+  }
+
+  /** Takes a card off the desk. Safe to call twice: the second call finds nothing. */
+  close(id: string): ReleaseEntry | undefined {
+    const entry = this.#entries.get(id);
+    if (entry === undefined) return undefined;
+    this.#entries.delete(id);
+    this.#mustGoFirst.delete(id);
+    this.#askedBy.delete(id);
+    this.#ownNotes.delete(id);
+    return entry;
   }
 
   /** Who asked for each card still on the desk, so a newer ask can bring a finished row home. */

@@ -273,6 +273,24 @@ describe("GitHubApi", () => {
     expect((await api(routes).github.inspect("o/r")).appCanBypass).toBe(true);
   });
 
+  it("reads every page of tags, so an old version beyond the first hundred still counts as existing", async () => {
+    const page = (n: number) =>
+      Array.from({ length: 100 }, (_, i) => ({ name: `v0.${String(n)}.${String(i)}` }));
+    const pages = new Map<string, unknown>([
+      ["1", page(1)],
+      ["2", page(2)],
+      ["3", [{ name: "v0.0.1" }]],
+    ]);
+    const routes = healthyRoutes({
+      "GET /repos/o/r/tags": (_init: RequestInit, url: URL) => ({
+        body: pages.get(url.searchParams.get("page") ?? "1") ?? [],
+      }),
+    });
+    const facts = await api(routes).github.inspect("o/r");
+    expect(facts.existingTags).toHaveLength(201);
+    expect(facts.existingTags).toContain("v0.0.1");
+  });
+
   it("a project with no release yet: the first release, no workflows, no rule", async () => {
     let routes = healthyRoutes({ "GET /repos/o/r/tags": [] });
     routes = without(routes, "GET /repos/o/r/rules/branches/main");
