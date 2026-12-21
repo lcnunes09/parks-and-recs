@@ -9,7 +9,7 @@ export const GUIDE_URL =
   "https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md";
 
 /** One whole number. Raise it by one whenever the guide's rules change. */
-export const GUIDE_VERSION = 1;
+export const GUIDE_VERSION = 2;
 
 export interface GuideChange {
   readonly version: number;
@@ -27,6 +27,12 @@ export const GUIDE_CHANGES: readonly GuideChange[] = [
       "First version: one guide for any project, a block to copy, a way to adopt it without overwriting, and six new shared rules (ask for a release, keep the command help complete, follow the guide version, and the three privacy and safety rules).",
     projectDoes:
       "Run the adoption steps, then add the block to the project's instructions once the owner agrees.",
+  },
+  {
+    version: 2,
+    summary:
+      "Five lean token habits added to the shared rules: start each separate task in a new thread, use the lightest approved model, give wide searches and long logs to a helper, search before reading, and match effort to the task.",
+    projectDoes: "Replace the rules in the project's instructions with the new block, once the owner agrees.",
   },
 ];
 

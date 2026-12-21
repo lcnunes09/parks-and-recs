@@ -6,7 +6,7 @@ import { ask, readIfThere as read, writeAtomically, writeBackup } from "./cli-io
 import {
   addNoteToFile,
   noteIsInFile,
-  refreshApprovedNote,
+  refreshApprovedNoteDetailed,
   removeNoteFromFile,
 } from "./personal-notes-files.ts";
 import { NOTE_RULES } from "./personal-notes.ts";
@@ -139,12 +139,12 @@ function repair(): number {
       `Left ${settingsPath} alone: it is not valid settings. Fix it, then run npm run office:connect-claude.`,
     );
   }
-  const rules = refreshApprovedNote(notePath, officeHome);
-  if (rules === "refreshed")
+  const rules = refreshApprovedNoteDetailed(notePath, officeHome);
+  if (rules !== "not connected" && rules.status === "refreshed")
     console.log(
-      `Updated the standing rules block in ${notePath} (backup: ${notePath}.parks-and-recs-backup).`,
+      `Refreshed the standing rules (${String(rules.added)} ${rules.added === 1 ? "line" : "lines"} added) in ${notePath} (backup: ${notePath}.parks-and-recs-backup).`,
     );
-  else if (rules === "damaged") {
+  else if (rules !== "not connected" && rules.status === "damaged") {
     console.log(
       `Left ${notePath} alone: the standing rules block is incomplete. Fix it or run npm run office:disconnect-claude.`,
     );
