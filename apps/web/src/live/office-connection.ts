@@ -604,7 +604,13 @@ export class OfficeConnection {
     press:
       | {
           readonly action:
-            "release" | "not-now" | "check-again" | "check-install" | "open-anyway" | "dismiss";
+            | "release"
+            | "not-now"
+            | "check-again"
+            | "check-install"
+            | "open-anyway"
+            | "dismiss"
+            | "close-settled";
           readonly id: string;
         }
       | { readonly action: "edit"; readonly id: string; readonly version?: string; readonly notes?: string },

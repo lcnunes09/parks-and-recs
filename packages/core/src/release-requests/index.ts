@@ -10,3 +10,4 @@ export {
   type ReleaseRequestResult,
   type ReleaseRequestStatus,
 } from "./release-request.ts";
+export { isSettled, latestPublished, type PublishedVersion } from "./settled.ts";

@@ -35,6 +35,7 @@ describe("reading the releases the office sends", () => {
       asked: [],
       askedDropped: 0,
       refusedToday: 0,
+      latest: {},
     };
     expect(parseReleasesView(view)).toEqual(view);
   });
@@ -73,6 +74,7 @@ describe("reading the releases the office sends", () => {
       asked: [],
       askedDropped: 0,
       refusedToday: 0,
+      latest: {},
     });
   });
 });
@@ -107,6 +109,7 @@ describe("which releases need you", () => {
       asked: [],
       askedDropped: 0,
       refusedToday: 0,
+      latest: {},
     };
     expect(releaseNeedsYou(view).map((e) => e.id)).toEqual(["r1", "r2"]);
   });

@@ -10,6 +10,8 @@
  * The old single catch-all took 11 of its 12 minutes, so the release, token and column screens moved to "panels".
  * The catch-all had grown to 21 files, past its guard limit, so the longest of them (the model note screens, about 45 s of
  * test time) moved to "life", the quickest group.
+ * The release board clean-up pictures (16 cases, about 2 minutes) are not named on purpose: they push "life" and "design"
+ * toward the 12-minute limit, and "rest" is the quickest group (about 6 minutes).
  * A file nobody has named lands in the "rest" group, so a new test file can never be skipped by accident.
  */
 export const E2E_GROUPS: Readonly<Record<string, readonly string[]>> = {

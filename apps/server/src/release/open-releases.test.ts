@@ -30,6 +30,7 @@ describe("opening Rosa's door", () => {
       askedDropped: 0,
       refusedToday: 0,
       installs: {},
+      latest: {},
     });
   });
 

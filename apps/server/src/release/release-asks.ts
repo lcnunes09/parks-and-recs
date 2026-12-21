@@ -57,6 +57,8 @@ export interface ReleaseAsksDeps {
     status: ReleaseRequestStatus,
     extra: { reason?: string; link?: string },
   ) => Promise<void>;
+  /** Whether a version is already out in a project. Left out, nothing is (and nothing closes by itself). */
+  readonly settled?: (repo: string, version: string) => boolean;
   readonly say?: (text: string) => void;
   /** Writes a quiet line into the release board's history (an expired or dismissed request). */
   readonly history?: (entry: HistoryEntry) => void;
@@ -78,6 +80,11 @@ function plainReason(text: string | undefined): string | undefined {
 
 /** The status word and extras a card's state means for its asker. */
 function statusOf(entry: ReleaseEntry): { status: ReleaseRequestStatus; reason?: string; link?: string } {
+  if (entry.settled !== undefined)
+    return {
+      status: "already-published",
+      ...(entry.settled.link === undefined ? {} : { link: entry.settled.link }),
+    };
   if (entry.state === "done")
     return { status: "released", ...(entry.link === undefined ? {} : { link: entry.link }) };
   if (entry.state === "held") return { status: "not-now" };
@@ -132,6 +139,27 @@ export class ReleaseAsks {
     const old = book.heldAskedBefore(now() - RELEASE_REQUEST_LIMITS.lapseMs);
     for (const held of old) await this.#expire(held.id, held.request, held.at);
     return old.length;
+  }
+
+  /**
+   * Held requests whose version has since gone out leave the list by themselves: no line, no sound, counted as
+   * refused, and the asker is told the version is already published.
+   */
+  async closeSettled(): Promise<number> {
+    const { book, now, settled } = this.#deps;
+    if (settled === undefined) return 0;
+    const out = book
+      .held()
+      .filter(
+        (held) => held.request.version !== undefined && settled(held.request.repo, held.request.version),
+      );
+    for (const held of out) {
+      book.removeHeld(held.id);
+      book.setOutcome(held.id, "already-published");
+      book.addRefused(now());
+      await this.#tell(held.id, "already-published", {});
+    }
+    return out.length;
   }
 
   /** Handles the waiting requests the relay listed, one at a time and each once. */
@@ -225,7 +253,13 @@ export class ReleaseAsks {
       thread: this.#deps.thread,
       notNow: (repo, version) => book.notNowSince(repo, version, now() - RELEASE_REQUEST_LIMITS.notNowMs),
       openCard: this.#deps.openCard,
+      ...(this.#deps.settled === undefined ? {} : { settled: this.#deps.settled }),
     });
+    if (outcome.kind === "already-published") {
+      book.markSeen({ id: row.id, outcome: "already-published", request, at: row.at });
+      book.addRefused(now());
+      return this.#tell(row.id, "already-published", {});
+    }
     if (outcome.kind === "expired") {
       book.markSeen({ id: row.id, outcome: "expired", request, at: row.at });
       this.#deps.history?.({
