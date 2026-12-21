@@ -2,12 +2,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { NOTE_END, NOTE_START, noteBlock } from "./personal-notes.ts";
+import { NOTE_END, NOTE_RULES, NOTE_START, noteBlock } from "./personal-notes.ts";
 import {
   addNoteToFile,
   noteIsInFile,
   refreshApprovedNote,
   refreshNoteInFile,
+  refreshNoteDetailed,
   removeNoteFromFile,
 } from "./personal-notes-files.ts";
 import { recordApproval } from "./repair.ts";
@@ -122,5 +123,33 @@ describe("refreshing the block when the office is updated", () => {
     expect(readFileSync(path, "utf8")).toBe(older);
     recordApproval(home);
     expect(refreshApprovedNote(path, home)).toBe("refreshed");
+  });
+});
+
+describe("refreshing a block that lacks the lean habits (end to end, temporary home)", () => {
+  it("adds the five lines, says how many, and a second run changes nothing", () => {
+    const path = fresh();
+    mkdirSync(dirname(path), { recursive: true });
+    const olderRules = NOTE_RULES.slice(0, -5)
+      .map((rule) => `- ${rule}`)
+      .join("\n");
+    const older = `mine\n\n${NOTE_START}\n## Parks & Recs office\n\n${olderRules}\n${NOTE_END}\n\nafter\n`;
+    writeFileSync(path, older);
+    expect(refreshNoteDetailed(path)).toEqual({ status: "refreshed", added: 5 });
+    const once = readFileSync(path, "utf8");
+    expect(once.split(NOTE_START)).toHaveLength(2);
+    expect(once.startsWith("mine\n\n")).toBe(true);
+    expect(once.endsWith("\nafter\n")).toBe(true);
+    expect(refreshNoteDetailed(path)).toEqual({ status: "current", added: 0 });
+    expect(readFileSync(path, "utf8")).toBe(once);
+    expect(readFileSync(`${path}.parks-and-recs-backup`, "utf8")).toBe(older);
+  });
+
+  it("reports no added lines for absent and damaged blocks", () => {
+    const path = fresh();
+    expect(refreshNoteDetailed(path)).toEqual({ status: "absent", added: 0 });
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, `mine\n${NOTE_START}\nno end\n`);
+    expect(refreshNoteDetailed(path)).toEqual({ status: "damaged", added: 0 });
   });
 });

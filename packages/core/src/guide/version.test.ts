@@ -10,7 +10,10 @@ import { STANDING_RULES } from "./rules.ts";
  */
 
 /** The fingerprint of the rules text for each released version. Add a line here when you raise GUIDE_VERSION. */
-const RULES_FINGERPRINTS = new Map<number, string>([[1, "dcc8607c11084e84"]]);
+const RULES_FINGERPRINTS = new Map<number, string>([
+  [1, "dcc8607c11084e84"],
+  [2, "af6dd17463c53bdc"],
+]);
 
 const fingerprint = (text: string): string => createHash("sha256").update(text).digest("hex").slice(0, 16);
 

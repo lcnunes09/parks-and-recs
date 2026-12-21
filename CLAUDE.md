@@ -12,6 +12,8 @@
   instructions, one under the other (the office finds them anywhere in the first message, with the title tag as
   fallback);
   see `docs/thread-seating.md`. When a phase ends, write the hand-off note.
+- Lean token habits: follow the five habits in `docs/lean-token-use.md` in every session (new thread per task,
+  lightest approved model, helpers for wide searches and long logs, search before reading, effort to fit the task).
 - Times use the computer's local time zone.
 - Never merge to main, delete data or add a dependency without the owner's sign-off.
 - Branches, commits and pull requests follow `CONTRIBUTING.md`: `<type>/<topic>` branches, Conventional
