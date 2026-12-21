@@ -55,4 +55,20 @@ describe("LocalHealthCheck", () => {
   it("waits long enough for a slow computer: starts of 22 to 37 seconds were seen on a busy WSL machine", () => {
     expect(START_WAIT_MS).toBeGreaterThanOrEqual(90_000);
   });
+
+  it("stops waiting as soon as the service says it already failed", async () => {
+    const port = await officeAnswering("");
+    await new Promise((resolve) => servers[0]?.close(resolve));
+    servers.splice(0);
+    const started = Date.now();
+    const answer = await new LocalHealthCheck(port, 60_000, () => Promise.resolve(true)).check("v1.1.0");
+    expect(answer).toEqual({ kind: "down" });
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  it("keeps waiting while the service has not failed", async () => {
+    const port = await officeAnswering(JSON.stringify({ status: "ok", version: "v1.1.0" }));
+    const answer = await new LocalHealthCheck(port, 1_500, () => Promise.resolve(false)).check("v1.1.0");
+    expect(answer).toEqual({ kind: "healthy" });
+  });
 });

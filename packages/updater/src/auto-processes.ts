@@ -42,12 +42,13 @@ const SHIPPED = [
 const REQUEST_MS = 10_000;
 
 export function updaterPorts(root: string): UpdaterPorts {
+  const service = new SystemService();
   return {
     releases: new GitHubReleases(runGh, localTime, updateRepoFor(root)),
     hasher: { sha256: sha256File },
     versions: new FileVersionStore(officeHome(), tarExtractor),
-    service: new SystemService(),
-    health: new LocalHealthCheck(),
+    service,
+    health: new LocalHealthCheck(undefined, undefined, () => service.hasFailed()),
     log: () => undefined,
   };
 }

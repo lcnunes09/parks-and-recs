@@ -26,12 +26,13 @@ const codeRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", ".
 
 /** Wires the real adapters together (the "composition root") and runs one command. */
 function realPorts(): UpdaterPorts {
+  const service = new SystemService();
   return {
     releases: new GitHubReleases(runGh, localTime, updateRepoFor(codeRoot)),
     hasher: { sha256: sha256File },
     versions: new FileVersionStore(officeHome(), tarExtractor),
-    service: new SystemService(),
-    health: new LocalHealthCheck(),
+    service,
+    health: new LocalHealthCheck(undefined, undefined, () => service.hasFailed()),
     log: (message) => {
       console.log(message);
     },
