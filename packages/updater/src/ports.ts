@@ -56,6 +56,11 @@ export interface OfficeService {
   /** Whether the background service exists on this computer (it doesn't until `office:install-service`). */
   isInstalled(): Promise<boolean>;
   restart(): Promise<void>;
+  /**
+   * The last lines the service wrote, for explaining a start that did not work. Only the service itself holds them:
+   * under systemd they go to the journal, not to a file, so nothing else would ever show them.
+   */
+  recentLog?(): Promise<string[]>;
 }
 
 /** What answers on the office's port: the version just started, nothing, or another office (and which). */

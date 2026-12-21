@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { librariesMissingMessage, npmVersionProblem } from "./library-check.ts";
+import { librariesMissingMessage, npmVersionProblem, reporterNpmProblem } from "./library-check.ts";
 
 const FIX = "npx -y npm@12.2.3 ci";
 
@@ -38,5 +38,27 @@ describe("librariesMissingMessage", () => {
   it("leaves every other error alone", () => {
     expect(librariesMissingMessage(new Error("boom"))).toBeUndefined();
     expect(librariesMissingMessage("text")).toBeUndefined();
+  });
+});
+
+describe("reporterNpmProblem", () => {
+  const old = "npm/10.9.9 node/v22.23.5 linux x64";
+
+  it("checks npm when the person runs the publish command directly", () => {
+    const message = reporterNpmProblem({
+      npm_config_user_agent: old,
+      npm_lifecycle_event: "office:publish-reporter",
+    });
+    expect(message).toContain("10.9.9");
+  });
+
+  it("does not blame npm when the update started the publish: the update's own npm is not the problem", () => {
+    expect(
+      reporterNpmProblem({ npm_config_user_agent: old, npm_lifecycle_event: "office:update" }),
+    ).toBeUndefined();
+  });
+
+  it("says nothing when it was not started by npm at all", () => {
+    expect(reporterNpmProblem({})).toBeUndefined();
   });
 });

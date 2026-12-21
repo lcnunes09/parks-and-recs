@@ -10,7 +10,8 @@ import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { saysSignedIn, parsePublished } from "./cloud-adapters.ts";
-import type { RelayPort, ReporterPort } from "./sync-cloud.ts";
+import { plainReasonFrom } from "./reporter-reason.ts";
+import { PlainReasonError, type RelayPort, type ReporterPort } from "./sync-cloud.ts";
 
 const run = promisify(execFile);
 
@@ -64,7 +65,16 @@ export class ScriptReporter implements ReporterPort {
 
   async publish(): Promise<{ hash: string; line: string }> {
     const script = join(this.root, "scripts", "publish-reporter.mjs");
-    const { stdout } = await run("node", [script, "--json"], { cwd: this.root });
+    let stdout: string;
+    try {
+      ({ stdout } = await run("node", [script, "--json"], { cwd: this.root }));
+    } catch (error) {
+      // Only a reason the script itself marked, and only from its allow-list, is ever shown.
+      const stderr = (error as { stderr?: unknown }).stderr;
+      const reason = typeof stderr === "string" ? plainReasonFrom(stderr) : undefined;
+      if (reason !== undefined) throw new PlainReasonError(reason);
+      throw error;
+    }
     return parsePublished(stdout);
   }
 }

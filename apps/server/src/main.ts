@@ -24,6 +24,8 @@ const originUrl = (() => {
     return execFileSync("git", ["remote", "get-url", "origin"], {
       cwd: new URL("../../../", import.meta.url),
       encoding: "utf8",
+      // A copy that is not a git folder (the installed release) is normal: keep git's complaint out of the log.
+      stdio: ["ignore", "pipe", "ignore"],
     }).trim();
   } catch {
     return undefined; // not a git copy, such as a downloaded zip

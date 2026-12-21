@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildStampOf, syncCloud, type CloudSyncState, type SyncCloudPorts } from "./sync-cloud.ts";
+import {
+  PlainReasonError,
+  buildStampOf,
+  syncCloud,
+  type CloudSyncState,
+  type SyncCloudPorts,
+} from "./sync-cloud.ts";
 
 const LINE = '{ curl -fsS "https://relay.example.workers.dev/reporter/' + "c".repeat(64) + '" -o /tmp/x; }';
 
@@ -13,6 +19,7 @@ function fakes(
     deployFails?: boolean;
     reporterHash?: string;
     publishFails?: boolean;
+    publishReason?: string;
     buildFails?: boolean;
     state?: CloudSyncState;
   } = {},
@@ -47,7 +54,11 @@ function fakes(
       publish: () => {
         calls.push("publish");
         return options.publishFails === true
-          ? Promise.reject(new Error("boom"))
+          ? Promise.reject(
+              options.publishReason !== undefined
+                ? new PlainReasonError(options.publishReason)
+                : new Error("boom"),
+            )
           : Promise.resolve({ hash: options.reporterHash ?? "c".repeat(64), line: LINE });
       },
     },
@@ -183,6 +194,22 @@ describe("syncCloud: the cloud reporter (one-step-update)", () => {
     expect(text()).toContain("Cloud reporter: could not be published");
     expect(text()).toContain("npm run office:publish-reporter");
     expect(state().reporter).toBeUndefined();
+  });
+
+  it("Says why the publish failed when the script gave a plain reason", async () => {
+    const { ports, text } = fakes({
+      publishFails: true,
+      publishReason: "The relay did not take the reporter.",
+    });
+    await syncCloud(ports);
+    expect(text()).toContain("Cloud reporter: could not be published");
+    expect(text()).toContain("Reason: The relay did not take the reporter.");
+  });
+
+  it("Never repeats an error that is not a plain reason", async () => {
+    const { ports, text } = fakes({ publishFails: true });
+    await syncCloud(ports);
+    expect(text()).not.toContain("boom");
   });
 
   it("The reporter could not be built: one line, nothing published", async () => {

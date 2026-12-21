@@ -49,6 +49,14 @@ export interface RelayPort {
   deploy(build: string): Promise<void>;
 }
 
+/** An error whose message is plain, safe text written for the owner (never a stack trace or a service's own output). */
+export class PlainReasonError extends Error {
+  constructor(reason: string) {
+    super(reason);
+    this.name = "PlainReasonError";
+  }
+}
+
 export interface ReporterPort {
   /** Builds the reporter and returns its checksum. */
   build(): Promise<string>;
@@ -112,8 +120,9 @@ async function reporterStep(ports: SyncCloudPorts, state: CloudSyncState): Promi
   let published: { hash: string; line: string };
   try {
     published = await ports.reporter.publish();
-  } catch {
+  } catch (error) {
     ports.log("Cloud reporter: could not be published. To see why, run: npm run office:publish-reporter");
+    if (error instanceof PlainReasonError) ports.log(`Reason: ${error.message}`);
     return;
   }
   await ports.state.write({

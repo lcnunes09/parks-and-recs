@@ -12,15 +12,21 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { publishSigned } from "../packages/hooks/src/publish-signed.ts";
 import { describePublish } from "../packages/hooks/src/publish-status.ts";
-import { librariesMissingMessage, npmVersionProblem } from "../packages/updater/src/library-check.ts";
+import { reasonLine } from "../packages/updater/src/reporter-reason.ts";
+import { librariesMissingMessage, reporterNpmProblem } from "../packages/updater/src/library-check.ts";
 import { FileCloudState } from "../packages/updater/src/cloud-adapters.ts";
 import { missingShellCommandHintIn } from "../packages/updater/src/shell-hint.ts";
 
-// Say plainly when npm is too old (the libraries could not have been installed), before anything else runs.
-const npmProblem = npmVersionProblem(/\bnpm\/(\S+)/.exec(process.env.npm_config_user_agent ?? "")?.[1]);
-if (npmProblem !== undefined) {
-  console.error(npmProblem);
+// Stops with one plain sentence. For the updater (--json) the sentence is marked and checked against an allow-list.
+function stop(message) {
+  console.error(process.argv.includes("--json") ? reasonLine(message) : message);
   process.exit(1);
+}
+
+// Say plainly when npm is too old (the libraries could not have been installed), before anything else runs.
+const npmProblem = reporterNpmProblem(process.env);
+if (npmProblem !== undefined) {
+  stop(npmProblem);
 }
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -36,10 +42,7 @@ const setting = (name) =>
 const url = setting("OFFICE_RELAY_URL");
 const key = setting("OFFICE_RELAY_COMPUTER_KEY");
 if (url === undefined || key === undefined || !url.startsWith("https://")) {
-  console.error(
-    "office.env needs OFFICE_RELAY_URL (https) and OFFICE_RELAY_COMPUTER_KEY. See docs/cloud-crew.md.",
-  );
-  process.exit(1);
+  stop("office.env needs OFFICE_RELAY_URL (https) and OFFICE_RELAY_COMPUTER_KEY. See docs/cloud-crew.md.");
 }
 
 const file = join(root, "dist", "reporter", "parks-reporter.mjs");
@@ -52,12 +55,11 @@ try {
 } catch (error) {
   // The bundle script already prints a plain message when the libraries are missing; show that, not a stack trace.
   const said = String(error?.stderr ?? "").trim();
-  console.error(
+  stop(
     librariesMissingMessage(error) ??
       librariesMissingMessage(new Error(said)) ??
       (said || "The reporter could not be built."),
   );
-  process.exit(1);
 }
 
 const relayUrl = url.replace(/\/$/, "");
@@ -88,8 +90,7 @@ try {
     relay,
   });
 } catch (error) {
-  console.error(error instanceof Error ? error.message : "The relay did not take the reporter.");
-  process.exit(1);
+  stop(error instanceof Error ? error.message : "The relay did not take the reporter.");
 }
 
 const { line, n, keyCreated, unchanged } = published;

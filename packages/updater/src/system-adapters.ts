@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { readFileSync, statSync } from "node:fs";
 import { homedir, platform, userInfo } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -6,6 +7,7 @@ import type { Gh } from "./github-releases.ts";
 import type { HealthAnswer, HealthCheck, OfficeService } from "./ports.ts";
 import { officePort } from "./office-address.ts";
 import { installReleaseDependencies } from "./pinned-npm.ts";
+import { journalSince, linesSince } from "./start-log.ts";
 import type { Extractor } from "./version-store.ts";
 
 /**
@@ -64,13 +66,67 @@ export class SystemService implements OfficeService {
     }
   }
 
+  /** When the service was last restarted, and how long its log file was then: only newer lines are shown later. */
+  private restartedAt = new Date();
+  private logOffset = 0;
+
   async restart(): Promise<void> {
+    this.restartedAt = new Date();
+    this.logOffset = this.logSize();
     if (platform() === "darwin") {
       await run("launchctl", ["kickstart", "-k", `gui/${String(userInfo().uid)}/${SERVICE_LABEL}`]);
     } else if (platform() === "linux") {
       await run("systemctl", ["--user", "restart", "parks-and-recs"]);
     } else {
       throw new Error("Automatic restart is only set up for macOS and Linux so far.");
+    }
+  }
+
+  private logSize(): number {
+    try {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed file inside the office home
+      return statSync(join(officeHome(), "logs", "office.log")).size;
+    } catch {
+      return 0;
+    }
+  }
+
+  /** Whether systemd has given up on the service (it failed and is not being restarted). Always false on macOS. */
+  async hasFailed(): Promise<boolean> {
+    if (platform() !== "linux") return false;
+    try {
+      // `is-failed` succeeds (exit 0) only when the unit is in the failed state.
+      await run("systemctl", ["--user", "is-failed", "--quiet", "parks-and-recs"]);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** What the service wrote since the last restart: from the user journal under systemd, the office log under launchd. */
+  async recentLog(): Promise<string[]> {
+    try {
+      if (platform() === "linux") {
+        const { stdout } = await run("journalctl", [
+          "--user",
+          "-u",
+          "parks-and-recs",
+          "--since",
+          journalSince(this.restartedAt),
+          "-n",
+          "40",
+          "--no-pager",
+          "-o",
+          "cat",
+        ]);
+        return stdout.split(/\r?\n/).filter((line) => line.trim() !== "");
+      }
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed file inside the office home
+      return linesSince(readFileSync(join(officeHome(), "logs", "office.log"), "utf8"), this.logOffset).slice(
+        -40,
+      );
+    } catch {
+      return [];
     }
   }
 }
@@ -90,12 +146,21 @@ function versionIn(body: string): string | undefined {
   }
 }
 
+/**
+ * How long a new version gets to start before it counts as broken. A busy computer (WSL on Windows, with other
+ * work running) took 22 to 37 seconds to open the port, so 30 seconds was too short and a good version was rolled back.
+ */
+export const START_WAIT_MS = 120_000;
+
 /** Polls the office's local /health endpoint until it answers or the time runs out. */
 export class LocalHealthCheck implements HealthCheck {
   private readonly url: string;
   private readonly timeoutMs: number;
+  /** Optional: true when the service has already given up, so there is no point waiting any longer. */
+  private readonly hasFailed: (() => Promise<boolean>) | undefined;
 
-  constructor(port = officePort(process.env), timeoutMs = 30_000) {
+  constructor(port = officePort(process.env), timeoutMs = START_WAIT_MS, hasFailed?: () => Promise<boolean>) {
+    this.hasFailed = hasFailed;
     this.url = `http://127.0.0.1:${String(port)}/health`;
     this.timeoutMs = timeoutMs;
   }
@@ -115,6 +180,7 @@ export class LocalHealthCheck implements HealthCheck {
       } catch {
         // Not up yet; try again shortly.
       }
+      if ((await this.hasFailed?.().catch(() => false)) === true) break;
       await new Promise((resolve) => setTimeout(resolve, 1_000));
     }
     return other === undefined ? { kind: "down" } : { kind: "other", version: other };
