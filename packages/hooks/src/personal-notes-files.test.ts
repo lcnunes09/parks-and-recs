@@ -152,4 +152,18 @@ describe("refreshing a block that lacks the lean habits (end to end, temporary h
     writeFileSync(path, `mine\n${NOTE_START}\nno end\n`);
     expect(refreshNoteDetailed(path)).toEqual({ status: "damaged", added: 0 });
   });
+
+  it("counts the added lines and keeps Windows line endings in a CRLF file", () => {
+    const path = fresh();
+    mkdirSync(dirname(path), { recursive: true });
+    const olderRules = NOTE_RULES.slice(0, -5)
+      .map((rule) => `- ${rule}`)
+      .join("\n");
+    const older = `mine\n\n${NOTE_START}\n## Parks & Recs office\n\n${olderRules}\n${NOTE_END}\n\nafter\n`;
+    writeFileSync(path, older.replaceAll("\n", "\r\n"));
+    expect(refreshNoteDetailed(path)).toEqual({ status: "refreshed", added: 5 });
+    const text = readFileSync(path, "utf8");
+    expect(text.replaceAll("\r\n", "")).not.toContain("\n");
+    expect(text).toContain(`- ${NOTE_RULES.at(-1)}\r\n`);
+  });
 });
