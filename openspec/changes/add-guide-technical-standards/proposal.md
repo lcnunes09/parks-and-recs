@@ -19,6 +19,11 @@ technical standards themselves and a clear way to raise differences.
 - The section says how a project that already has its own conventions behaves: the agent lists each difference in the
   existing adoption report, the owner decides, and a kept difference is recorded under "Differences kept on purpose".
   Nothing a project already has is overwritten, and past history is never rewritten.
+- The four teammates who write or check commits and pull requests (Spec writer, Builder, Reviewer, Release keeper) get
+  one short line in their own definitions that says the same thing: use the project's own convention if it has one,
+  otherwise follow the guide's Technical standards, and raise differences with the owner. The format itself stays in
+  the guide only. On computers that have linked the team's helpers, every local project reaches them through that link
+  and an office update carries the change.
 - The shared rules gain one line that points to the section. The list is full at 18 lines, so two existing lines about
   green checks are joined into one with the same meaning, and the new pointer takes the freed place. The list stays at
   18.
@@ -37,6 +42,7 @@ None. The guide's own requirements are still in an open change; this change only
 ## Sign-off points
 
 - The type list and the breaking-change marker as written in the spec.
+- Putting the one-line pointer in the four teammate definitions as well as in the shared rules.
 - Joining the two green-checks lines into one to make room for the pointer (the alternative is raising the 18-line cap,
   which needs its own decision).
 - The starting set of other standards: branch names, tests first, small pull requests, checks before ready.
@@ -51,8 +57,10 @@ None. The guide's own requirements are still in an open change; this change only
 ## What is not possible
 
 - The standards are instructions the agents follow, not locks. A session can still ignore them.
-- Cloud threads never read the personal instructions file, so a cloud project gets the pointer line only when its own
-  block is updated through a pull request.
+- Cloud threads never read the personal instructions file or the linked helpers (those exist only on the owner's
+  computer), so a cloud project gets the convention only when its own block is updated through a pull request.
+- A teammate's definition is read only when that teammate is asked to work. The shared rules line is read in every
+  session. That is why the convention is in both places.
 
 ## Impact
 

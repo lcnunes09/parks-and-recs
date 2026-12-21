@@ -84,3 +84,26 @@ Technical standards section, so a project that follows the guide sees it is behi
 #### Scenario: The version is shown everywhere
 - **WHEN** the owner reads the top of the guide, the first line of the copy block and the change list
 - **THEN** all three show the same new number
+
+### Requirement: The teammates carry the convention
+The definitions of the Spec writer, Builder, Reviewer and Release keeper SHALL each hold one line that says to use the
+project's own convention if it has one, otherwise the guide's Technical standards, and to raise differences with the
+owner.
+
+#### Scenario: A local project hands work to a teammate
+- **WHEN** the owner's computer has the team's helpers linked and a local project asks the Builder to work
+- **THEN** the Builder uses the project's own commit and pull request title convention if it has one
+- **AND** otherwise follows the guide's Technical standards and reports each difference to the owner
+
+#### Scenario: The Reviewer checks titles
+- **WHEN** the Reviewer reviews a pull request
+- **THEN** it checks that the title and the commit messages follow the convention in force for that project
+
+#### Scenario: An update reaches linked projects
+- **WHEN** the owner updates the office
+- **THEN** every local project that already reaches the helpers sees the new line without any step of its own
+
+#### Scenario: Cloud projects
+- **WHEN** a thread runs in a cloud project
+- **THEN** it does not read the linked helpers or the personal instructions file
+- **AND** it follows the convention only through the block committed into that project's own instructions

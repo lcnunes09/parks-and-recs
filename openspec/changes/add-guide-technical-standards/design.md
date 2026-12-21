@@ -42,8 +42,25 @@ project needs and links the guide's own sections for branches and pull requests.
    to raise differences), and a project replaces its rules block once the owner agrees. The guide's header, copy block
    and changelog change with it.
 
+10. **Also in the teammates' definitions, one line each.** Today a project reaches Parks & Recs in two ways. On the
+    owner's computer, `office:connect-claude` links `team/agents/*.md` into `~/.claude/agents` (with her yes, never
+    replacing a file she has), so any local project can hand work to Spec writer, Builder, Reviewer and the rest, and
+    an office update carries edits through the links. A definition is only read when that helper is asked to work. The
+    shared rules block is read in every session, local through the personal file and cloud through the project's own
+    instructions. Cloud threads see neither the personal file nor the links. So: the rules line (decision 3) covers
+    every session that can see it; the definitions cover the helpers when they are asked. Each of `spec-writer.md`,
+    `builder.md`, `reviewer.md` and `release-keeper.md` gets one line: "Use the project's own commit and pull request
+    title convention if it has one. If it has none, follow the Technical standards section of the Parks & Recs guide
+    (Conventional Commits). Report each difference to the owner; never rewrite the project's way." The Reviewer's line
+    adds: "Check that titles and commit messages follow the convention in force." The format and types stay in the
+    guide only (decision 1), so the four lines never drift. `qa-tester` and `ux-designer` get no line: they do not
+    write commit or title text of their own. _Alternative:_ put the whole format in each definition. Rejected: five
+    copies to keep equal.
+
 ## Risks
 
 - The joined green-checks line is read slightly differently by a session. Mitigated by keeping every clause.
+- A cloud project never gets the definitions, so it depends on its pasted block. The guide's "Cloud projects" note
+  already says so; this change repeats it in the section.
 - A project sees "behind" on the version but never reads the guide. This is the existing guide-version rule; no new
   mechanism is added here.
