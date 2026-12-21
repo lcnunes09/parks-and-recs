@@ -41,7 +41,7 @@ describe("where the habits show up", () => {
   });
 
   it("the guide's change list names them", () => {
-    expect(GUIDE_CHANGES.at(-1)?.summary).toMatch(/lean/i);
+    expect(GUIDE_CHANGES.find((change) => change.version === 2)?.summary).toMatch(/lean/i);
   });
 
   it("the explanation page lists each habit in the same words and says no saving is promised", () => {

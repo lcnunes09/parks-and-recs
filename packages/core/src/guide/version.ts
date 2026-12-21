@@ -9,7 +9,7 @@ export const GUIDE_URL =
   "https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md";
 
 /** One whole number. Raise it by one whenever the guide's rules change. */
-export const GUIDE_VERSION = 2;
+export const GUIDE_VERSION = 3;
 
 export interface GuideChange {
   readonly version: number;
@@ -33,6 +33,13 @@ export const GUIDE_CHANGES: readonly GuideChange[] = [
     summary:
       "Five lean token habits added to the shared rules: start each separate task in a new thread, use the lightest approved model, give wide searches and long logs to a helper, search before reading, and match effort to the task.",
     projectDoes: "Replace the rules in the project's instructions with the new block, once the owner agrees.",
+  },
+  {
+    version: 3,
+    summary:
+      "The guide has a Technical standards section: Conventional Commits for commit messages and pull request titles, the other standards in one line each, and how to raise differences. The shared rules gain one pointer line, and the two green-checks lines are joined into one.",
+    projectDoes:
+      "Replace the rules in the project's instructions with the new block, once the owner agrees, and report any difference from the standards as a conflict.",
   },
 ];
 

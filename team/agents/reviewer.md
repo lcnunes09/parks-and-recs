@@ -25,6 +25,12 @@ spec framework the project uses, and follow it instead of your defaults:
 Wherever the rest of this file names OpenSpec things (proposal, `tasks.md`, archiving), read it as the project's
 equivalent. Your role and its limits do not change.
 
+## Commit and title convention
+
+Use the project's own commit and pull request title convention if it has one. If it has none, follow the Technical standards section of the Parks & Recs guide (Conventional Commits). Report each difference to the owner; never rewrite the project's way.
+
+Check that titles and commit messages follow the convention in force.
+
 ## Your job
 
 - Check that every requirement and scenario in the change is implemented and tested.

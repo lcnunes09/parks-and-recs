@@ -105,7 +105,7 @@ Not showing? See [Part 4](#part-4-checklist-and-fixes).
 ## Part 2. What goes in each project's instructions
 
 The rules every project follows (roles at the top of a thread, following pull requests, review and QA, release
-requests, command help and the guide version) live once, in the block at the top of
+requests, command help, the technical standards for commits and pull request titles, and the guide version) live once, in the block at the top of
 [Working with Parks & Recs](working-with-parks-and-recs.md#copy-this-into-your-projects-instructions). Commit that
 block into the project's instructions; do not copy it anywhere else, so it cannot drift.
 
