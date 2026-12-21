@@ -59,6 +59,22 @@ function measure(page: Page) {
   });
 }
 
+/**
+ * The column's measurements once they have stopped changing. Chat measures its own smallest size a moment after a
+ * layout change, which can move Threads by a few pixels when the split sits at a limit, so a snapshot taken right
+ * after a key press can be stale.
+ */
+async function settled(page: Page) {
+  let last = await measure(page);
+  for (let i = 0; i < 40; i += 1) {
+    await page.waitForTimeout(50);
+    const next = await measure(page);
+    if (next.threads === last.threads && next.chat === last.chat && next.handle === last.handle) return next;
+    last = next;
+  }
+  throw new Error("the column never stopped moving");
+}
+
 /** Drag the handle's centre by `dy` pixels with the mouse. */
 async function drag(page: Page, dy: number): Promise<void> {
   const box = await handle(page).boundingBox();
@@ -118,9 +134,13 @@ for (const scheme of ["light", "dark"] as const) {
         expect(Math.round(top.threads)).toBe(110);
         await expect(handle(page)).toContainText("Threads is at its smallest");
 
-        // Escape in the middle of a drag.
-        await handle(page).press("Enter");
-        const reset = await measure(page);
+        // Escape in the middle of a drag. Start well away from both limits: in a short window the default sits on
+        // Chat's floor, and Chat's own measured smallest size can shift by a few pixels while it is dragged bigger, so
+        // a position on the floor is not one fixed height. Mid-way it is.
+        await handle(page).press("Home");
+        await handle(page).press("Shift+ArrowDown");
+        await handle(page).press("Shift+ArrowDown");
+        const reset = await settled(page);
         const box = await handle(page).boundingBox();
         if (!box) throw new Error("no handle");
         await page.mouse.move(box.x + 20, box.y + 8);
@@ -130,7 +150,9 @@ for (const scheme of ["light", "dark"] as const) {
         await page.screenshot({ path: `design-shots/split-${scheme}-${name}-dragging.png` });
         await page.keyboard.press("Escape");
         await page.mouse.up();
-        expect(Math.round((await measure(page)).threads)).toBe(Math.round(reset.threads));
+        // Back where the drag began, once the column has settled again.
+        const back = await settled(page);
+        expect(Math.round(back.threads)).toBe(Math.round(reset.threads));
       });
 
       test("keyboard: arrows, Shift, Home, End; Enter resets; the readout shows with focus", async ({
