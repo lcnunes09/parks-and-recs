@@ -11,13 +11,21 @@
 
 ## 2. Screens
 
-- [ ] 2.1 UX designer: draw the not-read line (row, Board, phone, light and dark), the "N not read" in the Ready to
-      merge list, and the new-version line, as a new numbered section in the Team Area Threads design. No screen
-      code before the owner approves the drawing
-- [ ] 2.2 Failing tests, then screens: the line replaces the chip in the same slot and height; reason in hover/tap and
-      for screen readers; no effect on Needs you, lantern, siren or sound
-- [ ] 2.3 Failing tests, then code: `isPageStale` and the new-version line with Reload; not for "dev"; no automatic reload
-- [ ] 2.4 Design check screenshots (light, dark, desktop, phone) match the approved drawing
+- [x] 2.1 UX designer: draw the not-read line (row, Board, phone, light and dark), the "N not read" in the Ready to
+      merge list, and the new-version note. Done and approved: section 27 of Team Area Threads
+      (`designs/pr-unread/index.html`). Screens must match it
+- [ ] 2.2 Failing tests, then screens: the line is plain muted text with a dotted icon in the chip's slot and height;
+      the four fixed sentences; a button named "Checks not read: <reason>" that opens on hover, focus and tap and closes
+      on a tap elsewhere or Escape without moving a row; never on a draft, merged or closed pull request; a conflicts
+      chip wins; one note per open line and none on a folded tail; the same line on Board under "Doing now"; no
+      effect on Needs you, lantern, siren or sound
+- [ ] 2.3 Failing tests, then code: `isPageStale` and the floating new-version note (top centre, full width on a
+      phone, polite status, no focus, outlined Reload pill like Dismiss, no Dismiss); hidden for "dev" and when versions
+      match; the unsent-chat line only while the Chat box has text; nothing reloads by itself
+- [ ] 2.4 Failing tests, then code: the Ready to merge list ends with "N not read" (dotted icon, plain text) only when
+      N is above zero and at least one is ready; the pill number counts only read pull requests
+- [ ] 2.5 Design check as the UX designer: screenshots (light, dark, desktop, phone) of the row, Board card, Ready to
+      merge list and new-version note match section 27, including the 18 px line height and the 44 px phone tap area
 
 ## 3. Docs and check
 
