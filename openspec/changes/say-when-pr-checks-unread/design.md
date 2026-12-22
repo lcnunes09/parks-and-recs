@@ -40,20 +40,35 @@ outside a pass in tests, so it behaves as its own pass there (as `list` already 
 ### 3. The line in the screens
 
 `PullRequestLine.tsx` (shared by Threads rows and Board) renders the not-read line where the chip goes, using
-`pullRequestUnread`. Same slot, same height, no animation; the reason goes in `title` and a visually hidden span, so
-it works on touch and for screen readers. Text and look wait for the UX designer's drawing (task 2.1). No change to
-`needsYou`, the alert, or the counts: the line is only a leaf of the row.
+`pullRequestUnread`. Same slot, same height (about 18 px), no animation. The drawing (section 27 of Team Area
+Threads, project file `designs/pr-unread/index.html`) fixes the details:
+
+- Plain muted text with a dotted-circle icon, no fill and no edge; it is not a chip.
+- The four reason sentences are fixed strings in one table in core, keyed by the reason value.
+- The line is a `button` named "Checks not read: <reason>" (at least 24 px tall, 8 px of space above and below on
+  a phone). The bubble opens on hover and keyboard focus, on tap on a phone, and closes on a tap elsewhere or
+  Escape. It is positioned over the next row, so no height changes. The same words are in the accessible name.
+- Board shows the same line under "Doing now", where the chip would be; today's Board shows nothing there.
+- Only open, non-draft pull requests. A pull request with conflicts keeps its conflicts chip.
+- In a thread with one line per pull request (section 23) each open line has its own note; the folded tail does not.
+
+No change to `needsYou`, the alert, or the counts: the line is only a leaf of the row.
 
 ### 4. "Ready to merge" list
 
 `readyToMergePullRequests` already requires clean and passing. Add `unreadCount` = open, non-draft pull requests with
-an `unread` reason; the pill's list shows "N not read" when it is above zero. No change to the pill's number.
+an `unread` reason; the pill's list ends with a plain "N not read" line (dotted icon, not a link) only when `unreadCount` is above zero
+and at least one pull request is ready. With none ready the pill stays hidden and the note is not shown. The pill's
+number counts only read pull requests.
 
 ### 5. Out-of-date page
 
 In the web store keep `loadedVersion` = the first `snapshot.version` the page ever saw, and `pageStale` = a later
-snapshot's version differs from it and neither is "dev". A small `NewVersionLine` (top bar, same quiet style as the
-update notice) shows when `pageStale`; Reload calls `window.location.reload()`. The check is a pure function
+snapshot's version differs from it and neither is "dev". A small `NewVersionNote` floats at the top centre of the page (full width under the top bar on a
+phone) over the office view, so no panel moves. It has a status role (polite), takes no focus, and has no Dismiss.
+Reload is the same outlined pill as Dismiss (28 px tall, 44 px tap area on a phone) and calls
+`window.location.reload()`. A second line, "Your unsent chat message will be lost.", shows only while the Chat box
+has text. The check is a pure function
 (`isPageStale(loaded, current)`), tested without a browser.
 
 Why not a build id baked into the page: it needs a build-step change and a new field in the snapshot, while the
