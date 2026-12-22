@@ -106,3 +106,68 @@ test("dismissing one warning hides only it and records nothing in the Control to
     /may use Opus 5.5/,
   );
 });
+
+/**
+ * The look of the two small buttons on a warning (task 7.12): a quiet outlined pill, never the browser's own button.
+ * Computed styles are facts a script can read, so they are checked here, light and dark, column and phone.
+ */
+for (const view of VIEWS) {
+  for (const scheme of SCHEMES) {
+    test(`Dismiss and Show more are quiet outlined pills, ${view.name} ${scheme}`, async ({ page }) => {
+      await page.setViewportSize({ width: view.width, height: view.height });
+      await page.emulateMedia({ colorScheme: scheme });
+      await open(page);
+      const models = page.getByRole("region", { name: "Models" });
+      const buttons = [
+        models.getByRole("button", { name: "Dismiss" }).first(),
+        models.getByRole("button", { name: "Show 1 more" }),
+      ];
+      for (const button of buttons) {
+        await expect(button).toBeVisible();
+        const look = await button.evaluate((el) => {
+          const s = getComputedStyle(el);
+          const hit = getComputedStyle(el, "::after");
+          const box = el.getBoundingClientRect();
+          return {
+            background: s.backgroundColor,
+            borderWidth: s.borderTopWidth,
+            borderStyle: s.borderTopStyle,
+            radius: parseFloat(s.borderTopLeftRadius),
+            fontSize: s.fontSize,
+            fontFamily: s.fontFamily,
+            height: box.height,
+            hitHeight: parseFloat(hit.height),
+          };
+        });
+        // No fill, a thin solid line, a pill, the app's own 12px font, about 28px tall.
+        expect(look.background).toBe("rgba(0, 0, 0, 0)");
+        expect(look.borderWidth).toBe("1px");
+        expect(look.borderStyle).toBe("solid");
+        expect(look.radius).toBeGreaterThanOrEqual(14);
+        expect(look.fontSize).toBe("12px");
+        expect(look.fontFamily).not.toMatch(/^Arial/);
+        expect(look.height).toBeGreaterThanOrEqual(28);
+        expect(look.height).toBeLessThan(32);
+        // The tap area reaches 44px without the button looking bigger.
+        expect(look.hitHeight).toBeGreaterThanOrEqual(44);
+      }
+    });
+  }
+}
+
+test("the Dismiss button shows a clear focus ring from the keyboard", async ({ page }) => {
+  await open(page);
+  const dismiss = page
+    .getByRole("region", { name: "Models" })
+    .getByRole("button", { name: "Dismiss" })
+    .first();
+  await dismiss.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  const ring = await dismiss.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { width: parseFloat(s.outlineWidth), style: s.outlineStyle };
+  });
+  expect(ring.style).toBe("solid");
+  expect(ring.width).toBeGreaterThanOrEqual(2);
+});
