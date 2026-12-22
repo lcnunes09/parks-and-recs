@@ -148,6 +148,14 @@ When a session reports, or the roster or a shift sets, Opus or Fable and nothing
 ### Requirement: Dismiss
 Each warning SHALL have one **Dismiss** button and no other button. Dismiss means "I know, and I want this". It SHALL hide that warning for that thread on that model until the thread ends or its model changes, and SHALL NOT allow anything or change any model. The row chip stays.
 
+#### Scenario: How Dismiss looks
+- **WHEN** a warning is showing, in the light or dark look, in a column or on a phone
+- **THEN** Dismiss is a quiet outlined pill: no fill, a thin line in the card's line colour, the app's own font at 12px, about 28px tall, in the same family as the project chip and link above it; it sits at the right end of the "Using ..." line and wraps under that line, right aligned, when the column is narrow; on a phone its tap area is at least 44px tall without looking larger; it shows a clear focus ring; it is never red, never a solid grey block and never the browser's own button look
+
+#### Scenario: The same look for Show more
+- **WHEN** a third warning waits behind "Show N more"
+- **THEN** that button uses the same quiet pill look as Dismiss
+
 #### Scenario: Dismissing
 - **WHEN** you press Dismiss on Nova's warning for Opus 5.5
 - **THEN** the warning goes away, the chip stays, and nothing is recorded in the Control tower

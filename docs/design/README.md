@@ -62,7 +62,8 @@ so a difference is always a decision and never an accident.
   number, lantern, N key or tab title). Each warning names the thread, then the teammate, then the project and links,
   then one line ("Using Opus 5.5, not your default Sonnet 5.5", or "Set to ..." for a shift or the roster) and one
   **Dismiss** button. Dismiss hides that thread on that model, is remembered on this computer, and records and
-  changes nothing. There are no allow buttons, no plan-limit line, no help text and no Copy. The row chip still
+  changes nothing. Dismiss and "Show N more" are quiet outlined pills (no fill, thin line, 12px, 28px tall, 44px tap
+  area on a phone), drawn at https://claude.ai/artifact/XPTxNSHy2jVgtBBpqbUUUD. There are no allow buttons, no plan-limit line, no help text and no Copy. The row chip still
   reads "Opus 5.5 · not approved". The design check is `e2e/model-notes-design.spec.ts`; pictures are in
   [`model-notes/`](model-notes/) (`before-*` is the earlier, larger note; the others are the new warning; `*-links` shows the row with a project chip, pull request badge and thread link at phone width, before and after).
 - Version 5, 2026-12-04: the compact left column with slim scrollbars, always in the lakeside park.
