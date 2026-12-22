@@ -77,6 +77,13 @@ export const REPLY_GRACE_MS = 2 * MINUTE;
  */
 export const WAIT_FOR_OWNER_MS = 4 * HOUR;
 
+/**
+ * How long a row that only has an answer, or is quiet, with no pull request, may go without news before the Archive
+ * moves it away (clear-stale-rows). A row that asks the owner something keeps `WAIT_FOR_OWNER_MS`. The thread coming
+ * back is the only thing that undoes it, so it is short; seats are not tied to it.
+ */
+export const STALE_ANSWER_MS = 45 * MINUTE;
+
 /** The states that mean a turn or a session ended. */
 const ENDED: ReadonlySet<WorkState> = new Set(["replied", "done"]);
 /** Notes from the middle of a turn: they never undo an end that carries the very same moment. */

@@ -22,6 +22,9 @@ function setup(
     token?: string | undefined;
     found?: () => string[];
     heard?: () => string[];
+    named?: () => string[];
+    /** What a direct look-up answers, by "repo#number"; an Error rejects; missing means "no record". */
+    lookups?: Record<string, PullRequestRecord | Error>;
   } = {},
 ) {
   let i = 0;
@@ -34,16 +37,28 @@ function setup(
       return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer ?? []);
     },
   };
+  const looked: string[] = [];
+  const withGet: PullRequestSource = {
+    ...source,
+    get: (repo, number) => {
+      const key = `${repo}#${String(number)}`;
+      looked.push(key);
+      const answer =
+        options.lookups === undefined ? undefined : new Map(Object.entries(options.lookups)).get(key);
+      return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+    },
+  };
   const changes: string[] = [];
   const watch = new PullRequestWatch({
-    source,
+    source: withGet,
+    ...(options.named !== undefined ? { named: options.named } : {}),
     repos: (options.repos ?? ["o/r"]).map((repo): ReadRepo => ({ repo, source: "clone" })),
     hasToken: "token" in options ? options.token !== undefined : true,
     changed: () => changes.push("changed"),
     ...(options.found !== undefined ? { found: options.found } : {}),
     ...(options.heard !== undefined ? { heard: options.heard } : {}),
   });
-  return { watch, asked, changes };
+  return { watch, asked, changes, looked };
 }
 
 describe("the pull request watch", () => {
@@ -339,5 +354,137 @@ describe("one pass over every repository", () => {
     });
     await watch.poll();
     expect(log).toEqual(["begin", "o/a", "o/b", "end"]);
+  });
+});
+
+describe("looking up old pull requests the list no longer shows (clear-stale-rows)", () => {
+  const old = (number: number, state: PullRequestRecord["state"] = "merged"): PullRequestRecord => ({
+    repo: "o/r",
+    number,
+    branch: "b",
+    state,
+    ...(state === "merged" ? { at: 1000 } : {}),
+  });
+
+  it("looks up a named pull request that the list does not hold, and keeps the merged fact", async () => {
+    const { watch, looked } = setup([[rec(500)]], {
+      named: () => ["o/r#12"],
+      lookups: { "o/r#12": old(12) },
+    });
+    await watch.poll();
+    expect(looked).toEqual(["o/r#12"]);
+    expect(watch.reading().records.map((r) => [r.number, r.state])).toEqual([
+      [500, "open"],
+      [12, "merged"],
+    ]);
+    // Merged never changes: it is not asked again while a row still names it.
+    await watch.poll();
+    expect(looked).toEqual(["o/r#12"]);
+  });
+
+  it("does not look up a pull request the list already holds, or one in a repository it does not read", async () => {
+    const { watch, looked } = setup([[rec(12, "merged")]], { named: () => ["o/r#12", "x/y#3"] });
+    await watch.poll();
+    expect(looked).toEqual([]);
+  });
+
+  it("reads the case of the repository name as written, so a differently cased note is still found", async () => {
+    const { watch, looked } = setup([[rec(500)]], {
+      named: () => ["O/R#12"],
+      lookups: { "o/r#12": old(12) },
+    });
+    await watch.poll();
+    expect(looked).toEqual(["o/r#12"]);
+  });
+
+  it("looks up at most 10 per pass, oldest first, and does the rest next pass", async () => {
+    const numbers = Array.from({ length: 13 }, (_, i) => i + 1);
+    const lookups = Object.fromEntries(numbers.map((n) => [`o/r#${String(n)}`, old(n)]));
+    const { watch, looked } = setup([[rec(500)]], {
+      named: () => numbers.map((n) => `o/r#${String(n)}`).reverse(),
+      lookups,
+    });
+    await watch.poll();
+    expect(looked).toEqual(numbers.slice(0, 10).map((n) => `o/r#${String(n)}`));
+    await watch.poll();
+    expect(looked.slice(10)).toEqual(["o/r#11", "o/r#12", "o/r#13"]);
+    expect(watch.reading().records.filter((r) => r.state === "merged")).toHaveLength(13);
+  });
+
+  it("makes no claim when the look-up fails or finds nothing, and the reading stays connected", async () => {
+    const { watch } = setup([[rec(500)]], {
+      named: () => ["o/r#12", "o/r#13"],
+      lookups: { "o/r#12": new Error("network") },
+    });
+    await watch.poll();
+    expect(watch.reading().status).toBe("connected");
+    expect(watch.reading().records.map((r) => r.number)).toEqual([500]);
+  });
+
+  it("asks again next pass after a failure, and re-reads one that was still open until it ends", async () => {
+    const lookups: Record<string, PullRequestRecord | Error> = { "o/r#12": old(12, "open") };
+    const { watch, looked } = setup([[rec(500)]], { named: () => ["o/r#12"], lookups });
+    await watch.poll();
+    await watch.poll();
+    expect(looked).toEqual(["o/r#12", "o/r#12"]);
+    lookups["o/r#12"] = old(12, "merged");
+    await watch.poll();
+    await watch.poll();
+    expect(looked).toHaveLength(3);
+    expect(watch.reading().records.find((r) => r.number === 12)?.state).toBe("merged");
+  });
+
+  it("forgets a look-up once no row names the pull request any more", async () => {
+    let named = ["o/r#12"];
+    const { watch } = setup([[rec(500)]], { named: () => named, lookups: { "o/r#12": old(12) } });
+    await watch.poll();
+    named = [];
+    await watch.poll();
+    expect(watch.reading().records.map((r) => r.number)).toEqual([500]);
+  });
+
+  it("does nothing when the source cannot look up one pull request", async () => {
+    const watch = new PullRequestWatch({
+      source: { list: () => Promise.resolve([rec(500)]) },
+      repos: [{ repo: "o/r", source: "clone" }],
+      hasToken: true,
+      named: () => ["o/r#12"],
+      changed: () => undefined,
+    });
+    await watch.poll();
+    expect(watch.reading().records.map((r) => r.number)).toEqual([500]);
+  });
+
+  it("does not look up in a repository the token cannot see", async () => {
+    const { watch, looked } = setup([new GithubRefusedError(403)], {
+      named: () => ["o/r#12"],
+      lookups: { "o/r#12": old(12) },
+    });
+    await watch.poll();
+    expect(looked).toEqual([]);
+  });
+
+  it("does not let pull requests that can never be read use up the cap for good", async () => {
+    const missing = Array.from({ length: 10 }, (_, i) => `o/r#${String(i + 1)}`);
+    const { watch, looked } = setup([[rec(500)]], {
+      named: () => [...missing, "o/r#99"],
+      lookups: { "o/r#99": old(99) },
+    });
+    await watch.poll();
+    expect(looked).toEqual(missing);
+    await watch.poll();
+    expect(looked[10]).toBe("o/r#99");
+    expect(watch.reading().records.some((r) => r.number === 99)).toBe(true);
+  });
+
+  it("tries a missed pull request again after a back-off that grows, and stops asking forgotten ones", async () => {
+    let named = ["o/r#1"];
+    const { watch, looked } = setup([[rec(500)]], { named: () => named });
+    for (let i = 0; i < 8; i += 1) await watch.poll();
+    // Passes 1, 2, 4 and 8 (1 wait, then 2, then 4 ...).
+    expect(looked).toHaveLength(4);
+    named = [];
+    await watch.poll();
+    expect(looked).toHaveLength(4);
   });
 });

@@ -166,6 +166,17 @@ export function githubPullRequestSource(settings: GithubSettings): PullRequestSo
     endPass() {
       inPass = false;
     },
+    async get(repo, number) {
+      if (!REPO.test(repo)) throw new Error("not a repository name");
+      if (!Number.isSafeInteger(number) || number < 1) throw new Error("not a pull request number");
+      // Like the health reads, stop asking once GitHub says the hourly allowance is spent, until it resets.
+      if (remaining <= 0 && now() < resetsAt) return undefined;
+      const response = await get(`/repos/${repo}/pulls/${String(number)}`);
+      // Unlike the list, a refusal here is about this one pull request: no record, and GitHub is not "not connected".
+      if (!response.ok) return undefined;
+      const record = recordOf(repo, await response.json());
+      return record?.number === number ? record : undefined;
+    },
     async list(repo) {
       // Without a pass around it, one repository is its own pass.
       if (!inPass) passReads = 0;

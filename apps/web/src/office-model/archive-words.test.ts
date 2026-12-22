@@ -18,6 +18,9 @@ describe("the Archive in words", () => {
     expect(archiveReasonWords("merged")).toBe("Pull request merged");
     expect(archiveReasonWords("closed")).toBe("Pull request closed without merging");
     expect(archiveReasonWords("quiet")).toBe("No news for 4 hours");
+    expect(archiveReasonWords("quiet", undefined, 45 * 60_000)).toBe("No news for 45 minutes");
+    expect(archiveReasonWords("quiet", undefined, 4 * HOUR)).toBe("No news for 4 hours");
+    expect(archiveReasonWords("quiet", undefined, HOUR)).toBe("No news for 1 hour");
     expect(archiveReasonWords("published", "v0.17.0")).toBe("Published v0.17.0");
     expect(archiveReasonWords("published")).toBe("Release published");
   });

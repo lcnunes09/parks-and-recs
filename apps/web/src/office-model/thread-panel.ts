@@ -177,6 +177,8 @@ export interface FreeTeammate {
 export interface ArchivedRow {
   readonly row: PanelRow;
   readonly reason: ArchiveReason;
+  /** For a quiet row: how long it had been quiet when it moved, in milliseconds (so the words are exact). */
+  readonly after?: number;
   /** When it moved to the Archive, in milliseconds since the epoch. */
   readonly at: number;
 }
@@ -223,6 +225,15 @@ function candidatesOf(
   );
   // A row that just says Quiet asks nothing, but its pull request ending still settles it (quiet-row-merged-pr).
   const idle = new Set(panelRows.filter((r) => r.state === "quiet").map((r) => r.key));
+  // Rows that only have an answer or sit quiet ask the owner nothing, so with no pull request they leave sooner than
+  // a question, an approval or a permission prompt (clear-stale-rows). A row in line or unsure keeps the long period.
+  const calm = (key: string): { readonly needsOwner?: false } =>
+    panelRows.some(
+      (r) =>
+        r.key === key && (r.state === "quiet" || (r.state !== "needs" && r.stateWords === ANSWERED_WORDS)),
+    )
+      ? { needsOwner: false }
+      : {};
   const heard = (id: string | undefined) => rows.find((r) => r.agentId === id)?.lastHeardAt;
   const out = new Map<string, OpenCandidate>();
   for (const f of features) {
@@ -241,6 +252,7 @@ function candidatesOf(
       // With no pull request a row in line settles like an answer: after the same quiet hours (cleanup-gaps).
       waiting: inLine || waiting.has(base.key),
       ...(idle.has(base.key) ? { idle: true } : {}),
+      ...calm(base.key),
       // The teammate's own row only stands in when the feature has no notes of its own thread: a teammate may hold
       // several threads, and another thread's news must not keep a finished one at home.
       lastNewsAt: Math.max(base.lastNewsAt ?? 0, f.live === undefined ? (heard(holder) ?? 0) : 0),
@@ -252,6 +264,7 @@ function candidatesOf(
       ...base,
       waiting: waiting.has(base.key),
       ...(idle.has(base.key) ? { idle: true } : {}),
+      ...calm(base.key),
     });
   }
   for (const w of threads.waiting) {
@@ -265,6 +278,8 @@ function candidatesOf(
     out.set(key, {
       key,
       waiting: waiting.has(key),
+      ...(idle.has(key) ? { idle: true } : {}),
+      ...calm(key),
       ...(news !== undefined ? { lastNewsAt: news } : {}),
       ...(r.pullRequest !== undefined ? { pullRequest: r.pullRequest } : {}),
     });
@@ -817,7 +832,14 @@ export function buildThreadPanel({
     const found = archivedKeys.get(r.key);
     if (found === undefined) return [];
     const release = found.reason === "published" ? publishedOf(features, r.key) : undefined;
-    return [{ row: release === undefined ? r : finishedRow(r, release), reason: found.reason, at: found.at }];
+    return [
+      {
+        row: release === undefined ? r : finishedRow(r, release),
+        reason: found.reason,
+        at: found.at,
+        ...(found.after !== undefined ? { after: found.after } : {}),
+      },
+    ];
   });
   archived.sort((a, b) => b.at - a.at || a.row.key.localeCompare(b.row.key));
   const byProject = new Map<string, PanelRow[]>();

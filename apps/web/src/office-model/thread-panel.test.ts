@@ -765,6 +765,90 @@ describe("the Archive (clear-stale-approvals)", () => {
     });
   });
 
+  describe("quiet and answered rows with no pull request (clear-stale-rows)", () => {
+    const run = (threads: ThreadBoard, rows: AgentRow[] = team) =>
+      buildThreadPanel({ rows, features: [], threads, names: {}, now: NOW, pullRequestFacts: new Map() });
+    const quietThread = (minutes: number, over: Partial<LoneRow> = {}): ThreadBoard => ({
+      lone: [lone({ working: false, live: { state: "replied", lastEventAt: NOW - minutes * MIN }, ...over })],
+      waiting: [],
+    });
+
+    it("archives a plain thread with an answer at 45 minutes and says how long", () => {
+      expect(run(quietThread(44)).archived).toHaveLength(0);
+      expect(run(quietThread(45)).archived[0]).toMatchObject({ reason: "quiet", after: 45 * MIN });
+    });
+
+    it("keeps a thread that asks a question for 4 hours", () => {
+      const asking = (minutes: number): ThreadBoard => ({
+        lone: [
+          lone({
+            working: false,
+            waiting: { kind: "needs-you", text: "Needs you", canAnswer: false },
+            live: { state: "blocked", lastEventAt: NOW - minutes * MIN },
+          }),
+        ],
+        waiting: [],
+      });
+      expect(run(asking(180)).archived).toHaveLength(0);
+      expect(run(asking(240)).archived[0]).toMatchObject({ reason: "quiet", after: 4 * 60 * MIN });
+    });
+
+    it("keeps a thread with an open pull request at home past 45 minutes", () => {
+      const threads = quietThread(2 * 60, { pullRequest: "o/r#7" });
+      const open = buildThreadPanel({
+        rows: team,
+        features: [],
+        threads,
+        names: {},
+        now: NOW,
+        pullRequestFacts: new Map([["o/r#7", { state: "open" }]]),
+      });
+      expect(open.archived).toHaveLength(0);
+    });
+
+    it("counts a silent thread's own quiet time while the teammate's other threads keep talking", () => {
+      const busy = changed("generalist", { lastHeardAt: NOW - MIN });
+      expect(run(quietThread(60), busy).archived[0]).toMatchObject({ reason: "quiet" });
+    });
+  });
+
+  describe("a pull request found by a direct look-up (clear-stale-rows)", () => {
+    const withPr = (agoMin = 3 * 24 * 60): ThreadBoard => ({
+      lone: [
+        lone({
+          working: false,
+          pullRequest: "o/r#9",
+          live: { state: "replied", lastEventAt: NOW - agoMin * MIN },
+        }),
+      ],
+      waiting: [],
+    });
+    const run = (facts: Map<string, { state: "merged" | "open" }>, agoMin?: number) =>
+      buildThreadPanel({
+        rows: team,
+        features: [],
+        threads: withPr(agoMin),
+        names: {},
+        now: NOW,
+        pullRequestFacts: facts,
+      });
+
+    it("moves a row whose old pull request was found merged to the Archive as merged", () => {
+      const result = run(new Map([["o/r#9", { state: "merged" }]]));
+      expect(result.groups).toHaveLength(0);
+      expect(result.archived[0]).toMatchObject({ reason: "merged" });
+    });
+
+    it("keeps a row whose pull request could not be read, with no health chip and no claim", () => {
+      const result = run(new Map(), 10);
+      expect(result.archived).toHaveLength(0);
+      const row = result.groups[0]?.rows[0];
+      expect(row).toBeDefined();
+      expect(row?.health).toBeUndefined();
+      expect(row?.stateWords).not.toMatch(/Reviewer/);
+    });
+  });
+
   describe("rows waiting in line with no pull request (cleanup-gaps)", () => {
     const HOUR_MS = 60 * MIN;
     const lineThread = (over: Record<string, unknown>): ThreadBoard => ({
@@ -867,9 +951,15 @@ describe("the Archive (clear-stale-approvals)", () => {
       expect(result.archived).toHaveLength(0);
     });
 
-    it("archives an answer nobody has opened for 4 hours, with no pull request at all", () => {
+    it("archives an answer nobody has opened for 45 minutes, with no pull request at all", () => {
       expect(build(answered(NOW - 5 * HOUR_MS)).archived[0]).toMatchObject({ reason: "quiet" });
-      expect(build(answered(NOW - HOUR_MS)).archived).toHaveLength(0);
+      expect(build(answered(NOW - 45 * MIN)).archived[0]).toMatchObject({ reason: "quiet", after: 45 * MIN });
+      expect(build(answered(NOW - 44 * MIN)).archived).toHaveLength(0);
+    });
+
+    it("keeps an answer that has an open pull request at home for as long as it is open", () => {
+      const open = new Map([["o/r#363", { state: "open" as const }]]);
+      expect(build(answered(NOW - 2 * HOUR_MS, "o/r#363"), open).archived).toHaveLength(0);
     });
 
     it("does not let the teammate's other threads keep a finished answer at home", () => {
@@ -1077,8 +1167,8 @@ describe("a row finished by a published release (finish-release-row-when-publish
   it("news an hour later brings it home, as ordinary work", () => {
     const f = rosaRow({
       published: { version: "v0.17.0", at: NOW - 3 * 60 * MIN },
-      live: { state: "replied", lastEventAt: NOW - 60 * MIN },
-      lastSeenAt: NOW - 60 * MIN,
+      live: { state: "replied", lastEventAt: NOW - 20 * MIN },
+      lastSeenAt: NOW - 20 * MIN,
     });
     const result = build(f);
     expect(result.archived).toHaveLength(0);

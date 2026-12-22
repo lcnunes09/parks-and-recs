@@ -76,6 +76,7 @@ export {
 export { deriveThreadBoard, threadBoardFrom, type ThreadBoard } from "./thread-board.ts";
 export {
   ARCHIVE_AFTER_MS,
+  STALE_ANSWER_MS,
   MERGE_GRACE_MS,
   archiveReasonOf,
   featureCandidate,

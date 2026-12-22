@@ -73,6 +73,16 @@ final `session_end`-style note from the reporter's hook, a `Stop` hook). If a re
 treated like the existing `done` state (ended at its time). If none exists nothing is added and the report says so;
 the 45 minutes stand alone. No hook is added that sends more than the allow-listed metadata.
 
+## What task 1.1 found (end note)
+
+- The reporter already sends a `SessionEnd` hook as `session_finished` (state "done"), in the foreground on cloud
+  threads. Earlier work on cloud status found that a cloud session can be paused or stopped at once when a turn
+  ends, so `SessionEnd` may never fire there; only `Stop` (end of each turn) is reliable. Closing a thread in the
+  app only hides it from the app: nothing in the hook payloads says so.
+- Checking a real app close needs the owner's computer, which this build did not have. With no reliable end note
+  found, none is built (task 4.1): the 45 minutes stand alone. If a later check on the owner's computer shows a
+  reliable one, it becomes its own small change.
+
 ## Why this shape (SOLID, plain)
 
 - One place holds each period, and the Archive rule reads them from there (no duplicated magic numbers).

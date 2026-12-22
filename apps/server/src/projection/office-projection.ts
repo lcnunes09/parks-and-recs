@@ -208,6 +208,20 @@ export class OfficeProjection {
     return repos;
   }
 
+  /**
+   * Every pull request ("owner/repo#12") the threads reported, once each. The pull request reader looks up on its own
+   * the ones that are not among the newest it lists (clear-stale-rows). Addresses only, never anything said.
+   */
+  pullRequestRefs(): readonly string[] {
+    const refs = new Set<string>();
+    for (const session of this.engine.sessions.values()) {
+      for (const ref of session.pullRequests ??
+        (session.pullRequest === undefined ? [] : [session.pullRequest]))
+        refs.add(ref);
+    }
+    return [...refs];
+  }
+
   /** The engine as the office shows it: the roles the owner chose are added to threads that named none, and the moment a thread's pull request ended is noted so its seat can go. */
   private seated(): EngineState {
     const chosen = withChosenRoles(this.engine, this.deps.featureNotes?.roles?.() ?? new Map());

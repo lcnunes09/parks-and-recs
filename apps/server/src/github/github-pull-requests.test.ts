@@ -115,3 +115,78 @@ describe("the GitHub reader", () => {
     expect(await githubPullRequestSource({ token: "t", fetch: fetchFn }).list("o/r")).toEqual([]);
   });
 });
+
+describe("looking up one pull request (clear-stale-rows)", () => {
+  const OLD = { ...PAGE[1], number: 3, title: "SECRET TITLE", body: "SECRET BODY", user: { login: "x" } };
+
+  it("reads exactly that pull request, read-only, and keeps only the five fields", async () => {
+    const { calls, fetchFn } = fakeGithub({ body: OLD });
+    const record = await githubPullRequestSource({ token: "ghp_test", fetch: fetchFn }).get?.("o/r", 3);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ method: "GET", authorization: "Bearer ghp_test" });
+    expect(calls[0]?.url).toBe("https://api.github.com/repos/o/r/pulls/3");
+    expect(record).toEqual({
+      repo: "o/r",
+      number: 3,
+      branch: "feat/old",
+      state: "merged",
+      at: Date.parse("2026-12-19T10:00:00Z"),
+    });
+    expect(JSON.stringify(record)).not.toContain("SECRET");
+  });
+
+  it("refuses a repository that is not a plain owner/name, and a number that is not a whole number", async () => {
+    const { calls, fetchFn } = fakeGithub({ body: OLD });
+    const source = githubPullRequestSource({ token: "t", fetch: fetchFn });
+    await expect(source.get?.("o/r/../../x", 3)).rejects.toThrow("not a repository name");
+    await expect(source.get?.("o/r", 1.5)).rejects.toThrow("not a pull request number");
+    await expect(source.get?.("o/r", -1)).rejects.toThrow("not a pull request number");
+    expect(calls).toHaveLength(0);
+  });
+
+  it("gives no record when GitHub says there is none (404), and does not throw", async () => {
+    const { fetchFn } = fakeGithub({ status: 404, body: { message: "Not Found" } });
+    await expect(
+      githubPullRequestSource({ token: "t", fetch: fetchFn }).get?.("o/r", 3),
+    ).resolves.toBeUndefined();
+  });
+
+  it("gives no record on a refusal of this one pull request, without saying the token is bad", async () => {
+    for (const status of [401, 403]) {
+      const { fetchFn } = fakeGithub({ status, body: {} });
+      const answer = githubPullRequestSource({ token: "t", fetch: fetchFn }).get?.("o/r", 3);
+      await expect(answer).resolves.toBeUndefined();
+      await expect(answer).resolves.not.toBeInstanceOf(GithubRefusedError);
+    }
+  });
+
+  it("gives no record when the answer is not a pull request", async () => {
+    const { fetchFn } = fakeGithub({ body: ["nope"] });
+    await expect(
+      githubPullRequestSource({ token: "t", fetch: fetchFn }).get?.("o/r", 3),
+    ).resolves.toBeUndefined();
+  });
+
+  it("stops looking up while GitHub says the hourly allowance is spent, and resumes after it resets", async () => {
+    let calls = 0;
+    let at = 1_000_000;
+    const reset = Math.floor((at + 60_000) / 1000);
+    const fetchFn = (): Promise<Response> => {
+      calls += 1;
+      return Promise.resolve(
+        new Response(JSON.stringify(OLD), {
+          status: 200,
+          headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(reset) },
+        }),
+      );
+    };
+    const source = githubPullRequestSource({ token: "t", fetch: fetchFn, now: () => at });
+    await source.get?.("o/r", 3);
+    expect(calls).toBe(1);
+    await expect(source.get?.("o/r", 4)).resolves.toBeUndefined();
+    expect(calls).toBe(1);
+    at += 120_000;
+    await source.get?.("o/r", 4);
+    expect(calls).toBe(2);
+  });
+});
