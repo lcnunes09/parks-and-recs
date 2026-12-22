@@ -100,6 +100,8 @@ owner answers.
 
 - Choose the role from the table. When the work does not clearly belong to one role, or mixes several, use `Generalist`.
 - Name branches `<type>/<topic>`, for example `feat/export-button`.
+- A cloud thread keeps the branch name the app gives it (`claude/project-thread-…`); do not rename it. Local sessions follow the `<type>/<topic>` rule above. The pull request title carries the type instead (`feat: …`), as Conventional Commits.
+- To keep merged branches tidy, turn on GitHub's "Automatically delete head branches" (repository Settings, General, Pull Requests).
 
 | Role             | When to use it                                                                                          | Phase it covers                     |
 | ---------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------- |
