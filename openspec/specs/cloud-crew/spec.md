@@ -45,17 +45,16 @@ computer SHALL NOT accept connections from the internet for this.
 - **THEN** the office starts and works as before, with no Cloud crew
 
 ### Requirement: The Cloud crew
-Each active cloud session SHALL have a character in the Cloud crew corner, named after its session or
-project, with an "In the cloud" card. A roster agent working in the cloud SHALL show at its own desk with an
-"In the cloud" chip. A cloud session quiet for 30 minutes SHALL leave its Cloud crew desk.
+Each active cloud thread SHALL show on its own teammate, at that teammate's desk, with an "In the cloud" chip
+and a card that says where the work runs. A cloud thread quiet for 30 minutes SHALL free its teammate.
 
 #### Scenario: A thread on your phone
 - **WHEN** you ask a cloud thread for something from the Claude app on your phone and it starts working
-- **THEN** a Cloud crew member shows it thinking, then using tools, then Replied
+- **THEN** a free teammate shows it thinking, then using tools, then Replied, with the "In the cloud" chip
 
 #### Scenario: Gone quiet
-- **WHEN** a cloud session has sent nothing for 30 minutes
-- **THEN** its Cloud crew desk is empty
+- **WHEN** a cloud thread has sent nothing for 30 minutes
+- **THEN** its teammate no longer shows it and is free for the next thread
 
 ### Requirement: The Cloud crew in the Team list
 The Team list SHALL show a Cloud crew group under the team, listing each active cloud session with its name,
