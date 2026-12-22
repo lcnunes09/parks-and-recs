@@ -463,4 +463,28 @@ describe("looking up old pull requests the list no longer shows (clear-stale-row
     await watch.poll();
     expect(looked).toEqual([]);
   });
+
+  it("does not let pull requests that can never be read use up the cap for good", async () => {
+    const missing = Array.from({ length: 10 }, (_, i) => `o/r#${String(i + 1)}`);
+    const { watch, looked } = setup([[rec(500)]], {
+      named: () => [...missing, "o/r#99"],
+      lookups: { "o/r#99": old(99) },
+    });
+    await watch.poll();
+    expect(looked).toEqual(missing);
+    await watch.poll();
+    expect(looked[10]).toBe("o/r#99");
+    expect(watch.reading().records.some((r) => r.number === 99)).toBe(true);
+  });
+
+  it("tries a missed pull request again after a back-off that grows, and stops asking forgotten ones", async () => {
+    let named = ["o/r#1"];
+    const { watch, looked } = setup([[rec(500)]], { named: () => named });
+    for (let i = 0; i < 8; i += 1) await watch.poll();
+    // Passes 1, 2, 4 and 8 (1 wait, then 2, then 4 ...).
+    expect(looked).toHaveLength(4);
+    named = [];
+    await watch.poll();
+    expect(looked).toHaveLength(4);
+  });
 });

@@ -166,4 +166,27 @@ describe("looking up one pull request (clear-stale-rows)", () => {
       githubPullRequestSource({ token: "t", fetch: fetchFn }).get?.("o/r", 3),
     ).resolves.toBeUndefined();
   });
+
+  it("stops looking up while GitHub says the hourly allowance is spent, and resumes after it resets", async () => {
+    let calls = 0;
+    let at = 1_000_000;
+    const reset = Math.floor((at + 60_000) / 1000);
+    const fetchFn = (): Promise<Response> => {
+      calls += 1;
+      return Promise.resolve(
+        new Response(JSON.stringify(OLD), {
+          status: 200,
+          headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": String(reset) },
+        }),
+      );
+    };
+    const source = githubPullRequestSource({ token: "t", fetch: fetchFn, now: () => at });
+    await source.get?.("o/r", 3);
+    expect(calls).toBe(1);
+    await expect(source.get?.("o/r", 4)).resolves.toBeUndefined();
+    expect(calls).toBe(1);
+    at += 120_000;
+    await source.get?.("o/r", 4);
+    expect(calls).toBe(2);
+  });
 });

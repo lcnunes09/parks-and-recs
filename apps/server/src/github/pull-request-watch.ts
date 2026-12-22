@@ -41,6 +41,8 @@ export interface PullRequestWatchDeps {
 
 /** How many pull requests are looked up on their own in one reading; the rest wait for the next one. */
 export const LOOKUP_CAP = 10;
+/** A pull request that gave no record is tried again after 1, 2, 4 ... passes, never more than this many. */
+export const LOOKUP_MAX_BACKOFF_PASSES = 32;
 
 /**
  * Keeps the latest pull request state in memory. It fails closed: no token, no repositories or a refused token mean
@@ -53,6 +55,9 @@ export class PullRequestWatch {
   private readonly states = new Map<string, RepoReadState>();
   /** Pull requests found by a direct look-up, by "repo#number" in the case the repository is read under. */
   private readonly looked = new Map<string, PullRequestRecord>();
+  /** Look-ups that gave no record: how many times in a row, and the first pass they may be tried again. */
+  private readonly missed = new Map<string, { readonly times: number; readonly retryAt: number }>();
+  private pass = 0;
   private status: PullRequestReading["status"];
   private failures = 0;
   private wait = WATCH_MIN_MS;
@@ -174,6 +179,7 @@ export class PullRequestWatch {
   private async lookUp(current: readonly ReadRepo[]): Promise<void> {
     const source = this.deps.source;
     if (this.deps.named === undefined || source.get === undefined) return;
+    this.pass += 1;
     const readable = new Map(
       current.filter((r) => this.states.get(r.repo) === "read").map((r) => [r.repo.toLowerCase(), r.repo]),
     );
@@ -189,21 +195,31 @@ export class PullRequestWatch {
     }
     // What no row names any more is forgotten.
     for (const key of [...this.looked.keys()]) if (!wanted.has(key)) this.looked.delete(key);
-    // Never-looked-up first, oldest (lowest number) first; still-open ones last. Merged and closed are final.
-    const rank = (key: string) => (this.looked.has(key) ? 1 : 0);
+    for (const key of [...this.missed.keys()]) if (!wanted.has(key)) this.missed.delete(key);
+    // Never-looked-up first, oldest (lowest number) first; missed and still-open ones after them. Merged and closed are final.
+    const rank = (key: string) => (this.looked.has(key) || this.missed.has(key) ? 1 : 0);
     const todo = [...wanted.entries()]
       .filter(([key]) => {
         const state = this.looked.get(key)?.state;
-        return state !== "merged" && state !== "closed";
+        // One that gave no record waits out its back-off, so it cannot use up the cap for good.
+        return state !== "merged" && state !== "closed" && (this.missed.get(key)?.retryAt ?? 0) <= this.pass;
       })
       .sort(([ka, a], [kb, b]) => rank(ka) - rank(kb) || a.number - b.number)
       .slice(0, LOOKUP_CAP);
     for (const [key, { repo, number }] of todo) {
+      let record: PullRequestRecord | undefined;
       try {
-        const record = await source.get(repo, number);
-        if (record !== undefined) this.looked.set(key, record);
+        record = await source.get(repo, number);
       } catch {
         // One failed look-up must not fail the reading: that pull request just has no fact this time.
+      }
+      if (record !== undefined) {
+        this.looked.set(key, record);
+        this.missed.delete(key);
+      } else {
+        const times = (this.missed.get(key)?.times ?? 0) + 1;
+        const wait = Math.min(2 ** (times - 1), LOOKUP_MAX_BACKOFF_PASSES);
+        this.missed.set(key, { times, retryAt: this.pass + wait });
       }
     }
   }
