@@ -140,10 +140,19 @@ export function githubPullRequestSource(settings: GithubSettings): PullRequestSo
   };
 
   /** Looks at one open pull request: merge first, then checks. Returns nothing when it cannot say. */
-  async function healthOf(repo: string, number: number): Promise<PullRequestHealth | undefined> {
-    const pull = await get(`/repos/${repo}/pulls/${String(number)}`);
-    if (!pull.ok) return undefined;
-    const body = (await pull.json()) as {
+  async function healthOf(
+    repo: string,
+    number: number,
+    /** The pull request's own detail, when the caller just read it, so it is not fetched twice. */
+    detail?: unknown,
+  ): Promise<PullRequestHealth | undefined> {
+    let raw = detail;
+    if (raw === undefined) {
+      const pull = await get(`/repos/${repo}/pulls/${String(number)}`);
+      if (!pull.ok) return undefined;
+      raw = await pull.json();
+    }
+    const body = raw as {
       mergeable?: unknown;
       mergeable_state?: unknown;
       head?: { sha?: unknown } | null;
@@ -170,7 +179,11 @@ export function githubPullRequestSource(settings: GithubSettings): PullRequestSo
    * cannot read, a failed read, or "not yet" when the shared per-pass cap or the hourly allowance is spent. A
    * changed pull request is looked at again at once; an unchanged one is reused for a couple of minutes.
    */
-  async function readWithHealth(record: PullRequestRecord, marker: Marker): Promise<PullRequestRecord> {
+  async function readWithHealth(
+    record: PullRequestRecord,
+    marker: Marker,
+    detail?: unknown,
+  ): Promise<PullRequestRecord> {
     const key = `${record.repo}#${String(record.number)}`;
     const kept = cache.get(key);
     const every = remaining < HEALTH_LOW_ALLOWANCE ? HEALTH_SLOW_EVERY_MS : HEALTH_EVERY_MS;
@@ -186,7 +199,7 @@ export function githubPullRequestSource(settings: GithubSettings): PullRequestSo
     passReads += 1;
     let health: PullRequestHealth | undefined;
     try {
-      health = await healthOf(record.repo, record.number);
+      health = await healthOf(record.repo, record.number, detail);
     } catch {
       // A failed detail read must not fail the reading: this one pull request simply shows no status.
       health = undefined;
@@ -223,7 +236,7 @@ export function githubPullRequestSource(settings: GithubSettings): PullRequestSo
       // An open pull request is read for health too, from the same per-pass budget as the list.
       if (record.state !== "open") return record;
       if (!inPass) passReads = 0;
-      return readWithHealth(record, markerOf(body));
+      return readWithHealth(record, markerOf(body), body);
     },
     async list(repo) {
       // Without a pass around it, one repository is its own pass.

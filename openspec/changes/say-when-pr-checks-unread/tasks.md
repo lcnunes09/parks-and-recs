@@ -31,3 +31,10 @@
 
 - [x] 3.1 Update `docs/github-read-token.md` to say what the line means and how to fix each reason
 - [ ] 3.2 `npm test`, `npm run typecheck`, `npm run spec:validate`, `npm run lint`
+
+## 4. Follow-ups
+
+- [ ] 4.1 The Chat has no text box today, so the unsent-chat line cannot show yet. The future Chat box must call
+      `setChatHasText` in the office store (true while it holds text). Other boxes (release card, office code,
+      projects) also lose typed text on a reload; consider them for the same flag.
+

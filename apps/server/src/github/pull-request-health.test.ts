@@ -443,6 +443,12 @@ describe("reading health for a pull request looked up on its own", () => {
     expect(record?.unread).toBeUndefined();
   });
 
+  it("does not fetch the pull request's own detail twice", async () => {
+    const { calls, fetchFn } = fakeGithub(routes());
+    await source(fetchFn).get?.(REPO, 7);
+    expect(calls.filter((c) => c.url.endsWith(`/pulls/7`))).toHaveLength(1);
+  });
+
   it("reads nothing extra for a merged, closed or draft pull request", async () => {
     for (const extra of [
       { state: "closed", merged_at: "2026-12-19T10:00:00Z" },

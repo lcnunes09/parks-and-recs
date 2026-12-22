@@ -1,5 +1,6 @@
 import {
   healthByPullRequest,
+  readyToMergePullRequests,
   type PullRequestRecord,
   type PullRequestSource,
   type ReadRepo,
@@ -486,5 +487,37 @@ describe("looking up old pull requests the list no longer shows (clear-stale-row
     named = [];
     await watch.poll();
     expect(looked).toHaveLength(4);
+  });
+
+  it("never keeps an old status for a looked-up pull request when a later look-up fails", async () => {
+    const readyOne: PullRequestRecord = {
+      ...rec(12),
+      health: { merge: "clean", checks: "passing" },
+    };
+    const lookups: Record<string, PullRequestRecord | Error> = { "o/r#12": readyOne };
+    const { watch } = setup([[rec(500)]], { named: () => ["o/r#12"], lookups });
+    await watch.poll();
+    expect(healthByPullRequest(watch.reading()).get("o/r#12")).toBe("ready");
+    // The next look-up gives nothing (allowance spent, refusal or network): the old "ready" must go.
+    delete lookups["o/r#12"];
+    await watch.poll();
+    const after = watch.reading().records.find((r) => r.number === 12);
+    expect(healthByPullRequest(watch.reading()).has("o/r#12")).toBe(false);
+    expect(readyToMergePullRequests(watch.reading())).toEqual([]);
+    expect(after?.health).toBeUndefined();
+    expect(after?.unread).toBe("read-failed");
+  });
+
+  it("marks a known open look-up not read yet when this pass did not reach it", async () => {
+    const readyOne: PullRequestRecord = { ...rec(12), health: { merge: "clean", checks: "passing" } };
+    const lookups: Record<string, PullRequestRecord | Error> = { "o/r#12": readyOne };
+    const { watch } = setup([[rec(500)]], { named: () => ["o/r#12"], lookups });
+    await watch.poll();
+    // A pass that cannot reach it (back-off after a miss) must not leave the earlier reading standing.
+    delete lookups["o/r#12"];
+    await watch.poll();
+    await watch.poll();
+    expect(healthByPullRequest(watch.reading()).has("o/r#12")).toBe(false);
+    expect(watch.reading().records.find((r) => r.number === 12)?.unread).toBeDefined();
   });
 });
