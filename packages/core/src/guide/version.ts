@@ -9,7 +9,7 @@ export const GUIDE_URL =
   "https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md";
 
 /** One whole number. Raise it by one whenever the guide's rules change. */
-export const GUIDE_VERSION = 3;
+export const GUIDE_VERSION = 4;
 
 export interface GuideChange {
   readonly version: number;
@@ -40,6 +40,13 @@ export const GUIDE_CHANGES: readonly GuideChange[] = [
       "The guide has a Technical standards section: Conventional Commits for commit messages and pull request titles, the other standards in one line each, and how to raise differences. The shared rules gain one pointer line, and the two green-checks lines are joined into one.",
     projectDoes:
       "Replace the rules in the project's instructions with the new block, once the owner agrees, and report any difference from the standards as a conflict.",
+  },
+  {
+    version: 4,
+    summary:
+      "The first shared rule lists the eight roles, says Generalist is the answer when unsure and says a thread started from the owner's message relies on its title tag. The guide's Starting a thread section gains a role table, and two new sections explain the project name and the owner's default model. The model rule now points to a Default model line in the block.",
+    projectDoes:
+      "Replace the rules in the project's instructions with the new block, once the owner agrees, and fill in the Default model line.",
   },
 ];
 

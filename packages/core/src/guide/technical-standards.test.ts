@@ -60,16 +60,15 @@ describe("every copy matches", () => {
 });
 
 describe("the version", () => {
-  it("is 3, and the change list names the Technical standards section", () => {
-    expect(GUIDE_VERSION).toBe(3);
-    expect(GUIDE_CHANGES.at(-1)?.version).toBe(3);
-    expect(GUIDE_CHANGES.at(-1)?.summary).toMatch(/Technical standards/);
-    expect(GUIDE_CHANGES.at(-1)?.projectDoes).toMatch(/replace the rules/i);
+  it("the change list for version 3 names the Technical standards section", () => {
+    const entry = GUIDE_CHANGES.find((change) => change.version === 3);
+    expect(entry?.summary).toMatch(/Technical standards/);
+    expect(entry?.projectDoes).toMatch(/replace the rules/i);
   });
 
   it("shows the same number at the top of the guide and in the copy block's first line", () => {
-    expect(guide).toMatch(/^Guide version: 3$/m);
-    expect(guide).toContain("Parks & Recs guide, version 3  (");
+    expect(guide.split("\n")).toContain(`Guide version: ${GUIDE_VERSION}`);
+    expect(guide).toContain(`Parks & Recs guide, version ${GUIDE_VERSION}  (`);
   });
 });
 

@@ -11,7 +11,7 @@ These are the last five lines of the standing rules (the list in
 
 1. Start each separate task in a new thread. When a thread has finished its task, do not carry on into unrelated work in it.
    Why: Every request re-reads the whole conversation, so a long thread costs more with each turn; a fresh thread starts small.
-2. Use the lightest model the owner has approved for the job: routine edits, lookups and writing on the lighter models, and the strongest model only for design, review and risky work. If that model is not already approved, ask the owner first.
+2. Run every thread on the default model named on the `Default model:` line (if it says none, ask the owner once and record the answer there). Use a lighter model for routine edits, lookups and writing, and a stronger one only for design, review and risky work, and only with the owner's approval; never switch model silently.
    Why: Lighter models cost less per answer, and routine work does not need the strongest one. The owner's model rule still decides which models are approved.
 3. Give wide searches, long test runs and long logs to a helper, so only a short summary comes back to the main thread.
    Why: A helper does the reading in its own conversation, so the long output never sits in the main thread being re-read on every turn.

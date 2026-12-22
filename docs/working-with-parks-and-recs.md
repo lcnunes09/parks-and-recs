@@ -1,6 +1,6 @@
 # Working with Parks & Recs
 
-Guide version: 3
+Guide version: 4
 
 Parks & Recs is a small 3D office on your computer where your AI agents show up working and relaxing. This guide is
 for any project that wants its agents to work well with it: a code project, a writing project or a project of
@@ -15,8 +15,8 @@ The owner approves this block once and it goes into the project's own instructio
 office keeps for every computer, plus the version of this guide the project follows.
 
 ```text
-Parks & Recs guide, version 3  (https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md)
-When you start a thread, begin its title with its role (for example `Builder: ...`) and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of its instructions.
+Parks & Recs guide, version 4  (https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md)
+Start every thread with its role. Begin its title with the role and a colon (`Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`, `Release keeper` or `Generalist`, which is the answer when no other fits), for example `Builder: Fix export`, and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of the instructions you write for it. A thread started straight from the owner's message has no instructions to write, so its title must carry the role.
 After you open a pull request, subscribe to its check and review activity and wait for the event instead of polling.
 Report to the owner only once checks have passed on the current head and the pull request merges cleanly.
 If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status, and never ask the owner to check whether checks are green.
@@ -30,15 +30,16 @@ Never merge, delete data or add a dependency without the owner's sign-off.
 Write pull requests, commits, code and specs in neutral product language: describe what changed and why, and never copy the owner's own words into them.
 Never include keys, tokens or other secrets in any message, file, commit or pull request.
 Start each separate task in a new thread. When a thread has finished its task, do not carry on into unrelated work in it.
-Use the lightest model the owner has approved for the job: routine edits, lookups and writing on the lighter models, and the strongest model only for design, review and risky work. If that model is not already approved, ask the owner first.
+Run every thread on the default model named on the `Default model:` line (if it says none, ask the owner once and record the answer there). Use a lighter model for routine edits, lookups and writing, and a stronger one only for design, review and risky work, and only with the owner's approval; never switch model silently.
 Give wide searches, long test runs and long logs to a helper, so only a short summary comes back to the main thread.
 Search first, then read only the part of a file you need, not the whole file.
 Use low effort for mechanical tasks and keep high effort for planning and hard problems.
 Differences kept on purpose by this project: none
+Default model: none
 ```
 
 - If your project already has instructions, do not paste over them: follow [Already have instructions?](#already-have-instructions).
-- The last line records the differences the owner chose to keep. "none" means the project follows the guide as written.
+- The last two lines are filled in by the owner. "Differences kept on purpose" records the differences the owner chose to keep ("none" means the project follows the guide as written). "Default model" records the owner's choice: see [Your default model](#your-default-model).
 - When the version in this block is lower than the version at the top of this page, read the [Changelog](#changelog).
 
 ## Handing this guide to a project
@@ -87,8 +88,8 @@ owner answers.
 
 ## Starting a thread
 
-- Begin the thread's title with its role and a colon, for example `Builder: Fix the export button`.
-- Put two lines at the very top of the thread's instructions, one under the other:
+- Begin the thread's title with its role and a colon, for example `Builder: Fix the export button`. This is the title tag.
+- When you write the thread's instructions, put two lines at the very top, one under the other:
 
   ```text
   Role: Builder
@@ -97,11 +98,48 @@ owner answers.
 
   `Feature: none` says the work has no feature. Use a short topic name of letters, numbers and dashes.
 
-- The role is exactly one of: `Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`,
-  `Release keeper` or `Generalist`. A request that does not clearly belong to one role is a `Generalist` thread. The
-  full table and what each role does are in [Seating threads](thread-seating.md).
+- Choose the role from the table. When the work does not clearly belong to one role, or mixes several, use `Generalist`.
 - Name branches `<type>/<topic>`, for example `feat/export-button`.
-- Do both the title and the two lines: either alone can be missed.
+
+| Role             | When to use it                                                                                          | Phase it covers                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `Spec writer`    | An idea or a change in behaviour: turns it into a spec and waits for the owner's approval               | Before any code is written          |
+| `UX designer`    | A screen or flow: draws it before it is built and checks it afterwards                                  | Design, and the check after a build |
+| `Builder`        | An approved change: writes it test first                                                                | Building                            |
+| `Quick fix`      | A small, well-understood fix, with a short chain                                                        | Building a small change             |
+| `Reviewer`       | A finished build: checks it against its spec before the owner sees it                                   | Review                              |
+| `QA tester`      | The main branch before a release, and after merges the owner will test by hand                          | Testing                             |
+| `Release keeper` | Merged work worth shipping: closes finished specs, writes notes and asks for a release; never publishes | Shipping                            |
+| `Generalist`     | Unclear or mixed work: works out the job, hands on to the right role and does not do later phases       | Any, to start                       |
+
+The full seating table is in [Seating threads](thread-seating.md).
+
+**Why both the title tag and the two lines.** The title tag is the one route every thread has, so always write it. The
+two lines are the most reliable route when you write the thread's instructions. The office still reads the role from
+the one that is present, so a thread with only one works. A thread with neither is seated as a Generalist with its role
+not chosen, and is flagged so the owner can pick one.
+
+**A thread started straight from the owner's own message.** The owner's message is that thread's first prompt, so there
+are no instructions of yours to put the two lines in. Its title must carry the role.
+
+## Your project's name
+
+The office names a project after its repository. Work with no repository, such as email or scheduled tasks, shows as
+"Other work" until the owner names it. The owner renames it from the Projects tab in the office. A name uses letters,
+numbers, spaces and `. _ : -`, is at most 40 characters and is unique among the projects.
+
+## Your default model
+
+Each owner chooses a default model once and records it on the `Default model:` line at the end of the copy-this block.
+Threads start on it, so no thread silently runs on a stronger and more costly model than the owner chose. On the
+computer, the office also keeps it in the team list.
+
+- Agents run every thread on the model on that line.
+- For routine edits, lookups and writing they use a lighter model. They use a stronger one only for design, review
+  and risky work, and only with the owner's approval.
+- If the line says "none" or is missing, ask the owner once and record the answer on the line.
+
+The owner of the Parks & Recs office uses Sonnet 5.5. That is an example only: each owner sets their own.
 
 ## Pull requests
 
@@ -238,6 +276,12 @@ If the introduction step is not available yet, tell the owner the agent exists a
 - Comparing instructions happens inside the project. Your instructions are never sent anywhere.
 
 ## Changelog
+
+### Version 4
+
+The first shared rule lists the eight roles, says Generalist is the answer when unsure and says a thread started from the owner's message relies on its title tag. The guide's Starting a thread section gains a role table, and two new sections explain the project name and the owner's default model. The model rule now points to a Default model line in the block.
+
+What a project does: Replace the rules in the project's instructions with the new block, once the owner agrees, and fill in the Default model line.
 
 ### Version 3
 

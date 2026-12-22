@@ -14,6 +14,7 @@ const RULES_FINGERPRINTS = new Map<number, string>([
   [1, "dcc8607c11084e84"],
   [2, "af6dd17463c53bdc"],
   [3, "99a038a756ddbce1"],
+  [4, "288cc640e0fa402d"],
 ]);
 
 const fingerprint = (text: string): string => createHash("sha256").update(text).digest("hex").slice(0, 16);
@@ -55,12 +56,13 @@ describe("the copy-this block", () => {
   it("is the version line, the rules one per line, then the kept differences", () => {
     const lines = guideBlock().split("\n");
     expect(lines[0]).toBe(guideVersionLine());
-    expect(lines.slice(1, -1)).toEqual([...STANDING_RULES]);
-    expect(lines.at(-1)).toBe("Differences kept on purpose by this project: none");
+    expect(lines.slice(1, -2)).toEqual([...STANDING_RULES]);
+    expect(lines.at(-2)).toBe("Differences kept on purpose by this project: none");
+    expect(lines.at(-1)).toBe("Default model: none");
   });
 
   it("carries the differences a project kept, on one line", () => {
-    expect(guideBlock("the default process is build, review, ship").split("\n").at(-1)).toBe(
+    expect(guideBlock("the default process is build, review, ship").split("\n").at(-2)).toBe(
       "Differences kept on purpose by this project: the default process is build, review, ship",
     );
   });
