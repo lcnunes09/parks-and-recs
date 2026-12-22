@@ -412,4 +412,15 @@ describe("a published release finishes the row (finish-release-row-when-publishe
 
     expect(projection.threads().waiting).toEqual([]);
   });
+
+  it("names every pull request its threads reported, once each (clear-stale-rows)", () => {
+    const { record, projection, clock } = setup();
+    projection.start();
+    record(makeEvent("prompt_received", { sessionId: "s1", pullRequest: "me/relay#2" }));
+    clock.advance(MINUTE);
+    record(makeEvent("prompt_received", { sessionId: "s1", pullRequest: "me/office#7" }));
+    record(makeEvent("prompt_received", { sessionId: "s2", pullRequest: "me/office#7" }));
+    record(makeEvent("prompt_received", { sessionId: "s3" }));
+    expect([...projection.pullRequestRefs()].sort()).toEqual(["me/office#7", "me/relay#2"]);
+  });
 });

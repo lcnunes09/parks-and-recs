@@ -32,7 +32,15 @@ export interface PullRequestWatchDeps {
    * adding the repository by hand (cleanup-gaps).
    */
   readonly heard?: () => readonly string[];
+  /**
+   * Every pull request the office's rows point to ("owner/repo#12"). One that is not among the newest ones the list
+   * returns is looked up on its own (clear-stale-rows), so an old merged pull request still settles its row.
+   */
+  readonly named?: () => readonly string[];
 }
+
+/** How many pull requests are looked up on their own in one reading; the rest wait for the next one. */
+export const LOOKUP_CAP = 10;
 
 /**
  * Keeps the latest pull request state in memory. It fails closed: no token, no repositories or a refused token mean
@@ -43,6 +51,8 @@ export class PullRequestWatch {
   private records: readonly PullRequestRecord[] = [];
   private readonly byRepo = new Map<string, PullRequestRecord[]>();
   private readonly states = new Map<string, RepoReadState>();
+  /** Pull requests found by a direct look-up, by "repo#number" in the case the repository is read under. */
+  private readonly looked = new Map<string, PullRequestRecord>();
   private status: PullRequestReading["status"];
   private failures = 0;
   private wait = WATCH_MIN_MS;
@@ -124,10 +134,11 @@ export class PullRequestWatch {
           }
         }
       }
+      await this.lookUp(current);
     } finally {
       this.deps.source.endPass?.();
     }
-    const all = current.flatMap((r) => this.byRepo.get(r.repo) ?? []);
+    const all = current.flatMap((r) => [...(this.byRepo.get(r.repo) ?? []), ...this.foundIn(r.repo)]);
     const changed = JSON.stringify(all) !== JSON.stringify(this.records);
     this.records = all;
     this.checkedAt = Date.now();
@@ -149,6 +160,52 @@ export class PullRequestWatch {
     // The first good read is news even when it finds nothing: the office goes from not connected to connected.
     this.tell();
     return this.wait;
+  }
+
+  private foundIn(repo: string): PullRequestRecord[] {
+    return [...this.looked.values()].filter((r) => r.repo === repo);
+  }
+
+  /**
+   * Looks up, one by one and read-only, the pull requests rows name that the list did not hold. Fails closed: a
+   * look-up that fails or finds nothing leaves no fact, so the row stays as it is. A merged or closed one never
+   * changes and is kept while a row names it; an open one is read again each pass.
+   */
+  private async lookUp(current: readonly ReadRepo[]): Promise<void> {
+    const source = this.deps.source;
+    if (this.deps.named === undefined || source.get === undefined) return;
+    const readable = new Map(
+      current.filter((r) => this.states.get(r.repo) === "read").map((r) => [r.repo.toLowerCase(), r.repo]),
+    );
+    const wanted = new Map<string, { repo: string; number: number }>();
+    for (const ref of this.deps.named()) {
+      const [name, num] = ref.split("#");
+      const repo = readable.get((name ?? "").toLowerCase());
+      const number = Number(num);
+      if (repo === undefined || !Number.isSafeInteger(number) || number < 1) continue;
+      const listed = this.byRepo.get(repo) ?? [];
+      if (listed.some((r) => r.number === number)) continue;
+      wanted.set(`${repo}#${String(number)}`, { repo, number });
+    }
+    // What no row names any more is forgotten.
+    for (const key of [...this.looked.keys()]) if (!wanted.has(key)) this.looked.delete(key);
+    // Never-looked-up first, oldest (lowest number) first; still-open ones last. Merged and closed are final.
+    const rank = (key: string) => (this.looked.has(key) ? 1 : 0);
+    const todo = [...wanted.entries()]
+      .filter(([key]) => {
+        const state = this.looked.get(key)?.state;
+        return state !== "merged" && state !== "closed";
+      })
+      .sort(([ka, a], [kb, b]) => rank(ka) - rank(kb) || a.number - b.number)
+      .slice(0, LOOKUP_CAP);
+    for (const [key, { repo, number }] of todo) {
+      try {
+        const record = await source.get(repo, number);
+        if (record !== undefined) this.looked.set(key, record);
+      } catch {
+        // One failed look-up must not fail the reading: that pull request just has no fact this time.
+      }
+    }
   }
 
   private fingerprint(): string {

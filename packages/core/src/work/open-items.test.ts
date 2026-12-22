@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ARCHIVE_AFTER_MS,
   MERGE_GRACE_MS,
+  STALE_ANSWER_MS,
   archiveReasonOf,
   featureCandidate,
   loneCandidate,
@@ -59,7 +60,7 @@ describe("what is settled (no clock needed)", () => {
     expect(archiveReasonOf(ask({ waiting: false, pullRequest: "o/r#1" }), NOW, facts)).toBeUndefined();
   });
 
-  it("a quiet row is archived by a merged pull request, but never by quiet time alone", () => {
+  it("a quiet row with a pull request is archived by a merged pull request, but never by quiet time alone", () => {
     const merged: PullRequestFacts = new Map([["o/r#1", { state: "merged" }]]);
     const quiet = ask({ waiting: false, idle: true, pullRequest: "o/r#1", lastNewsAt: NOW - 9 * HOUR });
     expect(archiveReasonOf(quiet, NOW, merged)).toMatchObject({ reason: "merged" });
@@ -111,7 +112,7 @@ describe("a leftover ask (the injected clock decides)", () => {
 
   it("is archived at 4 hours, with the time it was archived", () => {
     const found = archiveReasonOf(ask({ lastNewsAt: NOW - 4 * HOUR }), NOW, noFacts);
-    expect(found).toEqual({ reason: "quiet", at: NOW });
+    expect(found).toEqual({ reason: "quiet", at: NOW, after: ARCHIVE_AFTER_MS });
   });
 
   it("is not archived when work goes on without an ask", () => {
@@ -290,5 +291,72 @@ describe("a row settles only when every pull request has ended (show-one-line-pe
       pullRequests: ["o/r#2", "o/r#1"],
     });
     expect(candidate.pullRequests).toEqual(["o/r#2", "o/r#1"]);
+  });
+});
+
+describe("answered and quiet rows with no pull request leave sooner (clear-stale-rows)", () => {
+  const MIN = 60_000;
+  const answered = (extra: Partial<OpenCandidate> = {}): OpenCandidate =>
+    ask({ needsOwner: false, ...extra });
+  const quiet = (extra: Partial<OpenCandidate> = {}): OpenCandidate =>
+    ask({ waiting: false, idle: true, needsOwner: false, ...extra });
+
+  it("keeps the shorter period in one place: 45 minutes", () => {
+    expect(STALE_ANSWER_MS).toBe(45 * MIN);
+  });
+
+  it("archives an answered row with no pull request at 45 minutes, not at 44", () => {
+    expect(archiveReasonOf(answered({ lastNewsAt: NOW - 44 * MIN }), NOW, noFacts)).toBeUndefined();
+    expect(archiveReasonOf(answered({ lastNewsAt: NOW - 45 * MIN }), NOW, noFacts)).toEqual({
+      reason: "quiet",
+      at: NOW,
+      after: STALE_ANSWER_MS,
+    });
+  });
+
+  it("archives a quiet row with no pull request at 45 minutes, not at 44", () => {
+    expect(archiveReasonOf(quiet({ lastNewsAt: NOW - 44 * MIN }), NOW, noFacts)).toBeUndefined();
+    expect(archiveReasonOf(quiet({ lastNewsAt: NOW - 45 * MIN }), NOW, noFacts)?.reason).toBe("quiet");
+  });
+
+  it("keeps 4 hours for a question, an approval or a permission prompt", () => {
+    const asking = ask({ needsOwner: true });
+    expect(archiveReasonOf({ ...asking, lastNewsAt: NOW - 3 * HOUR }, NOW, noFacts)).toBeUndefined();
+    expect(archiveReasonOf({ ...asking, lastNewsAt: NOW - 4 * HOUR }, NOW, noFacts)).toMatchObject({
+      after: ARCHIVE_AFTER_MS,
+    });
+    // A row that does not say what it is keeps the longer period (fail closed).
+    expect(archiveReasonOf(ask({ lastNewsAt: NOW - 3 * HOUR }), NOW, noFacts)).toBeUndefined();
+  });
+
+  it("never archives by quiet time alone a row that has an open pull request", () => {
+    const open: PullRequestFacts = new Map([["o/r#1", { state: "open" }]]);
+    expect(
+      archiveReasonOf(quiet({ pullRequest: "o/r#1", lastNewsAt: NOW - 2 * HOUR }), NOW, open),
+    ).toBeUndefined();
+    expect(
+      archiveReasonOf(answered({ pullRequest: "o/r#1", lastNewsAt: NOW - 2 * HOUR }), NOW, open),
+    ).toBeUndefined();
+    expect(
+      archiveReasonOf(quiet({ pullRequests: ["o/r#1"], lastNewsAt: NOW - 2 * HOUR }), NOW, noFacts),
+    ).toBeUndefined();
+  });
+
+  it("does not archive work that is going on, or a row never heard from", () => {
+    expect(
+      archiveReasonOf(
+        { key: "w", waiting: false, needsOwner: false, lastNewsAt: NOW - 9 * HOUR },
+        NOW,
+        noFacts,
+      ),
+    ).toBeUndefined();
+    const { lastNewsAt: _unused, ...unheard } = answered();
+    expect(archiveReasonOf(unheard, NOW, noFacts)).toBeUndefined();
+  });
+
+  it("comes home when the thread speaks again", () => {
+    const old = answered({ lastNewsAt: NOW - 2 * HOUR });
+    expect(archiveReasonOf(old, NOW, noFacts)?.reason).toBe("quiet");
+    expect(archiveReasonOf({ ...old, lastNewsAt: NOW - 5 * MIN }, NOW, noFacts)).toBeUndefined();
   });
 });

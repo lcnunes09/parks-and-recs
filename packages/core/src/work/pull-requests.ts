@@ -121,6 +121,12 @@ export function minutesBehind(readAt: number | undefined, now: number): number |
 export interface PullRequestSource {
   list(repo: string): Promise<readonly PullRequestRecord[]>;
   /**
+   * One pull request on its own, for a pull request that fell out of the newest ones `list` returns
+   * (clear-stale-rows). Read-only, the same five fields. Undefined when GitHub does not say (not found, refused,
+   * not a pull request): that is "no claim", never a guess, and it never means the token is bad.
+   */
+  get?(repo: string, number: number): Promise<PullRequestRecord | undefined>;
+  /**
    * A pass reads every repository once. Within one, the cap on detail reads is one budget shared across repositories
    * (newest open pull request first within each). Optional: a source without passes treats each `list` as its own pass.
    */

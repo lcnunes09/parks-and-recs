@@ -247,6 +247,8 @@ export async function startOffice({
     ...(foundRepos !== undefined ? { found: foundRepos } : {}),
     // Repositories named by notes are read too (read-only); `projection` exists by the time the first read runs.
     heard: () => projection.pullRequestRepos(),
+    // Pull requests older than the newest the list returns are looked up one by one (clear-stale-rows).
+    named: () => projection.pullRequestRefs(),
     changed: () => {
       projection.refresh();
       bus.publish({ kind: "pull_requests_changed" });

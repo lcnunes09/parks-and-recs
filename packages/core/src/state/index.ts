@@ -4,6 +4,7 @@ export {
   QUIET_PERIODS_MS,
   REPLY_GRACE_MS,
   WAIT_FOR_OWNER_MS,
+  STALE_ANSWER_MS,
   type WorkState,
 } from "./work-states.ts";
 export type { AgentLook, Clock, ModelChoice, Roster, RosterAgent, Shift } from "./ports.ts";

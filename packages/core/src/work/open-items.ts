@@ -1,4 +1,4 @@
-import { WAIT_FOR_OWNER_MS } from "../state/work-states.ts";
+import { STALE_ANSWER_MS, WAIT_FOR_OWNER_MS } from "../state/work-states.ts";
 import type { FeatureView, LoneRow } from "./features.ts";
 import { RELEASE_GRACE_MS } from "./release-publish.ts";
 
@@ -12,6 +12,8 @@ import { RELEASE_GRACE_MS } from "./release-publish.ts";
 
 /** How long an ask may go without news before it moves to the Archive. Tune it here only. */
 export const ARCHIVE_AFTER_MS = WAIT_FOR_OWNER_MS;
+
+export { STALE_ANSWER_MS };
 
 /**
  * A note this soon after a pull request ended is the thread closing up (answering the merge notice), not new work,
@@ -45,6 +47,12 @@ export interface OpenCandidate {
    * being merged or closed does (a finished piece of work must not stay at home just because it asks nothing).
    */
   readonly idle?: boolean;
+  /**
+   * It asks the owner something (a question, an approval or a permission prompt). Such a row keeps the long quiet
+   * period. `false` marks a row that only has an answer or is quiet; absent is treated as asking, so an unsure row is
+   * never rushed (clear-stale-rows).
+   */
+  readonly needsOwner?: boolean;
   /** When its thread last sent news, in milliseconds since the epoch; absent when never heard. */
   readonly lastNewsAt?: number;
   /** The pull request it opened ("owner/repo#12"). */
@@ -61,6 +69,8 @@ export interface OpenCandidate {
 export interface Archived<T extends OpenCandidate> {
   readonly item: T;
   readonly reason: ArchiveReason;
+  /** For "quiet": how long the quiet period was, in milliseconds, so the Archive can say it. */
+  readonly after?: number;
   /** When it moved to the Archive, for "archived 2 h ago". */
   readonly at: number;
 }
@@ -82,7 +92,7 @@ export function archiveReasonOf(
   item: OpenCandidate,
   now: number,
   facts: PullRequestFacts,
-): { readonly reason: ArchiveReason; readonly at: number } | undefined {
+): { readonly reason: ArchiveReason; readonly at: number; readonly after?: number } | undefined {
   // Work that is going on is still alive, whatever its pull request says: a merged thread may start again.
   if (!item.waiting && item.idle !== true && item.publishedAt === undefined) return undefined;
 
@@ -100,9 +110,13 @@ export function archiveReasonOf(
     const again = item.lastNewsAt !== undefined && item.lastNewsAt > item.publishedAt + RELEASE_GRACE_MS;
     if (!again) return { reason: "published", at: item.publishedAt };
   }
-  if (!item.waiting) return undefined;
-  if (item.lastNewsAt !== undefined && now - item.lastNewsAt >= ARCHIVE_AFTER_MS) {
-    return { reason: "quiet", at: item.lastNewsAt + ARCHIVE_AFTER_MS };
+  // Quiet time: a row with a pull request keeps the long period and, when it only sits quiet, is settled by the pull
+  // request alone. A row with none and nothing to ask the owner leaves sooner (clear-stale-rows).
+  const hasPullRequest = (item.pullRequests?.length ?? 0) > 0 || item.pullRequest !== undefined;
+  if (!item.waiting && (item.idle !== true || hasPullRequest)) return undefined;
+  const period = !hasPullRequest && item.needsOwner === false ? STALE_ANSWER_MS : ARCHIVE_AFTER_MS;
+  if (item.lastNewsAt !== undefined && now - item.lastNewsAt >= period) {
+    return { reason: "quiet", at: item.lastNewsAt + period, after: period };
   }
   return undefined;
 }

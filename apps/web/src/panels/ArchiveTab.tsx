@@ -147,7 +147,7 @@ export function ArchiveTab({
                     <div key={day}>
                       <h3 className="archive-day">{day}</h3>
                       <ul className="archive-list">
-                        {rows.map(({ row, reason: why, at }) => (
+                        {rows.map(({ row, reason: why, at, after }) => (
                           <li key={row.key} className="archive-row">
                             <div>
                               <div className="archive-name">{row.title}</div>
@@ -163,7 +163,7 @@ export function ArchiveTab({
                             </div>
                             <div className="archive-side">
                               <span className="archive-why">
-                                {archiveReasonWords(why, publishedVersionOf(row))}
+                                {archiveReasonWords(why, publishedVersionOf(row), after)}
                               </span>
                               <span>{archivedAgoWords(at, now)}</span>
                               <span className="archive-links">

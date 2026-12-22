@@ -2,8 +2,16 @@ import { ARCHIVE_AFTER_MS, type ArchiveReason } from "@parks-and-recs/core";
 import { publishedWords } from "./release-row-words.ts";
 import type { ArchivedRow } from "./thread-panel.ts";
 
+/** "45 minutes", "1 hour", "4 hours": the quiet period the row went by (clear-stale-rows). */
+function quietWords(ms: number): string {
+  const minutes = Math.round(ms / 60_000);
+  if (minutes < 60) return `${String(minutes)} minutes`;
+  const hours = Math.round(minutes / 60);
+  return hours === 1 ? "1 hour" : `${String(hours)} hours`;
+}
+
 /** Why work is in the Archive, in plain words (clear-stale-approvals). */
-export function archiveReasonWords(reason: ArchiveReason, version?: string): string {
+export function archiveReasonWords(reason: ArchiveReason, version?: string, quietMs?: number): string {
   switch (reason) {
     case "merged":
       return "Pull request merged";
@@ -12,7 +20,7 @@ export function archiveReasonWords(reason: ArchiveReason, version?: string): str
     case "published":
       return version === undefined ? "Release published" : publishedWords(version);
     case "quiet":
-      return `No news for ${String(ARCHIVE_AFTER_MS / 3_600_000)} hours`;
+      return `No news for ${quietWords(quietMs ?? ARCHIVE_AFTER_MS)}`;
   }
 }
 
