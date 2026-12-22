@@ -48,3 +48,34 @@ The guide version SHALL go up by one with a change-list entry, so a project on t
 #### Scenario: A project is behind
 - **WHEN** a project follows version 3 and the guide is at version 4
 - **THEN** the change list says what changed and what the project does
+
+### Requirement: The guide says how a project gets its name
+The guide SHALL say the office names a project after its repository, that work with no repository is shown as "Other
+work", and that the owner names it from the Projects tab.
+
+#### Scenario: A project with no repository
+- **WHEN** an agent or owner reads the section
+- **THEN** it says the project shows as "Other work" until named in the Projects tab
+- **AND** it gives the allowed characters and length of a name
+
+### Requirement: The owner's default model is recorded and followed
+The guide SHALL tell each owner to choose a default model once and record it on a `Default model:` line of the copy-this
+block, and SHALL tell agents to start threads on it, to use a lighter model for routine work, and to ask the owner
+before using a stronger one.
+
+#### Scenario: A new project starts a thread
+- **WHEN** an agent in a project follows the block and starts a thread
+- **THEN** it uses the model on the `Default model:` line
+- **AND** it does not switch to a stronger model without the owner's approval
+
+#### Scenario: The line says none
+- **WHEN** the line is "none" or absent
+- **THEN** the agent asks the owner once which model to use and records the answer on the line
+
+#### Scenario: Different owners, different defaults
+- **WHEN** an owner of another project reads the guide
+- **THEN** it says the Parks & Recs owner's default is only an example and each owner sets their own
+
+#### Scenario: The list stays at its cap
+- **WHEN** the shared rules are counted
+- **THEN** the model rule is rewritten in place and the count is unchanged
