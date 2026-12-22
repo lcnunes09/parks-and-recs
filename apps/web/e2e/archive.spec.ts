@@ -1,14 +1,17 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TestOffice } from "./office.ts";
 
-const office = new TestOffice();
+let office: TestOffice;
 const HOUR = 3_600_000;
 
-test.beforeAll(async () => {
+// A fresh office for each case: a thread that answered and then went quiet leaves for the Archive after 45 minutes,
+// so the first case's threads would otherwise age into the second case's Archive (clear-stale-rows).
+test.beforeEach(async () => {
+  office = new TestOffice();
   await office.start();
 });
 
-test.afterAll(async () => {
+test.afterEach(async () => {
   await office.remove();
 });
 
@@ -92,7 +95,7 @@ for (const { hour, heading } of CLOCKS) {
     await page.getByRole("tab", { name: "Office" }).click();
     await expect(page.getByRole("button", { name: /^Archive, / })).toHaveCount(0);
 
-    // The office is shared by both clocks: settle the fresh ask too, so it cannot age into the next case's Archive.
+    // Settle the fresh ask too, so the case ends with nothing waiting.
     await office.post("prompt_received", "builder", {
       sessionId: `${id}-fresh`,
       sessionName: "Builder: Fix the fresh thing",
