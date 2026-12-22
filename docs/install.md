@@ -138,7 +138,7 @@ block in their own project.
 ### Standing rules in your personal instructions (optional)
 
 `office:connect-claude` also offers, and asks first, to add a short block to `~/.claude/CLAUDE.md` so that every
-Claude session on this computer follows the same standing rules: start a thread with its role, subscribe to a pull
+Claude session on this computer follows the same standing rules: start a thread with its role (title tag and the two lines, Generalist when unsure), run threads on the owner's default model, subscribe to a pull
 request's check and review activity after opening it instead of polling, report only when checks have passed on the
 current head and it merges cleanly, re-check at once when told a pull request is green, and never ask you to check
 status, and follow the guide's Technical standards for commit messages and pull request titles. For a project that has a build step, they also have a Reviewer check each build before you hear about it

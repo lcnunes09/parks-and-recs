@@ -16,7 +16,8 @@ What is checked in the code today is stated as fact. What could not be tested fr
 2. Each **project** carries a short block of standing instructions (below), so every thread it starts names its
    role and feature, and reports pull requests the same way.
 3. The **thread starter** (the coordinator, or whoever begins a thread) puts the role in the title and at the top of
-   the instructions.
+   the instructions. A thread started straight from the owner's message has no instructions to write, so its title
+   carries the role; when no role fits, the role is `Generalist`.
 
 The office learns about a cloud thread through a small helper (the _reporter_) that the setup line installs in the
 cloud computer. The reporter sends short status notes to the owner's own relay, and the owner's office collects
@@ -105,7 +106,7 @@ Not showing? See [Part 4](#part-4-checklist-and-fixes).
 ## Part 2. What goes in each project's instructions
 
 The rules every project follows (roles at the top of a thread, following pull requests, review and QA, release
-requests, command help, the technical standards for commits and pull request titles, and the guide version) live once, in the block at the top of
+requests, command help, the technical standards for commits and pull request titles, the default model, and the guide version) live once, in the block at the top of
 [Working with Parks & Recs](working-with-parks-and-recs.md#copy-this-into-your-projects-instructions). Commit that
 block into the project's instructions; do not copy it anywhere else, so it cannot drift.
 

@@ -17,8 +17,8 @@ describe("the five lean habits in the standing rules", () => {
     expect(STANDING_RULES.slice(0, -5)).toHaveLength(13);
   });
 
-  it("ask before using a model the owner has not approved", () => {
-    expect(LEAN_HABITS[1]).toMatch(/not already approved, ask the owner first/);
+  it("ask before using a stronger model", () => {
+    expect(LEAN_HABITS[1]).toMatch(/only with the owner's approval/);
   });
 });
 

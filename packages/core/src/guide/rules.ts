@@ -6,7 +6,7 @@
 import { LEAN_HABITS } from "./lean-habits.ts";
 
 export const STANDING_RULES: readonly string[] = [
-  "When you start a thread, begin its title with its role (for example `Builder: ...`) and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of its instructions.",
+  "Start every thread with its role. Begin its title with the role and a colon (`Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`, `Release keeper` or `Generalist`, which is the answer when no other fits), for example `Builder: Fix export`, and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of the instructions you write for it. A thread started straight from the owner's message has no instructions to write, so its title must carry the role.",
   "After you open a pull request, subscribe to its check and review activity and wait for the event instead of polling.",
   "Report to the owner only once checks have passed on the current head and the pull request merges cleanly.",
   "If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status, and never ask the owner to check whether checks are green.",

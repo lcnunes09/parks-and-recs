@@ -166,8 +166,8 @@ describe("connection rows", () => {
 
   it("holds the same rules the setup command writes", () => {
     expect(STANDING_RULES.length).toBeGreaterThan(3);
-    // The version line and the kept-differences line surround the rules.
-    expect(rulesToPaste().split("\n")).toHaveLength(STANDING_RULES.length + 2);
+    // The version line, the kept-differences line and the default-model line surround the rules.
+    expect(rulesToPaste().split("\n")).toHaveLength(STANDING_RULES.length + 3);
   });
 });
 
