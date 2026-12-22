@@ -101,6 +101,13 @@ function checksOf(runs: unknown, statuses: unknown): PullRequestHealth["checks"]
   return "passing";
 }
 
+/** The record with its health, and the reason it still has no status when the checks cannot be read. */
+function withReading(record: PullRequestRecord, health: PullRequestHealth): PullRequestRecord {
+  const unread =
+    health.checks === "unreadable" && health.merge !== "conflicts" ? "checks-refused" : undefined;
+  return { ...record, health, ...(unread !== undefined ? { unread } : {}) };
+}
+
 export function githubPullRequestSource(settings: GithubSettings): PullRequestSource {
   const doFetch = settings.fetch ?? fetch;
   const now = settings.now ?? (() => Date.now());
@@ -158,6 +165,42 @@ export function githubPullRequestSource(settings: GithubSettings): PullRequestSo
     return { merge, checks: checksOf(await runs.json(), await statuses.json()), readAt };
   }
 
+  /**
+   * Gives one open pull request its health, or says why it has none (say-when-pr-checks-unread): checks the token
+   * cannot read, a failed read, or "not yet" when the shared per-pass cap or the hourly allowance is spent. A
+   * changed pull request is looked at again at once; an unchanged one is reused for a couple of minutes.
+   */
+  async function readWithHealth(record: PullRequestRecord, marker: Marker): Promise<PullRequestRecord> {
+    const key = `${record.repo}#${String(record.number)}`;
+    const kept = cache.get(key);
+    const every = remaining < HEALTH_LOW_ALLOWANCE ? HEALTH_SLOW_EVERY_MS : HEALTH_EVERY_MS;
+    const same =
+      kept !== undefined && kept.marker.sha === marker.sha && kept.marker.updated === marker.updated;
+    // Fresh enough, or unchanged since the last look: reuse it. A changed pull request is looked at again at once.
+    if (kept !== undefined && same && now() - kept.readAt < every) return withReading(record, kept.health);
+    const spent = remaining <= 0 && now() < resetsAt;
+    if (passReads >= HEALTH_CAP || spent) {
+      // Not read in this pass: no status, never an old one (show-one-line-per-pull-request).
+      return { ...record, unread: "not-yet" };
+    }
+    passReads += 1;
+    let health: PullRequestHealth | undefined;
+    try {
+      health = await healthOf(record.repo, record.number);
+    } catch {
+      // A failed detail read must not fail the reading: this one pull request simply shows no status.
+      health = undefined;
+    }
+    if (health === undefined) {
+      cache.delete(key);
+      return { ...record, unread: "read-failed" };
+    }
+    // While GitHub has not worked the merge out, ask again at the next reading instead of waiting two minutes.
+    if (health.merge === "unknown") cache.delete(key);
+    else cache.set(key, { marker, readAt: now(), health });
+    return withReading(record, health);
+  }
+
   return {
     beginPass() {
       inPass = true;
@@ -174,8 +217,13 @@ export function githubPullRequestSource(settings: GithubSettings): PullRequestSo
       const response = await get(`/repos/${repo}/pulls/${String(number)}`);
       // Unlike the list, a refusal here is about this one pull request: no record, and GitHub is not "not connected".
       if (!response.ok) return undefined;
-      const record = recordOf(repo, await response.json());
-      return record?.number === number ? record : undefined;
+      const body: unknown = await response.json();
+      const record = recordOf(repo, body);
+      if (record?.number !== number) return undefined;
+      // An open pull request is read for health too, from the same per-pass budget as the list.
+      if (record.state !== "open") return record;
+      if (!inPass) passReads = 0;
+      return readWithHealth(record, markerOf(body));
     },
     async list(repo) {
       // Without a pass around it, one repository is its own pass.
@@ -207,38 +255,7 @@ export function githubPullRequestSource(settings: GithubSettings): PullRequestSo
         if (marker === undefined) continue;
         const key = `${repo}#${String(record.number)}`;
         seen.add(key);
-        const kept = cache.get(key);
-        const every = remaining < HEALTH_LOW_ALLOWANCE ? HEALTH_SLOW_EVERY_MS : HEALTH_EVERY_MS;
-        const same =
-          kept !== undefined && kept.marker.sha === marker.sha && kept.marker.updated === marker.updated;
-        // Fresh enough, or unchanged since the last look: reuse it. A changed pull request is looked at again at once.
-        if (kept !== undefined && same && now() - kept.readAt < every) {
-          done.set(record.number, { ...record, health: kept.health });
-          continue;
-        }
-        const spent = remaining <= 0 && now() < resetsAt;
-        if (passReads >= HEALTH_CAP || spent) {
-          // Not read in this pass: no status, never an old one (show-one-line-per-pull-request).
-          done.set(record.number, record);
-          continue;
-        }
-        passReads += 1;
-        let health: PullRequestHealth | undefined;
-        try {
-          health = await healthOf(repo, record.number);
-        } catch {
-          // A failed detail read must not fail the reading: this one pull request simply shows no status.
-          health = undefined;
-        }
-        if (health === undefined) {
-          cache.delete(key);
-          done.set(record.number, record);
-          continue;
-        }
-        // While GitHub has not worked the merge out, ask again at the next reading instead of waiting two minutes.
-        if (health.merge === "unknown") cache.delete(key);
-        else cache.set(key, { marker, readAt: now(), health });
-        done.set(record.number, { ...record, health });
+        done.set(record.number, await readWithHealth(record, marker));
       }
       // Everything is handed on in the order GitHub listed it, whatever order the reading was done in.
       const out = records.map((r) => done.get(r.number) ?? r);

@@ -24,6 +24,7 @@ import { KeyHelp } from "./panels/KeyHelp.tsx";
 import { OfflineBanner } from "./panels/OfflineBanner.tsx";
 import { ProjectsTab } from "./panels/ProjectsTab.tsx";
 import { SummaryLine } from "./panels/SummaryLine.tsx";
+import { NewVersionNote } from "./panels/NewVersionNote.tsx";
 import { ReadyToMergePill } from "./panels/ReadyToMergePill.tsx";
 import { Tabs } from "./panels/Tabs.tsx";
 import { useReadyToMerge } from "./panels/use-ready-to-merge.ts";
@@ -35,6 +36,8 @@ import type { AnswerQuestion, ModelAction } from "./panels/ModelRule.tsx";
 import {
   MODEL_TOOL,
   healthByPullRequest,
+  unreadLookup,
+  unreadCount,
   healthReadAtByPullRequest,
   lampStates,
   pullRequestFactsOf,
@@ -57,6 +60,7 @@ import {
   readyOwners,
   type FullLook,
   type ReleasesView,
+  isPageStale,
 } from "./office-model/index.ts";
 import { createLifeStore, type LifeStore } from "./store/life-store.ts";
 import { rowsOf, type AgentRow, type OfficeStore } from "./store/office-store.ts";
@@ -177,6 +181,8 @@ export function App({
 }: AppProps) {
   const status = useStore(store, (s) => s.status);
   const version = useStore(store, (s) => s.version);
+  const loadedVersion = useStore(store, (s) => s.loadedVersion);
+  const chatHasText = useStore(store, (s) => s.chatHasText);
   const device = useStore(store, (s) => s.device);
   const team = useStore(store, (s) => s.team);
   const heardAgents = useStore(store, (s) => s.agents);
@@ -200,6 +206,9 @@ export function App({
   // Only from a fresh reading: an old or not-connected one gives no status, so a stale "Ready to merge" cannot show.
   const pullRequestHealth = useMemo(() => healthByPullRequest(pullRequests), [pullRequests]);
   const pullRequestReadAt = useMemo(() => healthReadAtByPullRequest(pullRequests), [pullRequests]);
+  // Why an open pull request has no status: only a quiet line on its row, never counted in Needs you.
+  const pullRequestUnread = useMemo(() => unreadLookup(pullRequests), [pullRequests]);
+  const notReadCount = useMemo(() => unreadCount(pullRequests), [pullRequests]);
   const releases = useStore(store, (s) => s.releases);
   const connections = useStore(store, (s) => s.connections);
   const [releaseOpen, setReleaseOpen] = useState<string | undefined>();
@@ -290,6 +299,7 @@ export function App({
         pullRequestFacts,
         pullRequestHealth,
         pullRequestReadAt,
+        pullRequestUnread,
         releases,
       }),
     [
@@ -301,6 +311,7 @@ export function App({
       pullRequestFacts,
       pullRequestHealth,
       pullRequestReadAt,
+      pullRequestUnread,
       releases,
     ],
   );
@@ -374,6 +385,7 @@ export function App({
     pullRequestFacts,
     pullRequestHealth,
     pullRequestReadAt,
+    pullRequestUnread,
     releases,
   });
   const panelGroups = builtPanel.groups;
@@ -428,6 +440,14 @@ export function App({
           <p className="note">The 3D room is unavailable in this browser. Everything else still works.</p>
         )
       )}
+      {isPageStale(loadedVersion, version) && (
+        <NewVersionNote
+          unsentChat={chatHasText}
+          onReload={() => {
+            window.location.reload();
+          }}
+        />
+      )}
       <NoDeskLabel
         count={noDeskCount({ ...builtPanel, groups: visibleGroups(panelGroups, projectsShown) })}
         onOpen={() => {
@@ -460,6 +480,7 @@ export function App({
           pullRequestFacts={pullRequestFacts}
           pullRequestHealth={pullRequestHealth}
           pullRequestReadAt={pullRequestReadAt}
+          pullRequestUnread={pullRequestUnread}
           count={waitingOnYou}
           onSelect={select}
           chosen={projectsShown}
@@ -515,6 +536,7 @@ export function App({
             phone={narrow}
             owners={readyOwnersByKey}
             pulse={readyToMerge.pulse}
+            notRead={notReadCount}
           />
         }
         tabs={[
@@ -550,6 +572,7 @@ export function App({
                 pullRequestHealth={pullRequestHealth}
                 pullRequestFacts={pullRequestFacts}
                 pullRequestReadAt={pullRequestReadAt}
+                pullRequestUnread={pullRequestUnread}
                 ceoLook={ceoLook}
                 onOpenYou={() => {
                   openYou(true);

@@ -82,6 +82,7 @@ export function PullRequestLinesView({
             key={line.ref.toLowerCase()}
             pullRequest={{ href, badge }}
             status={line.status}
+            {...(line.unread !== undefined ? { unread: line.unread } : {})}
             {...(line.readMinutes !== undefined ? { readMinutesAgo: line.readMinutes } : {})}
             hideReady={hideReady}
             {...(lines.spansRepos ? { repoName: line.repoName } : {})}

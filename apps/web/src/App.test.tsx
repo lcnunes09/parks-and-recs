@@ -667,3 +667,33 @@ describe("App", () => {
     expect(screen.getAllByRole("meter")).toHaveLength(5);
   });
 });
+
+describe("App: the page is older than the office (say-when-pr-checks-unread)", () => {
+  const snap = (version: string) => ({ type: "snapshot" as const, version, team, agents: [] });
+
+  it("shows a quiet new-version note once the office reports another release, and never before", () => {
+    const store = createOfficeStore();
+    store.getState().apply(snap("v0.19.2"));
+    render(<App store={store} clock={() => NOW} />);
+    expect(screen.queryByText("A new version is ready")).toBeNull();
+    act(() => {
+      store.getState().apply(snap("v0.19.2"));
+    });
+    expect(screen.queryByText("A new version is ready")).toBeNull();
+    act(() => {
+      store.getState().apply(snap("v0.20.0"));
+    });
+    expect(screen.getByText("A new version is ready").closest("[role=status]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Reload" })).toBeDefined();
+  });
+
+  it("stays quiet when running from a copy of the code", () => {
+    const store = createOfficeStore();
+    store.getState().apply(snap("dev"));
+    render(<App store={store} clock={() => NOW} />);
+    act(() => {
+      store.getState().apply(snap("v0.20.0"));
+    });
+    expect(screen.queryByText("A new version is ready")).toBeNull();
+  });
+});

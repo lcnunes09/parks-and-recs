@@ -26,6 +26,13 @@ export {
 } from "./features.ts";
 export {
   healthByPullRequest,
+  isUnreadReason,
+  pullRequestUnread,
+  unreadLookup,
+  type UnreadLookup,
+  unreadCount,
+  unreadWords,
+  type PullRequestUnreadReason,
   readyToMergePullRequests,
   type ReadyToMergeEntry,
   healthReadAtByPullRequest,

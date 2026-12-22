@@ -307,6 +307,28 @@ describe("parseMessage: pull requests (read-pr-state-for-phases)", () => {
     });
   });
 
+  it("keeps a not-read reason only when it is one of the four fixed words", () => {
+    const open = { repo: "o/r", number: 4, branch: "b", state: "open" };
+    const reading = {
+      status: "connected",
+      records: [
+        { ...open, unread: "read-failed" },
+        { ...open, number: 5, unread: "SECRET TEXT FROM GITHUB" },
+      ],
+    };
+    const message = parseMessage(JSON.stringify({ type: "pull_requests", pullRequests: reading }));
+    expect(message).toEqual({
+      type: "pull_requests",
+      pullRequests: {
+        status: "connected",
+        records: [
+          { ...open, unread: "read-failed" },
+          { ...open, number: 5 },
+        ],
+      },
+    });
+  });
+
   it("keeps the time of a health reading only when it is a number", () => {
     const open = { repo: "o/r", number: 4, branch: "b", state: "open" };
     const reading = {

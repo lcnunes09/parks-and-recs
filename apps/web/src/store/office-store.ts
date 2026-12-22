@@ -48,6 +48,10 @@ export interface OfficeState {
   readonly status: ConnectionStatus;
   /** Which release the office is ("v0.7.0", or "dev"); unknown until the office first answers. */
   readonly version: string | undefined;
+  /** The first release this page saw: the code it runs is that one, whatever the office reports later. */
+  readonly loadedVersion: string | undefined;
+  /** Whether the Chat box holds text that is not sent yet (the new-version note then warns before a reload). */
+  readonly chatHasText: boolean;
   /** This computer's name when the office shares with your other computers ("Home-PC"); otherwise unknown. */
   readonly device: string | undefined;
   /** Who is on the team, in roster order, with their desks. */
@@ -108,6 +112,7 @@ export interface OfficeActions {
   /** Arrow-function properties (not methods), so passing `select` around keeps working. */
   readonly select: (agentId: string | undefined) => void;
   readonly setReducedMotion: (reduced: boolean) => void;
+  readonly setChatHasText: (hasText: boolean) => void;
   /** Changes your look and saves it in this browser. */
   readonly setCeoLook: (look: FullLook) => void;
   readonly openYou: (open: boolean) => void;
@@ -154,6 +159,8 @@ export function createOfficeStore({
   return createStore<OfficeState & OfficeActions>()((set, get) => ({
     status: "connecting",
     version: undefined,
+    loadedVersion: undefined,
+    chatHasText: false,
     device: undefined,
     team: [],
     agents: new Map(),
@@ -193,6 +200,8 @@ export function createOfficeStore({
         case "snapshot":
           set({
             version: event.version,
+            // Only the first release the office names is kept; a later one means this page is out of date.
+            loadedVersion: get().loadedVersion ?? event.version,
             device: event.device,
             team: event.team,
             agents: new Map(event.agents.map((a) => [a.agentId, a])),
@@ -299,6 +308,9 @@ export function createOfficeStore({
     setCeoLook: (look) => {
       set({ ceoLook: look });
       saveCeoLook?.(look);
+    },
+    setChatHasText: (hasText) => {
+      set({ chatHasText: hasText });
     },
     setReducedMotion: (reduced) => {
       set({ reducedMotion: reduced });

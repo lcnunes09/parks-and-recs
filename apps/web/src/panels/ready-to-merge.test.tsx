@@ -1,5 +1,5 @@
 import type { PullRequestReading, PullRequestRecord } from "@parks-and-recs/core";
-import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nextReadyList, type ReadyOwner } from "../office-model/index.ts";
 import { ReadyToMergePill } from "./ReadyToMergePill.tsx";
@@ -211,5 +211,32 @@ describe("useReadyToMerge (2.4, 2.5, 1.3)", () => {
       rerender({ r: reading([rec(2)], "not_connected") });
     });
     expect(result.current.list).toEqual([]);
+  });
+});
+
+describe("N not read in the Ready to merge list (say-when-pr-checks-unread)", () => {
+  const open = (extra: Partial<Parameters<typeof ReadyToMergePill>[0]> = {}) => {
+    render(pill(listOf(1, 2), extra));
+    fireEvent.click(screen.getByRole("button", { name: /ready to merge/ }));
+  };
+
+  it("ends the list with a plain '1 not read' line when one was not read and some are ready", () => {
+    open({ notRead: 1 });
+    const note = screen.getByText("1 not read");
+    expect(note.closest("a, button")).toBeNull();
+    expect(note.parentElement?.querySelector("svg")).not.toBeNull();
+  });
+
+  it("says nothing when everything was read", () => {
+    open({ notRead: 0 });
+    expect(screen.queryByText(/not read/)).toBeNull();
+    cleanup();
+    open();
+    expect(screen.queryByText(/not read/)).toBeNull();
+  });
+
+  it("keeps the pill hidden when nothing is ready, even if some were not read", () => {
+    const { container } = render(pill([], { notRead: 3 }));
+    expect(container.firstChild).toBeNull();
   });
 });

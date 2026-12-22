@@ -5,6 +5,7 @@ import {
   openItems,
   pullRequestBadge,
   pullRequestLines,
+  type UnreadLookup,
   pullRequestUrl,
   modelWords,
   projectLabel,
@@ -202,6 +203,8 @@ export interface ThreadPanelInput {
   readonly pullRequestHealth?: ReadonlyMap<string, PullRequestHealthStatus>;
   /** When each running pull request was last looked at, by the same key, so "Checks running" can say how old it is. */
   readonly pullRequestReadAt?: ReadonlyMap<string, number>;
+  /** Why an open pull request has no status, by the same key; only a quiet note on its line (never counted). */
+  readonly pullRequestUnread?: UnreadLookup;
   /** The release cards on the desk, so a Ship row can say where its release stands. Absent: the usual words. */
   readonly releases?: Pick<ReleasesView, "open" | "held" | "done">;
 }
@@ -209,6 +212,7 @@ export interface ThreadPanelInput {
 const NO_FACTS: PullRequestFacts = new Map();
 const NO_HEALTH: ReadonlyMap<string, PullRequestHealthStatus> = new Map();
 const NO_READ_AT: ReadonlyMap<string, number> = new Map();
+const NO_UNREAD: UnreadLookup = () => undefined;
 const ANSWERED_WORDS = "Has an answer for you";
 
 /** The facts the archive rules need for one row; only rows that wait on you can ever be archived. */
@@ -755,11 +759,16 @@ function withHealth(
   health: ReadonlyMap<string, PullRequestHealthStatus>,
   readAt: ReadonlyMap<string, number>,
   now: number,
+  unread: UnreadLookup,
 ): PanelRow {
   const { pullRequestRefs: refs, ...rest } = row;
   if (refs === undefined) return row;
-  const lines = pullRequestLines(refs, facts, health, (key) =>
-    health.get(key) === "running" ? minutesBehind(readAt.get(key), now) : undefined,
+  const lines = pullRequestLines(
+    refs,
+    facts,
+    health,
+    (key) => (health.get(key) === "running" ? minutesBehind(readAt.get(key), now) : undefined),
+    unread,
   );
   const newest = lines.open[0];
   // "Show me" and the badge open the newest open pull request; with none open the row keeps the link it had.
@@ -797,6 +806,7 @@ export function buildThreadPanel({
   pullRequestFacts = NO_FACTS,
   pullRequestHealth = NO_HEALTH,
   pullRequestReadAt = NO_READ_AT,
+  pullRequestUnread = NO_UNREAD,
   releases,
 }: ThreadPanelInput): ThreadPanel {
   const cards = releases === undefined ? undefined : [...releases.open, ...releases.held, ...releases.done];
@@ -827,7 +837,9 @@ export function buildThreadPanel({
   const archivedKeys = new Map(split.archived.map((a) => [a.item.key, a]));
   const all = every
     .filter((r) => !archivedKeys.has(r.key))
-    .map((r) => withHealth(r, pullRequestFacts, pullRequestHealth, pullRequestReadAt, now));
+    .map((r) =>
+      withHealth(r, pullRequestFacts, pullRequestHealth, pullRequestReadAt, now, pullRequestUnread),
+    );
   const archived: ArchivedRow[] = every.flatMap((r) => {
     const found = archivedKeys.get(r.key);
     if (found === undefined) return [];

@@ -5252,6 +5252,69 @@ a.thread-link {
   white-space: normal;
 }
 
+/* "Checks not read" (say-when-pr-checks-unread): plain muted text and a dotted icon in the chip's slot. No fill, no
+   edge, no colour but the muted grey, so it cannot be mistaken for a result. About 18px tall like the chip; the
+   reason bubble floats over what follows, so no height changes. */
+.pr-unread-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.pr-unread {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 18px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font:
+    500 11px/1.6 Inter,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.pr-unread svg {
+  flex: none;
+}
+
+.pr-unread:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.pr-unread-bubble {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 5;
+  width: 210px;
+  max-width: 70vw;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 20%);
+  font:
+    500 12px/1.4 Inter,
+    system-ui,
+    sans-serif;
+  pointer-events: none;
+}
+
+@media (max-width: 760px) {
+  /* A 24px tap area inside the 18px slot: the negative margin gives the room back, so no row grows. */
+  .pr-unread {
+    min-height: 24px;
+    margin-block: -3px;
+  }
+}
+
 /* On Board the line sits under what the agent is doing now. */
 .board td .pr-line {
   margin-top: 4px;
@@ -5584,5 +5647,100 @@ li.merged .ready-meta {
   .split-grip {
     width: 56px;
     height: 5px;
+  }
+}
+
+/* "N not read" at the end of the Ready to merge list: plain muted text with the dotted icon, not a link. */
+.ready-not-read {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  margin: 2px 0 0;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font:
+    500 11.5px/1.5 Inter,
+    system-ui,
+    sans-serif;
+}
+
+/* "A new version is ready" (say-when-pr-checks-unread): a slim quiet note floating at the top centre over the office
+   view, so no panel moves. Full width under the top bar on a phone. Reload is the same outlined pill as Dismiss. */
+.new-version {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 6px 8px 6px 12px;
+  border-radius: 12px;
+  background: var(--slate-soft);
+  color: var(--ink);
+  box-shadow: 0 3px 14px rgb(0 0 0 / 20%);
+  font:
+    500 12px/1.4 Inter,
+    system-ui,
+    sans-serif;
+  transform: translateX(-50%);
+}
+
+.new-version-title {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: 600;
+}
+
+.new-version-title svg {
+  color: var(--muted);
+}
+
+.new-version-reload {
+  position: relative;
+  box-sizing: border-box;
+  min-height: 28px;
+  padding: 3px 12px;
+  border: 1px solid var(--muted);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font:
+    500 12px/1.2 Inter,
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.new-version-reload::after {
+  content: "";
+  position: absolute;
+  inset: -8px -6px; /* a 44px tap area around the 28px pill */
+}
+
+.new-version-reload:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.new-version-sub {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 11.5px;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .new-version {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    transform: none;
   }
 }

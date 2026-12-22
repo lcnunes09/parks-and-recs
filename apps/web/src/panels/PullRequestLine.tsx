@@ -1,4 +1,5 @@
-import type { PullRequestHealthStatus } from "@parks-and-recs/core";
+import type { PullRequestHealthStatus, PullRequestUnreadReason } from "@parks-and-recs/core";
+import { NotReadNote } from "./NotReadNote.tsx";
 
 /** The words of each status: the same on a thread row and on Board, with no check names or reasons. */
 export function healthWords(status: PullRequestHealthStatus): string {
@@ -67,6 +68,7 @@ export function PullRequestLine({
   hideReady = false,
   repoName,
   readMinutesAgo,
+  unread,
 }: {
   readonly pullRequest: { readonly href: string; readonly badge: string };
   readonly status?: PullRequestHealthStatus | undefined;
@@ -76,6 +78,8 @@ export function PullRequestLine({
   readonly repoName?: string | undefined;
   /** "Checks running" only: how many minutes behind its reading is, when that is more than 5. */
   readonly readMinutesAgo?: number | undefined;
+  /** Why this open pull request has no status; the quiet "Checks not read" line takes the chip's place. */
+  readonly unread?: PullRequestUnreadReason | undefined;
 }) {
   const shown = status !== undefined && !(hideReady && status === "ready") ? status : undefined;
   return (
@@ -105,6 +109,7 @@ export function PullRequestLine({
           )}
         </span>
       )}
+      {status === undefined && unread !== undefined && <NotReadNote reason={unread} />}
     </p>
   );
 }

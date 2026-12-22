@@ -4,6 +4,7 @@ import {
   type FeatureView,
   type PullRequestFacts,
   type PullRequestHealthStatus,
+  type UnreadLookup,
   type ThreadBoard,
 } from "@parks-and-recs/core";
 import {
@@ -77,6 +78,7 @@ export interface ThreadsPanelProps {
   readonly pullRequestFacts?: PullRequestFacts;
   /** The status of each open pull request by "owner/repo#12", from a reading that can be trusted. */
   readonly pullRequestHealth?: ReadonlyMap<string, PullRequestHealthStatus>;
+  readonly pullRequestUnread?: UnreadLookup;
   /** When each "Checks running" pull request was last looked at, so the chip can say how old it is. */
   readonly pullRequestReadAt?: ReadonlyMap<string, number>;
   /** The release cards on the desk, so a Ship row says where its release stands. */
@@ -474,6 +476,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
     now,
     ...(pullRequestFacts !== undefined ? { pullRequestFacts } : {}),
     ...(props.pullRequestHealth !== undefined ? { pullRequestHealth: props.pullRequestHealth } : {}),
+    ...(props.pullRequestUnread !== undefined ? { pullRequestUnread: props.pullRequestUnread } : {}),
     ...(props.pullRequestReadAt !== undefined ? { pullRequestReadAt: props.pullRequestReadAt } : {}),
     ...(props.releaseCards !== undefined ? { releases: props.releaseCards } : {}),
   });

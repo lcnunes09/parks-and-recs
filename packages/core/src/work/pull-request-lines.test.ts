@@ -211,3 +211,20 @@ describe("allEnded", () => {
     expect(allEnded([], new Map())).toBe(false);
   });
 });
+
+describe("the not-read reason on a line", () => {
+  it("rides on an open line that has no status, never on a status or an ended line", () => {
+    const facts = new Map([["o/r#3", { state: "merged" as const }]]);
+    const health = new Map([["o/r#2", "ready" as const]]);
+    const reasons = new Map([
+      ["o/r#1", "read-failed" as const],
+      ["o/r#2", "not-yet" as const],
+      ["o/r#3", "not-yet" as const],
+    ]);
+    const unread = (key: string) => reasons.get(key);
+    const lines = pullRequestLines(["o/r#1", "o/r#2", "o/r#3"], facts, health, () => undefined, unread);
+    expect(lines.open.find((l) => l.number === 1)?.unread).toBe("read-failed");
+    expect(lines.open.find((l) => l.number === 2)?.unread).toBeUndefined();
+    expect(lines.ended).toHaveLength(1);
+  });
+});
