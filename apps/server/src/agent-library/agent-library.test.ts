@@ -258,11 +258,18 @@ describe("AgentLibrary cards and detail", () => {
         mark: "Default",
         shared: true,
         recommended: 0,
+        hasDefault: true,
         newerDefault: false,
         suggestions: 0,
       },
     ]);
     expect(JSON.stringify(library.cards())).not.toContain("You build");
+  });
+
+  it("says an agent has no shipped default when the owner made it", () => {
+    const { library } = setup();
+    library.create("mine", { ...draft(), name: "Mine" });
+    expect(library.cards().find((c) => c.slug === "mine")?.hasDefault).toBe(false);
   });
 
   it("marks an edited agent, counts what it is recommended for and a waiting suggestion", () => {
@@ -291,5 +298,30 @@ describe("AgentLibrary cards and detail", () => {
     });
     expect(typeof detail?.changedAt).toBe("number");
     expect(library.detail("nobody")).toBeUndefined();
+  });
+});
+
+describe("AgentLibrary.createNamed", () => {
+  it("makes the address word from the name and takes the next free one when it is taken", () => {
+    const { library } = setup();
+    expect(library.createNamed({ ...draft(), name: "iOS builder" })).toMatchObject({
+      ok: true,
+      version: 1,
+      slug: "ios-builder",
+    });
+    expect(library.createNamed({ ...draft(), name: "iOS Builder" })).toMatchObject({
+      ok: true,
+      slug: "ios-builder-2",
+    });
+    expect(library.createNamed({ ...draft(), name: "builder" })).toMatchObject({
+      ok: true,
+      slug: "builder-2",
+    });
+  });
+
+  it("refuses a name with no letters or digits, and never uses a reserved word", () => {
+    const { library } = setup();
+    expect(library.createNamed({ ...draft(), name: "???" })).toMatchObject({ ok: false });
+    expect(library.createNamed({ ...draft(), name: "Index" })).toMatchObject({ ok: true, slug: "index-2" });
   });
 });

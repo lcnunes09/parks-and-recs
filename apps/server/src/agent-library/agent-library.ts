@@ -1,5 +1,6 @@
 import {
   markOf,
+  slugOfName,
   type LibraryCard,
   type LibraryDetail,
   AGENT_SLUG,
@@ -137,6 +138,7 @@ export class AgentLibrary {
       mark: markOf(agent.source),
       shared: agent.shared,
       recommended: agent.projects.length,
+      hasDefault: this.shippedFor(definition.slug) !== undefined,
       newerDefault: agent.newerShipped,
       suggestions: this.proposals(definition.slug).length,
     };
@@ -158,6 +160,19 @@ export class AgentLibrary {
     if (this.list().length >= LIBRARY_LIMITS.agents)
       return fail("agents", "The library holds 40 agents at most.");
     return this.write(slug, draft, "edited");
+  }
+
+  /** A new agent from its name: the address word is made from the name, with -2, -3 ... when it is taken. */
+  createNamed(draft: AgentDraft & { name: string }): LibraryResult & { slug?: string } {
+    const base = slugOfName(draft.name);
+    if (base === undefined) return fail("name", "Give the agent a name.");
+    let slug = base;
+    for (let n = 2; this.effective(slug) !== undefined || RESERVED_SLUGS.includes(slug); n += 1) {
+      const tail = `-${String(n)}`;
+      slug = `${base.slice(0, 40 - tail.length)}${tail}`;
+    }
+    const result = this.create(slug, draft);
+    return result.ok ? { ...result, slug } : result;
   }
 
   restore(slug: string, version: number): LibraryResult {

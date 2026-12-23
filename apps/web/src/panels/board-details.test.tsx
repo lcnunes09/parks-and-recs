@@ -12,6 +12,7 @@ const card = {
   mark: "Edited by you" as const,
   shared: true,
   recommended: 0,
+  hasDefault: true,
   newerDefault: false,
   suggestions: 0,
 };

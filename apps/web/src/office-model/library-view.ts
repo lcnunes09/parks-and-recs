@@ -23,12 +23,14 @@ const isStrings = (value: unknown, max: number, each: number): value is string[]
 
 function parseCard(value: unknown): LibraryCard | undefined {
   if (!isObject(value)) return undefined;
-  const { slug, name, short, version, mark, shared, recommended, newerDefault, suggestions } = value;
+  const { slug, name, short, version, mark, shared, recommended, hasDefault, newerDefault, suggestions } =
+    value;
   if (typeof slug !== "string" || !SLUG.test(slug)) return undefined;
   if (!isText(name, LIMITS.name) || name === "" || !isText(short, LIMITS.short)) return undefined;
   if (!isCount(version, MAX_VERSION) || version < 1) return undefined;
   if (typeof mark !== "string" || !MARKS.some((one) => one === mark)) return undefined;
-  if (typeof shared !== "boolean" || typeof newerDefault !== "boolean") return undefined;
+  if (typeof shared !== "boolean" || typeof newerDefault !== "boolean" || typeof hasDefault !== "boolean")
+    return undefined;
   if (!isCount(recommended, LIMITS.projects) || !isCount(suggestions, 1)) return undefined;
   return {
     slug,
@@ -38,6 +40,7 @@ function parseCard(value: unknown): LibraryCard | undefined {
     mark: mark as LibraryMark,
     shared,
     recommended,
+    hasDefault,
     newerDefault,
     suggestions,
   };

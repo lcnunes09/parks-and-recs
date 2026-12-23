@@ -15,6 +15,8 @@ export interface LibraryCard {
   readonly shared: boolean;
   /** How many projects the agent is recommended for. */
   readonly recommended: number;
+  /** The agent has shipped words, so "Use the default" makes sense for it. */
+  readonly hasDefault: boolean;
   /** A newer shipped default exists (offered, never applied). */
   readonly newerDefault: boolean;
   /** A proposed new version from the retrospective waits (0 or 1). Never counted anywhere else. */
@@ -37,4 +39,16 @@ export function markOf(source: string): LibraryMark {
   if (source === "Edited by you") return "Edited by you";
   if (source === "Default") return "Default";
   return "From the retrospective";
+}
+
+/** The address word for a new agent's name: lower-case letters, digits and single dashes; nothing when none is left. */
+export function slugOfName(name: string): string | undefined {
+  const slug = name
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+/, "")
+    .slice(0, 40)
+    .replace(/-+$/, "");
+  return slug === "" ? undefined : slug;
 }

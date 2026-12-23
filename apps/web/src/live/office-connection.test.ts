@@ -763,6 +763,7 @@ describe("the agent library (shared-agent-library)", () => {
     mark: "Edited by you",
     shared: true,
     recommended: 0,
+    hasDefault: true,
     newerDefault: false,
     suggestions: 0,
   };

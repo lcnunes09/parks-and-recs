@@ -25,7 +25,7 @@ import type { AlertSettings } from "../alerts/alert-settings.ts";
 import type { FeatureDesk } from "../work/feature-desk.ts";
 import { parseReleasePress, type Releases } from "../release/releases.ts";
 import type { ProjectNameSettings } from "../project-names/project-names.ts";
-import type { AgentLibrary } from "../agent-library/agent-library.ts";
+import type { AgentDraft, AgentLibrary } from "../agent-library/agent-library.ts";
 import type { ConnectionSettings } from "../connections/connection-settings.ts";
 import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
@@ -93,7 +93,7 @@ export interface LiveWindowDeps {
   /** What is and is not connected, and the environments you named (connect-every-project). */
   readonly connections?: Pick<ConnectionSettings, "view" | "addEnvironment">;
   /** The agent library as the Details page reads it: cards for the list, one agent's words for its pop-up. */
-  readonly library?: Pick<AgentLibrary, "cards" | "detail">;
+  readonly library?: Pick<AgentLibrary, "cards" | "detail" | "save" | "createNamed" | "useDefault">;
   /** The office code: the card, the requests to join and the owner's answers (join-with-office-code). */
   readonly officeCode?: Pick<OfficeCodeCard, "view" | "reveal" | "answer" | "setApproval" | "make">;
 }
@@ -283,6 +283,48 @@ const asText = (data: unknown): string => (Buffer.isBuffer(data) ? data.toString
  * One open office window. Browsers cannot add headers to WebSockets, so the window proves it has the
  * key with its first message. Until then it receives nothing; a wrong or late key closes it.
  */
+/** What the editor sends: only these fields, as plain text, numbers and switches. The library checks the words. */
+function parseDraft(value: unknown): (AgentDraft & { name?: string }) | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const d = value as Record<string, unknown>;
+  const text = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;
+  if (!text(d["short"], 400) || !text(d["description"], 2_000) || !text(d["rules"], 20_000)) return undefined;
+  if (typeof d["shared"] !== "boolean") return undefined;
+  const projects = d["projects"];
+  if (!Array.isArray(projects) || projects.length > 50 || !projects.every((p) => text(p, 200)))
+    return undefined;
+  if (d["model"] !== undefined && !text(d["model"], 100)) return undefined;
+  if (d["name"] !== undefined && !text(d["name"], 200)) return undefined;
+  return {
+    short: d["short"],
+    description: d["description"],
+    rules: d["rules"],
+    shared: d["shared"],
+    projects: projects,
+    ...(d["model"] === undefined ? {} : { model: d["model"] }),
+    ...(d["name"] === undefined ? {} : { name: d["name"] }),
+  };
+}
+
+type LibraryRequest =
+  | { readonly action: "save"; readonly slug: string; readonly draft: AgentDraft }
+  | { readonly action: "create"; readonly draft: AgentDraft & { name: string } }
+  | { readonly action: "default"; readonly slug: string };
+
+/** `library_save`, `library_create` or `library_default`; anything else is nothing. */
+function parseLibraryRequest(text: string): LibraryRequest | undefined {
+  const message = parseJson(text);
+  if (message === undefined) return undefined;
+  const slug = typeof message.slug === "string" && AGENT_SLUG.test(message.slug) ? message.slug : undefined;
+  if (message.type === "library_default" && slug !== undefined) return { action: "default", slug };
+  const draft = parseDraft(message.draft);
+  if (draft === undefined) return undefined;
+  if (message.type === "library_save" && slug !== undefined) return { action: "save", slug, draft };
+  if (message.type === "library_create" && draft.name !== undefined)
+    return { action: "create", draft: { ...draft, name: draft.name } };
+  return undefined;
+}
+
 /** `{"type":"library_open","slug":"builder"}`: which agent's pop-up the window opened. Anything else is nothing. */
 function parseLibraryOpen(text: string): string | undefined {
   const message = parseJson(text);
@@ -448,6 +490,32 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
           agent === undefined
             ? { type: "library_agent", slug: open, agent: null }
             : { type: "library_agent", slug: open, agent },
+        );
+        return;
+      }
+      const request = deps.library === undefined ? undefined : parseLibraryRequest(text);
+      if (request !== undefined && deps.library !== undefined) {
+        const library = deps.library;
+        const result =
+          request.action === "save"
+            ? library.save(request.slug, request.draft)
+            : request.action === "create"
+              ? library.createNamed(request.draft)
+              : library.useDefault(request.slug);
+        // The answer goes to this window only, in fixed words that never repeat the text it sent.
+        const slug =
+          request.action === "create" ? (("slug" in result ? result.slug : undefined) ?? "") : request.slug;
+        send(
+          result.ok
+            ? {
+                type: "library_result",
+                action: request.action,
+                slug,
+                ok: true,
+                version: result.version,
+                changed: result.changed,
+              }
+            : { type: "library_result", action: request.action, slug, ok: false, errors: result.errors },
         );
         return;
       }

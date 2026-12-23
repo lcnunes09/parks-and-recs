@@ -12,6 +12,7 @@ const card = (over: Partial<LibraryCard> = {}): LibraryCard => ({
   mark: "Edited by you",
   shared: true,
   recommended: 0,
+  hasDefault: true,
   newerDefault: false,
   suggestions: 0,
   ...over,
