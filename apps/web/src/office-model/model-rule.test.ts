@@ -6,6 +6,7 @@ import {
   modelLine,
   NO_MODEL_RULES,
   shiftLines,
+  whereToChange,
   type ModelRules,
 } from "./model-rule.ts";
 
@@ -196,5 +197,16 @@ describe("outside tools (spec: Codex model on the card)", () => {
     expect(
       modelChip({ agentId: "generalist", model: "gpt-5.3-codex", member: {} }, NO_MODEL_RULES)?.state,
     ).toBe("not-approved");
+  });
+});
+
+describe("whereToChange (show-pr-status-always)", () => {
+  it("gives four fixed help sentences, one for each place the model is set", () => {
+    expect((["cloud", "local", "task", "roster"] as const).map(whereToChange)).toEqual([
+      "Change it in the project's settings or the model picker in the thread.",
+      "Change it with /model in that session.",
+      "Change it in that task's settings.",
+      "Change it in the team roster.",
+    ]);
   });
 });

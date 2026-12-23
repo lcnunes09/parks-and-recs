@@ -1895,6 +1895,18 @@ code {
   margin-top: 2px;
 }
 
+/* Where to change the model (show-pr-status-always): one muted line, full width under "Using ...", wrapping instead
+   of being cut. Plain text, never a button. */
+.mnote .where-line {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 /* Dismiss and "Show N more": one quiet outlined pill (no fill, thin line, app font, 12px, 28px tall). Without this
    rule the browser's own grey button shows. The ::after widens the tap area to 44px without a bigger look. */
 .mnote .dismiss,
@@ -2987,6 +2999,25 @@ a.thread-link {
 
 .thread-state.working {
   color: var(--green);
+}
+
+/* "Ready to merge" in the place of the status words (show-pr-status-always): plain text, a check icon, bold ready
+   green. What the agent is doing follows after " · ", muted and regular, wrapping instead of being cut. */
+.thread-state .ready-words {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-weight: 700;
+  color: var(--pr-ready-ink);
+}
+
+.thread-state .ready-words svg {
+  flex: none;
+}
+
+.thread-state .ready-words ~ .doing {
+  font-weight: 400;
+  color: var(--muted);
 }
 
 /* What a waiting row asks, with its buttons, in one tinted box (the drawing's ask). */

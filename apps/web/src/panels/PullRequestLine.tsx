@@ -16,7 +16,7 @@ export function healthWords(status: PullRequestHealthStatus): string {
 }
 
 /** One small decorative icon per status, so the four never rely on colour alone. */
-function Icon({ status }: { readonly status: PullRequestHealthStatus }) {
+export function HealthIcon({ status }: { readonly status: PullRequestHealthStatus }) {
   const common = {
     width: 12,
     height: 12,
@@ -102,7 +102,7 @@ export function PullRequestLine({
       {repoName !== undefined && <span className="pr-repo">{repoName}</span>}
       {shown !== undefined && (
         <span className={`pr-chip pr-${shown}`} aria-hidden="true">
-          <Icon status={shown} />
+          <HealthIcon status={shown} />
           {healthWords(shown)}
           {shown === "running" && readMinutesAgo !== undefined && (
             <span className="pr-age"> · read {readMinutesAgo} min ago</span>

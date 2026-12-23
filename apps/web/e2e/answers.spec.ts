@@ -83,7 +83,8 @@ test("A session on a model you did not approve: a small warning, never in Needs 
   const models = tray.getByRole("region", { name: "Models" });
   await expect(models).toContainText("Using Opus 5.5, not your default Sonnet 5.5");
   await expect(models.getByRole("button")).toHaveText(["Dismiss"]);
-  await expect(models).not.toContainText(/plan limit|\/model|nothing (is|has) stopped/i);
+  await expect(models).toContainText("Change it with /model in that session.");
+  await expect(models).not.toContainText(/plan limit|nothing (is|has) stopped/i);
   await expect(tray).toContainText("Opus 5.5 · not approved");
   // A warning is information: it adds nothing to the number in the tab title (the rules' own tests count exactly).
   await expect(page).not.toHaveTitle(/\(2\)/);

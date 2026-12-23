@@ -215,6 +215,20 @@ export type ModelActionRequest =
 /** The team's model, in the words of the warning. */
 export const RULE_MODEL = "Sonnet 5.5";
 
+/** The one fixed help sentence for each place a model is set (show-pr-status-always); plain text, never a button. */
+export function whereToChange(runs: ModelAlertView["runs"]): string {
+  switch (runs) {
+    case "cloud":
+      return "Change it in the project's settings or the model picker in the thread.";
+    case "local":
+      return "Change it with /model in that session.";
+    case "task":
+      return "Change it in that task's settings.";
+    case "roster":
+      return "Change it in the team roster.";
+  }
+}
+
 /** The Control tower's line for one approval, with its reach: "Everything in next-game may use Opus 5.5". */
 export function approvalWords(approval: ModelApprovalView, target: string): string {
   const model = modelWords(approval.model);
