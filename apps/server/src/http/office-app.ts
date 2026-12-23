@@ -18,6 +18,8 @@ import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { AppendResult, EventLog } from "../event-log/event-log.ts";
+import { registerAgentLibraryRoutes } from "./agent-library-routes.ts";
+import type { AgentLibrary } from "../agent-library/agent-library.ts";
 import { applyHireAction, type HiresPort } from "../hires/hire-action.ts";
 import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
@@ -109,6 +111,8 @@ export interface OfficeAppDeps {
   readonly releases?: Releases;
   /** Your hired agents (new-agents-join-office). Left out, the office has no hires routes. */
   readonly hires?: HiresPort;
+  /** The owner's agent library (shared-agent-library). Left out, the office has no library routes. */
+  readonly agentLibrary?: AgentLibrary;
   /** The office code card and requests to join (join-with-office-code). Left out, windows get none. */
   readonly officeCode?: LiveWindowDeps["officeCode"];
 }
@@ -281,6 +285,8 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
       return reply.code(409).send({ error: outcome });
     });
   }
+
+  if (deps.agentLibrary !== undefined) registerAgentLibraryRoutes(app, withKey, deps.agentLibrary);
 
   const { releases } = deps;
   if (releases !== undefined) {

@@ -1,0 +1,237 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { AgentDefinition } from "@parks-and-recs/core";
+import { describe, expect, it } from "vitest";
+import { AgentLibrary, type LibraryEvent } from "./agent-library.ts";
+import { SqliteVersionBook } from "./sqlite-version-book.ts";
+
+const shipped: AgentDefinition = {
+  slug: "builder",
+  name: "builder",
+  short: "Builds.",
+  description: "Builds things test first.",
+  rules: "## Role\nYou build.",
+  parts: {},
+  model: "claude-sonnet-5-5",
+  tools: ["Read"],
+  version: 1,
+};
+const draft = (over: Record<string, unknown> = {}) => ({
+  short: "Builds.",
+  description: "Builds things test first.",
+  rules: "## Role\nYou build.",
+  projects: [] as string[],
+  shared: true,
+  ...over,
+});
+
+function setup() {
+  const book = SqliteVersionBook.open(join(mkdtempSync(join(tmpdir(), "library-")), "office.db"));
+  const events: LibraryEvent[] = [];
+  let now = 1000;
+  const library = new AgentLibrary({
+    book,
+    shipped: () => [shipped],
+    publish: (event) => events.push(event),
+    clock: () => now++,
+  });
+  return { book, library, events };
+}
+
+describe("AgentLibrary.save", () => {
+  it("makes version 2 from the shipped version 1 on the first real change, and tells the windows", () => {
+    const { library, events } = setup();
+    const result = library.save("builder", draft({ rules: "## Role\nYou build well." }));
+    expect(result).toMatchObject({ ok: true, version: 2 });
+    expect(library.effective("builder")?.definition.version).toBe(2);
+    expect(events).toEqual([{ kind: "agent_library_changed" }]);
+  });
+
+  it("does not raise the version when nothing changed", () => {
+    const { library, events } = setup();
+    expect(library.save("builder", draft())).toMatchObject({ ok: true, version: 1, changed: false });
+    expect(events).toEqual([]);
+  });
+
+  it("raises the version only for short, description or rules; sharing and projects keep it", () => {
+    const { library } = setup();
+    library.save("builder", draft({ short: "Builds well." }));
+    const second = library.save(
+      "builder",
+      draft({ short: "Builds well.", shared: false, projects: ["Pocket game"] }),
+    );
+    expect(second).toMatchObject({ ok: true, version: 2 });
+    expect(library.effective("builder")).toMatchObject({ shared: false, projects: ["Pocket game"] });
+  });
+
+  it("refuses a bad draft with fixed words and keeps nothing", () => {
+    const { library, events } = setup();
+    const result = library.save("builder", draft({ short: "x".repeat(91) }));
+    expect(result).toEqual({
+      ok: false,
+      errors: [{ field: "short", reason: "Too long. 90 characters at most." }],
+    });
+    expect(library.effective("builder")?.definition.version).toBe(1);
+    expect(events).toEqual([]);
+  });
+
+  it("refuses an unknown agent unless it is created", () => {
+    const { library } = setup();
+    expect(library.save("nobody", draft()).ok).toBe(false);
+    expect(library.create("ios-builder", { ...draft(), name: "iOS builder" })).toMatchObject({
+      ok: true,
+      version: 1,
+    });
+    expect(library.effective("ios-builder")?.shared).toBe(true);
+  });
+
+  it("keeps the latest twenty versions", () => {
+    const { library } = setup();
+    for (let i = 0; i < 25; i++) library.save("builder", draft({ rules: `## Role\nVersion ${i}` }));
+    const history = library.history("builder");
+    expect(history).toHaveLength(20);
+    expect(history[0]?.definition.version).toBe(26);
+  });
+});
+
+describe("AgentLibrary.restore and useDefault", () => {
+  it("restores an old version as a new one, at once", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nTwo" }));
+    library.save("builder", draft({ rules: "## Role\nThree" }));
+    const result = library.restore("builder", 2);
+    expect(result).toMatchObject({ ok: true, version: 4 });
+    expect(library.effective("builder")?.definition.rules).toBe("## Role\nTwo");
+    expect(library.history("builder").map((v) => v.definition.version)).toEqual([4, 3, 2]);
+  });
+
+  it("refuses to restore a version that is not kept", () => {
+    const { library } = setup();
+    expect(library.restore("builder", 9).ok).toBe(false);
+  });
+
+  it("use the default makes the shipped words a new version", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nMine" }));
+    expect(library.useDefault("builder")).toMatchObject({ ok: true, version: 3 });
+    expect(library.effective("builder")?.definition.rules).toBe("## Role\nYou build.");
+  });
+});
+
+describe("AgentLibrary.propose", () => {
+  it("only stores a proposal; the effective version is unchanged until it is accepted", () => {
+    const { library } = setup();
+    library.propose("builder", draft({ rules: "## Role\nProposed" }));
+    expect(library.effective("builder")?.definition.version).toBe(1);
+    expect(library.proposals("builder")).toHaveLength(1);
+    expect(library.accept("builder")).toMatchObject({ ok: true, version: 2 });
+    expect(library.effective("builder")?.source).toBe("Proposed by the retrospective");
+    expect(library.proposals("builder")).toHaveLength(0);
+  });
+
+  it("a proposal that fails the checks is refused", () => {
+    const { library } = setup();
+    expect(library.propose("builder", draft({ rules: "key sk-abcdefghijklmnop" })).ok).toBe(false);
+  });
+});
+
+describe("AgentLibrary newer shipped version", () => {
+  it("is offered, never applied", () => {
+    const { book, events } = setup();
+    let current = shipped;
+    const library = new AgentLibrary({
+      book,
+      shipped: () => [current],
+      publish: (e) => events.push(e),
+      clock: () => 1,
+    });
+    library.save("builder", draft({ rules: "## Role\nMine" }));
+    current = { ...shipped, version: 2, rules: "## Role\nNew default" };
+    const effective = library.effective("builder");
+    expect(effective?.newerShipped).toBe(true);
+    expect(effective?.definition.rules).toBe("## Role\nMine");
+  });
+});
+
+describe("AgentLibrary edges", () => {
+  it("lists shipped and owner-made agents together, sorted", () => {
+    const { library } = setup();
+    library.create("ios-builder", { ...draft(), name: "iOS builder" });
+    expect(library.list().map((a) => a.definition.slug)).toEqual(["builder", "ios-builder"]);
+    expect(library.effective("ios-builder")).toMatchObject({ source: "Edited by you", newerShipped: false });
+    expect(library.effective("nobody")).toBeUndefined();
+  });
+
+  it("refuses a duplicate or badly spelled address, an unknown agent and a missing proposal", () => {
+    const { library } = setup();
+    expect(library.create("builder", { ...draft(), name: "Again" }).ok).toBe(false);
+    expect(library.create("Bad Slug", { ...draft(), name: "Bad" }).ok).toBe(false);
+    expect(library.useDefault("nobody").ok).toBe(false);
+    expect(library.accept("builder").ok).toBe(false);
+    expect(library.save("nobody", draft()).ok).toBe(false);
+  });
+
+  it("refuses too many or unsafe project names", () => {
+    const { library } = setup();
+    expect(
+      library.save("builder", draft({ projects: Array.from({ length: 21 }, (_, i) => `p${i}`) })).ok,
+    ).toBe(false);
+    expect(library.save("builder", draft({ projects: ["<b>x</b>"] })).ok).toBe(false);
+  });
+
+  it("skips a stored version that can no longer be read", () => {
+    const { book, library } = setup();
+    book.append({ slug: "builder", version: 9, json: "{not json", changedAt: 1 });
+    expect(library.history("builder")).toEqual([]);
+  });
+});
+
+describe("AgentLibrary review fixes", () => {
+  it("refuses a model that needs the owner's OK and a tool that is not known, with fixed words", () => {
+    const { library } = setup();
+    expect(library.save("builder", draft({ model: "claude-opus-5-6" }))).toEqual({
+      ok: false,
+      errors: [{ field: "model", reason: "Pick a Sonnet or Haiku model. Others need your OK first." }],
+    });
+    expect(library.save("builder", draft({ tools: ["Hack"] }))).toEqual({
+      ok: false,
+      errors: [{ field: "tools", reason: "Only known tools are allowed." }],
+    });
+    expect(library.save("builder", draft({ model: "claude-haiku-5-5", tools: ["Read"] })).ok).toBe(true);
+  });
+
+  it("restores only the words and keeps the current sharing and projects", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nTwo", shared: true, projects: ["Old"] }));
+    library.save("builder", draft({ rules: "## Role\nThree", shared: false, projects: ["New"] }));
+    library.restore("builder", 2);
+    expect(library.effective("builder")).toMatchObject({
+      shared: false,
+      projects: ["New"],
+      definition: { rules: "## Role\nTwo", version: 4 },
+    });
+  });
+
+  it("holds at most 40 agents", () => {
+    const { library } = setup();
+    for (let i = 0; i < 39; i++)
+      expect(library.create(`agent-${i}`, { ...draft(), name: `Agent ${i}` }).ok).toBe(true);
+    expect(library.create("one-too-many", { ...draft(), name: "Extra" })).toEqual({
+      ok: false,
+      errors: [{ field: "agents", reason: "The library holds 40 agents at most." }],
+    });
+    expect(library.save("builder", draft({ rules: "## Role\nStill editable" })).ok).toBe(true);
+  });
+
+  it("refuses to accept a stored proposal that no longer reads as a draft", () => {
+    const { book, library } = setup();
+    book.setProposal("builder", '{"rules": 5}', 1);
+    expect(library.accept("builder")).toEqual({
+      ok: false,
+      errors: [{ field: "proposal", reason: "There is no proposal waiting." }],
+    });
+    book.setProposal("builder", "{broken", 1);
+    expect(library.proposals("builder")).toEqual([]);
+  });
+});
