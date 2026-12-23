@@ -277,4 +277,30 @@ describe("the agent line (shared-agent-library)", () => {
     const found = firstLinesOf("Role: Builder\nFeature: export\nAgent: iOS builder@3");
     expect(Object.keys(found).sort()).toEqual(["agent", "agentVersion", "feature", "role"]);
   });
+
+  it("still reads the Agent line when the Thread title line sits between the labelled lines", () => {
+    const expected = {
+      role: "builder",
+      feature: "export",
+      project: "Next game",
+      agent: "iOS builder",
+      agentVersion: 3,
+    };
+    const body =
+      'Role: Builder\nFeature: export\nProject: Next game\nThread title: "Builder: Fix export"\nAgent: iOS builder@3';
+    expect(firstLinesOf(body)).toEqual(expected);
+    expect(firstLinesOf(wrap(body))).toEqual(expected);
+  });
+
+  it("lets the first Agent line decide: a later readable one does not replace an unreadable first", () => {
+    const base = "Role: Builder\nFeature: export\n";
+    expect(firstLinesOf(`${base}Agent: iOS builder@3\nAgent: Other@9`)).toMatchObject({
+      agent: "iOS builder",
+      agentVersion: 3,
+    });
+    expect(firstLinesOf(`${base}Agent: broken\nAgent: Other@9`)).toEqual({
+      role: "builder",
+      feature: "export",
+    });
+  });
 });

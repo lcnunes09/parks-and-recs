@@ -1,4 +1,10 @@
-import { isStatedProjectName, isFeatureName, roleKeyOfTag, TITLE_TAG } from "@parks-and-recs/core";
+import {
+  isStatedProjectName,
+  isFeatureName,
+  parseReportedAgent,
+  roleKeyOfTag,
+  TITLE_TAG,
+} from "@parks-and-recs/core";
 
 /** What the two labelled lines of a first message gave: only matched values, never the message. */
 export interface FirstLines {
@@ -14,20 +20,8 @@ export interface FirstLines {
   readonly agentVersion?: number;
 }
 
-/** `iOS builder@3`: a plain name, then an at sign and a whole version. Anything else is dropped as a whole. */
-const AGENT_VALUE = /^([A-Za-z0-9][A-Za-z0-9 ._-]{0,39}?)\s*@\s*(\d{1,7})$/;
-const MAX_AGENT_VERSION = 1_000_000;
-
-function agentOf(value: string): { agent: string; agentVersion: number } | undefined {
-  const match = AGENT_VALUE.exec(value.trim());
-  const version = Number(match?.[2]);
-  if (match === null || match[1] === undefined || version < 1 || version > MAX_AGENT_VERSION)
-    return undefined;
-  return { agent: match[1].trim(), agentVersion: version };
-}
-
 /** Only the first lines of a message count when a labelled line stands alone. */
-const LINES_LOOKED_AT = 4;
+const LINES_LOOKED_AT = 4; // Role, Feature, Project and Agent; a Thread title line between them is not counted
 
 /** How much of a message is searched for the pair or the title line (find-thread-role-reliably). */
 const CHARACTERS_LOOKED_AT = 64_000;
@@ -73,6 +67,7 @@ function matched(lines: readonly Labelled[]): FirstLines {
   let feature: string | undefined;
   let project: string | undefined;
   let agent: { agent: string; agentVersion: number } | undefined;
+  let sawAgentLine = false;
   for (const { label, value } of lines) {
     if (label === "role" && role === undefined) role = roleKeyOfTag(value);
     if (
@@ -83,7 +78,12 @@ function matched(lines: readonly Labelled[]): FirstLines {
     )
       feature = value;
     if (label === "project" && project === undefined) project = plainProjectName(value);
-    if (label === "agent" && agent === undefined) agent = agentOf(value);
+    // The first Agent line decides: when it is unreadable, a later one does not take its place.
+    if (label === "agent" && !sawAgentLine) {
+      sawAgentLine = true;
+      const claim = parseReportedAgent(value);
+      if (claim !== undefined) agent = { agent: claim.name, agentVersion: claim.version };
+    }
   }
   const hasBoth =
     lines.some(({ label }) => label === "role") && lines.some(({ label }) => label === "feature");
@@ -100,6 +100,8 @@ function runsOf(lines: readonly string[]): { readonly start: number; readonly li
   const runs: { start: number; lines: Labelled[] }[] = [];
   let current: { start: number; lines: Labelled[] } | undefined;
   lines.forEach((line, index) => {
+    // The `Thread title:` line of a project thread's wrapped message may sit inside the group without breaking it.
+    if (TITLE_LINE.test(line)) return;
     const found = labelledOf(line);
     if (found === undefined) {
       current = undefined;

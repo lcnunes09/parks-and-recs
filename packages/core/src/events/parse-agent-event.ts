@@ -46,5 +46,10 @@ function withoutDroppedFacts(parsed: ReturnType<typeof agentEventSchema.parse>):
     // eslint-disable-next-line security/detect-object-injection, @typescript-eslint/no-dynamic-delete -- as above
     if (dropped) delete kept[fact];
   }
+  // A followed agent is a name and a version together: one alone says nothing, so neither is kept.
+  if (kept.agentName === undefined || kept.agentVersion === undefined) {
+    delete kept.agentName;
+    delete kept.agentVersion;
+  }
   return kept as AgentEvent;
 }

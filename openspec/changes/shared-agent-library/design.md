@@ -47,7 +47,7 @@
    carry on as the plain role and say so." Lines 3 and 4 (checks green) are joined. The library address is a
    separate **line the Connections card adds to the owner's copy-this block** (`Agent library: <address>`), not
    to the public guide, so the public text stays identical for everyone and holds no address.
-8. **Reporting the version.** `first-lines.ts` reads a fifth line `Agent: <slug-or-name>@<int>` with the same
+8. **Reporting the version.** `first-lines.ts` reads an `Agent: <name>@<int>` line in the same group as `Role:`, `Feature:` and `Project:` (a `Thread title:` line between them is skipped; the first Agent line decides) with the same
    checks as `Project:` (plain, short; the version must be digits). The event carries `agent` and `agentVersion`
    only. The server compares with the current version for the quiet "newer version exists" note. It is a claim by
    the thread; the row says "reported", never "verified".

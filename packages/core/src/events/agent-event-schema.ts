@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isStatedProjectName } from "../state/project-label.ts";
 import { ROLE_KEYS } from "../work/thread-role.ts";
+import { MAX_REPORTED_AGENT_VERSION, REPORTED_AGENT_NAME } from "../agents/reported-agent.ts";
 import {
   EVENT_SOURCES,
   EVENT_TYPES,
@@ -165,12 +166,8 @@ export const agentEventSchema = z.object(
     // The project name the thread stated on its Project line or title brackets: a plain name, never markup.
     projectName: z.string().refine(isStatedProjectName).optional().catch(undefined),
     // The library agent a thread says it followed, and the version: a plain name and a whole number (shared-agent-library).
-    agentName: z
-      .string()
-      .regex(/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$/)
-      .optional()
-      .catch(undefined),
-    agentVersion: z.number().int().min(1).max(1_000_000).optional().catch(undefined),
+    agentName: z.string().regex(REPORTED_AGENT_NAME).optional().catch(undefined),
+    agentVersion: z.number().int().min(1).max(MAX_REPORTED_AGENT_VERSION).optional().catch(undefined),
     topic: plainLine(MAX_TOPIC_LENGTH).optional().catch(undefined),
     // Which of your computers a shared note came from, and that office's random install id (one-office).
     device: z.string().refine(isDeviceName).optional().catch(undefined),

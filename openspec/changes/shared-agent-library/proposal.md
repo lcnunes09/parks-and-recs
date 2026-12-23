@@ -29,7 +29,7 @@ anyone approves, a row choice makes the owner say the same thing twice, and it a
 - **Every project can read the library.** The library has one unlisted, read-only address, owned by the owner. A
   new rule in the shared guide tells a thread: if your role is not one of the eight, or the owner named an agent,
   read that agent's rules at the library address before starting, follow them, and report the agent and version in
-  a fifth top line (`Agent: <name>@<version>`). The same address lists the agents recommended for the thread's
+  an `Agent: <name>@<version>` line among its top lines. The same address lists the agents recommended for the thread's
   project, so a project can be given a ready-made agent (for example an iOS builder) without anything per agent.
 - **The office shows which version ran.** A thread's row shows the agent and the version it reported, and
   quietly notes when the library has a newer one. It is a report from the thread, not proof.
@@ -73,7 +73,7 @@ anyone approves, a row choice makes the owner say the same thing twice, and it a
 - `agent-library`: agents with rules, versions, history, the shared address and what threads read.
 
 ### Modified Capabilities
-- `guide-starting-threads`: the pointer rule and the fifth top line.
+- `guide-starting-threads`: the pointer rule and the `Agent:` top line.
 - `activity-reporter`: the agent and version a thread reports.
 - `office-view`: create and edit on Details, version on rows.
 - `office-server`: keeping, sharing and serving the library.

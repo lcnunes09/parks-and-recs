@@ -492,9 +492,16 @@ describe("the followed library agent (shared-agent-library)", () => {
     ["a version above the limit", { agentName: "x", agentVersion: 1_000_001 }],
     ["a fractional version", { agentName: "x", agentVersion: 1.5 }],
     ["a text version", { agentName: "x", agentVersion: "3" }],
-  ])("drops %s and keeps the rest of the note", (_label, extra) => {
+  ])("drops %s as a whole pair and keeps the rest of the note", (_label, extra) => {
     const event = read(extra);
     expect(event).toBeDefined();
-    expect(event?.agentName === undefined || event.agentVersion === undefined).toBe(true);
+    expect(event).not.toHaveProperty("agentName");
+    expect(event).not.toHaveProperty("agentVersion");
+    expect(event).toMatchObject({ agentId: "generalist", type: "prompt_received" });
+  });
+
+  it("never keeps a name without a version, or a version without a name", () => {
+    expect(read({ agentName: "iOS builder" })).not.toHaveProperty("agentName");
+    expect(read({ agentVersion: 3 })).not.toHaveProperty("agentVersion");
   });
 });
