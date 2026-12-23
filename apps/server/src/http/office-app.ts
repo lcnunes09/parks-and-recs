@@ -113,6 +113,8 @@ export interface OfficeAppDeps {
   readonly hires?: HiresPort;
   /** The owner's agent library (shared-agent-library). Left out, the office has no library routes. */
   readonly agentLibrary?: AgentLibrary;
+  /** What the live windows learn of the library's versions (rows say "vN is newer"). */
+  readonly agentVersions?: LiveWindowDeps["agentVersions"];
   /** The office code card and requests to join (join-with-office-code). Left out, windows get none. */
   readonly officeCode?: LiveWindowDeps["officeCode"];
 }
@@ -389,6 +391,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         ...(deps.pullRequests !== undefined ? { pullRequests: deps.pullRequests } : {}),
         ...(deps.projectNames !== undefined ? { projectNames: deps.projectNames } : {}),
         ...(deps.connections !== undefined ? { connections: deps.connections } : {}),
+        ...(deps.agentVersions !== undefined ? { agentVersions: deps.agentVersions } : {}),
         ...(deps.releases !== undefined ? { releases: deps.releases } : {}),
         ...(deps.officeCode !== undefined ? { officeCode: deps.officeCode } : {}),
         ...(questions !== undefined

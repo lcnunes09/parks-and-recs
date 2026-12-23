@@ -3155,6 +3155,30 @@ a.thread-link {
   background: #9aa3a9;
 }
 
+/* The agent a thread reported: one quiet line, never coloured as an ask (shared-agent-library). */
+.threads-panel .agent-line {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.threads-panel .agent-name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* "reported" is what the thread said, not proof: the dotted underline marks it as a claim. */
+.threads-panel .agent-reported {
+  border-bottom: 1px dotted currentcolor;
+  cursor: help;
+}
+
+.threads-panel .agent-newer {
+  font-style: normal;
+  color: var(--cloud-ink);
+}
+
 .threads-panel .holder {
   display: flex;
   flex-wrap: wrap;

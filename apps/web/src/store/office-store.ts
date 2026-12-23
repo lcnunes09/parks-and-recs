@@ -1,4 +1,5 @@
 import type { Connections, HeardProject, PullRequestReading, SeatedMember } from "@parks-and-recs/core";
+import type { AgentVersions } from "./agent-versions.ts";
 import { createStore } from "zustand/vanilla";
 import type { CloudCrewFlag, ConnectionEvent, ConnectionStatus } from "../live/office-connection.ts";
 import {
@@ -100,6 +101,8 @@ export interface OfficeState {
   readonly releases: ReleasesView;
   /** What is and is not connected, for the Connections card. Nothing until an office that knows sends it. */
   readonly connections: Connections | undefined;
+  /** Each library agent's current version by name, so a row can say a newer one exists. */
+  readonly agentVersions: AgentVersions;
   /** What came of your last "Make a new code" or "Change the keys". */
   readonly codeResult: CodeResult | undefined;
   /** The office's last "no" to a rename (name taken or not allowed), until the next rename or news. */
@@ -185,6 +188,7 @@ export function createOfficeStore({
     officeCode: NO_OFFICE_CODE,
     releases: NO_RELEASES,
     connections: undefined,
+    agentVersions: {},
     codeResult: undefined,
     renameRefused: undefined,
     markSeen: (key) => {
@@ -222,6 +226,7 @@ export function createOfficeStore({
             officeCode: event.officeCode ?? NO_OFFICE_CODE,
             releases: event.releases ?? NO_RELEASES,
             connections: event.connections,
+            agentVersions: event.agentVersions ?? {},
           });
           return;
         case "releases":
@@ -229,6 +234,9 @@ export function createOfficeStore({
           return;
         case "connections":
           set({ connections: event.connections });
+          return;
+        case "agent_versions":
+          set({ agentVersions: event.agentVersions });
           return;
         case "office_code":
           set({ officeCode: event.officeCode });

@@ -211,6 +211,7 @@ export function App({
   const notReadCount = useMemo(() => unreadCount(pullRequests), [pullRequests]);
   const releases = useStore(store, (s) => s.releases);
   const connections = useStore(store, (s) => s.connections);
+  const agentVersions = useStore(store, (s) => s.agentVersions);
   const [releaseOpen, setReleaseOpen] = useState<string | undefined>();
   const [boardOpen, setBoardOpen] = useState(false);
   const codeResult = useStore(store, (s) => s.codeResult);
@@ -301,6 +302,7 @@ export function App({
         pullRequestReadAt,
         pullRequestUnread,
         releases,
+        agentVersions,
       }),
     [
       panelRows,
@@ -313,6 +315,7 @@ export function App({
       pullRequestReadAt,
       pullRequestUnread,
       releases,
+      agentVersions,
     ],
   );
   const archive = useMemo(() => archivedSets(threadPanel), [threadPanel]);
@@ -387,6 +390,7 @@ export function App({
     pullRequestReadAt,
     pullRequestUnread,
     releases,
+    agentVersions,
   });
   const panelGroups = builtPanel.groups;
   const panelFree = builtPanel.free;
@@ -472,6 +476,7 @@ export function App({
           work={phaseWords(panelCounts(threadPanel))}
         />
         <ThreadsPanel
+          agentVersions={agentVersions}
           rows={rows}
           features={features}
           threads={threads}
