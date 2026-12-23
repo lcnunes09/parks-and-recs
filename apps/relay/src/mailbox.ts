@@ -5,6 +5,8 @@
  */
 import {
   HIRE_LIMITS,
+  LIBRARY_LIMITS,
+  type LibraryRecord,
   RELEASE_REQUEST_LIMITS,
   type HireRecord,
   type Introduction,
@@ -56,6 +58,18 @@ export interface Shelf {
   countHires(status: string): number;
   /** Stores a row under its id with the next change number, and returns that number. */
   putHire(agentId: string, status: string, record: object): number;
+  /** One shared agent's row, by its address word (a keyed read). */
+  libraryAgent(slug: string): LibraryRow | undefined;
+  /** Rows changed after number `seq`, oldest change first, at most `limit` (an indexed read). */
+  libraryAfter(seq: number, limit: number): LibraryRow[];
+  /** How many agents are kept. */
+  libraryCount(): number;
+  /** Stores a row under its address word with the next change number, and returns that number. */
+  putLibraryAgent(slug: string, record: object): number;
+  /** The unlisted word the shared address is made from, or undefined before the first ask. */
+  libraryId(): string | undefined;
+  /** Keeps the word, replacing any earlier one. */
+  keepLibraryId(id: string): void;
   /** One request to join, by its id (a keyed read). */
   join(id: string): JoinRow | undefined;
   /** Requests changed after number `seq`, oldest change first, at most `limit`. */
@@ -114,6 +128,13 @@ export interface JoinRow {
 export interface HireRow {
   readonly agentId: string;
   readonly status: string;
+  readonly record: object;
+  readonly seq: number;
+}
+
+/** One agent in the owner's library: the stored record and the number of its latest change. */
+export interface LibraryRow {
+  readonly slug: string;
   readonly record: object;
   readonly seq: number;
 }
@@ -178,6 +199,39 @@ export class MemoryShelf implements Shelf {
     this.hireSeq += 1;
     this.hireRows.set(agentId, { agentId, status, record, seq: this.hireSeq });
     return this.hireSeq;
+  }
+
+  private readonly libraryRows = new Map<string, LibraryRow>();
+  private librarySeq = 0;
+  private libraryWord: string | undefined;
+
+  libraryAgent(slug: string): LibraryRow | undefined {
+    return this.libraryRows.get(slug);
+  }
+
+  libraryAfter(seq: number, limit: number): LibraryRow[] {
+    return [...this.libraryRows.values()]
+      .filter((row) => row.seq > seq)
+      .sort((a, b) => a.seq - b.seq)
+      .slice(0, limit);
+  }
+
+  libraryCount(): number {
+    return this.libraryRows.size;
+  }
+
+  putLibraryAgent(slug: string, record: object): number {
+    this.librarySeq += 1;
+    this.libraryRows.set(slug, { slug, record, seq: this.librarySeq });
+    return this.librarySeq;
+  }
+
+  libraryId(): string | undefined {
+    return this.libraryWord;
+  }
+
+  keepLibraryId(id: string): void {
+    this.libraryWord = id;
   }
 
   private readonly joinRows = new Map<string, JoinRow>();
@@ -428,6 +482,51 @@ export class Mailbox {
 
   hiresAfter(seq: number): HireRow[] {
     return this.deps.shelf.hiresAfter(seq, PAGE);
+  }
+
+  /**
+   * Keeps an agent of the owner's library (shared-agent-library). The newest change wins per agent: a higher version,
+   * or the same version changed later. At most 40 agents; a change to one already kept is always allowed.
+   */
+  keepLibraryAgent(record: LibraryRecord): "saved" | "older" | "too-many" {
+    const { shelf } = this.deps;
+    const kept = shelf.libraryAgent(record.slug)?.record as LibraryRecord | undefined;
+    if (kept === undefined && shelf.libraryCount() >= LIBRARY_LIMITS.agents) return "too-many";
+    if (
+      kept !== undefined &&
+      (record.version < kept.version ||
+        (record.version === kept.version && record.changedAt <= kept.changedAt))
+    )
+      return "older";
+    shelf.putLibraryAgent(record.slug, record);
+    return "saved";
+  }
+
+  libraryAfter(seq: number): LibraryRow[] {
+    return this.deps.shelf.libraryAfter(seq, LIBRARY_LIMITS.agents);
+  }
+
+  /** The agents anyone with the address may read: shared ones only. */
+  sharedLibrary(): LibraryRecord[] {
+    return this.deps.shelf
+      .libraryAfter(0, LIBRARY_LIMITS.agents)
+      .map((row) => row.record as LibraryRecord)
+      .filter((record) => record.shared);
+  }
+
+  /** The address word if one was ever made. A public read never makes one. */
+  knownLibraryAddress(): string | undefined {
+    return this.deps.shelf.libraryId();
+  }
+
+  /** The address word. Made on the first ask and kept; `replace` makes a new one and the old stops working. */
+  libraryAddress(make: () => string, replace = false): string {
+    const { shelf } = this.deps;
+    const kept = shelf.libraryId();
+    if (kept !== undefined && !replace) return kept;
+    const made = make();
+    shelf.keepLibraryId(made);
+    return made;
   }
 
   /**

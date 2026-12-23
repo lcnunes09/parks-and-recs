@@ -1,5 +1,8 @@
 import {
+  AGENT_SLUG,
   parseAgentEvent,
+  parseLibraryRecord,
+  plainRulesText,
   parseHireRecord,
   parseIntroduction,
   parseLifeNote,
@@ -75,6 +78,9 @@ export async function handle(request: Request, deps: RelayDeps): Promise<Respons
     return joinRoute(request, url, key, deps);
   if (url.pathname === "/hires" || url.pathname.startsWith("/hires/"))
     return hiresRoute(request, url, key, deps);
+  if (url.pathname === "/library" || url.pathname.startsWith("/library/"))
+    return libraryRoute(request, url, key, deps);
+  if (url.pathname.startsWith("/l/")) return sharedLibraryRoute(request, url, deps);
   if (url.pathname === "/release-requests" || url.pathname.startsWith("/release-requests/"))
     return releaseRequestsRoute(request, url, key, deps);
   const wanted = /^\/reporter\/([0-9a-f]{64})$/.exec(url.pathname)?.[1];
@@ -199,6 +205,80 @@ async function hiresRoute(request: Request, url: URL, key: string, deps: RelayDe
   const result = mailbox.answer(parsed.record);
   if (result === "saved") return text(200, "");
   return result === "not-found" ? text(404, "not found") : text(409, "that answer is not allowed");
+}
+
+/** One agent is at most 8 KB of rules plus its short fields. */
+const MAX_LIBRARY_BODY_BYTES = 12 * 1_024;
+const ADDRESS_WORD = /^[0-9a-f]{32}$/;
+const makeAddressWord = (): string =>
+  [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+
+/**
+ * The owner's agent library (shared-agent-library). `PUT /library/<slug>` (computer key only) keeps one agent, the
+ * newest change winning. `GET /library?after=N` (read key) lists what changed for the owner's other computers.
+ * `GET /library/address` (read or computer key) gives the unlisted address word; `POST /library/address` (computer
+ * key) replaces it. A cloud thread has no way in here.
+ */
+async function libraryRoute(request: Request, url: URL, key: string, deps: RelayDeps): Promise<Response> {
+  const { mailbox } = deps;
+  if (url.pathname === "/library" && request.method === "GET") {
+    if (!(await keyMatches(key, deps.readKey))) return NOT_ALLOWED();
+    const after = url.searchParams.get("after") ?? "";
+    if (!CURSOR.test(after)) return text(400, "after: must be a whole number");
+    return json(200, {
+      agents: mailbox.libraryAfter(Number(after)).map(({ seq, record }) => ({ seq, record })),
+    });
+  }
+  if (url.pathname === "/library/address") {
+    if (request.method === "GET") {
+      const allowed = (await keyMatches(key, deps.readKey)) || (await keyMatches(key, deps.computerKey));
+      return allowed ? json(200, { id: mailbox.libraryAddress(makeAddressWord) }) : NOT_ALLOWED();
+    }
+    if (request.method !== "POST") return text(404, "not found");
+    if (!(await keyMatches(key, deps.computerKey))) return NOT_ALLOWED();
+    return json(200, { id: mailbox.libraryAddress(makeAddressWord, true) });
+  }
+  const slug = /^\/library\/([a-z0-9][a-z0-9-]{0,63})$/.exec(url.pathname)?.[1];
+  if (slug === undefined || request.method !== "PUT") return text(404, "not found");
+  if (!(await keyMatches(key, deps.computerKey))) return NOT_ALLOWED();
+  const body = await request.text();
+  if (new TextEncoder().encode(body).length > MAX_LIBRARY_BODY_BYTES) return text(413, "too big");
+  let raw: unknown;
+  try {
+    raw = JSON.parse(body);
+  } catch {
+    return text(400, "the body must be JSON");
+  }
+  const parsed = parseLibraryRecord(raw);
+  if (!parsed.ok || parsed.record.slug !== slug) return text(400, "the agent is not valid");
+  const result = mailbox.keepLibraryAgent(parsed.record);
+  return result === "too-many" ? text(429, "forty agents are kept already") : text(200, "");
+}
+
+/**
+ * The read-only shared address (`/l/<word>/index?project=<name>` and `/l/<word>/<agent>`). No key: the unlisted word is
+ * the capability. Only shared agents are served, as plain text; every miss is the same plain "not found", so nothing
+ * says whether a word, an agent or its sharing was the problem.
+ */
+async function sharedLibraryRoute(request: Request, url: URL, deps: RelayDeps): Promise<Response> {
+  const notFound = () => text(404, "not found");
+  const match = /^\/l\/([0-9a-f]{32})\/([A-Za-z0-9-]{1,64})$/.exec(url.pathname);
+  const word = deps.mailbox.knownLibraryAddress();
+  if (request.method !== "GET" || match === null || word === undefined) return notFound();
+  const [, given = "", name = ""] = match;
+  if (!ADDRESS_WORD.test(given) || !(await keyMatches(given, word))) return notFound();
+  const shared = deps.mailbox.sharedLibrary();
+  if (name === "index") {
+    const project = (url.searchParams.get("project") ?? "").slice(0, 60).toLowerCase();
+    const lines = shared.map(
+      (a) =>
+        `${a.slug} | ${a.name} | v${String(a.version)} | ${a.short}` +
+        (project !== "" && a.projects.some((p) => p.toLowerCase() === project) ? " | recommended" : ""),
+    );
+    return text(200, `${lines.join("\n")}\n`);
+  }
+  const agent = AGENT_SLUG.test(name) ? shared.find((a) => a.slug === name) : undefined;
+  return agent === undefined ? notFound() : text(200, plainRulesText(agent));
 }
 
 /** A release request is about a kilobyte; the owner's answer is a word, a short reason and a link. */
