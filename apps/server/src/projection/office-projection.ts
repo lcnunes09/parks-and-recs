@@ -179,6 +179,7 @@ export class OfficeProjection {
     cloudEnv?: string;
     lastEventAt: number;
     chat?: boolean;
+    statedProject?: string;
   }[] {
     return [...this.engine.sessions.values()].map((session) => ({
       project: session.project,
@@ -186,6 +187,7 @@ export class OfficeProjection {
       ...(session.cloudEnv === undefined ? {} : { cloudEnv: session.cloudEnv }),
       lastEventAt: session.lastEventAt,
       ...(session.chat === true ? { chat: true } : {}),
+      ...(session.statedProject === undefined ? {} : { statedProject: session.statedProject }),
     }));
   }
 

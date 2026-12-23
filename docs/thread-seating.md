@@ -37,7 +37,8 @@ Role: Reviewer
 Feature: seat-threads
 ```
 
-`Feature: none` says the work has no feature. Put the two lines at the very top of the instructions you give a thread,
+`Feature: none` says the work has no feature. A project with no repository adds a third line, `Project: <project name>`,
+so its threads show under that name (see the guide's "Your project's name"). Put the lines at the very top of the instructions you give a thread,
 one under the other. The reporter on your computer sends **only the matched values**: it checks the role against
 the eight above and the feature against a plain topic name (letters, numbers and dashes).
 

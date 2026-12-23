@@ -158,7 +158,7 @@ export function ConnectionsCard({
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
 
-  const { rows, notConnectedCount, everythingConnected } = connections;
+  const { rows, notConnectedCount, everythingConnected, rulesBehind } = connections;
   const keyOf = (row: ConnectionRow): string => `${row.kind}:${row.label}`;
   const copy = (row: ConnectionRow) => {
     const text = row.fix?.text;
@@ -265,7 +265,8 @@ export function ConnectionsCard({
             <div className="conn-l2">{row.note}</div>
           )}
           {row.reason === "hooks-off-in-project" && <div className="conn-fix quiet">{HOOKS_OFF_NOTE}</div>}
-          {isRules && (
+          {isRules && row.note !== undefined && <p className="conn-l2">{row.note}</p>}
+          {isRules && row.fix !== undefined && (
             <p className="conn-l2">
               Paste into this project's instructions; cloud threads do not read your personal file.
             </p>
@@ -335,6 +336,9 @@ export function ConnectionsCard({
           <div key={group.kind} className="conn-group">
             <h4>{group.title}</h4>
             {group.note !== undefined && <p className="conn-gnote">{group.note}</p>}
+            {group.kind === "cloud-project" && rulesBehind.length > 0 && (
+              <p className="conn-gnote">{`These projects still need the rules: ${rulesBehind.join(", ")}`}</p>
+            )}
             {groupRows.length === 0 ? (
               <p className="conn-gnote">
                 No cloud environments named yet. Name the ones you use so the office can tell you if one goes

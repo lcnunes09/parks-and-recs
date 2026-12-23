@@ -37,6 +37,23 @@ describe("reading the connections the office sends", () => {
     expect(parseConnections({ ...real, hearing: "x" })).toBeDefined();
   });
 
+  it("carries the rules facts of cloud projects, and ignores a bad value", () => {
+    const withRules = connectionRows({
+      ...{ now: 1_000_000, silenceDays: 3, computerApps: [], localProjects: [], reportedProjects: [] },
+      hooksOffProjects: [],
+      expectedEnvironments: [],
+      environmentLastHeard: {},
+      cloudProjects: ["unknown", "Next game", "hub"],
+      cloudProjectsStatingName: ["Next game"],
+    });
+    expect(withRules.rulesBehind).toEqual(["Other work"]);
+    expect(parseConnections(JSON.parse(JSON.stringify(withRules)))).toEqual(withRules);
+    const odd: unknown = { ...withRules, rulesBehind: "x" };
+    expect(parseConnections(odd)?.rulesBehind).toEqual([]);
+    const badRow: unknown = { ...withRules, rows: withRules.rows.map((row) => ({ ...row, rules: "maybe" })) };
+    expect(parseConnections(badRow)).toBeUndefined();
+  });
+
   it("refuses anything that is not that shape", () => {
     expect(parseConnections(undefined)).toBeUndefined();
     expect(parseConnections({ rows: "x" })).toBeUndefined();

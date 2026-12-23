@@ -90,6 +90,36 @@ describe("toEvent", () => {
     expect(toEvent("PreToolUse", payload, { ...context, shareTopic: true })?.topic).toBeUndefined();
   });
 
+  describe("the stated project name (report-project-name-for-every-thread)", () => {
+    const prompt =
+      "Role: Builder\nFeature: export\nProject: Next game\n\nPlease read my secret plan, password hunter2.";
+    const send = (extra: Partial<ReporterContext> = {}, hook = "UserPromptSubmit") =>
+      toEvent(hook, { ...samples.UserPromptSubmit, prompt }, { ...context, ...extra });
+
+    it("sends the stated name next to the role and the feature", () => {
+      expect(send()).toMatchObject({ role: "builder", feature: "export", projectName: "Next game" });
+    });
+
+    it("sends nothing else of the message", () => {
+      const sent = JSON.stringify(send());
+      for (const word of ["hunter2", "secret", "Please", "password"]) expect(sent).not.toContain(word);
+    });
+
+    it("reads the name from the log's first message on a later note", () => {
+      const note = toEvent("PreToolUse", samples.PreToolUse, { ...context, firstMessage: prompt });
+      expect(note?.projectName).toBe("Next game");
+    });
+
+    it("sends no name for a roster helper's own note", () => {
+      const note = toEvent(
+        "SubagentStart",
+        { ...samples.SubagentStart, agent_type: "reviewer" },
+        { ...context, firstMessage: prompt },
+      );
+      expect(note?.projectName).toBeUndefined();
+    });
+  });
+
   describe("the two labelled first lines (seat-threads-by-role)", () => {
     const prompt =
       "Role: Reviewer\nFeature: seat-threads\n\nPlease read my secret plan, password hunter2, and check it.";

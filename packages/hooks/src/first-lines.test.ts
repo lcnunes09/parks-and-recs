@@ -129,3 +129,80 @@ describe("firstLinesOf (seat-threads-by-role)", () => {
     });
   });
 });
+
+describe("the project name (report-project-name-for-every-thread)", () => {
+  const wrap = (middle: string): string =>
+    `Background text.\nMore text.\n  ${middle.replace(/\n/g, "\n  ")}\nTail text.`;
+
+  it("reads the third line at the start of a message", () => {
+    expect(firstLinesOf("Role: Builder\nFeature: export\nProject: Next game\n\nPlease go.")).toEqual({
+      role: "builder",
+      feature: "export",
+      project: "Next game",
+    });
+  });
+
+  it("reads the three lines deep inside other text, in any position of the group", () => {
+    const expected = { role: "builder", feature: "export", project: "Next game" };
+    expect(firstLinesOf(wrap("Role: Builder\nFeature: export\nProject: Next game"))).toEqual(expected);
+    expect(firstLinesOf(wrap("Project: Next game\nRole: Builder\nFeature: export"))).toEqual(expected);
+    expect(firstLinesOf(wrap("Role: Builder\nProject: Next game\nFeature: export"))).toEqual(expected);
+  });
+
+  it("ignores a lone Project line, at the start or anywhere", () => {
+    expect(firstLinesOf("Project: Next game\nPlease go.")).toEqual({});
+    expect(firstLinesOf(wrap("Project: Next game"))).toEqual({});
+  });
+
+  it("ignores a Project line next to a single other line away from the start", () => {
+    expect(firstLinesOf(wrap("Role: Builder\nProject: Next game"))).toEqual({});
+  });
+
+  it("drops a bad name and keeps the role and the feature", () => {
+    for (const bad of ["<b>Next</b>", "[link](http://x)", "a".repeat(41), "unknown", "-start", "x\u0001y"]) {
+      expect(firstLinesOf(`Role: Builder\nFeature: export\nProject: ${bad}`)).toEqual({
+        role: "builder",
+        feature: "export",
+      });
+    }
+  });
+
+  it("uses the first valid group, and the first valid name inside it", () => {
+    const text = `${wrap("Role: Janitor\nFeature: x\nProject: Skipped")}\n${wrap("Role: Reviewer\nFeature: y\nProject: First one\nProject: Second")}\n${wrap("Role: Builder\nFeature: z\nProject: Later")}`;
+    expect(firstLinesOf(text)).toEqual({ role: "reviewer", feature: "y", project: "First one" });
+  });
+
+  describe("the title tag fallback", () => {
+    it("reads a name in square brackets at the end of the title line when no Project line exists", () => {
+      expect(firstLinesOf('Thread title: "Spec writer: Plan export [Next game]"')).toEqual({
+        role: "spec writer",
+        project: "Next game",
+      });
+    });
+
+    it("lets the lines win over the brackets", () => {
+      const text = `${wrap("Role: Builder\nFeature: export\nProject: Next game")}\nThread title: "Builder: Fix [Other]"`;
+      expect(firstLinesOf(text).project).toBe("Next game");
+    });
+
+    it("reads brackets next to escaped quotes and drops a bad name", () => {
+      expect(firstLinesOf("Thread title: &quot;Builder: Fix &quot;x&quot; [Next game]&quot;").project).toBe(
+        "Next game",
+      );
+      expect(firstLinesOf('Thread title: "Builder: Fix [<b>]"').project).toBeUndefined();
+      expect(firstLinesOf('Thread title: "Builder: Fix [a] it"').project).toBeUndefined();
+    });
+
+    it("reads only the end of the title and no other text", () => {
+      expect(firstLinesOf('Thread title: "Builder: [Early] Fix export"').project).toBeUndefined();
+      expect(firstLinesOf('Thread title: "Builder: Fix export"').project).toBeUndefined();
+    });
+  });
+
+  it("sends only the role, the feature and the project name from a long message", () => {
+    const text = `${"Background line with a secret hunter2\n".repeat(500)}${wrap("Role: Builder\nFeature: x\nProject: Next game")}\nThread title: "Builder: Fix [Other]"\nMy password is hunter2`;
+    const found = firstLinesOf(text);
+    expect(JSON.stringify(found)).not.toContain("hunter2");
+    expect(Object.keys(found).sort()).toEqual(["feature", "project", "role"]);
+  });
+});

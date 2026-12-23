@@ -42,6 +42,8 @@ export {
 } from "./derive-agent-states.ts";
 export {
   checkProjectName,
+  isStatedProjectName,
+  projectOfSession,
   MAX_PROJECT_NAME,
   OTHER_WORK,
   projectBase,

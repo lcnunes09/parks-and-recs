@@ -134,6 +134,7 @@ export function toEvent(
     feature: helperOnRoster === undefined ? (context.feature ?? lines.feature) : undefined,
     branch: helperOnRoster === undefined ? context.branch : undefined,
     role: lines.role,
+    projectName: helperOnRoster === undefined ? lines.project : undefined,
     topic:
       table.topics && context.shareTopic === true && hookName === "UserPromptSubmit"
         ? topicOf(textField(fields, "prompt"))

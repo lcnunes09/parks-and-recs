@@ -705,6 +705,7 @@ describe("project names (tidy-office-panels)", () => {
 describe("parseMessage: connections (connect-every-project)", () => {
   const connections = {
     rows: [{ kind: "computer-app", label: "Claude Code in Ubuntu", state: "connected" }],
+    rulesBehind: [],
     notConnectedCount: 0,
     everythingConnected: true,
     footnote: "Environments that were never named or heard from cannot be listed.",

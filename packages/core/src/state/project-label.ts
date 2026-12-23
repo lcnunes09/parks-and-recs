@@ -41,3 +41,18 @@ export function checkProjectName(input: string, taken: readonly string[]): NameC
     return { ok: false, reason: "taken" };
   return { ok: true, name };
 }
+
+/** Whether a thread may state this as its project name: a plain name the owner could use, never the reserved name. */
+export function isStatedProjectName(text: string): boolean {
+  const checked = checkProjectName(text, []);
+  return checked.ok && checked.name !== "" && checked.name.toLowerCase() !== UNKNOWN_PROJECT;
+}
+
+/**
+ * The project a session shows under (report-project-name-for-every-thread): the name the thread stated when its
+ * session gave none (`unknown`), else the project the session reported. A project named from a repository or folder
+ * is never renamed by a stated name, so pasted text cannot rename a repository thread.
+ */
+export function projectOfSession(reported: string, stated: string | undefined): string {
+  return reported === UNKNOWN_PROJECT && stated !== undefined ? stated : reported;
+}

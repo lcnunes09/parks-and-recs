@@ -1,5 +1,6 @@
 import type { CloudHearing } from "./cloud-hearing.ts";
 import { guideBlock } from "../guide/block.ts";
+import { projectLabel, UNKNOWN_PROJECT } from "../state/project-label.ts";
 
 export { STANDING_RULES } from "../guide/rules.ts";
 
@@ -37,6 +38,11 @@ export interface ConnectionRow {
   readonly lastHeard?: number;
   readonly fix?: ConnectionFix;
   readonly note?: string;
+  /**
+   * For a cloud project: whether it still needs the rules block ("behind": its threads state no project name), has
+   * it ("current": they do) or the office cannot tell ("unknown"). Never a state mark and never counted.
+   */
+  readonly rules?: "behind" | "current" | "unknown";
   /** An environment seen reporting that is not on the list: the card offers "Add to my list". */
   readonly canAdd?: true;
 }
@@ -61,6 +67,8 @@ export interface ConnectionInputs {
   readonly seenEnvironments?: readonly string[];
   /** Cloud projects the office has heard from. */
   readonly cloudProjects: readonly string[];
+  /** The cloud projects whose threads state their own project name (they follow guide version 5). */
+  readonly cloudProjectsStatingName?: readonly string[];
   /** The signed setup line to paste into a cloud environment, when there is one. */
   readonly setupLine?: string;
 }
@@ -69,6 +77,8 @@ export interface Connections {
   /** What the office heard from cloud threads in the last hour (counts only); the office adds it to what it sends. */
   readonly hearing?: CloudHearing;
   readonly rows: readonly ConnectionRow[];
+  /** The cloud projects that still need the rules block, by name (a plain list, never counted). */
+  readonly rulesBehind: readonly string[];
   readonly notConnectedCount: number;
   readonly everythingConnected: boolean;
   readonly footnote: string;
@@ -83,6 +93,24 @@ const SETUP_COMMAND: ConnectionFix = { where: "In Ubuntu", text: "npm run office
 
 const NO_FOLDER_NOTE =
   "Start a thread in the app: if it shows in the office within a minute, nothing more is needed.";
+
+/** What a cloud project's row says about its rules (a closed list, never text from outside). */
+function rulesNote(rules: "behind" | "current" | "unknown"): string {
+  switch (rules) {
+    case "behind":
+      return "Its threads state no project name, so this project still needs the rules.";
+    case "current":
+      return "Its threads state their project name, so the rules are in place.";
+    case "unknown":
+      return "The office cannot read this project's instructions, so it cannot tell whether the rules are already there.";
+  }
+}
+
+/** What the office can really know: threads that state a name follow the rules; the reserved project has none. */
+function cloudRulesOf(project: string, stating: ReadonlySet<string>): "behind" | "current" | "unknown" {
+  if (stating.has(project)) return "current";
+  return project === UNKNOWN_PROJECT ? "behind" : "unknown";
+}
 
 export function connectionRows(input: ConnectionInputs): Connections {
   const rows: ConnectionRow[] = [];
@@ -176,16 +204,26 @@ export function connectionRows(input: ConnectionInputs): Connections {
     });
   }
 
-  for (const name of input.cloudProjects) {
+  const stating = new Set(input.cloudProjectsStatingName ?? []);
+  const rulesBehind: string[] = [];
+  for (const project of input.cloudProjects) {
+    const rules = cloudRulesOf(project, stating);
+    const label = projectLabel(project, {});
+    if (rules === "behind") rulesBehind.push(label);
     rows.push({
       kind: "cloud-project",
-      label: name,
+      label,
       state: "connected",
-      fix: {
-        where: "In this project's instructions (cloud threads do not read your personal file)",
-        text: rulesToPaste(),
-      },
-      note: "The office cannot see a cloud project's instructions, so it cannot tell whether the rules are already there.",
+      rules,
+      ...(rules === "current"
+        ? {}
+        : {
+            fix: {
+              where: "In this project's instructions (cloud threads do not read your personal file)",
+              text: rulesToPaste(),
+            },
+          }),
+      note: rulesNote(rules),
     });
   }
 
@@ -195,6 +233,7 @@ export function connectionRows(input: ConnectionInputs): Connections {
   ).length;
   return {
     rows,
+    rulesBehind,
     notConnectedCount,
     everythingConnected: notConnectedCount === 0 && !rows.some((row) => row.state === "not-on-list"),
     footnote: CONNECTIONS_FOOTNOTE,
