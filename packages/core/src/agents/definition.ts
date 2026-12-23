@@ -69,7 +69,11 @@ export const KNOWN_TOOLS = [
 ] as const;
 
 // Zero-width and direction-changing characters can hide text from a reader, so rules never keep them.
-const INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+const INVISIBLE_CHARS = String.raw`[\u200b-\u200f\u061c\u2028\u2029\u202a-\u202e\u2060-\u2069\ufeff\u{e0000}-\u{e007f}]`;
+// eslint-disable-next-line security/detect-non-literal-regexp -- built from the constant above
+const INVISIBLE = new RegExp(INVISIBLE_CHARS, "gu");
+// eslint-disable-next-line security/detect-non-literal-regexp -- built from the constant above
+const HAS_INVISIBLE = new RegExp(INVISIBLE_CHARS, "u");
 
 // eslint-disable-next-line no-control-regex
 const CONTROL_LINE = /[\u0000-\u001f\u007f]/;
@@ -99,7 +103,8 @@ export const DEFAULT_AGENT_MODEL = TEAM_DEFAULT_MODEL;
 export function checkLine(field: string, text: string, max: number): DefinitionError | undefined {
   if (text.length === 0) return { field, reason: REFUSAL.empty };
   if (text.length > max) return { field, reason: `Too long. ${max} characters at most.` };
-  if (CONTROL_LINE.test(text) || /[<>]/.test(text)) return { field, reason: REFUSAL.markup };
+  if (CONTROL_LINE.test(text) || HAS_INVISIBLE.test(text) || /[<>]/.test(text))
+    return { field, reason: REFUSAL.markup };
   if (looksLikeSecret(text)) return { field, reason: REFUSAL.secret };
   return undefined;
 }
