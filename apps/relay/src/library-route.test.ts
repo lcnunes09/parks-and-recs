@@ -133,11 +133,18 @@ describe("the shared address", () => {
     const file = await call(`/l/${id}/ios-builder`);
     expect(file.status).toBe(200);
     expect(file.headers.get("content-type")).toContain("text/plain");
+    expect(file.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(file.headers.get("cache-control")).toBe("no-store");
+    expect(file.headers.get("referrer-policy")).toBe("no-referrer");
     expect(await file.text()).toBe("version: 1\n\n## Role\nYou build.\n");
 
     const index = await (await call(`/l/${id}/index?project=Pocket%20game`)).text();
     expect(index).toContain("ios-builder | iOS builder | v1 | Builds iPhone apps. | recommended");
     expect(index).not.toContain("private-one");
+    const indexAnswer = await call(`/l/${id}/index`);
+    expect(indexAnswer.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(indexAnswer.headers.get("cache-control")).toBe("no-store");
+    expect((await call(`/l/${id}/nobody`)).headers.get("cache-control")).toBe("no-store");
     const other = await (await call(`/l/${id}/index?project=Elsewhere`)).text();
     expect(other).toContain("ios-builder | iOS builder | v1 | Builds iPhone apps.");
     expect(other).not.toContain("recommended");
