@@ -790,3 +790,48 @@ describe("one line per pull request on a row (show-one-line-per-pull-request)", 
     expect(screen.getByText("Other")).toBeTruthy();
   });
 });
+
+describe("the agent line (shared-agent-library)", () => {
+  const withAgent = (version: number): LoneRow => ({
+    project: "parks-and-recs",
+    sessionId: "s9",
+    teammate: "generalist",
+    working: true,
+    since: NOW - 60_000,
+    title: "Build the iOS app",
+    live: { state: "thinking", lastEventAt: NOW, agent: { name: "iOS builder", version } },
+  });
+
+  it("shows one quiet line saying the version was reported, and that a newer one exists", () => {
+    renderPanel({
+      features: [],
+      threads: { lone: [withAgent(3)], waiting: [] },
+      agentVersions: { "ios builder": 5 },
+    });
+    const line = screen.getByLabelText("Agent: iOS builder · reported v3");
+    // The name is bold, "reported" is dotted-underlined as a claim, and the newer note is its own upright span.
+    expect(within(line).getByText("iOS builder").className).toBe("agent-name");
+    expect(within(line).getByText("reported").className).toBe("agent-reported");
+    expect(within(line).getByText("reported").getAttribute("title")).toMatch(/cannot check/);
+    expect(within(line).getByText(/v5 is newer/).className).toBe("agent-newer");
+  });
+
+  it("adds no newer note when the thread ran the current version, and is no ask", () => {
+    renderPanel({
+      features: [],
+      threads: { lone: [withAgent(5)], waiting: [] },
+      agentVersions: { "ios builder": 5 },
+    });
+    expect(screen.getByLabelText("Agent: iOS builder · reported v5")).toBeTruthy();
+    expect(screen.queryByText(/is newer/)).toBeNull();
+    expect(screen.queryByText(/Needs you/)).toBeNull();
+  });
+
+  it("shows nothing for a thread that named no agent", () => {
+    renderPanel({
+      features: [],
+      threads: { lone: [{ ...withAgent(1), live: { state: "thinking", lastEventAt: NOW } }], waiting: [] },
+    });
+    expect(screen.queryByText(/Agent:/)).toBeNull();
+  });
+});

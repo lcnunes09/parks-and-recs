@@ -75,8 +75,14 @@ const LONG_TOKENS = 200;
 const BANTER_EVERY_MS = 60_000;
 const ONE_LINE: LineLimits = { min: 1, max: 1, chars: REFLECTION_CHARS };
 
-/** A cautious guess at a prompt's input tokens: characters ÷ 3, which over-counts English. */
-const estimate = (prompt: Prompt) => Math.ceil((prompt.system.length + prompt.user.length) / 3);
+/**
+ * Room kept on top of the guess for what the API adds that we cannot see (message framing, unusual characters),
+ * so a wallet is not pushed past its limit by a real count a little above the guess.
+ */
+const SAFETY_TOKENS = 100;
+/** A cautious guess at a call's input tokens: characters ÷ 3 (over-counts English) plus a fixed safety margin. */
+const estimate = (prompt: Prompt) =>
+  Math.ceil((prompt.system.length + prompt.user.length) / 3) + SAFETY_TOKENS;
 
 function plus(a: Spent, b: Charge): Spent {
   const merge = (x: ReadonlyMap<string, number>, y: ReadonlyMap<string, number>) => {

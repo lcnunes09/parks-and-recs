@@ -603,3 +603,14 @@ describe("the agent library (shared-agent-library)", () => {
     expect(store.getState().libraryOpen).toBeUndefined();
   });
 });
+
+describe("library versions (shared-agent-library)", () => {
+  it("starts empty, takes the snapshot's versions and replaces them with news", () => {
+    const store = createOfficeStore();
+    expect(store.getState().agentVersions).toEqual({});
+    store.getState().apply({ type: "snapshot", agents: [], team: [], agentVersions: { builder: 2 } });
+    expect(store.getState().agentVersions).toEqual({ builder: 2 });
+    store.getState().apply({ type: "agent_versions", agentVersions: { builder: 3 } });
+    expect(store.getState().agentVersions).toEqual({ builder: 3 });
+  });
+});

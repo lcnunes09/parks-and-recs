@@ -549,6 +549,29 @@ button {
   bottom: 16px;
   width: min(360px, calc(100vw - 32px));
   box-shadow: 0 8px 30px rgb(0 0 0 / 18%);
+  /* Always fits the window: the card is pinned to the bottom, so without a limit a tall one grew off the top. */
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #c9d3c4 transparent;
+}
+
+.agent-card::-webkit-scrollbar {
+  width: 6px;
+}
+
+.agent-card::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.agent-card::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #c9d3c4;
+}
+
+.agent-card::-webkit-scrollbar-button {
+  display: none;
 }
 
 .agent-card .close {
@@ -907,6 +930,7 @@ code {
   right: 68px;
   bottom: 14px;
   z-index: 3;
+  max-height: calc(100dvh - 28px);
 }
 
 /* Avatars: a round face portrait drawn from the agent's look (see panels/Avatar.tsx). */
@@ -1110,6 +1134,7 @@ code {
     right: 64px;
     bottom: 70px;
     width: calc(100vw - 80px);
+    max-height: calc(100dvh - 84px);
   }
 }
 
@@ -3128,6 +3153,30 @@ a.thread-link {
 
 .steps-track .step-now.at-quiet i {
   background: #9aa3a9;
+}
+
+/* The agent a thread reported: one quiet line, never coloured as an ask (shared-agent-library). */
+.threads-panel .agent-line {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.threads-panel .agent-name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* "reported" is what the thread said, not proof: the dotted underline marks it as a claim. */
+.threads-panel .agent-reported {
+  border-bottom: 1px dotted currentcolor;
+  cursor: help;
+}
+
+.threads-panel .agent-newer {
+  font-style: normal;
+  color: var(--cloud-ink);
 }
 
 .threads-panel .holder {

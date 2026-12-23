@@ -67,6 +67,7 @@ export const E2E_FILE_SECONDS: Readonly<Record<string, number>> = {
   "chat-header-clean.spec.ts": 8,
   "quiet-work.spec.ts": 7,
   "chat-scroll.spec.ts": 7,
+  "card-scroll.spec.ts": 6,
   "chat-inline-title.spec.ts": 6,
   "phone-chat.spec.ts": 5,
   "trail.spec.ts": 4,

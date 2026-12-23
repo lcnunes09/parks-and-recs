@@ -293,3 +293,17 @@ describe("AgentLibrary cards and detail", () => {
     expect(library.detail("nobody")).toBeUndefined();
   });
 });
+
+describe("AgentLibrary.versions", () => {
+  it("lists each agent's current version by its name, for rows that report a version", () => {
+    const { library } = setup();
+    expect(library.versions()).toEqual({ builder: 1 });
+    library.save("builder", draft({ rules: "## Role\nYou build well." }));
+    expect(library.versions()).toEqual({ builder: 2 });
+  });
+
+  it("sends only names and numbers, never rules or descriptions", () => {
+    const { library } = setup();
+    expect(JSON.stringify(library.versions())).not.toContain("build things");
+  });
+});

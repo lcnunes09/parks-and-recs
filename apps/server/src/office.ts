@@ -604,6 +604,7 @@ export async function startOffice({
     team,
     hires,
     agentLibrary,
+    agentVersions: () => agentLibrary.versions(),
     ...(releases !== undefined ? { releases } : {}),
     officeCode,
     webRoot: WEB_ROOT,

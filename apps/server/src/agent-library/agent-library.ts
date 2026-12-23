@@ -2,6 +2,7 @@ import {
   markOf,
   type LibraryCard,
   type LibraryDetail,
+  agentKeyOf,
   AGENT_SLUG,
   checkIndexText,
   checkLine,
@@ -140,6 +141,13 @@ export class AgentLibrary {
       newerDefault: agent.newerShipped,
       suggestions: this.proposals(definition.slug).length,
     };
+  }
+
+  /** Each agent's current version by its name (any capitals and spacing), for rows that report a version. */
+  versions(): Record<string, number> {
+    return Object.fromEntries(
+      this.list().map((agent) => [agentKeyOf(agent.definition.name), agent.definition.version]),
+    );
   }
 
   /** Owner versions, newest first. */

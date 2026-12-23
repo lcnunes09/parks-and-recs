@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { MAX_REPORTED_AGENT_VERSION, REPORTED_AGENT_NAME, parseReportedAgent } from "./reported-agent.ts";
+import {
+  MAX_REPORTED_AGENT_VERSION,
+  REPORTED_AGENT_NAME,
+  agentKeyOf,
+  parseReportedAgent,
+} from "./reported-agent.ts";
 
 describe("the agent a thread reports (shared-agent-library)", () => {
   it("reads a plain name and a whole version together", () => {
@@ -28,5 +33,10 @@ describe("the agent a thread reports (shared-agent-library)", () => {
   it("limits the name to 40 plain characters", () => {
     expect(REPORTED_AGENT_NAME.test("a".repeat(40))).toBe(true);
     expect(REPORTED_AGENT_NAME.test("a".repeat(41))).toBe(false);
+  });
+
+  it("matches a name with any capitals and spacing, so a row finds its library agent", () => {
+    expect(agentKeyOf("  iOS   Builder ")).toBe("ios builder");
+    expect(agentKeyOf("ios builder")).toBe(agentKeyOf("iOS builder"));
   });
 });
