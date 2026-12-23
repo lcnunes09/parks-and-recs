@@ -653,12 +653,21 @@ describe("pull request health on rows (show-pull-request-health)", () => {
     ]);
   });
 
-  it("on her list, says Ready to merge in the row's own line and does not repeat the chip", () => {
+  it("on her list, keeps the approval line and shows the ready chip on the pull request line", () => {
     const waiting = withPr({ waiting: "build", canApprove: false, working: [], stage: "build" });
     const { container } = renderPanel({ features: [waiting], pullRequestHealth: health("ready") });
+    expect(container.querySelector(".thread-state")?.textContent).toContain("waiting for your approval");
+    expect(container.querySelector(".pr-chip")?.textContent).toContain("Ready to merge");
+  });
+
+  it("says Ready to merge, with a check icon and no repeated chip, on a row that is not on her list", () => {
+    const { container } = renderPanel({ features: [withPr()], pullRequestHealth: health("ready") });
     expect(container.querySelector(".pr-chip")).toBeNull();
     expect(screen.getAllByText(/Ready to merge/)).toHaveLength(1);
-    expect(container.querySelector(".thread-state")?.textContent).toContain("Ready to merge");
+    const state = container.querySelector(".thread-state");
+    expect(state?.textContent).toContain("Ready to merge");
+    expect(state?.querySelector(".ready-words svg")).not.toBeNull();
+    expect(state?.classList.contains("needs")).toBe(false);
   });
 
   it("on her list, keeps its line and shows the chip for conflicts", () => {
@@ -738,13 +747,22 @@ describe("one line per pull request on a row (show-one-line-per-pull-request)", 
     expect(container.querySelectorAll(".pr-chip")).toHaveLength(2);
   });
 
-  it("on her list, says Ready to merge once, with no chips, only when both are ready", () => {
+  it("says Ready to merge once, with no chips, when both pull requests of a working row are ready", () => {
+    const { container } = renderPanel({
+      features: [two()],
+      pullRequestHealth: status("ready", "ready"),
+    });
+    expect(container.querySelector(".thread-state")?.textContent).toContain("Ready to merge");
+    expect(screen.getAllByText(/Ready to merge/)).toHaveLength(1);
+    expect(container.querySelector(".pr-chip")).toBeNull();
+  });
+
+  it("on her list, keeps the approval line when both are ready", () => {
     const { container } = renderPanel({
       features: [waitingTwo()],
       pullRequestHealth: status("ready", "ready"),
     });
-    expect(container.querySelector(".thread-state")?.textContent).toContain("Ready to merge");
-    expect(container.querySelector(".pr-chip")).toBeNull();
+    expect(container.querySelector(".thread-state")?.textContent).toContain("waiting for your approval");
   });
 
   it("folds a merged pull request into a quiet line that opens in place", () => {

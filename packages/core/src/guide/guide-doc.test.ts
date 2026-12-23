@@ -153,3 +153,18 @@ describe("the README", () => {
     expect(firstScreen).toContain("docs/working-with-parks-and-recs.md");
   });
 });
+
+describe("the Reviewer names its pull request (show-pr-status-always)", () => {
+  const reviewer = read("team/agents/reviewer.md").replace(/\s+/g, " ");
+  const flat = guide.replace(/\s+/g, " ");
+
+  it("is asked in the guide's text and in the Reviewer's own instructions", () => {
+    expect(flat).toContain("name the pull request it reviews in its notes");
+    expect(reviewer).toContain("name the pull request you review in your notes");
+  });
+
+  it("leaves the shared rules block and the guide version as they were", () => {
+    expect(GUIDE_VERSION).toBe(6);
+    for (const rule of STANDING_RULES) expect(rule).not.toMatch(/name the pull request/i);
+  });
+});

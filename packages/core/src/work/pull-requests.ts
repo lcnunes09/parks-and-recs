@@ -32,8 +32,9 @@ export interface PullRequestRecord {
   readonly unread?: PullRequestUnreadReason;
 }
 
-/** The four reasons a status is missing: a closed set of the office's own words, never text from GitHub. */
-export type PullRequestUnreadReason = "repo-refused" | "checks-refused" | "read-failed" | "not-yet";
+/** The six reasons a status is missing: a closed set of the office's own words, never text from GitHub. */
+export type PullRequestUnreadReason =
+  "repo-refused" | "checks-refused" | "read-failed" | "not-yet" | "not-reading" | "draft";
 
 /** The one fixed sentence for each reason. */
 export function unreadWords(reason: PullRequestUnreadReason): string {
@@ -46,20 +47,32 @@ export function unreadWords(reason: PullRequestUnreadReason): string {
       return "Reading this pull request failed. The office will try again.";
     case "not-yet":
       return "Not read yet. It is next in line.";
+    case "not-reading":
+      return "The office is not reading GitHub right now.";
+    case "draft":
+      return "Draft: checks are not read.";
   }
 }
 
-const UNREAD_REASONS: readonly unknown[] = ["repo-refused", "checks-refused", "read-failed", "not-yet"];
-/** Whether a value that came over the wire is one of the four reasons. */
+const UNREAD_REASONS: readonly unknown[] = [
+  "repo-refused",
+  "checks-refused",
+  "read-failed",
+  "not-yet",
+  "not-reading",
+  "draft",
+];
+/** Whether a value that came over the wire is one of the six reasons. */
 export function isUnreadReason(value: unknown): value is PullRequestUnreadReason {
   return UNREAD_REASONS.includes(value);
 }
 
 /**
- * Why an open, non-draft pull request shows no status, or nothing when it has one (or is not open). A conflict is a
- * status, so it keeps its chip. A recorded reason wins; otherwise it is worked out from the reading.
+ * Why an open pull request shows no status, or nothing when it has one (or is not open). A conflict is a status, so
+ * it keeps its chip. A draft is always "draft"; otherwise a recorded reason wins, else it is worked out from the reading.
  */
 export function pullRequestUnread(record: PullRequestRecord): PullRequestUnreadReason | undefined {
+  if (record.state === "draft") return "draft";
   if (record.state !== "open" || pullRequestHealth(record) !== undefined) return undefined;
   if (record.unread !== undefined) return record.unread;
   if (record.health?.checks === "unreadable") return "checks-refused";
@@ -71,7 +84,8 @@ export type UnreadLookup = (key: string) => PullRequestUnreadReason | undefined;
 
 /**
  * Looks a reason up by key. A pull request of a repository the token cannot see has no record, so that repository's
- * own reading speaks for it. A record counts only from a reading that can be trusted.
+ * own reading speaks for it. Without a usable reading every open pull request is "not reading"; with one, a missing
+ * record is "not yet". A pull request that has a status, or has ended, has no reason.
  */
 export function unreadLookup(
   reading: Pick<PullRequestReading, "status" | "records" | "repos">,
@@ -83,15 +97,22 @@ export function unreadLookup(
   return (ref) => {
     const key = ref.toLowerCase();
     const record = byKey.get(key);
-    if (record !== undefined) return reading.status === "connected" ? pullRequestUnread(record) : undefined;
-    return refused.has(key.slice(0, key.lastIndexOf("#"))) ? "repo-refused" : undefined;
+    if (record !== undefined) {
+      const reason = pullRequestUnread(record);
+      // A draft keeps its own sentence; a record from an untrusted reading says nothing about its checks.
+      return reason === undefined || reason === "draft" || reading.status === "connected"
+        ? reason
+        : "not-reading";
+    }
+    if (refused.has(key.slice(0, key.lastIndexOf("#")))) return "repo-refused";
+    return reading.status === "connected" ? "not-yet" : "not-reading";
   };
 }
 
 /** How many open pull requests were not read, from a reading that can be trusted. */
 export function unreadCount(reading: Pick<PullRequestReading, "status" | "records">): number {
   if (reading.status !== "connected") return 0;
-  return reading.records.filter((r) => pullRequestUnread(r) !== undefined).length;
+  return reading.records.filter((r) => r.state === "open" && pullRequestUnread(r) !== undefined).length;
 }
 
 /** The one status a row may show: the first that applies, in this order. */

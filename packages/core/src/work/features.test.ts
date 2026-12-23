@@ -359,3 +359,30 @@ describe("a work row carries the title of its current thread (clear-quiet-leftov
     expect(board(events, T0 + 30 * MINUTE)[0]?.title).toBeUndefined();
   });
 });
+
+describe("later steps keep the feature's pull request (show-pr-status-always)", () => {
+  const ref = "me/lib#402";
+  const stepsWith = (reviewerNamesOne: boolean) => [
+    ...thread("b", "feat", "show-it", T0, { pullRequest: ref }),
+    ...thread("r", "release", "show-it", T0 + 10 * MINUTE, reviewerNamesOne ? { pullRequest: ref } : {}),
+  ];
+
+  it("lists the Builder's pull request on a later step when that step names none", () => {
+    const [view] = board(stepsWith(false), T0 + 30 * MINUTE);
+    expect(view?.stage).toBe("ship");
+    expect(view?.pullRequests).toEqual([ref]);
+  });
+
+  it("shows a newer pull request first, and none when no step knows one", () => {
+    const newer = [
+      ...stepsWith(false),
+      ...thread("r2", "release", "show-it", T0 + 20 * MINUTE, { pullRequest: "me/lib#410" }),
+    ];
+    expect(board(newer, T0 + 40 * MINUTE)[0]?.pullRequests).toEqual(["me/lib#410", ref]);
+    const none = [
+      ...thread("b", "feat", "show-it", T0),
+      ...thread("r", "release", "show-it", T0 + 10 * MINUTE),
+    ];
+    expect(board(none, T0 + 30 * MINUTE)[0]?.pullRequests).toBeUndefined();
+  });
+});
