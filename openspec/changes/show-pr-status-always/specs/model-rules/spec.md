@@ -4,7 +4,8 @@
 
 ### Requirement: The model warning says where to change the model
 Each warning SHALL carry one more muted line of plain help text, never a button, saying where the model is changed
-for the place the thread runs. The warning keeps its single Dismiss.
+for the place the thread runs. The line sits full width under "Using ...", wraps without cutting words, is never truncated,
+and is read in order after "Using ...". The warning keeps its single Dismiss, at the same place as today.
 
 #### Scenario: A cloud thread
 - **WHEN** a warning is for a thread that runs in the cloud
