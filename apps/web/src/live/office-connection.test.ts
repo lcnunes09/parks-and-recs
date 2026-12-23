@@ -754,6 +754,49 @@ describe("naming a cloud environment", () => {
   });
 });
 
+describe("the agent library (shared-agent-library)", () => {
+  const card = {
+    slug: "builder",
+    name: "Builder",
+    short: "Builds.",
+    version: 2,
+    mark: "Edited by you",
+    shared: true,
+    recommended: 0,
+    newerDefault: false,
+    suggestions: 0,
+  };
+
+  it("reads the cards from the snapshot and from news, whole cards only", () => {
+    const bad = { ...card, slug: "../x" };
+    expect(
+      parseMessage(JSON.stringify({ type: "snapshot", agents: [], team: [], library: [card, bad] })),
+    ).toMatchObject({ library: [card] });
+    expect(parseMessage(JSON.stringify({ type: "library", library: [card, bad] }))).toEqual({
+      type: "library",
+      library: [card],
+    });
+    expect(parseMessage(JSON.stringify({ type: "library", library: "no" }))).toBeUndefined();
+  });
+
+  it("reads an opened agent, or the word that there is none", () => {
+    const agent = { ...card, description: "d", rules: "## Role\nx", tools: [], projects: [] };
+    expect(parseMessage(JSON.stringify({ type: "library_agent", slug: "builder", agent }))).toEqual({
+      type: "library_agent",
+      slug: "builder",
+      agent,
+    });
+    expect(parseMessage(JSON.stringify({ type: "library_agent", slug: "builder", agent: null }))).toEqual({
+      type: "library_agent",
+      slug: "builder",
+      agent: null,
+    });
+    expect(
+      parseMessage(JSON.stringify({ type: "library_agent", slug: "builder", agent: { ...agent, rules: 5 } })),
+    ).toBeUndefined();
+  });
+});
+
 describe("library versions (shared-agent-library)", () => {
   const versions = { "ios builder": 5, Bad: 3, zero: 0, fraction: 1.5, text: "9" };
 

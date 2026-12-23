@@ -1,4 +1,7 @@
 import {
+  markOf,
+  type LibraryCard,
+  type LibraryDetail,
   agentKeyOf,
   AGENT_SLUG,
   checkIndexText,
@@ -43,11 +46,15 @@ export interface EffectiveAgent {
   readonly newerShipped: boolean;
   readonly shared: boolean;
   readonly projects: readonly string[];
+  /** When the version threads read now was saved; absent for a shipped default nobody changed. */
+  readonly changedAt?: number;
 }
 
 interface Stored extends OwnerVersion {
   readonly shared: boolean;
   readonly projects: readonly string[];
+  /** When this version was saved, in milliseconds since the epoch (read from the book, not from the saved words). */
+  readonly changedAt?: number;
 }
 
 export interface AgentLibraryDeps {
@@ -82,16 +89,58 @@ export class AgentLibrary {
         newerShipped: false,
         shared: latest.shared,
         projects: latest.projects,
+        ...(latest.changedAt === undefined ? {} : { changedAt: latest.changedAt }),
       };
     }
     const resolved = resolveDefinition(shipped, versions);
-    return { ...resolved, shared: latest?.shared ?? true, projects: latest?.projects ?? [] };
+    return {
+      ...resolved,
+      shared: latest?.shared ?? true,
+      projects: latest?.projects ?? [],
+      ...(latest?.changedAt === undefined ? {} : { changedAt: latest.changedAt }),
+    };
   }
 
   /** Every agent the owner can see: shipped ones plus ones the owner made. */
   list(): EffectiveAgent[] {
     const slugs = new Set([...this.deps.shipped().map((a) => a.slug), ...this.deps.book.slugs()]);
     return [...slugs].sort().flatMap((slug) => this.effective(slug) ?? []);
+  }
+
+  /** One small card per agent for the Details page: no rules, only what the owner scans. */
+  cards(): LibraryCard[] {
+    return this.list().map((agent) => this.cardOf(agent));
+  }
+
+  /** One agent with all its words, for its pop-up; nothing for an unknown agent. */
+  detail(slug: string): LibraryDetail | undefined {
+    const agent = this.effective(slug);
+    if (agent === undefined) return undefined;
+    const { definition } = agent;
+    return {
+      ...this.cardOf(agent),
+      description: definition.description,
+      rules: definition.rules,
+      ...(definition.model === undefined ? {} : { model: definition.model }),
+      tools: definition.tools,
+      projects: agent.projects,
+      ...(agent.changedAt === undefined ? {} : { changedAt: agent.changedAt }),
+    };
+  }
+
+  private cardOf(agent: EffectiveAgent): LibraryCard {
+    const { definition } = agent;
+    return {
+      slug: definition.slug,
+      name: definition.name,
+      short: definition.short,
+      version: definition.version,
+      mark: markOf(agent.source),
+      shared: agent.shared,
+      recommended: agent.projects.length,
+      newerDefault: agent.newerShipped,
+      suggestions: this.proposals(definition.slug).length,
+    };
   }
 
   /** Each agent's current version by its name (any capitals and spacing), for rows that report a version. */
@@ -190,7 +239,7 @@ export class AgentLibrary {
   private stored(slug: string): Stored[] {
     return this.deps.book.history(slug).flatMap((row: StoredVersion) => {
       try {
-        return [JSON.parse(row.json) as Stored];
+        return [{ ...(JSON.parse(row.json) as Stored), changedAt: row.changedAt }];
       } catch {
         return [];
       }

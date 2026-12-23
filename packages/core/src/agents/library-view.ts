@@ -1,0 +1,40 @@
+/**
+ * What the office window shows of the agent library (shared-agent-library): a small card per agent, and the whole
+ * words of one agent when its pop-up opens. Plain data only; the server builds it and the web reads it.
+ */
+
+export type LibraryMark = "Default" | "Edited by you" | "From the retrospective";
+
+export interface LibraryCard {
+  readonly slug: string;
+  readonly name: string;
+  readonly short: string;
+  readonly version: number;
+  readonly mark: LibraryMark;
+  /** Whether threads of every project can read the agent at the library address. */
+  readonly shared: boolean;
+  /** How many projects the agent is recommended for. */
+  readonly recommended: number;
+  /** A newer shipped default exists (offered, never applied). */
+  readonly newerDefault: boolean;
+  /** A proposed new version from the retrospective waits (0 or 1). Never counted anywhere else. */
+  readonly suggestions: number;
+}
+
+export interface LibraryDetail extends LibraryCard {
+  readonly description: string;
+  readonly rules: string;
+  /** The model the agent names; absent when it uses the team default. */
+  readonly model?: string;
+  readonly tools: readonly string[];
+  readonly projects: readonly string[];
+  /** When this version was saved, in milliseconds since the epoch; absent for an untouched shipped default. */
+  readonly changedAt?: number;
+}
+
+/** The mark the owner reads for where an agent's current words came from. */
+export function markOf(source: string): LibraryMark {
+  if (source === "Edited by you") return "Edited by you";
+  if (source === "Default") return "Default";
+  return "From the retrospective";
+}
