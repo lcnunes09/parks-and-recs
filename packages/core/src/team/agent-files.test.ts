@@ -16,10 +16,12 @@ const sectionOf = (text: string): string | undefined =>
 const description = (text: string): string => /^description: (.*)$/m.exec(text)?.[1] ?? "";
 
 describe("the shared spec-driven flow in the agent files", () => {
-  it("covers all six agent files", () => {
+  it("covers all eight agent files", () => {
     expect(files.sort()).toEqual([
       "builder.md",
+      "generalist.md",
       "qa-tester.md",
+      "quick-fix.md",
       "release-keeper.md",
       "reviewer.md",
       "spec-writer.md",
