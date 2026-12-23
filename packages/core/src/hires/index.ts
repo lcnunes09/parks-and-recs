@@ -2,7 +2,6 @@ export {
   admit,
   deskFor,
   freeName,
-  HIRE_LIMITS,
   HIRED_KIND,
   hiredRosterAgents,
   lookFor,

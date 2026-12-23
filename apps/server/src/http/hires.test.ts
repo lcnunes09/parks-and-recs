@@ -19,7 +19,7 @@ afterEach(async () => {
 
 function setup() {
   const calls: string[] = [];
-  const result = { value: "ok" as "ok" | "not-found" | "too-many-hired" | "name-taken" };
+  const result = { value: "ok" as "ok" | "not-found" | "name-taken" };
   const desk = {
     view: () => ({ waiting: [], hired: [], strangers: ["mystery"], stillReporting: [] }),
     hire: (id: string) => (calls.push(`hire ${id}`), result.value),
@@ -114,8 +114,6 @@ describe("the hires routes (the owner's answers)", () => {
   it("say why a hire was not made, in fixed words", async () => {
     const { app, result } = setup();
 
-    result.value = "too-many-hired";
-    expect((await post(app, "wren", { action: "hire" })).statusCode).toBe(409);
     result.value = "name-taken";
     expect((await post(app, "wren", { action: "rename", name: "Leo" })).statusCode).toBe(409);
     result.value = "not-found";

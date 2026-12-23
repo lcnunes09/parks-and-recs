@@ -14,9 +14,9 @@ defaults:
 # thread_order: who takes a thread when nothing says what kind of work it is (the first free one wins; Sam alone if left out).
 # A thread whose kind is known goes to the teammate whose role fits it (or an extra teammate when they are busy), never here. Only the Claude team: Codex and shifts never take a Claude thread.
 # thread_order: [generalist]
-# max_extras: the most extra teammates the office hires at once when nobody with the needed skill is free
-# (default 4, 0 never hires). Work beyond it waits in a visible queue until a teammate or a hire slot frees up.
-max_extras: 4
+# max_extras (optional): the most extra teammates the office hires at once for each role. Leave it out for no limit
+# (the default: every working thread gets a desk). 0 never hires; a thread past a set limit shows as working with no desk yet.
+# max_extras: 4
 # quick_fix_model: the model Quick fix threads run on (the starter reads it). The Release keeper below runs on the same
 # cheapest model. Every other role stays on Sonnet 5.5; a stronger model still needs the owner's approval.
 quick_fix_model: claude-haiku-5-5

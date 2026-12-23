@@ -87,14 +87,23 @@ describe("POST /hires (an introduction)", () => {
     expect(await answer.text()).not.toContain("hidden-words");
   });
 
-  it("refuses a sixth waiting request and keeps the five", async () => {
+  it("keeps every waiting request, however many arrive, and loses none in a flood", async () => {
     const { call } = relay();
-    for (let i = 0; i < 5; i += 1) await call("/hires", send("POST", intro(`w${String(i)}`), WRITE));
+    for (let i = 0; i < 40; i += 1) {
+      const answer = await call("/hires", send("POST", intro(`w${String(i)}`), WRITE));
+      expect(answer.status).toBe(202);
+    }
 
-    const sixth = await call("/hires", send("POST", intro("w5"), WRITE));
+    expect(await hires(call)).toHaveLength(40);
+  });
 
-    expect(sixth.status).toBe(429);
-    expect(await hires(call)).toHaveLength(5);
+  it("still refuses a body that is too big", async () => {
+    const { call } = relay();
+
+    const answer = await call("/hires", send("POST", intro("big", { title: "x".repeat(20_000) }), WRITE));
+
+    expect(answer.status).toBeGreaterThanOrEqual(400);
+    expect(answer.status).toBeLessThan(500);
   });
 
   it("replaces a waiting request from the same agent instead of adding another", async () => {

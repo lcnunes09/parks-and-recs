@@ -1,7 +1,6 @@
 import {
   deskFor,
   freeName,
-  HIRE_LIMITS,
   hiredRosterAgents,
   lookFor,
   seatTeam,
@@ -63,7 +62,7 @@ export interface HiresView {
   readonly stillReporting: readonly string[];
 }
 
-type Result = "ok" | "not-found" | "too-many-hired" | "name-taken";
+type Result = "ok" | "not-found" | "name-taken";
 
 /**
  * The owner's hired agents (new-agents-join-office): the list, the desks, who may report, and the strangers.
@@ -144,7 +143,6 @@ export class HireDesk<Note extends GateNote = GateNote> {
     const record = this.records.get(agentId);
     if (record === undefined || record.status === "declined") return "not-found";
     if (record.status === "hired") return "ok";
-    if (this.count("hired") >= HIRE_LIMITS.hired) return "too-many-hired";
     const taken = this.namesExcept(agentId);
     const { name } = freeName(record.name, taken);
     this.change({ ...record, status: "hired", name });

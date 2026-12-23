@@ -4,7 +4,6 @@
  * Object's storage. Nothing here knows about HTTP or Cloudflare.
  */
 import {
-  HIRE_LIMITS,
   RELEASE_REQUEST_LIMITS,
   type HireRecord,
   type Introduction,
@@ -310,9 +309,9 @@ export const JOIN_LIMITS = { waiting: 5, lapseMs: 24 * 60 * 60 * 1_000 } as cons
 export type KnockResult = "taken" | "too-many-waiting" | "known";
 export type JoinAnswerResult = "saved" | "not-found" | "not-allowed";
 
-export type IntroduceResult = "taken" | "too-many-waiting" | "too-many-hired" | "already-known";
+export type IntroduceResult = "taken" | "already-known";
 /** Why the owner's answer was not kept. */
-export type AnswerResult = "saved" | "not-found" | "not-allowed" | "too-many-hired";
+export type AnswerResult = "saved" | "not-found" | "not-allowed";
 
 export type AddResult = "added" | "too-fast";
 
@@ -381,17 +380,13 @@ export class Mailbox {
 
   /**
    * Keeps an introduction as a waiting request (new-agents-join-office). It never makes a hire: only the owner's
-   * answer does. A waiting request from the same agent is replaced; at most five wait and twelve are hired.
+   * answer does. A waiting request from the same agent is replaced; there is no limit on how many wait or are hired.
    */
   introduce(introduction: Introduction): IntroduceResult {
     const { shelf } = this.deps;
     const existing = shelf.hire(introduction.agentId);
     if (existing !== undefined && (existing.status === "hired" || existing.status === "retired"))
       return "already-known";
-    if (existing?.status !== "pending") {
-      if (shelf.countHires("pending") >= HIRE_LIMITS.waiting) return "too-many-waiting";
-      if (shelf.countHires("hired") >= HIRE_LIMITS.hired) return "too-many-hired";
-    }
     const record: HireRecord = {
       agentId: introduction.agentId,
       status: "pending",
@@ -413,12 +408,6 @@ export class Mailbox {
     if (existing === undefined) return "not-found";
     const stored = (existing.record as HireRecord).introduction;
     if (existing.status === "declined") return "not-allowed";
-    if (
-      record.status === "hired" &&
-      existing.status !== "hired" &&
-      shelf.countHires("hired") >= HIRE_LIMITS.hired
-    )
-      return "too-many-hired";
     if (record.status === "pending" && existing.status !== "pending") return "not-allowed";
     this.deps.onHiresChanged?.(
       shelf.putHire(record.agentId, record.status, { ...record, introduction: stored }),

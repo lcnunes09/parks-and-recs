@@ -165,8 +165,8 @@ export function parseThreadOrder(text: string): string[] {
 }
 
 /**
- * How many extra teammates the office may hire at once: the roster's top-level `max_extras`, a whole number from 0
- * (never hire) to 20. Anything else means "not set", so the office uses its own default.
+ * How many extra teammates the office may hire at once for each role: the roster's top-level `max_extras`, any whole
+ * number from 0 (never hire). Anything else, or nothing, means "not set": no limit.
  */
 export function parseMaxExtras(text: string): number | undefined {
   let document: unknown;
@@ -176,7 +176,7 @@ export function parseMaxExtras(text: string): number | undefined {
     return undefined;
   }
   const raw: unknown = (document as { max_extras?: unknown } | null)?.max_extras;
-  return typeof raw === "number" && Number.isInteger(raw) && raw >= 0 && raw <= 20 ? raw : undefined;
+  return typeof raw === "number" && Number.isInteger(raw) && raw >= 0 ? raw : undefined;
 }
 
 /** The model Quick fix threads run on (`quick_fix_model`), when it is a plain model name; the starter reads it. */
