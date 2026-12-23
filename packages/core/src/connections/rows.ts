@@ -11,7 +11,8 @@ export { STANDING_RULES } from "../guide/rules.ts";
  */
 
 /** The rules plus the guide's version line, ready to paste into a cloud project's own instructions. */
-export const rulesToPaste = (): string => guideBlock();
+export const rulesToPaste = (libraryAddress?: string): string =>
+  libraryAddress === undefined ? guideBlock() : `${guideBlock()}\nAgent library: ${libraryAddress}`;
 
 export type ConnectionReason =
   | "app-not-connected"

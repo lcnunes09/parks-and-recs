@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { guideBlock } from "./block.ts";
 import { MAX_STANDING_RULES } from "./lean-habits.ts";
 import { STANDING_RULES } from "./rules.ts";
-import { GUIDE_CHANGES, GUIDE_VERSION } from "./version.ts";
+import { GUIDE_CHANGES } from "./version.ts";
 
 /* Change `read-cloud-thread-titles-from-app`: the shared rules ask for a `Thread title:` line beside Role and Feature. */
 
@@ -25,8 +25,8 @@ describe("the title line in the shared rules", () => {
   });
 
   it("has a version entry that says what a project does", () => {
-    const entry = GUIDE_CHANGES.at(-1);
-    expect(entry?.version).toBe(GUIDE_VERSION);
+    const entry = GUIDE_CHANGES.find((change) => change.version === 6);
+    expect(entry?.version).toBe(6);
     expect(entry?.summary).toMatch(/Thread title:/);
     expect(entry?.projectDoes).toMatch(/replace the (rules|block)/i);
   });

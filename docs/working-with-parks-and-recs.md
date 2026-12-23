@@ -1,6 +1,6 @@
 # Working with Parks & Recs
 
-Guide version: 6
+Guide version: 7
 
 Parks & Recs is a small 3D office on your computer where your AI agents show up working and relaxing. This guide is
 for any project that wants its agents to work well with it: a code project, a writing project or a project of
@@ -15,16 +15,16 @@ The owner approves this block once and it goes into the project's own instructio
 office keeps for every computer, plus the version of this guide the project follows.
 
 ```text
-Parks & Recs guide, version 6  (https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md)
+Parks & Recs guide, version 7  (https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md)
 Start every thread with its role. Begin its title with the role and a colon (`Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`, `Release keeper` or `Generalist`, which is the answer when no other fits), for example `Builder: Fix export`, and put the three lines `Role: <role>`, `Feature: <topic or none>` and `Project: <project name>` at the very top of the instructions you write for it, and also put the line `Thread title: "<the title>"` beside them. A thread started straight from the owner's message has no instructions to write, so its title must carry the role and end with the project name in square brackets, for example `Builder: Fix export [Next game]`.
 After you open a pull request, subscribe to its check and review activity and wait for the event instead of polling.
-Report to the owner only once checks have passed on the current head and the pull request merges cleanly.
-If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status, and never ask the owner to check whether checks are green.
+Report to the owner only once checks have passed on the current head and the pull request merges cleanly. If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status, and never ask the owner to check whether checks are green.
 For a project that has a build step: after a Builder finishes a build and before its pull request goes to the owner, start a Reviewer thread (`Role: Reviewer`) on that pull request, and tell the owner about it only after the review is done and its findings are fixed.
 For a project that has a build step: before each release, and after merges the owner will test by hand, start a QA tester thread (`Role: QA tester`) on the main branch. A quick fix still gets a Reviewer. Start these steps without being asked.
 When merged work is worth shipping, tell the owner a release is needed and ask the Release keeper through the reporter's release request. Only the owner's own press publishes.
 When the project has its own command line tool, add every new command to its help, with an example, in the same change.
 Follow the Parks & Recs guide version recorded in your instructions. At the start of a thread, if you can read the guide and its version is newer, tell the owner what changed and propose the update; never apply it silently.
+If the owner named an agent, or your role is not one of the eight, read the agent library at the address in your instructions (its index lists agents for your project), follow the matching agent's rules, and add the top line `Agent: <name>@<version>`. If you cannot read it, carry on as the plain role and say so.
 Follow the Technical standards section of the Parks & Recs guide: Conventional Commits for commit messages and pull request titles, plus the other standards listed there. If your project already has its own conventions, tell the owner about each difference instead of overwriting; never change them silently.
 Never merge, delete data or add a dependency without the owner's sign-off.
 Write pull requests, commits, code and specs in neutral product language: describe what changed and why, and never copy the owner's own words into them.
@@ -295,6 +295,12 @@ If the introduction step is not available yet, tell the owner the agent exists a
 - Comparing instructions happens inside the project. Your instructions are never sent anywhere.
 
 ## Changelog
+
+### Version 7
+
+The shared rules gain one line about the owner's agent library: when the owner names an agent, or the role is not one of the eight, a thread reads the agent's rules from the library address in its instructions and adds an `Agent: <name>@<version>` top line, or carries on as the plain role if it cannot read it. The two green-checks lines are one line again, so the block stays at 18 lines. The address is not in this guide; the owner's copy from Connections adds it as one last line.
+
+What a project does: Replace the rules in the project's instructions with the new block, once the owner agrees, keep the Default model line and add the Agent library line from the owner's copy.
 
 ### Version 6
 
