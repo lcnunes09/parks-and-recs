@@ -279,3 +279,23 @@ describe("SqlShelf joins (join-with-office-code)", () => {
     expect(scans).toEqual([]);
   });
 });
+
+describe("SqlShelf library (shared-agent-library)", () => {
+  it("keeps agents and the address word across a restart, numbering each change", () => {
+    const db = nodeSql();
+    const first = new SqlShelf(db);
+    expect(first.libraryId()).toBeUndefined();
+    expect(first.putLibraryAgent("a", { slug: "a", v: 1 })).toBe(1);
+    expect(first.putLibraryAgent("b", { slug: "b", v: 1 })).toBe(2);
+    expect(first.putLibraryAgent("a", { slug: "a", v: 2 })).toBe(3);
+    first.keepLibraryId("w".repeat(32));
+    first.keepLibraryId("x".repeat(32));
+
+    const second = new SqlShelf(db);
+    expect(second.libraryCount()).toBe(2);
+    expect(second.libraryAgent("a")).toEqual({ slug: "a", record: { slug: "a", v: 2 }, seq: 3 });
+    expect(second.libraryAfter(2, 10).map((row) => row.slug)).toEqual(["a"]);
+    expect(second.libraryId()).toBe("x".repeat(32));
+    expect(second.libraryAgent("none")).toBeUndefined();
+  });
+});
