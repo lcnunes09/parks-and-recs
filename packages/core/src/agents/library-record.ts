@@ -9,6 +9,14 @@ import {
   type DefinitionError,
 } from "./definition.ts";
 
+/** Address words the shared address uses itself, so no agent may take them. */
+export const RESERVED_SLUGS: readonly string[] = ["index", "address"];
+
+/** The name and short line are shown in a list whose columns are split by a bar, so they may not hold one. */
+export function checkIndexText(field: string, text: string): DefinitionError | undefined {
+  return text.includes("|") ? { field, reason: "Leave out the | sign." } : undefined;
+}
+
 /** What the relay keeps for one shared agent. Plain data; every part is checked on the way in. */
 export interface LibraryRecord {
   readonly slug: string;
@@ -49,8 +57,15 @@ export function parseLibraryRecord(raw: unknown): LibraryRecordResult {
   if (!parsed.success) return { ok: false, errors: [{ field: "", reason: "Not an agent." }] };
   const r = parsed.data;
   const errors: DefinitionError[] = [];
-  if (!AGENT_SLUG.test(r.slug))
+  if (!AGENT_SLUG.test(r.slug) || RESERVED_SLUGS.includes(r.slug))
     errors.push({ field: "slug", reason: "Use lower-case letters, digits and dashes." });
+  for (const [field, value] of [
+    ["name", r.name],
+    ["short", r.short],
+  ] as const) {
+    const error = checkIndexText(field, value);
+    if (error) errors.push(error);
+  }
   for (const [field, value, max] of [
     ["name", r.name, LIBRARY_LIMITS.name],
     ["short", r.short, LIBRARY_LIMITS.short],

@@ -1,10 +1,12 @@
 import {
   AGENT_SLUG,
+  checkIndexText,
   checkLine,
   checkModel,
   checkTools,
   cleanRules,
   LIBRARY_LIMITS,
+  RESERVED_SLUGS,
   resolveDefinition,
   rulePartsOf,
   useDefault as shippedAsVersion,
@@ -101,7 +103,8 @@ export class AgentLibrary {
   }
 
   create(slug: string, draft: AgentDraft & { name: string }): LibraryResult {
-    if (!AGENT_SLUG.test(slug)) return fail("slug", "Use lower-case letters, digits and dashes.");
+    if (!AGENT_SLUG.test(slug) || RESERVED_SLUGS.includes(slug))
+      return fail("slug", "Use lower-case letters, digits and dashes.");
     if (this.effective(slug) !== undefined) return fail("slug", "An agent with that address already exists.");
     if (this.list().length >= LIBRARY_LIMITS.agents)
       return fail("agents", "The library holds 40 agents at most.");
@@ -197,7 +200,8 @@ export class AgentLibrary {
       ["short", draft.short, LIBRARY_LIMITS.short],
       ["description", draft.description, LIBRARY_LIMITS.description],
     ] as const) {
-      const error = checkLine(field, value, max);
+      const error =
+        checkLine(field, value, max) ?? (field === "description" ? undefined : checkIndexText(field, value));
       if (error) errors.push(error);
     }
     const rules = cleanRules(draft.rules);

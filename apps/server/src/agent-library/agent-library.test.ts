@@ -235,3 +235,13 @@ describe("AgentLibrary review fixes", () => {
     expect(library.proposals("builder")).toEqual([]);
   });
 });
+
+describe("AgentLibrary words the shared address uses", () => {
+  it("refuses a bar in the name or short line and the address words index and address", () => {
+    const { library } = setup();
+    expect(library.save("builder", draft({ short: "Builds | fast." })).ok).toBe(false);
+    for (const slug of ["index", "address"])
+      expect(library.create(slug, { ...draft(), name: "Reserved" }).ok).toBe(false);
+    expect(library.create("iOS-builder-ok", { ...draft(), name: "a|b" }).ok).toBe(false);
+  });
+});

@@ -258,6 +258,15 @@ async function libraryRoute(request: Request, url: URL, key: string, deps: Relay
  * says whether a word, an agent or its sharing was the problem.
  */
 async function sharedLibraryRoute(request: Request, url: URL, deps: RelayDeps): Promise<Response> {
+  const response = await sharedLibraryAnswer(request, url, deps);
+  // Plain text only, never cached or sniffed, and the address never travels on to another site.
+  response.headers.set("x-content-type-options", "nosniff");
+  response.headers.set("cache-control", "no-store");
+  response.headers.set("referrer-policy", "no-referrer");
+  return response;
+}
+
+async function sharedLibraryAnswer(request: Request, url: URL, deps: RelayDeps): Promise<Response> {
   const notFound = () => text(404, "not found");
   const match = /^\/l\/([0-9a-f]{32})\/([A-Za-z0-9-]{1,64})$/.exec(url.pathname);
   const word = deps.mailbox.knownLibraryAddress();
