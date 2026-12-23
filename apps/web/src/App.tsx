@@ -13,6 +13,7 @@ import {
   phaseWords,
   releaseNeedsYou,
 } from "./office-model/index.ts";
+import { projectsForLibrary } from "./office-model/library-view.ts";
 import { projectFilterWords } from "./panels/project-filter-words.ts";
 import { ArchiveTab } from "./panels/ArchiveTab.tsx";
 import { BoardTab } from "./panels/BoardTab.tsx";
@@ -418,9 +419,10 @@ export function App({
   const chosenPresent = chosenProjects.filter((project) => present.has(project));
   // A project that was not there when you chose is new, and shows: an old choice never hides what you had not met.
   // Every project the office knows: reported by a hook or seen on a thread, sorted, each once.
-  const libraryProjects = [
-    ...new Set([...(heardProjects ?? []).map((project) => project.name), ...present]),
-  ].sort((x, y) => x.localeCompare(y));
+  const libraryProjects = projectsForLibrary(
+    (heardProjects ?? []).map((project) => project.name),
+    present,
+  );
   const projectsShown =
     chosenPresent.length === 0
       ? []

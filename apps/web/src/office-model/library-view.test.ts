@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   DIFF_MAX_LINES,
+  MAX_RECOMMENDED_PROJECTS,
+  projectsForLibrary,
   diffLines,
   headerWords,
   parseLibraryHistory,
@@ -186,5 +188,26 @@ describe("Compare: lines removed and added", () => {
     const out = diffLines(lines, `${lines}\nmore`);
     expect(out?.filter((line) => line.kind !== "same")).toEqual([{ kind: "added", text: "more" }]);
     expect(Date.now() - started).toBeLessThan(2000);
+  });
+});
+
+describe("the projects a new agent can recommend", () => {
+  it("merges heard and seen names, each once, sorted", () => {
+    expect(projectsForLibrary(["next-game", "hub"], ["hub", "alpha"])).toEqual(["alpha", "hub", "next-game"]);
+  });
+
+  it("leaves out the group for threads with no project name, empty names and names over 60 characters", () => {
+    expect(projectsForLibrary(["unknown", "", "x".repeat(61)], ["hub", "y".repeat(60)])).toEqual([
+      "hub",
+      "y".repeat(60),
+    ]);
+  });
+
+  it("keeps at most 50", () => {
+    const many = Array.from({ length: 80 }, (_, i) => `p${String(i).padStart(2, "0")}`);
+    const out = projectsForLibrary(many, []);
+    expect(out).toHaveLength(MAX_RECOMMENDED_PROJECTS);
+    expect(out.at(0)).toBe("p00");
+    expect(out.at(-1)).toBe("p49");
   });
 });
