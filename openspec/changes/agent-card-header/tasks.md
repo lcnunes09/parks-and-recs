@@ -5,24 +5,24 @@ change shows on screen, so the **UX designer's design check** runs after the bui
 
 ## 1. Confirm the starting point
 
-- [ ] 1.1 Open the running office and confirm whether the extra card, the Details pop-up and the Hire card already
+- [x] 1.1 Open the running office and confirm whether the extra card, the Details pop-up and the Hire card already
       share the teammate card's frame; list what differs (the design check did not open them)
-- [ ] 1.2 Check the Release card, the Needs you list and the Archive for cut-off tops; change them only if cut off
+- [x] 1.2 Check the Release card, the Needs you list and the Archive for cut-off tops; change them only if cut off
 
 ## 2. The shared frame
 
-- [ ] 2.1 Failing browser tests: at a short window height the header (name, close) stays visible after scrolling
-- [ ] 2.2 One frame component with pinned header, scrolling body and optional footer, on top of the PR 478 rule
-- [ ] 2.3 Slim always-visible scroller, bottom fade while more is below, header line once scrolled
-- [ ] 2.4 Opening another teammate returns the body to the top
-- [ ] 2.5 Extra header: name and "Extra · role"
+- [x] 2.1 Failing browser tests: at a short window height the header (name, close) stays visible after scrolling
+- [x] 2.2 One frame component with pinned header, scrolling body and optional footer, on top of the PR 478 rule
+- [x] 2.3 Slim always-visible scroller, bottom fade while more is below, header line once scrolled
+- [x] 2.4 Opening another teammate returns the body to the top
+- [x] 2.5 Extra header: name and "Extra · role"
 - [ ] 2.6 Move the Details pop-up and the Hire card onto the frame; Hire button in the footer
 
 ## 3. Phone, keyboard, chip
 
-- [ ] 3.1 Failing tests, then bottom sheet at most 85% with grabber, swipe down and close button
-- [ ] 3.2 Escape, keyboard scrolling, close button name
-- [ ] 3.3 Failing contrast test, then Project chip colours (7:1 in both looks) and wrapping of long names
+- [x] 3.1 Failing tests, then bottom sheet at most 85% with grabber, swipe down and close button
+- [x] 3.2 Escape, keyboard scrolling, close button name
+- [x] 3.3 Failing contrast test, then Project chip colours (7:1 in both looks) and wrapping of long names
 
 ## 4. Check
 

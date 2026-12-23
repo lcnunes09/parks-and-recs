@@ -52,9 +52,18 @@ export function CeoAvatar({ look }: { readonly look: FullLook }) {
 }
 
 /** A project's name on its own soft colour, the same everywhere in the window. */
-export function ProjectChip({ name, colour }: { readonly name: string; readonly colour: string }) {
+export function ProjectChip({
+  name,
+  colour,
+  solid = false,
+}: {
+  readonly name: string;
+  readonly colour: string;
+  /** The card's chip: always the same soft yellow, so its words keep their contrast in both looks. */
+  readonly solid?: boolean;
+}) {
   return (
-    <span className="project" style={{ backgroundColor: colour }}>
+    <span className={solid ? "project solid" : "project"} style={{ backgroundColor: colour }}>
       {name}
     </span>
   );

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   type AgentLife,
   cardRoleOf,
+  extraRoleLine,
   agoWords,
   doingNow,
   quietNews,
@@ -22,6 +23,7 @@ import {
   type ModelRules,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
+import { CardFrame } from "./CardFrame.tsx";
 import { AnswerPlace } from "./AnswerPlace.tsx";
 import { Avatar, ProjectChip } from "./Avatar.tsx";
 import { HowItRuns, OutsideToolChip } from "./HarnessIcons.tsx";
@@ -102,23 +104,31 @@ export function AgentCard({
 
   const { member } = row;
   const place = life && where(life);
+  const role = extraRoleLine(row) ?? cardRoleOf(row);
   return (
-    <div className="agent-card" role="dialog" aria-modal="false" aria-labelledby="agent-card-title">
-      <button ref={closeButton} type="button" className="close" aria-label="Close" onClick={onClose}>
-        ×
-      </button>
-      <h2 id="agent-card-title">
-        <Avatar row={row} />
-        {nameOf(row)}
-        <Star row={row} />
-        <OutsideToolChip row={row} />
-      </h2>
-      {cardRoleOf(row) !== undefined && <p className="role">{cardRoleOf(row)}</p>}
-      <dl>
-        <dt>Status</dt>
-        <dd>
+    <CardFrame
+      className="agent-card"
+      titleId="agent-card-title"
+      portrait={<Avatar row={row} />}
+      title={
+        <>
+          {nameOf(row)}
+          <Star row={row} />
+          <OutsideToolChip row={row} />
+        </>
+      }
+      role={role}
+      status={
+        <>
           <StatusDot agent={row} quiet={quietNews(row, now) !== undefined} /> {STATUS[row.state].word}
-        </dd>
+        </>
+      }
+      closeLabel="Close teammate card"
+      closeRef={closeButton}
+      resetKey={row.agentId}
+      onClose={onClose}
+    >
+      <dl>
         <dt>Feeling</dt>
         <dd>{moodWord(moodOf(row.state, life))}</dd>
         <dt>Doing now</dt>
@@ -128,7 +138,7 @@ export function AgentCard({
           {row.project === undefined ? (
             "—"
           ) : (
-            <ProjectChip name={row.project} colour={projectColour(row.project)} />
+            <ProjectChip name={row.project} colour={projectColour(row.project)} solid />
           )}
         </dd>
         {row.feature !== undefined && (
@@ -227,6 +237,6 @@ export function AgentCard({
           ? {}
           : { model: { line: modelLine(row, modelRules), shifts: shiftLines(row, modelRules) } })}
       />
-    </div>
+    </CardFrame>
   );
 }
