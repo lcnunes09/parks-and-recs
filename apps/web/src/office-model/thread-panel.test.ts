@@ -1566,3 +1566,101 @@ describe("the not-read reason on rows (say-when-pr-checks-unread)", () => {
     );
   });
 });
+
+describe("rows between steps clear up when their thread has ended (clear-between-step-rows)", () => {
+  const HOUR_MS = 60 * MIN;
+  type Reason = "repo-refused" | "checks-refused" | "read-failed" | "not-yet";
+  const between = (lastSeenAt: number, refs: readonly string[] = []): FeatureView => {
+    const first = refs[0];
+    return withoutHolder(
+      feature({
+        working: [],
+        waitingFor: "review",
+        lastSeenAt,
+        ...(first !== undefined ? { pullRequest: first } : {}),
+        ...(refs.length > 1 ? { pullRequests: refs } : {}),
+        steps: [
+          {
+            stage: "build",
+            seen: true,
+            teammate: "builder",
+            working: false,
+            ...(first !== undefined ? { pullRequest: first } : {}),
+          },
+        ],
+      }),
+    );
+  };
+  const run = (
+    f: FeatureView,
+    opts: {
+      rows?: AgentRow[];
+      unread?: Record<string, Reason>;
+      facts?: Record<string, "open" | "merged" | "closed">;
+      health?: Record<string, "ready" | "failing">;
+    } = {},
+  ) =>
+    buildThreadPanel({
+      rows: opts.rows ?? team,
+      features: [f],
+      threads: NO_THREADS,
+      names: {},
+      now: NOW,
+      pullRequestFacts: new Map(
+        Object.entries(opts.facts ?? {}).map(([k, state]) => [k, { state, at: NOW - 6 * HOUR_MS }]),
+      ),
+      pullRequestHealth: new Map(Object.entries(opts.health ?? {})),
+      pullRequestUnread: (key) => new Map(Object.entries(opts.unread ?? {})).get(key),
+    });
+
+  it("counts quiet time from the row's own news, not from another thread of the same teammate", () => {
+    const busy = changed("builder", { lastHeardAt: NOW - MIN });
+    expect(run(between(NOW - 5 * HOUR_MS), { rows: busy }).archived[0]).toMatchObject({
+      reason: "quiet",
+      after: 4 * HOUR_MS,
+    });
+    expect(run(between(NOW - (4 * HOUR_MS - MIN)), { rows: busy }).archived).toHaveLength(0);
+  });
+
+  it("brings the row home when its own thread speaks", () => {
+    const busy = changed("builder", { lastHeardAt: NOW - MIN });
+    expect(run(between(NOW - MIN), { rows: busy }).archived).toHaveLength(0);
+  });
+
+  describe("a pull request the office cannot read", () => {
+    for (const reason of ["repo-refused", "checks-refused", "read-failed"] as const) {
+      it(`archives at 4 hours when the reason is ${reason}`, () => {
+        const unread = { "o/r#9": reason };
+        expect(run(between(NOW - 4 * HOUR_MS, ["o/r#9"]), { unread }).archived[0]).toMatchObject({
+          reason: "quiet",
+          after: 4 * HOUR_MS,
+        });
+        expect(run(between(NOW - (4 * HOUR_MS - MIN), ["o/r#9"]), { unread }).archived).toHaveLength(0);
+      });
+    }
+
+    it("keeps a row whose pull request is only not read yet", () => {
+      const f = between(NOW - 8 * HOUR_MS, ["o/r#9"]);
+      expect(run(f, { unread: { "o/r#9": "not-yet" } }).archived).toHaveLength(0);
+    });
+
+    it("keeps a row whose pull request is open and read", () => {
+      const f = between(NOW - 8 * HOUR_MS, ["o/r#9"]);
+      expect(run(f, { health: { "o/r#9": "ready" } }).archived).toHaveLength(0);
+    });
+
+    it("says the pull request merged when an unreadable one then merges", () => {
+      const f = between(NOW - 8 * HOUR_MS, ["o/r#9"]);
+      const result = run(f, { unread: { "o/r#9": "read-failed" }, facts: { "o/r#9": "merged" } });
+      expect(result.archived[0]).toMatchObject({ reason: "merged" });
+    });
+
+    it("keeps the row while any one of its pull requests is read", () => {
+      const f = between(NOW - 8 * HOUR_MS, ["o/r#9", "o/r#10"]);
+      const unread = { "o/r#9": "read-failed" as const };
+      expect(run(f, { unread, health: { "o/r#10": "ready" } }).archived).toHaveLength(0);
+      const both = { ...unread, "o/r#10": "repo-refused" as const };
+      expect(run(f, { unread: both }).archived[0]).toMatchObject({ reason: "quiet" });
+    });
+  });
+});
