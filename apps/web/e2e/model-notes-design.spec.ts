@@ -72,7 +72,7 @@ for (const view of VIEWS) {
       // One button on a warning, and it is Dismiss: no allow, no help, no Copy, no plan-limit line.
       await expect(models.getByRole("button", { name: /allow|copy|keep the rule/i })).toHaveCount(0);
       await expect(models.getByRole("button", { name: "Dismiss" })).toHaveCount(2);
-      await expect(models).not.toContainText(/plan limit|\/model|nothing (is|has) stopped/i);
+      await expect(models).not.toContainText(/plan limit|nothing (is|has) stopped/i);
       // The Models group sits above the project groups.
       const order = await page.evaluate(() => {
         const notes = document.querySelector(".model-notes");

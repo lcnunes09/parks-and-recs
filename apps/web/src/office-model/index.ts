@@ -161,6 +161,7 @@ export {
   type ModelApprovalView,
   type ModelRow,
   type ModelRules,
+  whereToChange,
 } from "./model-rule.ts";
 export {
   hasNewArrival,

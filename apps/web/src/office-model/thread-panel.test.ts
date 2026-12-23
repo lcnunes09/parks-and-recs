@@ -1329,9 +1329,10 @@ describe("pull request health on rows (show-pull-request-health)", () => {
     const waitingOnPr = (): FeatureView =>
       withoutHolder(withPr({ waiting: "build", canApprove: false, working: [], stage: "build" }));
 
-    it("rewords the approval line to Ready to merge, and leaves the chip off that row", () => {
+    it("keeps the approval line and shows the ready chip on the pull request line", () => {
       const result = build([waitingOnPr()], new Map([["o/r#7", "ready"]]));
-      expect(firstRow(result)).toMatchObject({ state: "needs", readyToMerge: true, health: "ready" });
+      expect(firstRow(result)).toMatchObject({ state: "needs", health: "ready" });
+      expect(firstRow(result)?.readyToMerge).toBeUndefined();
     });
 
     it("leaves the line alone for conflicts and failing checks, which keep their chip", () => {
@@ -1342,10 +1343,24 @@ describe("pull request health on rows (show-pull-request-health)", () => {
       }
     });
 
-    it("never rewords a row that is not waiting on her", () => {
-      const result = build([withPr()], new Map([["o/r#7", "ready"]]));
-      expect(firstRow(result)?.readyToMerge).toBeUndefined();
-      expect(firstRow(result)?.health).toBe("ready");
+    it("rewords a row that is not waiting on her, and keeps its frame and place", () => {
+      const ready = build([withPr()], new Map([["o/r#7", "ready"]]));
+      const plain = build([withPr()], new Map());
+      expect(firstRow(ready)?.readyToMerge).toBe(true);
+      expect(firstRow(ready)?.health).toBe("ready");
+      expect(firstRow(ready)?.state).toBe(firstRow(plain)?.state);
+      expect(firstRow(ready)?.doing).toBe(firstRow(plain)?.doing);
+      expect(ready.groups.map((g) => g.rows.map((r) => r.key))).toEqual(
+        plain.groups.map((g) => g.rows.map((r) => r.key)),
+      );
+      expect(panelCounts(ready)).toEqual(panelCounts(plain));
+    });
+
+    it("does not reword a row that is not ready", () => {
+      for (const status of ["conflicts", "failing", "running"] as const) {
+        const result = build([withPr()], new Map([["o/r#7", status]]));
+        expect(firstRow(result)?.readyToMerge).toBeUndefined();
+      }
     });
   });
 
@@ -1455,10 +1470,10 @@ describe("one line per pull request on a row (show-one-line-per-pull-request)", 
     expect(first(result)?.lookAt).toBeUndefined();
   });
 
-  it("says Ready to merge only when every open line is ready", () => {
+  it("says Ready to merge once, only when every open line is ready", () => {
     const facts = open("o/r#246", "o/r#247");
     const both = build(
-      [waitingOn(["o/r#246", "o/r#247"])],
+      [working(["o/r#246", "o/r#247"])],
       facts,
       new Map<string, Status>([
         ["o/r#246", "ready"],
@@ -1467,7 +1482,7 @@ describe("one line per pull request on a row (show-one-line-per-pull-request)", 
     );
     expect(first(both)?.readyToMerge).toBe(true);
     const one = build(
-      [waitingOn(["o/r#246", "o/r#247"])],
+      [working(["o/r#246", "o/r#247"])],
       facts,
       new Map<string, Status>([
         ["o/r#246", "ready"],
@@ -1475,7 +1490,32 @@ describe("one line per pull request on a row (show-one-line-per-pull-request)", 
       ]),
     );
     expect(first(one)?.readyToMerge).toBeUndefined();
-    expect(first(one)?.lookAt).toBe(2);
+  });
+
+  it("keeps the approval line of a row on her list even when every pull request is ready", () => {
+    const result = build(
+      [waitingOn(["o/r#246", "o/r#247"])],
+      open("o/r#246", "o/r#247"),
+      new Map<string, Status>([
+        ["o/r#246", "ready"],
+        ["o/r#247", "ready"],
+      ]),
+    );
+    expect(first(result)?.readyToMerge).toBeUndefined();
+    expect(first(result)?.approvalStep).toBeDefined();
+    expect(first(result)?.lookAt).toBeUndefined();
+  });
+
+  it("still asks her to look at several pull requests when one is not ready", () => {
+    const result = build(
+      [waitingOn(["o/r#246", "o/r#247"])],
+      open("o/r#246", "o/r#247"),
+      new Map<string, Status>([
+        ["o/r#246", "ready"],
+        ["o/r#247", "conflicts"],
+      ]),
+    );
+    expect(first(result)?.lookAt).toBe(2);
   });
 
   it("does not say Ready to merge when one open line has no reading", () => {

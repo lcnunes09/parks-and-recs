@@ -5,7 +5,7 @@ import { PullRequestLine } from "./PullRequestLine.tsx";
 import { PullRequestLinesView } from "./PullRequestLines.tsx";
 
 const PR = { href: "https://github.com/o/r/pull/21", badge: "PR 21" };
-const REASONS = ["repo-refused", "checks-refused", "read-failed", "not-yet"] as const;
+const REASONS = ["repo-refused", "checks-refused", "read-failed", "not-yet", "not-reading", "draft"] as const;
 
 describe("the Checks not read line (say-when-pr-checks-unread)", () => {
   it("is a button named with its reason, in plain muted text with a dotted icon", () => {
@@ -18,13 +18,22 @@ describe("the Checks not read line (say-when-pr-checks-unread)", () => {
     expect(container.querySelector(".pr-chip")).toBeNull();
   });
 
-  it("gives each of the four reasons its own fixed sentence", () => {
+  it("gives each of the six reasons its own fixed sentence", () => {
     for (const reason of REASONS) {
       const r = render(<PullRequestLine pullRequest={PR} unread={reason} />);
       fireEvent.focus(screen.getByRole("button", { name: /Checks not read/ }));
       expect(screen.getByRole("tooltip").textContent).toBe(unreadWords(reason));
       r.unmount();
     }
+  });
+
+  it("shows the line for a draft with the badge's normal pill, and no chip", () => {
+    const { container } = render(<PullRequestLine pullRequest={PR} unread="draft" />);
+    expect(screen.getByRole("link", { name: "PR 21" })).toBeDefined();
+    expect(
+      screen.getByRole("button", { name: "Checks not read: Draft: checks are not read." }),
+    ).toBeDefined();
+    expect(container.querySelector(".pr-chip")).toBeNull();
   });
 
   it("opens on hover and focus, and closes on leave and blur, without adding a row", () => {

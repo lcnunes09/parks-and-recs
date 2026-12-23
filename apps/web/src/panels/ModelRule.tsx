@@ -6,6 +6,7 @@ import {
   nameOrId,
   NO_MODEL_RULES,
   RULE_MODEL,
+  whereToChange,
   projectColour,
   type Behavior,
   type ModelActionRequest,
@@ -219,6 +220,7 @@ function Warning({
           Dismiss
         </button>
       </span>
+      <span className="where-line">{whereToChange(alert.runs)}</span>
     </li>
   );
 }

@@ -149,13 +149,38 @@ describe("Models group (spec: A small warning for a different model)", () => {
     ).toEqual(["Dismiss"]);
   });
 
-  it("has no help text, no Copy, no allow button, no plan-limit line and no 'nothing stopped' line", () => {
+  it("has one help line, but no Copy, no allow button, no plan-limit line and no 'nothing stopped' line", () => {
     render(<ModelNotes rows={[nova]} alerts={[warning({ runs: "cloud" })]} />);
     const text = screen.getByRole("region", { name: "Models" }).textContent;
-    expect(text).not.toMatch(
-      /plan limit|nothing (is|has) stopped|\/model|switch this thread|Saved in|Allow|Copy/i,
-    );
+    expect(text).not.toMatch(/plan limit|nothing (is|has) stopped|switch this thread|Saved in|Allow|Copy/i);
     expect(screen.queryByText("How to switch it back")).toBeNull();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("says where to change the model for each of the four places, under the Using line", () => {
+    const cases = [
+      [warning({ runs: "cloud" }), "Change it in the project's settings or the model picker in the thread."],
+      [warning({ runs: "local" }), "Change it with /model in that session."],
+      [
+        warning({ where: "shift", shift: "Calendly check", runs: "task", agentId: "inbox" }),
+        "Change it in that task's settings.",
+      ],
+      [warning({ where: "roster", runs: "roster", agentId: "builder" }), "Change it in the team roster."],
+    ] as const;
+    for (const [alert, words] of cases) {
+      const { unmount } = render(<ModelNotes rows={rows} alerts={[alert]} />);
+      const line = screen.getByText(words);
+      expect(line.tagName).toBe("SPAN");
+      expect(line.closest("button")).toBeNull();
+      expect(line.className).toContain("where-line");
+      unmount();
+    }
+  });
+
+  it("hides the help line with the rest of the warning on Dismiss", () => {
+    const { container } = render(<ModelNotes rows={[nova]} alerts={[warning({ runs: "local" })]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(container.textContent).toBe("");
   });
 
   it("is not in Needs you: no waiting mark, so it never counts toward the cap or the number", () => {
