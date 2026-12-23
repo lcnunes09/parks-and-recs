@@ -51,10 +51,8 @@ describe("editing an agent (shared-agent-library)", () => {
       "Recommended for",
       "Share",
     ]);
-    expect((screen.getByLabelText("Short line") as HTMLInputElement).value).toBe(
-      "Builds what the spec says.",
-    );
-    expect((screen.getByRole("button", { name: /^Save/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>("Short line").value).toBe("Builds what the spec says.");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Save/ }).disabled).toBe(true);
   });
 
   it("says which version Save will make when the words change, with live character counts", () => {
@@ -96,7 +94,7 @@ describe("editing an agent (shared-agent-library)", () => {
     type("Description", long);
     fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
     expect(screen.getByText("Too long. 240 characters at most.")).toBeTruthy();
-    expect((screen.getByLabelText("Description") as HTMLTextAreaElement).value).toBe(long);
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Description").value).toBe(long);
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -146,9 +144,7 @@ describe("making a new agent", () => {
   it("starts empty, asks for a name, and says it will save as version 1", () => {
     const onCreate = vi.fn<(draft: LibraryDraft) => void>();
     edit({ agent: undefined, onCreate });
-    expect((screen.getByRole("button", { name: "Save as version 1" }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save as version 1" }).disabled).toBe(true);
     type("Name", "iOS builder");
     type("Short line", "Builds iOS apps.");
     type("Description", "Builds iOS apps test first.");
