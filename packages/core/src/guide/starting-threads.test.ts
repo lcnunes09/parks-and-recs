@@ -86,8 +86,8 @@ describe("the version", () => {
   });
 
   it("shows at the top of the guide and in its copy block", () => {
-    expect(guide).toMatch(/^Guide version: 6$/m);
-    expect(guide).toContain("Parks & Recs guide, version 6  (");
+    expect(guide.split("\n")).toContain(`Guide version: ${GUIDE_VERSION}`);
+    expect(guide).toContain(`Parks & Recs guide, version ${GUIDE_VERSION}  (`);
   });
 });
 
