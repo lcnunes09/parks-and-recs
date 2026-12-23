@@ -97,7 +97,7 @@ describe("parseDefinition", () => {
   it("refuses rules that look like a secret, hold script markup or are too large", () => {
     const secret = parseDefinition(good + "\nkey sk-abcdefghijklmnop\n", "x");
     const markup = parseDefinition(good + "\n<script>alert(1)</script>\n", "x");
-    const big = parseDefinition(good + "a b ".repeat(LIBRARY_LIMITS.rulesBytes / 2), "x");
+    const big = parseDefinition(good + "a b ".repeat(LIBRARY_LIMITS.rulesBytes / 3), "x");
     for (const result of [secret, markup, big]) {
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.errors[0]?.field).toBe("rules");
