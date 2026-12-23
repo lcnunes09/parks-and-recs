@@ -73,7 +73,10 @@ test("Escape closes the card and the body scrolls with the arrow keys", async ({
   const card = page.getByRole("dialog", { name: "Leo" });
   await expect(card).toBeVisible();
   const body = card.locator(".card-body");
+  // The body joins the keyboard's path once the card knows it has more to show.
+  await expect(body).toHaveAttribute("tabindex", "0");
   await body.focus();
+  await expect(body).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   expect(await body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
