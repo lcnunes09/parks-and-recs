@@ -1,5 +1,5 @@
-import type { AgentLook, LibraryCard, LibraryDetail } from "@parks-and-recs/core";
-import { useEffect, useRef } from "react";
+import type { AgentLook, Harness, LibraryCard, LibraryDetail } from "@parks-and-recs/core";
+import { Fragment, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { headerWords, rulesInParts, sharingWords } from "../office-model/library-view.ts";
 import type { Face } from "../office-model/chat/speaker.ts";
@@ -11,6 +11,8 @@ export interface LibraryPerson {
   readonly name?: string;
   readonly title: string;
   readonly look?: AgentLook;
+  /** How the teammate runs, as its definition declares; only when the office could read it. */
+  readonly harness?: Harness;
 }
 
 export interface DetailsViewProps {
@@ -96,24 +98,67 @@ function LibraryAgentCard({
 /** Shipped rules may carry code marks; read them as plain words. Nothing here is ever drawn as markup. */
 const plainWords = (text: string): string => text.replaceAll(/`([^`]*)`/g, "$1");
 
-/** Blank-line separated paragraphs; a line break inside one is kept, so lists stay lists. */
-const paragraphsOf = (text: string): string[] =>
-  plainWords(text)
-    .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.trim())
-    .filter((paragraph) => paragraph !== "");
+/**
+ * Readable lines from rules text: a blank line starts a new paragraph, a numbered or dashed line stays on its own
+ * line, and a line that only continues a hard-wrapped sentence is joined to the one before it.
+ */
+const paragraphsOf = (text: string): string[] => {
+  const out: string[] = [];
+  let joinable = false;
+  for (const raw of plainWords(text).split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line === "") {
+      joinable = false;
+      continue;
+    }
+    const item = /^(\d+[.)]|[-*])\s/.test(line);
+    const last = out.length - 1;
+    if (joinable && !item && last >= 0) out[last] = `${out[last] ?? ""} ${line}`;
+    else out.push(line);
+    joinable = true;
+  }
+  return out;
+};
+
+const listWords = (items: readonly string[] | undefined): string =>
+  items === undefined || items.length === 0 ? NOT_SET : items.join(", ");
+const NOT_SET = "not set";
+
+/** The drawn Facts table: only what the definition says, "not set" where it says nothing. */
+function factsOf(
+  agent: LibraryDetail,
+  person: LibraryPerson | undefined,
+): readonly (readonly [string, string])[] {
+  const harness = person?.harness;
+  const runs =
+    harness === undefined
+      ? NOT_SET
+      : (harness.outsideTool ?? (harness.runsOn === "schedule" ? "On a schedule" : "On your computer"));
+  const tools =
+    agent.tools.length > 0 ? agent.tools : harness?.tools === "all" ? ["every tool"] : harness?.tools;
+  return [
+    ["Runs", runs],
+    ["Model", agent.model ?? harness?.model ?? NOT_SET],
+    ["Can do", listWords(tools)],
+    ["Cannot do", NOT_SET],
+    ["Needs your OK for", listWords(harness?.signOff)],
+    ["Definition", harness?.definition ?? NOT_SET],
+  ];
+}
 
 /** The pop-up of one agent, read in a fixed order. Plain text only; the rules are never drawn as markup. */
 function AgentPopup({
   open,
   name,
   who,
+  person,
   now,
   onClose,
 }: {
   readonly open: { readonly slug: string; readonly agent?: LibraryDetail | null };
   readonly name: string;
   readonly who: Who;
+  readonly person: LibraryPerson | undefined;
   readonly now: number;
   readonly onClose: () => void;
 }) {
@@ -155,9 +200,9 @@ function AgentPopup({
                 <span className="library-chip">
                   {agent.shared ? "Shared with all projects" : "Only here: threads cannot read it"}
                 </span>
-                {agent.projects.length > 0 && (
-                  <span className="library-chip">{`Recommended for: ${agent.projects.join(", ")}`}</span>
-                )}
+                {agent.projects.map((project) => (
+                  <span key={project} className="library-chip">{`Recommended for ${project}`}</span>
+                ))}
               </div>
               <h3>In one line</h3>
               <p>{agent.short}</p>
@@ -180,13 +225,14 @@ function AgentPopup({
               </p>
               <h3>Facts</h3>
               <dl className="library-facts">
-                <dt>Model</dt>
-                <dd>{agent.model ?? "the team default"}</dd>
-                <dt>Tools</dt>
-                <dd>{agent.tools.length > 0 ? agent.tools.join(", ") : "the usual ones"}</dd>
-                <dt>Version</dt>
-                <dd>{`v${String(agent.version)}`}</dd>
+                {factsOf(agent, person).map(([label, value]) => (
+                  <Fragment key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </Fragment>
+                ))}
               </dl>
+              <p className="quiet">Read from its definition. Not editable here.</p>
             </>
           )}
         </div>
@@ -228,6 +274,7 @@ export function DetailsView({ library, team = [], now, open, onOpen, onClose }: 
           open={open}
           name={name}
           who={whoIs({ slug: open.slug, name }, team)}
+          person={team.find((member) => member.agentId === open.slug)}
           now={now}
           onClose={onClose}
         />

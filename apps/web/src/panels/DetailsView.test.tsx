@@ -119,10 +119,14 @@ describe("the agent pop-up", () => {
     show({ open: { slug: "builder", agent: detail() } });
     const dialog = screen.getByRole("dialog", { name: "Builder" });
     expect(within(dialog).getByText("Shared with all projects")).toBeTruthy();
-    expect(within(dialog).getByText("Recommended for: next-game")).toBeTruthy();
+    expect(within(dialog).getByText("Recommended for next-game")).toBeTruthy();
     const facts = within(dialog).getByText("Model").closest("dl");
     expect(facts?.textContent).toContain("claude-sonnet-5-5");
     expect(facts?.textContent).toContain("Read, Edit");
+    for (const label of ["Runs", "Can do", "Cannot do", "Needs your OK for", "Definition"])
+      expect(within(dialog).getByText(label)).toBeTruthy();
+    expect(facts?.textContent).toContain("not set");
+    expect(within(dialog).getByText("Read from its definition. Not editable here.")).toBeTruthy();
   });
 
   it("shows rules as plain text, never as markup", () => {
@@ -140,13 +144,34 @@ describe("the agent pop-up", () => {
       },
     });
     const dialog = screen.getByRole("dialog", { name: "Builder" });
-    expect(
-      within(dialog).getByText("Read AGENTS.md first. 1. One 2. Two", {
-        normalizer: (x) => x.replaceAll(/\s+/g, " "),
-      }),
-    ).toBeTruthy();
+    expect(within(dialog).getByText("Read AGENTS.md first.")).toBeTruthy();
+    expect(within(dialog).getByText("1. One")).toBeTruthy();
     expect(dialog.textContent).not.toContain("`");
     expect(within(dialog).queryAllByRole("heading", { level: 4 })).toHaveLength(0);
+  });
+
+  it("joins a hard-wrapped sentence into one paragraph", () => {
+    show({
+      open: { slug: "builder", agent: detail({ rules: "Work is spec-driven\nin every project.\n\nNext." }) },
+    });
+    expect(screen.getByText("Work is spec-driven in every project.")).toBeTruthy();
+  });
+
+  it("fills Runs and Needs your OK for from a teammate's definition", () => {
+    show({
+      open: { slug: "builder", agent: detail() },
+      team: [
+        {
+          agentId: "builder",
+          title: "Builder",
+          harness: { runsOn: "computer", tools: "all", signOff: ["merge"], definition: "builder.md" },
+        },
+      ],
+    });
+    const facts = screen.getByText("Runs").closest("dl");
+    expect(facts?.textContent).toContain("On your computer");
+    expect(facts?.textContent).toContain("merge");
+    expect(facts?.textContent).toContain("builder.md");
   });
 
   it("shows a teammate by its personal name with its job, and the rest as your agents", () => {
