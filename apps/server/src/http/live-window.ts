@@ -363,6 +363,9 @@ function parseLibraryOpen(text: string): string | undefined {
     : undefined;
 }
 
+/** The key is short; a longer first message is never one. */
+const FIRST_MESSAGE_MAX = 1024;
+
 export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void {
   const refuse = (): void => {
     socket.close(NOT_ALLOWED_CLOSE_CODE, "not allowed");
@@ -374,7 +377,9 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
 
   socket.once("message", (data) => {
     clearTimeout(timer);
-    if (!tokenMatches(asText(data), deps.token)) {
+    // The first message is only the key: anything longer than 1 KB is refused before it is even compared.
+    const first = asText(data);
+    if (first.length > FIRST_MESSAGE_MAX || !tokenMatches(first, deps.token)) {
       refuse();
       return;
     }
