@@ -10,6 +10,9 @@ export { STANDING_RULES } from "../guide/rules.ts";
  * lists; nothing from outside is ever shown as free text except names the owner or her projects already use.
  */
 
+/** The longest copy-this text the office window accepts for a fix; the copy with the library line must stay under it. */
+export const MAX_FIX_TEXT_LENGTH = 6000;
+
 /** The rules plus the guide's version line, ready to paste into a cloud project's own instructions. */
 export const rulesToPaste = (libraryAddress?: string): string =>
   libraryAddress === undefined ? guideBlock() : `${guideBlock()}\nAgent library: ${libraryAddress}`;

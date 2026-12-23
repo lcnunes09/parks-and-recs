@@ -1,4 +1,4 @@
-import { connectionRows } from "@parks-and-recs/core";
+import { MAX_FIX_TEXT_LENGTH, connectionRows } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
 import { parseConnections } from "./connections-view.ts";
 
@@ -69,5 +69,18 @@ describe("reading the connections the office sends", () => {
   it("refuses a fix whose text is not text", () => {
     const row = { ...real.rows[1], fix: { where: "In Ubuntu", text: 5 } };
     expect(parseConnections({ ...real, rows: [row] })).toBeUndefined();
+  });
+
+  it("accepts a copy-this text of exactly the shared limit and refuses one character more", () => {
+    const withFixOf = (length: number) => {
+      const rows = real.rows.map((row, index) =>
+        index === 0 ? { ...row, fix: { where: "here", text: "x".repeat(length) } } : row,
+      );
+      return parseConnections({ ...real, rows });
+    };
+    const accepted = withFixOf(MAX_FIX_TEXT_LENGTH);
+    expect(accepted?.rows[0]?.fix?.text).toHaveLength(MAX_FIX_TEXT_LENGTH);
+    expect(withFixOf(MAX_FIX_TEXT_LENGTH + 1)).not.toEqual(accepted);
+    expect(withFixOf(MAX_FIX_TEXT_LENGTH + 1)?.rows[0]?.fix).toBeUndefined();
   });
 });
