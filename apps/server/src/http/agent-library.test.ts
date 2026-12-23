@@ -136,4 +136,32 @@ describe("the agent library routes (owner only)", () => {
     expect(response.statusCode).not.toBe(200);
     expect(library.effective("builder")?.definition.rules).toBe("## Role\nYou build.");
   });
+
+  it("shows one agent with its history, and answers a missing or badly spelled one plainly", async () => {
+    const { app } = setup();
+    await send(app, "PUT", "/agents/builder", body({ rules: "## Role\nTwo" }));
+    const one = await send(app, "GET", "/agents/builder");
+    expect(one.statusCode).toBe(200);
+    expect(one.json()).toMatchObject({ definition: { version: 2 }, history: [{ version: 2 }] });
+    expect((await send(app, "GET", "/agents/nobody")).statusCode).toBe(404);
+    expect((await send(app, "GET", "/agents/Bad%20Slug")).statusCode).toBe(404);
+  });
+
+  it("refuses badly formed bodies and addresses with fixed words", async () => {
+    const { app } = setup();
+    for (const [method, url, payload] of [
+      ["PUT", "/agents/builder", { nope: 1 }],
+      ["PUT", "/agents/Bad%20Slug", body()],
+      ["POST", "/agents", { nope: 1 }],
+      ["POST", "/agents/builder/restore", { version: "x" }],
+      ["POST", "/agents/Bad%20Slug/restore", { version: 1 }],
+      ["POST", "/agents/Bad%20Slug/default", {}],
+      ["POST", "/agents/Bad%20Slug/accept", {}],
+    ] as const) {
+      const response = await send(app, method, url, payload);
+      expect(response.statusCode, url).toBe(400);
+      expect(response.json()).toHaveProperty("errors");
+    }
+    expect((await send(app, "POST", "/agents/builder/accept", {})).statusCode).toBe(400);
+  });
 });

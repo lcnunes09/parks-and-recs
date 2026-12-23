@@ -153,3 +153,36 @@ describe("AgentLibrary newer shipped version", () => {
     expect(effective?.definition.rules).toBe("## Role\nMine");
   });
 });
+
+describe("AgentLibrary edges", () => {
+  it("lists shipped and owner-made agents together, sorted", () => {
+    const { library } = setup();
+    library.create("ios-builder", { ...draft(), name: "iOS builder" });
+    expect(library.list().map((a) => a.definition.slug)).toEqual(["builder", "ios-builder"]);
+    expect(library.effective("ios-builder")).toMatchObject({ source: "Edited by you", newerShipped: false });
+    expect(library.effective("nobody")).toBeUndefined();
+  });
+
+  it("refuses a duplicate or badly spelled address, an unknown agent and a missing proposal", () => {
+    const { library } = setup();
+    expect(library.create("builder", { ...draft(), name: "Again" }).ok).toBe(false);
+    expect(library.create("Bad Slug", { ...draft(), name: "Bad" }).ok).toBe(false);
+    expect(library.useDefault("nobody").ok).toBe(false);
+    expect(library.accept("builder").ok).toBe(false);
+    expect(library.save("nobody", draft()).ok).toBe(false);
+  });
+
+  it("refuses too many or unsafe project names", () => {
+    const { library } = setup();
+    expect(
+      library.save("builder", draft({ projects: Array.from({ length: 21 }, (_, i) => `p${i}`) })).ok,
+    ).toBe(false);
+    expect(library.save("builder", draft({ projects: ["<b>x</b>"] })).ok).toBe(false);
+  });
+
+  it("skips a stored version that can no longer be read", () => {
+    const { book, library } = setup();
+    book.append({ slug: "builder", version: 9, json: "{not json", changedAt: 1 });
+    expect(library.history("builder")).toEqual([]);
+  });
+});
