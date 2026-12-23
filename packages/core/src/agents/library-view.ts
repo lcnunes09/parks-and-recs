@@ -93,6 +93,8 @@ export interface LibraryHistoryEntry {
   readonly rules: string;
   /** When it was saved, in milliseconds since the epoch. */
   readonly changedAt?: number;
+  /** The shipped words themselves (not a copy the owner saved): restoring asks for them by this mark. */
+  readonly shipped?: true;
 }
 
 /** The newest versions History lists. */

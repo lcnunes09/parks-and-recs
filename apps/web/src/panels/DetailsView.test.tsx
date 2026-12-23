@@ -317,7 +317,7 @@ describe("History, Compare and Restore from the pop-up (shared-agent-library)", 
     const { rerender } = show({ ...props, history: { slug: "builder", versions: kept } });
     fireEvent.click(screen.getByRole("button", { name: "History" }));
     fireEvent.click(screen.getByRole("button", { name: "Restore" }));
-    expect(onRestore).toHaveBeenCalledWith("builder", 3);
+    expect(onRestore).toHaveBeenCalledWith("builder", 3, false);
     rerender(
       <DetailsView
         library={[card()]}
@@ -336,7 +336,62 @@ describe("History, Compare and Restore from the pop-up (shared-agent-library)", 
         onRestore={onRestore}
       />,
     );
-    expect(screen.getByText("Saved as version 5 with version 3's words.")).toBeTruthy();
+    // The pop-up stays on History and tells the owner what happened.
+    expect(
+      screen.getByText(
+        /^Saved as version 5 with version 3's words\. Threads that start from now on will read it\.$/,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
+  });
+
+  it("asks for the shipped words by their mark, not by the number alone", () => {
+    const onRestore = vi.fn();
+    const shipped = { version: 4, label: "Edited by you", short: "s", rules: "## Role\nNew." };
+    const withShipped = [{ ...shipped, version: 3, label: "Default", shipped: true as const }];
+    show({
+      open: { slug: "builder", agent: detail() },
+      onHistory: () => undefined,
+      onRestore,
+      history: { slug: "builder", versions: [shipped, ...withShipped] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    expect(onRestore).toHaveBeenCalledWith("builder", 3, true);
+  });
+
+  it("shows the office's refusal inside History when a restore fails", () => {
+    const props = {
+      open: { slug: "builder", agent: detail() },
+      onHistory: () => undefined,
+      onRestore: () => undefined,
+    };
+    const { rerender } = show({ ...props, history: { slug: "builder", versions: kept } });
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    rerender(
+      <DetailsView
+        library={[card()]}
+        now={NOW}
+        open={{ slug: "builder", agent: detail() }}
+        onOpen={() => undefined}
+        onClose={() => undefined}
+        projects={[]}
+        result={{
+          action: "restore",
+          slug: "builder",
+          ok: false,
+          errors: [{ field: "version", reason: "That version is not kept." }],
+        }}
+        onClearResult={() => undefined}
+        onSave={() => undefined}
+        onCreate={() => undefined}
+        onReset={() => undefined}
+        history={{ slug: "builder", versions: kept }}
+        onHistory={() => undefined}
+        onRestore={() => undefined}
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toBe("That version is not kept.");
   });
 
   it("keeps History off when the page cannot ask for versions", () => {

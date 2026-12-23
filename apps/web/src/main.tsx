@@ -130,8 +130,8 @@ const show = (iconSvg?: string) => {
           history: (slug) => {
             connection.requestLibraryHistory(slug);
           },
-          restore: (slug, version) => {
-            connection.restoreLibraryVersion(slug, version);
+          restore: (slug, version, shipped) => {
+            connection.restoreLibraryVersion(slug, version, shipped);
           },
         }}
         onRenameProject={(project, name) => {

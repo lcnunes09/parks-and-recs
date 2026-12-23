@@ -141,7 +141,7 @@ export interface AppProps {
     readonly create: (draft: LibraryDraft) => void;
     readonly reset: (slug: string) => void;
     readonly history: (slug: string) => void;
-    readonly restore: (slug: string, version: number) => void;
+    readonly restore: (slug: string, version: number, shipped?: boolean) => void;
   };
   /** Sends your name for a project to the office (empty clears it). Left out (as in tests), cards have no Rename. */
   readonly onRenameProject?: (project: string, name: string) => void;
@@ -417,6 +417,10 @@ export function App({
   const present = new Set(panelGroups.map((g) => g.project));
   const chosenPresent = chosenProjects.filter((project) => present.has(project));
   // A project that was not there when you chose is new, and shows: an old choice never hides what you had not met.
+  // Every project the office knows: reported by a hook or seen on a thread, sorted, each once.
+  const libraryProjects = [
+    ...new Set([...(heardProjects ?? []).map((project) => project.name), ...present]),
+  ].sort((x, y) => x.localeCompare(y));
   const projectsShown =
     chosenPresent.length === 0
       ? []
@@ -597,7 +601,7 @@ export function App({
                           onOpenLibraryAgent(slug);
                         },
                         onClose: closeLibrary,
-                        projects: (heardProjects ?? []).map((project) => project.name),
+                        projects: libraryProjects,
                         result: libraryResult,
                         onClearResult: clearLibraryResult,
                         onSave: onLibraryEdit.save,

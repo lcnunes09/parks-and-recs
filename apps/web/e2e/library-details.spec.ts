@@ -116,16 +116,44 @@ for (const size of [
     await expect(popup.getByText(/v\d+ · Edited by you/)).toBeVisible();
 
     await popup.getByRole("button", { name: "History" }).click();
-    await expect(popup.getByRole("heading", { name: "Versions kept" })).toBeVisible();
+    await expect(popup.getByText("History · the latest 20 versions are kept")).toBeVisible();
     await expect(popup.getByText("Current")).toBeVisible();
-    // The oldest entry is the shipped version 1.
-    const restore = popup.getByRole("button", { name: "Restore" }).last();
+    // The oldest entry is the shipped version 1. Compare it first: the foot stays inside the window.
+    const oldest = popup.getByRole("listitem").last();
+    await oldest.getByRole("button", { name: "Compare" }).click();
+    await expect(popup.getByText(/^Version 1 compared with the current version$/)).toBeVisible();
+    const closeAtFoot = popup.locator(".agent-history-foot").getByRole("button", { name: "Close" });
+    const foot = await closeAtFoot.boundingBox();
+    if (foot === null) throw new Error("Close has no box");
+    expect(foot.y + foot.height).toBeLessThanOrEqual(size.height);
+    const restore = oldest.getByRole("button", { name: "Restore" });
     await expect(restore).toBeVisible();
     const box = await restore.boundingBox();
     if (box === null) throw new Error("Restore has no box");
     expect(box.x + box.width).toBeLessThanOrEqual(size.width);
     await restore.click();
-    await expect(popup.getByText(/Saved as version \d+ with version 1's words\./)).toBeVisible();
-    await expect(popup.getByText(original).first()).toBeVisible();
+    // History stays open, with a new top row and the banner.
+    await expect(
+      popup.getByText(
+        /Saved as version \d+ with version 1's words\. Threads that start from now on will read it\./,
+      ),
+    ).toBeVisible();
+    await expect(popup.getByText("Restored from v1").first()).toBeVisible();
+    expect(original.length).toBeGreaterThan(0);
   });
 }
+
+/** The projects the office has heard from can be added as "Recommended for" when making a new agent. */
+test("A new agent can recommend the projects the office has heard from", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+  await office.post("prompt_received", "builder", { sessionId: "rec-1", project: "next-game" });
+  await office.post("prompt_received", "reviewer", { sessionId: "rec-2", project: "hub" });
+  await page.getByRole("tab", { name: "Board" }).click();
+  await page.getByRole("button", { name: "Details", exact: true }).click();
+  await page.getByRole("button", { name: "New agent" }).click();
+  const add = page.getByRole("dialog").getByLabel("Add a project");
+  await expect(add).toBeVisible();
+  await expect(add.locator("option")).toContainText(["+ Add a project", "hub", "next-game"]);
+});

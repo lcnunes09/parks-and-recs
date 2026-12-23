@@ -315,7 +315,12 @@ type LibraryRequest =
   | { readonly action: "save"; readonly slug: string; readonly draft: AgentDraft }
   | { readonly action: "create"; readonly draft: AgentDraft & { name: string } }
   | { readonly action: "default"; readonly slug: string }
-  | { readonly action: "restore"; readonly slug: string; readonly version: number };
+  | {
+      readonly action: "restore";
+      readonly slug: string;
+      readonly version: number;
+      readonly shipped: boolean;
+    };
 
 /** `library_save`, `library_create` or `library_default`; anything else is nothing. */
 function parseLibraryRequest(text: string): LibraryRequest | undefined {
@@ -332,7 +337,7 @@ function parseLibraryRequest(text: string): LibraryRequest | undefined {
     version >= 1 &&
     version <= 1_000_000
   )
-    return { action: "restore", slug, version };
+    return { action: "restore", slug, version, shipped: message.shipped === true };
   const draft = parseDraft(message.draft);
   if (draft === undefined) return undefined;
   // A save never carries a name: only a new agent is named.
@@ -553,7 +558,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
             : request.action === "create"
               ? library.createNamed(request.draft)
               : request.action === "restore"
-                ? library.restore(request.slug, request.version)
+                ? library.restore(request.slug, request.version, request.shipped)
                 : library.useDefault(request.slug);
         // The answer goes to this window only, in fixed words that never repeat the text it sent.
         const slug =

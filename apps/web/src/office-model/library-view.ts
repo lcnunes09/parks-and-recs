@@ -161,11 +161,20 @@ export function parseLibraryHistory(value: unknown): LibraryHistoryEntry[] | und
   if (!Array.isArray(value) || value.length > HISTORY_SHOWN) return undefined;
   return value.flatMap((one: unknown) => {
     if (!isObject(one)) return [];
-    const { version, label, short, rules, changedAt } = one;
+    const { version, label, short, rules, changedAt, shipped } = one;
     if (!isCount(version, MAX_VERSION) || version < 1) return [];
     if (!isText(label, 60) || !isText(short, LIMITS.short) || !isText(rules, LIMITS.rules)) return [];
     if (changedAt !== undefined && !isCount(changedAt, Number.MAX_SAFE_INTEGER)) return [];
-    return [{ version, label, short, rules, ...(changedAt === undefined ? {} : { changedAt }) }];
+    return [
+      {
+        version,
+        label,
+        short,
+        rules,
+        ...(changedAt === undefined ? {} : { changedAt }),
+        ...(shipped === true ? { shipped: true as const } : {}),
+      },
+    ];
   });
 }
 
@@ -174,19 +183,25 @@ export interface DiffLine {
   readonly text: string;
 }
 
-/** Compare: the old words against the current ones, line by line (longest common lines kept as they are). */
-export function diffLines(before: string, after: string): DiffLine[] {
+/** Longest text Compare will line up: more lines than this on either side and it says so instead of freezing. */
+export const DIFF_MAX_LINES = 600;
+
+/**
+ * Compare: the old words against the current ones, line by line (longest common lines kept as they are).
+ * Returns undefined when either side is longer than DIFF_MAX_LINES lines ("too long to compare").
+ */
+export function diffLines(before: string, after: string): DiffLine[] | undefined {
   const a = before === "" ? [] : before.split(/\r?\n/);
   const b = after === "" ? [] : after.split(/\r?\n/);
-  // Lengths of the longest common run of lines for every pair of suffixes, as in a plain text diff.
-  const common = new Map<string, number>();
-  const at = (i: number, j: number): number => common.get(`${String(i)}:${String(j)}`) ?? 0;
+  if (a.length > DIFF_MAX_LINES || b.length > DIFF_MAX_LINES) return undefined;
+  // Lengths of the longest common run of lines for every pair of suffixes, in one flat numeric table.
+  const width = b.length + 1;
+  const common = new Uint32Array((a.length + 1) * width);
+  const at = (i: number, j: number): number => common.at(i * width + j) ?? 0;
   for (let i = a.length - 1; i >= 0; i -= 1) {
     for (let j = b.length - 1; j >= 0; j -= 1) {
-      common.set(
-        `${String(i)}:${String(j)}`,
-        a.at(i) === b.at(j) ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1)),
-      );
+      common[i * width + j] =
+        a.at(i) === b.at(j) ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1));
     }
   }
   const out: DiffLine[] = [];

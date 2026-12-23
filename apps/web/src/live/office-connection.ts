@@ -673,9 +673,11 @@ export class OfficeConnection {
   }
 
   /** Restores a kept version: the next version is made with its words. */
-  restoreLibraryVersion(slug: string, version: number): boolean {
+  restoreLibraryVersion(slug: string, version: number, shipped = false): boolean {
     if (!this.live || this.socket === undefined) return false;
-    this.socket.send(JSON.stringify({ type: "library_restore", slug, version }));
+    this.socket.send(
+      JSON.stringify({ type: "library_restore", slug, version, ...(shipped ? { shipped } : {}) }),
+    );
     return true;
   }
 

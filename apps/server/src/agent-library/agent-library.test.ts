@@ -453,3 +453,57 @@ describe("AgentLibrary history keeps the shipped words (shared-agent-library)", 
     expect(library.effective("builder")?.definition.rules).toBe(shipped.rules);
   });
 });
+
+describe("AgentLibrary.restore takes only the words (shared-agent-library)", () => {
+  it("keeps the current model and tools when an older version is restored", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nOne." }));
+    library.save("builder", draft({ model: "claude-haiku-5-5", tools: ["Read"] }));
+    library.save("builder", draft({ rules: "## Role\nThree." }));
+    expect(library.restore("builder", 2)).toMatchObject({ ok: true });
+    const now = library.effective("builder")?.definition;
+    expect(now).toMatchObject({ rules: "## Role\nOne.", model: "claude-haiku-5-5", tools: ["Read"] });
+  });
+
+  it("keeps the current name when the shipped words are restored", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nOne." }));
+    library.restore("builder", 1);
+    expect(library.effective("builder")?.definition.name).toBe(shipped.name);
+  });
+});
+
+describe("AgentLibrary history when a shipped number meets an owner number (shared-agent-library)", () => {
+  function withNewerShipped() {
+    const book = SqliteVersionBook.open(join(mkdtempSync(join(tmpdir(), "library-")), "office.db"));
+    let current = shipped;
+    const library = new AgentLibrary({
+      book,
+      shipped: () => [current],
+      publish: () => undefined,
+      clock: () => 1000,
+    });
+    library.save("builder", draft({ rules: "## Role\nOwner two." }));
+    // A later release ships its own version 2.
+    current = { ...shipped, version: 2, rules: "## Role\nShipped two." };
+    return library;
+  }
+
+  it("still lists the shipped words, after the owner's version with the same number", () => {
+    const view = withNewerShipped().historyView("builder");
+    expect(view.map((v) => [v.version, v.label, v.shipped === true])).toEqual([
+      [2, "Edited by you", false],
+      [2, "Default", true],
+    ]);
+    expect(view[1]?.rules).toBe("## Role\nShipped two.");
+  });
+
+  it("restores the shipped words by asking for the shipped entry, not the owner's", () => {
+    const library = withNewerShipped();
+    expect(library.restore("builder", 2, true)).toMatchObject({ ok: true });
+    expect(library.effective("builder")?.definition.rules).toBe("## Role\nShipped two.");
+    const other = withNewerShipped();
+    expect(other.restore("builder", 2)).toMatchObject({ ok: true });
+    expect(other.effective("builder")?.definition.rules).toBe("## Role\nOwner two.");
+  });
+});
