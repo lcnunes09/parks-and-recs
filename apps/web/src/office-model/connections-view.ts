@@ -28,6 +28,8 @@ const REASONS: readonly ConnectionReason[] = [
   "windows-no-folder",
 ];
 
+const RULES: readonly NonNullable<ConnectionRow["rules"]>[] = ["behind", "current", "unknown"];
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isText = (value: unknown, max: number): value is string =>
@@ -35,7 +37,7 @@ const isText = (value: unknown, max: number): value is string =>
 
 function parseRow(value: unknown): ConnectionRow | undefined {
   if (!isObject(value)) return undefined;
-  const { kind, label, state, reason, lastHeard, fix, note, canAdd } = value;
+  const { kind, label, state, reason, lastHeard, fix, note, canAdd, rules } = value;
   if (!KINDS.some((k) => k === kind) || !STATES.some((s) => s === state)) return undefined;
   if (!isText(label, 200)) return undefined;
   if (reason !== undefined && !REASONS.some((r) => r === reason)) return undefined;
@@ -43,6 +45,7 @@ function parseRow(value: unknown): ConnectionRow | undefined {
     return undefined;
   if (note !== undefined && !isText(note, 400)) return undefined;
   if (canAdd !== undefined && canAdd !== true) return undefined;
+  if (rules !== undefined && !RULES.some((r) => r === rules)) return undefined;
   if (fix !== undefined && !(isObject(fix) && isText(fix.where, 200) && isText(fix.text, 4000)))
     return undefined;
   // Rebuilt field by field so nothing extra from the wire is carried into the page.
@@ -55,6 +58,7 @@ function parseRow(value: unknown): ConnectionRow | undefined {
     ...(isObject(fix) ? { fix: { where: fix.where as string, text: fix.text as string } } : {}),
     ...(note === undefined ? {} : { note }),
     ...(canAdd === true ? { canAdd: true as const } : {}),
+    ...(rules === undefined ? {} : { rules: rules as NonNullable<ConnectionRow["rules"]> }),
   };
 }
 
@@ -98,8 +102,13 @@ export function parseConnections(value: unknown): Connections | undefined {
   const rows = value.rows.map(parseRow);
   if (rows.some((row) => row === undefined)) return undefined;
   const hearing = parseHearing(value.hearing);
+  // Names of projects that still need the rules: plain short words only, so nothing odd reaches the page.
+  const rulesBehind = Array.isArray(value.rulesBehind)
+    ? (value.rulesBehind as unknown[]).filter((name): name is string => isText(name, 200)).slice(0, 50)
+    : [];
   return {
     rows: rows as ConnectionRow[],
+    rulesBehind,
     notConnectedCount,
     everythingConnected,
     footnote,

@@ -4,6 +4,8 @@ export interface SessionSource {
   readonly runsIn?: string;
   readonly cloudEnv?: string;
   readonly lastEventAt: number;
+  /** The project name the thread stated about itself (report-project-name-for-every-thread); only whether one exists is used. */
+  readonly statedProject?: string;
   /** True for a project's own chat, which is not a work thread. */
   readonly chat?: boolean;
 }
@@ -14,6 +16,8 @@ export interface CloudSources {
   readonly seenEnvironments: readonly string[];
   /** Projects with a cloud thread, once each. */
   readonly cloudProjects: readonly string[];
+  /** The cloud projects with a thread that stated its own project name, so the rules block is in place there. */
+  readonly cloudProjectsStatingName: readonly string[];
 }
 
 const MINUTE_MS = 60_000;
@@ -23,9 +27,11 @@ export function cloudSourcesFrom(sessions: Iterable<SessionSource>): CloudSource
   // A Map, so an environment named "__proto__" is only ever a key.
   const heard = new Map<string, number>();
   const projects = new Set<string>();
+  const stating = new Set<string>();
   for (const session of sessions) {
     if (session.runsIn !== "cloud") continue;
     projects.add(session.project);
+    if (session.statedProject !== undefined) stating.add(session.project);
     if (session.cloudEnv === undefined) continue;
     const at = Math.floor(session.lastEventAt / MINUTE_MS) * MINUTE_MS;
     heard.set(session.cloudEnv, Math.max(heard.get(session.cloudEnv) ?? 0, at));
@@ -44,5 +50,6 @@ export function cloudSourcesFrom(sessions: Iterable<SessionSource>): CloudSource
     environmentLastHeard,
     seenEnvironments: [...heard.keys()].sort(),
     cloudProjects: [...projects].sort(),
+    cloudProjectsStatingName: [...stating].sort(),
   };
 }
