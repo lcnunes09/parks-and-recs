@@ -15,7 +15,7 @@ const record = (over: Partial<LibraryRecord> = {}): LibraryRecord => ({
   description: "Builds.",
   rules: "## Role\nYou build.",
   version: 1,
-  changedAt: 0,
+  changedAt: 5,
   shared: true,
   projects: [],
   model: undefined,
@@ -25,7 +25,7 @@ const record = (over: Partial<LibraryRecord> = {}): LibraryRecord => ({
 
 function setup(over: { records?: LibraryRecord[]; page?: unknown; canPush?: boolean } = {}) {
   let records = over.records ?? [record()];
-  const put = vi.fn<(r: LibraryRecord) => Promise<void>>(() => Promise.resolve());
+  const put = vi.fn<(r: LibraryRecord) => Promise<boolean>>(() => Promise.resolve(true));
   const adopt = vi.fn<(raw: unknown) => boolean>(() => true);
   const fetchAgents = vi.fn<(after: number) => Promise<unknown>>(() =>
     Promise.resolve(over.page ?? { agents: [] }),
@@ -50,6 +50,23 @@ describe("LibrarySync (shared-agent-library)", () => {
     await sync.pollOnce();
     expect(put).toHaveBeenCalledTimes(3);
     expect(put.mock.calls[2]?.[0]).toMatchObject({ slug: "builder", version: 2 });
+  });
+
+  it("never sends an untouched shipped default (changedAt 0): only agents edited or added here", async () => {
+    const { sync, put } = setup({
+      records: [record({ changedAt: 0 }), record({ slug: "mine", changedAt: 9 })],
+    });
+    await sync.pollOnce();
+    expect(put.mock.calls.map(([r]) => r.slug)).toEqual(["mine"]);
+  });
+
+  it("skips an agent the relay refuses for good, so the agents after it are still sent, and does not retry it", async () => {
+    const { sync, put } = setup({ records: [record({ slug: "big" }), record({ slug: "next" })] });
+    put.mockImplementation((r) => Promise.resolve(r.slug !== "big"));
+    await sync.pollOnce();
+    expect(put.mock.calls.map(([r]) => r.slug)).toEqual(["big", "next"]);
+    await sync.pollOnce();
+    expect(put).toHaveBeenCalledTimes(2);
   });
 
   it("sends nothing when this computer has no key to write with, but still reads", async () => {
@@ -123,9 +140,14 @@ describe("the library calls to the relay (shared-agent-library)", () => {
   });
 
   it("leaves an agent alone when the relay already holds forty, and fails on any other refusal", async () => {
-    await expect(
-      putLibraryAgentOnRelay(settings, "c".repeat(43), () => ok("", 429))(record()),
-    ).resolves.toBeUndefined();
+    await expect(putLibraryAgentOnRelay(settings, "c".repeat(43), () => ok("", 429))(record())).resolves.toBe(
+      true,
+    );
+    // A refusal that will not change on its own (too big, wrong key) is told apart from a relay that is down.
+    for (const status of [400, 401, 403, 413])
+      await expect(
+        putLibraryAgentOnRelay(settings, "c".repeat(43), () => ok("", status))(record()),
+      ).resolves.toBe(false);
     await expect(
       putLibraryAgentOnRelay(settings, "c".repeat(43), () => ok("", 503))(record()),
     ).rejects.toThrow();

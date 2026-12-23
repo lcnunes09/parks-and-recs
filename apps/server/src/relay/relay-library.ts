@@ -14,8 +14,12 @@ export interface LibrarySyncDeps {
   /** Takes one record from the relay through the library's own checks; true when it changed anything. */
   readonly adopt: (raw: unknown) => boolean;
   readonly fetchAgents: (after: number) => Promise<unknown>;
-  /** Sends one agent to the relay with the computer key. Left out when this computer has none: nothing is sent. */
-  readonly put?: (record: LibraryRecord) => Promise<void>;
+  /**
+   * Sends one agent to the relay with the computer key. True when the relay holds it or will not take more;
+   * false when it refused for good (too big, wrong key), so the agents after it still go. Rejects when the relay
+   * cannot be reached. Left out when this computer has no key: nothing is sent.
+   */
+  readonly put?: (record: LibraryRecord) => Promise<boolean>;
   readonly listening?: () => boolean;
 }
 
@@ -79,7 +83,11 @@ export class LibrarySync {
     const put = this.#deps.put;
     if (put === undefined) return;
     for (const record of this.#deps.records()) {
+      // An untouched shipped default (changedAt 0) is on every computer already: it would only use a relay slot,
+      // and an older computer would read it as an edit. Only agents edited or added here go out.
+      if (record.changedAt === 0) continue;
       if (this.#known.get(record.slug) === stamp(record)) continue;
+      // Either way it is not asked again until it changes: sent, or refused for good.
       await put(record);
       this.#known.set(record.slug, stamp(record));
     }
@@ -114,7 +122,7 @@ export function putLibraryAgentOnRelay(
   computerKey: string,
   doFetch: Fetcher = fetch,
   timeoutMs = 5_000,
-): (record: LibraryRecord) => Promise<void> {
+): (record: LibraryRecord) => Promise<boolean> {
   return async (record) => {
     const response = await doFetch(`${settings.url}/library/${record.slug}`, {
       method: "PUT",
@@ -122,9 +130,13 @@ export function putLibraryAgentOnRelay(
       body: JSON.stringify(record),
       signal: AbortSignal.timeout(timeoutMs),
     });
-    // The relay says 429 once it holds forty agents: not a failure to try again soon, but to leave alone.
-    if (response.status === 429) return;
+    // The relay says 429 once it holds forty agents: not a failure to try again soon, so the caller marks it as
+    // handled (like a sent one) and leaves it alone until the agent changes.
+    if (response.status === 429) return true;
+    // Too big, malformed or the wrong key: asking again changes nothing, so say so and let the next agent go.
+    if ([400, 401, 403, 413, 422].includes(response.status)) return false;
     if (!response.ok) throw unavailable(response);
+    return true;
   };
 }
 
