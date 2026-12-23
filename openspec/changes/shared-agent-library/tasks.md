@@ -1,11 +1,11 @@
 # Tasks
 
 ## 1. Definitions (core)
-- [ ] 1.1 Failing tests: `parseDefinition` reads front matter and the four rule parts; unsafe text refused with
+- [x] 1.1 Failing tests: `parseDefinition` reads front matter and the four rule parts; unsafe text refused with
       fixed words; the shipped six files and two new ones (Generalist, Quick fix) all parse; the eight roles equal
       the shared rules' role list
-- [ ] 1.2 Add `version:` and `short:` to the six files; a test shows they still load as helpers
-- [ ] 1.3 Failing tests then `resolveDefinition`: owner's latest, else shipped; source label; newer shipped offered
+- [x] 1.2 Add `version:` and `short:` to the six files; a test shows they still load as helpers
+- [x] 1.3 Failing tests then `resolveDefinition`: owner's latest, else shipped; source label; newer shipped offered
       and never applied; use-the-default makes a new version
 
 ## 2. Keeping versions (server)
