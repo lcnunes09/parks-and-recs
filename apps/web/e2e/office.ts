@@ -5,6 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 
+/**
+ * How long to wait for the office to show its first state after a page opens or reloads. With software graphics (CI)
+ * the first 3D frame freezes the page for several seconds, longer than expect's 5 s default, so a wait for the
+ * summary line or the rows needs this room. It is a ceiling, not a delay: the check passes as soon as it is true.
+ */
+export const SLOW = 45_000;
+
 const REPO = new URL("../../../", import.meta.url).pathname;
 
 /** A real office for the browser test: its own home folder, port and key, started and stopped on demand. */

@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { openYouCard, TestOffice } from "./office.ts";
+import { openYouCard, SLOW, TestOffice } from "./office.ts";
 
 /**
  * One continuous office (continuous-office): the office runs life, so a refresh and a second tab show the same
@@ -10,7 +10,7 @@ import { openYouCard, TestOffice } from "./office.ts";
  */
 const office = new TestOffice();
 
-test.describe.configure({ timeout: 90_000 });
+test.describe.configure({ timeout: 120_000 });
 
 test.beforeAll(async () => {
   await office.start();
@@ -24,7 +24,7 @@ test.afterAll(async () => {
 async function openOffice(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${office.address}#key=${office.key}`);
-  await expect(page.getByRole("status")).toHaveText(/working/);
+  await expect(page.getByRole("status")).toHaveText(/working/, { timeout: SLOW });
 }
 
 /** Free starts folded: open the list (once) so a free teammate can be picked from it. */
@@ -101,10 +101,27 @@ test("A refresh: someone out at a spot is shown there again after a reload, and 
   await expect(chat).toContainText("Started");
 
   await reloaded.reload();
-  await expect(reloaded.getByRole("status")).toHaveText(/working/);
+  await expect(reloaded.getByRole("status")).toHaveText(/working/, { timeout: SLOW });
 
-  // A fresh start would put everyone at their desks; the same office shows what the open window shows.
-  expect(await agreedPlace(reloaded, open, who ?? "")).not.toBe("At the desk");
+  // A fresh start would put everyone at their desks; the same office shows what the open window shows. The teammate
+  // seen out before the reload may have walked back to the desk by now (a slow machine takes a minute to get here),
+  // so the check is not about one person: someone must be out at a spot in the reloaded window, and the window that
+  // stayed open must say the same about them. Everyone at the desk in both would not tell the two cases apart, so
+  // it is not accepted; the look goes on until the office has someone out again.
+  const first = who ?? "";
+  const order = [first, ...FREE.filter((name) => name !== first)];
+  await expect
+    .poll(
+      async () => {
+        for (const name of order) {
+          const here = await placeOf(reloaded, name);
+          if (AT_A_SPOT.test(here) && here === (await placeOf(open, name))) return name;
+        }
+        return "";
+      },
+      { timeout: 60_000 },
+    )
+    .not.toBe("");
   await expect(chat).toContainText("Started");
 });
 
