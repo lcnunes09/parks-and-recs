@@ -1627,6 +1627,14 @@ describe("rows between steps clear up when their thread has ended (clear-between
     expect(run(between(NOW - MIN), { rows: busy }).archived).toHaveLength(0);
   });
 
+  it("leaves and stays gone once every pull request merged, whatever the shared teammate says later", () => {
+    const busy = changed("builder", { lastHeardAt: NOW - MIN });
+    const f = between(NOW - 7 * HOUR_MS, ["o/r#9", "o/r#10"]);
+    const result = run(f, { rows: busy, facts: { "o/r#9": "merged", "o/r#10": "merged" } });
+    expect(result.groups).toHaveLength(0);
+    expect(result.archived[0]).toMatchObject({ reason: "merged" });
+  });
+
   describe("a pull request the office cannot read", () => {
     for (const reason of ["repo-refused", "checks-refused", "read-failed"] as const) {
       it(`archives at 4 hours when the reason is ${reason}`, () => {
