@@ -88,4 +88,12 @@ required for the first build.)
 
 ## Result of the check
 
-(To be filled in by task 1.1 before any reader is written.)
+Checked 2026-12-23 in a real cloud thread, read-only, one request, no retry.
+
+- Address asked: the thread's own session address on `api.anthropic.com` (the one the environment names for it), with
+  the thread's own session token, 5-second limit.
+- Answer: HTTP 403 (refused), a JSON error body with no title field.
+- Not tried: any other address (the proxy and token were not tested against guessed paths).
+- Meaning: the thread's own token does not let the reporter read the thread. Option (a) is not possible with it, so the
+  reader (section 1, tasks 3.x) is not built. Behaviour stays as today: "Needs fixing: no title". The interim title line
+  (section 3) is built. The owner chooses between (c) accepting the gap with the title line, and (b) a stored key.

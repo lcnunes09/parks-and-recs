@@ -39,7 +39,7 @@ Feature: seat-threads
 
 `Feature: none` says the work has no feature. A project with no repository adds a third line, `Project: <project name>`,
 so its threads show under that name (see the guide's "Your project's name"). Put the lines at the very top of the instructions you give a thread,
-one under the other. The reporter on your computer sends **only the matched values**: it checks the role against
+one under the other, and add a line `Thread title: "<the title>"` under them. The reporter on your computer sends **only the matched values**: it checks the role against
 the eight above and the feature against a plain topic name (letters, numbers and dashes).
 
 Where the reporter looks, in this order:
@@ -59,7 +59,7 @@ neither lines nor a title tag is a Generalist thread with its role not chosen.
 **A thread's title.** The title shown for a thread is the first plain title (one line, at most 80 characters) found
 in this order: the title the app passes with each note; the `Thread title: "..."` line of the first message; the name
 the thread's own session log records (read from the start and the end of the log, and again when a turn ends, so a
-rename is picked up). Only the title is sent, never the rest of the log. A branch name, a project name or the first
+rename is picked up). Only the title is sent, never the rest of the log. A bare `Thread title:` line anywhere in the first message counts, with or without a wrapper around it. A branch name, a project name or the first
 words of a prompt are never used as a title. A thread with no title shows a yellow line, "Needs fixing: no title" (or
 "no role", or "no title and no role"), so the gap is seen instead of hidden behind a made-up name. Fix it by starting
 threads with a title, as above; cloud environments need `npm run office:publish-reporter` and each computer
