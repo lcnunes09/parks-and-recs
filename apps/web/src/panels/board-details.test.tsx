@@ -65,7 +65,7 @@ describe("the Board's Details view (shared-agent-library)", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Details" }));
     expect(screen.getByRole("button", { name: "Details" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: /Builder.*v2/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Details for Builder" }));
     expect(onOpen).toHaveBeenCalledWith("builder");
   });
 });

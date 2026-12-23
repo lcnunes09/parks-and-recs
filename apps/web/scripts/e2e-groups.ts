@@ -35,6 +35,7 @@ export const DEFAULT_FILE_SECONDS = 30;
 /** Seconds of test time per spec file, the average of two CI runs on 2026-12-21 (50707813457 and the first run of this split; about 32 minutes in total). */
 export const E2E_FILE_SECONDS: Readonly<Record<string, number>> = {
   "design.spec.ts": 230,
+  "library-details.spec.ts": 20,
   "split-handle.spec.ts": 190,
   "install-status-design.spec.ts": 183,
   "ready-to-merge-design.spec.ts": 175,
@@ -67,6 +68,7 @@ export const E2E_FILE_SECONDS: Readonly<Record<string, number>> = {
   "chat-header-clean.spec.ts": 8,
   "quiet-work.spec.ts": 7,
   "chat-scroll.spec.ts": 7,
+  "card-scroll.spec.ts": 6,
   "chat-inline-title.spec.ts": 6,
   "phone-chat.spec.ts": 5,
   "trail.spec.ts": 4,

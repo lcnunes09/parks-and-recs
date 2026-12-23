@@ -7,6 +7,7 @@ import type {
   PullRequestReading,
   SeatedMember,
 } from "@parks-and-recs/core";
+import type { AgentVersions } from "./agent-versions.ts";
 import { createStore } from "zustand/vanilla";
 import type { CloudCrewFlag, ConnectionEvent, ConnectionStatus } from "../live/office-connection.ts";
 import {
@@ -117,6 +118,8 @@ export interface OfficeState {
   readonly clearLibraryResult: () => void;
   readonly openLibrary: (slug: string) => void;
   readonly closeLibrary: () => void;
+  /** Each library agent's current version by name, so a row can say a newer one exists. */
+  readonly agentVersions: AgentVersions;
   /** What came of your last "Make a new code" or "Change the keys". */
   readonly codeResult: CodeResult | undefined;
   /** The office's last "no" to a rename (name taken or not allowed), until the next rename or news. */
@@ -208,6 +211,7 @@ export function createOfficeStore({
     clearLibraryResult: () => {
       set({ libraryResult: undefined });
     },
+    agentVersions: {},
     codeResult: undefined,
     renameRefused: undefined,
     markSeen: (key) => {
@@ -246,6 +250,7 @@ export function createOfficeStore({
             releases: event.releases ?? NO_RELEASES,
             connections: event.connections,
             library: event.library ?? [],
+            agentVersions: event.agentVersions ?? {},
           });
           return;
         case "releases":
@@ -266,6 +271,9 @@ export function createOfficeStore({
           if (open?.slug === event.slug) set({ libraryOpen: { slug: event.slug, agent: event.agent } });
           return;
         }
+        case "agent_versions":
+          set({ agentVersions: event.agentVersions });
+          return;
         case "office_code":
           set({ officeCode: event.officeCode });
           return;

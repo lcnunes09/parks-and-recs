@@ -28,6 +28,7 @@ import {
   type WalkTo,
 } from "@parks-and-recs/core";
 import { parseLibraryCards, parseLibraryDetail, parseLibraryResult } from "../office-model/library-view.ts";
+import type { AgentVersions } from "../store/agent-versions.ts";
 import { parseConnections } from "../office-model/connections-view.ts";
 import {
   isBudget,
@@ -107,6 +108,8 @@ export type ConnectionEvent =
       readonly connections?: Connections;
       /** The agent library's cards for the Details page (shared-agent-library). Left out by an older office. */
       readonly library?: readonly LibraryCard[];
+      /** Each library agent's current version by lower-case name (shared-agent-library). Left out by an older office. */
+      readonly agentVersions?: AgentVersions;
     }
   /** The card or the requests changed (a request came, was answered, a switch moved, the code changed). */
   | { readonly type: "office_code"; readonly officeCode: OfficeCodeView }
@@ -118,6 +121,8 @@ export type ConnectionEvent =
   | { readonly type: "library_result"; readonly result: LibraryResult }
   /** The answer to opening one agent: its words, or null when the office has no such agent. */
   | { readonly type: "library_agent"; readonly slug: string; readonly agent: LibraryDetail | null }
+  /** The library's versions changed, so rows can say a newer one exists. */
+  | { readonly type: "agent_versions"; readonly agentVersions: AgentVersions }
   /** A source connected, went quiet or was put on your list (connect-every-project). */
   | { readonly type: "connections"; readonly connections: Connections }
   /** What came of "Make a new code" or "Change the keys". */
@@ -314,6 +319,22 @@ const isHeardProject = (value: unknown): value is HeardProject =>
   value.name.length <= 100 &&
   typeof value.lastNoteAt === "number" &&
   Number.isFinite(value.lastNoteAt);
+/** Library versions by lower-case agent name: only a short name with a whole version from 1, so nothing odd is kept. */
+const agentVersionsOf = (value: unknown): AgentVersions | undefined => {
+  if (!isObject(value)) return undefined;
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [string, number] =>
+        entry[0].length > 0 &&
+        entry[0].length <= 40 &&
+        entry[0] === entry[0].toLowerCase() &&
+        typeof entry[1] === "number" &&
+        Number.isInteger(entry[1]) &&
+        entry[1] >= 1 &&
+        entry[1] <= 1_000_000,
+    ),
+  );
+};
 /** Names you gave projects: only plain short text, so nothing odd gets kept. */
 const projectNamesOf = (value: unknown): ProjectNames | undefined => {
   if (!isObject(value)) return undefined;
@@ -352,6 +373,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     const releases = parseReleasesView(message.releases);
     const connections = parseConnections(message.connections);
     const library = parseLibraryCards(message.library);
+    const agentVersions = agentVersionsOf(message.agentVersions);
     return {
       type: "snapshot",
       ...(isVersion(message.version) ? { version: message.version } : {}),
@@ -378,6 +400,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(releases !== undefined ? { releases } : {}),
       ...(connections !== undefined ? { connections } : {}),
       ...(library !== undefined ? { library } : {}),
+      ...(agentVersions !== undefined ? { agentVersions } : {}),
     };
   }
   if (message.type === "library") {
@@ -392,6 +415,10 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     if (message.agent === null) return { type: "library_agent", slug: message.slug, agent: null };
     const agent = parseLibraryDetail(message.agent);
     return agent === undefined ? undefined : { type: "library_agent", slug: message.slug, agent };
+  }
+  if (message.type === "agent_versions") {
+    const agentVersions = agentVersionsOf(message.agentVersions);
+    return agentVersions === undefined ? undefined : { type: "agent_versions", agentVersions };
   }
   if (message.type === "connections") {
     const connections = parseConnections(message.connections);

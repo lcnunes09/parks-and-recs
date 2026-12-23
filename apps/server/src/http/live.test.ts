@@ -20,7 +20,10 @@ const TOKEN = "test-token-that-is-long-enough-0123456789";
 const apps: OfficeApp[] = [];
 /** The optional parts of the office, named, so each test says only what it turns on. */
 type Extras = Partial<
-  Pick<OfficeAppDeps, "device" | "cloudCrew" | "relayRefused" | "work" | "plan" | "agentLibrary">
+  Pick<
+    OfficeAppDeps,
+    "device" | "cloudCrew" | "relayRefused" | "work" | "plan" | "agentLibrary" | "agentVersions"
+  >
 >;
 
 async function setup(extras: Extras = {}) {
@@ -406,6 +409,21 @@ describe("GET /live", () => {
       await new Promise((resolve) => setTimeout(resolve, 60));
       expect(results(received)).toEqual([]);
       expect(library.list()).toEqual([]);
+    });
+  });
+
+  it("sends the agent library's current versions in the snapshot and again when the library changes (shared-agent-library)", async () => {
+    let versions: Record<string, number> = { "ios builder": 3 };
+    const { port, bus } = await setup({ agentVersions: () => versions });
+    const { socket, received } = await openWindow(port);
+    socket.send(TOKEN);
+    await eventually(() => {
+      expect(received[0]).toMatchObject({ type: "snapshot", agentVersions: { "ios builder": 3 } });
+    });
+    versions = { "ios builder": 5 };
+    bus.publish({ kind: "agent_library_changed" });
+    await eventually(() => {
+      expect(received).toContainEqual({ type: "agent_versions", agentVersions: { "ios builder": 5 } });
     });
   });
 
