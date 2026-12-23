@@ -4,7 +4,7 @@
 
 ### Requirement: The reasons for a missing status are six fixed sentences
 For an open pull request without a status, the reading SHALL carry exactly one reason from a closed set of six of
-the office's own sentences: the four already in use, "The office is not reading GitHub right now." (no token, GitHub
+the office's own sentences (the same set the office view shows): the four already in use, "The office is not reading GitHub right now." (no token, GitHub
 unreachable, or an old reading) and "Draft: checks are not read." (a draft). A reason SHALL NOT contain text from GitHub.
 
 #### Scenario: Not reading at all
@@ -18,6 +18,10 @@ unreachable, or an old reading) and "Draft: checks are not read." (a draft). A r
 #### Scenario: Missing record
 - **WHEN** a trusted reading has no record for an open pull request a thread names
 - **THEN** its reason is "Not read yet. It is next in line."
+
+#### Scenario: Counted as unread
+- **WHEN** a draft has the reason "Draft: checks are not read."
+- **THEN** it is not counted in the "N not read" of the ready list
 
 #### Scenario: A status exists
 - **WHEN** a pull request has a status

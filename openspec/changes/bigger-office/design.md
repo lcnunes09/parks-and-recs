@@ -61,10 +61,14 @@ One pure function in core, shared by the server and the web app, turns the list 
   numbers stay valid: a remembered desk 8 to 11 maps to a hires desk, so nobody moves after the update. Slots 12 and
   up in the old wings are remapped once, in a migration test with a real seat-book fixture, to the next free hires
   desk. The migration is the only place that knows the old numbering.
-- Seat ids are `<area>:<index>` (and `pod:<role>:<n>:<index>`), not bare integers, because a pod's desks come and go
-  and a bare number would mean different desks on different computers. The seat book stores the string.
-- `buildState(seats)` returns which blocks and pods exist. It is derived from the seat book, and the one stored fact
-  is a small `built` set, written when a place is first used and never cleared ("kept once built").
+- Place ids are `hires:<n>`, `street:<role>` and `pod:<role>:<n>`, and seat ids are `<place id>:<index>`, not bare
+  integers, because a pod's desks come and go and a bare number would mean different desks on different computers.
+  The seat book stores the string.
+- `buildState(seats)` returns which blocks, streets and pods exist. It is derived from the seat book, and the one
+  stored fact is a small `built` list, written when a place is first used and never cleared ("kept once built").
+  It is an **ordered list**, not a set, because a street's position is the order in which its role was first
+  needed. When two computers disagree, the entry with the earlier stamp wins, so both converge on one order. The
+  order of a street never changes after it is built.
 - There is no capacity function and no limits module that caps people. The only constants are the size of a pod (4)
   and a block (12), which are shapes, not limits.
 
@@ -105,6 +109,14 @@ window sees the same number from the same notes.
   timer in the web layer, the function itself stays pure and takes the held count).
 - "Visible" means a tag whose character is inside the camera frustum and larger than a few pixels. The count runs
   once per rendered frame batch, not per character, and reuses the projection `spread-labels.ts` already does.
+- The maximum zoom distance is raised (the prototype uses 140 instead of 90) so one pod can fill the screen; with
+  the old limit a busy street always showed about 12 people and full tags could never appear. The thresholds 8, 16
+  and 40 are unchanged.
+- Chip scope follows the on-screen width of the place: a pod narrower than about 100 pixels hands its chip to its
+  street, and a street narrower than that hands it to the hall or to the whole office row; the rule is the same
+  one level up, and the chips split again when zooming in. A pure function of widths, covered by tests.
+- Pod floor signs give way to chips at the ring and crowd levels. Hovering a figure (a tap on a phone) shows its
+  name and role at every level; clicking picks it.
 - The crowd level draws no rings: people are plain figures, the chips carry the counts, and a hover or tap still names
   a person. Hires are counted per block ("Hires 12") because hires are not one role. A close-up of one pod is never in
   the crowd level, because the count is of what is on screen.
@@ -130,39 +142,63 @@ window sees the same number from the same notes.
 
 ## Camera and map
 
-- Fit all computes a bounding box of everything built and frames it, reusing the reset-view code with a different
-  target. The key listener ignores key presses while a text box has focus. Camera limits (min and max distance) are
-  derived from the bounding box, so any size of office keeps sensible limits.
-- The first-build glide is a one-time effect keyed by the build set: it fires when a place enters `built`, and a
+- Fit all frames the **built places** (the union of their rectangles, centred on what is drawn), not a bounding
+  box, which would include empty corners; it reuses the reset-view code with a different target. The key listener
+  ignores key presses while a text box has focus. Camera limits (min and max distance) are derived from the built
+  places, so any size of office keeps sensible limits and zooming all the way out shows exactly the whole office.
+- The glide is a one-time effect keyed by the built list: it fires when the hires hall first enters it and when a
+  street first enters it (a new role), not when a pod or a later block is added; the map outlines those instead. A
   reload does not replay it. With reduced motion it jumps instead.
 - The map is a plain 2D element drawn from the same layout, not a second 3D scene. It draws one dot per seat of every
-  built place (filled when taken), so each pod and block shows how busy it is. When a place has more seats than a dot
-  per seat can show, it draws a filled bar of the same share; the prototype chooses the size. It adds no colour of its
-  own, because the Threads panel, the lantern and the queue counter already carry needs-you.
-- The phone tap row calls the same "move camera to place" function. Hires frames the whole wing and Extras the whole
-  extras area, however much is built.
+  built place (filled when taken), so each pod and block shows how busy it is. When a dot would be under 3 pixels,
+  the place draws one filled bar of the same share. An outline shows what the camera is looking at. Clicking a pod
+  moves the camera there, and the coloured tab at the left of a street goes to the whole street. It adds no colour
+  of its own, because the Threads panel, the lantern and the queue counter already carry needs-you.
+- The phone tap row (Home, Hires, Extras, Park, Fit all) calls the same "move camera to place" function. Hires
+  frames the whole hall and Extras the whole set of streets, however much is built; Extras also opens a second row
+  with a chip for each street. The long views take the quarter turn that shows the most.
+- The people count excludes the owner: it counts teammates shown at a seat.
 
 ## Layout from the 3D check
 
-The numbers the 3D prototype used (<https://claude.ai/artifact/XDbeNwgAsyqV3eDvACB5wc>, approved on 9 December with
-12 hires and six pods) are the **starting point for the first block and the first pods only**: home office x -14 to
-14 and z -11 to 11; hires block 1 at x 14 to 28 (desks facing north in columns x 16.2, 19.4, 22.6, 25.8, rows z -7.5,
--3, 1.5); the extras area east of it, bays 9.3 wide and 11 deep, a pod's desks at the bay centre plus (-1.7, -0.9),
-(1.7, -0.9), (-1.7, 2.3), (1.7, 2.3); back and west walls solid, front and east walls and dividers glass (a solid
-wall on the camera side would hide the desks behind it). The prototype's standing desks and its "full" states are
-dropped.
+The first prototype (<https://claude.ai/artifact/XDbeNwgAsyqV3eDvACB5wc>, approved on 9 December) fixed the home
+office (x -14 to 14, z -11 to 11) and the first hires block. The growth drawing (section 31 of the Team Area
+Threads design, with an interactive prototype at <https://claude.ai/artifact/5g3qiXxU6KXUvvEVsqt5Hh>, approved
+23 December) replaces its extras area and answers how everything after block 1 grows. Coordinates, in the scene's
+units, north is decreasing z:
 
-What the prototype did not answer, and the UX designer's update must: where block 2 and every later block go, how
-the extras area grows when a role needs a second pod and a ninth role arrives, where the park items (bench, three
-trees, flowers) go so they never need to move twice, and how the camera frames a very large office. The rule the
-answer must keep is the growth path above: only add at the far end, never move built things, never reach the lake
-(west) or the road (south). A long office runs across the default south-east view, so on a phone Fit all turns the
-camera a quarter turn.
+- Hires block *n* (counting from 0): x 14+14n to 28+14n, z -11 to 11. Desk columns are +2.2, +5.4, +8.6 and +11.8
+  from the block's west edge; rows z -7.5, -3 and 1.5, desks facing north. Open doorway between blocks.
+- Garden walk: z -14 to -11 from x 10, 3 wide, paved, with a low hedge in front of the hall's solid back wall
+  (the back wall stays as approved).
+- Avenue: x 10 to 14 going north from z -11, 4 wide, paved.
+- Street *k* (counting from 0, in the order each role was first needed): z -25-11k to -14-11k, 11 deep, opening
+  onto the avenue through a door frame in the role's colour.
+- Pod *j* of a street: x 14+7j to 21+7j, 7 wide; desks at (-1.7, -0.9), (1.7, -0.9), (-1.7, 2.3), (1.7, 2.3) from
+  the pod centre. Two pods are exactly one hires block wide, so hall and streets line up.
+- Ownership rule: every place owns its floor, its north wall and its east wall, and the first place in a row also
+  owns its door. The next place only borrows a wall that already stands, so building never touches an old place.
+  The property test (task 1.6) proves it, and also covers street order.
+- Park items (benches, picnic table, flower beds, lake) live only in the lakeside park, west of the home office.
+  The bench east of the office moves there once. Ordinary trees are a single fixed scattering over the lawn that
+  gives way where something is built and is never moved or replanted.
+- Back and west walls of a pod are solid, front and east walls and dividers glass (a solid wall on the camera
+  side would hide the desks behind it). The prototype's standing desks and its "full" states are dropped.
+
+Both directions stay clear of the lake (west) and the road (south). A long office runs across the default
+south-east view, so on a phone Fit all, Hires and the street views take the quarter turn that shows the most.
+
+What the drawing does not prove (stays in the checks): frame times (only draw calls were measured, because the
+check ran in software), walking, the level of detail for far figures, and that extras first take a hot desk in their
+role's home room, so pods fill a little later than in the picture.
 
 ## Performance and the 200-person check
 
 Desks, stools and chairs are instanced meshes (one draw call per kind), so a big office does not multiply draw calls.
-Rings are sprites or instanced discs. Character drawing is the larger cost with many people: beyond 40 people on
+Floors, walls, rugs and posts of every built place are drawn as merged meshes (two draw calls in the prototype),
+and people are one instanced mesh for each look (24 looks at most). The prototype counted 623 draw calls at Fit all
+with 200 people and 264 close up, so the count grows with signs and labels, not with desks. Rings are sprites or
+instanced discs. Character drawing is the larger cost with many people: beyond 40 people on
 screen, a character far from the camera drops its walking animation and extra detail (a level of detail), which
 changes nothing the owner reads. The build is not accepted until a scripted office of 200 people (many blocks and
 pods) runs on the slowest computer the owner has and on a phone, with a frame-time budget written into the task.

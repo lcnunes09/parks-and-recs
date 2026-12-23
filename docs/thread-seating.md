@@ -90,9 +90,9 @@ new Reviewer thread.
 The office gives the thread a free teammate with that role. If none is free it **hires** an extra teammate with
 the same role ("Builder, extra"), who has a new-hires desk, costs no tokens and leaves when the thread ends.
 
-The office hires at most `max_extras` extras at once, in total for every project and role (default 4, `0` never
-hires). Past that, the thread waits in a queue, first come first served across all projects, and takes the first
-teammate with that role who frees up, or the first hire slot that opens. The office only follows work, so a waiting
+The office hires an extra for every thread that has nobody free, with no limit, so no work is hidden. The owner can
+set an optional `max_extras` in the team list (counted for each role; `0` never hires). Past a limit the thread waits in a queue, first come first served across all projects, and takes the first
+teammate with that role who frees up. The office only follows work, so a waiting
 thread is still running: a thread that is working shows "Working · no desk yet" (and one that replied "Has an answer for you · no desk yet"), never as waiting or paused. Only a thread that has done no work yet reads "Waiting … first in line".
 
 ## Models

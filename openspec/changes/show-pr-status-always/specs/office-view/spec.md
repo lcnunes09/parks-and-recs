@@ -16,6 +16,14 @@ words show only on a row that is already on the owner's list.
 - **WHEN** a row whose agent is still working has all its open pull requests ready
 - **THEN** the row reads "Ready to merge" followed by what the agent is doing, and it keeps its working look
 
+#### Scenario: The row's frame does not change
+- **WHEN** a row starts reading "Ready to merge"
+- **THEN** its border, background and place in the list are those of the same row without the words, and it does not take the orange frame of a question or an approval
+
+#### Scenario: Several pull requests, all ready
+- **WHEN** a row has two or more open pull requests and all are ready
+- **THEN** the words show once, and no pull request line repeats a chip (each line shows only its badge)
+
 #### Scenario: One pull request is not ready
 - **WHEN** a row has two open pull requests and only one is ready
 - **THEN** the row keeps its own status words, and each line shows its own status
@@ -27,6 +35,15 @@ words show only on a row that is already on the owner's list.
 #### Scenario: Counts do not move
 - **WHEN** a row starts reading "Ready to merge" in place of its status words
 - **THEN** the Needs you count, the lantern, the siren, the tab count and the "ready to merge" pill's number are unchanged
+
+### Requirement: The ready words are plain text with one look
+The words SHALL be plain text, not a button: a check icon, then "Ready to merge" in the ready green, bold, in the place of
+the status words. On a working row the activity follows after " · " on the same line, muted and regular weight, wrapping
+when the column is narrow and never cut. Meaning SHALL NOT rest on colour alone.
+
+#### Scenario: The look on a working row
+- **WHEN** a working row reads "Ready to merge"
+- **THEN** a check icon, the bold green words and then " · " with the muted activity show on one line, wrapping without cutting words
 
 ### Requirement: Later steps show the feature's newest open pull request
 A feature row on the Review, QA or Release step SHALL show the badge and status of the feature's newest open pull
@@ -55,9 +72,13 @@ text, never counted and never changing a row's height.
 - **WHEN** no read token is set up, GitHub cannot be reached, or the last reading is old, and a row shows a pull request badge
 - **THEN** the row shows "Checks not read" with the reason "The office is not reading GitHub right now."
 
+#### Scenario: One line per badge, the fix lives elsewhere
+- **WHEN** the office is not reading GitHub and several badges show, on rows and on Board cards
+- **THEN** each badge carries the same quiet line once, no banner or alert is added, and the Control tower, not the row, carries the fix
+
 #### Scenario: A draft
 - **WHEN** a row's open pull request is a draft
-- **THEN** the row shows "Checks not read" with the reason "Draft: checks are not read." and no status chip
+- **THEN** the row shows "Checks not read" with the reason "Draft: checks are not read." and no status chip; its badge keeps its normal pill and the line is the only addition, and a draft is not counted in "N not read"
 
 #### Scenario: No record for the pull request
 - **WHEN** a row's pull request is open but the office holds no record of it, in a reading it can trust
@@ -78,3 +99,11 @@ text, never counted and never changing a row's height.
 #### Scenario: The ready-to-merge list counts only what was read
 - **WHEN** the list of ready pull requests is shown while some pull requests show "Checks not read"
 - **THEN** a draft is not counted in "N not read", and the reading rules of the list are unchanged
+
+### Requirement: The six reasons are one set that opens the same way everywhere
+The thread rows and the Board cards SHALL share one fixed set of six reasons. The reason SHALL show on hover, keyboard
+focus or tap and close on Escape, and the line SHALL stay a button at least 24 px tall named "Checks not read: <reason>".
+
+#### Scenario: Six reasons, six sentences
+- **WHEN** each of the six reasons applies in turn, and the reason is opened by hover, keyboard focus or tap
+- **THEN** its own fixed sentence shows, Escape closes it, and no text from GitHub appears

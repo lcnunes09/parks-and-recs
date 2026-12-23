@@ -15,7 +15,9 @@ import { definitionReader } from "./team/definitions.ts";
 const rosterText = readFileSync(new URL("../../../team/roster.yaml", import.meta.url), "utf8");
 const roster = parseRoster(rosterText);
 const threadOrder = parseThreadOrder(rosterText);
-const maxExtras = parseMaxExtras(rosterText);
+// No limit unless the team list sets `max_extras`; OFFICE_MAX_EXTRAS is the same setting for a test office.
+const maxExtras =
+  parseMaxExtras(rosterText) ?? parseMaxExtras(`max_extras: ${process.env.OFFICE_MAX_EXTRAS ?? ""}`);
 // The repositories whose pull request state the office may read, read-only (none listed means not connected).
 const githubRepos = parseGithubRepos(rosterText);
 // This clone's own GitHub address: its pull requests are read without anything having to be listed.

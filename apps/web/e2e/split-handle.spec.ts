@@ -25,13 +25,15 @@ const handle = (page: Page) => page.getByRole("separator", { name: "Resize Threa
 const free = (page: Page) => page.getByRole("region", { name: "Free" });
 const freeRow = (page: Page) => free(page).getByRole("button", { name: /free/ });
 
-let steps = 0;
+/**
+ * Six busy threads, the same six every time. Each test calls this on the one shared office, and with no limit on
+ * extra teammates new threads would pile up from one test to the next and change what a later test measures.
+ */
 async function busy(): Promise<void> {
-  for (const id of IDS) {
-    steps += 1;
+  for (const [index, id] of IDS.entries()) {
     await office.post("prompt_received", id, {
-      sessionId: `split-${steps}`,
-      sessionName: `Builder: Split check ${steps}`,
+      sessionId: `split-${String(index + 1)}`,
+      sessionName: `Builder: Split check ${String(index + 1)}`,
     });
   }
 }

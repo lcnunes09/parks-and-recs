@@ -398,21 +398,14 @@ describe("parseThreadOrder", () => {
 });
 
 describe("parseMaxExtras", () => {
-  it("reads a whole number from 0 to 20", () => {
+  it("reads any whole number from 0 up", () => {
     expect(parseMaxExtras("max_extras: 3\nagents: []")).toBe(3);
     expect(parseMaxExtras("max_extras: 0")).toBe(0);
+    expect(parseMaxExtras("max_extras: 60")).toBe(60);
   });
 
-  it("leaves anything else unset, so the office default applies", () => {
-    for (const text of [
-      "",
-      "agents: []",
-      "max_extras: -1",
-      "max_extras: 21",
-      "max_extras: 1.5",
-      "max_extras: many",
-      ": :",
-    ])
+  it("leaves anything else unset, which means no limit", () => {
+    for (const text of ["", "agents: []", "max_extras: -1", "max_extras: 1.5", "max_extras: many", ": :"])
       expect(parseMaxExtras(text)).toBeUndefined();
   });
 });

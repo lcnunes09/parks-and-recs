@@ -4,7 +4,6 @@
  * Object's storage. Nothing here knows about HTTP or Cloudflare.
  */
 import {
-  HIRE_LIMITS,
   LIBRARY_LIMITS,
   type LibraryRecord,
   RELEASE_REQUEST_LIMITS,
@@ -20,6 +19,8 @@ export const MAX_NOTES = 5_000;
 export const PAGE = 500;
 /** Notes per second the relay takes before it says "too fast": room for a full batch from each computer. */
 export const PER_SECOND = 40;
+/** Introductions the relay takes in one minute; past it the sender is told to try again shortly. */
+export const INTRODUCTIONS_PER_MINUTE = 60;
 
 export interface Entry {
   readonly seq: number;
@@ -55,7 +56,6 @@ export interface Shelf {
   /** Rows changed after number `seq`, oldest change first, at most `limit` (an indexed read). */
   hiresAfter(seq: number, limit: number): HireRow[];
   /** How many rows have this status (an indexed read). */
-  countHires(status: string): number;
   /** Stores a row under its id with the next change number, and returns that number. */
   putHire(agentId: string, status: string, record: object): number;
   /** One shared agent's row, by its address word (a keyed read). */
@@ -189,10 +189,6 @@ export class MemoryShelf implements Shelf {
       .filter((row) => row.seq > seq)
       .sort((a, b) => a.seq - b.seq)
       .slice(0, limit);
-  }
-
-  countHires(status: string): number {
-    return [...this.hireRows.values()].filter((row) => row.status === status).length;
   }
 
   putHire(agentId: string, status: string, record: object): number {
@@ -364,9 +360,9 @@ export const JOIN_LIMITS = { waiting: 5, lapseMs: 24 * 60 * 60 * 1_000 } as cons
 export type KnockResult = "taken" | "too-many-waiting" | "known";
 export type JoinAnswerResult = "saved" | "not-found" | "not-allowed";
 
-export type IntroduceResult = "taken" | "too-many-waiting" | "too-many-hired" | "already-known";
+export type IntroduceResult = "taken" | "already-known" | "too-fast";
 /** Why the owner's answer was not kept. */
-export type AnswerResult = "saved" | "not-found" | "not-allowed" | "too-many-hired";
+export type AnswerResult = "saved" | "not-found" | "not-allowed";
 
 export type AddResult = "added" | "too-fast";
 
@@ -374,6 +370,8 @@ export class Mailbox {
   private readonly deps: MailboxDeps;
   private windowStart = Number.NEGATIVE_INFINITY;
   private inWindow = 0;
+  private introWindowStart = Number.NEGATIVE_INFINITY;
+  private introductions = 0;
 
   constructor(deps: MailboxDeps) {
     this.deps = deps;
@@ -435,16 +433,22 @@ export class Mailbox {
 
   /**
    * Keeps an introduction as a waiting request (new-agents-join-office). It never makes a hire: only the owner's
-   * answer does. A waiting request from the same agent is replaced; at most five wait and twelve are hired.
+   * answer does. A waiting request from the same agent is replaced; there is no limit on how many wait or are hired, only a per-minute speed limit.
    */
   introduce(introduction: Introduction): IntroduceResult {
     const { shelf } = this.deps;
     const existing = shelf.hire(introduction.agentId);
     if (existing !== undefined && (existing.status === "hired" || existing.status === "retired"))
       return "already-known";
+    // Per-minute protection against a flood. Only new requests count; what is already held is never touched.
+    const now = this.deps.now();
     if (existing?.status !== "pending") {
-      if (shelf.countHires("pending") >= HIRE_LIMITS.waiting) return "too-many-waiting";
-      if (shelf.countHires("hired") >= HIRE_LIMITS.hired) return "too-many-hired";
+      if (now - this.introWindowStart >= 60_000) {
+        this.introWindowStart = now;
+        this.introductions = 0;
+      }
+      if (this.introductions >= INTRODUCTIONS_PER_MINUTE) return "too-fast";
+      this.introductions += 1;
     }
     const record: HireRecord = {
       agentId: introduction.agentId,
@@ -467,12 +471,6 @@ export class Mailbox {
     if (existing === undefined) return "not-found";
     const stored = (existing.record as HireRecord).introduction;
     if (existing.status === "declined") return "not-allowed";
-    if (
-      record.status === "hired" &&
-      existing.status !== "hired" &&
-      shelf.countHires("hired") >= HIRE_LIMITS.hired
-    )
-      return "too-many-hired";
     if (record.status === "pending" && existing.status !== "pending") return "not-allowed";
     this.deps.onHiresChanged?.(
       shelf.putHire(record.agentId, record.status, { ...record, introduction: stored }),
