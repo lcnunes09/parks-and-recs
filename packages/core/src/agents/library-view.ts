@@ -53,6 +53,9 @@ export function slugOfName(name: string): string | undefined {
   return slug === "" ? undefined : slug;
 }
 
+/** The models the editor offers: the ones the office allows without asking. One list, read by the page and the checks. */
+export const LIBRARY_MODELS: readonly string[] = ["claude-sonnet-5-5", "claude-haiku-5-5"];
+
 /** What the editor sends to save or create an agent. The office checks the words; only plain fields go through. */
 export interface LibraryDraft {
   /** Only for a new agent: its address word is made from it. */

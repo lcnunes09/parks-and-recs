@@ -1,12 +1,10 @@
+import { LIBRARY_MODELS, modelWords } from "@parks-and-recs/core";
 import type { LibraryDetail, LibraryDraft, LibraryResult } from "@parks-and-recs/core";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const LIMITS = { short: 90, description: 240, rulesBytes: 8 * 1024 };
-const SONNET = "claude-sonnet-5-5";
-const MODELS: readonly { readonly id: string; readonly label: string }[] = [
-  { id: SONNET, label: "Sonnet 5.5" },
-  { id: "claude-haiku-5-5", label: "Haiku 5.5" },
-];
+/** What the model box shows when the agent names none: the first offered (the team default). */
+const FIRST_MODEL = LIBRARY_MODELS[0] ?? "";
 const FOUR_HEADINGS = "## Role\n\n## Mission\n\n## Core directives\n\n## Workflow\n";
 
 export interface AgentEditorProps {
@@ -25,31 +23,42 @@ export interface AgentEditorProps {
 const byteLength = (text: string): number => new TextEncoder().encode(text).length;
 
 /** What is wrong with the draft that the page can tell at once, in the same fixed words the office uses. */
-function localErrors(draft: { short: string; description: string; rules: string }): Record<string, string> {
-  const errors: Record<string, string> = {};
+function localErrors(draft: { short: string; description: string; rules: string }): Map<string, string> {
+  const errors = new Map<string, string>();
   if (draft.short.length > LIMITS.short)
-    errors["short"] = `Too long. ${String(LIMITS.short)} characters at most.`;
+    errors.set("short", `Too long. ${String(LIMITS.short)} characters at most.`);
   if (draft.description.length > LIMITS.description)
-    errors["description"] = `Too long. ${String(LIMITS.description)} characters at most.`;
-  if (byteLength(draft.rules) > LIMITS.rulesBytes) errors["rules"] = "Too long. 8 KB at most.";
+    errors.set("description", `Too long. ${String(LIMITS.description)} characters at most.`);
+  if (byteLength(draft.rules) > LIMITS.rulesBytes) errors.set("rules", "Too long. 8 KB at most.");
   return errors;
 }
 
 function Field({
   name,
   count,
+  hint,
   error,
   children,
 }: {
   readonly name: string;
   readonly count?: string;
+  readonly hint?: string;
   readonly error?: string | undefined;
   readonly children: React.ReactNode;
 }) {
   return (
-    <div className="editor-field" data-testid="field" data-name={name}>
+    <div
+      className={error === undefined ? "editor-field" : "editor-field invalid"}
+      data-testid="field"
+      data-name={name}
+    >
       {children}
-      {count !== undefined && <span className="editor-count">{count}</span>}
+      {(count !== undefined || hint !== undefined) && (
+        <span className="editor-meta">
+          <span className="editor-hint">{hint}</span>
+          {count !== undefined && <span className="editor-count">{count}</span>}
+        </span>
+      )}
       {error !== undefined && (
         <p className="editor-error" role="alert">
           {error}
@@ -77,15 +86,25 @@ export function AgentEditor({
     short: agent?.short ?? "",
     description: agent?.description ?? "",
     rules: agent?.rules ?? "",
-    model: agent?.model ?? SONNET,
+    model: agent?.model ?? FIRST_MODEL,
     projects: agent?.projects ?? [],
     shared: agent?.shared ?? true,
   };
   const [draft, setDraft] = useState(initial);
-  const [tried, setTried] = useState<Record<string, string>>({});
+  const [tried, setTried] = useState<ReadonlyMap<string, string>>(new Map());
+  // A refusal belongs to the words that were sent: once the owner edits that field, its refusal goes away.
+  const [edited, setEdited] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    setEdited(new Set());
+  }, [result]);
   const set = <K extends keyof typeof initial>(key: K, value: (typeof initial)[K]): void => {
     setDraft((now) => ({ ...now, [key]: value }));
-    setTried({});
+    setTried((now) => {
+      const next = new Map(now);
+      next.delete(key);
+      return next;
+    });
+    setEdited((now) => new Set(now).add(key));
   };
 
   const wordsChanged =
@@ -107,9 +126,11 @@ export function AgentEditor({
         : "Save";
 
   const refused = new Map(
-    result !== undefined && !result.ok ? result.errors.map((e) => [e.field, e.reason]) : [],
+    result !== undefined && !result.ok
+      ? result.errors.filter((e) => !edited.has(e.field)).map((e) => [e.field, e.reason])
+      : [],
   );
-  const errorOf = (field: string): string | undefined => tried[field] ?? refused.get(field);
+  const errorOf = (field: string): string | undefined => tried.get(field) ?? refused.get(field);
   const others = [...refused.entries()].filter(
     ([field]) => !["name", "short", "description", "rules", "model"].includes(field),
   );
@@ -117,14 +138,15 @@ export function AgentEditor({
   const submit = (): void => {
     const errors = localErrors(draft);
     setTried(errors);
-    if (Object.keys(errors).length > 0) return;
+    if (errors.size > 0) return;
+    // The model goes along only when it was changed (or for a new agent), so a words-only save never pins one.
     const body: LibraryDraft = {
       short: draft.short,
       description: draft.description,
       rules: draft.rules,
       projects: draft.projects,
       shared: draft.shared,
-      model: draft.model,
+      ...(agent === undefined || draft.model !== initial.model ? { model: draft.model } : {}),
     };
     if (agent === undefined) onCreate({ ...body, name: draft.name.trim() });
     else onSave(agent.slug, body);
@@ -139,154 +161,162 @@ export function AgentEditor({
         submit();
       }}
     >
-      <Field name="Name" error={errorOf("name")}>
-        <label>
-          Name
-          <input
-            type="text"
-            value={draft.name}
-            readOnly={agent !== undefined}
-            maxLength={40}
-            onChange={(event) => {
-              set("name", event.target.value);
-            }}
-          />
-        </label>
-      </Field>
-      <Field
-        name="Short line"
-        count={`${String(draft.short.length)} / ${String(LIMITS.short)}`}
-        error={errorOf("short")}
-      >
-        <label>
-          Short line
-          <input
-            type="text"
-            value={draft.short}
-            onChange={(event) => {
-              set("short", event.target.value);
-            }}
-          />
-        </label>
-      </Field>
-      <Field
-        name="Description"
-        count={`${String(draft.description.length)} / ${String(LIMITS.description)}`}
-        error={errorOf("description")}
-      >
-        <label>
-          Description
-          <textarea
-            rows={3}
-            value={draft.description}
-            onChange={(event) => {
-              set("description", event.target.value);
-            }}
-          />
-        </label>
-      </Field>
-      <Field
-        name="Rules"
-        count={`${(byteLength(draft.rules) / 1024).toFixed(1)} KB / 8 KB`}
-        error={errorOf("rules")}
-      >
-        <label>
-          Rules
-          <textarea
-            rows={10}
-            value={draft.rules}
-            onChange={(event) => {
-              set("rules", event.target.value);
-            }}
-          />
-        </label>
-        <button
-          type="button"
-          onClick={() => {
-            set(
-              "rules",
-              draft.rules === "" ? FOUR_HEADINGS : `${draft.rules.replace(/\s*$/, "")}\n\n${FOUR_HEADINGS}`,
-            );
-          }}
+      <div className="editor-body">
+        <Field name="Name" error={errorOf("name")}>
+          <label>
+            Name
+            <input
+              type="text"
+              value={draft.name}
+              readOnly={agent !== undefined}
+              maxLength={40}
+              onChange={(event) => {
+                set("name", event.target.value);
+              }}
+            />
+          </label>
+        </Field>
+        <Field
+          name="Short line"
+          count={`${String(draft.short.length)} / ${String(LIMITS.short)}`}
+          hint="Shown on the card"
+          error={errorOf("short")}
         >
-          Add the four headings
-        </button>
-      </Field>
-      <Field name="Model" error={errorOf("model")}>
-        <label>
-          Model
-          <select
-            value={draft.model}
-            onChange={(event) => {
-              set("model", event.target.value);
+          <label>
+            Short line
+            <input
+              type="text"
+              value={draft.short}
+              onChange={(event) => {
+                set("short", event.target.value);
+              }}
+            />
+          </label>
+        </Field>
+        <Field
+          name="Description"
+          count={`${String(draft.description.length)} / ${String(LIMITS.description)}`}
+          hint="Plain text"
+          error={errorOf("description")}
+        >
+          <label>
+            Description
+            <textarea
+              rows={3}
+              value={draft.description}
+              onChange={(event) => {
+                set("description", event.target.value);
+              }}
+            />
+          </label>
+        </Field>
+        <Field
+          name="Rules"
+          count={`${(byteLength(draft.rules) / 1024).toFixed(1)} KB / 8 KB`}
+          hint="Plain text"
+          error={errorOf("rules")}
+        >
+          <label>
+            Rules
+            <textarea
+              rows={10}
+              value={draft.rules}
+              onChange={(event) => {
+                set("rules", event.target.value);
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            className="editor-small"
+            onClick={() => {
+              set(
+                "rules",
+                draft.rules === "" ? FOUR_HEADINGS : `${draft.rules.replace(/\s*$/, "")}\n\n${FOUR_HEADINGS}`,
+              );
             }}
           >
-            {MODELS.map((model) => (
-              <option key={model.id} value={model.id}>
-                {model.label}
-              </option>
+            Add the four headings
+          </button>
+        </Field>
+        <Field name="Model" error={errorOf("model")}>
+          <label>
+            Model
+            <select
+              value={draft.model}
+              onChange={(event) => {
+                set("model", event.target.value);
+              }}
+            >
+              {(LIBRARY_MODELS.includes(draft.model) ? LIBRARY_MODELS : [draft.model, ...LIBRARY_MODELS]).map(
+                (id) => (
+                  <option key={id} value={id}>
+                    {modelWords(id)}
+                  </option>
+                ),
+              )}
+            </select>
+          </label>
+        </Field>
+        <Field name="Recommended for">
+          <p className="editor-label">Recommended for</p>
+          <ul className="editor-chips">
+            {draft.projects.map((project) => (
+              <li key={project}>
+                <span>{project}</span>
+                <button
+                  type="button"
+                  aria-label={`Remove ${project}`}
+                  onClick={() => {
+                    set(
+                      "projects",
+                      draft.projects.filter((one) => one !== project),
+                    );
+                  }}
+                >
+                  ×
+                </button>
+              </li>
             ))}
-          </select>
-        </label>
-      </Field>
-      <Field name="Recommended for">
-        <p className="editor-label">Recommended for</p>
-        <ul className="editor-chips">
-          {draft.projects.map((project) => (
-            <li key={project}>
-              <span>{project}</span>
-              <button
-                type="button"
-                aria-label={`Remove ${project}`}
-                onClick={() => {
-                  set(
-                    "projects",
-                    draft.projects.filter((one) => one !== project),
-                  );
-                }}
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-        {addable.length > 0 && (
-          <select
-            aria-label="Add a project"
-            value=""
-            onChange={(event) => {
-              if (event.target.value !== "") set("projects", [...draft.projects, event.target.value]);
+          </ul>
+          {addable.length > 0 && (
+            <select
+              aria-label="Add a project"
+              value=""
+              onChange={(event) => {
+                if (event.target.value !== "") set("projects", [...draft.projects, event.target.value]);
+              }}
+            >
+              <option value="">Add a project</option>
+              {addable.map((project) => (
+                <option key={project} value={project}>
+                  {project}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field name="Share">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={draft.shared}
+            aria-label="Share with all projects"
+            className="editor-switch"
+            onClick={() => {
+              set("shared", !draft.shared);
             }}
           >
-            <option value="">Add a project</option>
-            {addable.map((project) => (
-              <option key={project} value={project}>
-                {project}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      <Field name="Share">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={draft.shared}
-          aria-label="Share with all projects"
-          className="editor-switch"
-          onClick={() => {
-            set("shared", !draft.shared);
-          }}
-        >
-          Share with all projects: {draft.shared ? "on" : "off"}
-        </button>
-        <p className="quiet">Anyone with the library address can read this. Keep private details out.</p>
-      </Field>
-      {others.map(([field, reason]) => (
-        <p key={field} className="editor-error" role="alert">
-          {reason}
-        </p>
-      ))}
+            Share with all projects: {draft.shared ? "on" : "off"}
+          </button>
+          <p className="quiet">Anyone with the library address can read this. Keep private details out.</p>
+        </Field>
+        {others.map(([field, reason]) => (
+          <p key={field} className="editor-error" role="alert">
+            {reason}
+          </p>
+        ))}
+      </div>
       <div className="editor-foot">
         {agent?.hasDefault === true && (
           <button
@@ -301,7 +331,7 @@ export function AgentEditor({
         <button type="button" onClick={onCancel}>
           Cancel
         </button>
-        <button type="submit" disabled={!changed}>
+        <button type="submit" className="primary" disabled={!changed}>
           {saveLabel}
         </button>
       </div>

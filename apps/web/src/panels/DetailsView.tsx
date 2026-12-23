@@ -212,8 +212,11 @@ function AgentPopup({
               <p className="agent-popup-sub">{headerWords(agent, now)}</p>
             )}
           </div>
+          <button type="button" className="agent-popup-x" aria-label="Close the pop-up" onClick={onClose}>
+            ×
+          </button>
         </header>
-        <div className="agent-popup-body">
+        <div className={editing === undefined ? "agent-popup-body" : "agent-popup-body editing"}>
           {editing}
           {editing === undefined && agent === undefined && <p className="quiet">Reading the agent...</p>}
           {editing === undefined && agent === null && (
@@ -264,9 +267,15 @@ function AgentPopup({
         {editing === undefined && (
           <footer className="agent-popup-foot">
             {agent !== undefined && agent !== null && (
-              <button type="button" onClick={onEdit}>
-                Edit
-              </button>
+              <>
+                <button type="button" onClick={onEdit}>
+                  Edit
+                </button>
+                {/* Kept versions arrive with the history view; until then the link is shown but off. */}
+                <button type="button" disabled title="Versions are coming next">
+                  History
+                </button>
+              </>
             )}
             <button ref={closeRef} type="button" onClick={onClose}>
               Close
@@ -327,8 +336,10 @@ export function DetailsView(props: DetailsViewProps) {
   return (
     <section className="details-view" aria-label="Agent library">
       <div className="details-head">
+        <h2 className="details-title">Who is who</h2>
         <button
           type="button"
+          className="primary"
           onClick={() => {
             onClearResult();
             setMode("new");

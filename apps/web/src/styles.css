@@ -6043,14 +6043,121 @@ li.merged .ready-meta {
 /* The editor inside the agent pop-up: one agent at a time, fixed foot, quiet counts and refusals. */
 .details-view .details-head {
   display: flex;
-  justify-content: flex-end;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
   margin: 0 0 8px;
 }
 
+.details-view .details-title {
+  margin: 0;
+  font-size: 15px;
+}
+
+.details-view button.primary,
+.agent-editor button.primary {
+  border: 1px solid var(--green);
+  border-radius: 999px;
+  background: var(--green);
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.agent-editor button.primary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.agent-popup-x {
+  margin-left: auto;
+  min-width: 32px;
+  min-height: 32px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+/* While editing, the editor's own body scrolls and its Save row stays pinned under it. */
+.agent-popup-body.editing {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
 .agent-editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.agent-editor .editor-body {
   display: grid;
+  flex: 1;
   gap: 10px;
-  padding-top: 8px;
+  min-height: 0;
+  padding: 8px 0;
+  overflow-y: auto;
+  align-content: start;
+}
+
+.agent-editor .editor-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.agent-editor .editor-field.invalid input,
+.agent-editor .editor-field.invalid textarea {
+  border-color: var(--low-ink);
+}
+
+.agent-editor textarea[aria-label="Rules"],
+.agent-editor .editor-field[data-name="Rules"] textarea {
+  border-color: var(--green);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.agent-editor .editor-field.invalid[data-name="Rules"] textarea {
+  border-color: var(--low-ink);
+}
+
+.agent-editor .editor-small {
+  justify-self: start;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.agent-editor .editor-switch {
+  justify-self: start;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.agent-editor .editor-switch[aria-checked="true"] {
+  border-color: var(--green);
+  background: var(--install-green-soft);
+  color: var(--green-ink);
 }
 
 .agent-editor label {
@@ -6090,6 +6197,9 @@ li.merged .ready-meta {
 
 .agent-editor .editor-error {
   margin: 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--ask-tint);
   font-size: 12px;
   color: var(--low-ink);
 }
@@ -6130,8 +6240,7 @@ li.merged .ready-meta {
 }
 
 .agent-editor .editor-foot {
-  position: sticky;
-  bottom: 0;
+  flex: none;
   display: flex;
   gap: 8px;
   justify-content: flex-end;

@@ -75,14 +75,53 @@ describe("editing an agent (shared-agent-library)", () => {
       rules: "## Role\nYou build.",
       projects: ["next-game"],
       shared: false,
-      model: "claude-sonnet-5-5",
     });
+  });
+
+  it("sends the model only when it was changed, and lets Save work for a model-only change", () => {
+    const onSave = vi.fn<(slug: string, draft: LibraryDraft) => void>();
+    edit({ onSave });
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
+    fireEvent.change(screen.getByLabelText("Model"), { target: { value: "claude-haiku-5-5" } });
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave.mock.calls[0]?.[1]).toMatchObject({ model: "claude-haiku-5-5" });
+  });
+
+  it("offers the models the core list names, in plain words", () => {
+    edit();
+    expect(
+      within(screen.getByLabelText("Model"))
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Sonnet 5.5", "Haiku 5.5"]);
+  });
+
+  it("says what the short line and the text boxes are for", () => {
+    edit();
+    expect(screen.getByText("Shown on the card")).toBeTruthy();
+    expect(screen.getAllByText("Plain text")).toHaveLength(2);
+  });
+
+  it("takes a refusal away from a field as soon as the owner edits it, and marks the field", () => {
+    const refusal: LibraryResult = {
+      action: "save",
+      slug: "builder",
+      ok: false,
+      errors: [{ field: "rules", reason: "That looks like a secret, so nothing was saved." }],
+    };
+    edit({ result: refusal });
+    expect(screen.getByText("That looks like a secret, so nothing was saved.")).toBeTruthy();
+    expect(document.querySelector(".editor-field.invalid")).not.toBeNull();
+    type("Rules", "## Role\nFixed.");
+    expect(screen.queryByText("That looks like a secret, so nothing was saved.")).toBeNull();
+    expect(document.querySelector(".editor-field.invalid")).toBeNull();
   });
 
   it("adds the four headings to an empty rules box and shows its size", () => {
     edit({ agent: { ...agent, rules: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Add the four headings" }));
-    const rules = screen.getByLabelText("Rules") as HTMLTextAreaElement;
+    const rules = screen.getByLabelText<HTMLTextAreaElement>("Rules");
     expect(rules.value).toBe("## Role\n\n## Mission\n\n## Core directives\n\n## Workflow\n");
     expect(screen.getByText(/0\.1 KB \/ 8 KB/)).toBeTruthy();
   });

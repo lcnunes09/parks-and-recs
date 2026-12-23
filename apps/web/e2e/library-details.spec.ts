@@ -42,12 +42,51 @@ for (const size of [
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(size.height);
 
-    const close = popup.getByRole("button", { name: "Close" });
+    const close = popup.getByRole("button", { name: "Close", exact: true });
     await expect(close).toBeVisible();
     const closeBox = await close.boundingBox();
     if (closeBox === null) throw new Error("Close has no box");
     expect(closeBox.y + closeBox.height).toBeLessThanOrEqual(size.height);
     await close.click();
     await expect(popup).toBeHidden();
+  });
+}
+
+/** The editor keeps Save in reach and shows a refusal beside its field; a new agent then appears on its own card. */
+for (const size of [
+  { name: "desktop", width: 1280, height: 720 },
+  { name: "phone", width: 390, height: 700 },
+]) {
+  test(`The agent editor keeps Save in reach and shows refusals on a ${size.name} window`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.goto(`${office.address}#key=${office.key}`);
+    await expect(page.getByRole("status")).toBeVisible();
+    await page.getByRole("tab", { name: "Board" }).click();
+    await page.getByRole("button", { name: "Details", exact: true }).click();
+    await page.getByRole("button", { name: "New agent" }).click();
+
+    const popup = page.getByRole("dialog");
+    await popup.getByLabel("Name").fill(`Docs helper ${size.name}`);
+    await popup.getByLabel("Short line").fill("x".repeat(100));
+    await popup.getByLabel("Description").fill("Writes the docs.");
+    await popup.getByLabel("Rules").fill("## Role\nYou write docs.");
+    const save = popup.getByRole("button", { name: /^Save/ });
+    await expect(save).toBeVisible();
+    const box = await save.boundingBox();
+    if (box === null) throw new Error("Save has no box");
+    expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+    await save.click();
+    await expect(popup.getByRole("alert")).toContainText("Too long");
+    await expect(save).toBeVisible();
+
+    await popup.getByLabel("Short line").fill("Writes and fixes docs.");
+    await expect(popup.getByRole("alert")).toHaveCount(0);
+    await save.click();
+    // The new agent opens read-only with its mark, and its card is on the page.
+    await expect(popup.getByText(/Edited by you/)).toBeVisible();
+    await popup.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(page.getByText(`Docs helper ${size.name}`).first()).toBeVisible();
   });
 }

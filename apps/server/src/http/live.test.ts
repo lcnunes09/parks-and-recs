@@ -399,6 +399,114 @@ describe("GET /live", () => {
       expect(library.effective("ios-builder")?.definition.version).toBe(1);
     });
 
+    it("never renames or creates an agent from a save that carries a name", async () => {
+      const library = realLibrary();
+      library.create("ios-builder", { ...draft, name: "iOS builder" });
+      const { socket, received } = await openedWindow(library);
+      socket.send(
+        JSON.stringify({
+          type: "library_save",
+          slug: "ios-builder",
+          draft: { ...draft, name: "Renamed", rules: "## Role\nNew." },
+        }),
+      );
+      socket.send(
+        JSON.stringify({ type: "library_save", slug: "index", draft: { ...draft, name: "Index" } }),
+      );
+      await eventually(() => {
+        expect(results(received)).toHaveLength(2);
+      });
+      // The name is dropped, so the words are saved under the old name; an unknown address makes nothing.
+      expect(library.effective("ios-builder")?.definition).toMatchObject({ name: "iOS builder", version: 2 });
+      expect(library.effective("index")).toBeUndefined();
+      expect(results(received)[1]).toMatchObject({ ok: false });
+    });
+
+    it("refuses each kind of bad text in fixed words that never repeat it", async () => {
+      const library = realLibrary();
+      library.create("ios-builder", { ...draft, name: "iOS builder" });
+      const { socket, received } = await openedWindow(library);
+      const attempts: { name: string; edit: Record<string, unknown>; field: string }[] = [
+        {
+          name: "secret",
+          edit: { rules: "## Role\nkey sk-ant-api03-abcdefghijklmnopqrstuvwx" },
+          field: "rules",
+        },
+        { name: "markup", edit: { description: "<script>alert(1)</script>" }, field: "description" },
+        { name: "invisible", edit: { short: "Builds\u202eapps" }, field: "short" },
+        { name: "model", edit: { model: "claude-opus-5-6" }, field: "model" },
+        { name: "empty", edit: { short: "" }, field: "short" },
+      ];
+      for (const attempt of attempts)
+        socket.send(
+          JSON.stringify({ type: "library_save", slug: "ios-builder", draft: { ...draft, ...attempt.edit } }),
+        );
+      await eventually(() => {
+        expect(results(received)).toHaveLength(attempts.length);
+      });
+      for (const [index, attempt] of attempts.entries()) {
+        const answer = results(received).at(index) as { ok: boolean; errors: { field: string }[] };
+        expect([attempt.name, answer.ok, answer.errors[0]?.field]).toEqual([
+          attempt.name,
+          false,
+          attempt.field,
+        ]);
+        expect(JSON.stringify(answer)).not.toMatch(/sk-ant|<script|opus|202e/);
+      }
+      expect(library.effective("ios-builder")?.definition.version).toBe(1);
+    });
+
+    it("refuses the 41st agent and an address that is reserved or taken", async () => {
+      const library = realLibrary();
+      const { socket, received } = await openedWindow(library);
+      for (let n = 0; n < 40; n += 1) library.createNamed({ ...draft, name: `Helper ${String(n)}` });
+      socket.send(JSON.stringify({ type: "library_create", draft: { ...draft, name: "One more" } }));
+      await eventually(() => {
+        expect(results(received)).toHaveLength(1);
+      });
+      expect(results(received)[0]).toMatchObject({ ok: false, errors: [{ field: "agents" }] });
+      expect(library.list()).toHaveLength(40);
+      expect(library.create("index", { ...draft, name: "Index" })).toMatchObject({ ok: false });
+    });
+
+    it("refreshes a pop-up open in another window after a save", async () => {
+      let publish: (event: { kind: "agent_library_changed" }) => void = () => undefined;
+      const book = SqliteVersionBook.open(join(mkdtempSync(join(tmpdir(), "live-library-")), "office.db"));
+      const library = new AgentLibrary({
+        book,
+        shipped: () => [],
+        publish: (event) => {
+          publish(event);
+        },
+        clock: () => 1_000,
+      });
+      library.create("ios-builder", { ...draft, name: "iOS builder" });
+      const { port, bus } = await setup({ agentLibrary: library });
+      publish = (event) => {
+        bus.publish(event);
+      };
+      const watcher = await openWindow(port);
+      const saver = await openWindow(port);
+      for (const w of [watcher, saver]) w.socket.send(TOKEN);
+      await eventually(() => {
+        expect(saver.received[0]).toMatchObject({ type: "snapshot" });
+        expect(watcher.received[0]).toMatchObject({ type: "snapshot" });
+      });
+      watcher.socket.send(JSON.stringify({ type: "library_open", slug: "ios-builder" }));
+      saver.socket.send(
+        JSON.stringify({
+          type: "library_save",
+          slug: "ios-builder",
+          draft: { ...draft, rules: "## Role\nNew." },
+        }),
+      );
+      await eventually(() => {
+        const agents = watcher.received.filter((m) => (m as { type?: string }).type === "library_agent");
+        expect((agents.at(-1) as { agent?: { version: number } }).agent?.version).toBe(2);
+      });
+      expect(saver.received.some((m) => (m as { type?: string }).type === "library_agent")).toBe(false);
+    });
+
     it("ignores a request that is not exactly an agent draft", async () => {
       const library = realLibrary();
       const { socket, received } = await openedWindow(library);
