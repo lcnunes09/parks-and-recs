@@ -67,6 +67,7 @@ import { JoinDesk } from "./join/join-desk.ts";
 import { OfficeCodeCard } from "./join/office-code-card.ts";
 import { answerJoinOnRelay, fetchJoinsFromRelay } from "./join/relay-joins.ts";
 import { fetchSeedFromRelay, sharedLifeSeed } from "./relay/relay-seed.ts";
+import { fetchLibraryFromRelay, LibrarySync, putLibraryAgentOnRelay } from "./relay/relay-library.ts";
 import { sharingSettings } from "./relay/sharing.ts";
 import { FeatureDesk } from "./work/feature-desk.ts";
 import { SqliteFeatureBook } from "./work/sqlite-feature-book.ts";
@@ -591,6 +592,24 @@ export async function startOffice({
     },
     clock: () => Date.now(),
   });
+  // The library follows the relay: edits made on another computer arrive here, and edits made here go out (only
+  // with a computer key; without one nothing is sent). A change here brings the next round forward.
+  let librarySync: Repeating | undefined;
+  let stopLibraryWatch: (() => void) | undefined;
+  if (relayLine !== undefined) {
+    const sync = new LibrarySync({
+      records: () => agentLibrary.records(),
+      adopt: (raw) => agentLibrary.adopt(raw),
+      fetchAgents: fetchLibraryFromRelay(relayLine),
+      ...(computerKey !== undefined ? { put: putLibraryAgentOnRelay(relayLine, computerKey) } : {}),
+      listening: () => relay?.lineUp() === true,
+    });
+    const rounds = repeat(() => sync.pollOnce());
+    librarySync = rounds;
+    stopLibraryWatch = bus.subscribe((message) => {
+      if (message.kind === "agent_library_changed") rounds.nudge(GATHER_MS);
+    });
+  }
 
   const app = buildOfficeApp({
     port: config.port,
@@ -665,6 +684,8 @@ export async function startOffice({
       relay?.stop();
       joinSync?.stop();
       hireSync?.stop();
+      librarySync?.stop();
+      stopLibraryWatch?.();
       installWatch?.stop();
       releaseAsks?.stop();
       releasesDb?.close();

@@ -13,7 +13,9 @@ import {
   checkTools,
   cleanRules,
   LIBRARY_LIMITS,
+  parseLibraryRecord,
   RESERVED_SLUGS,
+  type LibraryRecord,
   resolveDefinition,
   rulePartsOf,
   useDefault as shippedAsVersion,
@@ -229,6 +231,67 @@ export class AgentLibrary {
     if (shipped !== undefined && !kept.some((one) => one.version === shipped.version))
       kept.push({ version: shipped.version, label: "Default", short: shipped.short, rules: shipped.rules });
     return kept.slice(0, HISTORY_SHOWN);
+  }
+
+  /** What the relay keeps for each agent: the version threads read now, with its time (0 for an untouched default). */
+  records(): LibraryRecord[] {
+    return this.list().map((agent) => ({
+      slug: agent.definition.slug,
+      name: agent.definition.name,
+      short: agent.definition.short,
+      description: agent.definition.description,
+      rules: agent.definition.rules,
+      version: agent.definition.version,
+      changedAt: agent.changedAt ?? 0,
+      shared: agent.shared,
+      projects: agent.projects,
+      model: agent.definition.model,
+      tools: agent.definition.tools,
+    }));
+  }
+
+  /**
+   * Takes one agent that arrived from the owner's relay (another computer's edit). The relay is not trusted: the
+   * record goes through the same checks as a save, and only a newer one (a higher version, or the same version
+   * saved later) is kept, as the relay itself decides. Returns whether anything changed.
+   */
+  adopt(raw: unknown): boolean {
+    const parsed = parseLibraryRecord(raw);
+    if (!parsed.ok) return false;
+    const { record } = parsed;
+    const known = this.effective(record.slug);
+    if (known === undefined && this.list().length >= LIBRARY_LIMITS.agents) return false;
+    if (known !== undefined) {
+      const have = known.definition.version;
+      if (record.version < have || (record.version === have && record.changedAt <= (known.changedAt ?? 0)))
+        return false;
+    }
+    const definition: AgentDefinition = {
+      slug: record.slug,
+      name: record.name,
+      short: record.short,
+      description: record.description,
+      rules: record.rules,
+      parts: rulePartsOf(record.rules),
+      model: record.model,
+      tools: record.tools,
+      version: record.version,
+    };
+    const entry: Stored = {
+      definition,
+      baseShippedVersion: this.shippedFor(record.slug)?.version ?? 0,
+      source: "edited",
+      shared: record.shared,
+      projects: [...record.projects],
+    };
+    this.deps.book.append({
+      slug: record.slug,
+      version: record.version,
+      json: JSON.stringify(entry),
+      changedAt: record.changedAt,
+    });
+    this.deps.publish({ kind: "agent_library_changed" });
+    return true;
   }
 
   useDefault(slug: string): LibraryResult {

@@ -453,3 +453,58 @@ describe("AgentLibrary history keeps the shipped words (shared-agent-library)", 
     expect(library.effective("builder")?.definition.rules).toBe(shipped.rules);
   });
 });
+
+describe("AgentLibrary records and adopt (sync, shared-agent-library)", () => {
+  it("makes one record per agent, shipped ones with changedAt 0 until the owner edits them", () => {
+    const { library } = setup();
+    expect(library.records()).toMatchObject([{ slug: "builder", version: 1, changedAt: 0, shared: true }]);
+    library.save("builder", draft({ rules: "## Role\nYou build well." }));
+    const [record] = library.records();
+    expect(record).toMatchObject({ slug: "builder", version: 2, rules: "## Role\nYou build well." });
+    expect(record?.changedAt).toBeGreaterThan(0);
+  });
+
+  const incoming = (over: Record<string, unknown> = {}) => ({
+    slug: "builder",
+    name: "Builder",
+    short: "Builds.",
+    description: "Builds things test first.",
+    rules: "## Role\nFrom the other computer.",
+    version: 3,
+    changedAt: 5_000,
+    shared: true,
+    projects: [] as string[],
+    model: undefined,
+    tools: [] as string[],
+    ...over,
+  });
+
+  it("takes a newer version from another computer, keeps its time and tells the windows once", () => {
+    const { library, events } = setup();
+    expect(library.adopt(incoming())).toBe(true);
+    expect(library.effective("builder")).toMatchObject({
+      definition: { version: 3, rules: "## Role\nFrom the other computer." },
+      changedAt: 5_000,
+    });
+    expect(events).toEqual([{ kind: "agent_library_changed" }]);
+  });
+
+  it("ignores an older or equal version, and a record for a reserved or invalid address", () => {
+    const { library, events } = setup();
+    library.save("builder", draft({ rules: "## Role\nMine." }));
+    events.length = 0;
+    expect(library.adopt(incoming({ version: 1 }))).toBe(false);
+    expect(library.adopt(incoming({ version: 2, changedAt: 1 }))).toBe(false);
+    expect(library.adopt(incoming({ slug: "index" }))).toBe(false);
+    expect(library.effective("builder")?.definition.rules).toBe("## Role\nMine.");
+    expect(events).toEqual([]);
+  });
+
+  it("takes an agent it has never seen, and carries its sharing and projects", () => {
+    const { library } = setup();
+    expect(
+      library.adopt(incoming({ slug: "ios-builder", name: "iOS builder", shared: false, projects: ["hub"] })),
+    ).toBe(true);
+    expect(library.effective("ios-builder")).toMatchObject({ shared: false, projects: ["hub"] });
+  });
+});
