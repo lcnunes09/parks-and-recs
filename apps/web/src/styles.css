@@ -6620,3 +6620,49 @@ li.merged .ready-meta {
   color: var(--green-ink);
   font-size: 12px;
 }
+
+.library-address {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  margin: 0 0 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.library-address p {
+  margin: 0;
+}
+
+.library-address-label {
+  color: var(--muted);
+}
+
+.library-address-url {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.library-address-said {
+  color: var(--green-ink);
+}
+
+.library-address-ask {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--ask-tint);
+  color: var(--low-ink);
+}
+
+.library-address-ask p {
+  flex-basis: 100%;
+}

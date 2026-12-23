@@ -157,3 +157,13 @@ test("A new agent can recommend the projects the office has heard from", async (
   await expect(add).toBeVisible();
   await expect(add.locator("option")).toContainText(["+ Add a project", "hub", "next-game"]);
 });
+
+/** An office with no relay and no computer key shares nothing: the strip says the address needs sharing. */
+test("Details says the library address needs sharing when nothing is shared", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+  await page.getByRole("tab", { name: "Board" }).click();
+  await page.getByRole("button", { name: "Details", exact: true }).click();
+  await expect(page.getByText("The library address needs sharing")).toBeVisible();
+});

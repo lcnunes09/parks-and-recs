@@ -73,6 +73,8 @@ export interface ConnectionInputs {
   readonly cloudProjects: readonly string[];
   /** The cloud projects whose threads state their own project name (they follow guide version 5). */
   readonly cloudProjectsStatingName?: readonly string[];
+  /** The shared library address; its line is added to the copy for a cloud project. Left out: no line. */
+  readonly libraryAddress?: string;
   /** The signed setup line to paste into a cloud environment, when there is one. */
   readonly setupLine?: string;
 }
@@ -219,12 +221,12 @@ export function connectionRows(input: ConnectionInputs): Connections {
       label,
       state: "connected",
       rules,
-      ...(rules === "current"
+      ...(rules === "current" && input.libraryAddress === undefined
         ? {}
         : {
             fix: {
               where: "In this project's instructions (cloud threads do not read your personal file)",
-              text: rulesToPaste(),
+              text: rulesToPaste(input.libraryAddress),
             },
           }),
       note: rulesNote(rules),

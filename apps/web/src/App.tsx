@@ -141,6 +141,8 @@ export interface AppProps {
     readonly create: (draft: LibraryDraft) => void;
     readonly reset: (slug: string) => void;
     readonly history: (slug: string) => void;
+    /** Asks for the shared library address, or a new one (the old one stops). */
+    readonly address: (replace: boolean) => void;
     readonly restore: (slug: string, version: number, shipped?: boolean) => void;
   };
   /** Sends your name for a project to the office (empty clears it). Left out (as in tests), cards have no Rename. */
@@ -231,6 +233,7 @@ export function App({
   const libraryResult = useStore(store, (s) => s.libraryResult);
   const clearLibraryResult = useStore(store, (s) => s.clearLibraryResult);
   const libraryHistory = useStore(store, (s) => s.libraryHistory);
+  const libraryAddress = useStore(store, (s) => s.libraryAddress);
   const agentVersions = useStore(store, (s) => s.agentVersions);
   const [releaseOpen, setReleaseOpen] = useState<string | undefined>();
   const [boardOpen, setBoardOpen] = useState(false);
@@ -609,6 +612,8 @@ export function App({
                         onReset: onLibraryEdit.reset,
                         history: libraryHistory,
                         onHistory: onLibraryEdit.history,
+                        address: libraryAddress,
+                        onAddress: onLibraryEdit.address,
                         onRestore: onLibraryEdit.restore,
                       },
                     }

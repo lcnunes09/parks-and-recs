@@ -5,6 +5,7 @@ import type {
   LibraryDetail,
   LibraryDraft,
   LibraryHistoryEntry,
+  LibraryAddressView,
   LibraryResult,
 } from "@parks-and-recs/core";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -14,6 +15,7 @@ import { headerWords, rulesInParts, sharingWords } from "../office-model/library
 import type { Face } from "../office-model/chat/speaker.ts";
 import { AgentEditor } from "./AgentEditor.tsx";
 import { AgentHistory } from "./AgentHistory.tsx";
+import { LibraryAddressStrip } from "./LibraryAddressStrip.tsx";
 import { Avatar } from "./Avatar.tsx";
 
 /** What the page needs of a teammate to show an agent as a person: the name, the job and the portrait. */
@@ -49,6 +51,10 @@ export interface DetailsViewProps {
   /** Asks the office for the kept versions of one agent. Left out, History stays off. */
   readonly onHistory?: (slug: string) => void;
   readonly onRestore?: (slug: string, version: number, shipped?: boolean) => void;
+  /** The shared library address the office told this window. Left out with `onAddress`, no strip is shown. */
+  readonly address?: LibraryAddressView | undefined;
+  /** Asks for the address, or (true) for a new one that stops the old one. */
+  readonly onAddress?: (replace: boolean) => void;
 }
 
 const projectsWords = (count: number): string =>
@@ -321,7 +327,10 @@ export function DetailsView(props: DetailsViewProps) {
   const { projects, result, onClearResult, onSave, onCreate, onReset } = props;
   // "edit": the open agent's editor; "new": an empty editor with no agent behind it.
   const [mode, setMode] = useState<"read" | "edit" | "new" | "history">("read");
-  const { history, onHistory, onRestore } = props;
+  const { history, onHistory, onRestore, address, onAddress } = props;
+  useEffect(() => {
+    onAddress?.(false);
+  }, [onAddress]);
   // After a restore: which version's words were put back, so the answer can be told in plain words.
   const [restoring, setRestoring] = useState<number | undefined>();
   const [notice, setNotice] = useState<string | undefined>();
@@ -446,6 +455,14 @@ export function DetailsView(props: DetailsViewProps) {
           New agent
         </button>
       </div>
+      {onAddress !== undefined && (
+        <LibraryAddressStrip
+          view={address}
+          onReplace={() => {
+            onAddress(true);
+          }}
+        />
+      )}
       {library.length === 0 && <p className="quiet">No agents in the library yet.</p>}
       {groups.map((group) => (
         <div key={group.heading} className="library-group">

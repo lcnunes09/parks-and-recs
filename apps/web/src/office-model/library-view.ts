@@ -1,5 +1,6 @@
 import {
   HISTORY_SHOWN,
+  type LibraryAddressView,
   type LibraryCard,
   type LibraryDetail,
   type LibraryHistoryEntry,
@@ -154,6 +155,26 @@ export function parseLibraryResult(value: unknown): LibraryResult | undefined {
       : [],
   );
   return kept.length === errors.length ? { action: named, slug, ok: false, errors: kept } : undefined;
+}
+
+/** The address the office told this window: a web address ending in /l/ and 32 hex characters, never anything else. */
+export function parseLibraryAddress(message: Record<string, unknown>): LibraryAddressView | undefined {
+  if (message["state"] === "needs-sharing") return { state: "needs-sharing" };
+  if (message["state"] === "unavailable") return { state: "unavailable" };
+  const address = message["address"];
+  if (message["state"] !== "ready" || typeof address !== "string" || address.length > 300) return undefined;
+  try {
+    const url = new URL(address);
+    const word = url.pathname.split("/").at(-1) ?? "";
+    const before = url.pathname.split("/").at(-2);
+    const plain = url.search === "" && url.hash === "" && url.username === "" && url.password === "";
+    const web = url.protocol === "https:" || url.protocol === "http:";
+    return web && plain && before === "l" && /^[0-9a-f]{32}$/.test(word) && !address.includes(" ")
+      ? { state: "ready", address }
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The kept versions the office sent: whole entries only, never more than History shows. */
