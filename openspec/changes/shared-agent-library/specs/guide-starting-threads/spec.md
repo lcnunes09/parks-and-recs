@@ -4,10 +4,9 @@
 
 ### Requirement: Threads read the named agent and report its version
 The shared rules SHALL tell a thread that, when the owner named an agent or its role is not one of the eight, it
-reads the agent library at the address in its instructions (the list shows agents for its project), follows the
-matching agent's rules, and adds an `Agent:` line among its top lines naming the agent and version it followed. If it cannot read the
-library it SHALL carry on as the plain role and say so. The rules block SHALL stay within its line limit and the
-guide version SHALL rise by one.
+reads the agent library at the address in its instructions, follows the matching agent's rules, and adds an `Agent:`
+line among its top lines with the agent and version. If it cannot read the library it SHALL carry on as the plain
+role and say so. The rules block SHALL stay within its line limit and the guide version SHALL rise by one.
 
 #### Scenario: A named agent
 - **WHEN** a thread is told to work as the iOS builder
