@@ -15,7 +15,7 @@
 - [x] 2.3 Mark section 3 of `agent-details-page` tasks as replaced by 2.x here
 
 ## 3. The shared address (relay)
-- [ ] 3.1 Failing tests: computer key writes, read key reads, others refused; public routes serve shared agents
+- [x] 3.1 Failing tests: computer key writes, read key reads, others refused; public routes serve shared agents
       only, plain text, index filtered by project; unknown id or slug gives a plain not-found; rotate id; caps
 - [ ] 3.2 Implement routes and migration; relay self-count covers the new routes
 

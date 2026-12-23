@@ -3,6 +3,7 @@ import {
   type Entry,
   type HireRow,
   type JoinRow,
+  type LibraryRow,
   type ReleaseRequestRow,
   type Shelf,
 } from "./mailbox.ts";
@@ -44,6 +45,14 @@ export class SqlShelf implements Shelf {
       "CREATE TABLE IF NOT EXISTS hires (agent_id TEXT PRIMARY KEY, status TEXT NOT NULL, json TEXT NOT NULL, updated_seq INTEGER NOT NULL)",
     );
     sql.exec("CREATE INDEX IF NOT EXISTS hires_seq ON hires (updated_seq)");
+    // The owner's agent library (shared-agent-library): at most 40 rows, read by slug or by change number.
+    sql.exec(
+      "CREATE TABLE IF NOT EXISTS library (slug TEXT PRIMARY KEY, json TEXT NOT NULL, updated_seq INTEGER NOT NULL)",
+    );
+    sql.exec("CREATE INDEX IF NOT EXISTS library_seq ON library (updated_seq)");
+    sql.exec(
+      "CREATE TABLE IF NOT EXISTS library_address (id INTEGER PRIMARY KEY CHECK (id = 1), word TEXT NOT NULL)",
+    );
     sql.exec("CREATE INDEX IF NOT EXISTS hires_status ON hires (status)");
     // Requests to join (join-with-office-code): at most a handful of rows, read by id, change number or status.
     sql.exec(
@@ -97,6 +106,48 @@ export class SqlShelf implements Shelf {
 
   keepCurrentNote(body: string): void {
     this.sql.exec("INSERT OR REPLACE INTO reporter_note (id, body) VALUES (1, ?)", body);
+  }
+
+  libraryAgent(slug: string): LibraryRow | undefined {
+    const row = this.sql
+      .exec("SELECT slug, json, updated_seq FROM library WHERE slug = ?", slug)
+      .toArray()[0];
+    return row === undefined ? undefined : libraryRow(row);
+  }
+
+  libraryAfter(seq: number, limit: number): LibraryRow[] {
+    return this.sql
+      .exec(
+        "SELECT slug, json, updated_seq FROM library WHERE updated_seq > ? ORDER BY updated_seq LIMIT ?",
+        seq,
+        limit,
+      )
+      .toArray()
+      .map(libraryRow);
+  }
+
+  libraryCount(): number {
+    return num(this.sql.exec("SELECT COUNT(*) AS n FROM library").toArray()[0]?.n);
+  }
+
+  putLibraryAgent(slug: string, record: object): number {
+    const last = num(this.sql.exec("SELECT MAX(updated_seq) AS last FROM library").toArray()[0]?.last);
+    this.sql.exec(
+      "INSERT OR REPLACE INTO library (slug, json, updated_seq) VALUES (?, ?, ?)",
+      slug,
+      JSON.stringify(record),
+      last + 1,
+    );
+    return last + 1;
+  }
+
+  libraryId(): string | undefined {
+    const row = this.sql.exec("SELECT word FROM library_address WHERE id = 1").toArray()[0];
+    return row === undefined ? undefined : String(row.word);
+  }
+
+  keepLibraryId(id: string): void {
+    this.sql.exec("INSERT OR REPLACE INTO library_address (id, word) VALUES (1, ?)", id);
   }
 
   hire(agentId: string): HireRow | undefined {
@@ -273,6 +324,14 @@ export class SqlShelf implements Shelf {
   size(): number {
     return num(this.sql.exec("SELECT COUNT(*) AS n FROM notes").toArray()[0]?.n);
   }
+}
+
+function libraryRow(row: Record<string, unknown>): LibraryRow {
+  return {
+    slug: String(row.slug),
+    record: JSON.parse(String(row.json)) as object,
+    seq: num(row.updated_seq),
+  };
 }
 
 function hireRow(row: Record<string, unknown>): HireRow {
