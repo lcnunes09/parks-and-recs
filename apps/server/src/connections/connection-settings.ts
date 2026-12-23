@@ -87,6 +87,7 @@ export class ConnectionSettings {
       environmentLastHeard: sources.environmentLastHeard,
       seenEnvironments: sources.seenEnvironments,
       cloudProjects: sources.cloudProjects,
+      cloudProjectsStatingName: sources.cloudProjectsStatingName,
       ...(setupLine === undefined ? {} : { setupLine }),
     });
     // Counts of what cloud threads were heard in the last hour, so a thread that is missing can be told from one that never came.

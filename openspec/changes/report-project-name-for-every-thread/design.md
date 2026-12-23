@@ -14,6 +14,19 @@ From the repository and the earlier trace (the owner's other project's own instr
   know whether the block is there (rows have no state mark). `GUIDE_VERSION` is 4 (`guide/version.ts`).
 - Unverified: the exact first-message shape of the owner's other project (task 1.1 checks one real transcript).
 
+## Build note (2026-12-23)
+
+Task 1.1 could not be done from the build session: the owner's other project is not reachable from it, so no real
+first message was read. What is known second-hand: that project's threads carry no `Thread title:` line, which is why
+the title brackets and the instructions' three lines both exist. The reader accepts the lines at the start, deep inside
+wrapper text, in any order, so either shape of first message works. The owner (or a thread in that project) should
+confirm with one real thread after the cloud reporter is republished and the version 5 block is pasted.
+
+Built as the design says, with two small decisions: the engine substitutes the stated name into the session's
+project (only when the session reported `unknown`), so every screen and the project-name rules apply with no change;
+and the notes carry no rules version, so a cloud project counts as "current" only when one of its threads stated a
+name, as "behind" only when it is the reserved project, and otherwise the card says it cannot tell.
+
 ## Approach
 
 ### 1. Rules and guide (core, pure data)

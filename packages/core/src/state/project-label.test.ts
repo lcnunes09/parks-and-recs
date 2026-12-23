@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { checkProjectName, OTHER_WORK, projectBase, projectLabel } from "./project-label.ts";
+import {
+  checkProjectName,
+  isStatedProjectName,
+  OTHER_WORK,
+  projectBase,
+  projectLabel,
+  projectOfSession,
+} from "./project-label.ts";
 
 describe("projectBase", () => {
   it("takes the area of an agent when its work has no project name", () => {
@@ -46,5 +53,34 @@ describe("checkProjectName", () => {
   it("refuses names that are too long or hold odd characters", () => {
     expect(checkProjectName("x".repeat(41), [])).toEqual({ ok: false, reason: "invalid" });
     expect(checkProjectName("<b>Hi</b>", [])).toEqual({ ok: false, reason: "invalid" });
+  });
+});
+
+describe("projectOfSession (report-project-name-for-every-thread)", () => {
+  it("uses the stated name for a thread whose session gave no project", () => {
+    expect(projectOfSession("unknown", "Next game")).toBe("Next game");
+  });
+
+  it("never renames a project that came from a repository or folder", () => {
+    expect(projectOfSession("parks-and-recs", "Other")).toBe("parks-and-recs");
+  });
+
+  it("keeps unknown when nothing was stated", () => {
+    expect(projectOfSession("unknown", undefined)).toBe("unknown");
+  });
+
+  it("puts a stated name before the roster area, and the owner's own name still wins", () => {
+    const base = projectBase(projectOfSession("unknown", "Next game"), "Email");
+    expect(base).toBe("Next game");
+    expect(projectLabel(base, { "Next game": "Games" })).toBe("Games");
+    expect(projectLabel(projectOfSession("unknown", undefined), {})).toBe(OTHER_WORK);
+  });
+});
+
+describe("isStatedProjectName", () => {
+  it("accepts a plain name and refuses markup, a long name and the reserved name", () => {
+    expect(isStatedProjectName("Next game")).toBe(true);
+    for (const bad of ["<x>", "", "a".repeat(41), "unknown", "UNKNOWN", "x\ny"])
+      expect(isStatedProjectName(bad)).toBe(false);
   });
 });

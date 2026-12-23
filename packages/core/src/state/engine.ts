@@ -5,12 +5,15 @@ import { roleOfKey, roleOfTitle, type ThreadRole } from "../work/thread-role.ts"
 import { rememberPullRequest } from "../work/pull-request-lines.ts";
 import { isAskingTool } from "./asking-tools.ts";
 import { handOverOf } from "./hand-over-tools.ts";
+import { projectOfSession } from "./project-label.ts";
 import { isOvertakenByEnd, TRANSITIONS, type WorkState } from "./work-states.ts";
 
 export interface SessionState {
   readonly agentId: string;
   readonly sessionId: string;
   readonly project: string;
+  /** The first project name the thread stated (report-project-name-for-every-thread); `project` already uses it. */
+  readonly statedProject?: string;
   readonly state: WorkState;
   /** Only set while calling_tool, or while blocked at a gate for that tool. */
   readonly tool?: string;
@@ -236,6 +239,7 @@ export function applyEvent(current: EngineState, event: AgentEvent): EngineState
     return { sessions: current.sessions, seenEventIds };
   }
 
+  const statedProject = previous?.statedProject ?? event.projectName;
   const ended = afterTurnEnd(previous, event);
   const state = ended?.state ?? TRANSITIONS[event.type];
   const sameState = previous?.state === state;
@@ -244,7 +248,8 @@ export function applyEvent(current: EngineState, event: AgentEvent): EngineState
   const next: SessionState = {
     agentId: event.agentId,
     sessionId: event.sessionId,
-    project: event.project,
+    project: projectOfSession(event.project, statedProject),
+    ...(statedProject !== undefined ? { statedProject } : {}),
     state,
     lastEventAt: occurredAt,
     stateSince: sameState ? previous.stateSince : occurredAt,

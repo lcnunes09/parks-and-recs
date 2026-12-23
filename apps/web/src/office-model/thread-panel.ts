@@ -110,6 +110,10 @@ export interface PanelRow {
   readonly roleMissing?: true;
   /** The thread reported no title: the row says it needs fixing, never a made-up name (show-real-thread-titles). */
   readonly titleMissing?: true;
+  /** The thread's project could not be named: the row says so quietly (report-project-name-for-every-thread). */
+  readonly projectMissing?: true;
+  /** The quiet "Needs fixing: ..." line of a row that has a title but lacks a role or a project name. */
+  readonly fixWords?: string;
   readonly holder?: PanelHolder;
   /** The badge with its number, and the one Thread link. Either is absent when the office has no address. */
   readonly links: {
@@ -542,7 +546,7 @@ function featureRow(
   };
 }
 
-function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): PanelRow {
+function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number, names: ProjectNames): PanelRow {
   const holder = holderOf(rows, thread.teammate, thread.model);
   const holderRow = rows.find((r) => r.agentId === thread.teammate);
   let state: RowState = "quiet";
@@ -571,8 +575,7 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number): Panel
   return {
     key: `thread:${thread.sessionId}`,
     phase,
-    title: thread.title ?? missingTitleWords(thread.roleMissing === true),
-    ...(thread.title === undefined ? { titleMissing: true as const } : {}),
+    ...titleAndFixing(thread.title, thread.roleMissing === true, thread.project, names),
     project: thread.project,
     state,
     stateWords,
@@ -628,11 +631,49 @@ function chatRow(chat: ChatRow): PanelRow {
 }
 
 /**
- * What a row says when its thread reported no title (show-real-thread-titles, section 20.4 of the Team Area Threads
- * drawing): a plain warning, never a branch name, a project name or a made-up label.
+ * The parts of a thread's identity the office could not find, in the order the row says them. The line is built from
+ * this list, so a further missing part needs no new branch.
  */
-function missingTitleWords(roleAlsoMissing: boolean): string {
-  return roleAlsoMissing ? "Needs fixing: no title and no role" : "Needs fixing: no title";
+function missingParts(missing: {
+  readonly title: boolean;
+  readonly role: boolean;
+  readonly project: boolean;
+}): string[] {
+  return [
+    ...(missing.title ? ["no title"] : []),
+    ...(missing.role ? ["no role"] : []),
+    ...(missing.project ? ["no project name"] : []),
+  ];
+}
+
+/** "no a", "no a and no b", "no a, no b and no c". */
+function fixingLine(parts: readonly string[]): string {
+  const last = parts.at(-1);
+  const head = parts.slice(0, -1);
+  return `Needs fixing: ${head.length === 0 ? (last ?? "") : `${head.join(", ")} and ${last ?? ""}`}`;
+}
+
+/**
+ * What a row says when its thread reported no title (show-real-thread-titles, section 20.4 of the Team Area Threads
+ * drawing): a plain warning, never a branch name, a project name or a made-up label. A thread with a title but no
+ * role or no project name gets the same quiet line under its state instead. The project counts as missing only for
+ * the reserved project the owner has not named; it is never an alert and adds to no count.
+ */
+function titleAndFixing(
+  title: string | undefined,
+  roleMissing: boolean,
+  project: string,
+  names: ProjectNames,
+): Pick<PanelRow, "title" | "titleMissing" | "projectMissing" | "fixWords"> {
+  const own = new Map(Object.entries(names)).get(project);
+  const projectMissing = project === UNKNOWN_PROJECT && (own === undefined || own === "");
+  const parts = missingParts({ title: title === undefined, role: roleMissing, project: projectMissing });
+  return {
+    title: title ?? fixingLine(parts),
+    ...(title === undefined ? { titleMissing: true as const } : {}),
+    ...(projectMissing ? { projectMissing: true as const } : {}),
+    ...(title !== undefined && parts.length > 0 ? { fixWords: fixingLine(parts) } : {}),
+  };
 }
 
 /** The text itself, or nothing when there is none. */
@@ -682,7 +723,12 @@ function lineState(
   return { ...live, stateWords: live.stateWords + NO_DESK };
 }
 
-function lineRows(threads: ThreadBoard, rows: readonly AgentRow[], now: number): PanelRow[] {
+function lineRows(
+  threads: ThreadBoard,
+  rows: readonly AgentRow[],
+  now: number,
+  names: ProjectNames,
+): PanelRow[] {
   return threads.waiting.map((thread, index) => {
     const stage = ROLE_TO_STAGE.get(thread.skill);
     const title = nonEmpty(titleWithoutRole(thread.sessionName));
@@ -694,14 +740,13 @@ function lineRows(threads: ThreadBoard, rows: readonly AgentRow[], now: number):
     return {
       key: `line:${thread.sessionId}`,
       ...lineState(thread, index + 1, now, rows),
-      title: title ?? missingTitleWords(false),
+      ...titleAndFixing(title, false, thread.project, names),
       project: thread.project,
       steps: thread.worked === true && stage !== undefined ? stepsOf([stage], stage, rows) : [],
       links: {},
       sessionId: thread.sessionId,
       since: thread.since,
       noDesk,
-      ...(title === undefined ? { titleMissing: true as const } : {}),
     };
   });
 }
@@ -852,8 +897,8 @@ export function buildThreadPanel({
   const cards = releases === undefined ? undefined : [...releases.open, ...releases.held, ...releases.done];
   const every: PanelRow[] = [
     ...features.map((f) => featureRow(f, rows, now, cards)),
-    ...threads.lone.map((t) => loneRow(t, rows, now)),
-    ...lineRows(threads, rows, now),
+    ...threads.lone.map((t) => loneRow(t, rows, now, names)),
+    ...lineRows(threads, rows, now, names),
     ...(threads.chats ?? []).map(chatRow),
   ];
   const held = new Set(every.flatMap((r) => (r.holder === undefined ? [] : [r.holder.agentId])));

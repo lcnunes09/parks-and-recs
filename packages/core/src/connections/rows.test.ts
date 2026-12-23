@@ -115,7 +115,7 @@ describe("connection rows", () => {
 
   it("never claims to know whether the rules are already in a cloud project", () => {
     const row = rows({ cloudProjects: ["news-hub"] }).rows.find((r) => r.kind === "cloud-project");
-    expect(row?.note).toMatch(/cannot see/i);
+    expect(row?.note).toMatch(/cannot read this project's instructions/i);
   });
 
   it("counts silent and never-heard rows as not connected, but a copy row as connected", () => {
@@ -217,5 +217,44 @@ describe("connection rows: the states the card draws", () => {
   it("gives a cloud project's rules as exactly the text that Copy puts on the clipboard", () => {
     const result = rows({ cloudProjects: ["Hub site"] });
     expect(result.rows.find((r) => r.kind === "cloud-project")?.fix?.text).toBe(rulesToPaste());
+  });
+});
+
+describe("cloud projects and the rules block (report-project-name-for-every-thread)", () => {
+  const projectRow = (result: ReturnType<typeof rows>, label: string) =>
+    result.rows.find((r) => r.kind === "cloud-project" && r.label === label);
+
+  it("names the cloud projects that still need the rules, each with Copy", () => {
+    const result = rows({ cloudProjects: ["unknown"] });
+    expect(result.rulesBehind).toEqual(["Other work"]);
+    const row = projectRow(result, "Other work");
+    expect(row?.rules).toBe("behind");
+    expect(row?.fix?.text).toBe(rulesToPaste());
+  });
+
+  it("says the rules are current for a project whose threads state their name, and offers no Copy", () => {
+    const result = rows({ cloudProjects: ["Next game"], cloudProjectsStatingName: ["Next game"] });
+    const row = projectRow(result, "Next game");
+    expect(row?.rules).toBe("current");
+    expect(row?.fix).toBeUndefined();
+    expect(result.rulesBehind).toEqual([]);
+  });
+
+  it("says it cannot tell for a project that reported nothing it can compare, and still offers Copy", () => {
+    const result = rows({ cloudProjects: ["news-hub"] });
+    const row = projectRow(result, "news-hub");
+    expect(row?.rules).toBe("unknown");
+    expect(row?.note).toMatch(/cannot read this project's instructions, so it cannot tell/i);
+    expect(row?.fix?.text).toBe(rulesToPaste());
+    expect(result.rulesBehind).toEqual([]);
+  });
+
+  it("is not a request: no state mark, no change to the not connected count", () => {
+    const behind = rows({ cloudProjects: ["unknown", "news-hub"] });
+    const none = rows({});
+    expect(behind.notConnectedCount).toBe(none.notConnectedCount);
+    expect(behind.everythingConnected).toBe(true);
+    for (const row of behind.rows.filter((r) => r.kind === "cloud-project"))
+      expect(row.state).toBe("connected");
   });
 });
