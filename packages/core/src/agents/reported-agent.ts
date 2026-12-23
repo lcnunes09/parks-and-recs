@@ -20,3 +20,6 @@ export function parseReportedAgent(value: string): ReportedAgent | undefined {
   const version = Number(digits);
   return version >= 1 && version <= MAX_REPORTED_AGENT_VERSION ? { name, version } : undefined;
 }
+
+/** The key two spellings of an agent's name share: lower case, one space between words. */
+export const agentKeyOf = (name: string): string => name.trim().replace(/\s+/g, " ").toLowerCase();

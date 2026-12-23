@@ -833,3 +833,17 @@ describe("the kept versions of an agent (shared-agent-library)", () => {
     ).toBeUndefined();
   });
 });
+
+describe("library versions (shared-agent-library)", () => {
+  const versions = { "ios builder": 5, Bad: 3, zero: 0, fraction: 1.5, text: "9" };
+
+  it("reads current versions from the snapshot and from news, keeping only a lower-case name with a whole version", () => {
+    const snapshot = JSON.stringify({ type: "snapshot", agents: [], team: [], agentVersions: versions });
+    expect(parseMessage(snapshot)).toMatchObject({ agentVersions: { "ios builder": 5 } });
+    expect(parseMessage(JSON.stringify({ type: "agent_versions", agentVersions: versions }))).toEqual({
+      type: "agent_versions",
+      agentVersions: { "ios builder": 5 },
+    });
+    expect(parseMessage(JSON.stringify({ type: "agent_versions", agentVersions: "no" }))).toBeUndefined();
+  });
+});

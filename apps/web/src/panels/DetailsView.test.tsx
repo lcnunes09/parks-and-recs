@@ -59,12 +59,12 @@ describe("the Details page (shared-agent-library)", () => {
         card({ slug: "reviewer", name: "Reviewer", version: 1, mark: "Default", shared: false }),
       ],
     });
-    const first = screen.getByRole("button", { name: /Builder/ });
+    const [first, second] = screen.getAllByRole("listitem");
+    if (first === undefined || second === undefined) throw new Error("Two cards were expected");
     expect(within(first).getByText("Builds what the spec says, test first.")).toBeTruthy();
     expect(within(first).getByText("v4")).toBeTruthy();
     expect(within(first).getByText("Edited by you")).toBeTruthy();
     expect(within(first).getByText("Shared")).toBeTruthy();
-    const second = screen.getByRole("button", { name: /Reviewer/ });
     expect(within(second).getByText("Only here")).toBeTruthy();
     expect(within(second).getByText("Default")).toBeTruthy();
   });
@@ -91,7 +91,7 @@ describe("the Details page (shared-agent-library)", () => {
   it("opens an agent when its card is pressed", () => {
     const onOpen = vi.fn();
     show({ onOpen });
-    fireEvent.click(screen.getByRole("button", { name: /Builder/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Details for Builder" }));
     expect(onOpen).toHaveBeenCalledWith("builder");
   });
 
@@ -118,8 +118,6 @@ describe("the agent pop-up", () => {
       "Mission",
       "Core directives",
       "Workflow",
-      "Library",
-      "Suggestions",
       "Facts",
     ]);
     expect(within(dialog).getByText(/Threads that start from now on will read this version/)).toBeTruthy();
@@ -128,13 +126,18 @@ describe("the agent pop-up", () => {
     ).toBeTruthy();
   });
 
-  it("states sharing and recommendations under Library, and the model and tools under Facts", () => {
+  it("states sharing and recommendations as chips, and the model and tools under Facts", () => {
     show({ open: { slug: "builder", agent: detail() } });
     const dialog = screen.getByRole("dialog", { name: "Builder" });
     expect(within(dialog).getByText("Shared with all projects")).toBeTruthy();
-    expect(within(dialog).getByText("Recommended for: next-game")).toBeTruthy();
-    expect(within(dialog).getByText("Model: claude-sonnet-5-5")).toBeTruthy();
-    expect(within(dialog).getByText("Tools: Read, Edit")).toBeTruthy();
+    expect(within(dialog).getByText("Recommended for next-game")).toBeTruthy();
+    const facts = within(dialog).getByText("Model").closest("dl");
+    expect(facts?.textContent).toContain("claude-sonnet-5-5");
+    expect(facts?.textContent).toContain("Read, Edit");
+    for (const label of ["Runs", "Can do", "Cannot do", "Needs your OK for", "Definition"])
+      expect(within(dialog).getByText(label)).toBeTruthy();
+    expect(facts?.textContent).toContain("not set");
+    expect(within(dialog).getByText("Read from its definition. Not editable here.")).toBeTruthy();
   });
 
   it("shows rules as plain text, never as markup", () => {
@@ -142,6 +145,57 @@ describe("the agent pop-up", () => {
     const dialog = screen.getByRole("dialog", { name: "Builder" });
     expect(dialog.querySelector("img")).toBeNull();
     expect(within(dialog).getByText("<img src=x onerror=alert(1)>")).toBeTruthy();
+  });
+
+  it("reads shipped rules without headings as plain paragraphs, with no raw backticks", () => {
+    show({
+      open: {
+        slug: "builder",
+        agent: detail({ rules: "You build.\n\nRead `AGENTS.md` first.\n1. One\n2. Two" }),
+      },
+    });
+    const dialog = screen.getByRole("dialog", { name: "Builder" });
+    expect(within(dialog).getByText("Read AGENTS.md first.")).toBeTruthy();
+    expect(within(dialog).getByText("1. One")).toBeTruthy();
+    expect(dialog.textContent).not.toContain("`");
+    expect(within(dialog).queryAllByRole("heading", { level: 4 })).toHaveLength(0);
+  });
+
+  it("joins a hard-wrapped sentence into one paragraph", () => {
+    show({
+      open: { slug: "builder", agent: detail({ rules: "Work is spec-driven\nin every project.\n\nNext." }) },
+    });
+    expect(screen.getByText("Work is spec-driven in every project.")).toBeTruthy();
+  });
+
+  it("fills Runs and Needs your OK for from a teammate's definition", () => {
+    show({
+      open: { slug: "builder", agent: detail() },
+      team: [
+        {
+          agentId: "builder",
+          title: "Builder",
+          harness: { runsOn: "computer", tools: "all", signOff: ["merge"], definition: "builder.md" },
+        },
+      ],
+    });
+    const facts = screen.getByText("Runs").closest("dl");
+    expect(facts?.textContent).toContain("On your computer");
+    expect(facts?.textContent).toContain("merge");
+    expect(facts?.textContent).toContain("builder.md");
+  });
+
+  it("shows a teammate by its personal name with its job, and the rest as your agents", () => {
+    show({
+      library: [card(), card({ slug: "my-helper", name: "My helper" })],
+      team: [{ agentId: "builder", name: "Leo", title: "Builder" }],
+    });
+    expect(screen.getByRole("heading", { name: "Work roles" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Your agents" })).toBeTruthy();
+    const [first] = screen.getAllByRole("listitem");
+    expect(within(first as HTMLElement).getByText("Leo")).toBeTruthy();
+    expect(within(first as HTMLElement).getByText("Builder")).toBeTruthy();
+    expect(screen.queryByText("builder")).toBeNull();
   });
 
   it("waits quietly for the words, says when the agent is gone, and closes", () => {
@@ -214,5 +268,30 @@ describe("editing from Details (shared-agent-library)", () => {
     show({ open: detailed, result });
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(screen.getByText("Too long. 90 characters at most.")).toBeTruthy();
+  });
+});
+
+describe("the pop-up header while editing (shared-agent-library)", () => {
+  const editing = (over: Partial<React.ComponentProps<typeof DetailsView>> = {}) =>
+    show({ open: { slug: "builder", agent: detail() }, ...over });
+
+  it("says which version an edit saves as, without the job chip or the version line", () => {
+    editing();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByText("Editing · saves as version 5")).toBeTruthy();
+    expect(screen.queryByText(/v4 · Edited by you/)).toBeNull();
+    expect(within(screen.getByRole("dialog")).queryByText("Agent")).toBeNull();
+  });
+
+  it("says nothing is sent to a model when starting a new agent", () => {
+    editing({ open: undefined });
+    fireEvent.click(screen.getByRole("button", { name: "New agent" }));
+    expect(screen.getByText("Nothing is sent to a model. No approval is needed.")).toBeTruthy();
+  });
+
+  it("shows a teammate's personal name in the Name box", () => {
+    editing({ team: [{ agentId: "builder", name: "Leo", title: "Builder" }] });
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Leo");
   });
 });

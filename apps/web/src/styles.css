@@ -549,6 +549,29 @@ button {
   bottom: 16px;
   width: min(360px, calc(100vw - 32px));
   box-shadow: 0 8px 30px rgb(0 0 0 / 18%);
+  /* Always fits the window: the card is pinned to the bottom, so without a limit a tall one grew off the top. */
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #c9d3c4 transparent;
+}
+
+.agent-card::-webkit-scrollbar {
+  width: 6px;
+}
+
+.agent-card::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.agent-card::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #c9d3c4;
+}
+
+.agent-card::-webkit-scrollbar-button {
+  display: none;
 }
 
 .agent-card .close {
@@ -907,6 +930,7 @@ code {
   right: 68px;
   bottom: 14px;
   z-index: 3;
+  max-height: calc(100dvh - 28px);
 }
 
 /* Avatars: a round face portrait drawn from the agent's look (see panels/Avatar.tsx). */
@@ -1110,6 +1134,7 @@ code {
     right: 64px;
     bottom: 70px;
     width: calc(100vw - 80px);
+    max-height: calc(100dvh - 84px);
   }
 }
 
@@ -3128,6 +3153,30 @@ a.thread-link {
 
 .steps-track .step-now.at-quiet i {
   background: #9aa3a9;
+}
+
+/* The agent a thread reported: one quiet line, never coloured as an ask (shared-agent-library). */
+.threads-panel .agent-line {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.threads-panel .agent-name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* "reported" is what the thread said, not proof: the dotted underline marks it as a claim. */
+.threads-panel .agent-reported {
+  border-bottom: 1px dotted currentcolor;
+  cursor: help;
+}
+
+.threads-panel .agent-newer {
+  font-style: normal;
+  color: var(--cloud-ink);
 }
 
 .threads-panel .holder {
@@ -5776,45 +5825,62 @@ li.merged .ready-meta {
   }
 }
 
-/* Details: the agent library as small cards and one pop-up (shared-agent-library). Quiet: nothing here is an alert. */
-.details-view .agent-cards {
+/* Details: the agent library as wide cards and one pop-up (shared-agent-library). Quiet: nothing here is an alert. */
+.details-view .library-group {
+  margin-bottom: 14px;
+}
+
+.details-view .library-group-heading {
+  margin: 0 0 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.details-view .library-cards {
   display: grid;
   gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.details-view .agent-card {
-  display: grid;
-  gap: 4px;
-  width: 100%;
+.details-view .library-card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
   min-height: 44px;
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);
   color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 }
 
-.details-view .agent-card:hover,
-.details-view .agent-card:focus-visible {
-  border-color: var(--slate);
+.library-card .avatar,
+.agent-popup-head .avatar {
+  flex: none;
+  width: 36px;
+  height: 36px;
 }
 
-.details-view .agent-card-top {
+.library-card-main {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.library-card-top {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
 }
 
-.details-view .agent-card-chip,
-.details-view .agent-card-suggestion {
+.library-chip {
   padding: 0 6px;
   border-radius: 999px;
   font-size: 11px;
@@ -5822,23 +5888,57 @@ li.merged .ready-meta {
   color: var(--slate);
 }
 
-.details-view .agent-card-suggestion {
+.library-chip.suggestion {
   background: var(--cloud-soft);
   color: var(--cloud-ink);
 }
 
-.details-view .agent-card-short {
+.library-card-short {
   font-size: 13px;
   overflow-wrap: anywhere;
 }
 
-.details-view .agent-card-facts,
-.details-view .agent-card-newer {
+.library-card-facts,
+.library-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
   font-size: 11px;
   color: var(--muted);
+}
+
+.library-chips {
+  margin: 8px 0 0;
+}
+
+.library-card-open {
+  flex: none;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.library-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.library-facts dt {
+  color: var(--muted);
+}
+
+.library-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .agent-popup-backdrop {
@@ -5847,6 +5947,8 @@ li.merged .ready-meta {
   z-index: 50;
   display: grid;
   place-items: center;
+  box-sizing: border-box;
+  height: 100dvh;
   padding: 12px;
   background: rgb(0 0 0 / 40%);
 }
@@ -5855,7 +5957,7 @@ li.merged .ready-meta {
   display: flex;
   flex-direction: column;
   width: min(560px, 100%);
-  max-height: min(80vh, 100%);
+  max-height: calc(100dvh - 24px);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);
@@ -5868,7 +5970,16 @@ li.merged .ready-meta {
   flex: none;
 }
 
+.agent-popup-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
 .agent-popup-head h2 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
   margin: 0;
   font-size: 16px;
 }
@@ -5905,12 +6016,8 @@ li.merged .ready-meta {
   overflow-wrap: anywhere;
 }
 
-.agent-popup-body pre {
-  margin: 0;
-  font: inherit;
-  font-size: 13px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.agent-popup-body .agent-rules-text {
+  white-space: pre-line;
 }
 
 .agent-popup-foot {
@@ -5928,7 +6035,7 @@ li.merged .ready-meta {
 
   .agent-popup {
     width: 100%;
-    max-height: 85vh;
+    max-height: calc(100dvh - 72px);
     border-radius: var(--radius) var(--radius) 0 0;
   }
 }
@@ -5936,14 +6043,121 @@ li.merged .ready-meta {
 /* The editor inside the agent pop-up: one agent at a time, fixed foot, quiet counts and refusals. */
 .details-view .details-head {
   display: flex;
-  justify-content: flex-end;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
   margin: 0 0 8px;
 }
 
+.details-view .details-title {
+  margin: 0;
+  font-size: 15px;
+}
+
+.details-view button.primary,
+.agent-editor button.primary {
+  border: 1px solid var(--green);
+  border-radius: 999px;
+  background: var(--green);
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+
+.agent-editor button.primary:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.agent-popup-x {
+  margin-left: auto;
+  min-width: 32px;
+  min-height: 32px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+/* While editing, the editor's own body scrolls and its Save row stays pinned under it. */
+.agent-popup-body.editing {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
 .agent-editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.agent-editor .editor-body {
   display: grid;
+  flex: 1;
   gap: 10px;
-  padding-top: 8px;
+  min-height: 0;
+  padding: 8px 0;
+  overflow-y: auto;
+  align-content: start;
+}
+
+.agent-editor .editor-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.agent-editor .editor-field.invalid input,
+.agent-editor .editor-field.invalid textarea {
+  border-color: var(--low-ink);
+}
+
+.agent-editor textarea[aria-label="Rules"],
+.agent-editor .editor-field[data-name="Rules"] textarea {
+  border-color: var(--green);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.agent-editor .editor-field.invalid[data-name="Rules"] textarea {
+  border-color: var(--low-ink);
+}
+
+.agent-editor .editor-small {
+  justify-self: start;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.agent-editor .editor-switch {
+  justify-self: start;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.agent-editor .editor-switch[aria-checked="true"] {
+  border-color: var(--green);
+  background: var(--install-green-soft);
+  color: var(--green-ink);
 }
 
 .agent-editor label {
@@ -5983,6 +6197,9 @@ li.merged .ready-meta {
 
 .agent-editor .editor-error {
   margin: 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--ask-tint);
   font-size: 12px;
   color: var(--low-ink);
 }
@@ -6023,12 +6240,187 @@ li.merged .ready-meta {
 }
 
 .agent-editor .editor-foot {
-  position: sticky;
-  bottom: 0;
+  flex: none;
   display: flex;
   gap: 8px;
   justify-content: flex-end;
   padding: 8px 0;
   background: var(--panel);
   border-top: 1px solid var(--line);
+}
+
+/* The pop-up and editor controls: pills and plain links, never the browser's grey buttons. */
+.agent-popup-foot button,
+.agent-editor .editor-foot button.editor-small {
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.agent-popup-foot button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.agent-popup-foot {
+  gap: 8px;
+}
+
+.agent-editor .editor-foot {
+  display: grid;
+  gap: 4px;
+}
+
+.agent-editor .editor-foot-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.agent-editor .editor-cancel {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.agent-editor .editor-history {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--green-ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.agent-editor .editor-history:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.agent-editor .editor-note {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.agent-editor .editor-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.agent-editor .editor-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.agent-editor .editor-pills .editor-label {
+  flex-basis: 100%;
+}
+
+.agent-editor .editor-pill {
+  display: inline-flex;
+  padding: 3px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.agent-editor .editor-pill.on {
+  border-color: var(--green);
+  background: var(--install-green-soft);
+  color: var(--green-ink);
+}
+
+/* The radio itself is hidden from the eye but stays in the page for keyboards and screen readers. */
+.agent-editor .editor-pill input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.agent-editor .editor-pill:focus-within {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
+}
+
+.agent-editor .editor-switch-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.agent-editor .editor-switch-row label {
+  display: inline;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.agent-editor button.editor-switch {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--seg-track);
+}
+
+.agent-editor button.editor-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 30%);
+}
+
+.agent-editor button.editor-switch[aria-checked="true"] {
+  border-color: var(--green);
+  background: var(--green);
+  color: inherit;
+}
+
+.agent-editor button.editor-switch[aria-checked="true"]::after {
+  left: 18px;
+}
+
+/* A field the owner has changed gets a green edge, so it is clear what Save will keep. */
+.agent-editor .editor-field.edited input,
+.agent-editor .editor-field.edited textarea {
+  border-color: var(--green);
+}
+
+.agent-editor .editor-field.invalid.edited input,
+.agent-editor .editor-field.invalid.edited textarea {
+  border-color: var(--low-ink);
+}
+
+/* The sheet's own edges carry no ring; its buttons and fields keep one for keyboard users only. */
+.agent-popup:focus,
+.agent-popup-body:focus,
+.agent-popup:focus-visible,
+.agent-popup-body:focus-visible {
+  outline: none;
 }

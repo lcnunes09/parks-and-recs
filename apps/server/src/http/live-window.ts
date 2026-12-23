@@ -97,6 +97,8 @@ export interface LiveWindowDeps {
     AgentLibrary,
     "cards" | "detail" | "save" | "createNamed" | "useDefault" | "restore" | "historyView"
   >;
+  /** Each library agent's current version by name, so a row can say a newer one exists (shared-agent-library). */
+  readonly agentVersions?: () => Record<string, number>;
   /** The office code: the card, the requests to join and the owner's answers (join-with-office-code). */
   readonly officeCode?: Pick<OfficeCodeCard, "view" | "reveal" | "answer" | "setApproval" | "make">;
 }
@@ -333,7 +335,11 @@ function parseLibraryRequest(text: string): LibraryRequest | undefined {
     return { action: "restore", slug, version };
   const draft = parseDraft(message.draft);
   if (draft === undefined) return undefined;
-  if (message.type === "library_save" && slug !== undefined) return { action: "save", slug, draft };
+  // A save never carries a name: only a new agent is named.
+  if (message.type === "library_save" && slug !== undefined) {
+    const { name: _ignored, ...words } = draft;
+    return { action: "save", slug, draft: words };
+  }
   if (message.type === "library_create" && draft.name !== undefined)
     return { action: "create", draft: { ...draft, name: draft.name } };
   return undefined;
@@ -376,6 +382,8 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
     const send = (message: object): void => {
       if (socket.readyState === OPEN) socket.send(JSON.stringify(message));
     };
+    /** The agent whose pop-up this window last opened, so a change elsewhere can refresh it. */
+    let openedAgent: string | undefined;
     send({
       type: "snapshot",
       version: deps.version,
@@ -400,6 +408,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       ...(deps.officeCode !== undefined ? { officeCode: deps.officeCode.view() } : {}),
       ...(deps.connections !== undefined ? { connections: deps.connections.view() } : {}),
       ...(deps.library !== undefined ? { library: deps.library.cards() } : {}),
+      ...(deps.agentVersions !== undefined ? { agentVersions: deps.agentVersions() } : {}),
     });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
@@ -425,8 +434,14 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
         send({ type: "releases", releases: deps.releases.view() });
       if (message.kind === "joins_changed" && deps.officeCode !== undefined)
         send({ type: "office_code", officeCode: deps.officeCode.view() });
-      if (message.kind === "agent_library_changed" && deps.library !== undefined)
+      if (message.kind === "agent_library_changed" && deps.library !== undefined) {
         send({ type: "library", library: deps.library.cards() });
+        // A pop-up open in this window reads the new words too, so it never shows a version that is gone.
+        if (openedAgent !== undefined)
+          send({ type: "library_agent", slug: openedAgent, agent: deps.library.detail(openedAgent) ?? null });
+      }
+      if (message.kind === "agent_library_changed" && deps.agentVersions !== undefined)
+        send({ type: "agent_versions", agentVersions: deps.agentVersions() });
       if (message.kind === "connections_changed" && deps.connections !== undefined)
         send({ type: "connections", connections: deps.connections.view() });
       if (message.kind === "project_names_changed") send({ type: "project_names", names: message.names });
@@ -510,6 +525,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (open !== undefined) {
         // The words of one agent go to the window that opened it only.
         const agent = deps.library?.detail(open);
+        openedAgent = open;
         send(
           agent === undefined
             ? { type: "library_agent", slug: open, agent: null }

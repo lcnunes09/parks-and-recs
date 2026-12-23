@@ -68,6 +68,8 @@ export interface ThreadLive {
   readonly tool?: string;
   readonly statusLine?: string;
   readonly runsIn?: NonNullable<SessionState["runsIn"]>;
+  /** The library agent and version the thread reported (shared-agent-library): a claim, shown as "reported". */
+  readonly agent?: NonNullable<SessionState["agent"]>;
   /** When the thread's latest note arrived, in milliseconds since the epoch. */
   readonly lastEventAt: number;
 }
@@ -78,6 +80,7 @@ const liveOf = (state: SessionState): ThreadLive => ({
   ...(state.tool !== undefined ? { tool: state.tool } : {}),
   ...(state.statusLine !== undefined ? { statusLine: state.statusLine } : {}),
   ...(state.runsIn !== undefined ? { runsIn: state.runsIn } : {}),
+  ...(state.agent !== undefined ? { agent: state.agent } : {}),
   lastEventAt: state.lastEventAt,
 });
 

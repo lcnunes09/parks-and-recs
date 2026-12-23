@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { LIBRARY_MODELS } from "@parks-and-recs/core";
 import type { LibraryDetail, LibraryDraft, LibraryResult } from "@parks-and-recs/core";
 import { describe, expect, it, vi } from "vitest";
 import { AgentEditor } from "./AgentEditor.tsx";
@@ -75,14 +76,85 @@ describe("editing an agent (shared-agent-library)", () => {
       rules: "## Role\nYou build.",
       projects: ["next-game"],
       shared: false,
-      model: "claude-sonnet-5-5",
     });
+  });
+
+  it("sends the model only when it was changed, and lets Save work for a model-only change", () => {
+    const onSave = vi.fn<(slug: string, draft: LibraryDraft) => void>();
+    edit({ onSave });
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: "Haiku 5.5" }));
+    expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave.mock.calls[0]?.[1]).toMatchObject({ model: "claude-haiku-5-5" });
+  });
+
+  it("offers the models the core list names as pills, with the line about Opus and Fable", () => {
+    edit();
+    const group = screen.getByRole("radiogroup", { name: "Model" });
+    expect(
+      within(group)
+        .getAllByRole("radio")
+        .map((r) => r.getAttribute("value")),
+    ).toEqual(LIBRARY_MODELS);
+    expect(within(group).getByRole("radio", { name: "Sonnet 5.5" })).toBeTruthy();
+    expect(screen.getByText("Opus or Fable would need your OK each time")).toBeTruthy();
+  });
+
+  it("shows the personal name of an existing agent, not its slug, and keeps it read-only", () => {
+    edit({ displayName: "Leo" });
+    const name = screen.getByLabelText<HTMLInputElement>("Name");
+    expect(name.value).toBe("Leo");
+    expect(name.readOnly).toBe(true);
+  });
+
+  it("marks an edited field with a green edge and leaves the others alone", () => {
+    edit();
+    expect(document.querySelector(".editor-field.edited")).toBeNull();
+    type("Short line", "Builds well.");
+    const marked = [...document.querySelectorAll(".editor-field.edited")].map((f) =>
+      f.getAttribute("data-name"),
+    );
+    expect(marked).toEqual(["Short line"]);
+  });
+
+  it("says under Save which agents read the version, and offers History (off until it exists)", () => {
+    edit();
+    expect(screen.getByText("Threads that start from now on will read this version.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "History" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
+  });
+
+  it("has no History link for a new agent", () => {
+    edit({ agent: undefined });
+    expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+  });
+
+  it("says what the short line and the text boxes are for", () => {
+    edit();
+    expect(screen.getByText("Shown on the card")).toBeTruthy();
+    expect(screen.getAllByText("Plain text")).toHaveLength(2);
+  });
+
+  it("takes a refusal away from a field as soon as the owner edits it, and marks the field", () => {
+    const refusal: LibraryResult = {
+      action: "save",
+      slug: "builder",
+      ok: false,
+      errors: [{ field: "rules", reason: "That looks like a secret, so nothing was saved." }],
+    };
+    edit({ result: refusal });
+    expect(screen.getByText("That looks like a secret, so nothing was saved.")).toBeTruthy();
+    expect(document.querySelector(".editor-field.invalid")).not.toBeNull();
+    type("Rules", "## Role\nFixed.");
+    expect(screen.queryByText("That looks like a secret, so nothing was saved.")).toBeNull();
+    expect(document.querySelector(".editor-field.invalid")).toBeNull();
   });
 
   it("adds the four headings to an empty rules box and shows its size", () => {
     edit({ agent: { ...agent, rules: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Add the four headings" }));
-    const rules = screen.getByLabelText("Rules") as HTMLTextAreaElement;
+    const rules = screen.getByLabelText<HTMLTextAreaElement>("Rules");
     expect(rules.value).toBe("## Role\n\n## Mission\n\n## Core directives\n\n## Workflow\n");
     expect(screen.getByText(/0\.1 KB \/ 8 KB/)).toBeTruthy();
   });

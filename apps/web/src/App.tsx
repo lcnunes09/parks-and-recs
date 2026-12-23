@@ -228,6 +228,7 @@ export function App({
   const closeLibrary = useStore(store, (s) => s.closeLibrary);
   const libraryResult = useStore(store, (s) => s.libraryResult);
   const clearLibraryResult = useStore(store, (s) => s.clearLibraryResult);
+  const agentVersions = useStore(store, (s) => s.agentVersions);
   const [releaseOpen, setReleaseOpen] = useState<string | undefined>();
   const [boardOpen, setBoardOpen] = useState(false);
   const codeResult = useStore(store, (s) => s.codeResult);
@@ -318,6 +319,7 @@ export function App({
         pullRequestReadAt,
         pullRequestUnread,
         releases,
+        agentVersions,
       }),
     [
       panelRows,
@@ -330,6 +332,7 @@ export function App({
       pullRequestReadAt,
       pullRequestUnread,
       releases,
+      agentVersions,
     ],
   );
   const archive = useMemo(() => archivedSets(threadPanel), [threadPanel]);
@@ -404,6 +407,7 @@ export function App({
     pullRequestReadAt,
     pullRequestUnread,
     releases,
+    agentVersions,
   });
   const panelGroups = builtPanel.groups;
   const panelFree = builtPanel.free;
@@ -489,6 +493,7 @@ export function App({
           work={phaseWords(panelCounts(threadPanel))}
         />
         <ThreadsPanel
+          agentVersions={agentVersions}
           rows={rows}
           features={features}
           threads={threads}
@@ -582,6 +587,7 @@ export function App({
                   ? {
                       details: {
                         library,
+                        team,
                         open: libraryOpen,
                         onOpen: (slug: string) => {
                           openLibrary(slug);
