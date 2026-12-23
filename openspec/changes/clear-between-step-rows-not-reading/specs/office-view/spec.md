@@ -12,3 +12,7 @@ row whose pull request is read and open SHALL stay until that pull request ends,
 - **WHEN** a row is waiting for a Reviewer, its pull request shows "Checks not read" because the office is not
   reading GitHub, and 4 hours pass with no news
 - **THEN** the row moves to the Archive with the reason "No news for 4 hours"
+
+#### Scenario: A draft pull request
+- **WHEN** a row is waiting for a Reviewer, its only pull request is a draft, and 8 hours pass with no news
+- **THEN** the row stays, because a draft is read and its author may still finish it
