@@ -10,6 +10,8 @@ const FOUR_HEADINGS = "## Role\n\n## Mission\n\n## Core directives\n\n## Workflo
 export interface AgentEditorProps {
   /** The agent being edited; left out for a new one. */
   readonly agent: LibraryDetail | undefined;
+  /** What to show in the Name box of an existing agent: its personal name when it has one. */
+  readonly displayName?: string;
   /** The projects the office knows, for "Recommended for". */
   readonly projects: readonly string[];
   /** The office's last answer to a save, create or reset; a refusal shows under its field. */
@@ -38,17 +40,22 @@ function Field({
   count,
   hint,
   error,
+  edited,
   children,
 }: {
   readonly name: string;
   readonly count?: string;
   readonly hint?: string;
   readonly error?: string | undefined;
+  /** The field holds words other than the saved ones: drawn with a green edge. */
+  readonly edited?: boolean;
   readonly children: React.ReactNode;
 }) {
   return (
     <div
-      className={error === undefined ? "editor-field" : "editor-field invalid"}
+      className={["editor-field", error === undefined ? "" : "invalid", edited === true ? "edited" : ""]
+        .filter((word) => word !== "")
+        .join(" ")}
       data-testid="field"
       data-name={name}
     >
@@ -74,6 +81,7 @@ function Field({
  */
 export function AgentEditor({
   agent,
+  displayName,
   projects,
   result,
   onSave,
@@ -162,12 +170,12 @@ export function AgentEditor({
       }}
     >
       <div className="editor-body">
-        <Field name="Name" error={errorOf("name")}>
+        <Field name="Name" edited={agent === undefined && draft.name !== ""} error={errorOf("name")}>
           <label>
             Name
             <input
               type="text"
-              value={draft.name}
+              value={agent === undefined ? draft.name : (displayName ?? draft.name)}
               readOnly={agent !== undefined}
               maxLength={40}
               onChange={(event) => {
@@ -180,6 +188,7 @@ export function AgentEditor({
           name="Short line"
           count={`${String(draft.short.length)} / ${String(LIMITS.short)}`}
           hint="Shown on the card"
+          edited={draft.short !== initial.short}
           error={errorOf("short")}
         >
           <label>
@@ -197,6 +206,7 @@ export function AgentEditor({
           name="Description"
           count={`${String(draft.description.length)} / ${String(LIMITS.description)}`}
           hint="Plain text"
+          edited={draft.description !== initial.description}
           error={errorOf("description")}
         >
           <label>
@@ -214,6 +224,7 @@ export function AgentEditor({
           name="Rules"
           count={`${(byteLength(draft.rules) / 1024).toFixed(1)} KB / 8 KB`}
           hint="Plain text"
+          edited={draft.rules !== initial.rules}
           error={errorOf("rules")}
         >
           <label>
@@ -240,23 +251,28 @@ export function AgentEditor({
           </button>
         </Field>
         <Field name="Model" error={errorOf("model")}>
-          <label>
-            Model
-            <select
-              value={draft.model}
-              onChange={(event) => {
-                set("model", event.target.value);
-              }}
-            >
-              {(LIBRARY_MODELS.includes(draft.model) ? LIBRARY_MODELS : [draft.model, ...LIBRARY_MODELS]).map(
-                (id) => (
-                  <option key={id} value={id}>
-                    {modelWords(id)}
-                  </option>
-                ),
-              )}
-            </select>
-          </label>
+          <div role="radiogroup" aria-labelledby="editor-model-label" className="editor-pills">
+            <p id="editor-model-label" className="editor-label">
+              Model
+            </p>
+            {(LIBRARY_MODELS.includes(draft.model) ? LIBRARY_MODELS : [draft.model, ...LIBRARY_MODELS]).map(
+              (id) => (
+                <label key={id} className={draft.model === id ? "editor-pill on" : "editor-pill"}>
+                  <input
+                    type="radio"
+                    name="agent-model"
+                    value={id}
+                    checked={draft.model === id}
+                    onChange={() => {
+                      set("model", id);
+                    }}
+                  />
+                  {modelWords(id)}
+                </label>
+              ),
+            )}
+          </div>
+          <p className="editor-hint">Opus or Fable would need your OK each time</p>
         </Field>
         <Field name="Recommended for">
           <p className="editor-label">Recommended for</p>
@@ -297,18 +313,20 @@ export function AgentEditor({
           )}
         </Field>
         <Field name="Share">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={draft.shared}
-            aria-label="Share with all projects"
-            className="editor-switch"
-            onClick={() => {
-              set("shared", !draft.shared);
-            }}
-          >
-            Share with all projects: {draft.shared ? "on" : "off"}
-          </button>
+          <div className="editor-switch-row">
+            <button
+              type="button"
+              role="switch"
+              id="editor-share"
+              aria-checked={draft.shared}
+              aria-label="Share with all projects"
+              className="editor-switch"
+              onClick={() => {
+                set("shared", !draft.shared);
+              }}
+            />
+            <label htmlFor="editor-share">Share with all projects</label>
+          </div>
           <p className="quiet">Anyone with the library address can read this. Keep private details out.</p>
         </Field>
         {others.map(([field, reason]) => (
@@ -318,22 +336,32 @@ export function AgentEditor({
         ))}
       </div>
       <div className="editor-foot">
-        {agent?.hasDefault === true && (
-          <button
-            type="button"
-            onClick={() => {
-              onReset(agent.slug);
-            }}
-          >
-            Use the default
+        <div className="editor-foot-row">
+          <button type="button" className="editor-cancel" onClick={onCancel}>
+            Cancel
           </button>
-        )}
-        <button type="button" onClick={onCancel}>
-          Cancel
-        </button>
-        <button type="submit" className="primary" disabled={!changed}>
-          {saveLabel}
-        </button>
+          {agent?.hasDefault === true && (
+            <button
+              type="button"
+              className="editor-small"
+              onClick={() => {
+                onReset(agent.slug);
+              }}
+            >
+              Use the default
+            </button>
+          )}
+          <button type="submit" className="primary" disabled={!changed}>
+            {saveLabel}
+          </button>
+          {agent !== undefined && (
+            // Kept versions arrive with the history view; until then the link is shown but off.
+            <button type="button" className="editor-history" disabled title="Versions are coming next">
+              History
+            </button>
+          )}
+        </div>
+        <p className="editor-note">Threads that start from now on will read this version.</p>
       </div>
     </form>
   );

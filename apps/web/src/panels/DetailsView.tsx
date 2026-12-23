@@ -173,6 +173,7 @@ function AgentPopup({
   onClose,
   onEdit,
   editing,
+  editingNote,
 }: {
   readonly open: { readonly slug: string; readonly agent?: LibraryDetail | null };
   readonly name: string;
@@ -183,6 +184,8 @@ function AgentPopup({
   readonly onEdit: () => void;
   /** The editor, when the owner is editing: it takes the place of the reading body and foot. */
   readonly editing?: React.ReactNode;
+  /** The line under the name while editing; it replaces the version line and the job chip. */
+  readonly editingNote?: string;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -206,9 +209,10 @@ function AgentPopup({
           <div>
             <h2>
               <span id="agent-popup-title">{who.teammate ? who.personal : (agent?.name ?? name)}</span>
-              <span className="library-chip role">{who.job}</span>
+              {editingNote === undefined && <span className="library-chip role">{who.job}</span>}
             </h2>
-            {agent !== undefined && agent !== null && (
+            {editingNote !== undefined && <p className="agent-popup-sub">{editingNote}</p>}
+            {editingNote === undefined && agent !== undefined && agent !== null && (
               <p className="agent-popup-sub">{headerWords(agent, now)}</p>
             )}
           </div>
@@ -319,6 +323,7 @@ export function DetailsView(props: DetailsViewProps) {
     mode === "new" || editorAgent !== undefined ? (
       <AgentEditor
         agent={mode === "new" ? undefined : editorAgent}
+        displayName={open === undefined ? name : whoIs({ slug: open.slug, name }, team).personal}
         projects={projects}
         result={result}
         onSave={onSave}
@@ -372,6 +377,14 @@ export function DetailsView(props: DetailsViewProps) {
             setMode("edit");
           }}
           editing={editor}
+          {...(editor === undefined
+            ? {}
+            : {
+                editingNote:
+                  mode === "new"
+                    ? "Nothing is sent to a model. No approval is needed."
+                    : `Editing · saves as version ${String((editorAgent?.version ?? 0) + 1)}`,
+              })}
         />
       )}
     </section>

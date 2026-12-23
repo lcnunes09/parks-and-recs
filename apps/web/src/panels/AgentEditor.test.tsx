@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { LIBRARY_MODELS } from "@parks-and-recs/core";
 import type { LibraryDetail, LibraryDraft, LibraryResult } from "@parks-and-recs/core";
 import { describe, expect, it, vi } from "vitest";
 import { AgentEditor } from "./AgentEditor.tsx";
@@ -82,19 +83,51 @@ describe("editing an agent (shared-agent-library)", () => {
     const onSave = vi.fn<(slug: string, draft: LibraryDraft) => void>();
     edit({ onSave });
     expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
-    fireEvent.change(screen.getByLabelText("Model"), { target: { value: "claude-haiku-5-5" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Haiku 5.5" }));
     expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave.mock.calls[0]?.[1]).toMatchObject({ model: "claude-haiku-5-5" });
   });
 
-  it("offers the models the core list names, in plain words", () => {
+  it("offers the models the core list names as pills, with the line about Opus and Fable", () => {
     edit();
+    const group = screen.getByRole("radiogroup", { name: "Model" });
     expect(
-      within(screen.getByLabelText("Model"))
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["Sonnet 5.5", "Haiku 5.5"]);
+      within(group)
+        .getAllByRole("radio")
+        .map((r) => r.getAttribute("value")),
+    ).toEqual(LIBRARY_MODELS);
+    expect(within(group).getByRole("radio", { name: "Sonnet 5.5" })).toBeTruthy();
+    expect(screen.getByText("Opus or Fable would need your OK each time")).toBeTruthy();
+  });
+
+  it("shows the personal name of an existing agent, not its slug, and keeps it read-only", () => {
+    edit({ displayName: "Leo" });
+    const name = screen.getByLabelText<HTMLInputElement>("Name");
+    expect(name.value).toBe("Leo");
+    expect(name.readOnly).toBe(true);
+  });
+
+  it("marks an edited field with a green edge and leaves the others alone", () => {
+    edit();
+    expect(document.querySelector(".editor-field.edited")).toBeNull();
+    type("Short line", "Builds well.");
+    const marked = [...document.querySelectorAll(".editor-field.edited")].map((f) =>
+      f.getAttribute("data-name"),
+    );
+    expect(marked).toEqual(["Short line"]);
+  });
+
+  it("says under Save which agents read the version, and offers History (off until it exists)", () => {
+    edit();
+    expect(screen.getByText("Threads that start from now on will read this version.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "History" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
+  });
+
+  it("has no History link for a new agent", () => {
+    edit({ agent: undefined });
+    expect(screen.queryByRole("button", { name: "History" })).toBeNull();
   });
 
   it("says what the short line and the text boxes are for", () => {

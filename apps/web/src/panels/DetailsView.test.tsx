@@ -270,3 +270,28 @@ describe("editing from Details (shared-agent-library)", () => {
     expect(screen.getByText("Too long. 90 characters at most.")).toBeTruthy();
   });
 });
+
+describe("the pop-up header while editing (shared-agent-library)", () => {
+  const editing = (over: Partial<React.ComponentProps<typeof DetailsView>> = {}) =>
+    show({ open: { slug: "builder", agent: detail() }, ...over });
+
+  it("says which version an edit saves as, without the job chip or the version line", () => {
+    editing();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByText("Editing · saves as version 5")).toBeTruthy();
+    expect(screen.queryByText(/v4 · Edited by you/)).toBeNull();
+    expect(within(screen.getByRole("dialog")).queryByText("Agent")).toBeNull();
+  });
+
+  it("says nothing is sent to a model when starting a new agent", () => {
+    editing({ open: undefined });
+    fireEvent.click(screen.getByRole("button", { name: "New agent" }));
+    expect(screen.getByText("Nothing is sent to a model. No approval is needed.")).toBeTruthy();
+  });
+
+  it("shows a teammate's personal name in the Name box", () => {
+    editing({ team: [{ agentId: "builder", name: "Leo", title: "Builder" }] });
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Leo");
+  });
+});
