@@ -36,6 +36,14 @@ so the plan can change before any code does. What changes from the first version
 - **A growth rule.** Space is only ever added at the far end; nothing built ever moves.
 - **One place for the layout,** so seats, pods, map and camera all follow the same list of people.
 
+### Update, 23 December (later): the approved growth drawing
+
+The 3D drawing of the growth path (section 31 of the Team Area Threads design, with an interactive prototype) has
+been checked and approved with all eleven choices as recommended. It settles where the office grows and what the
+camera, map and phone do with a large office. This update folds those answers into the parts below. The rule that
+there are no caps is unchanged: threads and projects stay unlimited, and the shapes below (a pod of four, a block
+of twelve, the name levels) are ways of drawing a crowd, never limits.
+
 ## What Changes
 
 ### Part 1: Where the office grows
@@ -46,13 +54,27 @@ so the plan can change before any code does. What changes from the first version
   teammate is hired, and the "New wing" sign that hangs at its door today becomes a real door. The wing grows one
   block of 12 desks (three rows of four) at a time, as many blocks as there are hires, each added at the far end so
   nothing built moves. Every hire keeps their own desk for as long as they are hired.
-- **An extras area with pods for each role.** A pod has four desks and wears the colour of its role, so a seat
-  tells the owner the role before any text is read. A role's first pod appears when its first extra needs it; when
-  the role has more extras than four, a further pod of the same colour is added beside it, as many as needed. Pods
-  shrink desk by desk as extras leave. Every role that can have extras gets pods (eight roles today, Generalist and
-  Codex included), and a role added later gets them the same way.
-- **Built when needed, kept once built.** A wing block or pod is only drawn once someone needs it. Once its walls
-  are built they stay, so a quiet afternoon does not make the office rearrange itself. Desks inside come and go.
+- **The hires hall grows east, in blocks of 12.** Block 2 goes east of block 1 with an open doorway between, and so
+  on. Its back wall stays the solid leafy wall already approved, with a paved garden walk and a low hedge in front
+  of it, so the first street is not hidden behind the wall.
+- **One street for each role, joined by an avenue.** A 3-wide garden walk runs along the north side of the hall,
+  and a 4-wide avenue goes north from the home office's north-east corner. Each role that can have extras gets its
+  own street north of the walk, opening onto the avenue through a door frame in the role's colour, so a role is
+  always one coloured row. Streets appear in the order each role was first needed (no gaps) and keep that order.
+  A role added later gets the next street at the north end.
+- **Pods of four along the street.** A pod has four desks and wears the colour of its role, so a seat tells the
+  owner the role before any text is read. It is 7 wide, so two pods are exactly one hires block wide and the rows
+  line up. A role's first pod appears when its first extra needs it; when the role has more extras than four, a
+  further pod of the same colour is added east of the last, as many as needed. Pods shrink desk by desk as extras
+  leave. Every role that can have extras gets a street (eight roles today, Generalist and Codex included).
+- **Built when needed, kept once built, and building only adds.** A hires block, street or pod is only drawn once
+  someone needs it. Each place owns its floor, its north wall and its east wall (and the first place in a row also
+  its door), and the next place only borrows a wall that already stands, so adding one never touches an old one.
+  Once built, places stay, so a quiet afternoon does not make the office rearrange itself. Desks inside come and go.
+- **Park items stay in the lakeside park.** Benches, the picnic table, flower beds and the lake live only in the
+  park west of the home office; the bench that stood east of the office moves there once, for good. Ordinary trees
+  are one fixed scattering over the lawn that gives way where something is built; no tree is ever moved or
+  replanted.
 
 ### Part 2: Who sits where
 
@@ -61,8 +83,8 @@ Seats are given in a fixed order, so the same crowd always sits the same way:
 1. A thread that needs the owner always gets a seat in the room for its role, even if a quiet teammate has to move.
 2. Regular teammates keep their own desks.
 3. Hires go to the hires wing.
-4. Extras take a free hot desk in their role's home room, then a desk in one of their role's pods, adding a pod
-   when all are taken.
+4. Extras take a free hot desk in their role's home room, then a desk in one of their role's pods (on the role's
+   street), adding a pod when all are taken, and the role's street when it has none.
 
 There is always a next desk, so nobody is left without one.
 
@@ -72,7 +94,12 @@ There is always a next desk, so nobody is left without one.
   Up to 8: full tags. 9 to 16: name only. 17 to 40: a small ring in the role's colour for each person, with a
   count chip for each role in each place ("Builders 4" over a pod), shown when two or more share it. 41 or more:
   the chips only, plus full tags for anyone who needs the owner and the picked teammate; the rings come back as
-  soon as zooming in leaves 40 or fewer people on screen.
+  soon as zooming in leaves 40 or fewer people on screen. The thresholds stay 8, 16 and 40, and zooming in far
+  enough shows a single pod with full tags.
+- **Chips move up when pods are tiny.** When a pod is narrower than about 100 pixels on screen, its chip moves to
+  the whole street (and to the whole hall: "Builders 40", "Hires 36") and splits again as the owner zooms in, so
+  chips never pile on top of each other. Pod floor signs give way to chips at the ring and crowd levels.
+- **Hover or tap names anyone.** At every level, hovering a figure (a tap on a phone) shows its name and role.
 - **Always full.** Anyone who needs the owner, and the teammate the owner has picked, keep a full tag with the
   orange "Needs your OK" bubble, drawn on top of everyone else.
 - **Fewer repeated words.** The project and "In the cloud" are shown on a tag only when they differ from the
@@ -83,14 +110,20 @@ There is always a next desk, so nobody is left without one.
 
 ### Part 4: Finding your way, and when it is full
 
-- **Camera.** The opening view still frames the home office. When a wing opens, the camera glides there once. A
-  **Fit all** button (and the key F) shows the whole office at any time. A small map appears once a wing exists and
-  moves the camera when a room is clicked; on the map every seat is a dot, filled when taken, so the owner can see
-  how busy each part is before going there. Zoom keeps a limit in and out, taken from the size of what is built.
-- **Phone.** A tap row with Home, Hires, Extras and Park moves the camera to that part. Names show as name only
-  by default. Anything that needs the owner is still in the Threads panel, so nothing depends on finding a face.
-- **A calm count.** The Control tower shows one line such as "63 people at work". It is information, not orange,
-  with no sound and no badge, and it is not a limit.
+- **Camera.** The opening view still frames the home office. The camera glides on its own only when the hires
+  hall first opens and when a new street first appears (a new role), never for each new pod or block; the map
+  outlines those instead. With reduced motion it jumps. A **Fit all** button (and the key F) frames the places that
+  are built, not the empty corners of a bounding box. A small map appears once a wing exists and moves the camera
+  when a pod is clicked (the coloured tab at a street's left goes to the whole street); on the map every seat is a
+  dot, filled when taken, becoming one filled bar of the same share when a dot would be under 3 pixels, and an
+  outline shows what the camera is looking at. The map adds no colour of its own. Zoom keeps a limit in and out,
+  taken from the size of what is built, and the closest zoom is close enough for one pod to fill the screen.
+- **Phone.** There is no map. A tap row with Home, Hires, Extras, Park and Fit all moves the camera to that part;
+  Extras opens a second row with a chip for each street. The long views take the quarter turn that shows the
+  most. Names show as name only by default. Anything that needs the owner is still in the Threads panel, so
+  nothing depends on finding a face.
+- **A calm count.** The Control tower shows one line such as "63 people at work", counting every teammate shown at
+  a seat (not the owner). It is information, not orange, with no sound and no badge, and it is not a limit.
 - **Never dropped, never hidden, never held back.** Every working thread has a teammate and a seat. The Threads
   panel lists everyone, whatever the 3D office shows. If the owner chooses to cap extras in the team list (see the
   sign-off points), threads past the cap keep showing as working, with the existing "no desk yet" wording.
@@ -151,12 +184,20 @@ For the owner to decide (recommendation first):
 3. **`max_extras` in the team list.** Recommended: stays as an optional switch the owner can set (unset means no
    limit; 0 still means never hire extras), per role, and the default line is removed. Alternative: remove the
    setting; the owner then has no way to stop extras at all.
-4. **Seats grow without end.** Recommended: new blocks and pods are added at the far end by one growth path, and
-   where the park items go is decided in the UX designer's 3D check. Alternative: wrap into a second building
-   (more work, and a camera jump).
+4. **Seats grow without end.** Recommended: new blocks and pods are added at the far end by one growth path (the
+   hall east, a street for each role north), and the park items live only in the lakeside park. Alternative: wrap
+   into a second building (more work, and a camera jump). Settled by the approved drawing.
 5. **No standing desks and no "nearly full" line.** Recommended: remove both, and show one calm count of people
    at work. Alternative: keep standing desks as an early overflow area, which would again imply a limit.
 6. **A fourth name level at 41 people, chips only.** Recommended: yes. Alternative: three levels, so a crowd is
    a pile of rings.
 7. **Proving it at 200 people.** Recommended: a scripted office of 200 on the slowest computer and a phone before
    the build is ready. Alternative: 100, which proves less.
+
+Settled by the approved drawing (recommended answer in each case): hall east and a street for each role north, in
+the order each role was first needed; pods 7 wide; park items only in the lakeside park and trees that give way;
+chips move up to the street or hall when pods are tiny; name thresholds stay 8, 16 and 40 with a closer maximum
+zoom; the map draws a dot for each seat, a bar when dots are tiny, and an outline of the view; on a phone the long
+views take a quarter turn and Extras opens street chips; the hall keeps its solid back wall with a garden walk and
+hedge in front; the camera glides only for the hall's first opening and for a new street; the people count
+excludes the owner.

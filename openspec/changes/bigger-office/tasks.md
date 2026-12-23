@@ -15,12 +15,13 @@ Do these before anything else. They need no drawing, and today's 8-desk wings al
 
 ## 1. Seats and places (core, pure)
 
-- [ ] 1.1 Failing tests: `layoutFor(people)` lists the home desks, hires blocks of 12 (rows of four) as many as there are hires, and pods of 4 desks for every role that can have extras (8 today, Generalist and Codex included) as many as there are extras; no standing desks; slot ids are `<area>:<index>`
+- [ ] 1.1 Failing tests: `layoutFor(people)` lists the home desks, hires blocks of 12 (rows of four) as many as there are hires, and a street for every role that can have extras (8 today, Generalist and Codex included) in the order each was first needed, with pods of 4 desks as many as there are extras; no standing desks; place ids are `hires:<n>`, `street:<role>` and `pod:<role>:<n>` and seat ids are `<place id>:<index>`
 - [ ] 1.2 Failing tests: a remembered old desk (8 to 11 and wing desks) maps to a hires desk without moving anyone else; the migration runs once, using a real seat-book fixture
 - [ ] 1.3 Failing tests: a hire's desk never moves, including after a reload and after another hire is let go; the 13th hire gets the first desk of block 2 and nobody moves
 - [ ] 1.4 Failing tests: the seat order in the spec, one table of rules; a needs-you thread in a full role room displaces the least-recent quiet person, who re-seats elsewhere, and nobody else moves
 - [ ] 1.5 Failing tests: an extra takes a role hot desk, then a desk in one of its role's pods, adding a pod when all are full; nine Builder extras sit in three pods; the same notes give the same seats on two computers
-- [ ] 1.6 Property test: for any list of people, adding one person never changes the position of any place that already existed (growth only adds)
+- [ ] 1.6 Property test: for any list of people, adding one person never changes the position of any place that already existed (growth only adds), and the order of the streets never changes once built; a place owns its floor, north wall and east wall, so a new place only borrows walls that stand
+- [ ] 1.7 Failing tests: the built list is ordered; two computers with different orders converge on the earlier stamp; a street's order survives a reload
 
 ## 2. Built and kept (core, pure)
 
@@ -37,20 +38,24 @@ Do these before anything else. They need no drawing, and today's 8-desk wings al
 
 ## 4. Scene (after the prototype is approved)
 
-- [ ] 4.1 Update the 3D prototype with the UX designer, then the owner approves before 4.2: the growth path (where block 2 and every later block go, how a role's second and third pod sit, where a ninth role goes), eight pods (Generalist and Codex), where the park items go so they move once, the crowd level at 60 people, the map with a dot for every seat (and its bar form for big places), Fit all and the phone view with a large office built, the calm "N people at work" line, no standing desks, and a scripted 200-person stress scene
+- [x] 4.1 The 3D prototype update (growth path, eight role streets and their pods, park items, the crowd level, the map with a dot for every seat and its bar form, Fit all, the phone view, the calm "N people at work" line, no standing desks, and a scripted 200-person scene) is drawn in section 31 of the Team Area Threads design and approved; 4.2 onward builds to it
 - [ ] 4.2 Failing test (layout snapshot): the home office rooms keep their positions with and without wings
 - [ ] 4.3 Build the hires wing and pods on first need; instanced desks, stools and rings; floor signs for room names
-- [ ] 4.4 Fit all and the key F (ignored while typing), the one-time glide, camera limits from the built size, reduced motion jump
-- [ ] 4.5 The map, shown only when a wing or pod exists, using the layout, with a dot for every seat (filled when taken), a bar for very big places, and no colour of its own
+- [ ] 4.4 Fit all (frames the built places) and the key F (ignored while typing), the glide for the hall's first opening and for each new street only, camera limits from the built places with a closest zoom that lets one pod fill the screen, reduced motion jump
+- [ ] 4.5 The map, shown only when a wing or pod exists, using the layout, with a dot for every seat (filled when taken), a filled bar when a dot would be under 3 pixels, and no colour of its own (see 4.11)
 - [ ] 4.8 A level of detail for characters far from the camera, and the crowd level drawing
-- [ ] 4.6 The phone tap row (Home, Hires, Extras, Park; Hires and Extras only when built) and the Fit all chip
-- [ ] 4.7 Draw the calm "people at work" line in the Control tower, as approved
+- [ ] 4.6 The phone tap row (Home, Hires, Extras, Park, Fit all; Hires and Extras only when built), the second row with a chip for each street when Extras is open, and the quarter turn on the long views
+- [ ] 4.7 Draw the calm "people at work" line in the Control tower, as approved (teammates at a seat, not the owner)
+- [ ] 4.9 The avenue, the garden walk and the low hedge in front of the hall's back wall; the door frame in each role's colour on its street; the park items only in the lakeside park (the east bench moves once) and the fixed tree scattering that gives way where something is built
+- [ ] 4.10 Chips for a whole street and the whole hall when a pod is under about 100 pixels on screen (splitting again on zoom), pod floor signs giving way to chips at the ring and crowd levels, and hover or tap naming a figure at every level
+- [ ] 4.11 The map's outline of the current view, the tab at a street's left that goes to the whole street, and the bar form
+- [ ] 4.12 Fit all by built places, the glide only for the hall's first opening and for a new street, and the raised maximum zoom (140 in the prototype)
 
 ## 5. Checks
 
-- [ ] 5.1 A scripted office of 200 people (many blocks and pods): frame-time budget on the slowest computer and on a phone, written into the pull request
+- [ ] 5.1 A scripted office of 200 people (3 hires blocks, 8 streets, 41 pods): frame-time budget on the slowest computer and on a phone, and the draw-call count (623 at Fit all and 264 close up in the prototype), written into the pull request
 - [ ] 5.2 e2e: first hire opens the wing and the camera glides once; a busy day switches tag levels; a phone taps Hires
-- [ ] 5.3 Design check screenshots of every state against the approved prototype, differences named in the pull request
+- [ ] 5.3 Design check screenshots of every state against the approved prototype (the pictures in section 31), differences named in the pull request
 - [ ] 5.4 `npm test`, `npm run typecheck`, `npm run spec:validate`, lint
 
 ## 6. Hand-off
