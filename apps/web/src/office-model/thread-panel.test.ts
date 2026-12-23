@@ -1673,6 +1673,59 @@ describe("rows between steps clear up when their thread has ended (clear-between
   });
 });
 
+describe("a quiet work row counts only its own news (clear-quiet-leftover-rows)", () => {
+  const quietWork = (minutesAgo: number, over: Partial<FeatureView> = {}): FeatureView =>
+    feature({
+      sessionId: "qa-1",
+      working: [],
+      lastSeenAt: NOW - minutesAgo * MIN,
+      ...over,
+    });
+  const run = (f: FeatureView, rows: AgentRow[] = changed("builder", { lastHeardAt: NOW - MIN })) =>
+    buildThreadPanel({
+      rows,
+      features: [f],
+      threads: NO_THREADS,
+      names: {},
+      now: NOW,
+      pullRequestFacts: new Map(),
+    });
+
+  it("archives it at 45 minutes although a teammate's other thread spoke a minute ago", () => {
+    expect(run(quietWork(5 * 60)).archived[0]).toMatchObject({ reason: "quiet", after: 45 * MIN });
+  });
+
+  it("keeps it at home at 30 minutes", () => {
+    expect(run(quietWork(30)).archived).toHaveLength(0);
+  });
+
+  it("leaves a row with notes of its own unchanged: its own news is what counts", () => {
+    const own = quietWork(5 * 60, { live: { state: "replied", lastEventAt: NOW - 5 * 60 * MIN } });
+    expect(run(own).archived[0]).toMatchObject({ reason: "quiet", after: 45 * MIN });
+    const fresh = quietWork(5 * 60, { live: { state: "replied", lastEventAt: NOW - 30 * MIN } });
+    expect(run(fresh).archived).toHaveLength(0);
+  });
+
+  it("brings the archived row back when its own thread speaks again", () => {
+    expect(run(quietWork(5 * 60)).archived).toHaveLength(1);
+    expect(run(quietWork(1)).archived).toHaveLength(0);
+  });
+});
+
+describe("a work row shows its thread's title (clear-quiet-leftover-rows)", () => {
+  it("shows the title the office knows", () => {
+    const [row] =
+      panel({ features: [feature({ title: "Quick fix: Shellcheck errors" })] }).groups[0]?.rows ?? [];
+    expect(row?.title).toBe("Quick fix: Shellcheck errors");
+  });
+
+  it("falls back to the readable label with no warning when no title is known", () => {
+    const [row] = panel({ features: [feature()] }).groups[0]?.rows ?? [];
+    expect(row?.title).toBe("Role seating");
+    expect(row?.titleMissing).toBeUndefined();
+  });
+});
+
 describe("the no project name warning (report-project-name-for-every-thread)", () => {
   const rowOf = (over: Partial<LoneRow>, names: Record<string, string> = {}) =>
     panel({ threads: { lone: [lone({ project: "unknown", ...over })], waiting: [] }, names }).groups[0]
