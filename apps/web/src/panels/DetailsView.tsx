@@ -9,6 +9,7 @@ import type {
 } from "@parks-and-recs/core";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { HISTORY_SHOWN } from "@parks-and-recs/core";
 import { headerWords, rulesInParts, sharingWords } from "../office-model/library-view.ts";
 import type { Face } from "../office-model/chat/speaker.ts";
 import { AgentEditor } from "./AgentEditor.tsx";
@@ -47,7 +48,7 @@ export interface DetailsViewProps {
   readonly history?: { readonly slug: string; readonly versions: readonly LibraryHistoryEntry[] } | undefined;
   /** Asks the office for the kept versions of one agent. Left out, History stays off. */
   readonly onHistory?: (slug: string) => void;
-  readonly onRestore?: (slug: string, version: number) => void;
+  readonly onRestore?: (slug: string, version: number, shipped?: boolean) => void;
 }
 
 const projectsWords = (count: number): string =>
@@ -222,7 +223,7 @@ function AgentPopup({
           <div>
             <h2>
               <span id="agent-popup-title">{who.teammate ? who.personal : (agent?.name ?? name)}</span>
-              {editingNote === undefined ? (
+              {editingNote === undefined || editingNote.startsWith("History") ? (
                 <span className="library-chip role">{who.job}</span>
               ) : (
                 agent !== undefined &&
@@ -330,12 +331,21 @@ export function DetailsView(props: DetailsViewProps) {
   // A saved answer ends the editing: read the agent again (a new one opens at its own address word).
   useEffect(() => {
     if (result?.ok !== true) return;
-    setMode("read");
-    setNotice(
-      result.action === "restore" && restoring !== undefined
-        ? `Saved as version ${String(result.version)} with version ${String(restoring)}'s words.`
-        : undefined,
-    );
+    // A restore or a return to the default is answered on History itself, with the new version at the top.
+    const staysOnHistory = (result.action === "restore" || result.action === "default") && mode === "history";
+    if (staysOnHistory) {
+      setNotice(
+        `Saved as version ${String(result.version)} with ${
+          result.action === "restore" && restoring !== undefined
+            ? `version ${String(restoring)}'s words`
+            : "the default words"
+        }. Threads that start from now on will read it.`,
+      );
+      onHistory?.(result.slug);
+    } else {
+      setMode("read");
+      setNotice(undefined);
+    }
     setRestoring(undefined);
     onClearResult();
     if (result.slug !== "") onOpen(result.slug);
@@ -376,6 +386,11 @@ export function DetailsView(props: DetailsViewProps) {
       />
     ) : undefined;
   const kept = open === undefined || history?.slug !== open.slug ? undefined : history.versions;
+  // A refused restore is told inside History, in the office's own words.
+  const refusal =
+    mode === "history" && result?.ok === false && (result.action === "restore" || result.action === "default")
+      ? result.errors.map((one) => one.reason).join(" ")
+      : undefined;
   const historyPanel =
     mode === "history" && open?.agent !== undefined && open.agent !== null ? (
       kept === undefined ? (
@@ -385,11 +400,28 @@ export function DetailsView(props: DetailsViewProps) {
           versions={kept}
           currentRules={open.agent.rules}
           now={now}
-          onRestore={(version) => {
-            setRestoring(version);
-            onRestore?.(open.slug, version);
+          {...(notice === undefined ? {} : { notice })}
+          {...(refusal === undefined ? {} : { refusal })}
+          onRestore={(entry) => {
+            setNotice(undefined);
+            onClearResult();
+            setRestoring(entry.version);
+            onRestore?.(open.slug, entry.version, entry.shipped === true);
           }}
-          onBack={finish}
+          onBack={() => {
+            setNotice(undefined);
+            finish();
+          }}
+          onClose={closeAll}
+          {...(open.agent.hasDefault
+            ? {
+                onUseDefault: () => {
+                  setNotice(undefined);
+                  onClearResult();
+                  onReset(open.slug);
+                },
+              }
+            : {})}
         />
       )
     ) : undefined;
@@ -447,7 +479,7 @@ export function DetailsView(props: DetailsViewProps) {
                   mode === "new"
                     ? "Nothing is sent to a model. No approval is needed."
                     : mode === "history"
-                      ? "Newest first"
+                      ? `History · the latest ${String(HISTORY_SHOWN)} versions are kept`
                       : `Editing · saves as version ${String((editorAgent?.version ?? 0) + 1)}`,
               })}
         />

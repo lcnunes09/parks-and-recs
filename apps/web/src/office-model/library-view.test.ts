@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DIFF_MAX_LINES,
   diffLines,
   headerWords,
   parseLibraryHistory,
@@ -149,6 +150,7 @@ describe("reading the kept versions", () => {
   it("drops an entry that is not exactly one, and refuses a list that is not a list", () => {
     expect(parseLibraryHistory([entry, { ...entry, rules: 3 }, { ...entry, version: 0 }])).toEqual([entry]);
     expect(parseLibraryHistory("no")).toBeUndefined();
+    expect(parseLibraryHistory([{ ...entry, shipped: true }])).toEqual([{ ...entry, shipped: true }]);
   });
 });
 
@@ -163,7 +165,7 @@ describe("Compare: lines removed and added", () => {
   });
 
   it("says nothing changed when the words are the same", () => {
-    expect(diffLines("a\nb", "a\nb").every((line) => line.kind === "same")).toBe(true);
+    expect(diffLines("a\nb", "a\nb")?.every((line) => line.kind === "same")).toBe(true);
     expect(diffLines("", "")).toEqual([]);
   });
 
@@ -172,5 +174,17 @@ describe("Compare: lines removed and added", () => {
       { kind: "removed", text: "x" },
       { kind: "added", text: "y" },
     ]);
+  });
+
+  it("lines up a long text quickly and refuses one past the line cap", () => {
+    // 8 KB of mostly line breaks used to freeze the page: it is now a flat numeric table with a cap.
+    const breaks = "\n".repeat(8000);
+    expect(diffLines(breaks, "a")).toBeUndefined();
+    expect(diffLines("a", breaks)).toBeUndefined();
+    const lines = Array.from({ length: DIFF_MAX_LINES - 1 }, (_, i) => `line ${String(i)}`).join("\n");
+    const started = Date.now();
+    const out = diffLines(lines, `${lines}\nmore`);
+    expect(out?.filter((line) => line.kind !== "same")).toEqual([{ kind: "added", text: "more" }]);
+    expect(Date.now() - started).toBeLessThan(2000);
   });
 });

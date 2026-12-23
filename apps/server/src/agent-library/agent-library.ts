@@ -190,20 +190,31 @@ export class AgentLibrary {
     return result.ok ? { ...result, slug } : result;
   }
 
-  restore(slug: string, version: number): LibraryResult {
+  /**
+   * Puts an older version's words (short line, description, rules) back as the next version. Everything else stays
+   * as it is now: the name, model, tools, sharing and projects. `fromShipped` picks the shipped words when the owner
+   * holds a version with the same number.
+   */
+  restore(slug: string, version: number, fromShipped = false): LibraryResult {
     const shipped = this.shippedFor(slug);
-    const old =
-      this.stored(slug).find((v) => v.definition.version === version) ??
-      (shipped?.version === version ? { definition: shipped, shared: true, projects: [] } : undefined);
+    const kept = fromShipped ? undefined : this.stored(slug).find((v) => v.definition.version === version);
+    const old = kept?.definition ?? (shipped?.version === version ? shipped : undefined);
     if (old === undefined) return fail("version", "That version is not kept.");
-    // Only the words come back; sharing and projects stay as they are now.
+    const now = this.effective(slug);
+    if (now === undefined) return fail("slug", "No such agent.");
     const latest = this.stored(slug)[0];
     return this.append(
       slug,
       this.nextVersion(slug),
-      old.definition,
-      latest?.shared ?? old.shared,
-      latest?.projects ?? old.projects,
+      {
+        ...now.definition,
+        short: old.short,
+        description: old.description,
+        rules: old.rules,
+        parts: rulePartsOf(old.rules),
+      },
+      now.shared,
+      now.projects,
       "edited",
       latest?.baseShippedVersion ?? shipped?.version ?? 0,
       version,
@@ -212,7 +223,7 @@ export class AgentLibrary {
 
   /** The newest kept versions with their words, for History: Compare and Restore read from this. */
   historyView(slug: string): LibraryHistoryEntry[] {
-    const kept = this.stored(slug).map((one) => ({
+    const kept: LibraryHistoryEntry[] = this.stored(slug).map((one) => ({
       version: one.definition.version,
       label:
         one.restoredFrom !== undefined
@@ -226,10 +237,21 @@ export class AgentLibrary {
       rules: one.definition.rules,
       ...(one.changedAt === undefined ? {} : { changedAt: one.changedAt }),
     }));
-    // The shipped words are the oldest version until an edit replaces them, and stay readable after it.
+    // The shipped words stay readable: listed unless the owner already holds a copy of them under that number.
     const shipped = this.shippedFor(slug);
-    if (shipped !== undefined && !kept.some((one) => one.version === shipped.version))
-      kept.push({ version: shipped.version, label: "Default", short: shipped.short, rules: shipped.rules });
+    const copied = this.stored(slug).some(
+      (one) => one.source === "default" && one.definition.version === shipped?.version,
+    );
+    if (shipped !== undefined && !copied)
+      kept.push({
+        version: shipped.version,
+        label: "Default",
+        short: shipped.short,
+        rules: shipped.rules,
+        shipped: true,
+      });
+    // Newest first; on a tie the owner's own version comes before the shipped one.
+    kept.sort((x, y) => y.version - x.version || Number(x.shipped === true) - Number(y.shipped === true));
     return kept.slice(0, HISTORY_SHOWN);
   }
 

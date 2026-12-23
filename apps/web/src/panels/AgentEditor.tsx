@@ -180,6 +180,7 @@ export function AgentEditor({
               type="text"
               value={agent === undefined ? draft.name : (displayName ?? draft.name)}
               readOnly={agent !== undefined}
+              placeholder="What threads call it, for example iOS builder"
               maxLength={40}
               onChange={(event) => {
                 set("name", event.target.value);
