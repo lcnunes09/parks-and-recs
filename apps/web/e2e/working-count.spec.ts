@@ -55,8 +55,9 @@ for (const scheme of ["light", "dark"] as const) {
 
     const group = page.locator("section.thread-group", { hasText: "parks-and-recs" }).first();
     const rows = group.locator("p.thread-state.working");
+    // The rows arrive a moment after the page says the office is live, so wait for them before counting.
+    await expect(rows).toHaveCount(5);
     const shown = await rows.count();
-    expect(shown).toBe(5);
     const words = `${String(shown)} working · 1 no news`;
     await expect(group.locator(".proj-h .since")).toHaveText(words);
     await expect(page.getByRole("status")).toContainText(words);
