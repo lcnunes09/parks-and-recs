@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { named, row } from "../test-support/rows.ts";
 import { AgentCard } from "./AgentCard.tsx";
@@ -145,5 +145,35 @@ describe("AgentCard on the frame", () => {
     const ada = { ...extra, member: { ...extra.member, name: "Ada", kind: "extra" as const } };
     render(<AgentCard row={ada} now={NOW} onClose={() => undefined} />);
     expect(document.querySelector(".card-head .card-role")?.textContent).toBe("Extra · Builder");
+  });
+});
+
+describe("CardFrame sections that arrive later", () => {
+  it("shows the fade when a section is added to the body after it opened", async () => {
+    const { rerender } = render(frame());
+    const body = document.querySelector(".card-body") as HTMLElement;
+    sizeBody(body, 200, 300);
+    act(() => {
+      fireEvent.scroll(body);
+    });
+    expect(document.querySelector(".card-fade")).toBeNull();
+    // A new section grows the content; the card is told by the page, not by a scroll.
+    sizeBody(body, 700, 300);
+    rerender(
+      <CardFrame
+        className="agent-card"
+        titleId="t"
+        title="Nyx"
+        closeLabel="Close teammate card"
+        resetKey="a"
+        onClose={() => undefined}
+      >
+        <p>long content</p>
+        <p>a new section</p>
+      </CardFrame>,
+    );
+    await waitFor(() => {
+      expect(document.querySelector(".card-fade")).not.toBeNull();
+    });
   });
 });

@@ -41,6 +41,12 @@ for (const size of [
     // The whole card, name at the top included, is inside the window (a phone sheet is at most 85% tall).
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+    if (!size.phone) {
+      // On a computer the card starts below the row of views.
+      const bar = await page.getByRole("tablist").first().boundingBox();
+      if (bar === null) throw new Error("The row of views has no box");
+      expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+    }
     if (size.phone) expect(box.height).toBeLessThanOrEqual(size.height * 0.85 + 1);
 
     const body = card.locator(".card-body");

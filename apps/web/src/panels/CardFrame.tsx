@@ -44,13 +44,22 @@ function useScrollState(body: React.RefObject<HTMLDivElement | null>) {
   useLayoutEffect(() => {
     read();
     const el = body.current;
-    if (el === null || typeof ResizeObserver === "undefined") return;
+    if (el === null) return;
     // Content that grows or a window that shrinks changes whether more is below.
-    const watcher = new ResizeObserver(read);
-    watcher.observe(el);
-    for (const child of Array.from(el.children)) watcher.observe(child);
+    const watcher = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(read);
+    const watchChildren = () => {
+      watcher?.disconnect();
+      watcher?.observe(el);
+      for (const child of Array.from(el.children)) watcher?.observe(child);
+      read();
+    };
+    watchChildren();
+    // Sections added or removed later (a feature name, a tokens block) are watched too.
+    const changes = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(watchChildren);
+    changes?.observe(el, { childList: true });
     return () => {
-      watcher.disconnect();
+      watcher?.disconnect();
+      changes?.disconnect();
     };
   }, [body, read]);
   return { ...state, read };

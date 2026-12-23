@@ -37,6 +37,8 @@ export interface AgentCardProps {
   /** Your model approvals, for the Model line (spec: model-rules). */
   readonly modelRules?: ModelRules;
   readonly now: number;
+  /** The whole team, so an extra's role is named as the team names it. */
+  readonly team?: readonly AgentRow[];
   readonly onClose: () => void;
   /** Where office life has the agent and how its needs are; left out when life is not running. */
   readonly life?: AgentLife | undefined;
@@ -84,6 +86,7 @@ function NameFeature({ onName }: { readonly onName: (name: string) => void }) {
 export function AgentCard({
   row,
   now,
+  team = [],
   onClose,
   life,
   titleOf = asIs,
@@ -104,7 +107,7 @@ export function AgentCard({
 
   const { member } = row;
   const place = life && where(life);
-  const role = extraRoleLine(row) ?? cardRoleOf(row);
+  const role = extraRoleLine(row, team) ?? cardRoleOf(row);
   return (
     <CardFrame
       className="agent-card"

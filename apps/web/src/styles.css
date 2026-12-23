@@ -6,6 +6,9 @@
   --muted: #5d6b63;
   --line: #d5e2d4;
   --green: #2f8a5b;
+  --card-thumb: rgb(0 0 0 / 40%);
+  --card-track: rgb(0 0 0 / 6%);
+  /* One value for both looks: the same yellow and ink read at 7:1 on light and dark cards alike. */
   --project-chip-fill: #f7dc7a;
   --project-chip-ink: #1d1700;
   /* The drawing's red-orange: a waiting row's border, its fill and the Chat bar all use the same three. */
@@ -54,8 +57,8 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #131a16;
-    --project-chip-fill: #f7dc7a;
-    --project-chip-ink: #1d1700;
+    --card-thumb: rgb(255 255 255 / 38%);
+    --card-track: rgb(255 255 255 / 9%);
     --panel: #1c2520;
     --ink: #e6efe8;
     --muted: #9fb0a6;
@@ -580,13 +583,12 @@ button {
   flex: none;
   position: relative;
   padding: 12px 16px 10px;
-  border-bottom: 1px solid transparent;
+  border-bottom: 1px solid var(--line);
   background: var(--panel);
 }
 
-/* A thin line shows under the header once the body has scrolled. */
+/* The line under the header is always there; a soft shadow joins it once the body has scrolled. */
 .card-head.scrolled {
-  border-bottom-color: var(--line);
   box-shadow: 0 6px 10px -8px rgb(0 0 0 / 40%);
 }
 
@@ -663,7 +665,7 @@ button {
   overscroll-behavior: contain;
   padding: 10px 16px 14px;
   scrollbar-width: thin;
-  scrollbar-color: #c9d3c4 transparent;
+  scrollbar-color: var(--card-thumb) var(--card-track);
 }
 
 .card-body::-webkit-scrollbar {
@@ -671,12 +673,13 @@ button {
 }
 
 .card-body::-webkit-scrollbar-track {
-  background: transparent;
+  border-radius: 999px;
+  background: var(--card-track);
 }
 
 .card-body::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: #c9d3c4;
+  background: var(--card-thumb);
 }
 
 .card-body::-webkit-scrollbar-button {
@@ -798,6 +801,8 @@ code {
  * Cards are slightly see-through so the office stays visible behind them.
  */
 .floating {
+  /* Where the row of views ends (its 14px offset plus its height): cards sit below it. */
+  --top-bar: 62px;
   display: block;
   max-width: none;
   padding: 0;
@@ -1058,7 +1063,7 @@ code {
   bottom: 14px;
   z-index: 3;
   /* The window minus the top bar and a small margin, so the card never starts above the bar. */
-  max-height: calc(100dvh - var(--top-bar, 56px) - 28px);
+  max-height: calc(100dvh - var(--top-bar) - 28px);
 }
 
 /* Avatars: a round face portrait drawn from the agent's look (see panels/Avatar.tsx). */
@@ -1129,8 +1134,9 @@ code {
 
 /* The card's Project chip: solid soft yellow, bold near-black words (7:1 in both looks), a long name wraps. */
 .project.solid {
+  display: inline-block;
   max-width: 100%;
-  background: var(--project-chip-fill) !important;
+  background: var(--project-chip-fill);
   color: var(--project-chip-ink);
   font-weight: 700;
   overflow-wrap: anywhere;

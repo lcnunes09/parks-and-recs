@@ -86,11 +86,13 @@ describe("contrast", () => {
   }
 
   // The card's Project chip: solid soft yellow with near-black bold words, at least 7:1 in both looks.
-  for (const scheme of ["light", "dark"] as const) {
-    it(`the Project chip's words are easy to read on its yellow (${scheme})`, () => {
-      expect(
-        ratio(token("project-chip-ink", scheme), token("project-chip-fill", scheme)),
-      ).toBeGreaterThanOrEqual(7);
-    });
-  }
+  // The chip has one value for both looks (set once, in the light colours), so one check covers both.
+  it("the Project chip's words are easy to read on its yellow in light and dark", () => {
+    expect(
+      ratio(token("project-chip-ink", "light"), token("project-chip-fill", "light")),
+    ).toBeGreaterThanOrEqual(7);
+    expect(CSS.slice(CSS.indexOf("@media (prefers-color-scheme: dark)"))).not.toMatch(
+      /--project-chip-[a-z]+:/,
+    );
+  });
 });

@@ -63,7 +63,10 @@ export function ProjectChip({
   readonly solid?: boolean;
 }) {
   return (
-    <span className={solid ? "project solid" : "project"} style={{ backgroundColor: colour }}>
+    <span
+      className={solid ? "project solid" : "project"}
+      {...(solid ? {} : { style: { backgroundColor: colour } })}
+    >
       {name}
     </span>
   );
