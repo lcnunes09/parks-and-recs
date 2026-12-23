@@ -147,6 +147,11 @@ no title" in yellow. See [Seating threads](thread-seating.md).
 - If the first message is wrapped in background text, a clean pair of lines further down still works (rule 2),
   but the two lines at the very top are the dependable way.
 - Use `Feature: none` when there is no feature.
+- Add a third line, `Project: <project name>`, under the other two when the project has no repository, so its threads
+  show under that name instead of "Other work". The line may sit in any position of the group, but a lone `Project:`
+  line is ignored. A thread started from the owner's message ends its title with the name in square brackets, for
+  example `Builder: Fix export [Next game]`; the brackets are read only when no `Project:` line was found. A name uses
+  letters, numbers, spaces and `. _ : -` and is at most 40 characters; anything else is dropped and the role still counts.
 
 The role list and who each role seats are in [Seating threads](thread-seating.md).
 

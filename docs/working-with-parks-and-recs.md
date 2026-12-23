@@ -1,6 +1,6 @@
 # Working with Parks & Recs
 
-Guide version: 4
+Guide version: 5
 
 Parks & Recs is a small 3D office on your computer where your AI agents show up working and relaxing. This guide is
 for any project that wants its agents to work well with it: a code project, a writing project or a project of
@@ -15,8 +15,8 @@ The owner approves this block once and it goes into the project's own instructio
 office keeps for every computer, plus the version of this guide the project follows.
 
 ```text
-Parks & Recs guide, version 4  (https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md)
-Start every thread with its role. Begin its title with the role and a colon (`Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`, `Release keeper` or `Generalist`, which is the answer when no other fits), for example `Builder: Fix export`, and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of the instructions you write for it. A thread started straight from the owner's message has no instructions to write, so its title must carry the role.
+Parks & Recs guide, version 5  (https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md)
+Start every thread with its role. Begin its title with the role and a colon (`Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`, `Release keeper` or `Generalist`, which is the answer when no other fits), for example `Builder: Fix export`, and put the three lines `Role: <role>`, `Feature: <topic or none>` and `Project: <project name>` at the very top of the instructions you write for it. A thread started straight from the owner's message has no instructions to write, so its title must carry the role and end with the project name in square brackets, for example `Builder: Fix export [Next game]`.
 After you open a pull request, subscribe to its check and review activity and wait for the event instead of polling.
 Report to the owner only once checks have passed on the current head and the pull request merges cleanly.
 If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status, and never ask the owner to check whether checks are green.
@@ -129,6 +129,21 @@ are no instructions of yours to put the two lines in. Its title must carry the r
 The office names a project after its repository. Work with no repository, such as email or scheduled tasks, shows as
 "Other work" until the owner names it. The owner renames it from the Projects tab in the office. A name uses letters,
 numbers, spaces and `. _ : -`, is at most 40 characters and is unique among the projects.
+
+A project with no repository can state its own name instead. Put a third line, `Project: <project name>`, under the
+other two at the top of a thread's instructions:
+
+```text
+Role: Builder
+Feature: export-button
+Project: Next game
+```
+
+A thread started straight from the owner's message has no instructions, so it ends its title with the name in square
+brackets, for example `Builder: Fix export [Next game]`. The office uses the stated name for work that has no
+repository. A name taken from a repository is never replaced by a stated one, and the owner's own name from the
+Projects tab always wins. A thread that states no name still shows as "Other work" and carries the quiet line
+"Needs fixing: no project name" until one is known.
 
 ## Your default model
 
@@ -278,6 +293,12 @@ If the introduction step is not available yet, tell the owner the agent exists a
 - Comparing instructions happens inside the project. Your instructions are never sent anywhere.
 
 ## Changelog
+
+### Version 5
+
+The first shared rule adds a Project line beside the Role and Feature lines, and says a thread started from the owner's message ends its title with the project name in square brackets. The office uses the stated name for work that has no repository, so it no longer shows under Other work.
+
+What a project does: Replace the rules in the project's instructions with the new block, once the owner agrees, and keep the Default model line.
 
 ### Version 4
 
