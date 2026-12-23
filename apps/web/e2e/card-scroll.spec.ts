@@ -79,7 +79,8 @@ test("Escape closes the card and the body scrolls with the arrow keys", async ({
   await expect(body).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
-  expect(await body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  // Keyboard scrolling animates, so wait for it to move.
+  await expect.poll(() => body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   await page.keyboard.press("Escape");
   await expect(card).toHaveCount(0);
 });
