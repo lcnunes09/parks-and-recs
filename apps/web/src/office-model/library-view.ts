@@ -1,5 +1,6 @@
 import {
   HISTORY_SHOWN,
+  UNKNOWN_PROJECT,
   type LibraryCard,
   type LibraryDetail,
   type LibraryHistoryEntry,
@@ -154,6 +155,20 @@ export function parseLibraryResult(value: unknown): LibraryResult | undefined {
       : [],
   );
   return kept.length === errors.length ? { action: named, slug, ok: false, errors: kept } : undefined;
+}
+
+/** Most projects a new agent can offer to recommend: a long list helps nobody. */
+export const MAX_RECOMMENDED_PROJECTS = 50;
+
+/**
+ * The project names a new agent can recommend: those reported by hooks and those seen on threads, each once and
+ * sorted. The group for threads with no project name, empty names and names over 60 characters are left out.
+ */
+export function projectsForLibrary(heard: readonly string[], seen: Iterable<string>): string[] {
+  return [...new Set([...heard, ...seen])]
+    .filter((name) => name !== "" && name !== UNKNOWN_PROJECT && name.length <= 60)
+    .sort((x, y) => x.localeCompare(y))
+    .slice(0, MAX_RECOMMENDED_PROJECTS);
 }
 
 /** The kept versions the office sent: whole entries only, never more than History shows. */
