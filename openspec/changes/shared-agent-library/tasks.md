@@ -20,10 +20,10 @@
 - [ ] 3.2 Implement routes and migration; relay self-count covers the new routes
 
 ## 4. Rules and guide (guide version 7)
-- [ ] 4.1 Failing tests: rules stay 18 lines; the two checks lines are one; the pointer rule exists; version and
+- [x] 4.1 Failing tests: rules stay 18 lines; the two checks lines are one; the pointer rule exists; version and
       changes entry rise by one; guide, cloud doc and copy-this block equal the rules; the Connections copy adds the
       library line and the public guide does not
-- [ ] 4.2 Update rules, version, changes list, docs; make the tests pass
+- [x] 4.2 Update rules, version, changes list, docs; make the tests pass
 
 ## 5. Reporting the version
 - [x] 5.1 Failing tests (hooks): `Agent:` read from the top lines; unsafe or non-numeric version dropped alone;

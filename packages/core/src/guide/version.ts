@@ -9,7 +9,7 @@ export const GUIDE_URL =
   "https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md";
 
 /** One whole number. Raise it by one whenever the guide's rules change. */
-export const GUIDE_VERSION = 6;
+export const GUIDE_VERSION = 7;
 
 export interface GuideChange {
   readonly version: number;
@@ -61,6 +61,13 @@ export const GUIDE_CHANGES: readonly GuideChange[] = [
       "The first shared rule asks for a `Thread title: \"<the title>\"` line beside the Role, Feature and Project lines, so the office can show the thread's title. The guide says a thread started from the owner's message has no place for the lines.",
     projectDoes:
       "Replace the rules in the project's instructions with the new block, once the owner agrees, and keep the Default model line.",
+  },
+  {
+    version: 7,
+    summary:
+      "The shared rules gain one line about the owner's agent library: when the owner names an agent, or the role is not one of the eight, a thread reads the agent's rules from the library address in its instructions and adds an `Agent: <name>@<version>` top line, or carries on as the plain role if it cannot read it, and never copies the address into pull requests, commits, specs or chat. The two green-checks lines are one line again, so the block stays at 18 lines. The address is not in this guide; the owner's copy from Connections adds it as one last line.",
+    projectDoes:
+      "Replace the rules in the project's instructions with the new block, once the owner agrees, keep the Default model line and add the Agent library line from the owner's copy.",
   },
 ];
 

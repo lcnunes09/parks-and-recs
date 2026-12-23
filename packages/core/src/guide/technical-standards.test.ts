@@ -17,7 +17,7 @@ const flat = (text: string): string => text.replace(/\s+/g, " ");
 const POINTER =
   "Follow the Technical standards section of the Parks & Recs guide: Conventional Commits for commit messages and pull request titles, plus the other standards listed there. If your project already has its own conventions, tell the owner about each difference instead of overwriting; never change them silently.";
 const JOINED_GREEN =
-  "If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status, and never ask the owner to check whether checks are green.";
+  "Report to the owner only once checks have passed on the current head and the pull request merges cleanly. If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status, and never ask the owner to check whether checks are green.";
 
 const sectionOf = (heading: string): string =>
   guide.split(/^## /m).find((part) => part.startsWith(`${heading}\n`)) ?? "";
