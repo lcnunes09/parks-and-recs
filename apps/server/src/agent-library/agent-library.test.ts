@@ -325,3 +325,38 @@ describe("AgentLibrary.createNamed", () => {
     expect(library.createNamed({ ...draft(), name: "Index" })).toMatchObject({ ok: true, slug: "index-2" });
   });
 });
+
+describe("AgentLibrary.historyView and restore labels", () => {
+  it("lists the newest versions first with the words, the source and the time", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nOne." }));
+    library.save("builder", draft({ rules: "## Role\nTwo." }));
+    const view = library.historyView("builder");
+    expect(view.map((v) => [v.version, v.label])).toEqual([
+      [3, "Edited by you"],
+      [2, "Edited by you"],
+    ]);
+    expect(view[0]).toMatchObject({ short: "Builds.", rules: "## Role\nTwo." });
+    expect(typeof view[0]?.changedAt).toBe("number");
+  });
+
+  it("says a restored version was restored from the version it took its words from", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nOne." }));
+    library.save("builder", draft({ rules: "## Role\nTwo." }));
+    expect(library.restore("builder", 2)).toMatchObject({ ok: true, version: 4 });
+    expect(library.historyView("builder")[0]).toMatchObject({
+      version: 4,
+      label: "Restored from v2",
+      rules: "## Role\nOne.",
+    });
+  });
+
+  it("keeps only the newest twenty and says nothing for an unknown agent", () => {
+    const { library } = setup();
+    for (let n = 0; n < 24; n += 1) library.save("builder", draft({ rules: `## Role\nWords ${String(n)}.` }));
+    expect(library.historyView("builder")).toHaveLength(20);
+    expect(library.historyView("builder")[0]?.version).toBe(25);
+    expect(library.historyView("nobody")).toEqual([]);
+  });
+});

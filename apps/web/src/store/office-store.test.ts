@@ -620,3 +620,22 @@ describe("the answer to a library save (shared-agent-library)", () => {
     expect(store.getState().libraryResult).toBeUndefined();
   });
 });
+
+describe("the kept versions (shared-agent-library)", () => {
+  const versions = [{ version: 2, label: "Edited by you", short: "s", rules: "r" }];
+
+  it("holds the versions of the open agent only, and drops them when another is opened or it closes", () => {
+    const store = createOfficeStore();
+    store.getState().openLibrary("builder");
+    store.getState().apply({ type: "library_history", slug: "other", versions });
+    expect(store.getState().libraryHistory).toBeUndefined();
+    store.getState().apply({ type: "library_history", slug: "builder", versions });
+    expect(store.getState().libraryHistory).toEqual({ slug: "builder", versions });
+    store.getState().openLibrary("reviewer");
+    expect(store.getState().libraryHistory).toBeUndefined();
+    store.getState().openLibrary("builder");
+    store.getState().apply({ type: "library_history", slug: "builder", versions });
+    store.getState().closeLibrary();
+    expect(store.getState().libraryHistory).toBeUndefined();
+  });
+});

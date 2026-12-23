@@ -396,6 +396,35 @@ describe("GET /live", () => {
       expect(library.effective("ios-builder")?.definition.version).toBe(1);
     });
 
+    it("sends the kept versions to the asking window, and restores one as the next version", async () => {
+      const library = realLibrary();
+      library.create("ios-builder", { ...draft, name: "iOS builder" });
+      library.save("ios-builder", { ...draft, rules: "## Role\nNew." });
+      const { socket, received } = await openedWindow(library);
+      socket.send(JSON.stringify({ type: "library_history", slug: "ios-builder" }));
+      await eventually(() => {
+        const sent = received.find((m) => (m as { type?: string }).type === "library_history") as {
+          slug: string;
+          versions: { version: number; label: string; rules: string }[];
+        };
+        expect(sent.slug).toBe("ios-builder");
+        expect(sent.versions.map((v) => [v.version, v.label])).toEqual([
+          [2, "Edited by you"],
+          [1, "Edited by you"],
+        ]);
+        expect(sent.versions[1]?.rules).toBe("## Role\nYou build.");
+      });
+      socket.send(JSON.stringify({ type: "library_restore", slug: "ios-builder", version: 1 }));
+      socket.send(JSON.stringify({ type: "library_restore", slug: "ios-builder", version: 99 }));
+      await eventually(() => {
+        expect(results(received)).toMatchObject([
+          { action: "restore", slug: "ios-builder", ok: true, version: 3, changed: true },
+          { action: "restore", slug: "ios-builder", ok: false },
+        ]);
+      });
+      expect(library.effective("ios-builder")?.definition.rules).toBe("## Role\nYou build.");
+    });
+
     it("ignores a request that is not exactly an agent draft", async () => {
       const library = realLibrary();
       const { socket, received } = await openedWindow(library);
@@ -403,6 +432,8 @@ describe("GET /live", () => {
       socket.send(JSON.stringify({ type: "library_create", draft: { ...draft, shared: "yes", name: "x" } }));
       socket.send(JSON.stringify({ type: "library_save", slug: "../x", draft }));
       socket.send(JSON.stringify({ type: "library_save", slug: "ios-builder" }));
+      socket.send(JSON.stringify({ type: "library_restore", slug: "ios-builder", version: 1.5 }));
+      socket.send(JSON.stringify({ type: "library_restore", slug: "ios-builder", version: "1" }));
       await new Promise((resolve) => setTimeout(resolve, 60));
       expect(results(received)).toEqual([]);
       expect(library.list()).toEqual([]);

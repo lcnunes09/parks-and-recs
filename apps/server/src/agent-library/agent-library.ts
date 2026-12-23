@@ -1,4 +1,6 @@
 import {
+  HISTORY_SHOWN,
+  type LibraryHistoryEntry,
   markOf,
   slugOfName,
   type LibraryCard,
@@ -53,6 +55,8 @@ export interface EffectiveAgent {
 interface Stored extends OwnerVersion {
   readonly shared: boolean;
   readonly projects: readonly string[];
+  /** Set on a version made by Restore: the version whose words it took. */
+  readonly restoredFrom?: number;
   /** When this version was saved, in milliseconds since the epoch (read from the book, not from the saved words). */
   readonly changedAt?: number;
 }
@@ -188,7 +192,28 @@ export class AgentLibrary {
       latest.projects,
       "edited",
       latest.baseShippedVersion,
+      version,
     );
+  }
+
+  /** The newest kept versions with their words, for History: Compare and Restore read from this. */
+  historyView(slug: string): LibraryHistoryEntry[] {
+    return this.stored(slug)
+      .slice(0, HISTORY_SHOWN)
+      .map((kept) => ({
+        version: kept.definition.version,
+        label:
+          kept.restoredFrom !== undefined
+            ? `Restored from v${String(kept.restoredFrom)}`
+            : kept.source === "default"
+              ? "Default"
+              : kept.source === "retrospective"
+                ? "Accepted from the retrospective"
+                : "Edited by you",
+        short: kept.definition.short,
+        rules: kept.definition.rules,
+        ...(kept.changedAt === undefined ? {} : { changedAt: kept.changedAt }),
+      }));
   }
 
   useDefault(slug: string): LibraryResult {
@@ -333,6 +358,7 @@ export class AgentLibrary {
     projects: readonly string[],
     source: VersionSource,
     baseShippedVersion: number,
+    restoredFrom?: number,
   ): LibraryResult {
     const entry: Stored = {
       definition: { ...base, version },
@@ -340,6 +366,7 @@ export class AgentLibrary {
       source,
       shared,
       projects: [...projects],
+      ...(restoredFrom === undefined ? {} : { restoredFrom }),
     };
     // The same version number again only means its sharing or projects changed (the row is replaced).
     this.deps.book.append({ slug, version, json: JSON.stringify(entry), changedAt: this.deps.clock() });

@@ -1,4 +1,11 @@
-import type { LibraryCard, LibraryDetail, LibraryMark, LibraryResult } from "@parks-and-recs/core";
+import {
+  HISTORY_SHOWN,
+  type LibraryCard,
+  type LibraryDetail,
+  type LibraryHistoryEntry,
+  type LibraryMark,
+  type LibraryResult,
+} from "@parks-and-recs/core";
 
 /**
  * The agent library as the Details page reads it (shared-agent-library). Everything the office sends is checked here
@@ -121,7 +128,7 @@ export function headerWords(
 /** Who can read the agent. */
 export const sharingWords = (shared: boolean): string => (shared ? "Shared" : "Only here");
 
-const ACTIONS = ["save", "create", "default"] as const;
+const ACTIONS = ["save", "create", "default", "restore"] as const;
 
 /** The office's answer to a save, create or reset: a version, or one to ten refusals in fixed words. */
 export function parseLibraryResult(value: unknown): LibraryResult | undefined {
@@ -143,4 +150,58 @@ export function parseLibraryResult(value: unknown): LibraryResult | undefined {
       : [],
   );
   return kept.length === errors.length ? { action: named, slug, ok: false, errors: kept } : undefined;
+}
+
+/** The kept versions the office sent: whole entries only, never more than History shows. */
+export function parseLibraryHistory(value: unknown): LibraryHistoryEntry[] | undefined {
+  if (!Array.isArray(value) || value.length > HISTORY_SHOWN) return undefined;
+  return value.flatMap((one: unknown) => {
+    if (!isObject(one)) return [];
+    const { version, label, short, rules, changedAt } = one;
+    if (!isCount(version, MAX_VERSION) || version < 1) return [];
+    if (!isText(label, 60) || !isText(short, LIMITS.short) || !isText(rules, LIMITS.rules)) return [];
+    if (changedAt !== undefined && !isCount(changedAt, Number.MAX_SAFE_INTEGER)) return [];
+    return [{ version, label, short, rules, ...(changedAt === undefined ? {} : { changedAt }) }];
+  });
+}
+
+export interface DiffLine {
+  readonly kind: "same" | "removed" | "added";
+  readonly text: string;
+}
+
+/** Compare: the old words against the current ones, line by line (longest common lines kept as they are). */
+export function diffLines(before: string, after: string): DiffLine[] {
+  const a = before === "" ? [] : before.split(/\r?\n/);
+  const b = after === "" ? [] : after.split(/\r?\n/);
+  // Lengths of the longest common run of lines for every pair of suffixes, as in a plain text diff.
+  const common = new Map<string, number>();
+  const at = (i: number, j: number): number => common.get(`${String(i)}:${String(j)}`) ?? 0;
+  for (let i = a.length - 1; i >= 0; i -= 1) {
+    for (let j = b.length - 1; j >= 0; j -= 1) {
+      common.set(
+        `${String(i)}:${String(j)}`,
+        a.at(i) === b.at(j) ? at(i + 1, j + 1) + 1 : Math.max(at(i + 1, j), at(i, j + 1)),
+      );
+    }
+  }
+  const out: DiffLine[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    const left = a.at(i);
+    const right = b.at(j);
+    if (left !== undefined && left === right) {
+      out.push({ kind: "same", text: left });
+      i += 1;
+      j += 1;
+    } else if (left !== undefined && (right === undefined || at(i + 1, j) >= at(i, j + 1))) {
+      out.push({ kind: "removed", text: left });
+      i += 1;
+    } else if (right !== undefined) {
+      out.push({ kind: "added", text: right });
+      j += 1;
+    }
+  }
+  return out;
 }

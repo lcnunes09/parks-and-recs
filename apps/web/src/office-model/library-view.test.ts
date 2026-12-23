@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  diffLines,
   headerWords,
+  parseLibraryHistory,
   parseLibraryResult,
   parseLibraryCards,
   parseLibraryDetail,
@@ -131,5 +133,44 @@ describe("reading the office's answer to a save", () => {
     ).toBeUndefined();
     expect(parseLibraryResult({ action: "save", slug: "b", ok: false, errors: [] })).toBeUndefined();
     expect(parseLibraryResult("no")).toBeUndefined();
+  });
+});
+
+describe("reading the kept versions", () => {
+  const entry = { version: 2, label: "Edited by you", short: "s", rules: "## Role\nx", changedAt: 5 };
+
+  it("keeps whole entries, newest first as sent, at most twenty", () => {
+    expect(parseLibraryHistory([entry, { ...entry, version: 1 }])).toEqual([entry, { ...entry, version: 1 }]);
+    expect(
+      parseLibraryHistory(Array.from({ length: 21 }, (_, n) => ({ ...entry, version: n + 1 }))),
+    ).toBeUndefined();
+  });
+
+  it("drops an entry that is not exactly one, and refuses a list that is not a list", () => {
+    expect(parseLibraryHistory([entry, { ...entry, rules: 3 }, { ...entry, version: 0 }])).toEqual([entry]);
+    expect(parseLibraryHistory("no")).toBeUndefined();
+  });
+});
+
+describe("Compare: lines removed and added", () => {
+  it("marks the lines only in the old words as removed and only in the current words as added", () => {
+    expect(diffLines("a\nb\nc", "a\nc\nd")).toEqual([
+      { kind: "same", text: "a" },
+      { kind: "removed", text: "b" },
+      { kind: "same", text: "c" },
+      { kind: "added", text: "d" },
+    ]);
+  });
+
+  it("says nothing changed when the words are the same", () => {
+    expect(diffLines("a\nb", "a\nb").every((line) => line.kind === "same")).toBe(true);
+    expect(diffLines("", "")).toEqual([]);
+  });
+
+  it("handles words that share nothing", () => {
+    expect(diffLines("x", "y")).toEqual([
+      { kind: "removed", text: "x" },
+      { kind: "added", text: "y" },
+    ]);
   });
 });

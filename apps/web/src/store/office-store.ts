@@ -3,6 +3,7 @@ import type {
   HeardProject,
   LibraryCard,
   LibraryDetail,
+  LibraryHistoryEntry,
   LibraryResult,
   PullRequestReading,
   SeatedMember,
@@ -115,6 +116,9 @@ export interface OfficeState {
   /** The office's last answer to a save, create or reset in this window. */
   readonly libraryResult: LibraryResult | undefined;
   readonly clearLibraryResult: () => void;
+  /** The kept versions of the open agent, once the office sent them. */
+  readonly libraryHistory:
+    { readonly slug: string; readonly versions: readonly LibraryHistoryEntry[] } | undefined;
   readonly openLibrary: (slug: string) => void;
   readonly closeLibrary: () => void;
   /** What came of your last "Make a new code" or "Change the keys". */
@@ -205,6 +209,7 @@ export function createOfficeStore({
     library: [],
     libraryOpen: undefined,
     libraryResult: undefined,
+    libraryHistory: undefined,
     clearLibraryResult: () => {
       set({ libraryResult: undefined });
     },
@@ -253,6 +258,10 @@ export function createOfficeStore({
           return;
         case "connections":
           set({ connections: event.connections });
+          return;
+        case "library_history":
+          if (get().libraryOpen?.slug === event.slug)
+            set({ libraryHistory: { slug: event.slug, versions: event.versions } });
           return;
         case "library_result":
           set({ libraryResult: event.result });
@@ -336,10 +345,10 @@ export function createOfficeStore({
       }
     },
     openLibrary: (slug) => {
-      set({ libraryOpen: { slug }, libraryResult: undefined });
+      set({ libraryOpen: { slug }, libraryResult: undefined, libraryHistory: undefined });
     },
     closeLibrary: () => {
-      set({ libraryOpen: undefined });
+      set({ libraryOpen: undefined, libraryHistory: undefined });
     },
     select: (agentId) => {
       set(agentId === undefined ? { selected: undefined } : { selected: agentId, youOpen: false });

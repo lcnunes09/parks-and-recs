@@ -93,7 +93,10 @@ export interface LiveWindowDeps {
   /** What is and is not connected, and the environments you named (connect-every-project). */
   readonly connections?: Pick<ConnectionSettings, "view" | "addEnvironment">;
   /** The agent library as the Details page reads it: cards for the list, one agent's words for its pop-up. */
-  readonly library?: Pick<AgentLibrary, "cards" | "detail" | "save" | "createNamed" | "useDefault">;
+  readonly library?: Pick<
+    AgentLibrary,
+    "cards" | "detail" | "save" | "createNamed" | "useDefault" | "restore" | "historyView"
+  >;
   /** The office code: the card, the requests to join and the owner's answers (join-with-office-code). */
   readonly officeCode?: Pick<OfficeCodeCard, "view" | "reveal" | "answer" | "setApproval" | "make">;
 }
@@ -309,7 +312,8 @@ function parseDraft(value: unknown): (AgentDraft & { name?: string }) | undefine
 type LibraryRequest =
   | { readonly action: "save"; readonly slug: string; readonly draft: AgentDraft }
   | { readonly action: "create"; readonly draft: AgentDraft & { name: string } }
-  | { readonly action: "default"; readonly slug: string };
+  | { readonly action: "default"; readonly slug: string }
+  | { readonly action: "restore"; readonly slug: string; readonly version: number };
 
 /** `library_save`, `library_create` or `library_default`; anything else is nothing. */
 function parseLibraryRequest(text: string): LibraryRequest | undefined {
@@ -317,12 +321,32 @@ function parseLibraryRequest(text: string): LibraryRequest | undefined {
   if (message === undefined) return undefined;
   const slug = typeof message.slug === "string" && AGENT_SLUG.test(message.slug) ? message.slug : undefined;
   if (message.type === "library_default" && slug !== undefined) return { action: "default", slug };
+  const version = message.version;
+  if (
+    message.type === "library_restore" &&
+    slug !== undefined &&
+    typeof version === "number" &&
+    Number.isInteger(version) &&
+    version >= 1 &&
+    version <= 1_000_000
+  )
+    return { action: "restore", slug, version };
   const draft = parseDraft(message.draft);
   if (draft === undefined) return undefined;
   if (message.type === "library_save" && slug !== undefined) return { action: "save", slug, draft };
   if (message.type === "library_create" && draft.name !== undefined)
     return { action: "create", draft: { ...draft, name: draft.name } };
   return undefined;
+}
+
+/** `{"type":"library_history","slug":"builder"}`: which agent's kept versions the window wants. */
+function parseLibraryHistory(text: string): string | undefined {
+  const message = parseJson(text);
+  return message?.type === "library_history" &&
+    typeof message.slug === "string" &&
+    AGENT_SLUG.test(message.slug)
+    ? message.slug
+    : undefined;
 }
 
 /** `{"type":"library_open","slug":"builder"}`: which agent's pop-up the window opened. Anything else is nothing. */
@@ -493,6 +517,12 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
         );
         return;
       }
+      const history = deps.library === undefined ? undefined : parseLibraryHistory(text);
+      if (history !== undefined) {
+        // The kept versions go to the window that asked, with the words Compare needs.
+        send({ type: "library_history", slug: history, versions: deps.library?.historyView(history) ?? [] });
+        return;
+      }
       const request = deps.library === undefined ? undefined : parseLibraryRequest(text);
       if (request !== undefined && deps.library !== undefined) {
         const library = deps.library;
@@ -501,7 +531,9 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
             ? library.save(request.slug, request.draft)
             : request.action === "create"
               ? library.createNamed(request.draft)
-              : library.useDefault(request.slug);
+              : request.action === "restore"
+                ? library.restore(request.slug, request.version)
+                : library.useDefault(request.slug);
         // The answer goes to this window only, in fixed words that never repeat the text it sent.
         const slug =
           request.action === "create" ? (("slug" in result ? result.slug : undefined) ?? "") : request.slug;

@@ -68,15 +68,29 @@ export interface LibraryDraft {
 /** The office's answer to a save, a create or "Use the default", sent to the window that asked. */
 export type LibraryResult =
   | {
-      readonly action: "save" | "create" | "default";
+      readonly action: "save" | "create" | "default" | "restore";
       readonly slug: string;
       readonly ok: true;
       readonly version: number;
       readonly changed: boolean;
     }
   | {
-      readonly action: "save" | "create" | "default";
+      readonly action: "save" | "create" | "default" | "restore";
       readonly slug: string;
       readonly ok: false;
       readonly errors: readonly { readonly field: string; readonly reason: string }[];
     };
+
+/** One kept version of an agent, for History: what it said and where it came from. */
+export interface LibraryHistoryEntry {
+  readonly version: number;
+  /** "Default", "Edited by you", "Accepted from the retrospective" or "Restored from v2". */
+  readonly label: string;
+  readonly short: string;
+  readonly rules: string;
+  /** When it was saved, in milliseconds since the epoch. */
+  readonly changedAt?: number;
+}
+
+/** The newest versions History lists. */
+export const HISTORY_SHOWN = 20;

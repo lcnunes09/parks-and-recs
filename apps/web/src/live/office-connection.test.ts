@@ -816,3 +816,20 @@ describe("the answer to a library save (shared-agent-library)", () => {
     expect(parseMessage(JSON.stringify({ ...saved, action: "wipe" }))).toBeUndefined();
   });
 });
+
+describe("the kept versions of an agent (shared-agent-library)", () => {
+  it("reads the versions of the asked agent, whole entries only", () => {
+    const entry = { version: 2, label: "Edited by you", short: "s", rules: "r" };
+    expect(
+      parseMessage(
+        JSON.stringify({ type: "library_history", slug: "builder", versions: [entry, { version: 0 }] }),
+      ),
+    ).toEqual({ type: "library_history", slug: "builder", versions: [entry] });
+    expect(
+      parseMessage(JSON.stringify({ type: "library_history", slug: "../x", versions: [] })),
+    ).toBeUndefined();
+    expect(
+      parseMessage(JSON.stringify({ type: "library_history", slug: "builder", versions: "no" })),
+    ).toBeUndefined();
+  });
+});
