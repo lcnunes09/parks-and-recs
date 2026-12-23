@@ -1,0 +1,265 @@
+import {
+  checkLine,
+  cleanRules,
+  LIBRARY_LIMITS,
+  resolveDefinition,
+  rulePartsOf,
+  useDefault as shippedAsVersion,
+  type AgentDefinition,
+  type DefinitionError,
+  type OwnerVersion,
+  type SourceLabel,
+  type VersionSource,
+} from "@parks-and-recs/core";
+import type { SqliteVersionBook, StoredVersion } from "./sqlite-version-book.ts";
+
+/** What the owner types in the editor. Everything here is untrusted until `validate` has run. */
+export interface AgentDraft {
+  readonly name?: string;
+  readonly short: string;
+  readonly description: string;
+  readonly rules: string;
+  readonly projects: readonly string[];
+  readonly shared: boolean;
+  readonly model?: string | undefined;
+  readonly tools?: readonly string[] | undefined;
+}
+
+export type LibraryEvent = { readonly kind: "agent_library_changed" };
+
+export type LibraryResult =
+  | { readonly ok: true; readonly version: number; readonly changed: boolean }
+  | { readonly ok: false; readonly errors: readonly DefinitionError[] };
+
+export interface EffectiveAgent {
+  readonly definition: AgentDefinition;
+  readonly source: SourceLabel;
+  readonly newerShipped: boolean;
+  readonly shared: boolean;
+  readonly projects: readonly string[];
+}
+
+interface Stored extends OwnerVersion {
+  readonly shared: boolean;
+  readonly projects: readonly string[];
+}
+
+export interface AgentLibraryDeps {
+  readonly book: SqliteVersionBook;
+  /** The shipped defaults (read from team/agents), looked up fresh so a release shows up without a restart. */
+  readonly shipped: () => readonly AgentDefinition[];
+  readonly publish: (event: LibraryEvent) => void;
+  readonly clock: () => number;
+}
+
+const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+/**
+ * The owner's versioned agent library. Only `save`, `create`, `restore`, `useDefault` and `accept` change what threads
+ * read, and only the office's owner-keyed door calls them. `propose` (notes, the retrospective) stores a proposal
+ * and nothing else.
+ */
+export class AgentLibrary {
+  private readonly deps: AgentLibraryDeps;
+
+  constructor(deps: AgentLibraryDeps) {
+    this.deps = deps;
+  }
+
+  effective(slug: string): EffectiveAgent | undefined {
+    const shipped = this.shippedFor(slug);
+    const versions = this.stored(slug);
+    const latest = versions[0];
+    if (shipped === undefined) {
+      if (latest === undefined) return undefined;
+      return {
+        definition: latest.definition,
+        source: "Edited by you",
+        newerShipped: false,
+        shared: latest.shared,
+        projects: latest.projects,
+      };
+    }
+    const resolved = resolveDefinition(shipped, versions);
+    return { ...resolved, shared: latest?.shared ?? true, projects: latest?.projects ?? [] };
+  }
+
+  /** Every agent the owner can see: shipped ones plus ones the owner made. */
+  list(): EffectiveAgent[] {
+    const slugs = new Set([...this.deps.shipped().map((a) => a.slug), ...this.deps.book.slugs()]);
+    return [...slugs].sort().flatMap((slug) => this.effective(slug) ?? []);
+  }
+
+  /** Owner versions, newest first. */
+  history(slug: string): Stored[] {
+    return this.stored(slug);
+  }
+
+  save(slug: string, draft: AgentDraft): LibraryResult {
+    return this.write(slug, draft, "edited");
+  }
+
+  create(slug: string, draft: AgentDraft & { name: string }): LibraryResult {
+    if (!SLUG.test(slug)) return fail("slug", "Use lower-case letters, digits and dashes.");
+    if (this.effective(slug) !== undefined) return fail("slug", "An agent with that address already exists.");
+    return this.write(slug, draft, "edited");
+  }
+
+  restore(slug: string, version: number): LibraryResult {
+    const old = this.stored(slug).find((v) => v.definition.version === version);
+    if (old === undefined) return fail("version", "That version is not kept.");
+    return this.append(
+      slug,
+      this.nextVersion(slug),
+      old.definition,
+      old.shared,
+      old.projects,
+      "edited",
+      old.baseShippedVersion,
+    );
+  }
+
+  useDefault(slug: string): LibraryResult {
+    const shipped = this.shippedFor(slug);
+    if (shipped === undefined) return fail("slug", "No default for that agent.");
+    const versions = this.stored(slug);
+    const next = shippedAsVersion(shipped, versions);
+    const latest = versions[0];
+    return this.append(
+      slug,
+      next.definition.version,
+      next.definition,
+      latest?.shared ?? true,
+      latest?.projects ?? [],
+      "default",
+      shipped.version,
+    );
+  }
+
+  /** Stores a proposal only. It cannot change what threads read. */
+  propose(slug: string, draft: AgentDraft): LibraryResult {
+    const checked = this.validate(slug, draft);
+    if (!checked.ok) return checked;
+    this.deps.book.setProposal(slug, JSON.stringify(draft), this.deps.clock());
+    this.deps.publish({ kind: "agent_library_changed" });
+    return { ok: true, version: this.effective(slug)?.definition.version ?? 0, changed: false };
+  }
+
+  proposals(slug: string): AgentDraft[] {
+    const row = this.deps.book.proposal(slug);
+    return row ? [JSON.parse(row.json) as AgentDraft] : [];
+  }
+
+  /** The owner accepts the waiting proposal: it becomes a version through the same checks as an edit. */
+  accept(slug: string): LibraryResult {
+    const [draft] = this.proposals(slug);
+    if (draft === undefined) return fail("proposal", "There is no proposal waiting.");
+    const result = this.write(slug, draft, "retrospective");
+    if (result.ok) this.deps.book.clearProposal(slug);
+    return result;
+  }
+
+  // -- internals ---------------------------------------------------------------------------------------------------
+
+  private shippedFor(slug: string): AgentDefinition | undefined {
+    return this.deps.shipped().find((a) => a.slug === slug);
+  }
+
+  private stored(slug: string): Stored[] {
+    return this.deps.book.history(slug).flatMap((row: StoredVersion) => {
+      try {
+        return [JSON.parse(row.json) as Stored];
+      } catch {
+        return [];
+      }
+    });
+  }
+
+  private validate(
+    slug: string,
+    draft: AgentDraft,
+  ): LibraryResult | { ok: true; rules: string; name: string } {
+    const errors: DefinitionError[] = [];
+    const name = draft.name ?? this.effective(slug)?.definition.name ?? slug;
+    for (const [field, value, max] of [
+      ["name", name, LIBRARY_LIMITS.name],
+      ["short", draft.short, LIBRARY_LIMITS.short],
+      ["description", draft.description, LIBRARY_LIMITS.description],
+    ] as const) {
+      const error = checkLine(field, value, max);
+      if (error) errors.push(error);
+    }
+    const rules = cleanRules(draft.rules);
+    if (rules.error) errors.push(rules.error);
+    if (draft.projects.length > 20 || draft.projects.some((p) => checkLine("projects", p, 60) !== undefined))
+      errors.push({ field: "projects", reason: "Up to 20 plain project names." });
+    if (errors.length > 0) return { ok: false, errors };
+    return { ok: true, rules: rules.text, name };
+  }
+
+  private write(slug: string, draft: AgentDraft, source: VersionSource): LibraryResult {
+    const checked = this.validate(slug, draft);
+    if (!("rules" in checked)) return checked;
+    const current = this.effective(slug);
+    const shipped = this.shippedFor(slug);
+    if (current === undefined && shipped === undefined && draft.name === undefined)
+      return fail("slug", "No such agent.");
+    const base = current?.definition ?? shipped;
+    const words = {
+      short: draft.short,
+      description: draft.description,
+      rules: checked.rules,
+    };
+    const wordsChanged =
+      current === undefined ||
+      words.short !== current.definition.short ||
+      words.description !== current.definition.description ||
+      words.rules !== current.definition.rules;
+    const metaChanged =
+      current === undefined ||
+      draft.shared !== current.shared ||
+      draft.projects.join("\n") !== current.projects.join("\n");
+    if (!wordsChanged && !metaChanged)
+      return { ok: true, version: current.definition.version, changed: false };
+    const version = wordsChanged ? (current?.definition.version ?? 0) + 1 : current.definition.version;
+    const definition: AgentDefinition = {
+      slug,
+      name: checked.name,
+      ...words,
+      parts: rulePartsOf(checked.rules),
+      model: draft.model ?? base?.model,
+      tools: draft.tools ?? base?.tools ?? [],
+      version,
+    };
+    const baseShipped = this.stored(slug)[0]?.baseShippedVersion ?? shipped?.version ?? 0;
+    return this.append(slug, version, definition, draft.shared, draft.projects, source, baseShipped);
+  }
+
+  private nextVersion(slug: string): number {
+    return (this.effective(slug)?.definition.version ?? 0) + 1;
+  }
+
+  private append(
+    slug: string,
+    version: number,
+    base: AgentDefinition,
+    shared: boolean,
+    projects: readonly string[],
+    source: VersionSource,
+    baseShippedVersion: number,
+  ): LibraryResult {
+    const entry: Stored = {
+      definition: { ...base, version },
+      baseShippedVersion,
+      source,
+      shared,
+      projects: [...projects],
+    };
+    // The same version number again only means its sharing or projects changed (the row is replaced).
+    this.deps.book.append({ slug, version, json: JSON.stringify(entry), changedAt: this.deps.clock() });
+    this.deps.publish({ kind: "agent_library_changed" });
+    return { ok: true, version, changed: true };
+  }
+}
+
+const fail = (field: string, reason: string): LibraryResult => ({ ok: false, errors: [{ field, reason }] });

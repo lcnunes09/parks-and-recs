@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir, hostname as machineHostname } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   lifeClock,
   parseOfficeCode,
@@ -38,6 +38,9 @@ import { buildOfficeApp, type AnswerLogLine, type RequestLogLine } from "./http/
 import { startOfficeChat } from "./chat/office-chat.ts";
 import { SqliteChatBook } from "./chat/sqlite-chat-book.ts";
 import { HireDesk } from "./hires/hire-desk.ts";
+import { AgentLibrary } from "./agent-library/agent-library.ts";
+import { loadShippedAgents } from "./agent-library/shipped.ts";
+import { SqliteVersionBook } from "./agent-library/sqlite-version-book.ts";
 import { SqliteHireBook } from "./hires/sqlite-hire-book.ts";
 import { startOfficeLife } from "./life/office-life.ts";
 import { AlertSettings } from "./alerts/alert-settings.ts";
@@ -578,6 +581,17 @@ export async function startOffice({
     pixelAlert: alerts.view().pixel,
   });
 
+  // The owner's versioned agent library (shared-agent-library); the shipped files are read fresh each time.
+  const versionBook = SqliteVersionBook.open(config.dbPath);
+  const agentLibrary = new AgentLibrary({
+    book: versionBook,
+    shipped: () => loadShippedAgents(new URL("team/agents/", pathToFileURL(`${OFFICE_ROOT}/`))),
+    publish: (event) => {
+      bus.publish(event);
+    },
+    clock: () => Date.now(),
+  });
+
   const app = buildOfficeApp({
     port: config.port,
     token,
@@ -589,6 +603,7 @@ export async function startOffice({
     writeLog,
     team,
     hires,
+    agentLibrary,
     ...(releases !== undefined ? { releases } : {}),
     officeCode,
     webRoot: WEB_ROOT,
@@ -667,6 +682,7 @@ export async function startOffice({
       alertBook.close();
       featureBook.close();
       hireBook.close();
+      versionBook.close();
       projectNameBook.close();
       log.close();
     },

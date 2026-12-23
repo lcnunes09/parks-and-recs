@@ -9,10 +9,10 @@
       and never applied; use-the-default makes a new version
 
 ## 2. Keeping versions (server)
-- [ ] 2.1 Failing tests: save needs the office key; version rises only on a real change; history keeps 20; restore
+- [x] 2.1 Failing tests: save needs the office key; version rises only on a real change; history keeps 20; restore
       makes a new version; notes and introductions cannot reach save; `propose` stores only a proposal
-- [ ] 2.2 Implement `AgentLibrary`, the table and the bus message
-- [ ] 2.3 Mark section 3 of `agent-details-page` tasks as replaced by 2.x here
+- [x] 2.2 Implement `AgentLibrary`, the table and the bus message
+- [x] 2.3 Mark section 3 of `agent-details-page` tasks as replaced by 2.x here
 
 ## 3. The shared address (relay)
 - [ ] 3.1 Failing tests: computer key writes, read key reads, others refused; public routes serve shared agents
