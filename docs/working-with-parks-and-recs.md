@@ -24,7 +24,7 @@ For a project that has a build step: before each release, and after merges the o
 When merged work is worth shipping, tell the owner a release is needed and ask the Release keeper through the reporter's release request. Only the owner's own press publishes.
 When the project has its own command line tool, add every new command to its help, with an example, in the same change.
 Follow the Parks & Recs guide version recorded in your instructions. At the start of a thread, if you can read the guide and its version is newer, tell the owner what changed and propose the update; never apply it silently.
-If the owner named an agent, or your role is not one of the eight, read the agent library at the address in your instructions (its index lists agents for your project), follow the matching agent's rules, and add the top line `Agent: <name>@<version>`. If you cannot read it, carry on as the plain role and say so.
+If the owner named an agent, or your role is not one of the eight, read the agent library at the address in your instructions (its index lists agents for your project), follow the matching agent's rules, and add the top line `Agent: <name>@<version>`. If you cannot read it, carry on as the plain role and say so. Never copy that address into pull requests, commits, specs or chat.
 Follow the Technical standards section of the Parks & Recs guide: Conventional Commits for commit messages and pull request titles, plus the other standards listed there. If your project already has its own conventions, tell the owner about each difference instead of overwriting; never change them silently.
 Never merge, delete data or add a dependency without the owner's sign-off.
 Write pull requests, commits, code and specs in neutral product language: describe what changed and why, and never copy the owner's own words into them.
@@ -298,7 +298,7 @@ If the introduction step is not available yet, tell the owner the agent exists a
 
 ### Version 7
 
-The shared rules gain one line about the owner's agent library: when the owner names an agent, or the role is not one of the eight, a thread reads the agent's rules from the library address in its instructions and adds an `Agent: <name>@<version>` top line, or carries on as the plain role if it cannot read it. The two green-checks lines are one line again, so the block stays at 18 lines. The address is not in this guide; the owner's copy from Connections adds it as one last line.
+The shared rules gain one line about the owner's agent library: when the owner names an agent, or the role is not one of the eight, a thread reads the agent's rules from the library address in its instructions and adds an `Agent: <name>@<version>` top line, or carries on as the plain role if it cannot read it, and never copies the address into pull requests, commits, specs or chat. The two green-checks lines are one line again, so the block stays at 18 lines. The address is not in this guide; the owner's copy from Connections adds it as one last line.
 
 What a project does: Replace the rules in the project's instructions with the new block, once the owner agrees, keep the Default model line and add the Agent library line from the owner's copy.
 

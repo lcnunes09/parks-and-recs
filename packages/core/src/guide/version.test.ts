@@ -17,7 +17,7 @@ const RULES_FINGERPRINTS = new Map<number, string>([
   [4, "288cc640e0fa402d"],
   [5, "51b5185550ff001a"],
   [6, "0f3cc247a3a25bd8"],
-  [7, "cba5f8698fc74acc"],
+  [7, "fe09182bdaf81c79"],
 ]);
 
 const fingerprint = (text: string): string => createHash("sha256").update(text).digest("hex").slice(0, 16);

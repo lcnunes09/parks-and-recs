@@ -41,6 +41,26 @@ describe("the agent library rule (guide version 7)", () => {
     expect(guideBlock()).not.toContain("Agent library:");
   });
 
+  it("says a thread never copies the library address into pull requests, commits, specs or chat", () => {
+    const rule = STANDING_RULES.find((line) => line.includes("agent library")) ?? "";
+    expect(rule).toMatch(/never copy (that|the) address into pull requests, commits, specs or chat/i);
+  });
+
+  it("holds no library-style address or relay host in the public guide or the cloud setup doc", () => {
+    const cloudDoc = readFileSync(
+      new URL("../../../../docs/cloud-project-setup.md", import.meta.url),
+      "utf8",
+    );
+    for (const [name, text] of [
+      ["the guide", guide],
+      ["the cloud setup doc", cloudDoc],
+    ] as const) {
+      expect(text, name).not.toMatch(/\/l\/[0-9a-f]{32}/);
+      expect(text, name).not.toMatch(/Agent library:\s*\S/);
+      expect(text, name).not.toMatch(/https?:\/\/[^\s<>]*workers\.dev/);
+    }
+  });
+
   it("is told in the guide's changelog", () => {
     expect(guide).toMatch(/^### Version 7$/m);
     expect(guide.split("\n")).toContain("Guide version: 7");
