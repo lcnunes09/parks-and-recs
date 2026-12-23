@@ -114,6 +114,31 @@ describe("FunDesk banter", () => {
     expect(write).not.toHaveBeenCalled();
   });
 
+  it("keeps a safety margin: a wallet with room only for the bare estimate means no call (real use runs higher)", async () => {
+    // Learn the prompt's size from a first call on a fresh desk.
+    const probe = desk();
+    await probe.fun.banter(cafe());
+    const [prompt] = probe.write.mock.calls[0] as [Prompt, number];
+    const bare = Math.ceil((prompt.system.length + prompt.user.length) / 3) + 120;
+    const secondShare = Math.floor(bare / 2); // the second speaker pays the smaller share
+
+    const ledger = new MemorySpendLedger();
+    ledger.record([
+      {
+        at: "",
+        day: "2026-12-05",
+        purse: "fun",
+        agent: "reviewer",
+        activity: "banter",
+        tokens: 10_000 - secondShare,
+      },
+    ]);
+    const { fun, write } = desk({ ledger });
+
+    expect(await fun.banter(cafe())).toBeUndefined();
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it("makes at most one banter call a minute for the whole office", async () => {
     const { fun, write, later } = desk();
 
