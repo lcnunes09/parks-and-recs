@@ -28,9 +28,9 @@
 ## 5. Reporting the version
 - [x] 5.1 Failing tests (hooks): `Agent:` read from the top lines; unsafe or non-numeric version dropped alone;
       nothing else sent
-- [ ] 5.2 Failing tests (server/core): a thread naming a library agent shows it; a newer version is a quiet note,
+- [x] 5.2 Failing tests (server/core): a thread naming a library agent shows it; a newer version is a quiet note,
       never in Needs you; the row says "reported"
-- [ ] 5.3 Implement
+- [x] 5.3 Implement
 
 ## 6. Office view
 - [ ] 6.1 Design check against the approved drawing: screenshots, light and dark, desktop and phone, of Details with

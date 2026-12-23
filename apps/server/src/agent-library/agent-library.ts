@@ -1,4 +1,5 @@
 import {
+  agentKeyOf,
   AGENT_SLUG,
   checkIndexText,
   checkLine,
@@ -91,6 +92,13 @@ export class AgentLibrary {
   list(): EffectiveAgent[] {
     const slugs = new Set([...this.deps.shipped().map((a) => a.slug), ...this.deps.book.slugs()]);
     return [...slugs].sort().flatMap((slug) => this.effective(slug) ?? []);
+  }
+
+  /** Each agent's current version by its name (any capitals and spacing), for rows that report a version. */
+  versions(): Record<string, number> {
+    return Object.fromEntries(
+      this.list().map((agent) => [agentKeyOf(agent.definition.name), agent.definition.version]),
+    );
   }
 
   /** Owner versions, newest first. */

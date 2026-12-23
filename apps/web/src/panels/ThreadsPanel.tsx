@@ -83,6 +83,8 @@ export interface ThreadsPanelProps {
   readonly pullRequestReadAt?: ReadonlyMap<string, number>;
   /** The release cards on the desk, so a Ship row says where its release stands. */
   readonly releaseCards?: Pick<ReleasesView, "open" | "held" | "done">;
+  /** Each library agent's current version by name, so a row can say a newer one exists (shared-agent-library). */
+  readonly agentVersions?: Readonly<Record<string, number>>;
 }
 
 const MARK = { done: "✓", now: "●", todo: "–" } as const;
@@ -237,6 +239,12 @@ function Row({
           </div>
         )}
       </div>
+      {row.agentLine !== undefined && (
+        <p className="agent-line">
+          {row.agentLine.words}
+          {row.agentLine.newer !== undefined && <span className="agent-newer"> · {row.agentLine.newer}</span>}
+        </p>
+      )}
       {row.roleMissing === true && props.onChooseRole !== undefined && row.sessionId !== undefined && (
         <RolePicker title={row.title} sessionId={row.sessionId} onChooseRole={props.onChooseRole} />
       )}
@@ -478,6 +486,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
     ...(props.pullRequestUnread !== undefined ? { pullRequestUnread: props.pullRequestUnread } : {}),
     ...(props.pullRequestReadAt !== undefined ? { pullRequestReadAt: props.pullRequestReadAt } : {}),
     ...(props.releaseCards !== undefined ? { releases: props.releaseCards } : {}),
+    ...(props.agentVersions !== undefined ? { agentVersions: props.agentVersions } : {}),
   });
   const [showFolded, setShowFolded] = useState(false);
   const panelRef = useRef<HTMLElement>(null);

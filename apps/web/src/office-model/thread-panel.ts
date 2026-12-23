@@ -1,4 +1,5 @@
 import {
+  agentKeyOf,
   approvalWords,
   featureCandidate,
   loneCandidate,
@@ -101,6 +102,8 @@ export interface PanelRow {
   readonly stateWords: string;
   /** What the teammate is doing right now, in the office's words for the tool; absent when it adds nothing. */
   readonly doing?: string;
+  /** The library agent the thread reported, as a quiet line; a claim of the thread, never an ask (shared-agent-library). */
+  readonly agentLine?: { readonly words: string; readonly newer?: string };
   /** What the thread waits for when it asked for something. */
   readonly ask?: WaitingWords;
   /** The step ("Design", "Spec") whose finished work waits for your approval, when nothing else is asked. */
@@ -211,6 +214,29 @@ export interface ThreadPanelInput {
   readonly pullRequestUnread?: UnreadLookup;
   /** The release cards on the desk, so a Ship row can say where its release stands. Absent: the usual words. */
   readonly releases?: Pick<ReleasesView, "open" | "held" | "done">;
+  /** Each library agent's current version by its name (any capitals and spacing), to say a newer one exists. */
+  readonly agentVersions?: Readonly<Record<string, number>>;
+}
+
+/** "Agent: iOS builder · reported v3", with "v5 is newer" when the library moved on. Nothing when none was reported. */
+const agentLineField = (
+  agent: Parameters<typeof agentLineOf>[0],
+  versions: Readonly<Record<string, number>>,
+): { agentLine?: NonNullable<PanelRow["agentLine"]> } => {
+  const line = agentLineOf(agent, versions);
+  return line === undefined ? {} : { agentLine: line };
+};
+
+function agentLineOf(
+  agent: { readonly name: string; readonly version: number } | undefined,
+  versions: Readonly<Record<string, number>>,
+): PanelRow["agentLine"] {
+  if (agent === undefined) return undefined;
+  const current = new Map(Object.entries(versions)).get(agentKeyOf(agent.name));
+  const words = `Agent: ${agent.name} · reported v${String(agent.version)}`;
+  return current !== undefined && current > agent.version
+    ? { words, newer: `v${String(current)} is newer` }
+    : { words };
 }
 
 const NO_FACTS: PullRequestFacts = new Map();
@@ -449,6 +475,7 @@ function featureRow(
   rows: readonly AgentRow[],
   now: number,
   releases?: readonly ReleaseEntry[],
+  agentVersions: Readonly<Record<string, number>> = {},
 ): PanelRow {
   const stages = feature.steps.map((s) => s.stage);
   const current = feature.waiting ?? feature.stage;
@@ -507,6 +534,7 @@ function featureRow(
     state,
     stateWords,
     ...(doing !== undefined ? { doing } : {}),
+    ...agentLineField(live?.agent, agentVersions),
     ...(ask !== undefined ? { ask } : {}),
     ...(feature.waiting !== undefined && ask === undefined
       ? { approvalStep: stageWord(feature.waiting) }
@@ -544,7 +572,13 @@ function featureRow(
   };
 }
 
-function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number, names: ProjectNames): PanelRow {
+function loneRow(
+  thread: LoneRow,
+  rows: readonly AgentRow[],
+  now: number,
+  names: ProjectNames,
+  agentVersions: Readonly<Record<string, number>> = {},
+): PanelRow {
   const holder = holderOf(rows, thread.teammate, thread.model);
   const holderRow = rows.find((r) => r.agentId === thread.teammate);
   let state: RowState = "quiet";
@@ -578,6 +612,7 @@ function loneRow(thread: LoneRow, rows: readonly AgentRow[], now: number, names:
     state,
     stateWords,
     ...(doing !== undefined ? { doing } : {}),
+    ...agentLineField(live?.agent, agentVersions),
     ...(thread.waiting !== undefined ? { ask: thread.waiting } : {}),
     ...pullRequestRefsOf(thread.pullRequests, thread.pullRequest),
     steps: thread.stage === undefined ? [] : stepsOf([thread.stage], thread.stage, rows),
@@ -893,11 +928,12 @@ export function buildThreadPanel({
   pullRequestReadAt = NO_READ_AT,
   pullRequestUnread = NO_UNREAD,
   releases,
+  agentVersions = {},
 }: ThreadPanelInput): ThreadPanel {
   const cards = releases === undefined ? undefined : [...releases.open, ...releases.held, ...releases.done];
   const every: PanelRow[] = [
-    ...features.map((f) => featureRow(f, rows, now, cards)),
-    ...threads.lone.map((t) => loneRow(t, rows, now, names)),
+    ...features.map((f) => featureRow(f, rows, now, cards, agentVersions)),
+    ...threads.lone.map((t) => loneRow(t, rows, now, names, agentVersions)),
     ...lineRows(threads, rows, now, names),
     ...(threads.chats ?? []).map(chatRow),
   ];

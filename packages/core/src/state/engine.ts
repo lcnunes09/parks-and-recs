@@ -34,6 +34,8 @@ export interface SessionState {
   readonly role?: ThreadRole;
   /** Set by seating only, never by a note: the thread is seated and named no role, so it sits at a holding place. */
   readonly roleMissing?: true;
+  /** The library agent and version the thread said it followed; a claim by the thread, never checked (shared-agent-library). */
+  readonly agent?: { readonly name: string; readonly version: number };
   /** The feature (branch topic) the session works on (work-pipeline); like the kind, the first one sticks. */
   readonly feature?: string;
   /** The session's branch name; the newest one reported wins (fix-thread-names-and-status). */
@@ -151,6 +153,11 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
   // The first role found sticks: the labelled line of the first message, else the title tag.
   const role = previous?.role ?? roleOfKey(event.role) ?? roleOfTitle(sessionName);
   const device = event.device ?? previous?.device;
+  // The newest whole report wins; a name or a version alone was already dropped when the note was read.
+  const agent =
+    event.agentName !== undefined && event.agentVersion !== undefined
+      ? { name: event.agentName, version: event.agentVersion }
+      : previous?.agent;
   const cloudEnv = event.cloudEnv ?? previous?.cloudEnv;
   const startedFrom = event.startedFrom ?? previous?.startedFrom;
   const threadId = event.threadId ?? previous?.threadId;
@@ -175,6 +182,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
     ...(kind !== undefined ? { kind } : {}),
     ...(role !== undefined ? { role } : {}),
     ...(feature !== undefined ? { feature } : {}),
+    ...(agent !== undefined ? { agent } : {}),
     ...(branch !== undefined ? { branch } : {}),
     ...(chat ? { chat: true as const } : {}),
     ...(reviewStartedAt !== undefined ? { reviewStartedAt } : {}),

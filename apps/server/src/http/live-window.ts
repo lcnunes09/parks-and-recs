@@ -90,6 +90,8 @@ export interface LiveWindowDeps {
   readonly projectNames?: Pick<ProjectNameSettings, "view" | "rename">;
   /** What is and is not connected, and the environments you named (connect-every-project). */
   readonly connections?: Pick<ConnectionSettings, "view" | "addEnvironment">;
+  /** Each library agent's current version by name, so a row can say a newer one exists (shared-agent-library). */
+  readonly agentVersions?: () => Record<string, number>;
   /** The office code: the card, the requests to join and the owner's answers (join-with-office-code). */
   readonly officeCode?: Pick<OfficeCodeCard, "view" | "reveal" | "answer" | "setApproval" | "make">;
 }
@@ -321,6 +323,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       ...(deps.plan !== undefined ? { plan: deps.plan() } : {}),
       ...(deps.officeCode !== undefined ? { officeCode: deps.officeCode.view() } : {}),
       ...(deps.connections !== undefined ? { connections: deps.connections.view() } : {}),
+      ...(deps.agentVersions !== undefined ? { agentVersions: deps.agentVersions() } : {}),
     });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
@@ -346,6 +349,8 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
         send({ type: "releases", releases: deps.releases.view() });
       if (message.kind === "joins_changed" && deps.officeCode !== undefined)
         send({ type: "office_code", officeCode: deps.officeCode.view() });
+      if (message.kind === "agent_library_changed" && deps.agentVersions !== undefined)
+        send({ type: "agent_versions", agentVersions: deps.agentVersions() });
       if (message.kind === "connections_changed" && deps.connections !== undefined)
         send({ type: "connections", connections: deps.connections.view() });
       if (message.kind === "project_names_changed") send({ type: "project_names", names: message.names });

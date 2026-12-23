@@ -74,8 +74,10 @@ const panel = (over: {
   features?: FeatureView[];
   threads?: ThreadBoard;
   names?: Record<string, string>;
+  agentVersions?: Readonly<Record<string, number>>;
 }) =>
   buildThreadPanel({
+    ...(over.agentVersions === undefined ? {} : { agentVersions: over.agentVersions }),
     rows: over.rows ?? team,
     features: over.features ?? [],
     threads: over.threads ?? NO_THREADS,
@@ -1827,5 +1829,62 @@ describe("the no project name warning (report-project-name-for-every-thread)", (
         },
       }).groups[0]?.rows ?? [];
     expect(row).toMatchObject({ projectMissing: true });
+  });
+});
+
+describe("the agent line of a row (shared-agent-library)", () => {
+  const live = (agent?: { name: string; version: number }) => ({
+    state: "thinking" as const,
+    lastEventAt: NOW,
+    ...(agent === undefined ? {} : { agent }),
+  });
+  const lineOf = (
+    row: LoneRow,
+    agentVersions?: Record<string, number>,
+  ): { words: string; newer?: string } | undefined =>
+    panel({
+      threads: { lone: [row], waiting: [] },
+      ...(agentVersions === undefined ? {} : { agentVersions }),
+    }).groups[0]?.rows[0]?.agentLine;
+
+  it("says which agent and version a thread reported, as a report", () => {
+    expect(lineOf(lone({ live: live({ name: "iOS builder", version: 3 }) }))).toEqual({
+      words: "Agent: iOS builder · reported v3",
+    });
+  });
+
+  it("adds a quiet note when the library has a newer version, matching the name in any capitals", () => {
+    expect(lineOf(lone({ live: live({ name: "iOS builder", version: 3 }) }), { "ios builder": 5 })).toEqual({
+      words: "Agent: iOS builder · reported v3",
+      newer: "v5 is newer",
+    });
+  });
+
+  it("says nothing extra when the thread ran the current or a later version, or the library does not know it", () => {
+    const row = lone({ live: live({ name: "iOS builder", version: 5 }) });
+    expect(lineOf(row, { "ios builder": 5 })).toEqual({ words: "Agent: iOS builder · reported v5" });
+    expect(lineOf(row, { "ios builder": 4 })).toEqual({ words: "Agent: iOS builder · reported v5" });
+    expect(lineOf(row, { other: 9 })).toEqual({ words: "Agent: iOS builder · reported v5" });
+  });
+
+  it("shows nothing when no agent was reported", () => {
+    expect(lineOf(lone({ live: live() }))).toBeUndefined();
+  });
+
+  it("is also on a feature's row, from the holder's thread", () => {
+    const withAgent = feature({ live: live({ name: "iOS builder", version: 3 }) });
+    const row = panel({ features: [withAgent] }).groups[0]?.rows[0];
+    expect(row?.agentLine?.words).toBe("Agent: iOS builder · reported v3");
+  });
+
+  it("is never an ask and never changes what needs you", () => {
+    const quiet = panel({
+      threads: { lone: [lone({ live: live({ name: "iOS builder", version: 3 }) })], waiting: [] },
+      agentVersions: { "ios builder": 5 },
+    });
+    expect(quiet.groups[0]?.rows[0]?.ask).toBeUndefined();
+    expect(panelCounts(quiet)).toEqual(
+      panelCounts(panel({ threads: { lone: [lone({ live: live() })], waiting: [] } })),
+    );
   });
 });
