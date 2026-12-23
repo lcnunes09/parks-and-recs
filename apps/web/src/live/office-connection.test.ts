@@ -389,6 +389,22 @@ describe("parseMessage: pull requests (read-pr-state-for-phases)", () => {
     });
   });
 
+  it("keeps a repository heard from notes, with its own unreachable state", () => {
+    const message = parseMessage(
+      JSON.stringify({
+        type: "pull_requests",
+        pullRequests: {
+          status: "connected",
+          records: [],
+          repos: [{ repo: "me/game", source: "notes", state: "unreachable" }],
+        },
+      }),
+    );
+    expect(message).toMatchObject({
+      pullRequests: { repos: [{ repo: "me/game", source: "notes", state: "unreachable" }] },
+    });
+  });
+
   it("ignores a reading with an unknown status", () => {
     expect(
       parseMessage(JSON.stringify({ type: "pull_requests", pullRequests: { status: "wat", records: [] } })),

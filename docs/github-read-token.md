@@ -124,3 +124,8 @@ npm run office:github-repos -- status owner/repo#12
 ```
 
 The second form also says what GitHub reports for that one pull request (open, draft, merged or closed).
+
+The command also checks repositories the office heard of from thread notes (marked "from notes"). It asks the
+running office on this computer for their names, so keep the office running when you use it. Each repository is
+tracked on its own: if one cannot be reached three times in a row it is marked on its own line in the Control tower,
+and the other repositories keep their check chips and "Ready to merge" entries.

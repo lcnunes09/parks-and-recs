@@ -1,5 +1,6 @@
 import {
   healthByPullRequest,
+  unreadLookup,
   readyToMergePullRequests,
   type PullRequestRecord,
   type PullRequestSource,
@@ -519,5 +520,114 @@ describe("looking up old pull requests the list no longer shows (clear-stale-row
     await watch.poll();
     expect(healthByPullRequest(watch.reading()).has("o/r#12")).toBe(false);
     expect(watch.reading().records.find((r) => r.number === 12)?.unread).toBeDefined();
+  });
+});
+
+describe("one repository failing does not hide the others (keep-github-reading-per-repository)", () => {
+  const inRepo = (
+    repo: string,
+    number: number,
+    state: PullRequestRecord["state"] = "open",
+  ): PullRequestRecord => ({
+    repo,
+    number,
+    branch: "b",
+    state,
+  });
+
+  /** A source that answers each repository by name; an Error rejects, so one repository can fail on its own. */
+  function twoRepos(answers: Record<string, readonly PullRequestRecord[] | Error>) {
+    const source: PullRequestSource = {
+      list: (repo) => {
+        // eslint-disable-next-line security/detect-object-injection -- test table
+        const answer = answers[repo] ?? [];
+        return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+      },
+    };
+    const watch = new PullRequestWatch({
+      source,
+      repos: ["me/office", "me/game"].map((repo): ReadRepo => ({ repo, source: "clone" })),
+      hasToken: true,
+      changed: () => undefined,
+    });
+    return { watch, answers };
+  }
+
+  it("keeps the reading connected and every other repository's records while one repository keeps failing", async () => {
+    const { watch } = twoRepos({
+      "me/office": [inRepo("me/office", 1)],
+      "me/game": new Error("down"),
+    });
+    for (let i = 0; i < 5; i += 1) await watch.poll();
+    const reading = watch.reading();
+    expect(reading.status).toBe("connected");
+    expect(reading.records).toEqual([inRepo("me/office", 1)]);
+    expect(reading.repos).toEqual([
+      { repo: "me/office", source: "clone", state: "read" },
+      { repo: "me/game", source: "clone", state: "unreachable" },
+    ]);
+    // The reading as a whole works, so no "could not reach GitHub" headline: the repository's own line says it.
+    expect(reading.problem).toBeUndefined();
+  });
+
+  it("marks the failing repository only after three failures in a row, and keeps its last good records until then", async () => {
+    const answers: Record<string, readonly PullRequestRecord[] | Error> = {
+      "me/office": [inRepo("me/office", 1)],
+      "me/game": [inRepo("me/game", 7)],
+    };
+    const { watch } = twoRepos(answers);
+    await watch.poll();
+    answers["me/game"] = new Error("down");
+    await watch.poll();
+    await watch.poll();
+    expect(watch.reading().repos?.map((r) => r.state)).toEqual(["read", "read"]);
+    expect(watch.reading().records).toHaveLength(2);
+    await watch.poll();
+    expect(watch.reading().repos?.map((r) => r.state)).toEqual(["read", "unreachable"]);
+    // What the failing repository once said is not trusted any more: only the healthy one speaks.
+    expect(watch.reading().records).toEqual([inRepo("me/office", 1)]);
+  });
+
+  it("brings a failing repository back as soon as it answers", async () => {
+    const answers: Record<string, readonly PullRequestRecord[] | Error> = {
+      "me/office": [inRepo("me/office", 1)],
+      "me/game": new Error("down"),
+    };
+    const { watch } = twoRepos(answers);
+    for (let i = 0; i < 3; i += 1) await watch.poll();
+    answers["me/game"] = [inRepo("me/game", 7)];
+    await watch.poll();
+    expect(watch.reading()).toMatchObject({ status: "connected" });
+    expect(watch.reading().problem).toBeUndefined();
+    expect(watch.reading().repos?.map((r) => r.state)).toEqual(["read", "read"]);
+    expect(watch.reading().records).toHaveLength(2);
+  });
+
+  it("goes old only when every repository that is not refused keeps failing", async () => {
+    const { watch } = twoRepos({ "me/office": new Error("down"), "me/game": new Error("down") });
+    for (let i = 0; i < 3; i += 1) await watch.poll();
+    expect(watch.reading().status).toBe("old");
+  });
+
+  it("still drops a refused repository on its own, next to one that keeps failing", async () => {
+    const { watch } = twoRepos({
+      "me/office": new GithubRefusedError(404),
+      "me/game": [inRepo("me/game", 7)],
+    });
+    await watch.poll();
+    expect(watch.reading().status).toBe("connected");
+    expect(watch.reading().repos?.map((r) => r.state)).toEqual(["refused", "read"]);
+    expect(watch.reading().records).toEqual([inRepo("me/game", 7)]);
+  });
+
+  it("says a pull request of the failing repository could not be read, and the others are as before", async () => {
+    const { watch } = twoRepos({
+      "me/office": [inRepo("me/office", 1)],
+      "me/game": new Error("down"),
+    });
+    for (let i = 0; i < 3; i += 1) await watch.poll();
+    const unread = unreadLookup(watch.reading());
+    expect(unread("me/game#7")).toBe("read-failed");
+    expect(unread("me/office#99")).toBe("not-yet");
   });
 });

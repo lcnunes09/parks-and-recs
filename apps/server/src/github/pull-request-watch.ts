@@ -59,7 +59,8 @@ export class PullRequestWatch {
   private readonly missed = new Map<string, { readonly times: number; readonly retryAt: number }>();
   private pass = 0;
   private status: PullRequestReading["status"];
-  private failures = 0;
+  /** Failures in a row, by repository: one repository that cannot be reached must not spoil the others. */
+  private readonly repoFailures = new Map<string, number>();
   private wait = WATCH_MIN_MS;
   private told = "";
   private checkedAt: number | undefined;
@@ -121,6 +122,7 @@ export class PullRequestWatch {
     if (current.length === 0 || !this.deps.hasToken) return WATCH_MAX_MS;
     let failed = false;
     let refused = 0;
+    const failedNow = new Set<string>();
     // One pass over every repository, so the cap on detail reads is shared between them.
     this.deps.source.beginPass?.();
     try {
@@ -128,14 +130,21 @@ export class PullRequestWatch {
         try {
           this.byRepo.set(repo, [...(await this.deps.source.list(repo))]);
           this.states.set(repo, "read");
+          this.repoFailures.delete(repo);
         } catch (error) {
           if (error instanceof GithubRefusedError) {
             // The token cannot see this one: drop what it said and carry on with the others.
             this.byRepo.delete(repo);
             this.states.set(repo, "refused");
             refused += 1;
+            this.repoFailures.delete(repo);
           } else {
             failed = true;
+            failedNow.add(repo);
+            const times = (this.repoFailures.get(repo) ?? 0) + 1;
+            this.repoFailures.set(repo, times);
+            // Three in a row: this repository is marked on its own and no longer speaks for its pull requests.
+            if (times >= FAILURES_BEFORE_OLD) this.states.set(repo, "unreachable");
           }
         }
       }
@@ -143,7 +152,15 @@ export class PullRequestWatch {
     } finally {
       this.deps.source.endPass?.();
     }
-    const all = current.flatMap((r) => [...(this.byRepo.get(r.repo) ?? []), ...this.foundIn(r.repo)]);
+    // Every repository that is not refused keeps failing: nothing is left to trust, so the whole reading goes old.
+    const live = current.filter((r) => this.states.get(r.repo) !== "refused");
+    const allDown = live.length > 0 && live.every((r) => this.states.get(r.repo) === "unreachable");
+    // An unreachable repository's last answer is kept only when the whole reading is old (and shows no status anyway).
+    const all = current.flatMap((r) =>
+      this.states.get(r.repo) === "unreachable" && !allDown
+        ? []
+        : [...(this.byRepo.get(r.repo) ?? []), ...this.foundIn(r.repo)],
+    );
     const changed = JSON.stringify(all) !== JSON.stringify(this.records);
     this.records = all;
     this.checkedAt = Date.now();
@@ -153,15 +170,29 @@ export class PullRequestWatch {
       this.tell();
       return WATCH_MAX_MS;
     }
-    if (failed) {
-      this.failures += 1;
-      if (this.failures >= FAILURES_BEFORE_OLD) this.status = "old";
+    if (allDown) {
+      this.status = "old";
       this.tell();
-      return Math.min(WATCH_MIN_MS * 2 ** Math.min(this.failures, 4), WATCH_MAX_MS);
+      const worst = Math.max(...live.map((r) => this.repoFailures.get(r.repo) ?? 0));
+      return Math.min(WATCH_MIN_MS * 2 ** Math.min(worst, 4), WATCH_MAX_MS);
     }
-    this.failures = 0;
+    // Nothing has answered yet (a first read that failed): there is no reading to call connected.
+    if (!live.some((r) => this.states.get(r.repo) === "read")) {
+      this.tell();
+      const worst = Math.max(...[...failedNow].map((repo) => this.repoFailures.get(repo) ?? 0));
+      return Math.min(WATCH_MIN_MS * 2 ** Math.min(worst, 4), WATCH_MAX_MS);
+    }
+    // At least one repository answered: the reading stays connected, and a failing one is marked on its own.
     this.status = "connected";
+    // The reading works: a failing repository is named in the repository list, not as a problem with the whole.
+    this.problem = undefined;
+    // A repository that failed this pass backs the next read off a little, but the others keep their pace.
     this.wait = changed ? WATCH_MIN_MS : Math.min(this.wait * 2, WATCH_MAX_MS);
+    if (failed) {
+      this.tell();
+      const worst = Math.max(...[...failedNow].map((repo) => this.repoFailures.get(repo) ?? 0));
+      return Math.min(this.wait, Math.min(WATCH_MIN_MS * 2 ** Math.min(worst, 4), WATCH_MAX_MS));
+    }
     // The first good read is news even when it finds nothing: the office goes from not connected to connected.
     this.tell();
     return this.wait;
