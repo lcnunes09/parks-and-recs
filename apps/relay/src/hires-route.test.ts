@@ -203,7 +203,7 @@ describe("PUT /hires/:id (the owner's answer)", () => {
     expect((await call("/hires", send("POST", intro(), WRITE))).status).toBe(202);
   });
 
-  it("refuses to hire a thirteenth", async () => {
+  it("accepts a thirteenth hire and every one after it", async () => {
     const { call } = relay();
     for (let i = 0; i < 12; i += 1) {
       await call("/hires", send("POST", intro(`h${String(i)}`), WRITE));
@@ -211,7 +211,10 @@ describe("PUT /hires/:id (the owner's answer)", () => {
     }
     await call("/hires", send("POST", intro("one-more"), WRITE));
 
-    expect((await call("/hires", send("POST", intro("again"), WRITE))).status).toBe(409);
+    expect(
+      (await call("/hires/one-more", send("PUT", recordFor("one-more", "hired"), COMPUTER))).status,
+    ).toBe(200);
+    expect((await call("/hires", send("POST", intro("again"), WRITE))).status).toBe(202);
   });
 
   it("refuses an introduction from an agent that is hired or let go", async () => {
