@@ -249,6 +249,27 @@ describe("GET /live", () => {
       });
     });
 
+    it("refuses a library request sent before the key: the window is closed and nothing is answered", async () => {
+      const { port } = await setup({ agentLibrary: agentLibrary(library()) });
+      const { socket, received, closed } = await openWindow(port);
+      socket.send(JSON.stringify({ type: "library_open", slug: "builder" }));
+      expect((await closed).code).toBe(1008);
+      expect(received).toEqual([]);
+    });
+
+    it("sends cards with exactly the card fields and no words of the agent", async () => {
+      const { port } = await setup({ agentLibrary: agentLibrary(library()) });
+      const { socket, received } = await openWindow(port);
+      socket.send(TOKEN);
+      await eventually(() => {
+        expect(received[0]).toMatchObject({ type: "snapshot" });
+      });
+      const cards = (received[0] as { library: Record<string, unknown>[] }).library;
+      expect(Object.keys(cards[0] ?? {}).sort()).toEqual(Object.keys(card).sort());
+      for (const field of ["rules", "description", "model", "tools", "projects"])
+        expect(cards[0]).not.toHaveProperty(field);
+    });
+
     it("answers an opened agent to the asking window only, and says so when there is none", async () => {
       const { port } = await setup({ agentLibrary: agentLibrary(library()) });
       const asking = await openWindow(port);
