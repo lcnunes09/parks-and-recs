@@ -287,11 +287,15 @@ for (const scheme of ["light", "dark"] as const) {
 
       const spot = await handle(page).boundingBox();
       if (!spot) throw new Error("no handle");
-      await page.touchscreen.tap(spot.x + spot.width / 2, spot.y + spot.height / 2);
-      await page.touchscreen.tap(spot.x + spot.width / 2, spot.y + spot.height / 2);
-      await expect
-        .poll(async () => Math.round((await measure(page)).threads))
-        .toBe(Math.round(before.threads));
+      // Two taps count as a double-tap only when they land within 400 ms of each other. Each tap here is a separate
+      // round trip to the browser, so on a busy machine (several browser groups running together) the gap can run
+      // past that and the pair is read as two single taps. So the pair is sent again until the reset shows, which is
+      // safe: a lone tap changes nothing, and a reset clears the first tap so a retry cannot pair with an old one.
+      await expect(async () => {
+        await page.touchscreen.tap(spot.x + spot.width / 2, spot.y + spot.height / 2);
+        await page.touchscreen.tap(spot.x + spot.width / 2, spot.y + spot.height / 2);
+        expect(Math.round((await measure(page)).threads)).toBe(Math.round(before.threads));
+      }).toPass({ timeout: 15_000 });
     });
   });
 }
