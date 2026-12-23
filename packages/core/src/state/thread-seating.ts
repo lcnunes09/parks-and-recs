@@ -53,11 +53,8 @@ export interface Seat {
   readonly skill?: string;
 }
 
-/** How many extras the office hires at once unless the owner says otherwise. */
-export const DEFAULT_MAX_EXTRAS = 4;
-
 export interface SeatingOptions {
-  /** The most extras held at one moment; past it work waits in a queue. Zero never hires. */
+  /** The most extras held at one moment, only when the owner sets one: absent means no limit. Zero never hires. */
   readonly maxExtras?: number;
   /** Names already used by regular teammates and hires. An extra never takes one (capitals do not matter). */
   readonly reservedNames?: readonly string[];
@@ -74,8 +71,8 @@ const extraName = (index: number): string => {
  * Seats every thread. Threads are taken in the order they are ready (they start, or stop waiting); ties go by
  * session id, then key. Each takes, among the teammates not held by an earlier thread still running:
  * 1. the free teammate whose role it named (a thread with no role uses the unknown-work list, a holding place);
- * 2. otherwise a hire: an extra with the same role, while fewer than `maxExtras` extras are held, in total, for
- *    every project and role;
+ * 2. otherwise a hire: an extra with the same role (always, unless the owner set `maxExtras`, which counts the
+ *    extras of each role separately);
  * 3. otherwise it waits, first come first served, until a teammate with that role or any extra lets go.
  * Never a teammate whose role does not fit just because they are free. Nothing here looks at the project.
  */
@@ -83,7 +80,7 @@ export function seatThreads(
   inputs: readonly SeatingInput[],
   options: SeatingOptions = {},
 ): Map<string, Seat> {
-  const maxExtras = options.maxExtras ?? DEFAULT_MAX_EXTRAS;
+  const maxExtras = options.maxExtras ?? Number.POSITIVE_INFINITY;
   const reserved = new Set((options.reservedNames ?? []).map((name) => name.trim().toLowerCase()));
   const isReserved = (name: string) => reserved.has(name.toLowerCase());
   interface Pending {
@@ -97,7 +94,7 @@ export function seatThreads(
     a.input.key.localeCompare(b.input.key);
   const pending: Pending[] = inputs.map((input) => ({ input, ready: input.start }));
   const seats = new Map<string, Seat>();
-  let holding: { readonly agentId: string; readonly end: number }[] = [];
+  let holding: { readonly agentId: string; readonly end: number; readonly skill: string }[] = [];
 
   while (pending.length > 0) {
     pending.sort(byOrder);
@@ -110,7 +107,9 @@ export function seatThreads(
     const skill = candidates[0] ?? "";
     const waited = ready > input.start ? { waitedSince: input.start, skill } : {};
     const free = candidates.find((id) => !taken.has(id));
-    const hired = holding.filter((held) => held.agentId.startsWith(EXTRA_PREFIX)).length;
+    const hired = holding.filter(
+      (held) => held.agentId.startsWith(EXTRA_PREFIX) && held.skill === skill,
+    ).length;
 
     let seat: Seat | undefined;
     if (free !== undefined) {
@@ -134,12 +133,16 @@ export function seatThreads(
     }
     if (seat !== undefined) {
       seats.set(input.key, seat);
-      holding.push({ agentId: seat.agentId, end: input.end });
+      holding.push({ agentId: seat.agentId, end: input.end, skill });
       continue;
     }
     // Nobody with the role is free and no hire slot is open: wait for the first of them to let go.
     const letsGo = holding
-      .filter((held) => candidates.includes(held.agentId) || held.agentId.startsWith(EXTRA_PREFIX))
+      .filter(
+        (held) =>
+          candidates.includes(held.agentId) ||
+          (held.agentId.startsWith(EXTRA_PREFIX) && held.skill === skill),
+      )
       .map((held) => held.end);
     const until = letsGo.length > 0 ? Math.min(...letsGo) : Number.POSITIVE_INFINITY;
     if (until >= input.end) {

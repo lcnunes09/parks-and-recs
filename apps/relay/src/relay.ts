@@ -188,11 +188,8 @@ async function hiresRoute(request: Request, url: URL, key: string, deps: RelayDe
     if (!parsed.ok) return json(400, { errors: parsed.errors.map((error) => error.reason) });
     const result = mailbox.introduce(parsed.introduction);
     if (result === "taken") return text(202, "");
-    if (result === "too-many-waiting") return text(429, "five requests are waiting already");
-    return text(
-      409,
-      result === "already-known" ? "this agent is already known" : "twelve agents are hired already",
-    );
+    if (result === "too-fast") return text(429, "try again shortly");
+    return text(409, "this agent is already known");
   }
   const parsed = parseHireRecord(raw);
   if (!parsed.ok || parsed.record.agentId !== id) return text(400, "the answer is not valid");

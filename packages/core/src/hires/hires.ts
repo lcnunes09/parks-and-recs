@@ -6,9 +6,6 @@ import type { Introduction } from "./introduction.ts";
 /** What a hired agent is called in the team list. The office reads this only in the hire code (decision 11). */
 export const HIRED_KIND = "hired-agent";
 
-/** At most this many agents hired, and requests waiting, at once. */
-export const HIRE_LIMITS = { hired: 12, waiting: 5 } as const;
-
 /** "declined" is a tombstone: it tells every computer to forget a waiting request, and may be introduced again. */
 export type HireStatus = "pending" | "hired" | "retired" | "declined";
 
@@ -65,7 +62,7 @@ export function freeName(
 
 export type AdmitResult =
   | { readonly ok: true; readonly record: HireRecord; readonly nameChanged: boolean }
-  | { readonly ok: false; readonly reason: "too-many-waiting" | "too-many-hired" | "already-known" };
+  | { readonly ok: false; readonly reason: "already-known" };
 
 /**
  * Turns an introduction into a waiting request, or says why not. A hired or let-go agent is never re-introduced
@@ -80,12 +77,6 @@ export function admit(
   const existing = records.find((r) => r.agentId === introduction.agentId);
   if (existing !== undefined && (existing.status === "hired" || existing.status === "retired"))
     return { ok: false, reason: "already-known" };
-  if (existing?.status !== "pending") {
-    if (records.filter((r) => r.status === "pending").length >= HIRE_LIMITS.waiting)
-      return { ok: false, reason: "too-many-waiting" };
-    if (records.filter((r) => r.status === "hired").length >= HIRE_LIMITS.hired)
-      return { ok: false, reason: "too-many-hired" };
-  }
   const { name, changed } = freeName(introduction.name, takenNames);
   return {
     ok: true,

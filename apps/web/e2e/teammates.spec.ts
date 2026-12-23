@@ -20,12 +20,12 @@ async function open(page: Page): Promise<void> {
 const thread = (sessionId: string, sessionName: string, extra: Record<string, string> = {}) =>
   office.post("prompt_received", "generalist", { sessionId, sessionName, ...extra });
 
-test("the Board switches to a Teammates view with a count line, extras and a held thread", async ({
+test("the Board switches to a Teammates view with a count line, an extra for every busy thread and a held thread", async ({
   page,
 }) => {
   await open(page);
-  // Builder threads: the first sits with Leo, the next four are hired extras, and the sixth waits in line (the
-  // limit is four extras). One more thread names no role.
+  // Builder threads: the first sits with Leo and every other one gets a hired extra, so nobody waits in line (the
+  // office sets no limit). One more thread names no role.
   await thread("tm-build-1", "Builder: Teammates view one", { project: "teammates-demo" });
   await thread("tm-build-2", "Builder: Teammates view two", { project: "teammates-demo" });
   await thread("tm-none", "Untitled thread", { project: "teammates-demo" });
@@ -35,15 +35,14 @@ test("the Board switches to a Teammates view with a count line, extras and a hel
   await page.getByRole("button", { name: "Teammates", exact: true }).click();
 
   await expect(page.getByRole("button", { name: "Teammates", pressed: true })).toBeVisible();
-  await expect(page.locator(".teammate-count")).toContainText(/teammates · 4 extras · 1 waiting in line/);
-  await expect(
-    page.getByRole("tabpanel", { name: "Board" }).getByText(/^Waiting .* for a Builder · first in line$/),
-  ).toBeVisible();
+  await expect(page.locator(".teammate-count")).toContainText(/teammates · 5 extras/);
+  await expect(page.locator(".teammate-count")).not.toContainText("waiting in line");
+  await expect(page.getByRole("tabpanel", { name: "Board" }).getByText(/first in line$/)).toHaveCount(0);
   await expect(
     page.getByRole("tabpanel", { name: "Board" }).getByText("Extra Builder").first(),
   ).toBeVisible();
   await expect(page.getByText("No role yet · held here")).toBeVisible();
-  // Tall enough to show the whole table and the rows for the thread in line and the one with no role.
+  // Tall enough to show the whole table and the rows for the extras and the thread with no role.
   await page.setViewportSize({ width: 1280, height: 1250 });
   await page.screenshot({ path: "design-shots/desktop-board-teammates.png" });
   await page.setViewportSize({ width: 1280, height: 720 });

@@ -117,10 +117,6 @@ export class SqlShelf implements Shelf {
       .map(hireRow);
   }
 
-  countHires(status: string): number {
-    return num(this.sql.exec("SELECT COUNT(*) AS n FROM hires WHERE status = ?", status).toArray()[0]?.n);
-  }
-
   putHire(agentId: string, status: string, record: object): number {
     // MAX of an indexed column is answered from the end of its index: one row looked at, never the table.
     const last = num(this.sql.exec("SELECT MAX(updated_seq) AS last FROM hires").toArray()[0]?.last);

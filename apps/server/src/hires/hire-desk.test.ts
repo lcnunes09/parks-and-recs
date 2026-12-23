@@ -144,7 +144,7 @@ describe("HireDesk", () => {
     expect(again?.look).toEqual(named?.look);
   });
 
-  it("refuses to hire what never introduced itself, and a thirteenth", () => {
+  it("refuses to hire what never introduced itself, and accepts as many hires as come", () => {
     const { desk } = setup();
 
     expect(desk.hire("ghost")).toBe("not-found");
@@ -154,7 +154,7 @@ describe("HireDesk", () => {
     }
     desk.takeFromRelay([pending("late", "Late")]);
 
-    expect(desk.hire("late")).toBe("too-many-hired");
+    expect(desk.hire("late")).toBe("ok");
   });
 
   it("lets the owner rename (to a free name only), change the look and switch the fun budget", () => {

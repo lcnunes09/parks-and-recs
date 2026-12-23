@@ -20,7 +20,7 @@ export function applyHireAction(
   desk: HiresPort,
   agentId: string,
   action: HireAction,
-): "ok" | "not-found" | "too-many-hired" | "name-taken" {
+): "ok" | "not-found" | "name-taken" {
   switch (action.action) {
     case "hire":
       return desk.hire(agentId);

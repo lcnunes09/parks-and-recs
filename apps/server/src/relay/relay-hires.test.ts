@@ -1,6 +1,6 @@
 import type { HireRecord } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
-import { HireSync, sendHireToRelay } from "./relay-hires.ts";
+import { HIRES_PAGE_SIZE, HireSync, sendHireToRelay } from "./relay-hires.ts";
 
 const record = (agentId: string, status: HireRecord["status"] = "hired"): HireRecord => ({
   agentId,
@@ -28,6 +28,35 @@ function sync(page: unknown, extra: { listening?: boolean; fails?: boolean } = {
   });
   return { hiresSync, taken, asked, cursor: () => cursor };
 }
+
+describe("HireSync paging", () => {
+  it("keeps asking until the relay's pages run out, so the office holds every hire", async () => {
+    const all = Array.from({ length: HIRES_PAGE_SIZE * 2 + 7 }, (_, i) => ({
+      seq: i + 1,
+      record: record(`h${String(i)}`),
+    }));
+    const taken: HireRecord[][] = [];
+    const asked: number[] = [];
+    let cursor = 0;
+    const hiresSync = new HireSync({
+      fetchHires: (after) => {
+        asked.push(after);
+        return Promise.resolve({ hires: all.filter((e) => e.seq > after).slice(0, HIRES_PAGE_SIZE) });
+      },
+      take: (records) => taken.push([...records]),
+      cursor: () => cursor,
+      setCursor: (n) => {
+        cursor = n;
+      },
+    });
+
+    await hiresSync.pollOnce();
+
+    expect(asked).toEqual([0, HIRES_PAGE_SIZE, HIRES_PAGE_SIZE * 2]);
+    expect(taken.flat()).toHaveLength(all.length);
+    expect(cursor).toBe(all.length);
+  });
+});
 
 describe("HireSync", () => {
   it("asks after the number it knows, hands the records over and moves the number on", async () => {

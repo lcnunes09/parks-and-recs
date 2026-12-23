@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { admit, freeName, HIRE_LIMITS, hiredRosterAgents, lookFor, type HireRecord } from "./hires.ts";
+import { admit, freeName, hiredRosterAgents, lookFor, type HireRecord } from "./hires.ts";
 import { parseIntroduction } from "./introduction.ts";
 
 const intro = (agentId: string, extra: Record<string, unknown> = {}) => {
@@ -41,18 +41,14 @@ describe("admit", () => {
     expect(result.ok && result.nameChanged).toBe(true);
   });
 
-  it("refuses a sixth waiting request and keeps the five", () => {
-    const waiting = Array.from({ length: HIRE_LIMITS.waiting }, (_, i) => record(`w${String(i)}`, "pending"));
+  it("accepts any number of waiting requests and hires, so no work is hidden", () => {
+    const many = Array.from({ length: 40 }, (_, i) =>
+      record(`w${String(i)}`, i % 2 === 0 ? "pending" : "hired"),
+    );
 
-    const result = admit(waiting, intro("one-more"), []);
+    const result = admit(many, intro("one-more"), []);
 
-    expect(result).toEqual({ ok: false, reason: "too-many-waiting" });
-  });
-
-  it("refuses when twelve are hired already", () => {
-    const hired = Array.from({ length: HIRE_LIMITS.hired }, (_, i) => record(`h${String(i)}`, "hired"));
-
-    expect(admit(hired, intro("one-more"), [])).toEqual({ ok: false, reason: "too-many-hired" });
+    expect(result.ok && result.record.status).toBe("pending");
   });
 
   it("replaces a waiting request from the same agent instead of adding a second", () => {

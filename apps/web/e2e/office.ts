@@ -12,12 +12,15 @@ export class TestOffice {
   readonly home = mkdtempSync(join(tmpdir(), "office-e2e-"));
   readonly port = 4300 + Math.floor(Math.random() * 600);
   private process: ChildProcess | undefined;
+  /** A limit on extra teammates for this office (none by default, as in a real install). */
+  private readonly maxExtras: number | undefined;
 
   /**
    * `answers: true` switches on answering approvals from the office (OFFICE_ANSWERS=on in office.env), as the owner
    * would. Off by default, as in a real install.
    */
-  constructor(options: { readonly answers?: boolean } = {}) {
+  constructor(options: { readonly answers?: boolean; readonly maxExtras?: number } = {}) {
+    this.maxExtras = options.maxExtras;
     if (options.answers === true) {
       const key = randomBytes(32).toString("base64url");
       writeFileSync(join(this.home, "office.env"), `OFFICE_TOKEN=${key}\nOFFICE_ANSWERS=on\n`, {
@@ -47,6 +50,7 @@ export class TestOffice {
         // design screenshots and life tests do not depend on when or where they run.
         OFFICE_LIFE_TIME: "10:00",
         OFFICE_LIFE_SEED: "e2e-1",
+        ...(this.maxExtras !== undefined ? { OFFICE_MAX_EXTRAS: String(this.maxExtras) } : {}),
       },
       stdio: "ignore",
     });

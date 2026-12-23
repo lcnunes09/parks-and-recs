@@ -105,7 +105,7 @@ describe("hiring extras with the same role, then waiting in view", () => {
     expect(seat?.skill).toBe("builder");
   });
 
-  it("hires four extras by default, shared by every role", () => {
+  it("hires an extra for every thread with nobody free, with no limit unless one is set", () => {
     const threads = [
       builder(0, { end: 100 * MINUTE }),
       builder(MINUTE, { end: 100 * MINUTE }),
@@ -116,8 +116,8 @@ describe("hiring extras with the same role, then waiting in view", () => {
       builder(6 * MINUTE, { end: 500 * MINUTE }),
     ];
     const seats = seatThreads(threads);
-    expect(threads.filter((t) => seats.get(t.key)?.extra !== undefined)).toHaveLength(4);
-    expect(seats.get(threads[6]?.key as string)?.from).toBe(100 * MINUTE);
+    expect(threads.filter((t) => seats.get(t.key)?.extra !== undefined)).toHaveLength(5);
+    for (const t of threads) expect(seats.get(t.key)?.from).toBe(t.start);
   });
 
   it("gives a freed teammate to the thread that arrived first", () => {
@@ -153,6 +153,28 @@ describe("hiring extras with the same role, then waiting in view", () => {
     const second = builder(MINUTE, { end: 500 * MINUTE });
     const seats = seatThreads([leo, second], { maxExtras: 0 });
     expect(seats.get(second.key)?.from).toBe(Number.POSITIVE_INFINITY);
+  });
+
+  it("keeps hiring past the old limits, numbering names when the spare names run out", () => {
+    const threads = Array.from({ length: 40 }, (_, i) => builder(i * MINUTE, { end: 500 * MINUTE }));
+    const seats = seatThreads(threads);
+    expect(threads.filter((t) => seats.get(t.key)?.extra !== undefined)).toHaveLength(39);
+    expect(new Set(threads.map((t) => seats.get(t.key)?.agentId)).size).toBe(40);
+    for (const t of threads) expect(seats.get(t.key)?.from).toBe(t.start);
+  });
+
+  it("counts a set limit for each role, so one busy role never stops another", () => {
+    const threads = [
+      builder(0, { end: 500 * MINUTE }),
+      builder(MINUTE, { end: 500 * MINUTE }),
+      builder(2 * MINUTE, { end: 500 * MINUTE }),
+      as("reviewer", 3 * MINUTE, { end: 500 * MINUTE }),
+      as("reviewer", 4 * MINUTE, { end: 500 * MINUTE }),
+    ];
+    const seats = seatThreads(threads, { maxExtras: 1 });
+    expect(seats.get(threads[1]?.key as string)?.extra?.skill).toBe("builder");
+    expect(seats.get(threads[2]?.key as string)?.from).toBe(Number.POSITIVE_INFINITY);
+    expect(seats.get(threads[4]?.key as string)?.extra?.skill).toBe("reviewer");
   });
 
   it("queues the same way in any listing order", () => {
