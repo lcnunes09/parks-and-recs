@@ -283,10 +283,22 @@ export class AgentLibrary {
     const { record } = parsed;
     const known = this.effective(record.slug);
     if (known === undefined && this.list().length >= LIBRARY_LIMITS.agents) return false;
+    let version = record.version;
     if (known !== undefined) {
       const have = known.definition.version;
-      if (record.version < have || (record.version === have && record.changedAt <= (known.changedAt ?? 0)))
-        return false;
+      if (record.version < have) return false;
+      // The same version number made on two computers: neither edit may be lost. The words that win (later time,
+      // and when the times match the words themselves, so both computers choose alike) become the next version;
+      // the other stays in history under its own number. Nothing here depends on the clocks being right.
+      const mine = this.stored(record.slug).find((one) => one.definition.version === record.version);
+      if (record.version === have && mine !== undefined) {
+        if (sameWords(mine, record)) return false;
+        const mineAt = known.changedAt ?? 0;
+        const theirsWin =
+          record.changedAt !== mineAt ? record.changedAt > mineAt : wordsKey(record) > wordsKeyOfStored(mine);
+        if (!theirsWin) return false;
+        version = this.nextVersion(record.slug);
+      }
     }
     const definition: AgentDefinition = {
       slug: record.slug,
@@ -297,7 +309,7 @@ export class AgentLibrary {
       parts: rulePartsOf(record.rules),
       model: record.model,
       tools: record.tools,
-      version: record.version,
+      version,
     };
     const entry: Stored = {
       definition,
@@ -308,7 +320,7 @@ export class AgentLibrary {
     };
     this.deps.book.append({
       slug: record.slug,
-      version: record.version,
+      version,
       json: JSON.stringify(entry),
       changedAt: record.changedAt,
     });
@@ -497,3 +509,35 @@ function isDraft(value: unknown): value is AgentDraft {
 }
 
 const fail = (field: string, reason: string): LibraryResult => ({ ok: false, errors: [{ field, reason }] });
+
+/** Everything an owner can set on an agent, as one string, so two computers can tell whether they hold the same. */
+function wordsKey(record: LibraryRecord): string {
+  return JSON.stringify([
+    record.name,
+    record.short,
+    record.description,
+    record.rules,
+    record.model ?? "",
+    [...record.tools],
+    record.shared,
+    [...record.projects],
+  ]);
+}
+
+function wordsKeyOfStored(one: Stored): string {
+  const d = one.definition;
+  return JSON.stringify([
+    d.name,
+    d.short,
+    d.description,
+    d.rules,
+    d.model ?? "",
+    [...d.tools],
+    one.shared,
+    [...one.projects],
+  ]);
+}
+
+function sameWords(one: Stored, record: LibraryRecord): boolean {
+  return wordsKeyOfStored(one) === wordsKey(record);
+}

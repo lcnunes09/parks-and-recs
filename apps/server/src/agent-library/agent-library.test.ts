@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AgentDefinition } from "@parks-and-recs/core";
+import type { AgentDefinition, LibraryRecord } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
 import { AgentLibrary, type LibraryEvent } from "./agent-library.ts";
 import { SqliteVersionBook } from "./sqlite-version-book.ts";
@@ -487,6 +487,46 @@ describe("AgentLibrary records and adopt (sync, shared-agent-library)", () => {
       changedAt: 5_000,
     });
     expect(events).toEqual([{ kind: "agent_library_changed" }]);
+  });
+
+  it("keeps a local edit when another computer saved the same next version, whichever one wins", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nMine." }));
+    // The other computer also made version 2, with other words and a later time: its words win, mine stay in history.
+    expect(library.adopt(incoming({ version: 2, changedAt: 9_999_999_999_999 }))).toBe(true);
+    expect(library.effective("builder")?.definition).toMatchObject({
+      version: 3,
+      rules: "## Role\nFrom the other computer.",
+    });
+    const kept = library.historyView("builder").map((v) => [v.version, v.rules]);
+    expect(kept).toContainEqual([2, "## Role\nMine."]);
+  });
+
+  it("settles a same-version clash the same way on both computers, even when the clocks are wrong", () => {
+    const mine = setup().library;
+    const theirs = setup().library;
+    mine.save("builder", draft({ rules: "## Role\nA." }));
+    theirs.save("builder", draft({ rules: "## Role\nB." }));
+    const a = mine.records()[0] as LibraryRecord;
+    const b = theirs.records()[0] as LibraryRecord;
+    // Both saved at the same moment (the test clock is fixed), so only the words decide.
+    expect(a.changedAt).toBe(b.changedAt);
+    mine.adopt(b);
+    theirs.adopt(a);
+    const winner = (library: AgentLibrary) => library.effective("builder")?.definition.rules;
+    expect(winner(mine)).toBe(winner(theirs));
+  });
+
+  it("ignores the same words arriving again, and stops at forty agents", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nMine." }));
+    const [mineNow] = library.records();
+    expect(library.adopt(mineNow)).toBe(false);
+    for (let i = 0; i < 39; i += 1)
+      expect(
+        library.adopt(incoming({ slug: `agent-${String(i)}`, name: `Agent ${String(i)}`, version: 1 })),
+      ).toBe(true);
+    expect(library.adopt(incoming({ slug: "one-too-many", name: "One too many", version: 1 }))).toBe(false);
   });
 
   it("ignores an older or equal version, and a record for a reserved or invalid address", () => {
