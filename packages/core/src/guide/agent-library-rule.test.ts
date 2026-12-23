@@ -61,6 +61,12 @@ describe("the agent library rule (guide version 7)", () => {
     }
   });
 
+  it("keeps the owner's copy under the 6000 characters the office window accepts for it", () => {
+    // apps/web/src/office-model/connections-view.ts refuses a longer fix text: raise both together.
+    const longest = rulesToPaste(`https://relay.example/l/${"0".repeat(32)}`);
+    expect(longest.length).toBeLessThan(6000);
+  });
+
   it("is told in the guide's changelog", () => {
     expect(guide).toMatch(/^### Version 7$/m);
     expect(guide.split("\n")).toContain("Guide version: 7");

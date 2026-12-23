@@ -46,7 +46,7 @@ function parseRow(value: unknown): ConnectionRow | undefined {
   if (note !== undefined && !isText(note, 400)) return undefined;
   if (canAdd !== undefined && canAdd !== true) return undefined;
   if (rules !== undefined && !RULES.some((r) => r === rules)) return undefined;
-  if (fix !== undefined && !(isObject(fix) && isText(fix.where, 200) && isText(fix.text, 4000)))
+  if (fix !== undefined && !(isObject(fix) && isText(fix.where, 200) && isText(fix.text, 6000)))
     return undefined;
   // Rebuilt field by field so nothing extra from the wire is carried into the page.
   return {
