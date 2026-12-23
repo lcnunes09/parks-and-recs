@@ -94,6 +94,9 @@ export function unreadLookup(
   const refused = new Set(
     (reading.repos ?? []).filter((r) => r.state === "refused").map((r) => r.repo.toLowerCase()),
   );
+  const unreachable = new Set(
+    (reading.repos ?? []).filter((r) => r.state === "unreachable").map((r) => r.repo.toLowerCase()),
+  );
   return (ref) => {
     const key = ref.toLowerCase();
     const record = byKey.get(key);
@@ -104,7 +107,9 @@ export function unreadLookup(
         ? reason
         : "not-reading";
     }
-    if (refused.has(key.slice(0, key.lastIndexOf("#")))) return "repo-refused";
+    const repoOf = key.slice(0, key.lastIndexOf("#"));
+    if (refused.has(repoOf)) return "repo-refused";
+    if (unreachable.has(repoOf)) return "read-failed";
     return reading.status === "connected" ? "not-yet" : "not-reading";
   };
 }
@@ -222,8 +227,11 @@ export interface PullRequestSource {
 /** Whether the office can read GitHub right now: not set up, reading fine, or the last good answer has gone stale. */
 export type PullRequestStatus = "connected" | "not_connected" | "old";
 
-/** How reading one repository went: not tried yet (or not possible), read fine, or GitHub said the token cannot see it. */
-export type RepoReadState = "not-yet" | "read" | "refused";
+/**
+ * How reading one repository went: not tried yet (or not possible), read fine, GitHub said the token cannot see it,
+ * or GitHub could not be reached for it three times in a row (marked on its own; the other repositories go on).
+ */
+export type RepoReadState = "not-yet" | "read" | "refused" | "unreachable";
 
 /** One repository the office is set to read, where it came from, and how reading it went. */
 export interface RepoReading {

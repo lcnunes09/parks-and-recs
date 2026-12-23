@@ -247,6 +247,14 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
     return { status: updates.status() ?? null, quiet: updates.quiet() };
   });
 
+  // Read-only: which repositories the office reads (clone, added, notes) and how each went. Names and words only.
+  app.get("/github-repos", withKey, async (_request, reply) => {
+    void reply.header("cache-control", "no-store");
+    if (deps.pullRequests === undefined)
+      return reply.code(404).send({ error: "no pull request reading here" });
+    return { repos: deps.pullRequests().repos ?? [] };
+  });
+
   app.post("/events", withKey, async (request, reply) => {
     const result = parseAgentEvent(request.body);
     if (!result.ok) return reply.code(400).send({ errors: result.errors });

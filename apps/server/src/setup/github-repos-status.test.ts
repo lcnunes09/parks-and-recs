@@ -64,3 +64,67 @@ describe("office:github-repos -- status", () => {
     expect(unlisted.lines.join("\n")).toContain("x/y is not one of the repositories read");
   });
 });
+
+describe("office:github-repos -- status, repositories the office heard from notes", () => {
+  const withOffice = (
+    answers: Record<string, readonly PullRequestRecord[] | Error>,
+    office: { status: number; text?: string } | undefined,
+  ) => {
+    const fake = fakeSystem({
+      files: { [ENV]: BASE },
+      relay: (request, sent) =>
+        request === "GET http://127.0.0.1:4317/github-repos" && sent.key === "t".repeat(43)
+          ? office
+          : undefined,
+    });
+    const source: PullRequestSource = {
+      list: (repo) => {
+        // eslint-disable-next-line security/detect-object-injection -- test table
+        const answer = answers[repo] ?? [];
+        return answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer);
+      },
+    };
+    return githubReposStatus(fake.system, ORIGIN, source);
+  };
+  const heard = JSON.stringify({
+    repos: [
+      { repo: "me/office", source: "clone", state: "read" },
+      { repo: "me/game", source: "notes", state: "unreachable" },
+      { repo: "me/other", source: "notes", state: "read" },
+    ],
+  });
+
+  it("checks them too, the same way, and labels them as from notes", async () => {
+    const out = await withOffice(
+      { "me/game": [rec("me/game", 364, "open")], "me/other": new GithubRefusedError(404) },
+      { status: 200, text: heard },
+    );
+    const text = out.lines.join("\n");
+    expect(text).toContain("me/game (from notes): read, 1 pull request, 0 merged");
+    expect(text).toContain("me/other (from notes): GitHub refused the token");
+    expect(out.ok).toBe(false);
+  });
+
+  it("says what the office itself last saw for each repository it heard of", async () => {
+    const out = await withOffice({}, { status: 200, text: heard });
+    expect(out.lines.join("\n")).toContain("the office could not reach it three times in a row");
+  });
+
+  it("does not list a repository twice when the office and the saved list both have it", async () => {
+    const out = await withOffice({}, { status: 200, text: heard });
+    expect(out.lines.filter((l) => l.startsWith("me/office ")).length).toBe(1);
+  });
+
+  it("says the office is not running, and checks the saved repositories only", async () => {
+    const out = await withOffice({}, undefined);
+    const text = out.lines.join("\n");
+    expect(text).toContain("The office is not running, so repositories heard from notes are not listed.");
+    expect(text).toContain("me/office (this clone): read");
+    expect(out.ok).toBe(true);
+  });
+
+  it("ignores an answer that is not a list of repository names", async () => {
+    const out = await withOffice({}, { status: 200, text: "<html>" });
+    expect(out.lines.join("\n")).toContain("not listed");
+  });
+});

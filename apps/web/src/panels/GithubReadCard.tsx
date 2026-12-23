@@ -9,6 +9,7 @@ const STATE: Record<RepoReadState, string> = {
   read: "Read",
   refused: "Not read: the token cannot see it",
   "not-yet": "Waiting for the first read",
+  unreachable: "Not read: GitHub could not be reached for it",
 };
 const SOURCE: Record<ReadRepoSource, string> = {
   clone: "this clone",

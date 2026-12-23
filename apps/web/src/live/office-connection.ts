@@ -253,7 +253,7 @@ function pullRequestReadingOf(value: unknown): PullRequestReading | undefined {
   };
 }
 const REPO_SOURCES: readonly unknown[] = ["clone", "added", "roster"];
-const REPO_STATES: readonly unknown[] = ["not-yet", "read", "refused"];
+const REPO_STATES: readonly unknown[] = ["not-yet", "read", "refused", "unreachable"];
 const PROBLEMS: readonly unknown[] = ["no-token", "no-repos", "refused", "unreachable"];
 /** One repository's reading, rebuilt from only its name, where it came from and how reading it went. */
 function repoReadingOf(value: unknown): RepoReading | undefined {
