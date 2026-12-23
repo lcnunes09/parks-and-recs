@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import {
+  headerWords,
+  parseLibraryCards,
+  parseLibraryDetail,
+  rulesInParts,
+  sharingWords,
+} from "./library-view.ts";
+
+const card = {
+  slug: "ios-builder",
+  name: "iOS builder",
+  short: "Builds iOS apps.",
+  version: 4,
+  mark: "Edited by you",
+  shared: true,
+  recommended: 2,
+  newerDefault: false,
+  suggestions: 0,
+};
+
+describe("reading the library cards the office sends", () => {
+  it("keeps whole cards and drops anything odd", () => {
+    expect(parseLibraryCards([card, { ...card, slug: "../x" }, { ...card, version: 0 }, "no"])).toEqual([
+      card,
+    ]);
+  });
+
+  it("drops a card with an unknown mark, a long line or a non-boolean flag", () => {
+    expect(parseLibraryCards([{ ...card, mark: "Official" }])).toEqual([]);
+    expect(parseLibraryCards([{ ...card, short: "x".repeat(91) }])).toEqual([]);
+    expect(parseLibraryCards([{ ...card, shared: "yes" }])).toEqual([]);
+    expect(parseLibraryCards("cards")).toBeUndefined();
+  });
+});
+
+describe("reading one agent's words", () => {
+  const detail = {
+    ...card,
+    description: "d",
+    rules: "## Role\nYou build.",
+    tools: ["Read"],
+    projects: ["hub"],
+  };
+
+  it("keeps a whole agent and its save time", () => {
+    expect(parseLibraryDetail({ ...detail, changedAt: 5 })).toEqual({ ...detail, changedAt: 5 });
+  });
+
+  it("refuses rules over 16 KB, a bad project list or no card facts", () => {
+    expect(parseLibraryDetail({ ...detail, rules: "x".repeat(16_385) })).toBeUndefined();
+    expect(parseLibraryDetail({ ...detail, projects: [1] })).toBeUndefined();
+    expect(parseLibraryDetail({ description: "d" })).toBeUndefined();
+    expect(parseLibraryDetail(null)).toBeUndefined();
+  });
+});
+
+describe("the words of the pop-up", () => {
+  it("splits the rules into the four parts and keeps text before the first heading as its own part", () => {
+    expect(
+      rulesInParts(
+        "Intro line.\n\n## Role\nYou build.\n## Mission\nShip.\n## Core directives\n- Test first\n## Workflow\n1. Go",
+      ),
+    ).toEqual([
+      { heading: "", text: "Intro line." },
+      { heading: "Role", text: "You build." },
+      { heading: "Mission", text: "Ship." },
+      { heading: "Core directives", text: "- Test first" },
+      { heading: "Workflow", text: "1. Go" },
+    ]);
+  });
+
+  it("gives one unheaded part when the rules have no headings", () => {
+    expect(rulesInParts("Just do it.")).toEqual([{ heading: "", text: "Just do it." }]);
+    expect(rulesInParts("")).toEqual([]);
+  });
+
+  it("writes the header as version, mark and when", () => {
+    const now = new Date(2026, 11, 23, 12, 0).getTime();
+    const at = new Date(2026, 11, 23, 9, 12).getTime();
+    expect(headerWords({ version: 4, mark: "Edited by you", changedAt: at }, now)).toBe(
+      "v4 · Edited by you · Today 09:12",
+    );
+    const earlier = new Date(2026, 11, 20, 18, 5).getTime();
+    expect(headerWords({ version: 4, mark: "Edited by you", changedAt: earlier }, now)).toBe(
+      "v4 · Edited by you · 20 Dec 18:05",
+    );
+    expect(headerWords({ version: 1, mark: "Default" }, now)).toBe("v1 · Default");
+  });
+
+  it("says who can read it", () => {
+    expect(sharingWords(true)).toBe("Shared");
+    expect(sharingWords(false)).toBe("Only here");
+  });
+});

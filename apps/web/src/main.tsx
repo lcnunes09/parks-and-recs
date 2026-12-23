@@ -114,6 +114,9 @@ const show = (iconSvg?: string) => {
         onChooseRole={(sessionId, role) => {
           connection.chooseRole(sessionId, role);
         }}
+        onOpenLibraryAgent={(slug) => {
+          connection.openLibraryAgent(slug);
+        }}
         onRenameProject={(project, name) => {
           connection.renameProject(project, name);
         }}

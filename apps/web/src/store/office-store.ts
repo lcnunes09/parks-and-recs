@@ -1,4 +1,11 @@
-import type { Connections, HeardProject, PullRequestReading, SeatedMember } from "@parks-and-recs/core";
+import type {
+  Connections,
+  HeardProject,
+  LibraryCard,
+  LibraryDetail,
+  PullRequestReading,
+  SeatedMember,
+} from "@parks-and-recs/core";
 import type { AgentVersions } from "./agent-versions.ts";
 import { createStore } from "zustand/vanilla";
 import type { CloudCrewFlag, ConnectionEvent, ConnectionStatus } from "../live/office-connection.ts";
@@ -101,6 +108,12 @@ export interface OfficeState {
   readonly releases: ReleasesView;
   /** What is and is not connected, for the Connections card. Nothing until an office that knows sends it. */
   readonly connections: Connections | undefined;
+  /** The agent library's cards for the Details page. */
+  readonly library: readonly LibraryCard[];
+  /** The agent whose pop-up is open: its words arrive after the office answers (null: it has none). */
+  readonly libraryOpen: { readonly slug: string; readonly agent?: LibraryDetail | null } | undefined;
+  readonly openLibrary: (slug: string) => void;
+  readonly closeLibrary: () => void;
   /** Each library agent's current version by name, so a row can say a newer one exists. */
   readonly agentVersions: AgentVersions;
   /** What came of your last "Make a new code" or "Change the keys". */
@@ -188,6 +201,8 @@ export function createOfficeStore({
     officeCode: NO_OFFICE_CODE,
     releases: NO_RELEASES,
     connections: undefined,
+    library: [],
+    libraryOpen: undefined,
     agentVersions: {},
     codeResult: undefined,
     renameRefused: undefined,
@@ -226,6 +241,7 @@ export function createOfficeStore({
             officeCode: event.officeCode ?? NO_OFFICE_CODE,
             releases: event.releases ?? NO_RELEASES,
             connections: event.connections,
+            library: event.library ?? [],
             agentVersions: event.agentVersions ?? {},
           });
           return;
@@ -235,6 +251,15 @@ export function createOfficeStore({
         case "connections":
           set({ connections: event.connections });
           return;
+        case "library":
+          set({ library: event.library });
+          return;
+        case "library_agent": {
+          // Only the agent whose pop-up is open takes the answer; a late answer after closing changes nothing.
+          const open = get().libraryOpen;
+          if (open?.slug === event.slug) set({ libraryOpen: { slug: event.slug, agent: event.agent } });
+          return;
+        }
         case "agent_versions":
           set({ agentVersions: event.agentVersions });
           return;
@@ -306,6 +331,12 @@ export function createOfficeStore({
           set((state) => ({ agents: new Map(state.agents).set(event.agent.agentId, event.agent) }));
           return;
       }
+    },
+    openLibrary: (slug) => {
+      set({ libraryOpen: { slug } });
+    },
+    closeLibrary: () => {
+      set({ libraryOpen: undefined });
     },
     select: (agentId) => {
       set(agentId === undefined ? { selected: undefined } : { selected: agentId, youOpen: false });
