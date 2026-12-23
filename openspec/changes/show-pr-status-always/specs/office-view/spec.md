@@ -8,10 +8,6 @@ merge" in place of its status words, whether the row is working, quiet, answered
 agent is doing after the words. The chip SHALL NOT be repeated on that row. This replaces the earlier rule that the
 words show only on a row that is already on the owner's list.
 
-The words SHALL be plain text, not a button: a check icon, then "Ready to merge" in the ready green, bold, in the place of the status
-words. On a working row the activity follows after " · " on the same line, muted and regular weight, wrapping when the
-column is narrow and never cut. Meaning SHALL NOT rest on colour alone (the icon and the words carry it).
-
 #### Scenario: A quiet row with a ready pull request
 - **WHEN** a quiet row's only open pull request becomes ready
 - **THEN** the row reads "Ready to merge" in place of its status words, and no chip repeats it
@@ -40,6 +36,15 @@ column is narrow and never cut. Meaning SHALL NOT rest on colour alone (the icon
 - **WHEN** a row starts reading "Ready to merge" in place of its status words
 - **THEN** the Needs you count, the lantern, the siren, the tab count and the "ready to merge" pill's number are unchanged
 
+### Requirement: The ready words are plain text with one look
+The words SHALL be plain text, not a button: a check icon, then "Ready to merge" in the ready green, bold, in the place of
+the status words. On a working row the activity follows after " · " on the same line, muted and regular weight, wrapping
+when the column is narrow and never cut. Meaning SHALL NOT rest on colour alone.
+
+#### Scenario: The look on a working row
+- **WHEN** a working row reads "Ready to merge"
+- **THEN** a check icon, the bold green words and then " · " with the muted activity show on one line, wrapping without cutting words
+
 ### Requirement: Later steps show the feature's newest open pull request
 A feature row on the Review, QA or Release step SHALL show the badge and status of the feature's newest open pull
 request, taken from any step of that feature, and not only from the current step's own thread. When no step has a
@@ -61,9 +66,7 @@ known pull request, the row has no badge.
 Every badge on an open pull request SHALL be followed by its status chip or the quiet "Checks not read" line. Two
 reasons join the four fixed sentences, "The office is not reading GitHub right now." and "Draft: checks are not
 read.", and a pull request with no record counts as "Not read yet. It is next in line." The line stays plain muted
-text, never counted and never changing a row's height. The six reasons are one fixed set shared by the thread rows and
-the Board cards. The reason shows on hover, keyboard focus or tap, closes on Escape, and the line stays a button at least 24 px tall named
-"Checks not read: <reason>".
+text, never counted and never changing a row's height.
 
 #### Scenario: The office is not reading GitHub
 - **WHEN** no read token is set up, GitHub cannot be reached, or the last reading is old, and a row shows a pull request badge
@@ -89,10 +92,6 @@ the Board cards. The reason shows on hover, keyboard focus or tap, closes on Esc
 - **WHEN** an open pull request has conflicts and its checks could not be read
 - **THEN** only "Needs an update from main" shows
 
-#### Scenario: Six reasons, six sentences
-- **WHEN** each of the six reasons applies in turn, and the reason is opened by hover, keyboard focus or tap
-- **THEN** its own fixed sentence shows, Escape closes it, and no text from GitHub appears
-
 #### Scenario: Never loud
 - **WHEN** many rows show "Checks not read" for any of the six reasons
 - **THEN** the Needs you count, the lantern, the siren and every sound are unchanged, and no row changes height
@@ -100,3 +99,11 @@ the Board cards. The reason shows on hover, keyboard focus or tap, closes on Esc
 #### Scenario: The ready-to-merge list counts only what was read
 - **WHEN** the list of ready pull requests is shown while some pull requests show "Checks not read"
 - **THEN** a draft is not counted in "N not read", and the reading rules of the list are unchanged
+
+### Requirement: The six reasons are one set that opens the same way everywhere
+The thread rows and the Board cards SHALL share one fixed set of six reasons. The reason SHALL show on hover, keyboard
+focus or tap and close on Escape, and the line SHALL stay a button at least 24 px tall named "Checks not read: <reason>".
+
+#### Scenario: Six reasons, six sentences
+- **WHEN** each of the six reasons applies in turn, and the reason is opened by hover, keyboard focus or tap
+- **THEN** its own fixed sentence shows, Escape closes it, and no text from GitHub appears
