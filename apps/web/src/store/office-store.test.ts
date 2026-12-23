@@ -527,3 +527,32 @@ describe("project names you gave (tidy-office-panels)", () => {
     expect(store.getState().renameRefused).toBeUndefined();
   });
 });
+
+describe("the release this page was loaded under (say-when-pr-checks-unread)", () => {
+  const snap = (version?: string) =>
+    ({ type: "snapshot", ...(version !== undefined ? { version } : {}), team: [], agents: [] }) as const;
+
+  it("remembers the first release it saw and keeps it when the office reports a newer one", () => {
+    const store = createOfficeStore();
+    expect(store.getState().loadedVersion).toBeUndefined();
+    store.getState().apply(snap("v0.19.2"));
+    store.getState().apply(snap("v0.20.0"));
+    expect(store.getState().loadedVersion).toBe("v0.19.2");
+    expect(store.getState().version).toBe("v0.20.0");
+  });
+
+  it("waits for the first release the office names", () => {
+    const store = createOfficeStore();
+    store.getState().apply(snap());
+    expect(store.getState().loadedVersion).toBeUndefined();
+    store.getState().apply(snap("v0.19.2"));
+    expect(store.getState().loadedVersion).toBe("v0.19.2");
+  });
+
+  it("knows whether the Chat box has text", () => {
+    const store = createOfficeStore();
+    expect(store.getState().chatHasText).toBe(false);
+    store.getState().setChatHasText(true);
+    expect(store.getState().chatHasText).toBe(true);
+  });
+});

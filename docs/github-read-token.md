@@ -84,6 +84,23 @@ whether checks passed, failed or are running. Per reading it looks at no more th
 every 2 minutes (it looks again at once when a pull request gets a new commit), and it slows to every 10 minutes when
 GitHub says the hourly allowance is below 500, and waits for the reset when it is used up.
 
+## When a row says "Checks not read"
+
+An open pull request that the office could not read shows a quiet grey **Checks not read** line next to its badge
+(on a Threads row and on a Board card). It is not a result: it only means the office has no reading, so it never says
+a pull request is fine. Hover it, focus it, or tap it for the reason, and use the fix below:
+
+| Reason shown                                                 | What to do                                                                                           |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| The read token cannot see this repository.                   | Edit the token on GitHub and add that repository under "Repository access".                          |
+| The read token cannot read checks.                           | Add the two optional read-only permissions above (Checks, Commit statuses).                          |
+| Reading this pull request failed. The office will try again. | Nothing to do; it is tried again on the next reading.                                                |
+| Not read yet. It is next in line.                            | Nothing to do; each reading looks at 20 pull requests at most, so a busy project catches up in turn. |
+
+A pull request with conflicts keeps its **Needs an update from main** chip. The not-read line never counts in Needs
+you and makes no sound. The "Ready to merge" list counts only pull requests whose checks were read, and ends with
+"N not read" when some were not.
+
 ## How it behaves
 
 - It checks about once a minute, and less often while nothing changes (up to every 10 minutes).

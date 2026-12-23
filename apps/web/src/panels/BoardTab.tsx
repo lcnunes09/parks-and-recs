@@ -7,6 +7,7 @@ import {
   type FeatureView,
   type PullRequestFacts,
   type PullRequestHealthStatus,
+  type UnreadLookup,
   minutesBehind,
   type ThreadBoard,
 } from "@parks-and-recs/core";
@@ -52,6 +53,8 @@ export interface BoardTabProps {
   readonly startView?: "threads" | "teammates";
   /** The status of each open pull request by "owner/repo#12", from a reading that can be trusted. */
   readonly pullRequestHealth?: ReadonlyMap<string, PullRequestHealthStatus>;
+  /** Why an open pull request has no status, so its card says "Checks not read". */
+  readonly pullRequestUnread?: UnreadLookup;
   /** What GitHub says about each pull request, so ended ones fold into one quiet line. */
   readonly pullRequestFacts?: PullRequestFacts;
   /** When each "Checks running" pull request was last looked at, so the chip can say how old it is. */
@@ -59,6 +62,7 @@ export interface BoardTabProps {
 }
 
 const NO_HEALTH: ReadonlyMap<string, PullRequestHealthStatus> = new Map();
+const NO_UNREAD: UnreadLookup = () => undefined;
 const NO_READ_AT: ReadonlyMap<string, number> = new Map();
 
 const NO_FACTS: PullRequestFacts = new Map();
@@ -68,12 +72,14 @@ function BoardPullRequest({
   row,
   facts,
   health,
+  unread,
   readAt,
   now,
 }: {
   readonly row: AgentRow;
   readonly facts: PullRequestFacts;
   readonly health: ReadonlyMap<string, PullRequestHealthStatus>;
+  readonly unread: UnreadLookup;
   readonly readAt: ReadonlyMap<string, number>;
   readonly now: number;
 }) {
@@ -81,8 +87,12 @@ function BoardPullRequest({
   if (refs.length === 0) return null;
   return (
     <PullRequestLinesView
-      lines={pullRequestLines(refs, facts, health, (key) =>
-        health.get(key) === "running" ? minutesBehind(readAt.get(key), now) : undefined,
+      lines={pullRequestLines(
+        refs,
+        facts,
+        health,
+        (key) => (health.get(key) === "running" ? minutesBehind(readAt.get(key), now) : undefined),
+        unread,
       )}
     />
   );
@@ -109,6 +119,7 @@ export function BoardTab({
   ceoLook,
   startView = "threads",
   pullRequestHealth = NO_HEALTH,
+  pullRequestUnread = NO_UNREAD,
   pullRequestFacts = NO_FACTS,
   pullRequestReadAt = NO_READ_AT,
 }: BoardTabProps) {
@@ -195,6 +206,7 @@ export function BoardTab({
                         row={row}
                         facts={pullRequestFacts}
                         health={pullRequestHealth}
+                        unread={pullRequestUnread}
                         readAt={pullRequestReadAt}
                         now={now}
                       />

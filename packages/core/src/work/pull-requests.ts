@@ -28,6 +28,70 @@ export interface PullRequestRecord {
   readonly at?: number;
   /** Only on open (not draft) pull requests the reader could look at. */
   readonly health?: PullRequestHealth;
+  /** Why an open pull request has no usable status (say-when-pr-checks-unread); only on open, non-draft ones. */
+  readonly unread?: PullRequestUnreadReason;
+}
+
+/** The four reasons a status is missing: a closed set of the office's own words, never text from GitHub. */
+export type PullRequestUnreadReason = "repo-refused" | "checks-refused" | "read-failed" | "not-yet";
+
+/** The one fixed sentence for each reason. */
+export function unreadWords(reason: PullRequestUnreadReason): string {
+  switch (reason) {
+    case "repo-refused":
+      return "The read token cannot see this repository.";
+    case "checks-refused":
+      return "The read token cannot read checks.";
+    case "read-failed":
+      return "Reading this pull request failed. The office will try again.";
+    case "not-yet":
+      return "Not read yet. It is next in line.";
+  }
+}
+
+const UNREAD_REASONS: readonly unknown[] = ["repo-refused", "checks-refused", "read-failed", "not-yet"];
+/** Whether a value that came over the wire is one of the four reasons. */
+export function isUnreadReason(value: unknown): value is PullRequestUnreadReason {
+  return UNREAD_REASONS.includes(value);
+}
+
+/**
+ * Why an open, non-draft pull request shows no status, or nothing when it has one (or is not open). A conflict is a
+ * status, so it keeps its chip. A recorded reason wins; otherwise it is worked out from the reading.
+ */
+export function pullRequestUnread(record: PullRequestRecord): PullRequestUnreadReason | undefined {
+  if (record.state !== "open" || pullRequestHealth(record) !== undefined) return undefined;
+  if (record.unread !== undefined) return record.unread;
+  if (record.health?.checks === "unreadable") return "checks-refused";
+  return "not-yet";
+}
+
+/** The reason a pull request has no status, by lower-case "owner/repo#12", or nothing. */
+export type UnreadLookup = (key: string) => PullRequestUnreadReason | undefined;
+
+/**
+ * Looks a reason up by key. A pull request of a repository the token cannot see has no record, so that repository's
+ * own reading speaks for it. A record counts only from a reading that can be trusted.
+ */
+export function unreadLookup(
+  reading: Pick<PullRequestReading, "status" | "records" | "repos">,
+): UnreadLookup {
+  const byKey = new Map(reading.records.map((r) => [pullRequestKey(r), r]));
+  const refused = new Set(
+    (reading.repos ?? []).filter((r) => r.state === "refused").map((r) => r.repo.toLowerCase()),
+  );
+  return (ref) => {
+    const key = ref.toLowerCase();
+    const record = byKey.get(key);
+    if (record !== undefined) return reading.status === "connected" ? pullRequestUnread(record) : undefined;
+    return refused.has(key.slice(0, key.lastIndexOf("#"))) ? "repo-refused" : undefined;
+  };
+}
+
+/** How many open pull requests were not read, from a reading that can be trusted. */
+export function unreadCount(reading: Pick<PullRequestReading, "status" | "records">): number {
+  if (reading.status !== "connected") return 0;
+  return reading.records.filter((r) => pullRequestUnread(r) !== undefined).length;
 }
 
 /** The one status a row may show: the first that applies, in this order. */

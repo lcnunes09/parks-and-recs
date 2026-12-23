@@ -179,6 +179,35 @@ describe("pull request line on Board (show-pull-request-health)", () => {
   });
 });
 
+describe("Checks not read on Board (say-when-pr-checks-unread)", () => {
+  const unread = (key: string) => (key === "o/r#243" ? ("read-failed" as const) : undefined);
+  const withPr = row("builder", "Builder", { state: "thinking", pullRequest: "o/r#243" });
+
+  it("shows the quiet line under Doing now, in the place a chip would be", () => {
+    const { container } = render(
+      <BoardTab rows={[withPr]} now={NOW} onSelect={noop} pullRequestUnread={unread} />,
+    );
+    const cell = container.querySelector('td[data-label="Doing now"]') as HTMLElement;
+    expect(cell.querySelector(".pr-line .pr-unread")?.textContent).toBe("Checks not read");
+  });
+
+  it("shows nothing for a pull request with a status, or none unread", () => {
+    const ready = render(
+      <BoardTab
+        rows={[withPr]}
+        now={NOW}
+        onSelect={noop}
+        pullRequestHealth={new Map([["o/r#243", "ready" as const]])}
+        pullRequestUnread={unread}
+      />,
+    );
+    expect(ready.container.querySelector(".pr-unread")).toBeNull();
+    ready.unmount();
+    const none = render(<BoardTab rows={[withPr]} now={NOW} onSelect={noop} />);
+    expect(none.container.querySelector(".pr-unread")).toBeNull();
+  });
+});
+
 describe("one line per pull request on Board (show-one-line-per-pull-request)", () => {
   const two = row("builder", "Builder", {
     state: "thinking",

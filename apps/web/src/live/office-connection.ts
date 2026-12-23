@@ -5,6 +5,7 @@ import {
   parseAlerts,
   type ChatLine,
   type FeatureView,
+  isUnreadReason,
   type PullRequestReading,
   type PullRequestProblem,
   type PullRequestHealth,
@@ -198,6 +199,7 @@ function pullRequestRecordOf(value: unknown): PullRequestRecord | undefined {
   if (typeof repo !== "string" || typeof number !== "number" || typeof branch !== "string") return undefined;
   if (!PULL_REQUEST_STATES.includes(state)) return undefined;
   const health = pullRequestHealthOf(value.health);
+  const unread = isUnreadReason(value.unread) ? value.unread : undefined;
   return {
     repo,
     number,
@@ -205,6 +207,7 @@ function pullRequestRecordOf(value: unknown): PullRequestRecord | undefined {
     state: state as PullRequestRecord["state"],
     ...(typeof at === "number" ? { at } : {}),
     ...(health !== undefined ? { health } : {}),
+    ...(unread !== undefined ? { unread } : {}),
   };
 }
 const MERGES: readonly unknown[] = ["clean", "conflicts", "unknown"];

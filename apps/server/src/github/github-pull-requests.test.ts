@@ -67,7 +67,7 @@ describe("the GitHub reader", () => {
     const { fetchFn } = fakeGithub({ body: PAGE });
     const records = await githubPullRequestSource({ token: "t", fetch: fetchFn }).list("o/r");
     expect(records).toEqual([
-      { repo: "o/r", number: 7, branch: "feat/topic", state: "open" },
+      { repo: "o/r", number: 7, branch: "feat/topic", state: "open", unread: "read-failed" },
       { repo: "o/r", number: 6, branch: "feat/old", state: "merged", at: Date.parse("2026-12-19T10:00:00Z") },
       { repo: "o/r", number: 5, branch: "x", state: "closed", at: Date.parse("2026-12-18T10:00:00Z") },
       { repo: "o/r", number: 4, branch: "wip", state: "draft" },

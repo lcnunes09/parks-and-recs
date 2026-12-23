@@ -8,6 +8,7 @@ import {
   type ReadyListEntry,
   type ReadyOwner,
 } from "../office-model/index.ts";
+import { NotReadIcon } from "./NotReadNote.tsx";
 
 export interface ReadyToMergePillProps {
   readonly list: readonly ReadyListEntry[];
@@ -19,6 +20,8 @@ export interface ReadyToMergePillProps {
   readonly owners: ReadonlyMap<string, ReadyOwner>;
   /** Goes up by one for each new arrival; the pill pulses once for each step. */
   readonly pulse: number;
+  /** Open pull requests whose checks were not read; they are never in the list, and say so only inside it. */
+  readonly notRead?: number;
 }
 
 /** How long the one soft pulse lasts; the stylesheet's animation uses the same length. */
@@ -49,7 +52,15 @@ function Tick() {
  * and never part of Needs you, the lantern or the N key. Nothing is drawn when nothing is ready. The office only
  * reads GitHub, so every link opens a pull request there.
  */
-export function ReadyToMergePill({ list, now, checkedAt, phone, owners, pulse }: ReadyToMergePillProps) {
+export function ReadyToMergePill({
+  list,
+  now,
+  checkedAt,
+  phone,
+  owners,
+  pulse,
+  notRead = 0,
+}: ReadyToMergePillProps) {
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [pulsing, setPulsing] = useState(false);
@@ -173,6 +184,12 @@ export function ReadyToMergePill({ list, now, checkedAt, phone, owners, pulse }:
             >
               {`+${String(more)} more`}
             </button>
+          )}
+          {notRead > 0 && count > 0 && (
+            <p className="ready-not-read">
+              <NotReadIcon />
+              <span>{`${String(notRead)} not read`}</span>
+            </p>
           )}
           <p className="ready-limits">
             Shows only pull requests it has read from GitHub, refreshed every couple of minutes, so a new one

@@ -268,3 +268,4 @@ export {
   type ReleaseEntry,
   type ReleasesView,
 } from "./releases.ts";
+export { isPageStale } from "./page-version.ts";

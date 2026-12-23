@@ -367,3 +367,128 @@ describe("how often health is read", () => {
     expect(calls.length).toBeGreaterThan(first + 1 + 1);
   });
 });
+
+describe("saying why an open pull request has no status", () => {
+  it("records checks-refused when only the checks are refused and there is no conflict", async () => {
+    const { fetchFn } = fakeGithub(
+      routesFor({ [ONE]: detail(true), [RUNS]: { status: 403 }, [STATUS]: { status: 403 } }),
+    );
+    const [record] = await source(fetchFn).list(REPO);
+    expect(record?.unread).toBe("checks-refused");
+    expect(record?.health?.checks).toBe("unreadable");
+  });
+
+  it("keeps the conflicts chip and gives no reason when a conflict is read but checks are refused", async () => {
+    const { fetchFn } = fakeGithub(
+      routesFor({ [ONE]: detail(false, "dirty"), [RUNS]: { status: 403 }, [STATUS]: { status: 403 } }),
+    );
+    const [record] = await source(fetchFn).list(REPO);
+    expect(record?.unread).toBeUndefined();
+  });
+
+  it("records read-failed when the detail read fails or throws, and the other rows are untouched", async () => {
+    const { fetchFn } = fakeGithub(
+      routesFor(
+        {
+          [ONE]: { status: 502 },
+          [`${PULLS}/8`]: detail(true),
+          [RUNS]: runs("success"),
+          [STATUS]: statuses(),
+        },
+        [listed(7), listed(8)],
+      ),
+    );
+    const records = await source(fetchFn).list(REPO);
+    expect(records.find((r) => r.number === 7)?.unread).toBe("read-failed");
+    expect(records.find((r) => r.number === 8)?.unread).toBeUndefined();
+  });
+
+  it("records not-yet for a pull request the cap left out, and nothing for a read one", async () => {
+    const list = Array.from({ length: 22 }, (_, i) => listed(i + 1));
+    const { fetchFn } = fakeGithub({
+      [PULLS]: { body: list },
+      ...Object.fromEntries(
+        Array.from({ length: 22 }, (_, i) => [`${PULLS}/${String(i + 1)}`, detail(true)]),
+      ),
+      [RUNS]: runs("success"),
+      [STATUS]: statuses(),
+    });
+    const records = await source(fetchFn).list(REPO);
+    expect(records.find((r) => r.number === 1)?.unread).toBe("not-yet");
+    expect(records.find((r) => r.number === 22)?.unread).toBeUndefined();
+  });
+
+  it("never records a reason for a draft, merged or closed pull request", async () => {
+    const { fetchFn } = fakeGithub(
+      routesFor({}, [
+        listed(1, { draft: true }),
+        listed(2, { state: "closed", closed_at: "2026-12-19T10:00:00Z" }),
+      ]),
+    );
+    expect((await source(fetchFn).list(REPO)).every((r) => r.unread === undefined)).toBe(true);
+  });
+});
+
+describe("reading health for a pull request looked up on its own", () => {
+  const routes = (): Record<string, Route> => ({
+    [ONE]: { body: { ...listed(7), ...detail(true).body, head: { ref: "feat/7", sha: SHA } } },
+    [RUNS]: runs("success"),
+    [STATUS]: statuses(),
+  });
+
+  it("reads conflicts and checks for an open pull request", async () => {
+    const { fetchFn } = fakeGithub(routes());
+    const record = await source(fetchFn).get?.(REPO, 7);
+    expect(record?.health).toEqual({ merge: "clean", checks: "passing", readAt: 0 });
+    expect(record?.unread).toBeUndefined();
+  });
+
+  it("does not fetch the pull request's own detail twice", async () => {
+    const { calls, fetchFn } = fakeGithub(routes());
+    await source(fetchFn).get?.(REPO, 7);
+    expect(calls.filter((c) => c.url.endsWith(`/pulls/7`))).toHaveLength(1);
+  });
+
+  it("reads nothing extra for a merged, closed or draft pull request", async () => {
+    for (const extra of [
+      { state: "closed", merged_at: "2026-12-19T10:00:00Z" },
+      { state: "closed", closed_at: "2026-12-19T10:00:00Z" },
+      { draft: true },
+    ]) {
+      const { calls, fetchFn } = fakeGithub({ [ONE]: { body: listed(7, extra) } });
+      const record = await source(fetchFn).get?.(REPO, 7);
+      expect(calls).toHaveLength(1);
+      expect(record?.health).toBeUndefined();
+      expect(record?.unread).toBeUndefined();
+    }
+  });
+
+  it("shares the per-pass cap, and a spent cap gives not-yet", async () => {
+    const list = Array.from({ length: 20 }, (_, i) => listed(i + 100));
+    const { fetchFn } = fakeGithub({
+      [PULLS]: { body: list },
+      ...Object.fromEntries(
+        Array.from({ length: 20 }, (_, i) => [`${PULLS}/${String(i + 100)}`, detail(true)]),
+      ),
+      ...routes(),
+    });
+    const src = source(fetchFn);
+    src.beginPass?.();
+    await src.list(REPO);
+    const record = await src.get?.(REPO, 7);
+    src.endPass?.();
+    expect(record?.health).toBeUndefined();
+    expect(record?.unread).toBe("not-yet");
+  });
+
+  it("records read-failed when the health read fails", async () => {
+    const { fetchFn } = fakeGithub({
+      [ONE]: { body: listed(7) },
+      [RUNS]: { status: 500 },
+      [STATUS]: { status: 500 },
+    });
+    const record = await source(fetchFn).get?.(REPO, 7);
+    expect(record?.unread).toBe("read-failed");
+    expect(record?.number).toBe(7);
+  });
+});

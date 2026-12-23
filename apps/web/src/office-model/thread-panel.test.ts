@@ -1533,3 +1533,36 @@ describe("one line per pull request on a row (show-one-line-per-pull-request)", 
     expect(first(result)?.pullRequestLines?.open).toHaveLength(1);
   });
 });
+
+describe("the not-read reason on rows (say-when-pr-checks-unread)", () => {
+  const build = (unread: ReadonlyMap<string, "not-yet" | "read-failed">, health = new Map()) =>
+    buildThreadPanel({
+      rows: team,
+      features: [feature({ pullRequest: "o/r#7" })],
+      threads: NO_THREADS,
+      names: {},
+      now: NOW,
+      pullRequestHealth: health,
+      pullRequestUnread: (key) => unread.get(key),
+    });
+
+  it("puts the reason on the open line of a pull request with no status", () => {
+    const result = build(new Map([["o/r#7", "read-failed"]]));
+    const line = result.groups[0]?.rows[0]?.pullRequestLines?.open[0];
+    expect(line?.unread).toBe("read-failed");
+  });
+
+  it("leaves it off a line that has a status", () => {
+    const result = build(new Map([["o/r#7", "not-yet"]]), new Map([["o/r#7", "ready"]]));
+    expect(result.groups[0]?.rows[0]?.pullRequestLines?.open[0]?.unread).toBeUndefined();
+  });
+
+  it("changes nothing in the counts or the order", () => {
+    const quiet = build(new Map());
+    const noisy = build(new Map([["o/r#7", "not-yet"]]));
+    expect(panelCounts(noisy)).toEqual(panelCounts(quiet));
+    expect(noisy.groups.map((g) => g.rows.map((r) => r.state))).toEqual(
+      quiet.groups.map((g) => g.rows.map((r) => r.state)),
+    );
+  });
+});

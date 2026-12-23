@@ -4,7 +4,7 @@
  */
 
 import type { PullRequestFacts } from "./open-items.ts";
-import type { PullRequestHealthStatus, PullRequestRecord } from "./pull-requests.ts";
+import type { PullRequestHealthStatus, PullRequestRecord, PullRequestUnreadReason } from "./pull-requests.ts";
 
 /** How many pull requests a thread's note state remembers (the newest are kept). */
 export const MAX_REMEMBERED_PULL_REQUESTS = 5;
@@ -57,6 +57,8 @@ export interface PullRequestLine {
   readonly status?: PullRequestHealthStatus;
   /** "Checks running" only: whole minutes its reading is behind, when that is more than 5. */
   readonly readMinutes?: number;
+  /** Why an open pull request has no status (say-when-pr-checks-unread); never with a status. */
+  readonly unread?: PullRequestUnreadReason;
 }
 
 export interface EndedLine {
@@ -87,6 +89,8 @@ export function pullRequestLines(
   health: ReadonlyMap<string, PullRequestHealthStatus>,
   /** How far behind a pull request's reading is, by lower-case key (only asked for "Checks running"). */
   behind: (key: string) => number | undefined = () => undefined,
+  /** Why an open pull request has no status, by lower-case key; only asked when it really has none. */
+  unread: (key: string) => PullRequestUnreadReason | undefined = () => undefined,
 ): PullRequestLines {
   const unique = knownPullRequests(refs, []);
   const open: PullRequestLine[] = [];
@@ -101,9 +105,10 @@ export function pullRequestLines(
     }
     const status = health.get(key);
     const minutes = status === "running" ? behind(key) : undefined;
+    const reason = status === undefined ? unread(key) : undefined;
     open.push(
       status === undefined
-        ? base
+        ? { ...base, ...(reason !== undefined ? { unread: reason } : {}) }
         : { ...base, status, ...(minutes !== undefined ? { readMinutes: minutes } : {}) },
     );
   }

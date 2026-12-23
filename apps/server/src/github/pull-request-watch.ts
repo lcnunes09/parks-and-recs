@@ -195,6 +195,12 @@ export class PullRequestWatch {
     }
     // What no row names any more is forgotten.
     for (const key of [...this.looked.keys()]) if (!wanted.has(key)) this.looked.delete(key);
+    // An open one keeps no old reading into a new pass: it is read again below, or it says it was not read.
+    for (const [key, kept] of this.looked) {
+      if (kept.state !== "open") continue;
+      const { health: _old, unread: _why, ...bare } = kept;
+      this.looked.set(key, { ...bare, unread: "not-yet" });
+    }
     for (const key of [...this.missed.keys()]) if (!wanted.has(key)) this.missed.delete(key);
     // Never-looked-up first, oldest (lowest number) first; missed and still-open ones after them. Merged and closed are final.
     const rank = (key: string) => (this.looked.has(key) || this.missed.has(key) ? 1 : 0);
@@ -217,6 +223,10 @@ export class PullRequestWatch {
         this.looked.set(key, record);
         this.missed.delete(key);
       } else {
+        // The look-up gave nothing this time: a known open pull request says the read failed, never its old status.
+        const known = this.looked.get(key);
+        if (known !== undefined && known.state === "open")
+          this.looked.set(key, { ...known, unread: "read-failed" });
         const times = (this.missed.get(key)?.times ?? 0) + 1;
         const wait = Math.min(2 ** (times - 1), LOOKUP_MAX_BACKOFF_PASSES);
         this.missed.set(key, { times, retryAt: this.pass + wait });
