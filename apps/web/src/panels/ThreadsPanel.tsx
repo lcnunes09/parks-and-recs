@@ -134,7 +134,7 @@ function Row({
   const boxed = row.ask?.kind === "allow" || row.approve !== undefined;
   return (
     <article
-      className={`thread-row ${row.roleMissing === true ? "holding" : row.state}${row.titleMissing === true || row.roleMissing === true ? " fix" : ""}`}
+      className={`thread-row ${row.roleMissing === true ? "holding" : row.state}${row.titleMissing === true || row.roleMissing === true || row.projectMissing === true ? " fix" : ""}`}
       data-row-key={row.key}
       {...(row.state === "needs" ? { "data-waiting": true } : {})}
     >
@@ -192,10 +192,10 @@ function Row({
             </>
           )}
           {row.doing !== undefined && <span className="doing"> · {row.doing}</span>}
-          {row.roleMissing === true && row.titleMissing !== true && (
+          {row.fixWords !== undefined && row.titleMissing !== true && (
             <span className="role-mark needs-fixing">
               <FixMark />
-              Needs fixing: no role
+              {row.fixWords}
             </span>
           )}
           {row.ask?.tool !== undefined && <span className="gate"> · {toolActionWords(row.ask.tool)}</span>}

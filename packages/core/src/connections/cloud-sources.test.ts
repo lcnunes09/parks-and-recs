@@ -32,3 +32,16 @@ describe("what the cloud sessions say about environments and projects", () => {
     expect(({} as Record<string, unknown>)["polluted"]).toBeUndefined();
   });
 });
+
+describe("the cloud projects whose threads state their name (report-project-name-for-every-thread)", () => {
+  it("lists a cloud project once when a thread of it stated its own name", () => {
+    const sources = cloudSourcesFrom([
+      session({ runsIn: "cloud", project: "Next game", statedProject: "Next game" }),
+      session({ runsIn: "cloud", project: "Next game", statedProject: "Next game" }),
+      session({ runsIn: "cloud", project: "unknown" }),
+      session({ runsIn: "terminal", project: "Local", statedProject: "Local" }),
+    ]);
+    expect(sources.cloudProjectsStatingName).toEqual(["Next game"]);
+    expect(sources.cloudProjects).toEqual(["Next game", "unknown"]);
+  });
+});

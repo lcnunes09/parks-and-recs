@@ -193,6 +193,7 @@ describe("office store", () => {
     expect(store.getState().connections).toBeUndefined();
     const connections = {
       rows: [{ kind: "computer-app" as const, label: "Windows app", state: "not-connected" as const }],
+      rulesBehind: [],
       notConnectedCount: 1,
       everythingConnected: false,
       footnote: "x",

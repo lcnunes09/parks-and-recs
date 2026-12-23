@@ -262,4 +262,44 @@ describe("the Connections card", () => {
     expect(screen.getByText(/Folder names and times only/)).toBeTruthy();
     expect(screen.getByText(/never named or heard from cannot be listed/)).toBeTruthy();
   });
+
+  describe("the cloud projects and the rules block (report-project-name-for-every-thread)", () => {
+    it("names the projects that still need the rules, each with Copy", () => {
+      render(
+        <ConnectionsCard
+          connections={view({ cloudProjects: ["unknown"] })}
+          now={NOW}
+          clipboard={clipboard()}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: /^Show all/ }));
+      expect(screen.getByText("These projects still need the rules: Other work")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Copy rules for Other work" })).toBeTruthy();
+    });
+
+    it("says the rules are current for a project that states its name, with no Copy", () => {
+      render(
+        <ConnectionsCard
+          connections={view({ cloudProjects: ["Next game"], cloudProjectsStatingName: ["Next game"] })}
+          now={NOW}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: /^Show all/ }));
+      const row = screen.getByText("Next game").closest("li") as HTMLElement;
+      expect(within(row).getByText(/rules are in place/)).toBeTruthy();
+      expect(within(row).queryByRole("button", { name: /Copy rules/ })).toBeNull();
+      expect(screen.queryByText(/still need the rules/)).toBeNull();
+    });
+
+    it("says the office cannot tell for a project it knows nothing comparable about, and shows no mark", () => {
+      render(<ConnectionsCard connections={view({ cloudProjects: ["Hub site"] })} now={NOW} />);
+      fireEvent.click(screen.getByRole("button", { name: /^Show all/ }));
+      const row = screen.getByText("Hub site").closest("li") as HTMLElement;
+      expect(
+        within(row).getByText(/cannot read this project's instructions, so it cannot tell/),
+      ).toBeTruthy();
+      expect(row.getAttribute("data-state")).toBeNull();
+      expect(screen.queryByText(/still need the rules/)).toBeNull();
+    });
+  });
 });

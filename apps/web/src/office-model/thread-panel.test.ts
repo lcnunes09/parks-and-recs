@@ -1566,3 +1566,67 @@ describe("the not-read reason on rows (say-when-pr-checks-unread)", () => {
     );
   });
 });
+
+describe("the no project name warning (report-project-name-for-every-thread)", () => {
+  const rowOf = (over: Partial<LoneRow>, names: Record<string, string> = {}) =>
+    panel({ threads: { lone: [lone({ project: "unknown", ...over })], waiting: [] }, names }).groups[0]
+      ?.rows[0];
+
+  it("says Needs fixing: no project name when only the project is missing", () => {
+    const row = rowOf({ title: "Builder: Fix export" });
+    expect(row).toMatchObject({ projectMissing: true, fixWords: "Needs fixing: no project name" });
+    expect(row?.title).toBe("Builder: Fix export");
+  });
+
+  it("shares one line for every combination of missing parts", () => {
+    expect(rowOf({ title: "x", roleMissing: true })?.fixWords).toBe(
+      "Needs fixing: no role and no project name",
+    );
+    expect(rowOf({})?.title).toBe("Needs fixing: no title and no project name");
+    expect(rowOf({ roleMissing: true })?.title).toBe("Needs fixing: no title, no role and no project name");
+  });
+
+  it("keeps the older wording when the project is known", () => {
+    const known = (over: Partial<LoneRow>) =>
+      panel({ threads: { lone: [lone(over)], waiting: [] } }).groups[0]?.rows[0];
+    expect(known({ roleMissing: true })?.title).toBe("Needs fixing: no title and no role");
+    expect(known({ title: "x", roleMissing: true })?.fixWords).toBe("Needs fixing: no role");
+    expect(known({ title: "x" })).not.toHaveProperty("projectMissing");
+    expect(known({ title: "x" })).not.toHaveProperty("fixWords");
+  });
+
+  it("is not counted as Needs you and adds no ask", () => {
+    const withWarning = panel({
+      threads: { lone: [lone({ project: "unknown", title: "x" })], waiting: [] },
+    });
+    const without = panel({ threads: { lone: [lone({ title: "x" })], waiting: [] } });
+    expect(panelCounts(withWarning)).toEqual(panelCounts(without));
+    expect(waitingIn(withWarning.groups)).toBe(0);
+    expect(withWarning.groups[0]?.rows[0]?.state).toBe(without.groups[0]?.rows[0]?.state);
+  });
+
+  it("clears at once when the owner names the project", () => {
+    const row = rowOf({ title: "x" }, { unknown: "Taxes" });
+    expect(row).not.toHaveProperty("projectMissing");
+    expect(row).not.toHaveProperty("fixWords");
+  });
+
+  it("shows on a thread in line too", () => {
+    const [row] =
+      panel({
+        threads: {
+          lone: [],
+          waiting: [
+            {
+              sessionId: "w1",
+              project: "unknown",
+              skill: "generalist",
+              since: NOW - MIN,
+              sessionName: "Builder: Fix",
+            },
+          ],
+        },
+      }).groups[0]?.rows ?? [];
+    expect(row).toMatchObject({ projectMissing: true });
+  });
+});

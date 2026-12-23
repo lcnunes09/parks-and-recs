@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isStatedProjectName } from "../state/project-label.ts";
 import { ROLE_KEYS } from "../work/thread-role.ts";
 import {
   EVENT_SOURCES,
@@ -161,6 +162,8 @@ export const agentEventSchema = z.object(
     reporterBuild: z.number().int().min(0).max(MAX_REPORTER_BUILD).optional().catch(undefined),
     // The role the thread's first message named, one tag from the closed list of eight; anything else is dropped.
     role: z.enum(ROLE_KEYS).optional().catch(undefined),
+    // The project name the thread stated on its Project line or title brackets: a plain name, never markup.
+    projectName: z.string().refine(isStatedProjectName).optional().catch(undefined),
     topic: plainLine(MAX_TOPIC_LENGTH).optional().catch(undefined),
     // Which of your computers a shared note came from, and that office's random install id (one-office).
     device: z.string().refine(isDeviceName).optional().catch(undefined),
@@ -193,6 +196,7 @@ export const SOFT_FACTS = [
   "sessionName",
   "reporterBuild",
   "role",
+  "projectName",
   "topic",
   "device",
   "installId",
@@ -227,6 +231,8 @@ export type AgentEvent = Omit<ParsedEvent, (typeof SOFT_FACTS)[number]> & {
   readonly sessionName?: string;
   /** The role the thread's first message named ("Role: Builder" as "builder"), from the closed list of eight. */
   readonly role?: string;
+  /** The project name the thread stated ("Project: Next game"), a plain name; names the project of a thread with none. */
+  readonly projectName?: string;
   /** The first words of your prompt; only when you switched the topic setting on. */
   readonly topic?: string;
   /** Which of your computers the note came from, such as "Home-PC"; only on notes shared through the relay. */

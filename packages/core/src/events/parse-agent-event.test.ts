@@ -434,3 +434,29 @@ describe("the role fact (seat-threads-by-role)", () => {
       expect(roleOf(odd)).toBeUndefined();
   });
 });
+
+describe("the stated project name fact (report-project-name-for-every-thread)", () => {
+  const base = {
+    eventId: "e1",
+    agentId: "generalist",
+    sessionId: "s1",
+    project: "unknown",
+    type: "prompt_received",
+    occurredAt: "2026-12-23T10:00:00-07:00",
+    source: "claude_code_hook",
+  };
+  const nameOf = (projectName: unknown) => {
+    const result = parseAgentEvent({ ...base, projectName });
+    return result.ok ? result.event.projectName : "refused";
+  };
+
+  it("keeps a plain name", () => {
+    expect(nameOf("Next game")).toBe("Next game");
+    expect(nameOf("Lab: v2.1_beta")).toBe("Lab: v2.1_beta");
+  });
+
+  it("drops anything else, and never refuses the note for it", () => {
+    for (const odd of ["<b>x</b>", "a".repeat(41), "", "unknown", "[x](y)", 7])
+      expect(nameOf(odd)).toBeUndefined();
+  });
+});

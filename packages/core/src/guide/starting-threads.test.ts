@@ -28,7 +28,7 @@ const ROLES = [
 ];
 
 const START_RULE =
-  'Start every thread with its role. Begin its title with the role and a colon (`Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`, `Release keeper` or `Generalist`, which is the answer when no other fits), for example `Builder: Fix export`, and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of the instructions you write for it, and also put the line `Thread title: "<the title>"` beside them. A thread started straight from the owner\'s message has no instructions to write, so its title must carry the role.';
+  "Start every thread with its role. Begin its title with the role and a colon (`Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`, `Release keeper` or `Generalist`, which is the answer when no other fits), for example `Builder: Fix export`, and put the three lines `Role: <role>`, `Feature: <topic or none>` and `Project: <project name>` at the very top of the instructions you write for it. A thread started straight from the owner's message has no instructions to write, so its title must carry the role and end with the project name in square brackets, for example `Builder: Fix export [Next game]`.";
 const MODEL_RULE =
   "Run every thread on the default model named on the `Default model:` line (if it says none, ask the owner once and record the answer there). Use a lighter model for routine edits, lookups and writing, and a stronger one only for design, review and risky work, and only with the owner's approval; never switch model silently.";
 
@@ -41,6 +41,8 @@ describe("the first shared rule", () => {
     for (const role of ROLES) expect(STANDING_RULES[0]).toContain(`\`${role}\``);
     expect(STANDING_RULES[0]).toMatch(/answer when no other fits/);
     expect(STANDING_RULES[0]).toMatch(/title must carry the role/);
+    expect(STANDING_RULES[0]).toMatch(/`Project: <project name>`/);
+    expect(STANDING_RULES[0]).toMatch(/\[Next game\]/);
   });
 
   it("leaves the list at its cap", () => {
@@ -74,13 +76,12 @@ describe("the Default model line", () => {
 });
 
 describe("the version", () => {
-  it("is at least 4, with a version 4 entry that names the roles, the project name and the model", () => {
-    expect(GUIDE_VERSION).toBeGreaterThanOrEqual(4);
-    const entry = GUIDE_CHANGES.find((change) => change.version === 4);
-    expect(entry?.version).toBe(4);
-    expect(entry?.summary).toMatch(/roles/i);
-    expect(entry?.summary).toMatch(/title tag/i);
-    expect(entry?.summary).toMatch(/Default model/);
+  it("is 5, with an entry that names the Project line and the title brackets", () => {
+    expect(GUIDE_VERSION).toBe(5);
+    const entry = GUIDE_CHANGES.at(-1);
+    expect(entry?.version).toBe(5);
+    expect(entry?.summary).toMatch(/Project line/);
+    expect(entry?.summary).toMatch(/square brackets/i);
     expect(entry?.projectDoes).toMatch(/replace the (rules|block)/i);
   });
 
@@ -121,6 +122,13 @@ describe("Your project's name", () => {
     expect(body).toContain("Projects tab");
     expect(body).toMatch(/40 characters/);
     expect(body).toMatch(/unique/i);
+  });
+
+  it("explains the Project line, the title brackets and that a repository name is never replaced", () => {
+    const body = flat(sectionOf("Your project's name"));
+    expect(body).toContain("`Project: <project name>`");
+    expect(body).toMatch(/square brackets/i);
+    expect(body).toMatch(/repository.*never replaced|never replaced.*repository/i);
   });
 });
 

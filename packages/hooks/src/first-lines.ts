@@ -1,4 +1,4 @@
-import { isFeatureName, roleKeyOfTag, TITLE_TAG } from "@parks-and-recs/core";
+import { isStatedProjectName, isFeatureName, roleKeyOfTag, TITLE_TAG } from "@parks-and-recs/core";
 
 /** What the two labelled lines of a first message gave: only matched values, never the message. */
 export interface FirstLines {
@@ -6,10 +6,12 @@ export interface FirstLines {
   readonly role?: string;
   /** A topic name of letters, numbers and dashes. */
   readonly feature?: string;
+  /** A plain project name stated by a `Project:` line or the title's trailing brackets (report-project-name-for-every-thread). */
+  readonly project?: string;
 }
 
 /** Only the first lines of a message count when a labelled line stands alone. */
-const LINES_LOOKED_AT = 2;
+const LINES_LOOKED_AT = 3;
 
 /** How much of a message is searched for the pair or the title line (find-thread-role-reliably). */
 const CHARACTERS_LOOKED_AT = 64_000;
@@ -18,25 +20,41 @@ const CHARACTERS_LOOKED_AT = 64_000;
 const LINE_PREFIX = /^[\s>*-]+/;
 
 /** One labelled line: `Role: Builder` or `Feature: seat-threads`, with any capitals and spacing. */
-const LABELLED = /^(role|feature)\s*:\s*(.*?)\s*$/i;
+const LABELLED = /^(role|feature|project)\s*:\s*(.*?)\s*$/i;
 
 /** The title line the project chat's background text carries: `Thread title: "Builder: Fix export"`. */
 const TITLE_LINE = /^[ \t>*-]*thread title:\s*(?:"|&quot;)(.*?)(?:"|&quot;)\s*$/im;
 
-type Labelled = { readonly label: "role" | "feature"; readonly value: string };
+type Labelled = { readonly label: "role" | "feature" | "project"; readonly value: string };
+
+/** The name a thread states for its project: a plain name of the same shape the owner may use, never `unknown`. */
+function plainProjectName(text: string | undefined): string | undefined {
+  const name = text?.trim();
+  return name !== undefined && isStatedProjectName(name) ? name : undefined;
+}
+
+/** A name in square brackets at the very end of a title, such as `Builder: Fix export [Next game]`. */
+const TITLE_BRACKETS = /\[([^[\]]*)\]\s*$/;
 
 /** The labelled line a text line is, or nothing. Indent, quote marks and list dashes in front are ignored. */
 function labelledOf(line: string): Labelled | undefined {
   const match = LABELLED.exec(line.replace(LINE_PREFIX, ""));
   const label = match?.[1]?.toLowerCase();
   const value = match?.[2];
-  return (label === "role" || label === "feature") && value !== undefined ? { label, value } : undefined;
+  return (label === "role" || label === "feature" || label === "project") && value !== undefined
+    ? { label, value }
+    : undefined;
 }
 
-/** Only matched values come out: a role of the closed list, a plain topic name, never `none`. */
+/**
+ * Only matched values come out: a role of the closed list, a plain topic name (never `none`) and, when the group holds
+ * both a `Role:` and a `Feature:` line and its role matched, the first plain project name. A group whose role did not
+ * match gives nothing, so a lone or stray `Project:` line never counts.
+ */
 function matched(lines: readonly Labelled[]): FirstLines {
   let role: string | undefined;
   let feature: string | undefined;
+  let project: string | undefined;
   for (const { label, value } of lines) {
     if (label === "role" && role === undefined) role = roleKeyOfTag(value);
     if (
@@ -46,17 +64,52 @@ function matched(lines: readonly Labelled[]): FirstLines {
       isFeatureName(value)
     )
       feature = value;
+    if (label === "project" && project === undefined) project = plainProjectName(value);
   }
-  return { ...(role === undefined ? {} : { role }), ...(feature === undefined ? {} : { feature }) };
+  const hasBoth =
+    lines.some(({ label }) => label === "role") && lines.some(({ label }) => label === "feature");
+  return {
+    ...(role === undefined ? {} : { role }),
+    ...(feature === undefined ? {} : { feature }),
+    ...(role !== undefined && hasBoth && project !== undefined ? { project } : {}),
+  };
+}
+
+/** The runs of neighbouring labelled lines in a message, each with where it starts among the non-empty lines. */
+function runsOf(lines: readonly string[]): { readonly start: number; readonly lines: Labelled[] }[] {
+  const runs: { start: number; lines: Labelled[] }[] = [];
+  let current: { start: number; lines: Labelled[] } | undefined;
+  lines.forEach((line, index) => {
+    const found = labelledOf(line);
+    if (found === undefined) {
+      current = undefined;
+      return;
+    }
+    // A second Role or Feature line starts a new group, so two neighbouring groups never merge into one.
+    if (
+      current !== undefined &&
+      found.label !== "project" &&
+      current.lines.some(({ label }) => label === found.label)
+    )
+      current = undefined;
+    if (current === undefined) {
+      current = { start: index, lines: [] };
+      runs.push(current);
+    }
+    current.lines.push(found);
+  });
+  return runs;
 }
 
 /**
  * Reads the `Role:` and `Feature:` lines a thread's first message names (seat-threads-by-role,
  * find-thread-role-reliably), in this order:
  * 1. labelled lines at the very start of the message (the first two non-empty lines);
- * 2. a pair of neighbouring `Role:` and `Feature:` lines anywhere in the first 64,000 characters, in either order
- *    (a project thread's message is wrapped in background text, so the pair comes late);
+ * 2. a group of neighbouring `Role:` and `Feature:` lines anywhere in the first 64,000 characters, in either order
+ *    (a project thread's message is wrapped in background text, so the group comes late); a `Project:` line may sit
+ *    in any position of the group and is read as the project name (a lone `Project:` line never counts);
  * 3. the role tag at the start of the `Thread title:` line, when the lines gave no role.
+ * When no `Project:` line was found, a name in square brackets at the end of the title line is the project name.
  * The role must be one of the closed list and the feature a plain topic name; `Feature: none` says there is none.
  * Only the matched values are returned, so the rest of the message never leaves the computer.
  */
@@ -64,30 +117,32 @@ export function firstLinesOf(message: string | undefined): FirstLines {
   const text = (message ?? "").slice(0, CHARACTERS_LOOKED_AT);
   const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0);
 
-  const start: Labelled[] = [];
-  for (const line of lines.slice(0, LINES_LOOKED_AT)) {
-    const found = labelledOf(line);
-    // The message must start with the labelled lines: the first line that is not one ends the reading.
-    if (found === undefined) break;
-    start.push(found);
-  }
-  const atStart = matched(start);
-  if (atStart.role !== undefined) return atStart;
+  const runs = runsOf(lines);
+  const first = runs.at(0);
+  // The message must start with the labelled lines: only a run beginning at the first line counts at the start.
+  const atStart = first?.start === 0 ? matched(first.lines.slice(0, LINES_LOOKED_AT)) : {};
+  if (atStart.role !== undefined) return withTitleProject(atStart, text);
 
-  for (let index = 0; index + 1 < lines.length; index += 1) {
-    const first = labelledOf(lines.at(index) ?? "");
-    const second = labelledOf(lines.at(index + 1) ?? "");
-    if (first === undefined || second === undefined || first.label === second.label) continue;
-    const pair = matched([first, second]);
-    if (pair.role !== undefined) return pair;
-    // A pair that did not match is used up: its second line never starts another pair.
-    index += 1;
+  for (const run of runs) {
+    // Away from the start a run counts only when it holds both a Role and a Feature line.
+    const labels = new Set(run.lines.map(({ label }) => label));
+    if (run.start === 0 || !labels.has("role") || !labels.has("feature")) continue;
+    const pair = matched(run.lines);
+    if (pair.role !== undefined) return withTitleProject(pair, text);
   }
 
   const title = TITLE_LINE.exec(text)?.[1];
   const fromTitleTag = roleKeyOfTag(title === undefined ? undefined : TITLE_TAG.exec(title)?.[1]);
   const fromTitle = fromTitleTag === undefined ? {} : { role: fromTitleTag };
-  return { ...atStart, ...fromTitle };
+  return withTitleProject({ ...atStart, ...fromTitle }, text);
+}
+
+/** The project name from the end of the title line, only when the lines gave none. */
+function withTitleProject(found: FirstLines, text: string): FirstLines {
+  if (found.project !== undefined) return found;
+  const title = TITLE_LINE.exec(text)?.[1];
+  const project = plainProjectName(title === undefined ? undefined : TITLE_BRACKETS.exec(title)?.[1]);
+  return project === undefined ? found : { ...found, project };
 }
 
 /**
