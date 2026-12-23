@@ -1,9 +1,13 @@
 import { parse as parseYaml } from "yaml";
 import { looksLikeSecret } from "../events/secret-detector.ts";
+import { tierOf, TEAM_DEFAULT_MODEL } from "../models/model-policy.ts";
 import { MODEL_NAME } from "../team/harness.ts";
 
 /** Sizes the owner's agent library allows. One place, so the editor and the server agree. */
 export const LIBRARY_LIMITS = {
+  agents: 40,
+  projects: 20,
+  projectName: 60,
   short: 90,
   description: 240,
   rulesBytes: 8 * 1024,
@@ -11,6 +15,18 @@ export const LIBRARY_LIMITS = {
   fileBytes: 16 * 1024,
   maxVersion: 1_000_000,
 } as const;
+
+/** The fixed refusal words, in one place. They never repeat what was typed. */
+export const REFUSAL = {
+  secret: "That looks like a secret, so nothing was saved.",
+  markup: "Plain text only. Remove the markup and try again.",
+  model: "Pick a Sonnet or Haiku model. Others need your OK first.",
+  tools: "Only known tools are allowed.",
+  empty: "Cannot be empty.",
+} as const;
+
+/** The one address pattern for an agent. */
+export const AGENT_SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 /** The four headings the editor offers. Only offered: a file with other headings is kept as typed. */
 export const RULE_PARTS = ["Role", "Mission", "Core directives", "Workflow"] as const;
@@ -55,7 +71,6 @@ export const KNOWN_TOOLS = [
 // Zero-width and direction-changing characters can hide text from a reader, so rules never keep them.
 const INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
 
-const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
 // eslint-disable-next-line no-control-regex
 const CONTROL_LINE = /[\u0000-\u001f\u007f]/;
 // eslint-disable-next-line no-control-regex
@@ -64,12 +79,28 @@ const CONTROL_KEEP_BREAKS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 const ACTIVE_MARKUP =
   /<\/?(script|iframe|style|object|embed|html|body|link|meta|img|svg|form)\b|<!--|javascript:/i;
 
+/** A model must be a plain name the office allows without asking (Sonnet or Haiku). */
+export function checkModel(model: string): DefinitionError | undefined {
+  return MODEL_NAME.test(model) && tierOf(model) === "allowed"
+    ? undefined
+    : { field: "model", reason: REFUSAL.model };
+}
+
+export function checkTools(tools: readonly string[]): DefinitionError | undefined {
+  return tools.every((tool) => (KNOWN_TOOLS as readonly string[]).includes(tool))
+    ? undefined
+    : { field: "tools", reason: REFUSAL.tools };
+}
+
+/** The model an agent gets when none is chosen. */
+export const DEFAULT_AGENT_MODEL = TEAM_DEFAULT_MODEL;
+
 /** A one-line field, checked with fixed refusal words. */
 export function checkLine(field: string, text: string, max: number): DefinitionError | undefined {
-  if (text.length === 0) return { field, reason: "Cannot be empty." };
+  if (text.length === 0) return { field, reason: REFUSAL.empty };
   if (text.length > max) return { field, reason: `Too long. ${max} characters at most.` };
-  if (CONTROL_LINE.test(text) || /[<>]/.test(text)) return { field, reason: "Plain text on one line only." };
-  if (looksLikeSecret(text)) return { field, reason: "Looks like a key or secret. Remove it." };
+  if (CONTROL_LINE.test(text) || /[<>]/.test(text)) return { field, reason: REFUSAL.markup };
+  if (looksLikeSecret(text)) return { field, reason: REFUSAL.secret };
   return undefined;
 }
 
@@ -77,12 +108,11 @@ export function checkLine(field: string, text: string, max: number): DefinitionE
 export function cleanRules(text: string): { text: string; error?: DefinitionError } {
   const cleaned = text.replace(CONTROL_KEEP_BREAKS, "").replace(INVISIBLE, "").replace(/\r\n?/g, "\n").trim();
   const field = "rules";
-  if (cleaned.length === 0) return { text: cleaned, error: { field, reason: "Cannot be empty." } };
+  if (cleaned.length === 0) return { text: cleaned, error: { field, reason: REFUSAL.empty } };
   if (Buffer.byteLength(cleaned, "utf8") > LIBRARY_LIMITS.rulesBytes)
     return { text: cleaned, error: { field, reason: "Too long. 8 KB at most." } };
-  if (ACTIVE_MARKUP.test(cleaned)) return { text: cleaned, error: { field, reason: "Remove web markup." } };
-  if (looksLikeSecret(cleaned))
-    return { text: cleaned, error: { field, reason: "Looks like a key or secret. Remove it." } };
+  if (ACTIVE_MARKUP.test(cleaned)) return { text: cleaned, error: { field, reason: REFUSAL.markup } };
+  if (looksLikeSecret(cleaned)) return { text: cleaned, error: { field, reason: REFUSAL.secret } };
   return { text: cleaned };
 }
 
@@ -105,7 +135,7 @@ export function rulePartsOf(rules: string): Record<string, string> {
 /** Turns an agent file (front matter, then the rules) into a record, or refuses it with fixed words. */
 export function parseDefinition(text: string, slug: string): DefinitionResult {
   const errors: DefinitionError[] = [];
-  if (!SLUG.test(slug))
+  if (!AGENT_SLUG.test(slug))
     return { ok: false, errors: [{ field: "slug", reason: "Use lower-case letters, digits and dashes." }] };
   if (Buffer.byteLength(text, "utf8") > LIBRARY_LIMITS.fileBytes)
     return { ok: false, errors: [{ field: "", reason: "The file is too large." }] };
@@ -135,7 +165,8 @@ export function parseDefinition(text: string, slug: string): DefinitionResult {
     if (error) errors.push(error);
   }
   const model = str("model");
-  if (model !== "" && !MODEL_NAME.test(model)) errors.push({ field: "model", reason: "Not a model name." });
+  const modelError = model === "" ? undefined : checkModel(model);
+  if (modelError) errors.push(modelError);
   const rawVersion = new Map(Object.entries(meta)).get("version");
   const version = rawVersion === undefined ? 1 : rawVersion;
   if (
@@ -151,8 +182,8 @@ export function parseDefinition(text: string, slug: string): DefinitionResult {
     .split(",")
     .map((tool) => tool.trim())
     .filter((tool) => tool !== "");
-  if (tools.some((tool) => !(KNOWN_TOOLS as readonly string[]).includes(tool)))
-    errors.push({ field: "tools", reason: "Only known tools are allowed." });
+  const toolsError = checkTools(tools);
+  if (toolsError) errors.push(toolsError);
   if (errors.length > 0) return { ok: false, errors };
   return {
     ok: true,

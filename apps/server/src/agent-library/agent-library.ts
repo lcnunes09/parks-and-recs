@@ -1,5 +1,8 @@
 import {
+  AGENT_SLUG,
   checkLine,
+  checkModel,
+  checkTools,
   cleanRules,
   LIBRARY_LIMITS,
   resolveDefinition,
@@ -52,8 +55,6 @@ export interface AgentLibraryDeps {
   readonly clock: () => number;
 }
 
-const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
-
 /**
  * The owner's versioned agent library. Only `save`, `create`, `restore`, `useDefault` and `accept` change what threads
  * read, and only the office's owner-keyed door calls them. `propose` (notes, the retrospective) stores a proposal
@@ -100,22 +101,26 @@ export class AgentLibrary {
   }
 
   create(slug: string, draft: AgentDraft & { name: string }): LibraryResult {
-    if (!SLUG.test(slug)) return fail("slug", "Use lower-case letters, digits and dashes.");
+    if (!AGENT_SLUG.test(slug)) return fail("slug", "Use lower-case letters, digits and dashes.");
     if (this.effective(slug) !== undefined) return fail("slug", "An agent with that address already exists.");
+    if (this.list().length >= LIBRARY_LIMITS.agents)
+      return fail("agents", "The library holds 40 agents at most.");
     return this.write(slug, draft, "edited");
   }
 
   restore(slug: string, version: number): LibraryResult {
     const old = this.stored(slug).find((v) => v.definition.version === version);
     if (old === undefined) return fail("version", "That version is not kept.");
+    // Only the words come back; sharing and projects stay as they are now.
+    const latest = this.stored(slug)[0] ?? old;
     return this.append(
       slug,
       this.nextVersion(slug),
       old.definition,
-      old.shared,
-      old.projects,
+      latest.shared,
+      latest.projects,
       "edited",
-      old.baseShippedVersion,
+      latest.baseShippedVersion,
     );
   }
 
@@ -147,7 +152,13 @@ export class AgentLibrary {
 
   proposals(slug: string): AgentDraft[] {
     const row = this.deps.book.proposal(slug);
-    return row ? [JSON.parse(row.json) as AgentDraft] : [];
+    if (row === undefined) return [];
+    try {
+      const draft = JSON.parse(row.json) as unknown;
+      return isDraft(draft) ? [draft] : [];
+    } catch {
+      return [];
+    }
   }
 
   /** The owner accepts the waiting proposal: it becomes a version through the same checks as an edit. */
@@ -191,7 +202,14 @@ export class AgentLibrary {
     }
     const rules = cleanRules(draft.rules);
     if (rules.error) errors.push(rules.error);
-    if (draft.projects.length > 20 || draft.projects.some((p) => checkLine("projects", p, 60) !== undefined))
+    const modelError = draft.model === undefined ? undefined : checkModel(draft.model);
+    if (modelError) errors.push(modelError);
+    const toolsError = draft.tools === undefined ? undefined : checkTools(draft.tools);
+    if (toolsError) errors.push(toolsError);
+    if (
+      draft.projects.length > LIBRARY_LIMITS.projects ||
+      draft.projects.some((p) => checkLine("projects", p, LIBRARY_LIMITS.projectName) !== undefined)
+    )
       errors.push({ field: "projects", reason: "Up to 20 plain project names." });
     if (errors.length > 0) return { ok: false, errors };
     return { ok: true, rules: rules.text, name };
@@ -260,6 +278,24 @@ export class AgentLibrary {
     this.deps.publish({ kind: "agent_library_changed" });
     return { ok: true, version, changed: true };
   }
+}
+
+const isStrings = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
+/** A stored proposal is read back through the same shape check as anything else; the save then checks the words. */
+function isDraft(value: unknown): value is AgentDraft {
+  if (typeof value !== "object" || value === null) return false;
+  const d = value as Record<string, unknown>;
+  return (
+    typeof d["short"] === "string" &&
+    typeof d["description"] === "string" &&
+    typeof d["rules"] === "string" &&
+    typeof d["shared"] === "boolean" &&
+    isStrings(d["projects"]) &&
+    (d["model"] === undefined || typeof d["model"] === "string") &&
+    (d["tools"] === undefined || isStrings(d["tools"]))
+  );
 }
 
 const fail = (field: string, reason: string): LibraryResult => ({ ok: false, errors: [{ field, reason }] });

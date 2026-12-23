@@ -1,8 +1,7 @@
 import type { FastifyInstance, FastifyReply, RouteShorthandOptions } from "fastify";
+import { AGENT_SLUG } from "@parks-and-recs/core";
 import { z } from "zod";
 import type { AgentLibrary, LibraryResult } from "../agent-library/agent-library.ts";
-
-const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 // Plain z.object drops anything it does not know. Length and safety checks are the library's, with fixed words.
 const draftSchema = z.object({
@@ -50,7 +49,7 @@ export function registerAgentLibraryRoutes(
   );
 
   app.get<{ Params: { slug: string } }>("/agents/:slug", withKey, async (request, reply) => {
-    const agent = SLUG.test(request.params.slug) ? library.effective(request.params.slug) : undefined;
+    const agent = AGENT_SLUG.test(request.params.slug) ? library.effective(request.params.slug) : undefined;
     if (agent === undefined) return reply.code(404).send({ error: "no such agent" });
     return reply.code(200).send({
       ...agent,
@@ -66,7 +65,7 @@ export function registerAgentLibraryRoutes(
 
   app.put<{ Params: { slug: string } }>("/agents/:slug", withKey, async (request, reply) => {
     const parsed = draftSchema.safeParse(request.body);
-    if (!parsed.success || !SLUG.test(request.params.slug)) return reply400(reply);
+    if (!parsed.success || !AGENT_SLUG.test(request.params.slug)) return reply400(reply);
     return answer(reply, library.save(request.params.slug, parsed.data));
   });
 
@@ -79,15 +78,19 @@ export function registerAgentLibraryRoutes(
 
   app.post<{ Params: { slug: string } }>("/agents/:slug/restore", withKey, async (request, reply) => {
     const parsed = versionSchema.safeParse(request.body);
-    if (!parsed.success || !SLUG.test(request.params.slug)) return reply400(reply);
+    if (!parsed.success || !AGENT_SLUG.test(request.params.slug)) return reply400(reply);
     return answer(reply, library.restore(request.params.slug, parsed.data.version));
   });
 
   app.post<{ Params: { slug: string } }>("/agents/:slug/default", withKey, async (request, reply) =>
-    SLUG.test(request.params.slug) ? answer(reply, library.useDefault(request.params.slug)) : reply400(reply),
+    AGENT_SLUG.test(request.params.slug)
+      ? answer(reply, library.useDefault(request.params.slug))
+      : reply400(reply),
   );
 
   app.post<{ Params: { slug: string } }>("/agents/:slug/accept", withKey, async (request, reply) =>
-    SLUG.test(request.params.slug) ? answer(reply, library.accept(request.params.slug)) : reply400(reply),
+    AGENT_SLUG.test(request.params.slug)
+      ? answer(reply, library.accept(request.params.slug))
+      : reply400(reply),
   );
 }

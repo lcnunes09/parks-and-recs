@@ -39,7 +39,7 @@ import { startOfficeChat } from "./chat/office-chat.ts";
 import { SqliteChatBook } from "./chat/sqlite-chat-book.ts";
 import { HireDesk } from "./hires/hire-desk.ts";
 import { AgentLibrary } from "./agent-library/agent-library.ts";
-import { loadShippedAgents } from "./agent-library/shipped.ts";
+import { cachedShippedAgents } from "./agent-library/shipped.ts";
 import { SqliteVersionBook } from "./agent-library/sqlite-version-book.ts";
 import { SqliteHireBook } from "./hires/sqlite-hire-book.ts";
 import { startOfficeLife } from "./life/office-life.ts";
@@ -585,7 +585,7 @@ export async function startOffice({
   const versionBook = SqliteVersionBook.open(config.dbPath);
   const agentLibrary = new AgentLibrary({
     book: versionBook,
-    shipped: () => loadShippedAgents(new URL("team/agents/", pathToFileURL(`${OFFICE_ROOT}/`))),
+    shipped: cachedShippedAgents(new URL("team/agents/", pathToFileURL(`${OFFICE_ROOT}/`))),
     publish: (event) => {
       bus.publish(event);
     },

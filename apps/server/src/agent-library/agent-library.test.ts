@@ -186,3 +186,52 @@ describe("AgentLibrary edges", () => {
     expect(library.history("builder")).toEqual([]);
   });
 });
+
+describe("AgentLibrary review fixes", () => {
+  it("refuses a model that needs the owner's OK and a tool that is not known, with fixed words", () => {
+    const { library } = setup();
+    expect(library.save("builder", draft({ model: "claude-opus-5-6" }))).toEqual({
+      ok: false,
+      errors: [{ field: "model", reason: "Pick a Sonnet or Haiku model. Others need your OK first." }],
+    });
+    expect(library.save("builder", draft({ tools: ["Hack"] }))).toEqual({
+      ok: false,
+      errors: [{ field: "tools", reason: "Only known tools are allowed." }],
+    });
+    expect(library.save("builder", draft({ model: "claude-haiku-5-5", tools: ["Read"] })).ok).toBe(true);
+  });
+
+  it("restores only the words and keeps the current sharing and projects", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nTwo", shared: true, projects: ["Old"] }));
+    library.save("builder", draft({ rules: "## Role\nThree", shared: false, projects: ["New"] }));
+    library.restore("builder", 2);
+    expect(library.effective("builder")).toMatchObject({
+      shared: false,
+      projects: ["New"],
+      definition: { rules: "## Role\nTwo", version: 4 },
+    });
+  });
+
+  it("holds at most 40 agents", () => {
+    const { library } = setup();
+    for (let i = 0; i < 39; i++)
+      expect(library.create(`agent-${i}`, { ...draft(), name: `Agent ${i}` }).ok).toBe(true);
+    expect(library.create("one-too-many", { ...draft(), name: "Extra" })).toEqual({
+      ok: false,
+      errors: [{ field: "agents", reason: "The library holds 40 agents at most." }],
+    });
+    expect(library.save("builder", draft({ rules: "## Role\nStill editable" })).ok).toBe(true);
+  });
+
+  it("refuses to accept a stored proposal that no longer reads as a draft", () => {
+    const { book, library } = setup();
+    book.setProposal("builder", '{"rules": 5}', 1);
+    expect(library.accept("builder")).toEqual({
+      ok: false,
+      errors: [{ field: "proposal", reason: "There is no proposal waiting." }],
+    });
+    book.setProposal("builder", "{broken", 1);
+    expect(library.proposals("builder")).toEqual([]);
+  });
+});

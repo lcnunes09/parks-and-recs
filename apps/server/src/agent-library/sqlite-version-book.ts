@@ -39,16 +39,21 @@ export class SqliteVersionBook {
     return new SqliteVersionBook(db);
   }
 
+  /** Adds a version and drops the oldest ones, as one step: a crash between the two cannot leave extras. */
   append(entry: StoredVersion): void {
-    this.db
-      .prepare("INSERT OR REPLACE INTO agent_versions (slug, version, json, changed_at) VALUES (?, ?, ?, ?)")
-      .run(entry.slug, entry.version, entry.json, entry.changedAt);
-    this.db
-      .prepare(
-        `DELETE FROM agent_versions WHERE slug = ? AND version NOT IN
-           (SELECT version FROM agent_versions WHERE slug = ? ORDER BY version DESC LIMIT ?)`,
-      )
-      .run(entry.slug, entry.slug, KEPT_VERSIONS);
+    this.db.transaction(() => {
+      this.db
+        .prepare(
+          "INSERT OR REPLACE INTO agent_versions (slug, version, json, changed_at) VALUES (?, ?, ?, ?)",
+        )
+        .run(entry.slug, entry.version, entry.json, entry.changedAt);
+      this.db
+        .prepare(
+          `DELETE FROM agent_versions WHERE slug = ? AND version NOT IN
+             (SELECT version FROM agent_versions WHERE slug = ? ORDER BY version DESC LIMIT ?)`,
+        )
+        .run(entry.slug, entry.slug, KEPT_VERSIONS);
+    })();
   }
 
   /** Newest first. */
