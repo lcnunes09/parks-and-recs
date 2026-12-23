@@ -9,7 +9,7 @@ export const GUIDE_URL =
   "https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md";
 
 /** One whole number. Raise it by one whenever the guide's rules change. */
-export const GUIDE_VERSION = 5;
+export const GUIDE_VERSION = 6;
 
 export interface GuideChange {
   readonly version: number;
@@ -52,6 +52,13 @@ export const GUIDE_CHANGES: readonly GuideChange[] = [
     version: 5,
     summary:
       "The first shared rule adds a Project line beside the Role and Feature lines, and says a thread started from the owner's message ends its title with the project name in square brackets. The office uses the stated name for work that has no repository, so it no longer shows under Other work.",
+    projectDoes:
+      "Replace the rules in the project's instructions with the new block, once the owner agrees, and keep the Default model line.",
+  },
+  {
+    version: 6,
+    summary:
+      "The first shared rule asks for a `Thread title: \"<the title>\"` line beside the Role, Feature and Project lines, so the office can show the thread's title. The guide says a thread started from the owner's message has no place for the lines.",
     projectDoes:
       "Replace the rules in the project's instructions with the new block, once the owner agrees, and keep the Default model line.",
   },

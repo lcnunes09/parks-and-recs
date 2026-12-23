@@ -147,6 +147,8 @@ no title" in yellow. See [Seating threads](thread-seating.md).
 - If the first message is wrapped in background text, a clean pair of lines further down still works (rule 2),
   but the two lines at the very top are the dependable way.
 - Use `Feature: none` when there is no feature.
+- Add a line `Thread title: "<the title>"` so the office can show the thread's title. A thread started straight
+  from the owner's message has no place for it; its title must begin with the role.
 - Add a third line, `Project: <project name>`, under the other two when the project has no repository, so its threads
   show under that name instead of "Other work". The line may sit in any position of the group, but a lone `Project:`
   line is ignored. A thread started from the owner's message ends its title with the name in square brackets, for
