@@ -188,6 +188,7 @@ async function hiresRoute(request: Request, url: URL, key: string, deps: RelayDe
     if (!parsed.ok) return json(400, { errors: parsed.errors.map((error) => error.reason) });
     const result = mailbox.introduce(parsed.introduction);
     if (result === "taken") return text(202, "");
+    if (result === "too-fast") return text(429, "try again shortly");
     return text(409, "this agent is already known");
   }
   const parsed = parseHireRecord(raw);

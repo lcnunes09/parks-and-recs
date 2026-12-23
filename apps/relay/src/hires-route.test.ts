@@ -9,9 +9,10 @@ const BASE = "https://relay.example";
 
 function relay() {
   const told: number[] = [];
+  const clock = { at: Date.parse("2026-12-08T10:00:00Z") };
   const mailbox = new Mailbox({
     shelf: new MemoryShelf(),
-    now: () => Date.parse("2026-12-08T10:00:00Z"),
+    now: () => clock.at,
     onHiresChanged: (seq) => told.push(seq),
   });
   const call = (path: string, init: RequestInit = {}) =>
@@ -21,7 +22,7 @@ function relay() {
       readKey: READ,
       computerKey: COMPUTER,
     });
-  return { call, told };
+  return { call, told, clock };
 }
 const send = (method: string, body: unknown, key: string) => ({
   method,
@@ -102,8 +103,32 @@ describe("POST /hires (an introduction)", () => {
 
     const answer = await call("/hires", send("POST", intro("big", { title: "x".repeat(20_000) }), WRITE));
 
-    expect(answer.status).toBeGreaterThanOrEqual(400);
-    expect(answer.status).toBeLessThan(500);
+    expect(answer.status).toBe(413);
+  });
+
+  it("tells a sender who goes faster than the per-minute protection to try again shortly, and loses nothing held", async () => {
+    const { call, clock } = relay();
+    for (let i = 0; i < 60; i += 1)
+      expect((await call("/hires", send("POST", intro(`w${String(i)}`), WRITE))).status).toBe(202);
+
+    const flood = await call("/hires", send("POST", intro("too-fast"), WRITE));
+
+    expect(flood.status).toBe(429);
+    expect(await flood.text()).toBe("try again shortly");
+    expect(await hires(call)).toHaveLength(60);
+    clock.at += 60_000;
+    expect((await call("/hires", send("POST", intro("too-fast"), WRITE))).status).toBe(202);
+    expect(await hires(call)).toHaveLength(61);
+  });
+
+  it("does not slow the owner's answers while introductions flood in", async () => {
+    const { call } = relay();
+    await call("/hires", send("POST", intro("first"), WRITE));
+    for (let i = 0; i < 70; i += 1) await call("/hires", send("POST", intro(`f${String(i)}`), WRITE));
+
+    const answer = await call("/hires/first", send("PUT", recordFor("first", "hired"), COMPUTER));
+
+    expect(answer.status).toBe(200);
   });
 
   it("replaces a waiting request from the same agent instead of adding another", async () => {

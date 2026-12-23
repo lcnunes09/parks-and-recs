@@ -7,7 +7,8 @@ import { TestOffice } from "./office.ts";
  * replied, one that has not worked yet, and one that reports no title. The shots are the same every run, light and
  * dark, desktop and phone; how the rows look is a human call against the approved drawing.
  */
-const office = new TestOffice();
+// A limit of four extras (set for this office only) is what leaves threads without a desk.
+const office = new TestOffice({ maxExtras: 4 });
 const SHOTS = "design-shots";
 
 test.describe.configure({ timeout: 120_000 });

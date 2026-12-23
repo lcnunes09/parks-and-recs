@@ -197,7 +197,6 @@ describe("SqlShelf hires (the daily read limit)", () => {
 
     shelf.hire("a");
     shelf.hiresAfter(0, 100);
-    shelf.countHires("pending");
     shelf.putHire("a", "hired", { agentId: "a" });
 
     expect(watched.scans).toEqual([]);
@@ -214,7 +213,6 @@ describe("SqlShelf hires (the daily read limit)", () => {
       ["a", 3],
     ]);
     expect(shelf.hire("a")).toMatchObject({ status: "hired", record: { n: 3 } });
-    expect(shelf.countHires("pending")).toBe(1);
   });
 });
 

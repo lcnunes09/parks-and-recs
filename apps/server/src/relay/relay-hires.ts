@@ -7,6 +7,11 @@ export const HIRES_POLL_MS = 60_000;
 /** With the line open, news arrives on it, so asking is only a safety net. */
 export const HIRES_LISTENING_MS = 5 * 60_000;
 
+/** How many hires the relay sends in one answer; a full page means there may be more to ask for. */
+export const HIRES_PAGE_SIZE = 500;
+/** A safety stop on one round of asking (about 50,000 hires). */
+const MAX_PAGES = 100;
+
 export interface HiresPage {
   readonly hires: readonly { readonly seq: number; readonly record: unknown }[];
 }
@@ -44,28 +49,31 @@ export class HireSync {
     this.deps = deps;
   }
 
-  /** One ask, and how long to wait before the next, in milliseconds. */
+  /** One round of asking (as many pages as the relay has), and how long to wait before the next, in milliseconds. */
   async pollOnce(): Promise<number> {
-    let page: unknown;
-    try {
-      page = await this.deps.fetchHires(this.deps.cursor());
-    } catch (error) {
-      this.failures += 1;
-      return failureDelay(this.failures, error);
-    }
-    if (!isPage(page)) {
-      this.failures += 1;
-      return failureDelay(this.failures);
-    }
-    this.failures = 0;
-    const records = page.hires.flatMap(({ record }) => {
-      const parsed = parseHireRecord(record);
-      return parsed.ok ? [parsed.record] : [];
-    });
-    const newest = Math.max(this.deps.cursor(), ...page.hires.map((entry) => entry.seq));
-    if (page.hires.length > 0) {
-      this.deps.take(records);
-      this.deps.setCursor(newest);
+    for (let pages = 0; pages < MAX_PAGES; pages += 1) {
+      let page: unknown;
+      try {
+        page = await this.deps.fetchHires(this.deps.cursor());
+      } catch (error) {
+        this.failures += 1;
+        return failureDelay(this.failures, error);
+      }
+      if (!isPage(page)) {
+        this.failures += 1;
+        return failureDelay(this.failures);
+      }
+      this.failures = 0;
+      const records = page.hires.flatMap(({ record }) => {
+        const parsed = parseHireRecord(record);
+        return parsed.ok ? [parsed.record] : [];
+      });
+      const newest = Math.max(this.deps.cursor(), ...page.hires.map((entry) => entry.seq));
+      if (page.hires.length > 0) {
+        this.deps.take(records);
+        this.deps.setCursor(newest);
+      }
+      if (page.hires.length < HIRES_PAGE_SIZE) break;
     }
     return this.deps.listening?.() === true ? HIRES_LISTENING_MS : HIRES_POLL_MS;
   }
