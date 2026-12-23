@@ -112,9 +112,10 @@ const paragraphsOf = (text: string): string[] => {
       continue;
     }
     const item = /^(\d+[.)]|[-*])\s/.test(line);
-    const last = out.length - 1;
-    if (joinable && !item && last >= 0) out[last] = `${out[last] ?? ""} ${line}`;
-    else out.push(line);
+    const before = out.pop();
+    if (before === undefined) out.push(line);
+    else if (joinable && !item) out.push(`${before} ${line}`);
+    else out.push(before, line);
     joinable = true;
   }
   return out;
