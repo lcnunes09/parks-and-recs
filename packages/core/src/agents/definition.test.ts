@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { LIBRARY_LIMITS, parseDefinition } from "./definition.ts";
+import { checkLine, LIBRARY_LIMITS, parseDefinition } from "./definition.ts";
 import { STANDING_RULES } from "../guide/rules.ts";
 
 const folder = new URL("../../../../team/agents/", import.meta.url);
@@ -150,6 +150,40 @@ describe("the shipped agent files", () => {
       const text = read(name);
       for (const key of ["name:", "description:", "tools:", "model:"])
         expect(text, name).toContain(`\n${key}`);
+    }
+  });
+});
+
+describe("invisible text", () => {
+  const hidden = ["\u202e", "\u200b", "\u061c", "\u2028", "\u2029", "\u{e0041}", "\ufeff", "\u2066"];
+
+  it("is refused in the name, short line and description with fixed words", () => {
+    // The file format itself folds U+2028 and U+2029 into line breaks, so those two are checked directly below.
+    for (const mark of hidden.filter((m) => m !== "\u2028" && m !== "\u2029")) {
+      for (const field of ["name", "short", "description"] as const) {
+        const text = good.replace(/^(name|short|description): (.*)$/gm, (line, key: string, value: string) =>
+          key === field ? `${key}: ${value.slice(0, 2)}${mark}${value.slice(2)}` : line,
+        );
+        const result = parseDefinition(text, "x");
+        expect(result.ok, `${field} ${mark.codePointAt(0)?.toString(16)}`).toBe(false);
+      }
+    }
+  });
+
+  it("is refused by checkLine for every mark, with fixed words", () => {
+    for (const mark of hidden)
+      expect(checkLine("short", `Builds${mark}.`, 90), mark.codePointAt(0)?.toString(16)).toEqual({
+        field: "short",
+        reason: "Plain text on one line only.",
+      });
+  });
+
+  it("is stripped from the rules", () => {
+    for (const mark of hidden) {
+      const result = parseDefinition(good.replace("Test first.", `Test${mark} first.`), "x");
+      expect(result.ok && result.definition.rules.includes(mark), mark.codePointAt(0)?.toString(16)).toBe(
+        false,
+      );
     }
   });
 });
