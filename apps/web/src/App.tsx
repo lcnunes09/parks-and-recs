@@ -577,6 +577,7 @@ export function App({
                   ? {
                       details: {
                         library,
+                        team,
                         open: libraryOpen,
                         onOpen: (slug: string) => {
                           openLibrary(slug);

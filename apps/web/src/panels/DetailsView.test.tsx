@@ -48,12 +48,12 @@ describe("the Details page (shared-agent-library)", () => {
         card({ slug: "reviewer", name: "Reviewer", version: 1, mark: "Default", shared: false }),
       ],
     });
-    const first = screen.getByRole("button", { name: /Builder/ });
+    const [first, second] = screen.getAllByRole("listitem");
+    if (first === undefined || second === undefined) throw new Error("Two cards were expected");
     expect(within(first).getByText("Builds what the spec says, test first.")).toBeTruthy();
     expect(within(first).getByText("v4")).toBeTruthy();
     expect(within(first).getByText("Edited by you")).toBeTruthy();
     expect(within(first).getByText("Shared")).toBeTruthy();
-    const second = screen.getByRole("button", { name: /Reviewer/ });
     expect(within(second).getByText("Only here")).toBeTruthy();
     expect(within(second).getByText("Default")).toBeTruthy();
   });
@@ -80,7 +80,7 @@ describe("the Details page (shared-agent-library)", () => {
   it("opens an agent when its card is pressed", () => {
     const onOpen = vi.fn();
     show({ onOpen });
-    fireEvent.click(screen.getByRole("button", { name: /Builder/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Details for Builder" }));
     expect(onOpen).toHaveBeenCalledWith("builder");
   });
 
@@ -107,8 +107,6 @@ describe("the agent pop-up", () => {
       "Mission",
       "Core directives",
       "Workflow",
-      "Library",
-      "Suggestions",
       "Facts",
     ]);
     expect(within(dialog).getByText(/Threads that start from now on will read this version/)).toBeTruthy();
@@ -117,13 +115,14 @@ describe("the agent pop-up", () => {
     ).toBeTruthy();
   });
 
-  it("states sharing and recommendations under Library, and the model and tools under Facts", () => {
+  it("states sharing and recommendations as chips, and the model and tools under Facts", () => {
     show({ open: { slug: "builder", agent: detail() } });
     const dialog = screen.getByRole("dialog", { name: "Builder" });
     expect(within(dialog).getByText("Shared with all projects")).toBeTruthy();
     expect(within(dialog).getByText("Recommended for: next-game")).toBeTruthy();
-    expect(within(dialog).getByText("Model: claude-sonnet-5-5")).toBeTruthy();
-    expect(within(dialog).getByText("Tools: Read, Edit")).toBeTruthy();
+    const facts = within(dialog).getByText("Model").closest("dl");
+    expect(facts?.textContent).toContain("claude-sonnet-5-5");
+    expect(facts?.textContent).toContain("Read, Edit");
   });
 
   it("shows rules as plain text, never as markup", () => {
@@ -131,6 +130,36 @@ describe("the agent pop-up", () => {
     const dialog = screen.getByRole("dialog", { name: "Builder" });
     expect(dialog.querySelector("img")).toBeNull();
     expect(within(dialog).getByText("<img src=x onerror=alert(1)>")).toBeTruthy();
+  });
+
+  it("reads shipped rules without headings as plain paragraphs, with no raw backticks", () => {
+    show({
+      open: {
+        slug: "builder",
+        agent: detail({ rules: "You build.\n\nRead `AGENTS.md` first.\n1. One\n2. Two" }),
+      },
+    });
+    const dialog = screen.getByRole("dialog", { name: "Builder" });
+    expect(
+      within(dialog).getByText("Read AGENTS.md first. 1. One 2. Two", {
+        normalizer: (x) => x.replaceAll(/\s+/g, " "),
+      }),
+    ).toBeTruthy();
+    expect(dialog.textContent).not.toContain("`");
+    expect(within(dialog).queryAllByRole("heading", { level: 4 })).toHaveLength(0);
+  });
+
+  it("shows a teammate by its personal name with its job, and the rest as your agents", () => {
+    show({
+      library: [card(), card({ slug: "my-helper", name: "My helper" })],
+      team: [{ agentId: "builder", name: "Leo", title: "Builder" }],
+    });
+    expect(screen.getByRole("heading", { name: "Work roles" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Your agents" })).toBeTruthy();
+    const [first] = screen.getAllByRole("listitem");
+    expect(within(first as HTMLElement).getByText("Leo")).toBeTruthy();
+    expect(within(first as HTMLElement).getByText("Builder")).toBeTruthy();
+    expect(screen.queryByText("builder")).toBeNull();
   });
 
   it("waits quietly for the words, says when the agent is gone, and closes", () => {

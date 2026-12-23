@@ -5825,45 +5825,62 @@ li.merged .ready-meta {
   }
 }
 
-/* Details: the agent library as small cards and one pop-up (shared-agent-library). Quiet: nothing here is an alert. */
-.details-view .agent-cards {
+/* Details: the agent library as wide cards and one pop-up (shared-agent-library). Quiet: nothing here is an alert. */
+.details-view .library-group {
+  margin-bottom: 14px;
+}
+
+.details-view .library-group-heading {
+  margin: 0 0 6px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.details-view .library-cards {
   display: grid;
   gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.details-view .agent-card {
-  display: grid;
-  gap: 4px;
-  width: 100%;
+.details-view .library-card {
+  display: flex;
+  gap: 10px;
+  align-items: center;
   min-height: 44px;
   padding: 10px 12px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);
   color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
 }
 
-.details-view .agent-card:hover,
-.details-view .agent-card:focus-visible {
-  border-color: var(--slate);
+.library-card .avatar,
+.agent-popup-head .avatar {
+  flex: none;
+  width: 36px;
+  height: 36px;
 }
 
-.details-view .agent-card-top {
+.library-card-main {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.library-card-top {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
 }
 
-.details-view .agent-card-chip,
-.details-view .agent-card-suggestion {
+.library-chip {
   padding: 0 6px;
   border-radius: 999px;
   font-size: 11px;
@@ -5871,23 +5888,49 @@ li.merged .ready-meta {
   color: var(--slate);
 }
 
-.details-view .agent-card-suggestion {
+.library-chip.suggestion {
   background: var(--cloud-soft);
   color: var(--cloud-ink);
 }
 
-.details-view .agent-card-short {
+.library-card-short {
   font-size: 13px;
   overflow-wrap: anywhere;
 }
 
-.details-view .agent-card-facts,
-.details-view .agent-card-newer {
+.library-card-facts,
+.library-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 10px;
   font-size: 11px;
   color: var(--muted);
+}
+
+.library-chips {
+  margin: 8px 0 0;
+}
+
+.library-card-open {
+  flex: none;
+  min-height: 32px;
+}
+
+.library-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.library-facts dt {
+  color: var(--muted);
+}
+
+.library-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .agent-popup-backdrop {
@@ -5896,6 +5939,8 @@ li.merged .ready-meta {
   z-index: 50;
   display: grid;
   place-items: center;
+  box-sizing: border-box;
+  height: 100dvh;
   padding: 12px;
   background: rgb(0 0 0 / 40%);
 }
@@ -5904,7 +5949,7 @@ li.merged .ready-meta {
   display: flex;
   flex-direction: column;
   width: min(560px, 100%);
-  max-height: min(80vh, 100%);
+  max-height: calc(100dvh - 24px);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);
@@ -5917,7 +5962,16 @@ li.merged .ready-meta {
   flex: none;
 }
 
+.agent-popup-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
 .agent-popup-head h2 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
   margin: 0;
   font-size: 16px;
 }
@@ -5954,12 +6008,8 @@ li.merged .ready-meta {
   overflow-wrap: anywhere;
 }
 
-.agent-popup-body pre {
-  margin: 0;
-  font: inherit;
-  font-size: 13px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.agent-popup-body .agent-rules-text {
+  white-space: pre-line;
 }
 
 .agent-popup-foot {
@@ -5977,7 +6027,7 @@ li.merged .ready-meta {
 
   .agent-popup {
     width: 100%;
-    max-height: 85vh;
+    max-height: calc(100dvh - 72px);
     border-radius: var(--radius) var(--radius) 0 0;
   }
 }
