@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isStatedProjectName } from "../state/project-label.ts";
 import { ROLE_KEYS } from "../work/thread-role.ts";
+import { MAX_REPORTED_AGENT_VERSION, REPORTED_AGENT_NAME } from "../agents/reported-agent.ts";
 import {
   EVENT_SOURCES,
   EVENT_TYPES,
@@ -164,6 +165,9 @@ export const agentEventSchema = z.object(
     role: z.enum(ROLE_KEYS).optional().catch(undefined),
     // The project name the thread stated on its Project line or title brackets: a plain name, never markup.
     projectName: z.string().refine(isStatedProjectName).optional().catch(undefined),
+    // The library agent a thread says it followed, and the version: a plain name and a whole number (shared-agent-library).
+    agentName: z.string().regex(REPORTED_AGENT_NAME).optional().catch(undefined),
+    agentVersion: z.number().int().min(1).max(MAX_REPORTED_AGENT_VERSION).optional().catch(undefined),
     topic: plainLine(MAX_TOPIC_LENGTH).optional().catch(undefined),
     // Which of your computers a shared note came from, and that office's random install id (one-office).
     device: z.string().refine(isDeviceName).optional().catch(undefined),
@@ -197,6 +201,8 @@ export const SOFT_FACTS = [
   "reporterBuild",
   "role",
   "projectName",
+  "agentName",
+  "agentVersion",
   "topic",
   "device",
   "installId",
@@ -233,6 +239,10 @@ export type AgentEvent = Omit<ParsedEvent, (typeof SOFT_FACTS)[number]> & {
   readonly role?: string;
   /** The project name the thread stated ("Project: Next game"), a plain name; names the project of a thread with none. */
   readonly projectName?: string;
+  /** The library agent the thread says it followed (its `Agent:` line), a plain name; a claim, never verified. */
+  readonly agentName?: string;
+  /** The version of that agent the thread says it followed. */
+  readonly agentVersion?: number;
   /** The first words of your prompt; only when you switched the topic setting on. */
   readonly topic?: string;
   /** Which of your computers the note came from, such as "Home-PC"; only on notes shared through the relay. */

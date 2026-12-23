@@ -26,7 +26,7 @@
 - [ ] 4.2 Update rules, version, changes list, docs; make the tests pass
 
 ## 5. Reporting the version
-- [ ] 5.1 Failing tests (hooks): `Agent:` read from the top lines; unsafe or non-numeric version dropped alone;
+- [x] 5.1 Failing tests (hooks): `Agent:` read from the top lines; unsafe or non-numeric version dropped alone;
       nothing else sent
 - [ ] 5.2 Failing tests (server/core): a thread naming a library agent shows it; a newer version is a quiet note,
       never in Needs you; the row says "reported"

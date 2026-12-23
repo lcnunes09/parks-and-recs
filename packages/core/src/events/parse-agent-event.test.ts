@@ -460,3 +460,48 @@ describe("the stated project name fact (report-project-name-for-every-thread)", 
       expect(nameOf(odd)).toBeUndefined();
   });
 });
+
+describe("the followed library agent (shared-agent-library)", () => {
+  const base = {
+    schemaVersion: 1,
+    eventId: "e1",
+    agentId: "generalist",
+    sessionId: "s1",
+    project: "unknown",
+    type: "prompt_received",
+    occurredAt: "2026-12-23T10:00:00-07:00",
+    source: "claude_code_hook",
+  };
+  const read = (extra: Record<string, unknown>) => {
+    const result = parseAgentEvent({ ...base, ...extra });
+    return result.ok ? result.event : undefined;
+  };
+
+  it("keeps a plain name and a whole version", () => {
+    expect(read({ agentName: "iOS builder", agentVersion: 3 })).toMatchObject({
+      agentName: "iOS builder",
+      agentVersion: 3,
+    });
+  });
+
+  it.each([
+    ["markup in the name", { agentName: "<b>x</b>", agentVersion: 3 }],
+    ["a bar in the name", { agentName: "a|b", agentVersion: 3 }],
+    ["a name over 40 characters", { agentName: "n".repeat(41), agentVersion: 3 }],
+    ["a version of zero", { agentName: "x", agentVersion: 0 }],
+    ["a version above the limit", { agentName: "x", agentVersion: 1_000_001 }],
+    ["a fractional version", { agentName: "x", agentVersion: 1.5 }],
+    ["a text version", { agentName: "x", agentVersion: "3" }],
+  ])("drops %s as a whole pair and keeps the rest of the note", (_label, extra) => {
+    const event = read(extra);
+    expect(event).toBeDefined();
+    expect(event).not.toHaveProperty("agentName");
+    expect(event).not.toHaveProperty("agentVersion");
+    expect(event).toMatchObject({ agentId: "generalist", type: "prompt_received" });
+  });
+
+  it("never keeps a name without a version, or a version without a name", () => {
+    expect(read({ agentName: "iOS builder" })).not.toHaveProperty("agentName");
+    expect(read({ agentVersion: 3 })).not.toHaveProperty("agentVersion");
+  });
+});
