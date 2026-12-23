@@ -70,10 +70,34 @@ describe("parseDefinition", () => {
     expect(JSON.stringify(result)).not.toContain("yyyy");
   });
 
+  it("refuses a name over 40 characters with fixed words", () => {
+    const result = parseDefinition(good.replace("name: iOS builder", `name: ${"n".repeat(41)}`), "x");
+    expect(result.ok).toBe(false);
+    if (!result.ok)
+      expect(result.errors[0]).toEqual({ field: "name", reason: "Too long. 40 characters at most." });
+  });
+
+  it("refuses a file over 16 KB before reading it", () => {
+    const result = parseDefinition(good + "a ".repeat(LIBRARY_LIMITS.fileBytes), "x");
+    expect(result).toEqual({ ok: false, errors: [{ field: "", reason: "The file is too large." }] });
+  });
+
+  it("strips zero-width and direction-changing characters from the rules", () => {
+    const result = parseDefinition(good.replace("Test first.", "Test\u200b\u202e first."), "x");
+    expect(result.ok && /[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/.test(result.definition.rules)).toBe(
+      false,
+    );
+  });
+
+  it("refuses an unknown tool and a version above the limit", () => {
+    expect(parseDefinition(good.replace("Read, Grep", "Read, Hack"), "x").ok).toBe(false);
+    expect(parseDefinition(good.replace("version: 3", "version: 99999999"), "x").ok).toBe(false);
+  });
+
   it("refuses rules that look like a secret, hold script markup or are too large", () => {
     const secret = parseDefinition(good + "\nkey sk-abcdefghijklmnop\n", "x");
     const markup = parseDefinition(good + "\n<script>alert(1)</script>\n", "x");
-    const big = parseDefinition(good + "a b ".repeat(LIBRARY_LIMITS.rulesBytes), "x");
+    const big = parseDefinition(good + "a b ".repeat(LIBRARY_LIMITS.rulesBytes / 2), "x");
     for (const result of [secret, markup, big]) {
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.errors[0]?.field).toBe("rules");

@@ -3,7 +3,14 @@ import { looksLikeSecret } from "../events/secret-detector.ts";
 import { MODEL_NAME } from "../team/harness.ts";
 
 /** Sizes the owner's agent library allows. One place, so the editor and the server agree. */
-export const LIBRARY_LIMITS = { short: 90, description: 240, rulesBytes: 8 * 1024, name: 60 } as const;
+export const LIBRARY_LIMITS = {
+  short: 90,
+  description: 240,
+  rulesBytes: 8 * 1024,
+  name: 40,
+  fileBytes: 16 * 1024,
+  maxVersion: 1_000_000,
+} as const;
 
 /** The four headings the editor offers. Only offered: a file with other headings is kept as typed. */
 export const RULE_PARTS = ["Role", "Mission", "Core directives", "Workflow"] as const;
@@ -33,6 +40,21 @@ export type DefinitionResult =
   | { readonly ok: true; readonly definition: AgentDefinition }
   | { readonly ok: false; readonly errors: readonly DefinitionError[] };
 
+/** The tools an agent file may name. Anything else is refused, so a file cannot widen what a helper may do. */
+export const KNOWN_TOOLS = [
+  "Read",
+  "Grep",
+  "Glob",
+  "Write",
+  "Edit",
+  "Bash",
+  "WebFetch",
+  "WebSearch",
+] as const;
+
+// Zero-width and direction-changing characters can hide text from a reader, so rules never keep them.
+const INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;
+
 const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
 // eslint-disable-next-line no-control-regex
 const CONTROL_LINE = /[\u0000-\u001f\u007f]/;
@@ -53,7 +75,7 @@ export function checkLine(field: string, text: string, max: number): DefinitionE
 
 /** The rules text: control characters stripped, then size, markup and secret checks. */
 export function cleanRules(text: string): { text: string; error?: DefinitionError } {
-  const cleaned = text.replace(CONTROL_KEEP_BREAKS, "").replace(/\r\n?/g, "\n").trim();
+  const cleaned = text.replace(CONTROL_KEEP_BREAKS, "").replace(INVISIBLE, "").replace(/\r\n?/g, "\n").trim();
   const field = "rules";
   if (cleaned.length === 0) return { text: cleaned, error: { field, reason: "Cannot be empty." } };
   if (Buffer.byteLength(cleaned, "utf8") > LIBRARY_LIMITS.rulesBytes)
@@ -85,6 +107,8 @@ export function parseDefinition(text: string, slug: string): DefinitionResult {
   const errors: DefinitionError[] = [];
   if (!SLUG.test(slug))
     return { ok: false, errors: [{ field: "slug", reason: "Use lower-case letters, digits and dashes." }] };
+  if (Buffer.byteLength(text, "utf8") > LIBRARY_LIMITS.fileBytes)
+    return { ok: false, errors: [{ field: "", reason: "The file is too large." }] };
   const match = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(text.replace(/\r\n?/g, "\n"));
   if (!match) return { ok: false, errors: [{ field: "", reason: "The file must start with front matter." }] };
   let meta: Record<string, unknown>;
@@ -114,10 +138,21 @@ export function parseDefinition(text: string, slug: string): DefinitionResult {
   if (model !== "" && !MODEL_NAME.test(model)) errors.push({ field: "model", reason: "Not a model name." });
   const rawVersion = new Map(Object.entries(meta)).get("version");
   const version = rawVersion === undefined ? 1 : rawVersion;
-  if (typeof version !== "number" || !Number.isInteger(version) || version < 1)
+  if (
+    typeof version !== "number" ||
+    !Number.isInteger(version) ||
+    version < 1 ||
+    version > LIBRARY_LIMITS.maxVersion
+  )
     errors.push({ field: "version", reason: "The version must be a whole number from 1." });
   const rules = cleanRules(match[2] ?? "");
   if (rules.error) errors.push(rules.error);
+  const tools = str("tools")
+    .split(",")
+    .map((tool) => tool.trim())
+    .filter((tool) => tool !== "");
+  if (tools.some((tool) => !(KNOWN_TOOLS as readonly string[]).includes(tool)))
+    errors.push({ field: "tools", reason: "Only known tools are allowed." });
   if (errors.length > 0) return { ok: false, errors };
   return {
     ok: true,
@@ -129,10 +164,7 @@ export function parseDefinition(text: string, slug: string): DefinitionResult {
       rules: rules.text,
       parts: rulePartsOf(rules.text),
       model: model === "" ? undefined : model,
-      tools: str("tools")
-        .split(",")
-        .map((tool) => tool.trim())
-        .filter((tool) => tool !== ""),
+      tools,
       version: version as number,
     },
   };
