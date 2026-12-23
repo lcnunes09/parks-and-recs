@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
+import type { AgentLibrary } from "../agent-library/agent-library.ts";
 import { freePort } from "../test-support/net.ts";
 import { InProcessEventBus } from "../bus/in-process-event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
@@ -14,7 +15,9 @@ const TOKEN = "test-token-that-is-long-enough-0123456789";
 
 const apps: OfficeApp[] = [];
 /** The optional parts of the office, named, so each test says only what it turns on. */
-type Extras = Partial<Pick<OfficeAppDeps, "device" | "cloudCrew" | "relayRefused" | "work" | "plan">>;
+type Extras = Partial<
+  Pick<OfficeAppDeps, "device" | "cloudCrew" | "relayRefused" | "work" | "plan" | "agentLibrary">
+>;
 
 async function setup(extras: Extras = {}) {
   const port = await freePort();
@@ -203,6 +206,67 @@ describe("GET /live", () => {
         type: "work",
         work: { agents: { builder: { today: 2_500 } } },
       });
+    });
+  });
+
+  describe("the agent library on Details (shared-agent-library)", () => {
+    const card = {
+      slug: "builder",
+      name: "Builder",
+      short: "Builds.",
+      version: 2,
+      mark: "Edited by you",
+      shared: true,
+      recommended: 1,
+      newerDefault: false,
+      suggestions: 0,
+    };
+    const library = (cards = [card]) => ({
+      cards: () => cards,
+      detail: (slug: string) =>
+        slug === "builder"
+          ? { ...card, description: "d", rules: "## Role", tools: [], projects: [] }
+          : undefined,
+    });
+    const agentLibrary = (lib: ReturnType<typeof library>) => lib as unknown as AgentLibrary;
+
+    it("sends the cards in the snapshot and again when the library changes, never the rules", async () => {
+      const lib = library();
+      const { port, bus } = await setup({ agentLibrary: agentLibrary(lib) });
+      const { socket, received } = await openWindow(port);
+      socket.send(TOKEN);
+      await eventually(() => {
+        expect(received[0]).toMatchObject({ type: "snapshot", library: [card] });
+      });
+      expect(JSON.stringify(received[0])).not.toContain("## Role");
+      bus.publish({ kind: "agent_library_changed" });
+      await eventually(() => {
+        expect(received).toContainEqual({ type: "library", library: [card] });
+      });
+    });
+
+    it("answers an opened agent to the asking window only, and says so when there is none", async () => {
+      const { port } = await setup({ agentLibrary: agentLibrary(library()) });
+      const asking = await openWindow(port);
+      const other = await openWindow(port);
+      asking.socket.send(TOKEN);
+      other.socket.send(TOKEN);
+      await eventually(() => {
+        expect(other.received[0]).toMatchObject({ type: "snapshot" });
+      });
+      asking.socket.send(JSON.stringify({ type: "library_open", slug: "builder" }));
+      asking.socket.send(JSON.stringify({ type: "library_open", slug: "nobody" }));
+      asking.socket.send(JSON.stringify({ type: "library_open", slug: "../etc" }));
+      await eventually(() => {
+        expect(asking.received).toContainEqual(
+          expect.objectContaining({ type: "library_agent", slug: "builder" }),
+        );
+        expect(asking.received).toContainEqual({ type: "library_agent", slug: "nobody", agent: null });
+      });
+      expect(other.received.some((m) => (m as { type?: string }).type === "library_agent")).toBe(false);
+      expect(asking.received.filter((m) => (m as { type?: string }).type === "library_agent")).toHaveLength(
+        2,
+      );
     });
   });
 

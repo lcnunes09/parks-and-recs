@@ -5775,3 +5775,160 @@ li.merged .ready-meta {
     transform: none;
   }
 }
+
+/* Details: the agent library as small cards and one pop-up (shared-agent-library). Quiet: nothing here is an alert. */
+.details-view .agent-cards {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+.details-view .agent-card {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.details-view .agent-card:hover,
+.details-view .agent-card:focus-visible {
+  border-color: var(--slate);
+}
+
+.details-view .agent-card-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.details-view .agent-card-chip,
+.details-view .agent-card-suggestion {
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: var(--slate-soft);
+  color: var(--slate);
+}
+
+.details-view .agent-card-suggestion {
+  background: var(--cloud-soft);
+  color: var(--cloud-ink);
+}
+
+.details-view .agent-card-short {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.details-view .agent-card-facts,
+.details-view .agent-card-newer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.agent-popup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: rgb(0 0 0 / 40%);
+}
+
+.agent-popup {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: min(80vh, 100%);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.agent-popup-head,
+.agent-popup-foot {
+  padding: 12px 16px;
+  flex: none;
+}
+
+.agent-popup-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.agent-popup-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.agent-popup-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px 8px;
+  overflow-y: auto;
+}
+
+.agent-popup-body h3 {
+  margin: 12px 0 4px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.agent-popup-body h4 {
+  margin: 8px 0 2px;
+  font-size: 13px;
+}
+
+.agent-popup-body p {
+  margin: 0 0 4px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.agent-popup-body pre {
+  margin: 0;
+  font: inherit;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.agent-popup-foot {
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 600px) {
+  /* On a phone the pop-up is a bottom sheet that scrolls inside itself, with its foot always in reach. */
+  .agent-popup-backdrop {
+    align-items: end;
+    padding: 0;
+  }
+
+  .agent-popup {
+    width: 100%;
+    max-height: 85vh;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+}

@@ -389,6 +389,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         ...(deps.pullRequests !== undefined ? { pullRequests: deps.pullRequests } : {}),
         ...(deps.projectNames !== undefined ? { projectNames: deps.projectNames } : {}),
         ...(deps.connections !== undefined ? { connections: deps.connections } : {}),
+        ...(deps.agentLibrary !== undefined ? { library: deps.agentLibrary } : {}),
         ...(deps.releases !== undefined ? { releases: deps.releases } : {}),
         ...(deps.officeCode !== undefined ? { officeCode: deps.officeCode } : {}),
         ...(questions !== undefined

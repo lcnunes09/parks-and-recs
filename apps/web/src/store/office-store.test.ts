@@ -557,3 +557,49 @@ describe("the release this page was loaded under (say-when-pr-checks-unread)", (
     expect(store.getState().chatHasText).toBe(true);
   });
 });
+
+describe("the agent library (shared-agent-library)", () => {
+  const card = {
+    slug: "builder",
+    name: "Builder",
+    short: "Builds.",
+    version: 2,
+    mark: "Edited by you" as const,
+    shared: true,
+    recommended: 0,
+    newerDefault: false,
+    suggestions: 0,
+  };
+  const detail = { ...card, description: "d", rules: "## Role", tools: [], projects: [] };
+
+  it("keeps the cards from the snapshot and replaces them with news", () => {
+    const store = createOfficeStore();
+    expect(store.getState().library).toEqual([]);
+    store.getState().apply({ type: "snapshot", agents: [], team: [], library: [card] });
+    expect(store.getState().library).toEqual([card]);
+    store.getState().apply({ type: "library", library: [] });
+    expect(store.getState().library).toEqual([]);
+  });
+
+  it("holds the opened agent until it is closed, and never for another agent's answer", () => {
+    const store = createOfficeStore();
+    store.getState().openLibrary("builder");
+    expect(store.getState().libraryOpen).toEqual({ slug: "builder" });
+    store.getState().apply({ type: "library_agent", slug: "other", agent: detail });
+    expect(store.getState().libraryOpen).toEqual({ slug: "builder" });
+    store.getState().apply({ type: "library_agent", slug: "builder", agent: detail });
+    expect(store.getState().libraryOpen).toEqual({ slug: "builder", agent: detail });
+    store.getState().closeLibrary();
+    expect(store.getState().libraryOpen).toBeUndefined();
+  });
+
+  it("says an opened agent is gone when the office has none, and ignores an answer after closing", () => {
+    const store = createOfficeStore();
+    store.getState().openLibrary("builder");
+    store.getState().apply({ type: "library_agent", slug: "builder", agent: null });
+    expect(store.getState().libraryOpen).toEqual({ slug: "builder", agent: null });
+    store.getState().closeLibrary();
+    store.getState().apply({ type: "library_agent", slug: "builder", agent: detail });
+    expect(store.getState().libraryOpen).toBeUndefined();
+  });
+});

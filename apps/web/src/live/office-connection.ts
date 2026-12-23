@@ -1,4 +1,6 @@
 import {
+  type LibraryCard,
+  type LibraryDetail,
   isChatLine,
   isDeviceName,
   isLifeView,
@@ -23,6 +25,7 @@ import {
   type SeatedMember,
   type WalkTo,
 } from "@parks-and-recs/core";
+import { parseLibraryCards, parseLibraryDetail } from "../office-model/library-view.ts";
 import { parseConnections } from "../office-model/connections-view.ts";
 import {
   isBudget,
@@ -100,11 +103,17 @@ export type ConnectionEvent =
       readonly releases?: ReleasesView;
       /** What is and is not connected (connect-every-project). Left out by an older office. */
       readonly connections?: Connections;
+      /** The agent library's cards for the Details page (shared-agent-library). Left out by an older office. */
+      readonly library?: readonly LibraryCard[];
     }
   /** The card or the requests changed (a request came, was answered, a switch moved, the code changed). */
   | { readonly type: "office_code"; readonly officeCode: OfficeCodeView }
   /** A release card opened, changed or closed. */
   | { readonly type: "releases"; readonly releases: ReleasesView }
+  /** The library changed: its cards again. */
+  | { readonly type: "library"; readonly library: readonly LibraryCard[] }
+  /** The answer to opening one agent: its words, or null when the office has no such agent. */
+  | { readonly type: "library_agent"; readonly slug: string; readonly agent: LibraryDetail | null }
   /** A source connected, went quiet or was put on your list (connect-every-project). */
   | { readonly type: "connections"; readonly connections: Connections }
   /** What came of "Make a new code" or "Change the keys". */
@@ -338,6 +347,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     const officeCode = parseOfficeCodeView(message.officeCode);
     const releases = parseReleasesView(message.releases);
     const connections = parseConnections(message.connections);
+    const library = parseLibraryCards(message.library);
     return {
       type: "snapshot",
       ...(isVersion(message.version) ? { version: message.version } : {}),
@@ -363,7 +373,17 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(officeCode !== undefined ? { officeCode } : {}),
       ...(releases !== undefined ? { releases } : {}),
       ...(connections !== undefined ? { connections } : {}),
+      ...(library !== undefined ? { library } : {}),
     };
+  }
+  if (message.type === "library") {
+    const library = parseLibraryCards(message.library);
+    return library === undefined ? undefined : { type: "library", library };
+  }
+  if (message.type === "library_agent" && typeof message.slug === "string") {
+    if (message.agent === null) return { type: "library_agent", slug: message.slug, agent: null };
+    const agent = parseLibraryDetail(message.agent);
+    return agent === undefined ? undefined : { type: "library_agent", slug: message.slug, agent };
   }
   if (message.type === "connections") {
     const connections = parseConnections(message.connections);
@@ -565,6 +585,13 @@ export class OfficeConnection {
   approveFeature(project: string, feature: string, stage: string): boolean {
     if (!this.live || this.socket === undefined) return false;
     this.socket.send(JSON.stringify({ type: "feature_approve", project, feature, stage }));
+    return true;
+  }
+
+  /** Asks for one library agent's words, for its pop-up. Only on a live connection. */
+  openLibraryAgent(slug: string): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "library_open", slug }));
     return true;
   }
 

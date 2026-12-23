@@ -1,5 +1,6 @@
 import {
   type ApprovalScope,
+  AGENT_SLUG,
   checkWalk,
   MODEL_NAME,
   MODEL_TOOL,
@@ -24,6 +25,7 @@ import type { AlertSettings } from "../alerts/alert-settings.ts";
 import type { FeatureDesk } from "../work/feature-desk.ts";
 import { parseReleasePress, type Releases } from "../release/releases.ts";
 import type { ProjectNameSettings } from "../project-names/project-names.ts";
+import type { AgentLibrary } from "../agent-library/agent-library.ts";
 import type { ConnectionSettings } from "../connections/connection-settings.ts";
 import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
@@ -90,6 +92,8 @@ export interface LiveWindowDeps {
   readonly projectNames?: Pick<ProjectNameSettings, "view" | "rename">;
   /** What is and is not connected, and the environments you named (connect-every-project). */
   readonly connections?: Pick<ConnectionSettings, "view" | "addEnvironment">;
+  /** The agent library as the Details page reads it: cards for the list, one agent's words for its pop-up. */
+  readonly library?: Pick<AgentLibrary, "cards" | "detail">;
   /** The office code: the card, the requests to join and the owner's answers (join-with-office-code). */
   readonly officeCode?: Pick<OfficeCodeCard, "view" | "reveal" | "answer" | "setApproval" | "make">;
 }
@@ -279,6 +283,14 @@ const asText = (data: unknown): string => (Buffer.isBuffer(data) ? data.toString
  * One open office window. Browsers cannot add headers to WebSockets, so the window proves it has the
  * key with its first message. Until then it receives nothing; a wrong or late key closes it.
  */
+/** `{"type":"library_open","slug":"builder"}`: which agent's pop-up the window opened. Anything else is nothing. */
+function parseLibraryOpen(text: string): string | undefined {
+  const message = parseJson(text);
+  return message?.type === "library_open" && typeof message.slug === "string" && AGENT_SLUG.test(message.slug)
+    ? message.slug
+    : undefined;
+}
+
 export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void {
   const refuse = (): void => {
     socket.close(NOT_ALLOWED_CLOSE_CODE, "not allowed");
@@ -321,6 +333,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       ...(deps.plan !== undefined ? { plan: deps.plan() } : {}),
       ...(deps.officeCode !== undefined ? { officeCode: deps.officeCode.view() } : {}),
       ...(deps.connections !== undefined ? { connections: deps.connections.view() } : {}),
+      ...(deps.library !== undefined ? { library: deps.library.cards() } : {}),
     });
     const unsubscribe = deps.bus.subscribe((message) => {
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
@@ -346,6 +359,8 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
         send({ type: "releases", releases: deps.releases.view() });
       if (message.kind === "joins_changed" && deps.officeCode !== undefined)
         send({ type: "office_code", officeCode: deps.officeCode.view() });
+      if (message.kind === "agent_library_changed" && deps.library !== undefined)
+        send({ type: "library", library: deps.library.cards() });
       if (message.kind === "connections_changed" && deps.connections !== undefined)
         send({ type: "connections", connections: deps.connections.view() });
       if (message.kind === "project_names_changed") send({ type: "project_names", names: message.names });
@@ -423,6 +438,17 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       const environment = deps.connections === undefined ? undefined : parseEnvironmentAdd(text);
       if (environment !== undefined) {
         deps.connections?.addEnvironment(environment);
+        return;
+      }
+      const open = deps.library === undefined ? undefined : parseLibraryOpen(text);
+      if (open !== undefined) {
+        // The words of one agent go to the window that opened it only.
+        const agent = deps.library?.detail(open);
+        send(
+          agent === undefined
+            ? { type: "library_agent", slug: open, agent: null }
+            : { type: "library_agent", slug: open, agent },
+        );
         return;
       }
       const rename = deps.projectNames === undefined ? undefined : parseRenameMessage(text);

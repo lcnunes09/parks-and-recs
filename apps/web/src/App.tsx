@@ -132,6 +132,8 @@ export interface AppProps {
   readonly onNameFeature?: (agentId: string, name: string) => void;
   /** Sends the role you chose for a thread that named none. Left out, the row has no role choice. */
   readonly onChooseRole?: (sessionId: string, role: string) => void;
+  /** Asks the office for one library agent's words, for its pop-up on Details. */
+  readonly onOpenLibraryAgent?: (slug: string) => void;
   /** Sends your name for a project to the office (empty clears it). Left out (as in tests), cards have no Rename. */
   readonly onRenameProject?: (project: string, name: string) => void;
   /** What the Office code card and the join requests can ask of the office. Left out (as in tests), they only show. */
@@ -170,6 +172,7 @@ export function App({
   onApproveFeature,
   onNameFeature,
   onChooseRole,
+  onOpenLibraryAgent,
   onRenameProject,
   officeCodeActions,
   onAddEnvironment,
@@ -211,6 +214,10 @@ export function App({
   const notReadCount = useMemo(() => unreadCount(pullRequests), [pullRequests]);
   const releases = useStore(store, (s) => s.releases);
   const connections = useStore(store, (s) => s.connections);
+  const library = useStore(store, (s) => s.library);
+  const libraryOpen = useStore(store, (s) => s.libraryOpen);
+  const openLibrary = useStore(store, (s) => s.openLibrary);
+  const closeLibrary = useStore(store, (s) => s.closeLibrary);
   const [releaseOpen, setReleaseOpen] = useState<string | undefined>();
   const [boardOpen, setBoardOpen] = useState(false);
   const codeResult = useStore(store, (s) => s.codeResult);
@@ -561,6 +568,19 @@ export function App({
             label: "Board",
             panel: (
               <BoardTab
+                {...(onOpenLibraryAgent !== undefined
+                  ? {
+                      details: {
+                        library,
+                        open: libraryOpen,
+                        onOpen: (slug: string) => {
+                          openLibrary(slug);
+                          onOpenLibraryAgent(slug);
+                        },
+                        onClose: closeLibrary,
+                      },
+                    }
+                  : {})}
                 key={boardStart}
                 startView={boardStart}
                 rows={rows}

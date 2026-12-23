@@ -32,6 +32,7 @@ import { StepChip } from "./FeatureSteps.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 import { ModelChip } from "./ModelRule.tsx";
 import { PullRequestLinesView } from "./PullRequestLines.tsx";
+import { DetailsView, type DetailsViewProps } from "./DetailsView.tsx";
 import { TeammatesCount, TeammatesView } from "./TeammatesView.tsx";
 
 export interface BoardTabProps {
@@ -51,6 +52,8 @@ export interface BoardTabProps {
   readonly ceoLook?: FullLook;
   /** Which view opens first: the Threads panel's "Team details" link opens the Teammates view. */
   readonly startView?: "threads" | "teammates";
+  /** The agent library for the Details view (shared-agent-library). Left out, the view switch has no Details. */
+  readonly details?: Omit<DetailsViewProps, "now">;
   /** The status of each open pull request by "owner/repo#12", from a reading that can be trusted. */
   readonly pullRequestHealth?: ReadonlyMap<string, PullRequestHealthStatus>;
   /** Why an open pull request has no status, so its card says "Checks not read". */
@@ -122,8 +125,9 @@ export function BoardTab({
   pullRequestUnread = NO_UNREAD,
   pullRequestFacts = NO_FACTS,
   pullRequestReadAt = NO_READ_AT,
+  details,
 }: BoardTabProps) {
-  const [view, setView] = useState<"threads" | "teammates">(startView);
+  const [view, setView] = useState<"threads" | "teammates" | "details">(startView);
   // When nobody has reported a number, say so once and show dashes (spec: polish-office-ux, Quiet pages say so once).
   const nobodyReported = rows.every((row) => row.work === undefined);
   return (
@@ -131,7 +135,10 @@ export function BoardTab({
       <h2>Board</h2>
       <div className="board-head">
         <div className="seg" role="group" aria-label="View">
-          {(["threads", "teammates"] as const).map((choice) => (
+          {(details === undefined
+            ? (["threads", "teammates"] as const)
+            : (["threads", "teammates", "details"] as const)
+          ).map((choice) => (
             <button
               key={choice}
               type="button"
@@ -140,13 +147,15 @@ export function BoardTab({
                 setView(choice);
               }}
             >
-              {choice === "threads" ? "Threads" : "Teammates"}
+              {choice === "threads" ? "Threads" : choice === "teammates" ? "Teammates" : "Details"}
             </button>
           ))}
         </div>
         {view === "teammates" && <TeammatesCount rows={rows} threads={threads} />}
       </div>
-      {view === "teammates" ? (
+      {view === "details" && details !== undefined ? (
+        <DetailsView {...details} now={now} />
+      ) : view === "teammates" ? (
         <TeammatesView
           rows={rows}
           now={now}

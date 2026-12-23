@@ -245,3 +245,51 @@ describe("AgentLibrary words the shared address uses", () => {
     expect(library.create("iOS-builder-ok", { ...draft(), name: "a|b" }).ok).toBe(false);
   });
 });
+
+describe("AgentLibrary cards and detail", () => {
+  it("makes one card per agent with its version, mark and sharing, and nothing about the rules", () => {
+    const { library } = setup();
+    expect(library.cards()).toEqual([
+      {
+        slug: "builder",
+        name: "builder",
+        short: "Builds.",
+        version: 1,
+        mark: "Default",
+        shared: true,
+        recommended: 0,
+        newerDefault: false,
+        suggestions: 0,
+      },
+    ]);
+    expect(JSON.stringify(library.cards())).not.toContain("You build");
+  });
+
+  it("marks an edited agent, counts what it is recommended for and a waiting suggestion", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nYou build well.", projects: ["next-game", "hub"] }));
+    library.propose("builder", draft({ rules: "## Role\nYou build best." }));
+    expect(library.cards()[0]).toMatchObject({
+      version: 2,
+      mark: "Edited by you",
+      recommended: 2,
+      suggestions: 1,
+    });
+  });
+
+  it("opens one agent with its words and when it was saved, or nothing for an unknown slug", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nYou build well." }));
+    const detail = library.detail("builder");
+    expect(detail).toMatchObject({
+      slug: "builder",
+      version: 2,
+      description: "Builds things test first.",
+      rules: "## Role\nYou build well.",
+      model: "claude-sonnet-5-5",
+      tools: ["Read"],
+    });
+    expect(typeof detail?.changedAt).toBe("number");
+    expect(library.detail("nobody")).toBeUndefined();
+  });
+});
