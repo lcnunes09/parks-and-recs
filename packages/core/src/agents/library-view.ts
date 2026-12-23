@@ -52,3 +52,31 @@ export function slugOfName(name: string): string | undefined {
     .replace(/-+$/, "");
   return slug === "" ? undefined : slug;
 }
+
+/** What the editor sends to save or create an agent. The office checks the words; only plain fields go through. */
+export interface LibraryDraft {
+  /** Only for a new agent: its address word is made from it. */
+  readonly name?: string;
+  readonly short: string;
+  readonly description: string;
+  readonly rules: string;
+  readonly projects: readonly string[];
+  readonly shared: boolean;
+  readonly model?: string;
+}
+
+/** The office's answer to a save, a create or "Use the default", sent to the window that asked. */
+export type LibraryResult =
+  | {
+      readonly action: "save" | "create" | "default";
+      readonly slug: string;
+      readonly ok: true;
+      readonly version: number;
+      readonly changed: boolean;
+    }
+  | {
+      readonly action: "save" | "create" | "default";
+      readonly slug: string;
+      readonly ok: false;
+      readonly errors: readonly { readonly field: string; readonly reason: string }[];
+    };

@@ -1,6 +1,8 @@
 import {
   type LibraryCard,
   type LibraryDetail,
+  type LibraryDraft,
+  type LibraryResult,
   isChatLine,
   isDeviceName,
   isLifeView,
@@ -25,7 +27,7 @@ import {
   type SeatedMember,
   type WalkTo,
 } from "@parks-and-recs/core";
-import { parseLibraryCards, parseLibraryDetail } from "../office-model/library-view.ts";
+import { parseLibraryCards, parseLibraryDetail, parseLibraryResult } from "../office-model/library-view.ts";
 import { parseConnections } from "../office-model/connections-view.ts";
 import {
   isBudget,
@@ -112,6 +114,8 @@ export type ConnectionEvent =
   | { readonly type: "releases"; readonly releases: ReleasesView }
   /** The library changed: its cards again. */
   | { readonly type: "library"; readonly library: readonly LibraryCard[] }
+  /** The answer to a save, a create or "Use the default", for the window that asked. */
+  | { readonly type: "library_result"; readonly result: LibraryResult }
   /** The answer to opening one agent: its words, or null when the office has no such agent. */
   | { readonly type: "library_agent"; readonly slug: string; readonly agent: LibraryDetail | null }
   /** A source connected, went quiet or was put on your list (connect-every-project). */
@@ -380,6 +384,10 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     const library = parseLibraryCards(message.library);
     return library === undefined ? undefined : { type: "library", library };
   }
+  if (message.type === "library_result") {
+    const result = parseLibraryResult(message);
+    return result === undefined ? undefined : { type: "library_result", result };
+  }
   if (message.type === "library_agent" && typeof message.slug === "string") {
     if (message.agent === null) return { type: "library_agent", slug: message.slug, agent: null };
     const agent = parseLibraryDetail(message.agent);
@@ -585,6 +593,27 @@ export class OfficeConnection {
   approveFeature(project: string, feature: string, stage: string): boolean {
     if (!this.live || this.socket === undefined) return false;
     this.socket.send(JSON.stringify({ type: "feature_approve", project, feature, stage }));
+    return true;
+  }
+
+  /** Saves an edit of one agent. The office answers this window with a `library_result`. */
+  saveLibraryAgent(slug: string, draft: LibraryDraft): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "library_save", slug, draft }));
+    return true;
+  }
+
+  /** Makes a new agent from the name in the draft. */
+  createLibraryAgent(draft: LibraryDraft): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "library_create", draft }));
+    return true;
+  }
+
+  /** "Use the default": the shipped words become the next version. */
+  resetLibraryAgent(slug: string): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "library_default", slug }));
     return true;
   }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   headerWords,
+  parseLibraryResult,
   parseLibraryCards,
   parseLibraryDetail,
   rulesInParts,
@@ -92,5 +93,43 @@ describe("the words of the pop-up", () => {
   it("says who can read it", () => {
     expect(sharingWords(true)).toBe("Shared");
     expect(sharingWords(false)).toBe("Only here");
+  });
+});
+
+describe("reading the office's answer to a save", () => {
+  it("reads a saved agent and a refusal with its fixed words", () => {
+    expect(
+      parseLibraryResult({ action: "save", slug: "builder", ok: true, version: 3, changed: true }),
+    ).toEqual({ action: "save", slug: "builder", ok: true, version: 3, changed: true });
+    expect(
+      parseLibraryResult({
+        action: "create",
+        slug: "",
+        ok: false,
+        errors: [{ field: "description", reason: "Too long. 240 characters at most." }],
+      }),
+    ).toEqual({
+      action: "create",
+      slug: "",
+      ok: false,
+      errors: [{ field: "description", reason: "Too long. 240 characters at most." }],
+    });
+  });
+
+  it("drops an answer that is not exactly one of those", () => {
+    expect(
+      parseLibraryResult({ action: "wipe", slug: "b", ok: true, version: 1, changed: true }),
+    ).toBeUndefined();
+    expect(
+      parseLibraryResult({ action: "save", slug: "../x", ok: true, version: 1, changed: true }),
+    ).toBeUndefined();
+    expect(
+      parseLibraryResult({ action: "save", slug: "b", ok: true, version: 0, changed: true }),
+    ).toBeUndefined();
+    expect(
+      parseLibraryResult({ action: "save", slug: "b", ok: false, errors: [{ field: 1, reason: "x" }] }),
+    ).toBeUndefined();
+    expect(parseLibraryResult({ action: "save", slug: "b", ok: false, errors: [] })).toBeUndefined();
+    expect(parseLibraryResult("no")).toBeUndefined();
   });
 });

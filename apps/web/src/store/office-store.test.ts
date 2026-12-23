@@ -604,3 +604,19 @@ describe("the agent library (shared-agent-library)", () => {
     expect(store.getState().libraryOpen).toBeUndefined();
   });
 });
+
+describe("the answer to a library save (shared-agent-library)", () => {
+  const saved = { action: "save" as const, slug: "builder", ok: true as const, version: 2, changed: true };
+
+  it("keeps the last answer until it is cleared, and a new Details visit starts clean", () => {
+    const store = createOfficeStore();
+    expect(store.getState().libraryResult).toBeUndefined();
+    store.getState().apply({ type: "library_result", result: saved });
+    expect(store.getState().libraryResult).toEqual(saved);
+    store.getState().clearLibraryResult();
+    expect(store.getState().libraryResult).toBeUndefined();
+    store.getState().apply({ type: "library_result", result: saved });
+    store.getState().openLibrary("builder");
+    expect(store.getState().libraryResult).toBeUndefined();
+  });
+});

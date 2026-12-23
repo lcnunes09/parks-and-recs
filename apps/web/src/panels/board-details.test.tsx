@@ -17,6 +17,15 @@ const card = {
   suggestions: 0,
 };
 
+const EDITING = {
+  projects: [],
+  result: undefined,
+  onClearResult: () => undefined,
+  onSave: () => undefined,
+  onCreate: () => undefined,
+  onReset: () => undefined,
+};
+
 describe("the Board's Details view (shared-agent-library)", () => {
   it("offers Details beside Threads and Teammates only when the office sends a library", () => {
     const { rerender } = render(
@@ -32,7 +41,13 @@ describe("the Board's Details view (shared-agent-library)", () => {
         rows={[named("builder", "Leo", "Builder", { state: "idle" })]}
         now={NOW}
         onSelect={() => undefined}
-        details={{ library: [card], open: undefined, onOpen: () => undefined, onClose: () => undefined }}
+        details={{
+          library: [card],
+          open: undefined,
+          onOpen: () => undefined,
+          onClose: () => undefined,
+          ...EDITING,
+        }}
       />,
     );
     expect(screen.getByRole("button", { name: "Details" })).toBeTruthy();
@@ -45,7 +60,7 @@ describe("the Board's Details view (shared-agent-library)", () => {
         rows={[named("builder", "Leo", "Builder", { state: "idle" })]}
         now={NOW}
         onSelect={() => undefined}
-        details={{ library: [card], open: undefined, onOpen, onClose: () => undefined }}
+        details={{ library: [card], open: undefined, onOpen, onClose: () => undefined, ...EDITING }}
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Details" }));

@@ -3,6 +3,7 @@ import type {
   HeardProject,
   LibraryCard,
   LibraryDetail,
+  LibraryResult,
   PullRequestReading,
   SeatedMember,
 } from "@parks-and-recs/core";
@@ -111,6 +112,9 @@ export interface OfficeState {
   readonly library: readonly LibraryCard[];
   /** The agent whose pop-up is open: its words arrive after the office answers (null: it has none). */
   readonly libraryOpen: { readonly slug: string; readonly agent?: LibraryDetail | null } | undefined;
+  /** The office's last answer to a save, create or reset in this window. */
+  readonly libraryResult: LibraryResult | undefined;
+  readonly clearLibraryResult: () => void;
   readonly openLibrary: (slug: string) => void;
   readonly closeLibrary: () => void;
   /** What came of your last "Make a new code" or "Change the keys". */
@@ -200,6 +204,10 @@ export function createOfficeStore({
     connections: undefined,
     library: [],
     libraryOpen: undefined,
+    libraryResult: undefined,
+    clearLibraryResult: () => {
+      set({ libraryResult: undefined });
+    },
     codeResult: undefined,
     renameRefused: undefined,
     markSeen: (key) => {
@@ -245,6 +253,9 @@ export function createOfficeStore({
           return;
         case "connections":
           set({ connections: event.connections });
+          return;
+        case "library_result":
+          set({ libraryResult: event.result });
           return;
         case "library":
           set({ library: event.library });
@@ -325,7 +336,7 @@ export function createOfficeStore({
       }
     },
     openLibrary: (slug) => {
-      set({ libraryOpen: { slug } });
+      set({ libraryOpen: { slug }, libraryResult: undefined });
     },
     closeLibrary: () => {
       set({ libraryOpen: undefined });

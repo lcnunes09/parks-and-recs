@@ -5932,3 +5932,103 @@ li.merged .ready-meta {
     border-radius: var(--radius) var(--radius) 0 0;
   }
 }
+
+/* The editor inside the agent pop-up: one agent at a time, fixed foot, quiet counts and refusals. */
+.details-view .details-head {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 0 8px;
+}
+
+.agent-editor {
+  display: grid;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+.agent-editor label {
+  display: grid;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.agent-editor input[type="text"],
+.agent-editor textarea,
+.agent-editor select {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.agent-editor textarea {
+  resize: vertical;
+}
+
+.agent-editor .editor-field {
+  display: grid;
+  gap: 4px;
+}
+
+.agent-editor .editor-count {
+  justify-self: end;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.agent-editor .editor-error {
+  margin: 0;
+  font-size: 12px;
+  color: var(--low-ink);
+}
+
+.agent-editor .editor-label {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.agent-editor .editor-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-editor .editor-chips li {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--slate-soft);
+  color: var(--slate);
+  font-size: 12px;
+}
+
+.agent-editor .editor-chips button {
+  min-width: 24px;
+  min-height: 24px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.agent-editor .editor-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 8px 0;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
