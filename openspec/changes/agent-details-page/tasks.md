@@ -12,6 +12,7 @@
 - [ ] 2.2 Implement in the introduction and hire record parsers
 
 ## 3. Keeping and sharing edits
+> Replaced: descriptions are now part of each agent's definition in `shared-agent-library` (its section 2 and 3). Do not build a separate description book or relay table.
 - [ ] 3.1 Failing tests (server): edit needs the office key; saved, published to open windows, survives restart;
       reset to default; invalid text refused with fixed words
 - [ ] 3.2 Failing tests (relay): computer key writes, read key reads, other keys refused; newest edit wins; caps;

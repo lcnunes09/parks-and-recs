@@ -1,3 +1,6 @@
+> Note (2026-12-23): the "Ask for a specific teammate" card is retired and descriptions now live inside each agent's
+> definition; see `shared-agent-library`, which replaces the storage and sharing parts of this change.
+
 # Proposal: A details page for every teammate, with descriptions the owner can edit
 
 ## Why
