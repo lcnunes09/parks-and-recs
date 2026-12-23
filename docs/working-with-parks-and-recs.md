@@ -231,6 +231,8 @@ instructions file. It follows the standards only through the block committed int
 
 - After a build and before its pull request goes to the owner, a `Reviewer` thread reviews it. A quick fix still gets
   a review. Before each release, and after merges the owner will test by hand, a `QA tester` thread tests the main branch.
+- A `Reviewer` thread should name the pull request it reviews in its notes, so the office can show that pull request
+  on the Review step and the steps after it.
 - A project may name its own default process in its instructions. Record it under "Differences kept on purpose".
 
 ## Releases

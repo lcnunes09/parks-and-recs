@@ -32,7 +32,7 @@ import type { Turn } from "./left-column-sizes.ts";
 import { askForRow, type AskTarget } from "../office-model/questions.ts";
 import { projectFilterWords } from "./project-filter-words.ts";
 import { OutsideToolChip } from "./HarnessIcons.tsx";
-import { PullRequestLine } from "./PullRequestLine.tsx";
+import { HealthIcon, PullRequestLine } from "./PullRequestLine.tsx";
 import { PullRequestLinesView } from "./PullRequestLines.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
 import { JoinRequests } from "./JoinRequests.tsx";
@@ -168,11 +168,10 @@ function Row({
       <div className={boxed ? "ask-box" : undefined}>
         <p className={`thread-state ${row.state}`}>
           {row.readyToMerge === true ? (
-            boxed ? (
-              <b>Ready to merge</b>
-            ) : (
-              "Ready to merge"
-            )
+            <span className="ready-words">
+              <HealthIcon status="ready" />
+              Ready to merge
+            </span>
           ) : row.lookAt !== undefined ? (
             boxed ? (
               <b>{`Look at these ${String(row.lookAt)} pull requests`}</b>

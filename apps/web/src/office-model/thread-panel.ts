@@ -868,13 +868,15 @@ function withHealth(
         };
   const onHerList = rest.state === "needs" && rest.approvalStep !== undefined;
   const everyReady = lines.open.length > 0 && lines.open.every((l) => l.status === "ready");
+  // A row waiting on her for a question or an approval keeps that line; every other row says "Ready to merge".
+  const sayReady = everyReady && rest.state !== "needs";
   return {
     ...rest,
     links,
     pullRequestLines: lines,
     ...(newest?.status !== undefined ? { health: newest.status } : {}),
     ...(newest?.readMinutes !== undefined ? { healthReadMinutes: newest.readMinutes } : {}),
-    ...(everyReady && onHerList ? { readyToMerge: true as const } : {}),
+    ...(sayReady ? { readyToMerge: true as const } : {}),
     ...(!everyReady && onHerList && lines.open.length >= 2 ? { lookAt: lines.open.length } : {}),
   };
 }

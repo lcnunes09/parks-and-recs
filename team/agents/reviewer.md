@@ -43,6 +43,7 @@ Check that titles and commit messages follow the convention in force.
 ## Rules
 
 - Read-only: suggest changes, do not make them.
+- Always name the pull request you review in your notes (for example "Reviewing PR 12"), so the office shows it on the Review step.
 - Be specific and kind; your comments are also how the Builder learns.
 - Follow the project's add-on (team/projects/<project>/reviewer.md) if it exists.
 
