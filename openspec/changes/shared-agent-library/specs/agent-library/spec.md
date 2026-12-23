@@ -13,15 +13,34 @@ their shipped words.
 
 #### Scenario: A new agent
 - **WHEN** the owner creates an agent and saves it
-- **THEN** it appears in the library as version 1, marked "Edited by you"
+- **THEN** it appears in the library as version 1, marked "Edited by you", and it starts shared with all projects
 
 ### Requirement: Words are checked before they are kept
-The short line, description and rules SHALL be plain text within fixed lengths. Text that looks like a secret, holds
-markup or is too long SHALL be refused with fixed words that never repeat the text.
+The name, short line, description and rules SHALL be plain text within fixed lengths, and the library SHALL hold at
+most 40 agents. Text that looks like a secret, holds markup or is too long SHALL be refused with fixed words that
+never repeat the text.
+
+#### Scenario: The limits
+- **WHEN** the owner saves an agent
+- **THEN** the name is 1 to 40 characters, the short line 1 to 90, the description 1 to 240 and the rules up to 8 KB
+
+#### Scenario: The refusal words
+- **WHEN** a save is refused
+- **THEN** the page says one of "Too long. 90 characters at most.", "Too long. 240 characters at most.",
+  "Too long. 8 KB at most.", "That looks like a secret, so nothing was saved." or
+  "Plain text only. Remove the markup and try again."
 
 #### Scenario: A secret-looking line
 - **WHEN** the owner saves rules that contain something that looks like a key
-- **THEN** the save is refused and nothing is kept
+- **THEN** the save is refused with "That looks like a secret, so nothing was saved." and nothing is kept
+
+#### Scenario: A short line that is too long
+- **WHEN** the owner saves a short line of 91 characters
+- **THEN** the save is refused with "Too long. 90 characters at most." and nothing is kept
+
+#### Scenario: Pasting a real agent file
+- **WHEN** the owner pastes rules within 8 KB that hold no secret or markup
+- **THEN** they are kept as typed, whatever headings they use
 
 ### Requirement: Each real change is a new version
 A save that changes the short line, description or rules SHALL make the next whole-number version. A save that
@@ -38,7 +57,8 @@ a new version. "Use the default" SHALL return the shipped words as a new version
 
 #### Scenario: Restoring
 - **WHEN** the owner restores version 2 of an agent now at version 4
-- **THEN** the agent becomes version 5 with version 2's words
+- **THEN** the agent becomes version 5 with version 2's words, at once and without a confirmation, and the page says
+  "Saved as version 5 with version 2's words"
 
 ### Requirement: A newer shipped default is offered, never applied
 When the shipped words of an agent the owner has edited get newer, the office SHALL tell the owner calmly and offer
@@ -69,6 +89,18 @@ text with its version first. Agents the owner has not shared SHALL NOT be served
 - **WHEN** someone asks for an agent the owner has not shared
 - **THEN** the answer is a plain "not found"
 
+### Requirement: New agents start shared, with a plain warning
+A new agent SHALL start shared with all projects. The switch SHALL carry the words "Anyone with the library address
+can read this. Keep private details out." An agent that is not shared SHALL NOT be readable by any cloud thread.
+
+#### Scenario: A new agent
+- **WHEN** the owner creates an agent
+- **THEN** sharing is on and the warning is next to the switch
+
+#### Scenario: Switching off
+- **WHEN** the owner turns sharing off for an agent
+- **THEN** a cloud thread asking for it gets a plain "not found"
+
 ### Requirement: The address can be replaced and stays out of the public guide
 The owner SHALL be able to replace the address, which stops the old one. The address SHALL be given to the owner's
 cloud projects only through the Connections copy, never in the public guide.
@@ -76,6 +108,11 @@ cloud projects only through the Connections copy, never in the public guide.
 #### Scenario: Replacing the address
 - **WHEN** the owner replaces the address
 - **THEN** the old address stops working and the Connections copy shows the new one
+
+#### Scenario: Asking first
+- **WHEN** the owner presses Replace address
+- **THEN** a short confirmation says the old address stops working at once and every cloud project must paste the new
+  line, and nothing changes until the owner confirms
 
 ### Requirement: An agent can be recommended for projects
 The owner SHALL be able to mark which projects an agent is recommended for. A thread of such a project SHALL see
