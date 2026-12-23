@@ -28,7 +28,7 @@ const ROLES = [
 ];
 
 const START_RULE =
-  "Start every thread with its role. Begin its title with the role and a colon (`Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`, `Release keeper` or `Generalist`, which is the answer when no other fits), for example `Builder: Fix export`, and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of the instructions you write for it. A thread started straight from the owner's message has no instructions to write, so its title must carry the role.";
+  'Start every thread with its role. Begin its title with the role and a colon (`Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`, `Release keeper` or `Generalist`, which is the answer when no other fits), for example `Builder: Fix export`, and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of the instructions you write for it, and also put the line `Thread title: "<the title>"` beside them. A thread started straight from the owner\'s message has no instructions to write, so its title must carry the role.';
 const MODEL_RULE =
   "Run every thread on the default model named on the `Default model:` line (if it says none, ask the owner once and record the answer there). Use a lighter model for routine edits, lookups and writing, and a stronger one only for design, review and risky work, and only with the owner's approval; never switch model silently.";
 
@@ -74,9 +74,9 @@ describe("the Default model line", () => {
 });
 
 describe("the version", () => {
-  it("is 4, with an entry that names the roles, the project name and the model", () => {
-    expect(GUIDE_VERSION).toBe(4);
-    const entry = GUIDE_CHANGES.at(-1);
+  it("is at least 4, with a version 4 entry that names the roles, the project name and the model", () => {
+    expect(GUIDE_VERSION).toBeGreaterThanOrEqual(4);
+    const entry = GUIDE_CHANGES.find((change) => change.version === 4);
     expect(entry?.version).toBe(4);
     expect(entry?.summary).toMatch(/roles/i);
     expect(entry?.summary).toMatch(/title tag/i);
@@ -85,8 +85,8 @@ describe("the version", () => {
   });
 
   it("shows at the top of the guide and in its copy block", () => {
-    expect(guide).toMatch(/^Guide version: 4$/m);
-    expect(guide).toContain("Parks & Recs guide, version 4  (");
+    expect(guide).toMatch(/^Guide version: 5$/m);
+    expect(guide).toContain("Parks & Recs guide, version 5  (");
   });
 });
 

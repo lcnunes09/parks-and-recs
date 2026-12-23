@@ -21,7 +21,7 @@ const LINE_PREFIX = /^[\s>*-]+/;
 const LABELLED = /^(role|feature)\s*:\s*(.*?)\s*$/i;
 
 /** The title line the project chat's background text carries: `Thread title: "Builder: Fix export"`. */
-const TITLE_LINE = /^thread title:\s*(?:"|&quot;)(.*?)(?:"|&quot;)\s*$/im;
+const TITLE_LINE = /^[ \t>*-]*thread title:\s*(?:"|&quot;)(.*?)(?:"|&quot;)\s*$/im;
 
 type Labelled = { readonly label: "role" | "feature"; readonly value: string };
 

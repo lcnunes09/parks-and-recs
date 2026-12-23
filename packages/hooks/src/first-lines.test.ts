@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstLinesOf } from "./first-lines.ts";
+import { firstLinesOf, threadTitleOf } from "./first-lines.ts";
 
 describe("firstLinesOf (seat-threads-by-role)", () => {
   it("reads the role and the feature from the two labelled lines", () => {
@@ -127,5 +127,22 @@ describe("firstLinesOf (seat-threads-by-role)", () => {
       expect(JSON.stringify(found)).not.toContain("Background");
       expect(Object.keys(found).sort()).toEqual(["feature", "role"]);
     });
+  });
+});
+
+describe("threadTitleOf (read-cloud-thread-titles-from-app)", () => {
+  it("reads a bare title line that stands among the role and feature lines, with no wrapper", () => {
+    const message = 'Role: Builder\nFeature: fix-it\nThread title: "Builder: Fix the export"\nPlease start.';
+    expect(threadTitleOf(message)).toBe("Builder: Fix the export");
+  });
+
+  it("reads a bare title line anywhere in the first message", () => {
+    expect(threadTitleOf('Some intro\n  Thread title: "Reviewer: Check PR"\n')).toBe("Reviewer: Check PR");
+  });
+
+  it("gives nothing for a missing, empty or over-long title", () => {
+    expect(threadTitleOf("Role: Builder\nFeature: none")).toBeUndefined();
+    expect(threadTitleOf('Thread title: ""')).toBeUndefined();
+    expect(threadTitleOf(`Thread title: "${"x".repeat(81)}"`)).toBeUndefined();
   });
 });

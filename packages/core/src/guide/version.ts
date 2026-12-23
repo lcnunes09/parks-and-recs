@@ -9,7 +9,7 @@ export const GUIDE_URL =
   "https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md";
 
 /** One whole number. Raise it by one whenever the guide's rules change. */
-export const GUIDE_VERSION = 4;
+export const GUIDE_VERSION = 5;
 
 export interface GuideChange {
   readonly version: number;
@@ -47,6 +47,12 @@ export const GUIDE_CHANGES: readonly GuideChange[] = [
       "The first shared rule lists the eight roles, says Generalist is the answer when unsure and says a thread started from the owner's message relies on its title tag. The guide's Starting a thread section gains a role table, and two new sections explain the project name and the owner's default model. The model rule now points to a Default model line in the block.",
     projectDoes:
       "Replace the rules in the project's instructions with the new block, once the owner agrees, and fill in the Default model line.",
+  },
+  {
+    version: 5,
+    summary:
+      "The starting-a-thread rule asks for a `Thread title: \"<the title>\"` line beside the Role and Feature lines, so the office can show the thread's title. The guide says a thread started from the owner's message has no place for the lines.",
+    projectDoes: "Replace the rules in the project's instructions with the new block, once the owner agrees.",
   },
 ];
 

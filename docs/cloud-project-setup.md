@@ -147,6 +147,8 @@ no title" in yellow. See [Seating threads](thread-seating.md).
 - If the first message is wrapped in background text, a clean pair of lines further down still works (rule 2),
   but the two lines at the very top are the dependable way.
 - Use `Feature: none` when there is no feature.
+- Add a third line, `Thread title: "<the title>"`, so the office can show the thread's title. A thread started straight
+  from the owner's message has no place for it; its title must begin with the role.
 
 The role list and who each role seats are in [Seating threads](thread-seating.md).
 

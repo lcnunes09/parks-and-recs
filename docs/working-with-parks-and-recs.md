@@ -1,6 +1,6 @@
 # Working with Parks & Recs
 
-Guide version: 4
+Guide version: 5
 
 Parks & Recs is a small 3D office on your computer where your AI agents show up working and relaxing. This guide is
 for any project that wants its agents to work well with it: a code project, a writing project or a project of
@@ -15,8 +15,8 @@ The owner approves this block once and it goes into the project's own instructio
 office keeps for every computer, plus the version of this guide the project follows.
 
 ```text
-Parks & Recs guide, version 4  (https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md)
-Start every thread with its role. Begin its title with the role and a colon (`Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`, `Release keeper` or `Generalist`, which is the answer when no other fits), for example `Builder: Fix export`, and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of the instructions you write for it. A thread started straight from the owner's message has no instructions to write, so its title must carry the role.
+Parks & Recs guide, version 5  (https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md)
+Start every thread with its role. Begin its title with the role and a colon (`Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`, `Release keeper` or `Generalist`, which is the answer when no other fits), for example `Builder: Fix export`, and put the two lines `Role: <role>` and `Feature: <topic or none>` at the very top of the instructions you write for it, and also put the line `Thread title: "<the title>"` beside them. A thread started straight from the owner's message has no instructions to write, so its title must carry the role.
 After you open a pull request, subscribe to its check and review activity and wait for the event instead of polling.
 Report to the owner only once checks have passed on the current head and the pull request merges cleanly.
 If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status, and never ask the owner to check whether checks are green.
@@ -94,6 +94,7 @@ owner answers.
   ```text
   Role: Builder
   Feature: export-button
+  Thread title: "Builder: Fix the export button"
   ```
 
   `Feature: none` says the work has no feature. Use a short topic name of letters, numbers and dashes.
@@ -122,7 +123,8 @@ the one that is present, so a thread with only one works. A thread with neither 
 not chosen, and is flagged so the owner can pick one.
 
 **A thread started straight from the owner's own message.** The owner's message is that thread's first prompt, so there
-are no instructions of yours to put the two lines in. Its title must carry the role.
+are no instructions of yours to put the lines in (no place for the `Thread title:` line either). Its title must begin with the
+role, and the office can show that title only when it can read it from the app.
 
 ## Your project's name
 
@@ -278,6 +280,12 @@ If the introduction step is not available yet, tell the owner the agent exists a
 - Comparing instructions happens inside the project. Your instructions are never sent anywhere.
 
 ## Changelog
+
+### Version 5
+
+The starting-a-thread rule asks for a `Thread title: "<the title>"` line beside the Role and Feature lines, so the office can show the thread's title. The guide says a thread started from the owner's message has no place for the lines.
+
+What a project does: Replace the rules in the project's instructions with the new block, once the owner agrees.
 
 ### Version 4
 
