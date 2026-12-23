@@ -399,6 +399,26 @@ describe("GET /live", () => {
       expect(library.effective("ios-builder")?.definition.version).toBe(1);
     });
 
+    it("takes a save with rules as long as the editor allows (8 KB), not only a short one", async () => {
+      const library = realLibrary();
+      library.create("ios-builder", { ...draft, name: "iOS builder" });
+      const { socket, received } = await openedWindow(library);
+      const rules = `## Role\n${"You build well. ".repeat(500)}`.slice(0, 8 * 1024);
+      socket.send(JSON.stringify({ type: "library_save", slug: "ios-builder", draft: { ...draft, rules } }));
+      await eventually(() => {
+        expect(results(received)).toEqual([
+          {
+            type: "library_result",
+            action: "save",
+            slug: "ios-builder",
+            ok: true,
+            version: 2,
+            changed: true,
+          },
+        ]);
+      });
+    });
+
     it("never renames or creates an agent from a save that carries a name", async () => {
       const library = realLibrary();
       library.create("ios-builder", { ...draft, name: "iOS builder" });
@@ -518,6 +538,13 @@ describe("GET /live", () => {
       expect(results(received)).toEqual([]);
       expect(library.list()).toEqual([]);
     });
+  });
+
+  it("closes a window whose first message is longer than a key could be", async () => {
+    const { port } = await setup({});
+    const { socket, closed } = await openWindow(port);
+    socket.send(TOKEN + "x".repeat(2000));
+    expect((await closed).code).toBe(1008);
   });
 
   it("sends the agent library's current versions in the snapshot and again when the library changes (shared-agent-library)", async () => {

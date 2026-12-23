@@ -140,8 +140,11 @@ export const PAGE_HEADERS = {
 } as const;
 
 const LIVE_AUTH_TIMEOUT_MS = 2_000;
-/** The only message a window sends is the key, so 1 KB is plenty. */
-const LIVE_MAX_MESSAGE_BYTES = 1024;
+/**
+ * The most a window may send after its key: a library save carries up to 8 KB of rules (more when the text has
+ * characters that take several bytes), so this is generous. The key itself must still fit in 1 KB (see live-window).
+ */
+const LIVE_MAX_MESSAGE_BYTES = 64 * 1024;
 
 /**
  * How long a window gets to answer the office's goodbye when the office stops. The WebSocket library waits up to
