@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { TestOffice } from "./office.ts";
+import { SLOW, TestOffice } from "./office.ts";
 
 /**
  * Design check for the working count of a project (fix-project-group-working-count).
@@ -44,7 +44,7 @@ test.afterAll(async () => {
 
 async function open(page: Page): Promise<void> {
   await page.goto(`${office.address}#key=${office.key}`);
-  await expect(page.getByRole("status")).toBeVisible();
+  await expect(page.getByRole("status")).toContainText(/working/, { timeout: SLOW });
 }
 
 for (const scheme of ["light", "dark"] as const) {
@@ -55,9 +55,10 @@ for (const scheme of ["light", "dark"] as const) {
 
     const group = page.locator("section.thread-group", { hasText: "parks-and-recs" }).first();
     const rows = group.locator("p.thread-state.working");
-    const shown = await rows.count();
-    expect(shown).toBe(5);
-    const words = `${String(shown)} working · 1 no news`;
+    // The rows arrive with the office's first snapshot, after the page has opened: wait for all five, never count
+    // right away (a slow page would read none yet).
+    await expect(rows).toHaveCount(5, { timeout: SLOW });
+    const words = "5 working · 1 no news";
     await expect(group.locator(".proj-h .since")).toHaveText(words);
     await expect(page.getByRole("status")).toContainText(words);
     await page.screenshot({ path: `${SHOTS}/working-count-${scheme}.png` });
