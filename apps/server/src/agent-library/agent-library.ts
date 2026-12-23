@@ -189,40 +189,46 @@ export class AgentLibrary {
   }
 
   restore(slug: string, version: number): LibraryResult {
-    const old = this.stored(slug).find((v) => v.definition.version === version);
+    const shipped = this.shippedFor(slug);
+    const old =
+      this.stored(slug).find((v) => v.definition.version === version) ??
+      (shipped?.version === version ? { definition: shipped, shared: true, projects: [] } : undefined);
     if (old === undefined) return fail("version", "That version is not kept.");
     // Only the words come back; sharing and projects stay as they are now.
-    const latest = this.stored(slug)[0] ?? old;
+    const latest = this.stored(slug)[0];
     return this.append(
       slug,
       this.nextVersion(slug),
       old.definition,
-      latest.shared,
-      latest.projects,
+      latest?.shared ?? old.shared,
+      latest?.projects ?? old.projects,
       "edited",
-      latest.baseShippedVersion,
+      latest?.baseShippedVersion ?? shipped?.version ?? 0,
       version,
     );
   }
 
   /** The newest kept versions with their words, for History: Compare and Restore read from this. */
   historyView(slug: string): LibraryHistoryEntry[] {
-    return this.stored(slug)
-      .slice(0, HISTORY_SHOWN)
-      .map((kept) => ({
-        version: kept.definition.version,
-        label:
-          kept.restoredFrom !== undefined
-            ? `Restored from v${String(kept.restoredFrom)}`
-            : kept.source === "default"
-              ? "Default"
-              : kept.source === "retrospective"
-                ? "Accepted from the retrospective"
-                : "Edited by you",
-        short: kept.definition.short,
-        rules: kept.definition.rules,
-        ...(kept.changedAt === undefined ? {} : { changedAt: kept.changedAt }),
-      }));
+    const kept = this.stored(slug).map((one) => ({
+      version: one.definition.version,
+      label:
+        one.restoredFrom !== undefined
+          ? `Restored from v${String(one.restoredFrom)}`
+          : one.source === "default"
+            ? "Default"
+            : one.source === "retrospective"
+              ? "Accepted from the retrospective"
+              : "Edited by you",
+      short: one.definition.short,
+      rules: one.definition.rules,
+      ...(one.changedAt === undefined ? {} : { changedAt: one.changedAt }),
+    }));
+    // The shipped words are the oldest version until an edit replaces them, and stay readable after it.
+    const shipped = this.shippedFor(slug);
+    if (shipped !== undefined && !kept.some((one) => one.version === shipped.version))
+      kept.push({ version: shipped.version, label: "Default", short: shipped.short, rules: shipped.rules });
+    return kept.slice(0, HISTORY_SHOWN);
   }
 
   useDefault(slug: string): LibraryResult {

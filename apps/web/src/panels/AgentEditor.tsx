@@ -20,6 +20,8 @@ export interface AgentEditorProps {
   readonly onCreate: (draft: LibraryDraft) => void;
   readonly onReset: (slug: string) => void;
   readonly onCancel: () => void;
+  /** Opens the kept versions of the agent; left out, the History link is shown but off. */
+  readonly onHistory?: () => void;
 }
 
 const byteLength = (text: string): number => new TextEncoder().encode(text).length;
@@ -88,6 +90,7 @@ export function AgentEditor({
   onCreate,
   onReset,
   onCancel,
+  onHistory,
 }: AgentEditorProps) {
   const initial = {
     name: agent?.name ?? "",
@@ -195,6 +198,7 @@ export function AgentEditor({
             Short line
             <input
               type="text"
+              placeholder="Builds approved specs, test first"
               value={draft.short}
               onChange={(event) => {
                 set("short", event.target.value);
@@ -213,6 +217,7 @@ export function AgentEditor({
             Description
             <textarea
               rows={3}
+              placeholder="What this agent does, in a sentence or two"
               value={draft.description}
               onChange={(event) => {
                 set("description", event.target.value);
@@ -231,6 +236,7 @@ export function AgentEditor({
             Rules
             <textarea
               rows={10}
+              placeholder={"## Role\nWho the agent is.\n\n## Mission\nWhat it is for."}
               value={draft.rules}
               onChange={(event) => {
                 set("rules", event.target.value);
@@ -294,23 +300,25 @@ export function AgentEditor({
                 </button>
               </li>
             ))}
+            {addable.length > 0 && (
+              <li className="editor-add">
+                <select
+                  aria-label="Add a project"
+                  value=""
+                  onChange={(event) => {
+                    if (event.target.value !== "") set("projects", [...draft.projects, event.target.value]);
+                  }}
+                >
+                  <option value="">+ Add a project</option>
+                  {addable.map((project) => (
+                    <option key={project} value={project}>
+                      {project}
+                    </option>
+                  ))}
+                </select>
+              </li>
+            )}
           </ul>
-          {addable.length > 0 && (
-            <select
-              aria-label="Add a project"
-              value=""
-              onChange={(event) => {
-                if (event.target.value !== "") set("projects", [...draft.projects, event.target.value]);
-              }}
-            >
-              <option value="">Add a project</option>
-              {addable.map((project) => (
-                <option key={project} value={project}>
-                  {project}
-                </option>
-              ))}
-            </select>
-          )}
         </Field>
         <Field name="Share">
           <div className="editor-switch-row">
@@ -355,8 +363,12 @@ export function AgentEditor({
             {saveLabel}
           </button>
           {agent !== undefined && (
-            // Kept versions arrive with the history view; until then the link is shown but off.
-            <button type="button" className="editor-history" disabled title="Versions are coming next">
+            <button
+              type="button"
+              className="editor-history"
+              disabled={onHistory === undefined}
+              onClick={onHistory}
+            >
               History
             </button>
           )}

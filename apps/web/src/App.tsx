@@ -140,6 +140,8 @@ export interface AppProps {
     readonly save: (slug: string, draft: LibraryDraft) => void;
     readonly create: (draft: LibraryDraft) => void;
     readonly reset: (slug: string) => void;
+    readonly history: (slug: string) => void;
+    readonly restore: (slug: string, version: number) => void;
   };
   /** Sends your name for a project to the office (empty clears it). Left out (as in tests), cards have no Rename. */
   readonly onRenameProject?: (project: string, name: string) => void;
@@ -228,6 +230,7 @@ export function App({
   const closeLibrary = useStore(store, (s) => s.closeLibrary);
   const libraryResult = useStore(store, (s) => s.libraryResult);
   const clearLibraryResult = useStore(store, (s) => s.clearLibraryResult);
+  const libraryHistory = useStore(store, (s) => s.libraryHistory);
   const agentVersions = useStore(store, (s) => s.agentVersions);
   const [releaseOpen, setReleaseOpen] = useState<string | undefined>();
   const [boardOpen, setBoardOpen] = useState(false);
@@ -600,6 +603,9 @@ export function App({
                         onSave: onLibraryEdit.save,
                         onCreate: onLibraryEdit.create,
                         onReset: onLibraryEdit.reset,
+                        history: libraryHistory,
+                        onHistory: onLibraryEdit.history,
+                        onRestore: onLibraryEdit.restore,
                       },
                     }
                   : {})}

@@ -4,6 +4,7 @@ import type {
   LibraryCard,
   LibraryDetail,
   LibraryDraft,
+  LibraryHistoryEntry,
   LibraryResult,
 } from "@parks-and-recs/core";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -11,6 +12,7 @@ import { createPortal } from "react-dom";
 import { headerWords, rulesInParts, sharingWords } from "../office-model/library-view.ts";
 import type { Face } from "../office-model/chat/speaker.ts";
 import { AgentEditor } from "./AgentEditor.tsx";
+import { AgentHistory } from "./AgentHistory.tsx";
 import { Avatar } from "./Avatar.tsx";
 
 /** What the page needs of a teammate to show an agent as a person: the name, the job and the portrait. */
@@ -41,6 +43,11 @@ export interface DetailsViewProps {
   readonly onSave: (slug: string, draft: LibraryDraft) => void;
   readonly onCreate: (draft: LibraryDraft) => void;
   readonly onReset: (slug: string) => void;
+  /** The kept versions of the open agent, once the office sent them. */
+  readonly history?: { readonly slug: string; readonly versions: readonly LibraryHistoryEntry[] } | undefined;
+  /** Asks the office for the kept versions of one agent. Left out, History stays off. */
+  readonly onHistory?: (slug: string) => void;
+  readonly onRestore?: (slug: string, version: number) => void;
 }
 
 const projectsWords = (count: number): string =>
@@ -174,6 +181,8 @@ function AgentPopup({
   onEdit,
   editing,
   editingNote,
+  notice,
+  onHistory,
 }: {
   readonly open: { readonly slug: string; readonly agent?: LibraryDetail | null };
   readonly name: string;
@@ -186,6 +195,10 @@ function AgentPopup({
   readonly editing?: React.ReactNode;
   /** The line under the name while editing; it replaces the version line and the job chip. */
   readonly editingNote?: string;
+  /** Said under the header after a restore. */
+  readonly notice?: string;
+  /** Opens the kept versions; left out, the History button is shown but off. */
+  readonly onHistory?: () => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -209,7 +222,12 @@ function AgentPopup({
           <div>
             <h2>
               <span id="agent-popup-title">{who.teammate ? who.personal : (agent?.name ?? name)}</span>
-              {editingNote === undefined && <span className="library-chip role">{who.job}</span>}
+              {editingNote === undefined ? (
+                <span className="library-chip role">{who.job}</span>
+              ) : (
+                agent !== undefined &&
+                agent !== null && <span className="library-chip">{`v${String(agent.version)}`}</span>
+              )}
             </h2>
             {editingNote !== undefined && <p className="agent-popup-sub">{editingNote}</p>}
             {editingNote === undefined && agent !== undefined && agent !== null && (
@@ -221,6 +239,11 @@ function AgentPopup({
           </button>
         </header>
         <div className={editing === undefined ? "agent-popup-body" : "agent-popup-body editing"}>
+          {notice !== undefined && editing === undefined && (
+            <p className="library-notice" role="status">
+              {notice}
+            </p>
+          )}
           {editing}
           {editing === undefined && agent === undefined && <p className="quiet">Reading the agent...</p>}
           {editing === undefined && agent === null && (
@@ -275,8 +298,7 @@ function AgentPopup({
                 <button type="button" onClick={onEdit}>
                   Edit
                 </button>
-                {/* Kept versions arrive with the history view; until then the link is shown but off. */}
-                <button type="button" disabled title="Versions are coming next">
+                <button type="button" disabled={onHistory === undefined} onClick={onHistory}>
                   History
                 </button>
               </>
@@ -297,7 +319,11 @@ export function DetailsView(props: DetailsViewProps) {
   const { library, team = [], now, open, onOpen, onClose } = props;
   const { projects, result, onClearResult, onSave, onCreate, onReset } = props;
   // "edit": the open agent's editor; "new": an empty editor with no agent behind it.
-  const [mode, setMode] = useState<"read" | "edit" | "new">("read");
+  const [mode, setMode] = useState<"read" | "edit" | "new" | "history">("read");
+  const { history, onHistory, onRestore } = props;
+  // After a restore: which version's words were put back, so the answer can be told in plain words.
+  const [restoring, setRestoring] = useState<number | undefined>();
+  const [notice, setNotice] = useState<string | undefined>();
   const openCard = open === undefined ? undefined : library.find((card) => card.slug === open.slug);
   const name = openCard?.name ?? open?.slug ?? "";
 
@@ -305,6 +331,12 @@ export function DetailsView(props: DetailsViewProps) {
   useEffect(() => {
     if (result?.ok !== true) return;
     setMode("read");
+    setNotice(
+      result.action === "restore" && restoring !== undefined
+        ? `Saved as version ${String(result.version)} with version ${String(restoring)}'s words.`
+        : undefined,
+    );
+    setRestoring(undefined);
     onClearResult();
     if (result.slug !== "") onOpen(result.slug);
   }, [result, onClearResult, onOpen]);
@@ -315,8 +347,18 @@ export function DetailsView(props: DetailsViewProps) {
   };
   const closeAll = (): void => {
     finish();
+    setNotice(undefined);
     onClose();
   };
+  const showHistory =
+    onHistory === undefined || open === undefined
+      ? undefined
+      : () => {
+          onClearResult();
+          setNotice(undefined);
+          setMode("history");
+          onHistory(open.slug);
+        };
   const editorAgent =
     mode === "edit" && open?.agent !== undefined && open.agent !== null ? open.agent : undefined;
   const editor =
@@ -330,7 +372,26 @@ export function DetailsView(props: DetailsViewProps) {
         onCreate={onCreate}
         onReset={onReset}
         onCancel={mode === "new" ? closeAll : finish}
+        {...(showHistory === undefined ? {} : { onHistory: showHistory })}
       />
+    ) : undefined;
+  const kept = open === undefined || history?.slug !== open.slug ? undefined : history.versions;
+  const historyPanel =
+    mode === "history" && open?.agent !== undefined && open.agent !== null ? (
+      kept === undefined ? (
+        <p className="quiet">Reading the versions...</p>
+      ) : (
+        <AgentHistory
+          versions={kept}
+          currentRules={open.agent.rules}
+          now={now}
+          onRestore={(version) => {
+            setRestoring(version);
+            onRestore?.(open.slug, version);
+          }}
+          onBack={finish}
+        />
+      )
     ) : undefined;
   const popup = mode === "new" ? { slug: "" } : open;
   const people = library.map((card) => ({ card, who: whoIs(card, team) }));
@@ -376,14 +437,18 @@ export function DetailsView(props: DetailsViewProps) {
             onClearResult();
             setMode("edit");
           }}
-          editing={editor}
-          {...(editor === undefined
+          editing={editor ?? historyPanel}
+          {...(notice === undefined ? {} : { notice })}
+          {...(showHistory === undefined ? {} : { onHistory: showHistory })}
+          {...(editor === undefined && historyPanel === undefined
             ? {}
             : {
                 editingNote:
                   mode === "new"
                     ? "Nothing is sent to a model. No approval is needed."
-                    : `Editing · saves as version ${String((editorAgent?.version ?? 0) + 1)}`,
+                    : mode === "history"
+                      ? "Newest first"
+                      : `Editing · saves as version ${String((editorAgent?.version ?? 0) + 1)}`,
               })}
         />
       )}

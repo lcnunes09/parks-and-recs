@@ -6424,3 +6424,117 @@ li.merged .ready-meta {
 .agent-popup-body:focus-visible {
   outline: none;
 }
+
+/* "+ Add a project" is a small pill beside the project chips, not a full-width box. */
+.agent-editor .editor-chips li.editor-add {
+  padding: 0;
+  background: none;
+}
+
+.agent-editor .editor-chips select {
+  width: auto;
+  padding: 1px 10px;
+  border: 1px dashed var(--green);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--green-ink);
+  font-size: 12px;
+  appearance: none;
+  cursor: pointer;
+}
+
+/* One thin green edge on a focused field: no extra band around it (keyboard users keep a thin ring). */
+.agent-editor :is(input[type="text"], textarea, select):focus {
+  outline: none;
+}
+
+.agent-editor :is(input[type="text"], textarea, select):focus-visible {
+  outline: 1px solid var(--green);
+  outline-offset: 0;
+}
+
+.agent-history-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.agent-history-head h3 {
+  margin: 8px 0;
+}
+
+.agent-history-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-history-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.agent-history-row > div {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.agent-history-short {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.agent-history .editor-small {
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.agent-diff {
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.agent-diff-line {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.agent-diff-line.removed {
+  background: var(--ask-tint);
+  color: var(--low-ink);
+}
+
+.agent-diff-line.added {
+  background: var(--install-green-soft);
+  color: var(--green-ink);
+}
+
+.agent-diff-mark {
+  font-weight: 600;
+}
+
+.library-notice {
+  margin: 8px 0 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: var(--install-green-soft);
+  color: var(--green-ink);
+  font-size: 12px;
+}

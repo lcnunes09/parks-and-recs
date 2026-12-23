@@ -90,3 +90,42 @@ for (const size of [
     await expect(page.getByText(`Docs helper ${size.name}`).first()).toBeVisible();
   });
 }
+
+/** Edit a shipped agent, then read its versions, compare the old words and restore them, on desktop and phone. */
+for (const size of [
+  { name: "desktop", width: 1280, height: 720 },
+  { name: "phone", width: 390, height: 700 },
+]) {
+  test(`The agent history compares and restores a version on a ${size.name} window`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.goto(`${office.address}#key=${office.key}`);
+    await expect(page.getByRole("status")).toBeVisible();
+    await page.getByRole("tab", { name: "Board" }).click();
+    await page.getByRole("button", { name: "Details", exact: true }).click();
+    await page
+      .getByRole("button", { name: /^Details for / })
+      .last()
+      .click();
+
+    const popup = page.getByRole("dialog");
+    await popup.getByRole("button", { name: "Edit" }).click();
+    const short = popup.getByLabel("Short line");
+    const original = await short.inputValue();
+    await popup.getByLabel("Description").fill("Changed words for the history test.");
+    await popup.getByRole("button", { name: /^Save as version/ }).click();
+    await expect(popup.getByText(/v\d+ · Edited by you/)).toBeVisible();
+
+    await popup.getByRole("button", { name: "History" }).click();
+    await expect(popup.getByRole("heading", { name: "Versions kept" })).toBeVisible();
+    await expect(popup.getByText("Current")).toBeVisible();
+    // The oldest entry is the shipped version 1.
+    const restore = popup.getByRole("button", { name: "Restore" }).last();
+    await expect(restore).toBeVisible();
+    const box = await restore.boundingBox();
+    if (box === null) throw new Error("Restore has no box");
+    expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+    await restore.click();
+    await expect(popup.getByText(/Saved as version \d+ with version 1's words\./)).toBeVisible();
+    await expect(popup.getByText(original).first()).toBeVisible();
+  });
+}

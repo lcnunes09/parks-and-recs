@@ -108,21 +108,25 @@ export function rulesInParts(rules: string): RulesPart[] {
 const two = (n: number): string => String(n).padStart(2, "0");
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** "v4 · Edited by you · Today 09:12" in the computer's own time; just version and mark when it was never changed. */
-export function headerWords(
-  agent: { readonly version: number; readonly mark: LibraryMark; readonly changedAt?: number },
-  now: number,
-): string {
-  const base = `v${String(agent.version)} · ${agent.mark}`;
-  if (agent.changedAt === undefined) return base;
-  const at = new Date(agent.changedAt);
+/** "Today 09:12" or "21 Dec 09:12", in the computer's own time. */
+export function whenWords(changedAt: number, now: number): string {
+  const at = new Date(changedAt);
   const today = new Date(now);
   const time = `${two(at.getHours())}:${two(at.getMinutes())}`;
   const sameDay =
     at.getFullYear() === today.getFullYear() &&
     at.getMonth() === today.getMonth() &&
     at.getDate() === today.getDate();
-  return `${base} · ${sameDay ? "Today" : `${String(at.getDate())} ${MONTHS[at.getMonth()] ?? ""}`} ${time}`;
+  return `${sameDay ? "Today" : `${String(at.getDate())} ${MONTHS[at.getMonth()] ?? ""}`} ${time}`;
+}
+
+/** "v4 · Edited by you · Today 09:12" in the computer's own time; just version and mark when it was never changed. */
+export function headerWords(
+  agent: { readonly version: number; readonly mark: LibraryMark; readonly changedAt?: number },
+  now: number,
+): string {
+  const base = `v${String(agent.version)} · ${agent.mark}`;
+  return agent.changedAt === undefined ? base : `${base} · ${whenWords(agent.changedAt, now)}`;
 }
 
 /** Who can read the agent. */

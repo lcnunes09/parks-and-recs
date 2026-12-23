@@ -335,6 +335,7 @@ describe("AgentLibrary.historyView and restore labels", () => {
     expect(view.map((v) => [v.version, v.label])).toEqual([
       [3, "Edited by you"],
       [2, "Edited by you"],
+      [1, "Default"],
     ]);
     expect(view[0]).toMatchObject({ short: "Builds.", rules: "## Role\nTwo." });
     expect(typeof view[0]?.changedAt).toBe("number");
@@ -429,5 +430,26 @@ describe("AgentLibrary.save with the model (shared-agent-library)", () => {
       ok: false,
       errors: [{ field: "tools" }],
     });
+  });
+});
+
+describe("AgentLibrary history keeps the shipped words (shared-agent-library)", () => {
+  it("lists the shipped version as the oldest entry after the first edit, labelled Default", () => {
+    const { library } = setup();
+    expect(library.historyView("builder").map((v) => [v.version, v.label])).toEqual([[1, "Default"]]);
+    library.save("builder", draft({ rules: "## Role\nYou build well." }));
+    const view = library.historyView("builder");
+    expect(view.map((v) => [v.version, v.label])).toEqual([
+      [2, "Edited by you"],
+      [1, "Default"],
+    ]);
+    expect(view[1]?.rules).toBe(shipped.rules);
+  });
+
+  it("restores the shipped words as a new version", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nYou build well." }));
+    expect(library.restore("builder", 1)).toMatchObject({ ok: true, version: 3, changed: true });
+    expect(library.effective("builder")?.definition.rules).toBe(shipped.rules);
   });
 });
