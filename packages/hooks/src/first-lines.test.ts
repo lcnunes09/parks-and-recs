@@ -223,3 +223,58 @@ describe("threadTitleOf (read-cloud-thread-titles-from-app)", () => {
     expect(threadTitleOf(`Thread title: "${"x".repeat(81)}"`)).toBeUndefined();
   });
 });
+
+describe("the agent line (shared-agent-library)", () => {
+  const wrap = (middle: string): string =>
+    `Background text.\nMore text.\n  ${middle.replace(/\n/g, "\n  ")}\nTail text.`;
+
+  it("reads the name and the version beside the other lines, in any position of the group", () => {
+    const expected = {
+      role: "builder",
+      feature: "export",
+      project: "Next game",
+      agent: "iOS builder",
+      agentVersion: 3,
+    };
+    const lines = "Role: Builder\nFeature: export\nProject: Next game\nAgent: iOS builder@3";
+    expect(firstLinesOf(lines)).toEqual(expected);
+    expect(firstLinesOf(wrap(lines))).toEqual(expected);
+    expect(
+      firstLinesOf(wrap("Agent: iOS builder@3\nRole: Builder\nFeature: export\nProject: Next game")),
+    ).toEqual(expected);
+  });
+
+  it("reads a slug and spaces around the at sign", () => {
+    const found = firstLinesOf("Role: Builder\nFeature: none\nAgent:  ios-builder @ 12 ");
+    expect(found).toMatchObject({ agent: "ios-builder", agentVersion: 12 });
+  });
+
+  it.each([
+    "Agent: iOS builder@x",
+    "Agent: iOS builder@",
+    "Agent: iOS builder",
+    "Agent: iOS builder@0",
+    "Agent: iOS builder@1000001",
+    "Agent: iOS builder@-3",
+    "Agent: iOS builder@3.5",
+    "Agent: <b>x</b>@3",
+    "Agent: a|b@3",
+    "Agent: @3",
+    `Agent: ${"n".repeat(41)}@3`,
+  ])("drops an unsafe or unreadable agent line alone (%s) and keeps the role", (agentLine) => {
+    expect(firstLinesOf(`Role: Builder\nFeature: export\n${agentLine}`)).toEqual({
+      role: "builder",
+      feature: "export",
+    });
+  });
+
+  it("ignores a lone Agent line, and one whose role did not match", () => {
+    expect(firstLinesOf("Agent: iOS builder@3\nPlease go.")).toEqual({});
+    expect(firstLinesOf("Role: Wizard\nFeature: export\nAgent: iOS builder@3").agent).toBeUndefined();
+  });
+
+  it("sends only the name and the version, nothing else from the line", () => {
+    const found = firstLinesOf("Role: Builder\nFeature: export\nAgent: iOS builder@3");
+    expect(Object.keys(found).sort()).toEqual(["agent", "agentVersion", "feature", "role"]);
+  });
+});
