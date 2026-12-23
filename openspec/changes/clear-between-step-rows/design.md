@@ -20,7 +20,7 @@ Facts from reading the code on main (Dec 23). All in `apps/web/src/office-model/
    `feature.lastSeenAt` already carried by `featureCandidate` (`base.lastNewsAt`). Falling back to `heard(holder)`
    remains for non-line rows with no live notes (unchanged, PR 396).
    - If `base.lastNewsAt` is undefined, use the time the office first saw the row. The panel already tracks
-     `since` per line row; if the feature has none, build it from the earliest step note. Task 1.1 checks which exists.
+     `since` per line row; if the feature has none, build it from the earliest step note. Task 1.1 result: a row between steps always carries `feature.lastSeenAt`, so no fallback is needed.
 2. **Unreadable PR gets the quiet limit.** For `inLine` with a pull request, keep dropping `lastNewsAt` unless
    every PR of the row (`pullRequests ?? [pullRequest]`) is open and has `pullRequestUnread` in
    `{repo-refused, checks-refused, read-failed}`. In that case pass `lastNewsAt` (own news) and `waiting: true`.

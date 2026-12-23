@@ -219,12 +219,44 @@ const NO_READ_AT: ReadonlyMap<string, number> = new Map();
 const NO_UNREAD: UnreadLookup = () => undefined;
 const ANSWERED_WORDS = "Has an answer for you";
 
+/** What the office knows about each pull request's reading, for the rule on pull requests it cannot read. */
+interface PullRequestReads {
+  readonly facts: PullRequestFacts;
+  readonly health: ReadonlyMap<string, PullRequestHealthStatus>;
+  readonly unread: UnreadLookup;
+}
+
+/** The reasons that will not clear on their own; "not yet" is left out because the next reading settles it. */
+const STUCK_UNREAD: ReadonlySet<string> = new Set(["repo-refused", "checks-refused", "read-failed"]);
+
+/**
+ * Whether every pull request of a row that is still open is one the office cannot read for a lasting reason.
+ * Ended ones (merged or closed) do not count either way; with none open, nothing is unreadable.
+ */
+function allUnreadable(base: OpenCandidate, reads: PullRequestReads): boolean {
+  const refs = base.pullRequests ?? (base.pullRequest === undefined ? [] : [base.pullRequest]);
+  const open = refs
+    .map((r) => r.toLowerCase())
+    .filter((k) => {
+      const state = reads.facts.get(k)?.state;
+      return state !== "merged" && state !== "closed";
+    });
+  return (
+    open.length > 0 &&
+    open.every((k) => {
+      const reason = reads.health.has(k) ? undefined : reads.unread(k);
+      return reason !== undefined && STUCK_UNREAD.has(reason);
+    })
+  );
+}
+
 /** The facts the archive rules need for one row; only rows that wait on you can ever be archived. */
 function candidatesOf(
   features: readonly FeatureView[],
   threads: ThreadBoard,
   rows: readonly AgentRow[],
   panelRows: readonly PanelRow[],
+  reads: PullRequestReads,
 ): Map<string, OpenCandidate> {
   // A row that only says ANSWERED_WORDS is settled by the same rules as an ask: its pull request ending,
   // its thread ending, or four quiet hours (an answer nobody opened is a leftover, not work in progress).
@@ -250,9 +282,16 @@ function candidatesOf(
     const holder = f.holder ?? f.steps.find((s) => s.stage === (f.waiting ?? f.stage))?.teammate;
     if (inLine && base.pullRequest !== undefined) {
       // Waiting in line for the next teammate with a pull request: only that pull request ending settles it. Quiet
-      // time never does, so no news time is given (a queue is allowed to wait).
+      // time never does, so no news time is given (a queue is allowed to wait). The one exception is a row whose
+      // pull requests the office cannot read at all: nothing could ever settle it, so its own news time counts.
       const { lastNewsAt: _quiet, ...rest } = base;
-      out.set(base.key, { ...rest, waiting: true });
+      out.set(base.key, {
+        ...rest,
+        waiting: true,
+        ...(allUnreadable(base, reads) && base.lastNewsAt !== undefined
+          ? { lastNewsAt: base.lastNewsAt }
+          : {}),
+      });
       continue;
     }
     out.set(base.key, {
@@ -262,8 +301,9 @@ function candidatesOf(
       ...(idle.has(base.key) ? { idle: true } : {}),
       ...calm(base.key),
       // The teammate's own row only stands in when the feature has no notes of its own thread: a teammate may hold
-      // several threads, and another thread's news must not keep a finished one at home.
-      lastNewsAt: Math.max(base.lastNewsAt ?? 0, f.live === undefined ? (heard(holder) ?? 0) : 0),
+      // several threads, and another thread's news must not keep a finished one at home. A row between steps has no
+      // thread of its own talking, so it never borrows the teammate's news either (clear-between-step-rows).
+      lastNewsAt: Math.max(base.lastNewsAt ?? 0, f.live === undefined && !inLine ? (heard(holder) ?? 0) : 0),
     });
   }
   for (const t of threads.lone) {
@@ -873,7 +913,11 @@ export function buildThreadPanel({
       .map((r) => agentRow(r, rows)),
   );
   // One shared rule decides what is still open; archived rows leave the groups and every count (they stay listed).
-  const candidates = candidatesOf(features, threads, rows, every);
+  const candidates = candidatesOf(features, threads, rows, every, {
+    facts: pullRequestFacts,
+    health: pullRequestHealth,
+    unread: pullRequestUnread,
+  });
   const split = openItems(
     every.map((r) => candidates.get(r.key) ?? { key: r.key, waiting: false }),
     now,
