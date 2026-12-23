@@ -240,8 +240,15 @@ function Row({
         )}
       </div>
       {row.agentLine !== undefined && (
-        <p className="agent-line">
-          {row.agentLine.words}
+        <p className="agent-line" aria-label={row.agentLine.words}>
+          Agent: <b className="agent-name">{row.agentLine.name}</b> ·{" "}
+          <span
+            className="agent-reported"
+            title="What the thread said it followed. The office cannot check it."
+          >
+            reported
+          </span>{" "}
+          v{row.agentLine.version}
           {row.agentLine.newer !== undefined && <span className="agent-newer"> · {row.agentLine.newer}</span>}
         </p>
       )}

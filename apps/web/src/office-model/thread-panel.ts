@@ -103,7 +103,13 @@ export interface PanelRow {
   /** What the teammate is doing right now, in the office's words for the tool; absent when it adds nothing. */
   readonly doing?: string;
   /** The library agent the thread reported, as a quiet line; a claim of the thread, never an ask (shared-agent-library). */
-  readonly agentLine?: { readonly words: string; readonly newer?: string };
+  readonly agentLine?: {
+    /** The whole line as plain words, for a label and for tests. */
+    readonly words: string;
+    readonly name: string;
+    readonly version: number;
+    readonly newer?: string;
+  };
   /** What the thread waits for when it asked for something. */
   readonly ask?: WaitingWords;
   /** The step ("Design", "Spec") whose finished work waits for your approval, when nothing else is asked. */
@@ -235,8 +241,8 @@ function agentLineOf(
   const current = new Map(Object.entries(versions)).get(agentKeyOf(agent.name));
   const words = `Agent: ${agent.name} · reported v${String(agent.version)}`;
   return current !== undefined && current > agent.version
-    ? { words, newer: `v${String(current)} is newer` }
-    : { words };
+    ? { words, name: agent.name, version: agent.version, newer: `v${String(current)} is newer` }
+    : { words, name: agent.name, version: agent.version };
 }
 
 const NO_FACTS: PullRequestFacts = new Map();

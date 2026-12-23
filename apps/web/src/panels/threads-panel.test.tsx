@@ -808,8 +808,12 @@ describe("the agent line (shared-agent-library)", () => {
       threads: { lone: [withAgent(3)], waiting: [] },
       agentVersions: { "ios builder": 5 },
     });
-    expect(screen.getByText(/Agent: iOS builder · reported v3/)).toBeTruthy();
-    expect(screen.getByText(/v5 is newer/)).toBeTruthy();
+    const line = screen.getByLabelText("Agent: iOS builder · reported v3");
+    // The name is bold, "reported" is dotted-underlined as a claim, and the newer note is its own upright span.
+    expect(within(line).getByText("iOS builder").className).toBe("agent-name");
+    expect(within(line).getByText("reported").className).toBe("agent-reported");
+    expect(within(line).getByText("reported").getAttribute("title")).toMatch(/cannot check/);
+    expect(within(line).getByText(/v5 is newer/).className).toBe("agent-newer");
   });
 
   it("adds no newer note when the thread ran the current version, and is no ask", () => {
@@ -818,7 +822,7 @@ describe("the agent line (shared-agent-library)", () => {
       threads: { lone: [withAgent(5)], waiting: [] },
       agentVersions: { "ios builder": 5 },
     });
-    expect(screen.getByText(/Agent: iOS builder · reported v5/)).toBeTruthy();
+    expect(screen.getByLabelText("Agent: iOS builder · reported v5")).toBeTruthy();
     expect(screen.queryByText(/is newer/)).toBeNull();
     expect(screen.queryByText(/Needs you/)).toBeNull();
   });

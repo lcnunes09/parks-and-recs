@@ -3138,8 +3138,20 @@ a.thread-link {
   overflow-wrap: anywhere;
 }
 
+.threads-panel .agent-name {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* "reported" is what the thread said, not proof: the dotted underline marks it as a claim. */
+.threads-panel .agent-reported {
+  border-bottom: 1px dotted currentcolor;
+  cursor: help;
+}
+
 .threads-panel .agent-newer {
-  font-style: italic;
+  font-style: normal;
+  color: var(--cloud-ink);
 }
 
 .threads-panel .holder {

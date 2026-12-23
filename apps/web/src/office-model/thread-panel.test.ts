@@ -1850,21 +1850,37 @@ describe("the agent line of a row (shared-agent-library)", () => {
   it("says which agent and version a thread reported, as a report", () => {
     expect(lineOf(lone({ live: live({ name: "iOS builder", version: 3 }) }))).toEqual({
       words: "Agent: iOS builder · reported v3",
+      name: "iOS builder",
+      version: 3,
     });
   });
 
   it("adds a quiet note when the library has a newer version, matching the name in any capitals", () => {
     expect(lineOf(lone({ live: live({ name: "iOS builder", version: 3 }) }), { "ios builder": 5 })).toEqual({
       words: "Agent: iOS builder · reported v3",
+      name: "iOS builder",
+      version: 3,
       newer: "v5 is newer",
     });
   });
 
   it("says nothing extra when the thread ran the current or a later version, or the library does not know it", () => {
     const row = lone({ live: live({ name: "iOS builder", version: 5 }) });
-    expect(lineOf(row, { "ios builder": 5 })).toEqual({ words: "Agent: iOS builder · reported v5" });
-    expect(lineOf(row, { "ios builder": 4 })).toEqual({ words: "Agent: iOS builder · reported v5" });
-    expect(lineOf(row, { other: 9 })).toEqual({ words: "Agent: iOS builder · reported v5" });
+    expect(lineOf(row, { "ios builder": 5 })).toEqual({
+      words: "Agent: iOS builder · reported v5",
+      name: "iOS builder",
+      version: 5,
+    });
+    expect(lineOf(row, { "ios builder": 4 })).toEqual({
+      words: "Agent: iOS builder · reported v5",
+      name: "iOS builder",
+      version: 5,
+    });
+    expect(lineOf(row, { other: 9 })).toEqual({
+      words: "Agent: iOS builder · reported v5",
+      name: "iOS builder",
+      version: 5,
+    });
   });
 
   it("shows nothing when no agent was reported", () => {
