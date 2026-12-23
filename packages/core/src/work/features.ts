@@ -41,6 +41,8 @@ export interface FeatureStep {
   readonly model?: string;
   /** The thread that did it, so the row can link to it. */
   readonly threadId?: string;
+  /** That thread's title as the app shows it, without the role tag (clear-quiet-leftover-rows). */
+  readonly title?: string;
   /** The pull request that thread opened ("owner/repo#12"), so the row can link to it. */
   readonly pullRequest?: string;
   /**
@@ -91,6 +93,8 @@ export interface FeatureView {
   readonly holder?: string;
   /** The thread of the current step, for the row's link. */
   readonly threadId?: string;
+  /** The title of the current step's thread (the last step's between steps), without the role tag; absent when unknown. */
+  readonly title?: string;
   /** The session of the holder's thread: its asks and its activity belong to this thread, not to the teammate. */
   readonly sessionId?: string;
   /** What the holder's thread is doing, from its own notes. */
@@ -124,6 +128,7 @@ interface Sighting {
   readonly active: boolean;
   readonly model?: string;
   readonly threadId?: string;
+  readonly title?: string;
   readonly sessionId?: string;
   /** When the thread began, in milliseconds since the epoch. */
   readonly since?: number;
@@ -159,6 +164,7 @@ function sightingsOf(
   const onBranch = session.branch === undefined ? [] : pullRequestsOnBranch(session.branch, records);
   const pullRequests = knownPullRequests(reported, onBranch);
   const out: Sighting[] = [];
+  const realTitle = nonEmpty(titleWithoutRole(session.sessionName));
   const stage =
     session.role !== undefined
       ? ROLE_TO_STAGE.get(session.role.skill)
@@ -176,6 +182,7 @@ function sightingsOf(
       active: reviewed === undefined && endsAt > nowMs,
       ...(session.model !== undefined ? { model: session.model } : {}),
       ...(session.threadId !== undefined ? { threadId: session.threadId } : {}),
+      ...(realTitle !== undefined ? { title: realTitle } : {}),
       sessionId: session.sessionId,
       since: session.sessionSince,
       live: liveOf(session),
@@ -196,6 +203,9 @@ function sightingsOf(
   }
   return out;
 }
+
+const nonEmpty = (text: string | undefined): string | undefined =>
+  text === undefined || text.trim() === "" ? undefined : text;
 
 /** The latest sighting in a stage (ties go to the teammate id, so the answer never depends on arrival order). */
 const latest = (list: readonly Sighting[]): Sighting | undefined =>
@@ -255,6 +265,7 @@ function viewOf(
       ...(last !== undefined ? { teammate: last.teammate } : {}),
       ...(last?.model !== undefined ? { model: last.model } : {}),
       ...(last?.threadId !== undefined ? { threadId: last.threadId } : {}),
+      ...(last?.title !== undefined ? { title: last.title } : {}),
       ...(last?.pullRequest !== undefined ? { pullRequest: last.pullRequest } : {}),
       ...(last?.branchPullRequest !== undefined ? { branchPullRequest: last.branchPullRequest } : {}),
       ...(here.length > 0 && allOf(here).length > 0 ? { pullRequests: allOf(here) } : {}),
@@ -320,6 +331,7 @@ function viewOf(
     ...(waiting !== undefined ? { canApprove: waitingStep?.pullRequest === undefined } : {}),
     ...(holder !== undefined ? { holder: holder.teammate } : {}),
     ...(holder?.threadId !== undefined ? { threadId: holder.threadId } : {}),
+    ...(currentStep?.title !== undefined ? { title: currentStep.title } : {}),
     ...(holder?.sessionId !== undefined ? { sessionId: holder.sessionId } : {}),
     ...(holder?.live !== undefined ? { live: holder.live } : {}),
     ...(waitingFor !== undefined ? { waitingFor } : {}),

@@ -327,3 +327,35 @@ describe("a pull request found by the thread's branch only shows and archives (n
     expect(view?.canApprove).toBe(true);
   });
 });
+
+describe("a work row carries the title of its current thread (clear-quiet-leftover-rows)", () => {
+  const titled = (id: string, kind: WorkKind, start: number, sessionName: string, end = true) => {
+    const all = thread(id, kind, "show-questions", start, { sessionName });
+    return end ? all : all.slice(0, 2);
+  };
+
+  it("shows the title of the current step's thread without its role tag", () => {
+    const events = titled("a", "feat", T0, "Builder: build show questions", false);
+    expect(board(events, T0 + 2_000)[0]?.title).toBe("build show questions");
+  });
+
+  it("is replaced by the next step's title when that thread starts", () => {
+    const events = [
+      ...titled("a", "spec", T0, "Spec writer: spec show questions"),
+      ...titled("b", "feat", T0 + 60 * MINUTE, "Builder: build show questions", false),
+    ];
+    expect(board(events, T0 + 61 * MINUTE)[0]?.title).toBe("build show questions");
+  });
+
+  it("keeps the last step's title between steps", () => {
+    const events = titled("a", "spec", T0, "Spec writer: spec show questions");
+    const [row] = board(events, T0 + 30 * MINUTE);
+    expect(row?.holder).toBeUndefined();
+    expect(row?.title).toBe("spec show questions");
+  });
+
+  it("has no title when no thread of the row has one", () => {
+    const events = thread("a", "feat", "show-questions", T0);
+    expect(board(events, T0 + 30 * MINUTE)[0]?.title).toBeUndefined();
+  });
+});

@@ -274,12 +274,10 @@ function candidatesOf(
     )
       ? { needsOwner: false }
       : {};
-  const heard = (id: string | undefined) => rows.find((r) => r.agentId === id)?.lastHeardAt;
   const out = new Map<string, OpenCandidate>();
   for (const f of features) {
     const base = featureCandidate(f);
     const inLine = panelRows.some((r) => r.key === base.key && r.state === "line");
-    const holder = f.holder ?? f.steps.find((s) => s.stage === (f.waiting ?? f.stage))?.teammate;
     if (inLine && base.pullRequest !== undefined) {
       // Waiting in line for the next teammate with a pull request: only that pull request ending settles it. Quiet
       // time never does, so no news time is given (a queue is allowed to wait). The one exception is a row whose
@@ -300,10 +298,9 @@ function candidatesOf(
       waiting: inLine || waiting.has(base.key),
       ...(idle.has(base.key) ? { idle: true } : {}),
       ...calm(base.key),
-      // The teammate's own row only stands in when the feature has no notes of its own thread: a teammate may hold
-      // several threads, and another thread's news must not keep a finished one at home. A row between steps has no
-      // thread of its own talking, so it never borrows the teammate's news either (clear-between-step-rows).
-      lastNewsAt: Math.max(base.lastNewsAt ?? 0, f.live === undefined && !inLine ? (heard(holder) ?? 0) : 0),
+      // A row counts only its own news. A teammate may hold several threads (in any project), so another thread's
+      // news must never keep a finished one at home (clear-between-step-rows, clear-quiet-leftover-rows).
+      ...(base.lastNewsAt !== undefined ? { lastNewsAt: base.lastNewsAt } : {}),
     });
   }
   for (const t of threads.lone) {
@@ -504,7 +501,8 @@ function featureRow(
     key: `feature:${feature.project}/${feature.name}`,
     phase,
     ...(feature.sessionId !== undefined ? { sessionId: feature.sessionId } : {}),
-    title: readableName(feature.name),
+    // The current thread's real title (no role tag); the readable label only when none is known (no warning).
+    title: feature.title ?? readableName(feature.name),
     project: feature.project,
     state,
     stateWords,
