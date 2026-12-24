@@ -1,8 +1,13 @@
 # Tasks
 
 ## 1. Check the real shape first
-- [ ] 1.1 On the owner's computer, one read-only command prints the project name and origin name each next-game
-      session reports (names only); write the finding into the design
+- [ ] 1.1 On the owner's computer, one read-only command prints, for each next-game session, the reported project,
+      the stated project name and which of line or title bracket gave it (names only); write the finding into the design
+
+## 1b. Rules (guide version 8)
+- [ ] 1b.1 Failing tests: the rules ask for the project's exact own name, never an abbreviation or tool name; the guide
+      version is 8 with its changes entry; guide, cloud doc and copy-this block equal the rules
+- [ ] 1b.2 Update rules, version, changes list and docs; make the tests pass
 
 ## 2. Alias book
 - [ ] 2.1 Failing tests: `shownUnder` resolves one hop, ignores loops and chains, leaves unknown keys alone
@@ -25,4 +30,4 @@
 
 ## 6. Check
 - [ ] 6.1 `npm test`, `npm run typecheck`, `npm run spec:validate`
-- [ ] 6.2 After merge: owner runs `parks-update` and pastes the version 7 block into the next-game project
+- [ ] 6.2 After merge: owner runs `parks-update` and pastes the version 8 block into the next-game project

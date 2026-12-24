@@ -3,14 +3,15 @@
 ## What was found (2026-12-24)
 
 - `packages/hooks/src/project-name.ts` names a session from the origin remote of the repository holding its folder
-  (else the folder). Cloud checkouts keep the real repository name, so the group is the repository's name.
+  (else the folder). The owner confirms the repository is next-game, so "ng-cli" is not that name: it must be a
+  stated name used because the session reported `unknown` (home folder, or several repositories inside it).
 - `projectOfSession` (core) uses a stated name only when the reported project is `unknown`. Correct and kept.
 - `ProjectNameSettings.rename` rejects a name another project shows (`checkProjectName(..., taken)`), so the two
   groups cannot be given one name. The thread panel groups rows by project key (`byProject` in `thread-panel.ts`).
 - The reporter learns a title from the session's `Thread title:` line only (`threadTitleOf`); the app refuses title
   reads (see the title-read check, HTTP 403). Rows with no title show "Needs fixing: no title".
-- Not verifiable from the build session: the next-game checkout's actual origin name (access to that repository is not
-  granted here), the rules block pasted there, and the live relay data. The tasks include a one-command read-only
+- Not verifiable from the build session: the text of the stated name's source (`Project:` line or title bracket), the
+  rules block pasted there, why the session reported `unknown`, and the live relay data. The tasks include a one-command read-only
   check on the owner's computer.
 
 ## Approach

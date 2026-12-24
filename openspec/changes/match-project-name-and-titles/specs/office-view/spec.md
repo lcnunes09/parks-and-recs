@@ -23,5 +23,5 @@ Where a cloud project's threads report the guide version, the Connections card S
 current; otherwise it SHALL say the office cannot tell.
 
 #### Scenario: Behind
-- **WHEN** a project's threads report version 5 and the current version is 7
+- **WHEN** a project's threads report version 5 and the current version is 8
 - **THEN** its row says "version 5, behind" and offers Copy
