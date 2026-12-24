@@ -43,7 +43,7 @@ export type AskDesk = Pick<
   ReleaseAsks,
   "held" | "heldDropped" | "refusedToday" | "expireHeld" | "openAnyway" | "dismiss" | "entryChanged"
 > &
-  Partial<Pick<ReleaseAsks, "closeSettled">>;
+  Partial<Pick<ReleaseAsks, "closeSettled" | "recheckHeld">>;
 
 /** What Rosa may ask: a project, and optionally a version and the pull requests that must go in first. */
 export interface ReleaseRequestBody {
@@ -311,6 +311,8 @@ export class Releases {
   /** Held requests more than a day old leave the list. Returns how many left. */
   async expireHeldAsks(): Promise<number> {
     const left = (await this.#asks?.expireHeld()) ?? 0;
+    // A request read before its thread's notes arrived opens now that the thread is known.
+    if (((await this.#asks?.recheckHeld?.()) ?? 0) > 0) this.#bus.publish({ kind: "releases_changed" });
     await this.#asks?.closeSettled?.();
     await this.#closeStaleSettledCards();
     this.askListsChanged();
