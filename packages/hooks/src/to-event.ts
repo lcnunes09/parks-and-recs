@@ -106,10 +106,14 @@ export function toEvent(
   if (sessionId === undefined || cwd === undefined) return null;
 
   // A roster helper's own work shows as that character; a hand-off shows on the one who handed off and
-  // names the helper instead.
+  // names the helper instead. A note is a helper's only when Claude Code also gives the helper's own id
+  // (`agent_id`): a thread started as a team role carries `agent_type` alone and is the thread's own work.
   const helper = textField(fields, "agent_type");
-  const helperOnRoster =
-    table.rosterHelpers && helper !== undefined && context.rosterIds.has(helper) ? helper : undefined;
+  const onRoster = table.rosterHelpers && helper !== undefined && context.rosterIds.has(helper);
+  const isHelperNote = (textField(fields, "agent_id") ?? "") !== "";
+  const helperOnRoster = onRoster && isHelperNote ? helper : undefined;
+  // The role label of a thread that runs as a team role, used when its first message states no role.
+  const roleLabel = onRoster && !isHelperNote ? helper : undefined;
   const isHandoff = table.handoffs.has(hookName);
   const tool = toId(textField(fields, "tool_name") ?? "");
   const permissionMode = toPermissionMode(textField(fields, "permission_mode"));
@@ -133,7 +137,7 @@ export function toEvent(
     // The branch's topic first; the first message's line when the branch has none (a cloud thread's does not).
     feature: helperOnRoster === undefined ? (context.feature ?? lines.feature) : undefined,
     branch: helperOnRoster === undefined ? context.branch : undefined,
-    role: lines.role,
+    role: lines.role ?? roleLabel,
     projectName: helperOnRoster === undefined ? lines.project : undefined,
     agentName: helperOnRoster === undefined ? lines.agent : undefined,
     agentVersion: helperOnRoster === undefined ? lines.agentVersion : undefined,

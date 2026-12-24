@@ -259,8 +259,68 @@ describe("toEvent", () => {
   });
 
   it("reports a roster helper's own work as that character", () => {
-    const payload = { ...samples.PreToolUse, agent_type: "reviewer" };
+    const payload = { ...samples.PreToolUse, agent_type: "reviewer", agent_id: "ag_01EXAMPLE" };
     expect(toEvent("PreToolUse", payload, context)?.agentId).toBe("reviewer");
+  });
+
+  describe("a thread that runs as a team role (own-work-for-role-agent-threads)", () => {
+    // Claude Code gives a note `agent_type` for a thread started with a role, and also `agent_id` only when the
+    // note comes from a helper handed a job (hooks documentation, common input fields).
+    const prompt = "Role: Builder\nFeature: export\nProject: Next game\n\nPlease read my secret plan.";
+    const asRole = (extra: Record<string, unknown> = {}) => ({
+      ...samples.PreToolUse,
+      agent_type: "reviewer",
+      ...extra,
+    });
+
+    it("is its own work: default character, lines read from the first message", () => {
+      const note = toEvent("PreToolUse", asRole(), { ...context, firstMessage: prompt });
+      expect(note).toMatchObject({
+        agentId: "generalist",
+        role: "builder",
+        feature: "export",
+        projectName: "Next game",
+      });
+    });
+
+    it("reads the title from the thread's log and the session title", () => {
+      const note = toEvent("SessionStart", asRole({ session_title: "Reviewer: check PR" }), context);
+      expect(note).toMatchObject({ agentId: "generalist", sessionName: "Reviewer: check PR" });
+    });
+
+    it("uses its role label as the role when the first message names none", () => {
+      expect(toEvent("PreToolUse", asRole(), context)?.role).toBe("reviewer");
+    });
+
+    it("lets a stated role line win over the label", () => {
+      expect(toEvent("PreToolUse", asRole(), { ...context, firstMessage: prompt })?.role).toBe("builder");
+    });
+
+    it("keeps a real helper (with an agent id) on its teammate, with no lines", () => {
+      const note = toEvent("PreToolUse", asRole({ agent_id: "ag_01EXAMPLE" }), {
+        ...context,
+        firstMessage: prompt,
+      });
+      expect(note?.agentId).toBe("reviewer");
+      expect([note?.role, note?.feature, note?.projectName, note?.sessionName]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ]);
+    });
+
+    it("keeps a hand-off note on the one who handed off, naming the helper", () => {
+      const note = toEvent("SubagentStart", samples.SubagentStart, { ...context, firstMessage: prompt });
+      expect(note).toMatchObject({ agentId: "generalist", helper: "reviewer" });
+      expect(note?.role).toBeUndefined();
+    });
+
+    it("sends no role for a label that is not on the roster", () => {
+      expect(
+        toEvent("PreToolUse", { ...samples.PreToolUse, agent_type: "Explore" }, context)?.role,
+      ).toBeUndefined();
+    });
   });
 
   it("reports helpers that are not on the roster as the default character", () => {
