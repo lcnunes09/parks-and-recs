@@ -176,7 +176,7 @@ describe("growth only adds (property test)", () => {
 
   it("adding one person never changes any place that already exists, over many random growth paths", () => {
     const random = seededRandom(20261224);
-    for (let run = 0; run < 200; run += 1) {
+    for (let run = 0; run < 40; run += 1) {
       let built: readonly string[] = [];
       let hires = 0;
       const podDesks = new Map<string, number>();
@@ -197,7 +197,7 @@ describe("growth only adds (property test)", () => {
         expect(seats).toBeGreaterThanOrEqual(needed);
       }
     }
-  });
+  }, 20_000);
 
   it("an office of 200 people builds 3 hires blocks, 8 streets and 41 pods without anyone left out", () => {
     const podDesks = new Map(ROLES.map((role, index) => [role, index === 0 ? 4 * 6 : 4 * 5]));

@@ -30,11 +30,11 @@ Do these before anything else. They need no drawing, and today's 8-desk wings al
 
 ## 3. Labels (web model, pure)
 
-- [ ] 3.1 Failing tests: the level for counts 4, 8, 9, 16, 17, 40, 41 and 200; a count held for under 2 seconds does not change the level
-- [ ] 3.2 Failing tests: needs-you people and the picked teammate always get full tags, whatever the level
-- [ ] 3.3 Failing tests: project and cloud text show only when they differ from the people around; a lone different tag shows it
-- [ ] 3.4 Failing tests: ring crowd chips count each role in each place (home, one hires block, one pod), appear only for two or more, and are named for screen readers; the name is always in the page's text
-- [ ] 3.5 Failing tests: at the crowd level only chips and the always-full tags are drawn, and zooming in to 40 or fewer brings the rings back
+- [x] 3.1 Failing tests: the level for counts 4, 8, 9, 16, 17, 40, 41 and 200; a count held for under 2 seconds does not change the level
+- [x] 3.2 Failing tests: needs-you people and the picked teammate always get full tags, whatever the level
+- [x] 3.3 Failing tests: project and cloud text show only when they differ from the people around; a lone different tag shows it
+- [x] 3.4 Failing tests: ring crowd chips count each role in each place (home, one hires block, one pod), appear only for two or more, and are named for screen readers; the name is always in the page's text
+- [x] 3.5 Failing tests: at the crowd level only chips and the always-full tags are drawn, and zooming in to 40 or fewer brings the rings back
 
 ## 4. Scene (after the prototype is approved)
 
