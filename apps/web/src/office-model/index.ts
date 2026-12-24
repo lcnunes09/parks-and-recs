@@ -5,6 +5,7 @@ export { featureAsks, readyWords, stepWords, type FeatureAsk, type StepTone } fr
 export { doingNow, workBubble } from "./doing-now.ts";
 export { countLine, extraRoleLine, inLineWords, roleNameFor, teammateRole } from "./queue.ts";
 export { spreadLabels, type LabelBox } from "./spread-labels.ts";
+export * from "./label-levels.ts";
 export { cardRoleOf, nameOf, nameOrId, roleOf, type Named } from "./names.ts";
 export { forYou, seenKey } from "./for-you.ts";
 export { modelWords, runsInWords } from "./session-words.ts";
