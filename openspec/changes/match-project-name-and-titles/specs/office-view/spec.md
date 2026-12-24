@@ -10,13 +10,18 @@ SHALL point to it. A project with others shown under it SHALL say so and offer U
 - **WHEN** the owner types a name another project already shows
 - **THEN** the card says the name is taken and offers to show the project under that one
 
-### Requirement: A row with no title shows a stand-in
-A row with no title and a known role SHALL show "<Role>: <feature in words>" (or the role alone when there is no
-feature) in place of "no title", and SHALL keep the quiet "Needs fixing" line. A real title SHALL always win.
+### Requirement: A thread with no title shows a stand-in
+A row of a thread that belongs to no feature, has no title and has a known role other than Generalist SHALL show that role
+in place of "no title", and SHALL keep the quiet "Needs fixing" line. A real title SHALL always win. A row of a feature
+keeps its readable feature name.
 
 #### Scenario: Reviewer thread without a title
-- **WHEN** a Reviewer thread's feature is `review-pr-401` and no title was read
-- **THEN** the row reads "Reviewer: review pr 401" with the quiet line "Needs fixing: no title"
+- **WHEN** a Reviewer thread with no feature has no title
+- **THEN** the row reads "Reviewer" with the quiet line "Needs fixing: no title"
+
+#### Scenario: Feature row without a title
+- **WHEN** a feature's row has no title
+- **THEN** it shows the feature's name in words, as before
 
 ### Requirement: Connections says which rules version a cloud project follows
 Where a cloud project's threads report the guide version, the Connections card SHALL say that version and whether it is

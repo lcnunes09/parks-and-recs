@@ -20,7 +20,7 @@
 - [x] 3.3 Implement; make the tests pass
 
 ## 4. Stand-in title
-- [x] 4.1 Failing tests: role plus feature gives "Reviewer: review pr 401"; no feature gives the role alone; the quiet
+- [x] 4.1 Failing tests: a role gives "Reviewer"; Generalist gives nothing; the quiet
       "Needs fixing" line stays; a real title always wins
 - [x] 4.2 Implement; make the tests pass
 
