@@ -164,7 +164,7 @@ describe("the Reviewer names its pull request (show-pr-status-always)", () => {
   });
 
   it("keeps the Reviewer's PR note out of the shared rules block (guide v7 added only the library pointer)", () => {
-    expect(GUIDE_VERSION).toBe(7);
+    expect(GUIDE_VERSION).toBeGreaterThanOrEqual(7);
     for (const rule of STANDING_RULES) expect(rule).not.toMatch(/name the pull request/i);
   });
 });

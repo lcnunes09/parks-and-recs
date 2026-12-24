@@ -1,6 +1,6 @@
 # Working with Parks & Recs
 
-Guide version: 7
+Guide version: 8
 
 Parks & Recs is a small 3D office on your computer where your AI agents show up working and relaxing. This guide is
 for any project that wants its agents to work well with it: a code project, a writing project or a project of
@@ -15,8 +15,8 @@ The owner approves this block once and it goes into the project's own instructio
 office keeps for every computer, plus the version of this guide the project follows.
 
 ```text
-Parks & Recs guide, version 7  (https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md)
-Start every thread with its role. Begin its title with the role and a colon (`Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`, `Release keeper` or `Generalist`, which is the answer when no other fits), for example `Builder: Fix export`, and put the three lines `Role: <role>`, `Feature: <topic or none>` and `Project: <project name>` at the very top of the instructions you write for it, and also put the line `Thread title: "<the title>"` beside them. A thread started straight from the owner's message has no instructions to write, so its title must carry the role and end with the project name in square brackets, for example `Builder: Fix export [Next game]`.
+Parks & Recs guide, version 8  (https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md)
+Start every thread with its role. Begin its title with the role and a colon (`Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`, `Release keeper` or `Generalist`, which is the answer when no other fits), for example `Builder: Fix export`, and put the three lines `Role: <role>`, `Feature: <topic or none>` and `Project: <project name>` at the very top of the instructions you write for it, and also put the line `Thread title: "<the title>"` beside them. The project name is the project's own name as the owner knows it, written once in your instructions, never an abbreviation, a command line tool's name or a repository nickname. A thread started straight from the owner's message has no instructions to write, so its title must carry the role and end with the same name in square brackets, for example `Builder: Fix export [Next game]`.
 After you open a pull request, subscribe to its check and review activity and wait for the event instead of polling.
 Report to the owner only once checks have passed on the current head and the pull request merges cleanly. If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status, and never ask the owner to check whether checks are green.
 For a project that has a build step: after a Builder finishes a build and before its pull request goes to the owner, start a Reviewer thread (`Role: Reviewer`) on that pull request, and tell the owner about it only after the review is done and its findings are fixed.
@@ -140,6 +140,10 @@ Role: Builder
 Feature: export-button
 Project: Next game
 ```
+
+The name is the project's own name as the owner knows it, written once in the project's instructions. It is never an
+abbreviation, a command line tool's name or a repository nickname: a short tool name there would make the office show a
+second, unknown project for the same work.
 
 A thread started straight from the owner's message has no instructions, so it ends its title with the name in square
 brackets, for example `Builder: Fix export [Next game]`. The office uses the stated name for work that has no
@@ -297,6 +301,12 @@ If the introduction step is not available yet, tell the owner the agent exists a
 - Comparing instructions happens inside the project. Your instructions are never sent anywhere.
 
 ## Changelog
+
+### Version 8
+
+The first shared rule says the project name in the Project line, and in the square brackets at the end of a title, is the project's own name as the owner knows it, written once in the project's instructions, and never an abbreviation, a command line tool's name or a repository nickname. This stops a second, unknown project from appearing in the office for the same work.
+
+What a project does: Replace the rules in the project's instructions with the new block, once the owner agrees, write the project's own name once in the instructions, keep the Default model line and the Agent library line.
 
 ### Version 7
 
