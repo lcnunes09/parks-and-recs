@@ -280,6 +280,7 @@ describe("the pop-up header while editing (shared-agent-library)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(screen.getByText("Editing · saves as version 5")).toBeTruthy();
     expect(screen.queryByText(/v4 · Edited by you/)).toBeNull();
+    expect(within(screen.getByRole("dialog")).getByText("v4")).toBeTruthy();
     expect(within(screen.getByRole("dialog")).queryByText("Agent")).toBeNull();
   });
 
@@ -293,5 +294,125 @@ describe("the pop-up header while editing (shared-agent-library)", () => {
     editing({ team: [{ agentId: "builder", name: "Leo", title: "Builder" }] });
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Leo");
+  });
+});
+
+describe("History, Compare and Restore from the pop-up (shared-agent-library)", () => {
+  const kept = [
+    { version: 4, label: "Edited by you", short: "s", rules: "## Role\nYou build." },
+    { version: 3, label: "Default", short: "s", rules: "## Role\nOld words." },
+  ];
+
+  it("asks the office for the versions, then lists them", () => {
+    const onHistory = vi.fn();
+    show({ open: { slug: "builder", agent: detail() }, onHistory });
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    expect(onHistory).toHaveBeenCalledWith("builder");
+    expect(screen.getByText("Reading the versions...")).toBeTruthy();
+  });
+
+  it("restores a kept version and, after the office answers, says which words came back", () => {
+    const onRestore = vi.fn();
+    const props = { open: { slug: "builder", agent: detail() }, onHistory: () => undefined, onRestore };
+    const { rerender } = show({ ...props, history: { slug: "builder", versions: kept } });
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    expect(onRestore).toHaveBeenCalledWith("builder", 3, false);
+    rerender(
+      <DetailsView
+        library={[card()]}
+        now={NOW}
+        open={{ slug: "builder", agent: detail() }}
+        onOpen={() => undefined}
+        onClose={() => undefined}
+        projects={[]}
+        result={{ action: "restore", slug: "builder", ok: true, version: 5, changed: true }}
+        onClearResult={() => undefined}
+        onSave={() => undefined}
+        onCreate={() => undefined}
+        onReset={() => undefined}
+        history={{ slug: "builder", versions: kept }}
+        onHistory={() => undefined}
+        onRestore={onRestore}
+      />,
+    );
+    // The pop-up stays on History and tells the owner what happened.
+    expect(
+      screen.getByText(
+        /^Saved as version 5 with version 3's words\. Threads that start from now on will read it\.$/,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
+  });
+
+  it("asks for the shipped words by their mark, not by the number alone", () => {
+    const onRestore = vi.fn();
+    const shipped = { version: 4, label: "Edited by you", short: "s", rules: "## Role\nNew." };
+    const withShipped = [{ ...shipped, version: 3, label: "Default", shipped: true as const }];
+    show({
+      open: { slug: "builder", agent: detail() },
+      onHistory: () => undefined,
+      onRestore,
+      history: { slug: "builder", versions: [shipped, ...withShipped] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    expect(onRestore).toHaveBeenCalledWith("builder", 3, true);
+  });
+
+  it("shows the office's refusal inside History when a restore fails", () => {
+    const props = {
+      open: { slug: "builder", agent: detail() },
+      onHistory: () => undefined,
+      onRestore: () => undefined,
+    };
+    const { rerender } = show({ ...props, history: { slug: "builder", versions: kept } });
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    rerender(
+      <DetailsView
+        library={[card()]}
+        now={NOW}
+        open={{ slug: "builder", agent: detail() }}
+        onOpen={() => undefined}
+        onClose={() => undefined}
+        projects={[]}
+        result={{
+          action: "restore",
+          slug: "builder",
+          ok: false,
+          errors: [{ field: "version", reason: "That version is not kept." }],
+        }}
+        onClearResult={() => undefined}
+        onSave={() => undefined}
+        onCreate={() => undefined}
+        onReset={() => undefined}
+        history={{ slug: "builder", versions: kept }}
+        onHistory={() => undefined}
+        onRestore={() => undefined}
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toBe("That version is not kept.");
+  });
+
+  it("keeps History off when the page cannot ask for versions", () => {
+    show({ open: { slug: "builder", agent: detail() } });
+    expect(screen.getByRole("button", { name: "History" }).hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("the library address strip on Details (shared-agent-library)", () => {
+  it("asks the office for the address once and shows the strip", () => {
+    const onAddress = vi.fn();
+    show({ address: { state: "ready", address: `https://r.example/l/${"a".repeat(32)}` }, onAddress });
+    expect(onAddress).toHaveBeenCalledWith(false);
+    expect(screen.getByText("aaaa••••••")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Replace address" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Replace address" }));
+    expect(onAddress).toHaveBeenLastCalledWith(true);
+  });
+
+  it("shows no strip when the page cannot ask", () => {
+    show({});
+    expect(screen.queryByLabelText("Library address")).toBeNull();
   });
 });

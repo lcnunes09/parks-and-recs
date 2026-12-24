@@ -17,7 +17,7 @@
 ## 3. The shared address (relay)
 - [x] 3.1 Failing tests: computer key writes, read key reads, others refused; public routes serve shared agents
       only, plain text, index filtered by project; unknown id or slug gives a plain not-found; rotate id; caps
-- [ ] 3.2 Implement routes and migration; relay self-count covers the new routes
+- [ ] 3.2 Implement routes and migration; relay self-count covers the new routes (routes done in 3.1; the office reads and sends versions since the sync PR; the relay self-count of address reads is still open)
 
 ## 4. Rules and guide (guide version 7)
 - [x] 4.1 Failing tests: rules stay 18 lines; the two checks lines are one; the pointer rule exists; version and

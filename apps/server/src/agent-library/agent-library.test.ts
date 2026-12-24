@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AgentDefinition } from "@parks-and-recs/core";
+import type { AgentDefinition, LibraryRecord } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
 import { AgentLibrary, type LibraryEvent } from "./agent-library.ts";
 import { SqliteVersionBook } from "./sqlite-version-book.ts";
@@ -326,6 +326,42 @@ describe("AgentLibrary.createNamed", () => {
   });
 });
 
+describe("AgentLibrary.historyView and restore labels", () => {
+  it("lists the newest versions first with the words, the source and the time", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nOne." }));
+    library.save("builder", draft({ rules: "## Role\nTwo." }));
+    const view = library.historyView("builder");
+    expect(view.map((v) => [v.version, v.label])).toEqual([
+      [3, "Edited by you"],
+      [2, "Edited by you"],
+      [1, "Default"],
+    ]);
+    expect(view[0]).toMatchObject({ short: "Builds.", rules: "## Role\nTwo." });
+    expect(typeof view[0]?.changedAt).toBe("number");
+  });
+
+  it("says a restored version was restored from the version it took its words from", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nOne." }));
+    library.save("builder", draft({ rules: "## Role\nTwo." }));
+    expect(library.restore("builder", 2)).toMatchObject({ ok: true, version: 4 });
+    expect(library.historyView("builder")[0]).toMatchObject({
+      version: 4,
+      label: "Restored from v2",
+      rules: "## Role\nOne.",
+    });
+  });
+
+  it("keeps only the newest twenty and says nothing for an unknown agent", () => {
+    const { library } = setup();
+    for (let n = 0; n < 24; n += 1) library.save("builder", draft({ rules: `## Role\nWords ${String(n)}.` }));
+    expect(library.historyView("builder")).toHaveLength(20);
+    expect(library.historyView("builder")[0]?.version).toBe(25);
+    expect(library.historyView("nobody")).toEqual([]);
+  });
+});
+
 describe("AgentLibrary.versions", () => {
   it("lists each agent's current version by its name, for rows that report a version", () => {
     const { library } = setup();
@@ -394,5 +430,175 @@ describe("AgentLibrary.save with the model (shared-agent-library)", () => {
       ok: false,
       errors: [{ field: "tools" }],
     });
+  });
+});
+
+describe("AgentLibrary history keeps the shipped words (shared-agent-library)", () => {
+  it("lists the shipped version as the oldest entry after the first edit, labelled Default", () => {
+    const { library } = setup();
+    expect(library.historyView("builder").map((v) => [v.version, v.label])).toEqual([[1, "Default"]]);
+    library.save("builder", draft({ rules: "## Role\nYou build well." }));
+    const view = library.historyView("builder");
+    expect(view.map((v) => [v.version, v.label])).toEqual([
+      [2, "Edited by you"],
+      [1, "Default"],
+    ]);
+    expect(view[1]?.rules).toBe(shipped.rules);
+  });
+
+  it("restores the shipped words as a new version", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nYou build well." }));
+    expect(library.restore("builder", 1)).toMatchObject({ ok: true, version: 3, changed: true });
+    expect(library.effective("builder")?.definition.rules).toBe(shipped.rules);
+  });
+});
+
+describe("AgentLibrary records and adopt (sync, shared-agent-library)", () => {
+  it("makes one record per agent, shipped ones with changedAt 0 until the owner edits them", () => {
+    const { library } = setup();
+    expect(library.records()).toMatchObject([{ slug: "builder", version: 1, changedAt: 0, shared: true }]);
+    library.save("builder", draft({ rules: "## Role\nYou build well." }));
+    const [record] = library.records();
+    expect(record).toMatchObject({ slug: "builder", version: 2, rules: "## Role\nYou build well." });
+    expect(record?.changedAt).toBeGreaterThan(0);
+  });
+
+  const incoming = (over: Record<string, unknown> = {}) => ({
+    slug: "builder",
+    name: "Builder",
+    short: "Builds.",
+    description: "Builds things test first.",
+    rules: "## Role\nFrom the other computer.",
+    version: 3,
+    changedAt: 5_000,
+    shared: true,
+    projects: [] as string[],
+    model: undefined,
+    tools: [] as string[],
+    ...over,
+  });
+
+  it("takes a newer version from another computer, keeps its time and tells the windows once", () => {
+    const { library, events } = setup();
+    expect(library.adopt(incoming())).toBe(true);
+    expect(library.effective("builder")).toMatchObject({
+      definition: { version: 3, rules: "## Role\nFrom the other computer." },
+      changedAt: 5_000,
+    });
+    expect(events).toEqual([{ kind: "agent_library_changed" }]);
+  });
+
+  it("keeps a local edit when another computer saved the same next version, whichever one wins", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nMine." }));
+    // The other computer also made version 2, with other words and a later time: its words win, mine stay in history.
+    expect(library.adopt(incoming({ version: 2, changedAt: 9_999_999_999_999 }))).toBe(true);
+    expect(library.effective("builder")?.definition).toMatchObject({
+      version: 3,
+      rules: "## Role\nFrom the other computer.",
+    });
+    const kept = library.historyView("builder").map((v) => [v.version, v.rules]);
+    expect(kept).toContainEqual([2, "## Role\nMine."]);
+  });
+
+  it("settles a same-version clash the same way on both computers, even when the clocks are wrong", () => {
+    const mine = setup().library;
+    const theirs = setup().library;
+    mine.save("builder", draft({ rules: "## Role\nA." }));
+    theirs.save("builder", draft({ rules: "## Role\nB." }));
+    const a = mine.records()[0] as LibraryRecord;
+    const b = theirs.records()[0] as LibraryRecord;
+    // Both saved at the same moment (the test clock is fixed), so only the words decide.
+    expect(a.changedAt).toBe(b.changedAt);
+    mine.adopt(b);
+    theirs.adopt(a);
+    const winner = (library: AgentLibrary) => library.effective("builder")?.definition.rules;
+    expect(winner(mine)).toBe(winner(theirs));
+  });
+
+  it("ignores the same words arriving again, and stops at forty agents", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nMine." }));
+    const [mineNow] = library.records();
+    expect(library.adopt(mineNow)).toBe(false);
+    for (let i = 0; i < 39; i += 1)
+      expect(
+        library.adopt(incoming({ slug: `agent-${String(i)}`, name: `Agent ${String(i)}`, version: 1 })),
+      ).toBe(true);
+    expect(library.adopt(incoming({ slug: "one-too-many", name: "One too many", version: 1 }))).toBe(false);
+  });
+
+  it("ignores an older or equal version, and a record for a reserved or invalid address", () => {
+    const { library, events } = setup();
+    library.save("builder", draft({ rules: "## Role\nMine." }));
+    events.length = 0;
+    expect(library.adopt(incoming({ version: 1 }))).toBe(false);
+    expect(library.adopt(incoming({ version: 2, changedAt: 1 }))).toBe(false);
+    expect(library.adopt(incoming({ slug: "index" }))).toBe(false);
+    expect(library.effective("builder")?.definition.rules).toBe("## Role\nMine.");
+    expect(events).toEqual([]);
+  });
+
+  it("takes an agent it has never seen, and carries its sharing and projects", () => {
+    const { library } = setup();
+    expect(
+      library.adopt(incoming({ slug: "ios-builder", name: "iOS builder", shared: false, projects: ["hub"] })),
+    ).toBe(true);
+    expect(library.effective("ios-builder")).toMatchObject({ shared: false, projects: ["hub"] });
+  });
+});
+
+describe("AgentLibrary.restore takes only the words (shared-agent-library)", () => {
+  it("keeps the current model and tools when an older version is restored", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nOne." }));
+    library.save("builder", draft({ model: "claude-haiku-5-5", tools: ["Read"] }));
+    library.save("builder", draft({ rules: "## Role\nThree." }));
+    expect(library.restore("builder", 2)).toMatchObject({ ok: true });
+    const now = library.effective("builder")?.definition;
+    expect(now).toMatchObject({ rules: "## Role\nOne.", model: "claude-haiku-5-5", tools: ["Read"] });
+  });
+
+  it("keeps the current name when the shipped words are restored", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nOne." }));
+    library.restore("builder", 1);
+    expect(library.effective("builder")?.definition.name).toBe(shipped.name);
+  });
+});
+
+describe("AgentLibrary history when a shipped number meets an owner number (shared-agent-library)", () => {
+  function withNewerShipped() {
+    const book = SqliteVersionBook.open(join(mkdtempSync(join(tmpdir(), "library-")), "office.db"));
+    let current = shipped;
+    const library = new AgentLibrary({
+      book,
+      shipped: () => [current],
+      publish: () => undefined,
+      clock: () => 1000,
+    });
+    library.save("builder", draft({ rules: "## Role\nOwner two." }));
+    // A later release ships its own version 2.
+    current = { ...shipped, version: 2, rules: "## Role\nShipped two." };
+    return library;
+  }
+
+  it("still lists the shipped words, after the owner's version with the same number", () => {
+    const view = withNewerShipped().historyView("builder");
+    expect(view.map((v) => [v.version, v.label, v.shipped === true])).toEqual([
+      [2, "Edited by you", false],
+      [2, "Default", true],
+    ]);
+    expect(view[1]?.rules).toBe("## Role\nShipped two.");
+  });
+
+  it("restores the shipped words by asking for the shipped entry, not the owner's", () => {
+    const library = withNewerShipped();
+    expect(library.restore("builder", 2, true)).toMatchObject({ ok: true });
+    expect(library.effective("builder")?.definition.rules).toBe("## Role\nShipped two.");
+    const other = withNewerShipped();
+    expect(other.restore("builder", 2)).toMatchObject({ ok: true });
+    expect(other.effective("builder")?.definition.rules).toBe("## Role\nOwner two.");
   });
 });

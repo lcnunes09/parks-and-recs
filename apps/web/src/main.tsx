@@ -127,6 +127,15 @@ const show = (iconSvg?: string) => {
           reset: (slug) => {
             connection.resetLibraryAgent(slug);
           },
+          history: (slug) => {
+            connection.requestLibraryHistory(slug);
+          },
+          address: (replace) => {
+            connection.requestLibraryAddress(replace);
+          },
+          restore: (slug, version, shipped) => {
+            connection.restoreLibraryVersion(slug, version, shipped);
+          },
         }}
         onRenameProject={(project, name) => {
           connection.renameProject(project, name);

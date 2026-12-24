@@ -90,3 +90,80 @@ for (const size of [
     await expect(page.getByText(`Docs helper ${size.name}`).first()).toBeVisible();
   });
 }
+
+/** Edit a shipped agent, then read its versions, compare the old words and restore them, on desktop and phone. */
+for (const size of [
+  { name: "desktop", width: 1280, height: 720 },
+  { name: "phone", width: 390, height: 700 },
+]) {
+  test(`The agent history compares and restores a version on a ${size.name} window`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.goto(`${office.address}#key=${office.key}`);
+    await expect(page.getByRole("status")).toBeVisible();
+    await page.getByRole("tab", { name: "Board" }).click();
+    await page.getByRole("button", { name: "Details", exact: true }).click();
+    await page
+      .getByRole("button", { name: /^Details for / })
+      .last()
+      .click();
+
+    const popup = page.getByRole("dialog");
+    await popup.getByRole("button", { name: "Edit" }).click();
+    const short = popup.getByLabel("Short line");
+    const original = await short.inputValue();
+    await popup.getByLabel("Description").fill("Changed words for the history test.");
+    await popup.getByRole("button", { name: /^Save as version/ }).click();
+    await expect(popup.getByText(/v\d+ · Edited by you/)).toBeVisible();
+
+    await popup.getByRole("button", { name: "History" }).click();
+    await expect(popup.getByText("History · the latest 20 versions are kept")).toBeVisible();
+    await expect(popup.getByText("Current")).toBeVisible();
+    // The oldest entry is the shipped version 1. Compare it first: the foot stays inside the window.
+    const oldest = popup.getByRole("listitem").last();
+    await oldest.getByRole("button", { name: "Compare" }).click();
+    await expect(popup.getByText(/^Version 1 compared with the current version$/)).toBeVisible();
+    const closeAtFoot = popup.locator(".agent-history-foot").getByRole("button", { name: "Close" });
+    const foot = await closeAtFoot.boundingBox();
+    if (foot === null) throw new Error("Close has no box");
+    expect(foot.y + foot.height).toBeLessThanOrEqual(size.height);
+    const restore = oldest.getByRole("button", { name: "Restore" });
+    await expect(restore).toBeVisible();
+    const box = await restore.boundingBox();
+    if (box === null) throw new Error("Restore has no box");
+    expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+    await restore.click();
+    // History stays open, with a new top row and the banner.
+    await expect(
+      popup.getByText(
+        /Saved as version \d+ with version 1's words\. Threads that start from now on will read it\./,
+      ),
+    ).toBeVisible();
+    await expect(popup.getByText("Restored from v1").first()).toBeVisible();
+    expect(original.length).toBeGreaterThan(0);
+  });
+}
+
+/** The projects the office has heard from can be added as "Recommended for" when making a new agent. */
+test("A new agent can recommend the projects the office has heard from", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+  await office.post("prompt_received", "builder", { sessionId: "rec-1", project: "next-game" });
+  await office.post("prompt_received", "reviewer", { sessionId: "rec-2", project: "hub" });
+  await page.getByRole("tab", { name: "Board" }).click();
+  await page.getByRole("button", { name: "Details", exact: true }).click();
+  await page.getByRole("button", { name: "New agent" }).click();
+  const add = page.getByRole("dialog").getByLabel("Add a project");
+  await expect(add).toBeVisible();
+  await expect(add.locator("option")).toContainText(["+ Add a project", "hub", "next-game"]);
+});
+
+/** An office with no relay and no computer key shares nothing: the strip says the address needs sharing. */
+test("Details says the library address needs sharing when nothing is shared", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${office.address}#key=${office.key}`);
+  await expect(page.getByRole("status")).toBeVisible();
+  await page.getByRole("tab", { name: "Board" }).click();
+  await page.getByRole("button", { name: "Details", exact: true }).click();
+  await expect(page.getByText("The library address needs sharing")).toBeVisible();
+});

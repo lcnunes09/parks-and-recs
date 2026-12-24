@@ -13,6 +13,7 @@ import {
   phaseWords,
   releaseNeedsYou,
 } from "./office-model/index.ts";
+import { projectsForLibrary } from "./office-model/library-view.ts";
 import { projectFilterWords } from "./panels/project-filter-words.ts";
 import { ArchiveTab } from "./panels/ArchiveTab.tsx";
 import { BoardTab } from "./panels/BoardTab.tsx";
@@ -140,6 +141,10 @@ export interface AppProps {
     readonly save: (slug: string, draft: LibraryDraft) => void;
     readonly create: (draft: LibraryDraft) => void;
     readonly reset: (slug: string) => void;
+    readonly history: (slug: string) => void;
+    /** Asks for the shared library address, or a new one (the old one stops). */
+    readonly address: (replace: boolean) => void;
+    readonly restore: (slug: string, version: number, shipped?: boolean) => void;
   };
   /** Sends your name for a project to the office (empty clears it). Left out (as in tests), cards have no Rename. */
   readonly onRenameProject?: (project: string, name: string) => void;
@@ -228,6 +233,8 @@ export function App({
   const closeLibrary = useStore(store, (s) => s.closeLibrary);
   const libraryResult = useStore(store, (s) => s.libraryResult);
   const clearLibraryResult = useStore(store, (s) => s.clearLibraryResult);
+  const libraryHistory = useStore(store, (s) => s.libraryHistory);
+  const libraryAddress = useStore(store, (s) => s.libraryAddress);
   const agentVersions = useStore(store, (s) => s.agentVersions);
   const [releaseOpen, setReleaseOpen] = useState<string | undefined>();
   const [boardOpen, setBoardOpen] = useState(false);
@@ -414,6 +421,11 @@ export function App({
   const present = new Set(panelGroups.map((g) => g.project));
   const chosenPresent = chosenProjects.filter((project) => present.has(project));
   // A project that was not there when you chose is new, and shows: an old choice never hides what you had not met.
+  // Every project the office knows: reported by a hook or seen on a thread, sorted, each once.
+  const libraryProjects = projectsForLibrary(
+    (heardProjects ?? []).map((project) => project.name),
+    present,
+  );
   const projectsShown =
     chosenPresent.length === 0
       ? []
@@ -594,12 +606,17 @@ export function App({
                           onOpenLibraryAgent(slug);
                         },
                         onClose: closeLibrary,
-                        projects: (heardProjects ?? []).map((project) => project.name),
+                        projects: libraryProjects,
                         result: libraryResult,
                         onClearResult: clearLibraryResult,
                         onSave: onLibraryEdit.save,
                         onCreate: onLibraryEdit.create,
                         onReset: onLibraryEdit.reset,
+                        history: libraryHistory,
+                        onHistory: onLibraryEdit.history,
+                        address: libraryAddress,
+                        onAddress: onLibraryEdit.address,
+                        onRestore: onLibraryEdit.restore,
                       },
                     }
                   : {})}

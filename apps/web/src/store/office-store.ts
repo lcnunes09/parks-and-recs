@@ -3,6 +3,8 @@ import type {
   HeardProject,
   LibraryCard,
   LibraryDetail,
+  LibraryAddressView,
+  LibraryHistoryEntry,
   LibraryResult,
   PullRequestReading,
   SeatedMember,
@@ -116,6 +118,11 @@ export interface OfficeState {
   /** The office's last answer to a save, create or reset in this window. */
   readonly libraryResult: LibraryResult | undefined;
   readonly clearLibraryResult: () => void;
+  /** The library address the office told this window, once it did. */
+  readonly libraryAddress: LibraryAddressView | undefined;
+  /** The kept versions of the open agent, once the office sent them. */
+  readonly libraryHistory:
+    { readonly slug: string; readonly versions: readonly LibraryHistoryEntry[] } | undefined;
   readonly openLibrary: (slug: string) => void;
   readonly closeLibrary: () => void;
   /** Each library agent's current version by name, so a row can say a newer one exists. */
@@ -208,6 +215,8 @@ export function createOfficeStore({
     library: [],
     libraryOpen: undefined,
     libraryResult: undefined,
+    libraryHistory: undefined,
+    libraryAddress: undefined,
     clearLibraryResult: () => {
       set({ libraryResult: undefined });
     },
@@ -258,6 +267,13 @@ export function createOfficeStore({
           return;
         case "connections":
           set({ connections: event.connections });
+          return;
+        case "library_address":
+          set({ libraryAddress: event.view });
+          return;
+        case "library_history":
+          if (get().libraryOpen?.slug === event.slug)
+            set({ libraryHistory: { slug: event.slug, versions: event.versions } });
           return;
         case "library_result":
           set({ libraryResult: event.result });
@@ -344,10 +360,10 @@ export function createOfficeStore({
       }
     },
     openLibrary: (slug) => {
-      set({ libraryOpen: { slug }, libraryResult: undefined });
+      set({ libraryOpen: { slug }, libraryResult: undefined, libraryHistory: undefined });
     },
     closeLibrary: () => {
-      set({ libraryOpen: undefined });
+      set({ libraryOpen: undefined, libraryHistory: undefined });
     },
     select: (agentId) => {
       set(agentId === undefined ? { selected: undefined } : { selected: agentId, youOpen: false });

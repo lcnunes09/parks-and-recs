@@ -71,15 +71,39 @@ export interface LibraryDraft {
 /** The office's answer to a save, a create or "Use the default", sent to the window that asked. */
 export type LibraryResult =
   | {
-      readonly action: "save" | "create" | "default";
+      readonly action: "save" | "create" | "default" | "restore";
       readonly slug: string;
       readonly ok: true;
       readonly version: number;
       readonly changed: boolean;
     }
   | {
-      readonly action: "save" | "create" | "default";
+      readonly action: "save" | "create" | "default" | "restore";
       readonly slug: string;
       readonly ok: false;
       readonly errors: readonly { readonly field: string; readonly reason: string }[];
     };
+
+/** One kept version of an agent, for History: what it said and where it came from. */
+/** What the office tells a window about the shared library address (shared-agent-library). */
+export type LibraryAddressView =
+  | { readonly state: "ready"; readonly address: string }
+  /** No computer key: nothing is shared, so there is no address. */
+  | { readonly state: "needs-sharing" }
+  /** The relay did not answer. */
+  | { readonly state: "unavailable" };
+
+export interface LibraryHistoryEntry {
+  readonly version: number;
+  /** "Default", "Edited by you", "Accepted from the retrospective" or "Restored from v2". */
+  readonly label: string;
+  readonly short: string;
+  readonly rules: string;
+  /** When it was saved, in milliseconds since the epoch. */
+  readonly changedAt?: number;
+  /** The shipped words themselves (not a copy the owner saved): restoring asks for them by this mark. */
+  readonly shipped?: true;
+}
+
+/** The newest versions History lists. */
+export const HISTORY_SHOWN = 20;

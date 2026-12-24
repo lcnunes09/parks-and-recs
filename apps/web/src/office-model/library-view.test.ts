@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  DIFF_MAX_LINES,
+  parseLibraryAddress,
+  MAX_RECOMMENDED_PROJECTS,
+  projectsForLibrary,
+  diffLines,
   headerWords,
+  parseLibraryHistory,
   parseLibraryResult,
   parseLibraryCards,
   parseLibraryDetail,
@@ -131,5 +137,102 @@ describe("reading the office's answer to a save", () => {
     ).toBeUndefined();
     expect(parseLibraryResult({ action: "save", slug: "b", ok: false, errors: [] })).toBeUndefined();
     expect(parseLibraryResult("no")).toBeUndefined();
+  });
+});
+
+describe("reading the kept versions", () => {
+  const entry = { version: 2, label: "Edited by you", short: "s", rules: "## Role\nx", changedAt: 5 };
+
+  it("keeps whole entries, newest first as sent, at most twenty", () => {
+    expect(parseLibraryHistory([entry, { ...entry, version: 1 }])).toEqual([entry, { ...entry, version: 1 }]);
+    expect(
+      parseLibraryHistory(Array.from({ length: 21 }, (_, n) => ({ ...entry, version: n + 1 }))),
+    ).toBeUndefined();
+  });
+
+  it("drops an entry that is not exactly one, and refuses a list that is not a list", () => {
+    expect(parseLibraryHistory([entry, { ...entry, rules: 3 }, { ...entry, version: 0 }])).toEqual([entry]);
+    expect(parseLibraryHistory("no")).toBeUndefined();
+    expect(parseLibraryHistory([{ ...entry, shipped: true }])).toEqual([{ ...entry, shipped: true }]);
+  });
+});
+
+describe("Compare: lines removed and added", () => {
+  it("marks the lines only in the old words as removed and only in the current words as added", () => {
+    expect(diffLines("a\nb\nc", "a\nc\nd")).toEqual([
+      { kind: "same", text: "a" },
+      { kind: "removed", text: "b" },
+      { kind: "same", text: "c" },
+      { kind: "added", text: "d" },
+    ]);
+  });
+
+  it("says nothing changed when the words are the same", () => {
+    expect(diffLines("a\nb", "a\nb")?.every((line) => line.kind === "same")).toBe(true);
+    expect(diffLines("", "")).toEqual([]);
+  });
+
+  it("handles words that share nothing", () => {
+    expect(diffLines("x", "y")).toEqual([
+      { kind: "removed", text: "x" },
+      { kind: "added", text: "y" },
+    ]);
+  });
+
+  it("lines up a long text quickly and refuses one past the line cap", () => {
+    // 8 KB of mostly line breaks used to freeze the page: it is now a flat numeric table with a cap.
+    const breaks = "\n".repeat(8000);
+    expect(diffLines(breaks, "a")).toBeUndefined();
+    expect(diffLines("a", breaks)).toBeUndefined();
+    const lines = Array.from({ length: DIFF_MAX_LINES - 1 }, (_, i) => `line ${String(i)}`).join("\n");
+    const started = Date.now();
+    const out = diffLines(lines, `${lines}\nmore`);
+    expect(out?.filter((line) => line.kind !== "same")).toEqual([{ kind: "added", text: "more" }]);
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+});
+
+describe("the library address the office sends", () => {
+  const word = "ab".repeat(16);
+  it("accepts a web address that ends in /l/ and 32 hex characters, and the two plain states", () => {
+    expect(parseLibraryAddress({ state: "ready", address: `https://r.example/l/${word}` })).toEqual({
+      state: "ready",
+      address: `https://r.example/l/${word}`,
+    });
+    expect(parseLibraryAddress({ state: "needs-sharing" })).toEqual({ state: "needs-sharing" });
+    expect(parseLibraryAddress({ state: "unavailable" })).toEqual({ state: "unavailable" });
+  });
+
+  it("refuses anything else", () => {
+    for (const address of [
+      `javascript:alert(1)//l/${word}`,
+      `https://r.example/l/${word}/index`,
+      "https://r.example/l/short",
+      `https://r.example/ l/${word}`,
+      3,
+    ])
+      expect(parseLibraryAddress({ state: "ready", address })).toBeUndefined();
+    expect(parseLibraryAddress({ state: "other" })).toBeUndefined();
+  });
+});
+
+describe("the projects a new agent can recommend", () => {
+  it("merges heard and seen names, each once, sorted", () => {
+    expect(projectsForLibrary(["next-game", "hub"], ["hub", "alpha"])).toEqual(["alpha", "hub", "next-game"]);
+  });
+
+  it("leaves out the group for threads with no project name, empty names and names over 60 characters", () => {
+    expect(projectsForLibrary(["unknown", "", "x".repeat(61)], ["hub", "y".repeat(60)])).toEqual([
+      "hub",
+      "y".repeat(60),
+    ]);
+  });
+
+  it("keeps at most 50", () => {
+    const many = Array.from({ length: 80 }, (_, i) => `p${String(i).padStart(2, "0")}`);
+    const out = projectsForLibrary(many, []);
+    expect(out).toHaveLength(MAX_RECOMMENDED_PROJECTS);
+    expect(out.at(0)).toBe("p00");
+    expect(out.at(-1)).toBe("p49");
   });
 });

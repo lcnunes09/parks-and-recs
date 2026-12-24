@@ -10,6 +10,7 @@ import {
   type AgentEvent,
   type Clock,
   type HireRecord,
+  type LibraryAddressView,
   type PlanLimits,
   type PlanView,
   isDeviceName,
@@ -67,6 +68,13 @@ import { JoinDesk } from "./join/join-desk.ts";
 import { OfficeCodeCard } from "./join/office-code-card.ts";
 import { answerJoinOnRelay, fetchJoinsFromRelay } from "./join/relay-joins.ts";
 import { fetchSeedFromRelay, sharedLifeSeed } from "./relay/relay-seed.ts";
+import {
+  fetchLibraryFromRelay,
+  libraryAddressView,
+  LibrarySync,
+  putLibraryAgentOnRelay,
+  rememberedAddress,
+} from "./relay/relay-library.ts";
 import { sharingSettings } from "./relay/sharing.ts";
 import { FeatureDesk } from "./work/feature-desk.ts";
 import { SqliteFeatureBook } from "./work/sqlite-feature-book.ts";
@@ -529,8 +537,11 @@ export async function startOffice({
     ],
   });
 
+  // The library address as last told by the relay: the copy for a cloud project ends with its line.
+  let knownLibraryAddress: string | undefined;
   // The cloud environments you named, and the Connections card built from what the office has heard.
   const connections = new ConnectionSettings({
+    libraryAddress: () => knownLibraryAddress,
     book: SqliteEnvironmentBook.open(config.dbPath),
     bus,
     clock,
@@ -591,6 +602,41 @@ export async function startOffice({
     },
     clock: () => Date.now(),
   });
+  // The library follows the relay: edits made on another computer arrive here, and edits made here go out (only
+  // with a computer key; without one nothing is sent). A change here brings the next round forward.
+  let librarySync: Repeating | undefined;
+  let stopLibraryWatch: (() => void) | undefined;
+  if (relayLine !== undefined) {
+    const sync = new LibrarySync({
+      records: () => agentLibrary.records(),
+      adopt: (raw) => agentLibrary.adopt(raw),
+      fetchAgents: fetchLibraryFromRelay(relayLine),
+      ...(computerKey !== undefined ? { put: putLibraryAgentOnRelay(relayLine, computerKey) } : {}),
+      listening: () => relay?.lineUp() === true,
+    });
+    const rounds = repeat(() => sync.pollOnce());
+    librarySync = rounds;
+    stopLibraryWatch = bus.subscribe((message) => {
+      if (message.kind === "agent_library_changed") rounds.nudge(GATHER_MS);
+    });
+  }
+
+  // What windows ask for on Details. Every answer is remembered, and the Connections card tells again if it changed.
+  const addressOnRelay = libraryAddressView(relayLine, computerKey);
+  const remember = (view: LibraryAddressView): LibraryAddressView => {
+    const next = rememberedAddress(knownLibraryAddress, view);
+    if (next !== knownLibraryAddress) {
+      knownLibraryAddress = next;
+      connections.refresh();
+    }
+    return view;
+  };
+  const libraryAddressAsk = {
+    read: () => addressOnRelay.read().then(remember),
+    replace: () => addressOnRelay.replace().then(remember),
+  };
+  // Learn the address at start, so the first copy already has its line (only with a relay and a computer key).
+  if (relayLine !== undefined && computerKey !== undefined) void libraryAddressAsk.read();
 
   const app = buildOfficeApp({
     port: config.port,
@@ -605,6 +651,7 @@ export async function startOffice({
     hires,
     agentLibrary,
     agentVersions: () => agentLibrary.versions(),
+    libraryAddress: libraryAddressAsk,
     ...(releases !== undefined ? { releases } : {}),
     officeCode,
     webRoot: WEB_ROOT,
@@ -665,6 +712,8 @@ export async function startOffice({
       relay?.stop();
       joinSync?.stop();
       hireSync?.stop();
+      librarySync?.stop();
+      stopLibraryWatch?.();
       installWatch?.stop();
       releaseAsks?.stop();
       releasesDb?.close();

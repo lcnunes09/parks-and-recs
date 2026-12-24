@@ -22,7 +22,14 @@ const apps: OfficeApp[] = [];
 type Extras = Partial<
   Pick<
     OfficeAppDeps,
-    "device" | "cloudCrew" | "relayRefused" | "work" | "plan" | "agentLibrary" | "agentVersions"
+    | "device"
+    | "cloudCrew"
+    | "relayRefused"
+    | "work"
+    | "plan"
+    | "agentLibrary"
+    | "agentVersions"
+    | "libraryAddress"
   >
 >;
 
@@ -399,6 +406,84 @@ describe("GET /live", () => {
       expect(library.effective("ios-builder")?.definition.version).toBe(1);
     });
 
+    it("sends the kept versions to the asking window, and restores one as the next version", async () => {
+      const library = realLibrary();
+      library.create("ios-builder", { ...draft, name: "iOS builder" });
+      library.save("ios-builder", { ...draft, rules: "## Role\nNew." });
+      const { socket, received } = await openedWindow(library);
+      socket.send(JSON.stringify({ type: "library_history", slug: "ios-builder" }));
+      await eventually(() => {
+        const sent = received.find((m) => (m as { type?: string }).type === "library_history") as {
+          slug: string;
+          versions: { version: number; label: string; rules: string }[];
+        };
+        expect(sent.slug).toBe("ios-builder");
+        expect(sent.versions.map((v) => [v.version, v.label])).toEqual([
+          [2, "Edited by you"],
+          [1, "Edited by you"],
+        ]);
+        expect(sent.versions[1]?.rules).toBe("## Role\nYou build.");
+      });
+      socket.send(JSON.stringify({ type: "library_restore", slug: "ios-builder", version: 1 }));
+      socket.send(JSON.stringify({ type: "library_restore", slug: "ios-builder", version: 99 }));
+      await eventually(() => {
+        expect(results(received)).toMatchObject([
+          { action: "restore", slug: "ios-builder", ok: true, version: 3, changed: true },
+          { action: "restore", slug: "ios-builder", ok: false },
+        ]);
+      });
+      expect(library.effective("ios-builder")?.definition.rules).toBe("## Role\nYou build.");
+    });
+
+    it("tells the asking window the library address, and a new one after Replace", async () => {
+      const library = realLibrary();
+      let current = "a".repeat(32);
+      const address = {
+        read: () =>
+          Promise.resolve({ state: "ready" as const, address: `https://relay.example/l/${current}` }),
+        replace: () => {
+          current = "b".repeat(32);
+          return Promise.resolve({ state: "ready" as const, address: `https://relay.example/l/${current}` });
+        },
+      };
+      const { port } = await setup({ agentLibrary: library, libraryAddress: address });
+      const { socket, received } = await openWindow(port);
+      socket.send(TOKEN);
+      await eventually(() => {
+        expect(received[0]).toMatchObject({ type: "snapshot" });
+      });
+      const answers = () => received.filter((m) => (m as { type?: string }).type === "library_address");
+      socket.send(JSON.stringify({ type: "library_address" }));
+      await eventually(() => {
+        expect(answers()).toEqual([
+          { type: "library_address", state: "ready", address: `https://relay.example/l/${"a".repeat(32)}` },
+        ]);
+      });
+      socket.send(JSON.stringify({ type: "library_address_replace" }));
+      await eventually(() => {
+        expect(answers()).toHaveLength(2);
+      });
+      expect(answers()[1]).toMatchObject({ address: `https://relay.example/l/${"b".repeat(32)}` });
+    });
+
+    it("says the address needs sharing when the office cannot make one", async () => {
+      const library = realLibrary();
+      const address = {
+        read: () => Promise.resolve({ state: "needs-sharing" as const }),
+        replace: () => Promise.resolve({ state: "needs-sharing" as const }),
+      };
+      const { port } = await setup({ agentLibrary: library, libraryAddress: address });
+      const { socket, received } = await openWindow(port);
+      socket.send(TOKEN);
+      await eventually(() => {
+        expect(received[0]).toMatchObject({ type: "snapshot" });
+      });
+      socket.send(JSON.stringify({ type: "library_address" }));
+      await eventually(() => {
+        expect(received).toContainEqual({ type: "library_address", state: "needs-sharing" });
+      });
+    });
+
     it("takes a save with rules as long as the editor allows (8 KB), not only a short one", async () => {
       const library = realLibrary();
       library.create("ios-builder", { ...draft, name: "iOS builder" });
@@ -534,6 +619,8 @@ describe("GET /live", () => {
       socket.send(JSON.stringify({ type: "library_create", draft: { ...draft, shared: "yes", name: "x" } }));
       socket.send(JSON.stringify({ type: "library_save", slug: "../x", draft }));
       socket.send(JSON.stringify({ type: "library_save", slug: "ios-builder" }));
+      socket.send(JSON.stringify({ type: "library_restore", slug: "ios-builder", version: 1.5 }));
+      socket.send(JSON.stringify({ type: "library_restore", slug: "ios-builder", version: "1" }));
       await new Promise((resolve) => setTimeout(resolve, 60));
       expect(results(received)).toEqual([]);
       expect(library.list()).toEqual([]);

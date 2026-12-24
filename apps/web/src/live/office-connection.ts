@@ -1,6 +1,9 @@
 import {
   type LibraryCard,
+  AGENT_SLUG,
   type LibraryDetail,
+  type LibraryAddressView,
+  type LibraryHistoryEntry,
   type LibraryDraft,
   type LibraryResult,
   isChatLine,
@@ -27,7 +30,13 @@ import {
   type SeatedMember,
   type WalkTo,
 } from "@parks-and-recs/core";
-import { parseLibraryCards, parseLibraryDetail, parseLibraryResult } from "../office-model/library-view.ts";
+import {
+  parseLibraryCards,
+  parseLibraryDetail,
+  parseLibraryAddress,
+  parseLibraryHistory,
+  parseLibraryResult,
+} from "../office-model/library-view.ts";
 import type { AgentVersions } from "../store/agent-versions.ts";
 import { parseConnections } from "../office-model/connections-view.ts";
 import {
@@ -117,6 +126,14 @@ export type ConnectionEvent =
   | { readonly type: "releases"; readonly releases: ReleasesView }
   /** The library changed: its cards again. */
   | { readonly type: "library"; readonly library: readonly LibraryCard[] }
+  /** The shared library address (or why there is none), for the strip on Details. */
+  | { readonly type: "library_address"; readonly view: LibraryAddressView }
+  /** The kept versions of one agent, for History. */
+  | {
+      readonly type: "library_history";
+      readonly slug: string;
+      readonly versions: readonly LibraryHistoryEntry[];
+    }
   /** The answer to a save, a create or "Use the default", for the window that asked. */
   | { readonly type: "library_result"; readonly result: LibraryResult }
   /** The answer to opening one agent: its words, or null when the office has no such agent. */
@@ -407,6 +424,18 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     const library = parseLibraryCards(message.library);
     return library === undefined ? undefined : { type: "library", library };
   }
+  if (
+    message.type === "library_history" &&
+    typeof message.slug === "string" &&
+    AGENT_SLUG.test(message.slug)
+  ) {
+    const versions = parseLibraryHistory(message.versions);
+    return versions === undefined ? undefined : { type: "library_history", slug: message.slug, versions };
+  }
+  if (message.type === "library_address") {
+    const view = parseLibraryAddress(message);
+    return view === undefined ? undefined : { type: "library_address", view };
+  }
   if (message.type === "library_result") {
     const result = parseLibraryResult(message);
     return result === undefined ? undefined : { type: "library_result", result };
@@ -641,6 +670,29 @@ export class OfficeConnection {
   resetLibraryAgent(slug: string): boolean {
     if (!this.live || this.socket === undefined) return false;
     this.socket.send(JSON.stringify({ type: "library_default", slug }));
+    return true;
+  }
+
+  /** Asks for the kept versions of one agent, for History. */
+  requestLibraryHistory(slug: string): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "library_history", slug }));
+    return true;
+  }
+
+  /** Asks for the shared library address; the answer is a library_address message. */
+  requestLibraryAddress(replace = false): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: replace ? "library_address_replace" : "library_address" }));
+    return true;
+  }
+
+  /** Restores a kept version: the next version is made with its words. */
+  restoreLibraryVersion(slug: string, version: number, shipped = false): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(
+      JSON.stringify({ type: "library_restore", slug, version, ...(shipped ? { shipped } : {}) }),
+    );
     return true;
   }
 
