@@ -131,6 +131,27 @@ describe("seatPeople: the fixed order", () => {
     }
   });
 
+  it("with an empty seat book, regulars keep their own desks even when a needs-you extra of their role arrives", () => {
+    const asking = extra("asks", "builder", { needsYou: true, lastActive: 90 });
+    const { seats } = seatPeople([...regulars, asking], new Map());
+    expect(
+      Object.fromEntries(
+        [...seats].filter(([id]) => crew.includes(id) && id !== "builder" && id !== "reviewer"),
+      ),
+    ).toEqual({
+      generalist: "home:0",
+      "inbox-manager": "home:1",
+      "spec-writer": "home:2",
+      "ux-designer": "home:3",
+      "qa-tester": "home:6",
+      "release-keeper": "home:7",
+    });
+    // The extra takes a Build room desk by the recency rule, and the quiet teammate it replaces sits elsewhere, not in the hires wing.
+    expect(seats.get("asks")).toMatch(/^home:[45]$/);
+    const moved = seats.get(seats.get("asks") === "home:4" ? "builder" : "reviewer");
+    expect(moved).toMatch(/^pod:/);
+  });
+
   it("gives the same seats on two computers whatever order the same notes arrive in", () => {
     const random = seededRandom(7);
     const people = [

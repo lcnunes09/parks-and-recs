@@ -96,6 +96,13 @@ export function seatPeople(people: readonly SeatPerson[], remembered: ReadonlyMa
     if (kept !== undefined && validFor(person, kept) && !taken.has(kept)) seat(person, kept);
   }
 
+  // 1b. Regular teammates take their own desk before anyone else is placed, so a first run with no seat book
+  // never gives a regular's desk to someone who arrived with the same role.
+  for (const person of sorted) {
+    const own = person.kind === "regular" && !seats.has(person.id) ? OWN_DESK.get(person.id) : undefined;
+    if (own !== undefined && !taken.has(homeSeat(own))) seat(person, homeSeat(own));
+  }
+
   // 2. A thread that needs the owner sits in its role's room; the least recent quiet person there moves on.
   const displaced: SeatPerson[] = [];
   const asking = sorted.filter((person) => person.needsYou);
