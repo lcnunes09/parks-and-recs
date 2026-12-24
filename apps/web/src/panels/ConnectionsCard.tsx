@@ -49,7 +49,6 @@ function whyWords(row: ConnectionRow): string | undefined {
   }
 }
 
-/** What to do after Copy, said in the row (never in a pop-up). */
 const hasLibraryLine = (row: ConnectionRow): boolean =>
   row.kind === "cloud-project" && row.fix !== undefined && LIBRARY_LINE.test(row.fix.text);
 
@@ -73,6 +72,7 @@ function maskedAddress(address: string): string {
   return `${address.slice(0, cut)}${address.slice(cut, cut + 4)}••••••`;
 }
 
+/** What to do after Copy, said in the row (never in a pop-up). */
 function afterCopyWords(row: ConnectionRow): string {
   if (row.kind === "cloud-project") return `Copied. Paste it into ${row.label}'s instructions in Claude.`;
   if (row.kind === "cloud-environment")

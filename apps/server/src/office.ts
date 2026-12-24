@@ -73,6 +73,7 @@ import {
   libraryAddressView,
   LibrarySync,
   putLibraryAgentOnRelay,
+  rememberedAddress,
 } from "./relay/relay-library.ts";
 import { sharingSettings } from "./relay/sharing.ts";
 import { FeatureDesk } from "./work/feature-desk.ts";
@@ -623,7 +624,7 @@ export async function startOffice({
   // What windows ask for on Details. Every answer is remembered, and the Connections card tells again if it changed.
   const addressOnRelay = libraryAddressView(relayLine, computerKey);
   const remember = (view: LibraryAddressView): LibraryAddressView => {
-    const next = view.state === "ready" ? view.address : undefined;
+    const next = rememberedAddress(knownLibraryAddress, view);
     if (next !== knownLibraryAddress) {
       knownLibraryAddress = next;
       connections.refresh();

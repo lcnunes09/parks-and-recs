@@ -7,6 +7,7 @@ import {
   LibrarySync,
   LIBRARY_POLL_MS,
   putLibraryAgentOnRelay,
+  rememberedAddress,
 } from "./relay-library.ts";
 
 const record = (over: Partial<LibraryRecord> = {}): LibraryRecord => ({
@@ -179,5 +180,14 @@ describe("the library calls to the relay (shared-agent-library)", () => {
     expect(await libraryAddressView(settings, "c".repeat(43), () => ok("", 503)).read()).toEqual({
       state: "unavailable",
     });
+  });
+
+  it("keeps the last good address when the relay hiccups, and forgets it only when sharing is off", () => {
+    const old = "https://relay.example/l/" + "a".repeat(32);
+    const fresh = "https://relay.example/l/" + "b".repeat(32);
+    expect(rememberedAddress(old, { state: "ready", address: fresh })).toBe(fresh);
+    expect(rememberedAddress(old, { state: "unavailable" })).toBe(old);
+    expect(rememberedAddress(old, { state: "needs-sharing" })).toBeUndefined();
+    expect(rememberedAddress(undefined, { state: "unavailable" })).toBeUndefined();
   });
 });
