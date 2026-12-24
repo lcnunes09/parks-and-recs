@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { expectNoBrowserButtons } from "./button-look.ts";
 import { TestOffice } from "./office.ts";
 
 /**
@@ -160,6 +161,9 @@ for (const view of VIEWS) {
  * ridge), and that has slipped through before on Dismiss. So this does not name a button. It compares every visible
  * button in the office with a bare, unstyled one made on the spot, and fails when any of them still looks like it.
  * Any new button without a style of its own, anywhere on the page, fails here.
+ *
+ * Covers the default office page only. The agent Details pop-up and the agent editor (PRs 479 and 480) are not
+ * open here; their specs call the same `expectNoBrowserButtons` after opening their view once they merge.
  */
 for (const view of VIEWS) {
   for (const scheme of SCHEMES) {
@@ -170,25 +174,7 @@ for (const view of VIEWS) {
       await expect(
         page.getByRole("region", { name: "Models" }).getByRole("button", { name: "Dismiss" }).first(),
       ).toBeVisible();
-      const result = await page.evaluate(() => {
-        const bare = document.body.appendChild(document.createElement("button"));
-        const plain = getComputedStyle(bare);
-        const look = (s: CSSStyleDeclaration): string =>
-          [s.backgroundColor, s.borderTopStyle, s.borderTopWidth].join("|");
-        const browserLook = look(plain);
-        bare.remove();
-        const buttons = [...document.querySelectorAll("button")].filter(
-          (b) => b.getBoundingClientRect().width > 0,
-        );
-        const unstyled = buttons
-          .filter((b) => look(getComputedStyle(b)) === browserLook)
-          .map(
-            (b) => `${b.textContent.trim() || b.getAttribute("aria-label") || "(no name)"} [${b.className}]`,
-          );
-        return { checked: buttons.length, unstyled };
-      });
-      expect(result.checked).toBeGreaterThan(5);
-      expect(result.unstyled).toEqual([]);
+      await expectNoBrowserButtons(page);
     });
   }
 }
