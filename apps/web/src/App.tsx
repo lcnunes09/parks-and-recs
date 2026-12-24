@@ -727,6 +727,7 @@ export function App({
       {card && (
         <AgentCard
           row={card}
+          team={rows}
           now={now}
           onClose={closeCard}
           life={cardLife}

@@ -378,10 +378,10 @@ describe("AgentCard", () => {
     const onClose = vi.fn();
     render(<AgentCard row={builder} now={NOW} onClose={onClose} />);
 
-    expect(document.activeElement?.getAttribute("aria-label")).toBe("Close");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Close teammate card");
     fireEvent.keyDown(window, { key: "Escape" });
     fireEvent.keyDown(window, { key: "a" });
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close teammate card" }));
 
     expect(onClose).toHaveBeenCalledTimes(2);
   });
