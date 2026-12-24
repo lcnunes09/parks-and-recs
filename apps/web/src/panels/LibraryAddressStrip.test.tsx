@@ -69,4 +69,21 @@ describe("the library address strip (shared-agent-library)", () => {
     rerender(<LibraryAddressStrip view={undefined} shared={0} onReplace={() => undefined} />);
     expect(screen.getByText(/Reading the library address/)).toBeTruthy();
   });
+
+  it("says when the browser would not copy", async () => {
+    Object.assign(navigator, { clipboard: { writeText: () => Promise.reject(new Error("no")) } });
+    render(<LibraryAddressStrip view={ready} shared={7} onReplace={() => undefined} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toBe("Could not copy");
+    });
+  });
+
+  it("moves focus onto the question when it opens, and back to the button when it closes", () => {
+    render(<LibraryAddressStrip view={ready} shared={7} onReplace={() => undefined} />);
+    fireEvent.click(screen.getByRole("button", { name: "Replace address" }));
+    expect(document.activeElement).toBe(screen.getByRole("alertdialog"));
+    fireEvent.click(screen.getByRole("button", { name: "Keep the old one" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Replace address" }));
+  });
 });

@@ -165,6 +165,18 @@ export function libraryAddressView(
   return { read: ask(false), replace: ask(true) };
 }
 
+/**
+ * The address the office remembers for the Connections copy after the relay answered: a new one replaces it, a relay
+ * that is only briefly silent leaves it alone, and only "needs sharing" (no key, nothing shared) forgets it.
+ */
+export function rememberedAddress(
+  previous: string | undefined,
+  view: LibraryAddressView,
+): string | undefined {
+  if (view.state === "ready") return view.address;
+  return view.state === "unavailable" ? previous : undefined;
+}
+
 /** The unlisted address word of the shared library, asked with the computer key; `replace` makes a new one. */
 export function libraryAddressOnRelay(
   settings: RelaySettings,

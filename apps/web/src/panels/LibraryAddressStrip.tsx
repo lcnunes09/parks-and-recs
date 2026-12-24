@@ -1,5 +1,5 @@
 import type { LibraryAddressView } from "@parks-and-recs/core";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export interface LibraryAddressStripProps {
   /** What the office said; undefined until it answers. */
@@ -22,8 +22,17 @@ export function maskedWord(address: string): string {
  * puts the whole address on the clipboard; it is never drawn in full.
  */
 export function LibraryAddressStrip({ view, shared, onReplace }: LibraryAddressStripProps) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<"yes" | "no" | undefined>();
   const [asking, setAsking] = useState(false);
+  const askRef = useRef<HTMLDivElement>(null);
+  const replaceRef = useRef<HTMLButtonElement>(null);
+  const wasAsking = useRef(false);
+  // Opening the question moves focus onto its card; closing it puts focus back on the button that opened it.
+  useEffect(() => {
+    if (asking) askRef.current?.focus();
+    else if (wasAsking.current) replaceRef.current?.focus();
+    wasAsking.current = asking;
+  }, [asking]);
   const address = view?.state === "ready" ? view.address : undefined;
   return (
     <div className="library-address-wrap">
@@ -45,23 +54,29 @@ export function LibraryAddressStrip({ view, shared, onReplace }: LibraryAddressS
             <code className="library-address-url">{maskedWord(address)}</code>
             {!asking && (
               <span className="library-address-actions">
-                {copied && (
+                {copied !== undefined && (
                   <span role="status" className="library-address-said">
-                    Copied
+                    {copied === "yes" ? "Copied" : "Could not copy"}
                   </span>
                 )}
                 <button
                   type="button"
                   className="agent-link"
                   onClick={() => {
-                    void navigator.clipboard.writeText(address).then(() => {
-                      setCopied(true);
-                    });
+                    void navigator.clipboard.writeText(address).then(
+                      () => {
+                        setCopied("yes");
+                      },
+                      () => {
+                        setCopied("no");
+                      },
+                    );
                   }}
                 >
                   Copy
                 </button>
                 <button
+                  ref={replaceRef}
                   type="button"
                   className="agent-link"
                   onClick={() => {
@@ -76,7 +91,13 @@ export function LibraryAddressStrip({ view, shared, onReplace }: LibraryAddressS
         )}
       </div>
       {asking && (
-        <div className="library-address-ask" role="alertdialog" aria-labelledby="library-address-ask-title">
+        <div
+          ref={askRef}
+          tabIndex={-1}
+          className="library-address-ask"
+          role="alertdialog"
+          aria-labelledby="library-address-ask-title"
+        >
           <h3 id="library-address-ask-title">Replace the library address?</h3>
           <p>
             The old address stops working at once. Every cloud project must paste the new line before its
@@ -88,7 +109,7 @@ export function LibraryAddressStrip({ view, shared, onReplace }: LibraryAddressS
               className="library-address-go"
               onClick={() => {
                 setAsking(false);
-                setCopied(false);
+                setCopied(undefined);
                 onReplace();
               }}
             >
