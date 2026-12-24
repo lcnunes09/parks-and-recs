@@ -127,3 +127,72 @@ describe("Renaming a project from a window (spec: tidy-office-panels, Rename a p
     expect(projectNames.view()).toEqual({});
   });
 });
+
+describe("Showing a project under another from a window (spec: match-project-name-and-titles)", () => {
+  it("a window gets the choices with its first picture", async () => {
+    const { port, projectNames } = await setup();
+    projectNames.showUnder("unknown", "parks-and-recs");
+    const { received } = await openWindow(port);
+    await eventually(() => {
+      expect(received[0]).toMatchObject({
+        type: "snapshot",
+        projectAliases: { unknown: "parks-and-recs" },
+      });
+    });
+  });
+
+  it("a choice made in one window reaches every window, and undo does too", async () => {
+    const { port, projectNames } = await setup();
+    const laptop = await openWindow(port);
+    const phone = await openWindow(port);
+    await eventually(() => {
+      expect(phone.received[0]).toMatchObject({ type: "snapshot" });
+    });
+
+    laptop.socket.send(
+      JSON.stringify({ type: "show_project_under", project: "unknown", target: "parks-and-recs" }),
+    );
+    await eventually(() => {
+      expect(phone.received).toContainEqual({
+        type: "project_aliases",
+        aliases: { unknown: "parks-and-recs" },
+      });
+    });
+
+    laptop.socket.send(JSON.stringify({ type: "show_project_under", project: "unknown", target: "" }));
+    await eventually(() => {
+      expect(phone.received).toContainEqual({ type: "project_aliases", aliases: {} });
+    });
+    expect(projectNames.aliases()).toEqual({});
+  });
+
+  it("tells only the asking window when a choice is refused, and changes nothing", async () => {
+    const { port, projectNames } = await setup();
+    const laptop = await openWindow(port);
+    const phone = await openWindow(port);
+    await eventually(() => {
+      expect(phone.received[0]).toMatchObject({ type: "snapshot" });
+    });
+
+    laptop.socket.send(JSON.stringify({ type: "show_project_under", project: "unknown", target: "nobody" }));
+
+    await eventually(() => {
+      expect(laptop.received).toContainEqual({
+        type: "show_under_refused",
+        project: "unknown",
+        reason: "unknown-project",
+      });
+    });
+    expect(phone.received.some((m) => m.type === "show_under_refused")).toBe(false);
+    expect(projectNames.aliases()).toEqual({});
+  });
+
+  it("ignores a choice that is not two plain strings", async () => {
+    const { port, projectNames } = await setup();
+    const { socket } = await openWindow(port);
+    socket.send(JSON.stringify({ type: "show_project_under", project: "unknown", target: 5 }));
+    socket.send(JSON.stringify({ type: "show_project_under", project: "", target: "x" }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(projectNames.aliases()).toEqual({});
+  });
+});

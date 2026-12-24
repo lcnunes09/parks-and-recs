@@ -74,6 +74,7 @@ const panel = (over: {
   features?: FeatureView[];
   threads?: ThreadBoard;
   names?: Record<string, string>;
+  aliases?: Record<string, string>;
   agentVersions?: Readonly<Record<string, number>>;
 }) =>
   buildThreadPanel({
@@ -82,6 +83,7 @@ const panel = (over: {
     features: over.features ?? [],
     threads: over.threads ?? NO_THREADS,
     names: over.names ?? {},
+    ...(over.aliases === undefined ? {} : { aliases: over.aliases }),
     now: NOW,
   });
 
@@ -1902,5 +1904,42 @@ describe("the agent line of a row (shared-agent-library)", () => {
     expect(panelCounts(quiet)).toEqual(
       panelCounts(panel({ threads: { lone: [lone({ live: live() })], waiting: [] } })),
     );
+  });
+});
+
+describe("a project shown under another (spec: match-project-name-and-titles)", () => {
+  const two = (): FeatureView[] => [
+    feature({ project: "next-game", name: "first" }),
+    feature({ project: "ng-cli", name: "second" }),
+  ];
+
+  it("makes one group, one name and one count out of two projects", () => {
+    const { groups } = panel({ features: two(), aliases: { "ng-cli": "next-game" } });
+
+    expect(groups.map((g) => [g.project, g.name, g.rows.length])).toEqual([["next-game", "next-game", 2]]);
+  });
+
+  it("keeps them apart without the choice, and again after it is undone", () => {
+    expect(panel({ features: two() }).groups.map((g) => g.project)).toEqual(["next-game", "ng-cli"]);
+    expect(panel({ features: two(), aliases: {} }).groups).toHaveLength(2);
+  });
+
+  it("shows the group under the name the owner gave the target", () => {
+    const { groups } = panel({
+      features: two(),
+      aliases: { "ng-cli": "next-game" },
+      names: { "next-game": "Next game" },
+    });
+
+    expect(groups.map((g) => g.name)).toEqual(["Next game"]);
+  });
+
+  it("finds both through the filter, by the target or by the project that was shown under it", () => {
+    const aliases = { "ng-cli": "next-game" };
+    const { groups } = panel({ features: two(), aliases });
+
+    expect(visibleGroups(groups, ["next-game"], aliases)).toHaveLength(1);
+    expect(visibleGroups(groups, ["ng-cli"], aliases)).toHaveLength(1);
+    expect(visibleGroups(groups, ["ng-cli"])).toHaveLength(0);
   });
 });

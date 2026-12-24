@@ -46,6 +46,8 @@ export interface ThreadsPanelProps {
   readonly threads: ThreadBoard;
   /** Names you gave projects. */
   readonly names: Readonly<Record<string, string>>;
+  /** Projects shown under another ("Show under"): they group and filter as one. */
+  readonly aliases?: Readonly<Record<string, string>>;
   readonly now: number;
   /** Everything waiting on you, from the same queue as the tab and the N key (so a filter never changes it). */
   readonly count: number;
@@ -487,6 +489,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
     features,
     threads,
     names,
+    ...(props.aliases !== undefined ? { aliases: props.aliases } : {}),
     now,
     ...(pullRequestFacts !== undefined ? { pullRequestFacts } : {}),
     ...(props.pullRequestHealth !== undefined ? { pullRequestHealth: props.pullRequestHealth } : {}),
@@ -503,7 +506,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
   const folding = props.narrow === true && !showFolded;
   const rowsOf = (group: ProjectGroup) =>
     folding ? group.rows.filter((r) => r.state === "needs" || r.roleMissing === true) : group.rows;
-  const visible = visibleGroups(panel.groups, chosen);
+  const visible = visibleGroups(panel.groups, chosen, props.aliases);
   const hidden = visible.reduce((n, g) => n + g.rows.length - rowsOf(g).length, 0);
   const shown = visible.filter((g) => rowsOf(g).length > 0);
   const needRole = panel.groups.reduce((n, g) => n + g.rows.filter((r) => r.roleMissing === true).length, 0);

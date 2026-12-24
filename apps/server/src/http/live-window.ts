@@ -90,7 +90,7 @@ export interface LiveWindowDeps {
   /** Your "Needs you alerts" switches, kept by the office for every window (spec: needs-you-alert). */
   readonly alerts?: Pick<AlertSettings, "view" | "set">;
   /** The names you gave projects, kept by the office for every window (spec: tidy-office-panels). */
-  readonly projectNames?: Pick<ProjectNameSettings, "view" | "rename">;
+  readonly projectNames?: Pick<ProjectNameSettings, "view" | "rename" | "aliases" | "showUnder">;
   /** What is and is not connected, and the environments you named (connect-every-project). */
   readonly connections?: Pick<ConnectionSettings, "view" | "addEnvironment">;
   /** The agent library as the Details page reads it: cards for the list, one agent's words for its pop-up. */
@@ -262,6 +262,16 @@ export function parseRenameMessage(text: string): { project: string; name: strin
   return { project, name };
 }
 
+/** Your choice to show a project under another (an empty target undoes it). Anything but two plain strings is ignored. */
+export function parseShowUnderMessage(text: string): { project: string; target: string } | undefined {
+  const message = parseJson(text);
+  if (message?.type !== "show_project_under") return undefined;
+  const { project, target } = message;
+  if (typeof project !== "string" || typeof target !== "string") return undefined;
+  if (project.length === 0 || project.length > 200 || target.length > 200) return undefined;
+  return { project, target };
+}
+
 const JOIN_ID = /^[0-9a-f]{32}$/;
 
 /** Your Approve or Refuse on a request to join your office. */
@@ -424,7 +434,9 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       features: deps.projection.features(),
       ...(deps.pullRequests !== undefined ? { pullRequests: deps.pullRequests() } : {}),
       threads: deps.projection.threads(),
-      ...(deps.projectNames !== undefined ? { projectNames: deps.projectNames.view() } : {}),
+      ...(deps.projectNames !== undefined
+        ? { projectNames: deps.projectNames.view(), projectAliases: deps.projectNames.aliases() }
+        : {}),
       ...(deps.work !== undefined ? { work: deps.work() } : {}),
       ...(deps.plan !== undefined ? { plan: deps.plan() } : {}),
       ...(deps.officeCode !== undefined ? { officeCode: deps.officeCode.view() } : {}),
@@ -467,6 +479,8 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (message.kind === "connections_changed" && deps.connections !== undefined)
         send({ type: "connections", connections: deps.connections.view() });
       if (message.kind === "project_names_changed") send({ type: "project_names", names: message.names });
+      if (message.kind === "project_aliases_changed")
+        send({ type: "project_aliases", aliases: message.aliases });
     });
     socket.on("close", unsubscribe);
 
@@ -609,6 +623,14 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
         // A refused name is told to this window only, so it can say why; everyone else keeps what they have.
         if (result !== undefined && !result.ok)
           send({ type: "rename_refused", project: rename.project, reason: result.reason });
+        return;
+      }
+      const showUnder = deps.projectNames === undefined ? undefined : parseShowUnderMessage(text);
+      if (showUnder !== undefined) {
+        const result = deps.projectNames?.showUnder(showUnder.project, showUnder.target);
+        // A refused choice is told to this window only, so it can say why; everyone else keeps what they have.
+        if (result !== undefined && !result.ok)
+          send({ type: "show_under_refused", project: showUnder.project, reason: result.reason });
         return;
       }
       const officeCode = deps.officeCode;

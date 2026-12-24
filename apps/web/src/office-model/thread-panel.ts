@@ -10,6 +10,7 @@ import {
   pullRequestUrl,
   modelWords,
   projectLabel,
+  shownUnder,
   readableName,
   showMeTarget,
   stageWord,
@@ -27,6 +28,7 @@ import {
   type PullRequestHealthStatus,
   type PullRequestLines,
   minutesBehind,
+  type ProjectAliases,
   type ProjectNames,
   type WaitingThread,
   ROLE_TO_STAGE,
@@ -209,6 +211,8 @@ export interface ThreadPanelInput {
   readonly features: readonly FeatureView[];
   readonly threads: ThreadBoard;
   readonly names: ProjectNames;
+  /** Projects the owner shows under another ("Show under"): they group, count and filter as one. */
+  readonly aliases?: ProjectAliases;
   readonly now: number;
   /** What GitHub says about pull requests; absent until the office can read them, and then nothing is claimed. */
   readonly pullRequestFacts?: PullRequestFacts;
@@ -936,6 +940,7 @@ export function buildThreadPanel({
   features,
   threads,
   names,
+  aliases = {},
   now,
   pullRequestFacts = NO_FACTS,
   pullRequestHealth = NO_HEALTH,
@@ -994,7 +999,10 @@ export function buildThreadPanel({
   });
   archived.sort((a, b) => b.at - a.at || a.row.key.localeCompare(b.row.key));
   const byProject = new Map<string, PanelRow[]>();
-  for (const r of all) byProject.set(r.project, [...(byProject.get(r.project) ?? []), r]);
+  for (const r of all) {
+    const project = shownUnder(r.project, aliases);
+    byProject.set(project, [...(byProject.get(project) ?? []), r]);
+  }
   const groups = [...byProject.entries()].map(([project, list]): ProjectGroup => {
     const sorted = [...list].sort(
       (a, b) =>
@@ -1025,8 +1033,14 @@ export function buildThreadPanel({
 }
 
 /** The groups the filter shows; an empty choice shows every project. */
-export function visibleGroups(groups: readonly ProjectGroup[], chosen: readonly string[]): ProjectGroup[] {
-  return chosen.length === 0 ? [...groups] : groups.filter((g) => chosen.includes(g.project));
+export function visibleGroups(
+  groups: readonly ProjectGroup[],
+  chosen: readonly string[],
+  aliases: ProjectAliases = {},
+): ProjectGroup[] {
+  // A choice made before two projects were joined still finds the joined group.
+  const keys = chosen.map((key) => shownUnder(key, aliases));
+  return chosen.length === 0 ? [...groups] : groups.filter((g) => keys.includes(g.project));
 }
 
 /**

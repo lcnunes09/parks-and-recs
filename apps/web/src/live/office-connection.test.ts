@@ -718,6 +718,30 @@ describe("project names (tidy-office-panels)", () => {
   });
 });
 
+describe("parseMessage: projects shown under another (match-project-name-and-titles)", () => {
+  it("reads the choices from the picture and from each change, keeping only plain text", () => {
+    const snapshot = JSON.stringify({
+      type: "snapshot",
+      agents: [],
+      team: [],
+      projectAliases: { "ng-cli": "next-game", odd: 5 },
+    });
+
+    expect(parseMessage(snapshot)).toMatchObject({ projectAliases: { "ng-cli": "next-game" } });
+    expect(
+      parseMessage(JSON.stringify({ type: "project_aliases", aliases: { "ng-cli": "next-game" } })),
+    ).toEqual({ type: "project_aliases", aliases: { "ng-cli": "next-game" } });
+    expect(parseMessage(JSON.stringify({ type: "project_aliases", aliases: "no" }))).toBeUndefined();
+  });
+
+  it("reads the office's refusal, only for reasons it knows", () => {
+    const refused = { type: "show_under_refused", project: "ng-cli", reason: "unknown-project" };
+
+    expect(parseMessage(JSON.stringify(refused))).toEqual(refused);
+    expect(parseMessage(JSON.stringify({ ...refused, reason: "because" }))).toBeUndefined();
+  });
+});
+
 describe("parseMessage: connections (connect-every-project)", () => {
   const connections = {
     rows: [{ kind: "computer-app", label: "Claude Code in Ubuntu", state: "connected" }],

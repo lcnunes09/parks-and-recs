@@ -26,6 +26,7 @@ import {
   type HeardProject,
   type LifeView,
   type NeedsYouAlerts,
+  type ProjectAliases,
   type ProjectNames,
   type SeatedMember,
   type WalkTo,
@@ -109,6 +110,8 @@ export type ConnectionEvent =
       readonly projects?: readonly HeardProject[];
       /** The names you gave projects, by the office's name for each (tidy-office-panels). Left out by an older office. */
       readonly projectNames?: ProjectNames;
+      /** Which project each project is shown under ("Show under"). Left out by an older office. */
+      readonly projectAliases?: ProjectAliases;
       /** The Office code card and the requests to join (join-with-office-code). Never the code itself. */
       readonly officeCode?: OfficeCodeView;
       /** Rosa's releases: cards waiting for you, held notes and done (rosa-releases-any-project). */
@@ -150,6 +153,14 @@ export type ConnectionEvent =
   | { readonly type: "projects"; readonly projects: readonly HeardProject[] }
   /** You renamed a project (in this or another window), or went back to its own name. */
   | { readonly type: "project_names"; readonly names: ProjectNames }
+  /** You showed a project under another, or undid it (in this or another window). */
+  | { readonly type: "project_aliases"; readonly aliases: ProjectAliases }
+  /** The office kept things as they were: the project is unknown, or the choice would make a chain or a loop. */
+  | {
+      readonly type: "show_under_refused";
+      readonly project: string;
+      readonly reason: "invalid" | "unknown-project";
+    }
   /** The office kept the old name for a project: yours was invalid or another project already has it. */
   | {
       readonly type: "rename_refused";
@@ -352,6 +363,19 @@ const agentVersionsOf = (value: unknown): AgentVersions | undefined => {
     ),
   );
 };
+/** "Show under" choices: only plain short text, so nothing odd gets kept. */
+const projectAliasesOf = (value: unknown): ProjectAliases | undefined => {
+  if (!isObject(value)) return undefined;
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [string, string] =>
+        typeof entry[1] === "string" &&
+        entry[1].length > 0 &&
+        entry[1].length <= 200 &&
+        entry[0].length <= 200,
+    ),
+  );
+};
 /** Names you gave projects: only plain short text, so nothing odd gets kept. */
 const projectNamesOf = (value: unknown): ProjectNames | undefined => {
   if (!isObject(value)) return undefined;
@@ -384,6 +408,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     const cloudCrew = cloudCrewFlagOf(message.cloudCrew);
     const alerts = parseAlerts(message.alerts);
     const projectNames = projectNamesOf(message.projectNames);
+    const projectAliases = projectAliasesOf(message.projectAliases);
     const threads = threadBoardOf(message.threads);
     const pullRequests = pullRequestReadingOf(message.pullRequests);
     const officeCode = parseOfficeCodeView(message.officeCode);
@@ -413,6 +438,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(threads !== undefined ? { threads } : {}),
       ...(Array.isArray(message.projects) ? { projects: message.projects.filter(isHeardProject) } : {}),
       ...(projectNames !== undefined ? { projectNames } : {}),
+      ...(projectAliases !== undefined ? { projectAliases } : {}),
       ...(officeCode !== undefined ? { officeCode } : {}),
       ...(releases !== undefined ? { releases } : {}),
       ...(connections !== undefined ? { connections } : {}),
@@ -490,6 +516,17 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
   if (message.type === "project_names") {
     const names = projectNamesOf(message.names);
     return names === undefined ? undefined : { type: "project_names", names };
+  }
+  if (message.type === "project_aliases") {
+    const aliases = projectAliasesOf(message.aliases);
+    return aliases === undefined ? undefined : { type: "project_aliases", aliases };
+  }
+  if (
+    message.type === "show_under_refused" &&
+    typeof message.project === "string" &&
+    (message.reason === "invalid" || message.reason === "unknown-project")
+  ) {
+    return { type: "show_under_refused", project: message.project, reason: message.reason };
   }
   if (
     message.type === "rename_refused" &&
@@ -731,6 +768,16 @@ export class OfficeConnection {
   renameProject(project: string, name: string): boolean {
     if (!this.live || this.socket === undefined) return false;
     this.socket.send(JSON.stringify({ type: "rename_project", project, name }));
+    return true;
+  }
+
+  /**
+   * Shows a project under another project's name (an empty target undoes it). The office keeps it and tells every
+   * window. Only on a live connection; returns whether it was sent.
+   */
+  showProjectUnder(project: string, target: string): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "show_project_under", project, target }));
     return true;
   }
 

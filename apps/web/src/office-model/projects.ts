@@ -1,9 +1,11 @@
 import { doingNow } from "./doing-now.ts";
 import {
   projectLabel,
+  shownUnder,
   STATUS,
   type AgentView,
   type HeardProject,
+  type ProjectAliases,
   type ProjectNames,
 } from "@parks-and-recs/core";
 
@@ -12,6 +14,8 @@ export interface ProjectView {
   readonly name: string;
   /** The office's own name for the project, which is what renaming it is keyed by. */
   readonly key: string;
+  /** Projects the owner chose to show under this one ("Show under"), so the card can say so and offer Undo. */
+  readonly alsoShown?: readonly string[];
   /** How many agents in this project are waiting for your OK. */
   readonly waiting: number;
   /** Agents working or waiting in this project right now, with what they are doing. */
@@ -35,15 +39,23 @@ export function projectsView(
   team: readonly (AgentView & { readonly projectKey?: string })[],
   heard?: readonly HeardProject[],
   given: ProjectNames = {},
+  aliases: ProjectAliases = {},
 ): ProjectView[] {
   const byName = new Map<string, AgentView[]>();
   for (const agent of team) {
     // A row from the store carries the office's own name beside the one shown; a bare agent has only its own.
-    const key = agent.projectKey ?? agent.project;
-    if (key === undefined) continue;
+    const own = agent.projectKey ?? agent.project;
+    if (own === undefined) continue;
+    const key = shownUnder(own, aliases);
     byName.set(key, [...(byName.get(key) ?? []), agent]);
   }
-  const lastNoteOf = new Map((heard ?? []).map((project) => [project.name, project.lastNoteAt]));
+  // Two projects shown as one keep the newest note of the two.
+  const lastNoteOf = new Map<string, number | undefined>();
+  for (const project of heard ?? []) {
+    const key = shownUnder(project.name, aliases);
+    const before = lastNoteOf.get(key);
+    lastNoteOf.set(key, Math.max(before ?? 0, project.lastNoteAt) || undefined);
+  }
   const names = new Set<string>(lastNoteOf.keys());
   for (const [name, agents] of byName) {
     if (heard === undefined || agents.some(isActive)) names.add(name);
@@ -52,9 +64,11 @@ export function projectsView(
   const projects = [...names].map((name): ProjectView => {
     const agents = byName.get(name) ?? [];
     const lastNoteAt = lastNoteOf.get(name);
+    const also = Object.keys(aliases).filter((own) => own !== name && shownUnder(own, aliases) === name);
     return {
       name: projectLabel(name, given),
       key: name,
+      ...(also.length > 0 ? { alsoShown: also.sort() } : {}),
       waiting: agents.filter((a) => STATUS[a.state].group === "needs-you").length,
       agents: agents.filter(isActive).map((a) => ({ agentId: a.agentId, doing: doingNow(a) })),
       ...(lastNoteAt !== undefined ? { lastNoteAt } : {}),

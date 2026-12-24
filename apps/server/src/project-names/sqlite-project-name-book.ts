@@ -1,10 +1,14 @@
-import type { ProjectNames } from "@parks-and-recs/core";
+import type { ProjectAliases, ProjectNames } from "@parks-and-recs/core";
 import Database from "better-sqlite3";
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS project_names (
     project TEXT PRIMARY KEY,
     name    TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS project_aliases (
+    project TEXT PRIMARY KEY,
+    shown_under TEXT NOT NULL
   )`;
 
 /**
@@ -44,6 +48,28 @@ export class SqliteProjectNameBook {
          ON CONFLICT (project) DO UPDATE SET name = excluded.name`,
       )
       .run(project, name);
+  }
+
+  loadAliases(): ProjectAliases {
+    const rows = this.db.prepare("SELECT project, shown_under FROM project_aliases").all() as readonly {
+      readonly project: string;
+      readonly shown_under: string;
+    }[];
+    return Object.fromEntries(rows.map((row) => [row.project, row.shown_under]));
+  }
+
+  /** An empty target removes the choice (undo). */
+  saveAlias(project: string, shownUnder: string): void {
+    if (shownUnder === "") {
+      this.db.prepare("DELETE FROM project_aliases WHERE project = ?").run(project);
+      return;
+    }
+    this.db
+      .prepare(
+        `INSERT INTO project_aliases (project, shown_under) VALUES (?, ?)
+         ON CONFLICT (project) DO UPDATE SET shown_under = excluded.shown_under`,
+      )
+      .run(project, shownUnder);
   }
 
   close(): void {

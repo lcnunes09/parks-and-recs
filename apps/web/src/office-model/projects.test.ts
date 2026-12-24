@@ -175,3 +175,35 @@ describe("projectsView for work that is not code (tidy-office-panels)", () => {
     });
   });
 });
+
+describe("projectsView with a project shown under another (spec: match-project-name-and-titles)", () => {
+  it("makes one card with one count out of both", () => {
+    const team: AgentView[] = [
+      { agentId: "a", state: "blocked", project: "next-game" },
+      { agentId: "b", state: "blocked", project: "ng-cli" },
+    ];
+
+    const projects = projectsView(team, undefined, {}, { "ng-cli": "next-game" });
+
+    expect(projects.map((p) => [p.key, p.waiting, p.agents.length])).toEqual([["next-game", 2, 2]]);
+  });
+
+  it("merges the office's own list of heard projects too, keeping the newest note", () => {
+    const heard: HeardProject[] = [
+      { name: "next-game", lastNoteAt: 10 },
+      { name: "ng-cli", lastNoteAt: 20 },
+    ];
+
+    const projects = projectsView([], heard, {}, { "ng-cli": "next-game" });
+
+    expect(projects.map((p) => [p.key, p.lastNoteAt])).toEqual([["next-game", 20]]);
+  });
+
+  it("lists the projects shown under a card, so the owner can undo", () => {
+    const team: AgentView[] = [{ agentId: "b", state: "thinking", project: "ng-cli" }];
+
+    const [card] = projectsView(team, undefined, {}, { "ng-cli": "next-game" });
+
+    expect(card?.alsoShown).toEqual(["ng-cli"]);
+  });
+});
