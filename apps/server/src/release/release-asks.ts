@@ -9,7 +9,7 @@ import {
   type ReleaseRequestStatus,
 } from "@parks-and-recs/core";
 import type { SeenAsk, SqliteAskBook } from "./ask-book.ts";
-import { decideAsk, type HeldReason, type KnownThread } from "./ask-checks.ts";
+import { type AskOutcome, decideAsk, type HeldReason, type KnownThread } from "./ask-checks.ts";
 import type { HistoryEntry } from "./history.ts";
 import type { AskedBy, ReleaseEntry } from "./release-desk.ts";
 
@@ -245,16 +245,7 @@ export class ReleaseAsks {
       return;
     }
     const { request } = parsed;
-    const outcome = decideAsk({
-      request,
-      askedAt: row.at,
-      now: now(),
-      connected: this.#deps.connected,
-      thread: this.#deps.thread,
-      notNow: (repo, version) => book.notNowSince(repo, version, now() - RELEASE_REQUEST_LIMITS.notNowMs),
-      openCard: this.#deps.openCard,
-      ...(this.#deps.settled === undefined ? {} : { settled: this.#deps.settled }),
-    });
+    const outcome = this.#decide(request, row.at);
     if (outcome.kind === "already-published") {
       book.markSeen({ id: row.id, outcome: "already-published", request, at: row.at });
       book.addRefused(now());
@@ -298,6 +289,39 @@ export class ReleaseAsks {
       return this.#tell(row.id, "card-open", {});
     }
     await this.#openCard(row.id, request, row.at, now(), true);
+  }
+
+  /** The office's own checks for one request, the same at pick-up and when a held request is looked at again. */
+  #decide(request: ReleaseRequest, askedAt: number): AskOutcome {
+    const { book, now } = this.#deps;
+    return decideAsk({
+      request,
+      askedAt,
+      now: now(),
+      connected: this.#deps.connected,
+      thread: this.#deps.thread,
+      notNow: (repo, version) => book.notNowSince(repo, version, now() - RELEASE_REQUEST_LIMITS.notNowMs),
+      openCard: this.#deps.openCard,
+      ...(this.#deps.settled === undefined ? {} : { settled: this.#deps.settled }),
+    });
+  }
+
+  /**
+   * The office reads requests and the threads' own notes on separate rounds, so a request can be read a moment
+   * before the notes of the thread that sent it. Held requests are therefore checked again, with exactly the same
+   * checks: one whose thread is now known (right project, right role) opens its card as recognised. A thread the
+   * office still has not heard from, or one that is another role or project, stays held. Returns how many opened.
+   */
+  async recheckHeld(): Promise<number> {
+    const { book } = this.#deps;
+    let opened = 0;
+    for (const held of book.held()) {
+      if (this.#decide(held.request, held.at).kind !== "open") continue;
+      book.removeHeld(held.id);
+      await this.#openCard(held.id, held.request, held.at, held.pickedUpAt, true);
+      opened += 1;
+    }
+    return opened;
   }
 
   async #openCard(

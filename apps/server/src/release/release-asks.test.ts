@@ -333,6 +333,47 @@ describe("the held list", () => {
   });
 });
 
+describe("a held request whose thread is heard from afterwards", () => {
+  beforeEach(async () => {
+    // The office read the request before it had caught up with the thread's own notes.
+    s.state.thread = undefined;
+    await s.asks.take([row("a", {}, { version: "v2.0.0" })]);
+    s.answers.length = 0;
+  });
+
+  it("opens the card as recognised once the office has heard from that thread, and tells the asker", async () => {
+    s.state.thread = { project: "project", role: "release-keeper", lastEventAt: NOW - HOUR };
+    const opened = await s.asks.recheckHeld();
+
+    expect(opened).toBe(1);
+    expect(s.asks.held()).toEqual([]);
+    expect(s.opened[0]).toMatchObject({ askedBy: { recognised: true, version: "v2.0.0" } });
+    expect(s.answers[0]).toMatchObject({ id: "a", status: "card-open" });
+  });
+
+  it("keeps holding it while the office still has not heard from the thread", async () => {
+    expect(await s.asks.recheckHeld()).toBe(0);
+    expect(s.opened).toEqual([]);
+    expect(s.asks.held()).toHaveLength(1);
+  });
+
+  it("keeps holding it when the thread turns out to be another role or another project", async () => {
+    s.state.thread = { project: "project", role: "builder", lastEventAt: NOW - HOUR };
+    expect(await s.asks.recheckHeld()).toBe(0);
+    s.state.thread = { project: "other", role: "release-keeper", lastEventAt: NOW - HOUR };
+    expect(await s.asks.recheckHeld()).toBe(0);
+    expect(s.opened).toEqual([]);
+    expect(s.asks.held()).toHaveLength(1);
+  });
+
+  it("does not open a second card when one is already open for the project", async () => {
+    s.state.thread = { project: "project", role: "release-keeper", lastEventAt: NOW - HOUR };
+    s.state.open = "e9";
+    expect(await s.asks.recheckHeld()).toBe(0);
+    expect(s.opened).toEqual([]);
+  });
+});
+
 describe("held requests that grow old or too many", () => {
   it("expires a held request more than a day old: it leaves the list, a history line is written, the asker is told", async () => {
     s.state.thread = undefined;
