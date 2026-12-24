@@ -8,9 +8,9 @@ before and after it is built. This change draws nothing.
 
 Do these before anything else. They need no drawing, and today's 8-desk wings already seat the extra hires.
 
-- [ ] 0.1 Failing tests: the office and the relay accept any number of introductions and hires; `too-many-hired` and `too-many-waiting` no longer exist; the Hire card has no "of N" sentence; the relay's size and rate protection stays and a flood loses no held request
-- [ ] 0.2 Failing tests: an extra is hired for every thread whose role has nobody free (names keep running: "Nova 2"); no thread is shown as waiting; two projects with three Builder threads each show six Builders
-- [ ] 0.3 Failing tests: `max_extras` is optional and counts for each role; absent means no limit, zero means never hire, a thread past a set limit shows as working with no desk yet; `team/roster.yaml` loses its default line; update the temporary teammates and onboarding scenarios that say "four in total", "the limit is reached", "12" and "5", and write the release-note line about it
+- [x] 0.1 Failing tests: the office and the relay accept any number of introductions and hires; `too-many-hired` and `too-many-waiting` no longer exist; the Hire card has no "of N" sentence; the relay's size and rate protection stays and a flood loses no held request
+- [x] 0.2 Failing tests: an extra is hired for every thread whose role has nobody free (names keep running: "Nova 2"); no thread is shown as waiting; two projects with three Builder threads each show six Builders
+- [x] 0.3 Failing tests: `max_extras` is optional and counts for each role; absent means no limit, zero means never hire, a thread past a set limit shows as working with no desk yet; `team/roster.yaml` loses its default line; update the temporary teammates and onboarding scenarios that say "four in total", "the limit is reached", "12" and "5", and write the release-note line about it
 - [ ] 0.4 Failing tests: a late window sees the same count of people at work; the Control tower shows "N people at work" in calm grey (the line itself is drawn with the Control tower, not a new screen)
 
 ## 1. Seats and places (core, pure)
@@ -20,12 +20,12 @@ Do these before anything else. They need no drawing, and today's 8-desk wings al
 - [ ] 1.3 Failing tests: a hire's desk never moves, including after a reload and after another hire is let go; the 13th hire gets the first desk of block 2 and nobody moves
 - [ ] 1.4 Failing tests: the seat order in the spec, one table of rules; a needs-you thread in a full role room displaces the least-recent quiet person, who re-seats elsewhere, and nobody else moves
 - [ ] 1.5 Failing tests: an extra takes a role hot desk, then a desk in one of its role's pods, adding a pod when all are full; nine Builder extras sit in three pods; the same notes give the same seats on two computers
-- [ ] 1.6 Property test: for any list of people, adding one person never changes the position of any place that already existed (growth only adds), and the order of the streets never changes once built; a place owns its floor, north wall and east wall, so a new place only borrows walls that stand
+- [x] 1.6 Property test: for any list of people, adding one person never changes the position of any place that already existed (growth only adds), and the order of the streets never changes once built; a place owns its floor, north wall and east wall, so a new place only borrows walls that stand
 - [ ] 1.7 Failing tests: the built list is ordered; two computers with different orders converge on the earlier stamp; a street's order survives a reload
 
 ## 2. Built and kept (core, pure)
 
-- [ ] 2.1 Failing tests: a hires block is built at the first hire it is needed for, and a role's pod at its first extra needing one; neither is built before; built places stay after everyone leaves
+- [x] 2.1 Failing tests: a hires block is built at the first hire it is needed for, and a role's pod at its first extra needing one; neither is built before; built places stay after everyone leaves
 - [ ] 2.2 Failing tests: nobody is ever without a seat, however many people are given (up to 200 in the test)
 
 ## 3. Labels (web model, pure)
