@@ -212,3 +212,24 @@ export function placeIdOf(seatId: string): string | undefined {
   const id = seatId.slice(0, cut);
   return HIRES_ID.test(id) || POD_ID.test(id) ? id : undefined;
 }
+
+/** One entry of the stored built list: the place and when it was first built. */
+export interface BuiltEntry {
+  readonly id: string;
+  readonly stamp: number;
+}
+
+/**
+ * Pure: joins the built lists of two computers. A place keeps the earlier stamp, and the list is ordered by stamp
+ * (then by id), so both computers converge on one order, and a street keeps its position once built.
+ */
+export function mergeBuilt(...lists: readonly (readonly BuiltEntry[])[]): BuiltEntry[] {
+  const earliest = new Map<string, number>();
+  for (const entry of lists.flat()) {
+    const known = earliest.get(entry.id);
+    if (known === undefined || entry.stamp < known) earliest.set(entry.id, entry.stamp);
+  }
+  return [...earliest]
+    .map(([id, stamp]) => ({ id, stamp }))
+    .sort((a, b) => a.stamp - b.stamp || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
