@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { GUIDE_VERSION } from "../guide/version.ts";
 import { STANDING_RULES, connectionRows, rulesToPaste, type ConnectionInputs } from "./rows.ts";
 
 const DAY = 86_400_000;
@@ -286,5 +287,39 @@ describe("cloud projects and the rules block (report-project-name-for-every-thre
     expect(behind.everythingConnected).toBe(true);
     for (const row of behind.rows.filter((r) => r.kind === "cloud-project"))
       expect(row.state).toBe("connected");
+  });
+});
+
+describe("connection rows: which rules version a cloud project follows (match-project-name-and-titles)", () => {
+  const cloud = (over: Partial<ConnectionInputs>) =>
+    rows({ cloudProjects: ["next-game"], ...over }).rows.find((r) => r.kind === "cloud-project");
+
+  it("says 'version N, current' when the project's threads report the current version", () => {
+    const row = cloud({ cloudProjectGuideVersions: { "next-game": GUIDE_VERSION } });
+    expect(row).toMatchObject({ rules: "current", guideVersion: GUIDE_VERSION });
+    expect(row?.note).toBe(`Rules version ${String(GUIDE_VERSION)}, current.`);
+  });
+
+  it("says 'version N, behind', lists the project, and offers the copy, when the version is older", () => {
+    const result = rows({
+      cloudProjects: ["next-game"],
+      cloudProjectGuideVersions: { "next-game": 5 },
+    });
+    const row = result.rows.find((r) => r.kind === "cloud-project");
+    expect(row).toMatchObject({ rules: "behind", guideVersion: 5 });
+    expect(row?.note).toBe(`Rules version 5, behind (current is ${String(GUIDE_VERSION)}).`);
+    expect(row?.fix?.text).toBe(rulesToPaste());
+    expect(result.rulesBehind).toEqual(["next-game"]);
+  });
+
+  it("says it cannot tell when nothing was reported, as before", () => {
+    const row = cloud({});
+    expect(row?.rules).toBe("unknown");
+    expect(row).not.toHaveProperty("guideVersion");
+    expect(row?.note).toMatch(/cannot tell/);
+  });
+
+  it("keeps the older state-a-name reading when no version was reported but a name was stated", () => {
+    expect(cloud({ cloudProjectsStatingName: ["next-game"] })?.rules).toBe("current");
   });
 });

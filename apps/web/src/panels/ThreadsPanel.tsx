@@ -195,7 +195,7 @@ function Row({
             </>
           )}
           {row.doing !== undefined && <span className="doing"> · {row.doing}</span>}
-          {row.fixWords !== undefined && row.titleMissing !== true && (
+          {row.fixWords !== undefined && (row.titleMissing !== true || row.standIn === true) && (
             <span className="role-mark needs-fixing">
               <FixMark />
               {row.fixWords}
