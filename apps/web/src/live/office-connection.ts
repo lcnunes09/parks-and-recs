@@ -2,6 +2,7 @@ import {
   type LibraryCard,
   AGENT_SLUG,
   type LibraryDetail,
+  type LibraryAddressView,
   type LibraryHistoryEntry,
   type LibraryDraft,
   type LibraryResult,
@@ -32,6 +33,7 @@ import {
 import {
   parseLibraryCards,
   parseLibraryDetail,
+  parseLibraryAddress,
   parseLibraryHistory,
   parseLibraryResult,
 } from "../office-model/library-view.ts";
@@ -124,6 +126,8 @@ export type ConnectionEvent =
   | { readonly type: "releases"; readonly releases: ReleasesView }
   /** The library changed: its cards again. */
   | { readonly type: "library"; readonly library: readonly LibraryCard[] }
+  /** The shared library address (or why there is none), for the strip on Details. */
+  | { readonly type: "library_address"; readonly view: LibraryAddressView }
   /** The kept versions of one agent, for History. */
   | {
       readonly type: "library_history";
@@ -428,6 +432,10 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     const versions = parseLibraryHistory(message.versions);
     return versions === undefined ? undefined : { type: "library_history", slug: message.slug, versions };
   }
+  if (message.type === "library_address") {
+    const view = parseLibraryAddress(message);
+    return view === undefined ? undefined : { type: "library_address", view };
+  }
   if (message.type === "library_result") {
     const result = parseLibraryResult(message);
     return result === undefined ? undefined : { type: "library_result", result };
@@ -669,6 +677,13 @@ export class OfficeConnection {
   requestLibraryHistory(slug: string): boolean {
     if (!this.live || this.socket === undefined) return false;
     this.socket.send(JSON.stringify({ type: "library_history", slug }));
+    return true;
+  }
+
+  /** Asks for the shared library address; the answer is a library_address message. */
+  requestLibraryAddress(replace = false): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: replace ? "library_address_replace" : "library_address" }));
     return true;
   }
 

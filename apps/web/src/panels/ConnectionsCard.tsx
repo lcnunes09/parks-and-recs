@@ -50,6 +50,29 @@ function whyWords(row: ConnectionRow): string | undefined {
 }
 
 /** What to do after Copy, said in the row (never in a pop-up). */
+const hasLibraryLine = (row: ConnectionRow): boolean =>
+  row.kind === "cloud-project" && row.fix !== undefined && LIBRARY_LINE.test(row.fix.text);
+
+/** The button's words: with the library line it says so, and after a copy it offers Copy again. */
+function copyWords(row: ConnectionRow, copied: boolean): string {
+  if (hasLibraryLine(row)) return copied ? "Copy again" : "Copy rules and library line";
+  if (copied) return "Copied";
+  return row.kind === "cloud-project" ? "Copy rules" : "Copy";
+}
+
+/** The line that holds the owner's library address in a copy for a cloud project. */
+const LIBRARY_LINE = /^Agent library: (\S+)$/m;
+
+/** The preview of what is copied: the same text, with the address word cut to four characters and dots. */
+function maskedPreview(text: string): string {
+  return text.replace(LIBRARY_LINE, (_line, address: string) => `Agent library: ${maskedAddress(address)}`);
+}
+
+function maskedAddress(address: string): string {
+  const cut = address.lastIndexOf("/") + 1;
+  return `${address.slice(0, cut)}${address.slice(cut, cut + 4)}••••••`;
+}
+
 function afterCopyWords(row: ConnectionRow): string {
   if (row.kind === "cloud-project") return `Copied. Paste it into ${row.label}'s instructions in Claude.`;
   if (row.kind === "cloud-environment")
@@ -289,7 +312,7 @@ export function ConnectionsCard({
                     copy(row);
                   }}
                 >
-                  {mine !== undefined && !mine.blocked ? "Copied" : isRules ? "Copy rules" : "Copy"}
+                  {copyWords(row, mine !== undefined && !mine.blocked)}
                 </button>
               </div>
               {mine !== undefined && (
@@ -299,8 +322,10 @@ export function ConnectionsCard({
               )}
               {isRules && (
                 <details className="conn-sample">
-                  <summary>What it says</summary>
-                  <pre>{row.fix.text}</pre>
+                  <summary>
+                    {hasLibraryLine(row) ? `What gets copied for ${row.label}` : "What it says"}
+                  </summary>
+                  <pre>{maskedPreview(row.fix.text)}</pre>
                 </details>
               )}
             </div>

@@ -17,6 +17,7 @@ import {
   type PullRequestReading,
   type WalkTo,
   type WorkView,
+  type LibraryAddressView,
 } from "@parks-and-recs/core";
 import { OFF, type BudgetReport } from "../budget/report.ts";
 import type { EventBus } from "../bus/event-bus.ts";
@@ -97,6 +98,11 @@ export interface LiveWindowDeps {
     AgentLibrary,
     "cards" | "detail" | "save" | "createNamed" | "useDefault" | "restore" | "historyView"
   >;
+  /** The shared library address: read it, or make a new one (the old one stops). Left out, windows get none. */
+  readonly libraryAddress?: {
+    readonly read: () => Promise<LibraryAddressView>;
+    readonly replace: () => Promise<LibraryAddressView>;
+  };
   /** Each library agent's current version by name, so a row can say a newer one exists (shared-agent-library). */
   readonly agentVersions?: () => Record<string, number>;
   /** The office code: the card, the requests to join and the owner's answers (join-with-office-code). */
@@ -350,6 +356,12 @@ function parseLibraryRequest(text: string): LibraryRequest | undefined {
   return undefined;
 }
 
+/** `{"type":"library_address"}` asks for the address; `library_address_replace` makes a new one. */
+function parseAddressAsk(text: string): "read" | "replace" | undefined {
+  const type = parseJson(text)?.type;
+  return type === "library_address" ? "read" : type === "library_address_replace" ? "replace" : undefined;
+}
+
 /** `{"type":"library_history","slug":"builder"}`: which agent's kept versions the window wants. */
 function parseLibraryHistory(text: string): string | undefined {
   const message = parseJson(text);
@@ -540,6 +552,20 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
           agent === undefined
             ? { type: "library_agent", slug: open, agent: null }
             : { type: "library_agent", slug: open, agent },
+        );
+        return;
+      }
+      const addressAsk = deps.libraryAddress === undefined ? undefined : parseAddressAsk(text);
+      if (addressAsk !== undefined && deps.libraryAddress !== undefined) {
+        // Only the asking window hears the address, and it never travels in the broadcast snapshot.
+        const ask = addressAsk === "replace" ? deps.libraryAddress.replace : deps.libraryAddress.read;
+        void ask().then(
+          (view) => {
+            send({ type: "library_address", ...view });
+          },
+          () => {
+            send({ type: "library_address", state: "unavailable" });
+          },
         );
         return;
       }

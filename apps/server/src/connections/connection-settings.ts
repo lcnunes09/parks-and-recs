@@ -24,6 +24,8 @@ export interface ConnectionSettingsDeps {
   readonly sessions: () => Iterable<SessionSource>;
   /** The signed setup line for a cloud environment, when the office has one. */
   readonly setupLine?: () => string | undefined;
+  /** The shared library address as last known, so the copy for a cloud project can end with its line. */
+  readonly libraryAddress?: () => string | undefined;
   /** What this computer says about its own connection, given the projects that have reported. Left out in tests. */
   readonly scan?: (reportedProjects: readonly string[]) => ComputerScan;
 }
@@ -75,6 +77,7 @@ export class ConnectionSettings {
     const sources = cloudSourcesFrom(all);
     const computer = this.computer(all);
     const setupLine = this.deps.setupLine?.();
+    const libraryAddress = this.deps.libraryAddress?.();
     const now = this.deps.clock.now().getTime();
     const connections = connectionRows({
       now,
@@ -89,6 +92,7 @@ export class ConnectionSettings {
       cloudProjects: sources.cloudProjects,
       cloudProjectsStatingName: sources.cloudProjectsStatingName,
       ...(setupLine === undefined ? {} : { setupLine }),
+      ...(libraryAddress === undefined ? {} : { libraryAddress }),
     });
     // Counts of what cloud threads were heard in the last hour, so a thread that is missing can be told from one that never came.
     return { ...connections, hearing: cloudHearing(this.deps.sessions(), now) };

@@ -3,6 +3,7 @@ import type {
   HeardProject,
   LibraryCard,
   LibraryDetail,
+  LibraryAddressView,
   LibraryHistoryEntry,
   LibraryResult,
   PullRequestReading,
@@ -117,6 +118,8 @@ export interface OfficeState {
   /** The office's last answer to a save, create or reset in this window. */
   readonly libraryResult: LibraryResult | undefined;
   readonly clearLibraryResult: () => void;
+  /** The library address the office told this window, once it did. */
+  readonly libraryAddress: LibraryAddressView | undefined;
   /** The kept versions of the open agent, once the office sent them. */
   readonly libraryHistory:
     { readonly slug: string; readonly versions: readonly LibraryHistoryEntry[] } | undefined;
@@ -213,6 +216,7 @@ export function createOfficeStore({
     libraryOpen: undefined,
     libraryResult: undefined,
     libraryHistory: undefined,
+    libraryAddress: undefined,
     clearLibraryResult: () => {
       set({ libraryResult: undefined });
     },
@@ -263,6 +267,9 @@ export function createOfficeStore({
           return;
         case "connections":
           set({ connections: event.connections });
+          return;
+        case "library_address":
+          set({ libraryAddress: event.view });
           return;
         case "library_history":
           if (get().libraryOpen?.slug === event.slug)

@@ -22,7 +22,14 @@ const apps: OfficeApp[] = [];
 type Extras = Partial<
   Pick<
     OfficeAppDeps,
-    "device" | "cloudCrew" | "relayRefused" | "work" | "plan" | "agentLibrary" | "agentVersions"
+    | "device"
+    | "cloudCrew"
+    | "relayRefused"
+    | "work"
+    | "plan"
+    | "agentLibrary"
+    | "agentVersions"
+    | "libraryAddress"
   >
 >;
 
@@ -426,6 +433,55 @@ describe("GET /live", () => {
         ]);
       });
       expect(library.effective("ios-builder")?.definition.rules).toBe("## Role\nYou build.");
+    });
+
+    it("tells the asking window the library address, and a new one after Replace", async () => {
+      const library = realLibrary();
+      let current = "a".repeat(32);
+      const address = {
+        read: () =>
+          Promise.resolve({ state: "ready" as const, address: `https://relay.example/l/${current}` }),
+        replace: () => {
+          current = "b".repeat(32);
+          return Promise.resolve({ state: "ready" as const, address: `https://relay.example/l/${current}` });
+        },
+      };
+      const { port } = await setup({ agentLibrary: library, libraryAddress: address });
+      const { socket, received } = await openWindow(port);
+      socket.send(TOKEN);
+      await eventually(() => {
+        expect(received[0]).toMatchObject({ type: "snapshot" });
+      });
+      const answers = () => received.filter((m) => (m as { type?: string }).type === "library_address");
+      socket.send(JSON.stringify({ type: "library_address" }));
+      await eventually(() => {
+        expect(answers()).toEqual([
+          { type: "library_address", state: "ready", address: `https://relay.example/l/${"a".repeat(32)}` },
+        ]);
+      });
+      socket.send(JSON.stringify({ type: "library_address_replace" }));
+      await eventually(() => {
+        expect(answers()).toHaveLength(2);
+      });
+      expect(answers()[1]).toMatchObject({ address: `https://relay.example/l/${"b".repeat(32)}` });
+    });
+
+    it("says the address needs sharing when the office cannot make one", async () => {
+      const library = realLibrary();
+      const address = {
+        read: () => Promise.resolve({ state: "needs-sharing" as const }),
+        replace: () => Promise.resolve({ state: "needs-sharing" as const }),
+      };
+      const { port } = await setup({ agentLibrary: library, libraryAddress: address });
+      const { socket, received } = await openWindow(port);
+      socket.send(TOKEN);
+      await eventually(() => {
+        expect(received[0]).toMatchObject({ type: "snapshot" });
+      });
+      socket.send(JSON.stringify({ type: "library_address" }));
+      await eventually(() => {
+        expect(received).toContainEqual({ type: "library_address", state: "needs-sharing" });
+      });
     });
 
     it("takes a save with rules as long as the editor allows (8 KB), not only a short one", async () => {

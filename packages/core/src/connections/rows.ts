@@ -73,6 +73,8 @@ export interface ConnectionInputs {
   readonly cloudProjects: readonly string[];
   /** The cloud projects whose threads state their own project name (they follow guide version 5). */
   readonly cloudProjectsStatingName?: readonly string[];
+  /** The shared library address; its line is added to the copy for a cloud project. Left out: no line. */
+  readonly libraryAddress?: string;
   /** The signed setup line to paste into a cloud environment, when there is one. */
   readonly setupLine?: string;
 }
@@ -92,6 +94,10 @@ const DAY = 86_400_000;
 
 export const CONNECTIONS_FOOTNOTE =
   "Environments that were never named or heard from cannot be listed. Add one to have it checked.";
+
+/** With a library address, the card's footnote tells the once-only paste instead (shared-agent-library). */
+export const LIBRARY_FOOTNOTE =
+  "Each cloud project pastes this once. After that, changes to your agents reach its threads on their own. Environments that were never named or heard from cannot be listed. Add one to have it checked.";
 
 const SETUP_COMMAND: ConnectionFix = { where: "In Ubuntu", text: "npm run office:connect-claude" };
 
@@ -219,12 +225,12 @@ export function connectionRows(input: ConnectionInputs): Connections {
       label,
       state: "connected",
       rules,
-      ...(rules === "current"
+      ...(rules === "current" && input.libraryAddress === undefined
         ? {}
         : {
             fix: {
               where: "In this project's instructions (cloud threads do not read your personal file)",
-              text: rulesToPaste(),
+              text: rulesToPaste(input.libraryAddress),
             },
           }),
       note: rulesNote(rules),
@@ -240,6 +246,6 @@ export function connectionRows(input: ConnectionInputs): Connections {
     rulesBehind,
     notConnectedCount,
     everythingConnected: notConnectedCount === 0 && !rows.some((row) => row.state === "not-on-list"),
-    footnote: CONNECTIONS_FOOTNOTE,
+    footnote: input.libraryAddress === undefined ? CONNECTIONS_FOOTNOTE : LIBRARY_FOOTNOTE,
   };
 }

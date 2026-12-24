@@ -220,6 +220,36 @@ describe("connection rows: the states the card draws", () => {
   });
 });
 
+describe("the library line in a cloud project's copy (shared-agent-library)", () => {
+  const address = `https://relay.example/l/${"a".repeat(32)}`;
+
+  it("ends the copy with the library line when the office has an address", () => {
+    const result = rows({ cloudProjects: ["Hub site"], libraryAddress: address });
+    const text = result.rows.find((r) => r.kind === "cloud-project")?.fix?.text;
+    expect(text).toBe(rulesToPaste(address));
+    expect(text?.split("\n").at(-1)).toBe(`Agent library: ${address}`);
+  });
+
+  it("offers the copy even when the rules are current, so the line can be added", () => {
+    const result = rows({
+      cloudProjects: ["Hub site"],
+      cloudProjectsStatingName: ["Hub site"],
+      libraryAddress: address,
+    });
+    expect(result.rows.find((r) => r.kind === "cloud-project")?.fix?.text).toBe(rulesToPaste(address));
+  });
+
+  it("says that each cloud project pastes this once, only when there is an address", () => {
+    expect(rows({ libraryAddress: address }).footnote).toMatch(/^Each cloud project pastes this once/);
+    expect(rows({}).footnote).not.toMatch(/pastes this once/);
+  });
+
+  it("leaves the line out when there is no address", () => {
+    const result = rows({ cloudProjects: ["Hub site"] });
+    expect(result.rows.find((r) => r.kind === "cloud-project")?.fix?.text).not.toContain("Agent library");
+  });
+});
+
 describe("cloud projects and the rules block (report-project-name-for-every-thread)", () => {
   const projectRow = (result: ReturnType<typeof rows>, label: string) =>
     result.rows.find((r) => r.kind === "cloud-project" && r.label === label);

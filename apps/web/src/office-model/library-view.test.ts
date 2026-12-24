@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DIFF_MAX_LINES,
+  parseLibraryAddress,
   MAX_RECOMMENDED_PROJECTS,
   projectsForLibrary,
   diffLines,
@@ -188,6 +189,30 @@ describe("Compare: lines removed and added", () => {
     const out = diffLines(lines, `${lines}\nmore`);
     expect(out?.filter((line) => line.kind !== "same")).toEqual([{ kind: "added", text: "more" }]);
     expect(Date.now() - started).toBeLessThan(2000);
+  });
+});
+
+describe("the library address the office sends", () => {
+  const word = "ab".repeat(16);
+  it("accepts a web address that ends in /l/ and 32 hex characters, and the two plain states", () => {
+    expect(parseLibraryAddress({ state: "ready", address: `https://r.example/l/${word}` })).toEqual({
+      state: "ready",
+      address: `https://r.example/l/${word}`,
+    });
+    expect(parseLibraryAddress({ state: "needs-sharing" })).toEqual({ state: "needs-sharing" });
+    expect(parseLibraryAddress({ state: "unavailable" })).toEqual({ state: "unavailable" });
+  });
+
+  it("refuses anything else", () => {
+    for (const address of [
+      `javascript:alert(1)//l/${word}`,
+      `https://r.example/l/${word}/index`,
+      "https://r.example/l/short",
+      `https://r.example/ l/${word}`,
+      3,
+    ])
+      expect(parseLibraryAddress({ state: "ready", address })).toBeUndefined();
+    expect(parseLibraryAddress({ state: "other" })).toBeUndefined();
   });
 });
 

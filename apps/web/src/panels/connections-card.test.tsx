@@ -237,6 +237,38 @@ describe("the Connections card", () => {
     expect(screen.getByText(/cannot see whether these are already there, so no state is shown/)).toBeTruthy();
   });
 
+  it("copies the rules and the library line, shows the preview with the address masked, then offers Copy again", async () => {
+    const board = clipboard();
+    const word = "q7k2".padEnd(32, "b");
+    const address = `https://relay.example/l/${word}`;
+    render(
+      <ConnectionsCard
+        connections={view({
+          cloudProjects: ["Hub site"],
+          libraryAddress: address,
+          computerApps: [{ name: "x", connected: false }],
+        })}
+        now={NOW}
+        clipboard={board}
+      />,
+    );
+    const row = screen.getByText("Hub site").closest("li") as HTMLElement;
+    const button = within(row).getByRole("button", { name: "Copy rules for Hub site" });
+    expect(button.textContent).toBe("Copy rules and library line");
+    const preview = within(row).getByText("What gets copied for Hub site").closest("details") as HTMLElement;
+    expect(preview.querySelector("pre")?.textContent).toContain(
+      "Agent library: https://relay.example/l/q7k2••••••",
+    );
+    expect(preview.textContent).not.toContain(word);
+    fireEvent.click(button);
+    await waitFor(() => {
+      expect(board.writeText).toHaveBeenCalledWith(rulesToPaste(address));
+    });
+    await waitFor(() => {
+      expect(button.textContent).toBe("Copy again");
+    });
+  });
+
   it("says copy is blocked, and keeps the line selectable, when the browser refuses", async () => {
     const board = { writeText: vi.fn(() => Promise.reject(new Error("no"))) };
     render(

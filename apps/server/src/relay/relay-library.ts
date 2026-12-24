@@ -1,4 +1,4 @@
-import type { LibraryRecord } from "@parks-and-recs/core";
+import type { LibraryAddressView, LibraryRecord } from "@parks-and-recs/core";
 import { failureDelay, unavailable } from "./backoff.ts";
 import type { RelaySettings } from "./relay-collector.ts";
 import type { Fetcher } from "./relay-release-requests.ts";
@@ -138,6 +138,31 @@ export function putLibraryAgentOnRelay(
     if (!response.ok) throw unavailable(response);
     return true;
   };
+}
+
+/**
+ * What a window is told about the library address. Without a computer key (or a relay) nothing is shared, so the
+ * answer is "needs sharing"; a relay that does not answer is "unavailable". The address is the relay's own web
+ * address plus the 32-hex word; threads add `/index` or `/<agent>` themselves.
+ */
+export function libraryAddressView(
+  settings: RelaySettings | undefined,
+  computerKey: string | undefined,
+  doFetch: Fetcher = fetch,
+): {
+  readonly read: () => Promise<LibraryAddressView>;
+  readonly replace: () => Promise<LibraryAddressView>;
+} {
+  const ask = (replace: boolean) => async (): Promise<LibraryAddressView> => {
+    if (settings === undefined || computerKey === undefined) return { state: "needs-sharing" };
+    try {
+      const id = await libraryAddressOnRelay(settings, computerKey, doFetch)(replace);
+      return { state: "ready", address: `${settings.url}/l/${id}` };
+    } catch {
+      return { state: "unavailable" };
+    }
+  };
+  return { read: ask(false), replace: ask(true) };
 }
 
 /** The unlisted address word of the shared library, asked with the computer key; `replace` makes a new one. */

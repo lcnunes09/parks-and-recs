@@ -85,6 +85,14 @@ export type LibraryResult =
     };
 
 /** One kept version of an agent, for History: what it said and where it came from. */
+/** What the office tells a window about the shared library address (shared-agent-library). */
+export type LibraryAddressView =
+  | { readonly state: "ready"; readonly address: string }
+  /** No computer key: nothing is shared, so there is no address. */
+  | { readonly state: "needs-sharing" }
+  /** The relay did not answer. */
+  | { readonly state: "unavailable" };
+
 export interface LibraryHistoryEntry {
   readonly version: number;
   /** "Default", "Edited by you", "Accepted from the retrospective" or "Restored from v2". */

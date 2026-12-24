@@ -399,3 +399,20 @@ describe("History, Compare and Restore from the pop-up (shared-agent-library)", 
     expect(screen.getByRole("button", { name: "History" }).hasAttribute("disabled")).toBe(true);
   });
 });
+
+describe("the library address strip on Details (shared-agent-library)", () => {
+  it("asks the office for the address once and shows the strip", () => {
+    const onAddress = vi.fn();
+    show({ address: { state: "ready", address: `https://r.example/l/${"a".repeat(32)}` }, onAddress });
+    expect(onAddress).toHaveBeenCalledWith(false);
+    expect(screen.getByText("aaaa••••••")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Replace address" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Replace address" }));
+    expect(onAddress).toHaveBeenLastCalledWith(true);
+  });
+
+  it("shows no strip when the page cannot ask", () => {
+    show({});
+    expect(screen.queryByLabelText("Library address")).toBeNull();
+  });
+});

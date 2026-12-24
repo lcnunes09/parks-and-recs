@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   fetchLibraryFromRelay,
   libraryAddressOnRelay,
+  libraryAddressView,
   LibrarySync,
   LIBRARY_POLL_MS,
   putLibraryAgentOnRelay,
@@ -167,5 +168,16 @@ describe("the library calls to the relay (shared-agent-library)", () => {
     await expect(
       libraryAddressOnRelay(settings, "c".repeat(43), () => ok({ id: "short" }))(false),
     ).rejects.toThrow();
+  });
+
+  it("tells a window the address, that sharing is needed without a computer key, or that the relay is silent", async () => {
+    const word = "ab".repeat(16);
+    const seen = libraryAddressView(settings, "c".repeat(43), () => ok({ id: word }));
+    expect(await seen.read()).toEqual({ state: "ready", address: `${settings.url}/l/${word}` });
+    expect(await libraryAddressView(settings, undefined).read()).toEqual({ state: "needs-sharing" });
+    expect(await libraryAddressView(undefined, "c".repeat(43)).replace()).toEqual({ state: "needs-sharing" });
+    expect(await libraryAddressView(settings, "c".repeat(43), () => ok("", 503)).read()).toEqual({
+      state: "unavailable",
+    });
   });
 });

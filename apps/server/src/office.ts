@@ -10,6 +10,7 @@ import {
   type AgentEvent,
   type Clock,
   type HireRecord,
+  type LibraryAddressView,
   type PlanLimits,
   type PlanView,
   isDeviceName,
@@ -67,7 +68,12 @@ import { JoinDesk } from "./join/join-desk.ts";
 import { OfficeCodeCard } from "./join/office-code-card.ts";
 import { answerJoinOnRelay, fetchJoinsFromRelay } from "./join/relay-joins.ts";
 import { fetchSeedFromRelay, sharedLifeSeed } from "./relay/relay-seed.ts";
-import { fetchLibraryFromRelay, LibrarySync, putLibraryAgentOnRelay } from "./relay/relay-library.ts";
+import {
+  fetchLibraryFromRelay,
+  libraryAddressView,
+  LibrarySync,
+  putLibraryAgentOnRelay,
+} from "./relay/relay-library.ts";
 import { sharingSettings } from "./relay/sharing.ts";
 import { FeatureDesk } from "./work/feature-desk.ts";
 import { SqliteFeatureBook } from "./work/sqlite-feature-book.ts";
@@ -530,8 +536,11 @@ export async function startOffice({
     ],
   });
 
+  // The library address as last told by the relay: the copy for a cloud project ends with its line.
+  let knownLibraryAddress: string | undefined;
   // The cloud environments you named, and the Connections card built from what the office has heard.
   const connections = new ConnectionSettings({
+    libraryAddress: () => knownLibraryAddress,
     book: SqliteEnvironmentBook.open(config.dbPath),
     bus,
     clock,
@@ -611,6 +620,23 @@ export async function startOffice({
     });
   }
 
+  // What windows ask for on Details. Every answer is remembered, and the Connections card tells again if it changed.
+  const addressOnRelay = libraryAddressView(relayLine, computerKey);
+  const remember = (view: LibraryAddressView): LibraryAddressView => {
+    const next = view.state === "ready" ? view.address : undefined;
+    if (next !== knownLibraryAddress) {
+      knownLibraryAddress = next;
+      connections.refresh();
+    }
+    return view;
+  };
+  const libraryAddressAsk = {
+    read: () => addressOnRelay.read().then(remember),
+    replace: () => addressOnRelay.replace().then(remember),
+  };
+  // Learn the address at start, so the first copy already has its line (only with a relay and a computer key).
+  if (relayLine !== undefined && computerKey !== undefined) void libraryAddressAsk.read();
+
   const app = buildOfficeApp({
     port: config.port,
     token,
@@ -624,6 +650,7 @@ export async function startOffice({
     hires,
     agentLibrary,
     agentVersions: () => agentLibrary.versions(),
+    libraryAddress: libraryAddressAsk,
     ...(releases !== undefined ? { releases } : {}),
     officeCode,
     webRoot: WEB_ROOT,

@@ -130,6 +130,9 @@ const show = (iconSvg?: string) => {
           history: (slug) => {
             connection.requestLibraryHistory(slug);
           },
+          address: (replace) => {
+            connection.requestLibraryAddress(replace);
+          },
           restore: (slug, version, shipped) => {
             connection.restoreLibraryVersion(slug, version, shipped);
           },
