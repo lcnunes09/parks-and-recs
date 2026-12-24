@@ -1611,7 +1611,7 @@ describe("the not-read reason on rows (say-when-pr-checks-unread)", () => {
 
 describe("rows between steps clear up when their thread has ended (clear-between-step-rows)", () => {
   const HOUR_MS = 60 * MIN;
-  type Reason = "repo-refused" | "checks-refused" | "read-failed" | "not-yet";
+  type Reason = "repo-refused" | "checks-refused" | "read-failed" | "not-reading" | "not-yet";
   const between = (lastSeenAt: number, refs: readonly string[] = []): FeatureView => {
     const first = refs[0];
     return withoutHolder(
@@ -1678,7 +1678,7 @@ describe("rows between steps clear up when their thread has ended (clear-between
   });
 
   describe("a pull request the office cannot read", () => {
-    for (const reason of ["repo-refused", "checks-refused", "read-failed"] as const) {
+    for (const reason of ["repo-refused", "checks-refused", "read-failed", "not-reading"] as const) {
       it(`archives at 4 hours when the reason is ${reason}`, () => {
         const unread = { "o/r#9": reason };
         expect(run(between(NOW - 4 * HOUR_MS, ["o/r#9"]), { unread }).archived[0]).toMatchObject({

@@ -258,8 +258,16 @@ interface PullRequestReads {
   readonly unread: UnreadLookup;
 }
 
-/** The reasons that will not clear on their own; "not yet" is left out because the next reading settles it. */
-const STUCK_UNREAD: ReadonlySet<string> = new Set(["repo-refused", "checks-refused", "read-failed"]);
+/**
+ * The reasons that will not clear on their own. "Not reading" belongs here: with no usable GitHub reading on this
+ * computer nothing will ever settle the pull request. "Not yet" is left out because the next reading settles it.
+ */
+const STUCK_UNREAD: ReadonlySet<string> = new Set([
+  "repo-refused",
+  "checks-refused",
+  "read-failed",
+  "not-reading",
+]);
 
 /**
  * Whether every pull request of a row that is still open is one the office cannot read for a lasting reason.

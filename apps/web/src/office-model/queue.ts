@@ -28,6 +28,22 @@ export function teammateRole(row: Who, rows: readonly Who[]): string {
   return extraRoleLabel(skill === undefined ? undefined : roleNameFor(skill, rows));
 }
 
+/**
+ * An extra teammate's role line in the card header: "Extra · Builder", with the role named as the team names it
+ * (a custom job title is respected when the rows are given). Codex and other outside tools are not extras in this
+ * sense (they carry their own chip), so they get nothing here and keep their usual line.
+ */
+export function extraRoleLine(
+  row: Who & { readonly member: { readonly kind?: string } },
+  rows: readonly Who[] = [],
+): string | undefined {
+  if (row.extra === undefined || row.member.kind !== "extra") return undefined;
+  // The same words as teammateRole ("Extra Builder"), with the role set off by a dot for the header.
+  const words = teammateRole(row, rows);
+  const role = extraRoleLabel(undefined) === words ? "role not known" : words.replace(/^Extra /, "");
+  return `Extra · ${role}`;
+}
+
 const ORDINALS: ReadonlyMap<number, string> = new Map([
   [2, "2nd"],
   [3, "3rd"],

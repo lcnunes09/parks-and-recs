@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { expectNoBrowserButtons } from "./button-look.ts";
 import { TestOffice } from "./office.ts";
 
 /**
@@ -151,6 +152,29 @@ for (const view of VIEWS) {
         // The tap area reaches 44px without the button looking bigger.
         expect(look.hitHeight).toBeGreaterThanOrEqual(44);
       }
+    });
+  }
+}
+
+/**
+ * Why this guard exists: a button with no rule of its own shows the browser's grey button (square, filled, 2px
+ * ridge), and that has slipped through before on Dismiss. So this does not name a button. It compares every visible
+ * button in the office with a bare, unstyled one made on the spot, and fails when any of them still looks like it.
+ * Any new button without a style of its own, anywhere on the page, fails here.
+ *
+ * Covers the default office page only. The agent Details pop-up and the agent editor (PRs 479 and 480) are not
+ * open here; their specs call the same `expectNoBrowserButtons` after opening their view once they merge.
+ */
+for (const view of VIEWS) {
+  for (const scheme of SCHEMES) {
+    test(`no button wears the browser's own grey look, ${view.name} ${scheme}`, async ({ page }) => {
+      await page.setViewportSize({ width: view.width, height: view.height });
+      await page.emulateMedia({ colorScheme: scheme });
+      await open(page);
+      await expect(
+        page.getByRole("region", { name: "Models" }).getByRole("button", { name: "Dismiss" }).first(),
+      ).toBeVisible();
+      await expectNoBrowserButtons(page);
     });
   }
 }
