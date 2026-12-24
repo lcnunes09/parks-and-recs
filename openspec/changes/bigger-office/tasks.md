@@ -17,16 +17,16 @@ Do these before anything else. They need no drawing, and today's 8-desk wings al
 
 - [ ] 1.1 Failing tests: `layoutFor(people)` lists the home desks, hires blocks of 12 (rows of four) as many as there are hires, and a street for every role that can have extras (8 today, Generalist and Codex included) in the order each was first needed, with pods of 4 desks as many as there are extras; no standing desks; place ids are `hires:<n>`, `street:<role>` and `pod:<role>:<n>` and seat ids are `<place id>:<index>`
 - [ ] 1.2 Failing tests: a remembered old desk (8 to 11 and wing desks) maps to a hires desk without moving anyone else; the migration runs once, using a real seat-book fixture
-- [ ] 1.3 Failing tests: a hire's desk never moves, including after a reload and after another hire is let go; the 13th hire gets the first desk of block 2 and nobody moves
-- [ ] 1.4 Failing tests: the seat order in the spec, one table of rules; a needs-you thread in a full role room displaces the least-recent quiet person, who re-seats elsewhere, and nobody else moves
-- [ ] 1.5 Failing tests: an extra takes a role hot desk, then a desk in one of its role's pods, adding a pod when all are full; nine Builder extras sit in three pods; the same notes give the same seats on two computers
+- [x] 1.3 Failing tests: a hire's desk never moves, including after a reload and after another hire is let go; the 13th hire gets the first desk of block 2 and nobody moves
+- [x] 1.4 Failing tests: the seat order in the spec, one table of rules; a needs-you thread in a full role room displaces the least-recent quiet person, who re-seats elsewhere, and nobody else moves
+- [x] 1.5 Failing tests: an extra takes a role hot desk, then a desk in one of its role's pods, adding a pod when all are full; nine Builder extras sit in three pods; the same notes give the same seats on two computers
 - [x] 1.6 Property test: for any list of people, adding one person never changes the position of any place that already existed (growth only adds), and the order of the streets never changes once built; a place owns its floor, north wall and east wall, so a new place only borrows walls that stand
-- [ ] 1.7 Failing tests: the built list is ordered; two computers with different orders converge on the earlier stamp; a street's order survives a reload
+- [x] 1.7 Failing tests: the built list is ordered; two computers with different orders converge on the earlier stamp; a street's order survives a reload
 
 ## 2. Built and kept (core, pure)
 
 - [x] 2.1 Failing tests: a hires block is built at the first hire it is needed for, and a role's pod at its first extra needing one; neither is built before; built places stay after everyone leaves
-- [ ] 2.2 Failing tests: nobody is ever without a seat, however many people are given (up to 200 in the test)
+- [x] 2.2 Failing tests: nobody is ever without a seat, however many people are given (up to 200 in the test)
 
 ## 3. Labels (web model, pure)
 

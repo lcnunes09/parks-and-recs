@@ -4,6 +4,7 @@ import {
   BLOCK_SIZE,
   POD_SIZE,
   growBuilt,
+  mergeBuilt,
   layoutFor,
   placeIdOf,
   type Demand,
@@ -209,5 +210,31 @@ describe("growth only adds (property test)", () => {
     expect(places.filter((p) => p.id.startsWith("pod:"))).toHaveLength(6 + 7 * 5);
     const seatIds = places.flatMap((p) => p.seats.map((seat) => seat.id));
     expect(new Set(seatIds).size).toBe(seatIds.length);
+  });
+});
+
+describe("mergeBuilt: two computers converge on one order", () => {
+  it("keeps the earlier stamp of a place and orders by stamp", () => {
+    const here = [
+      { id: "street:builder", stamp: 10 },
+      { id: "street:reviewer", stamp: 30 },
+    ];
+    const there = [
+      { id: "street:reviewer", stamp: 20 },
+      { id: "street:builder", stamp: 40 },
+    ];
+    expect(mergeBuilt(here, there)).toEqual([
+      { id: "street:builder", stamp: 10 },
+      { id: "street:reviewer", stamp: 20 },
+    ]);
+    expect(mergeBuilt(there, here)).toEqual(mergeBuilt(here, there));
+  });
+
+  it("gives the same order after a reload (merging a list with itself changes nothing)", () => {
+    const list = [
+      { id: "hires:0", stamp: 5 },
+      { id: "street:codex", stamp: 6 },
+    ];
+    expect(mergeBuilt(list, list)).toEqual(list);
   });
 });
