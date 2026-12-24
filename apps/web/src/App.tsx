@@ -43,6 +43,7 @@ import {
   pullRequestFactsOf,
   screenView,
   type NeedsYouAlerts,
+  type LibraryDraft,
   type ScreenView,
 } from "@parks-and-recs/core";
 import { useJumpKey } from "./alert/use-jump-key.ts";
@@ -134,6 +135,12 @@ export interface AppProps {
   readonly onChooseRole?: (sessionId: string, role: string) => void;
   /** Asks the office for one library agent's words, for its pop-up on Details. */
   readonly onOpenLibraryAgent?: (slug: string) => void;
+  /** Saves, creates or resets a library agent (the office answers with a library_result). */
+  readonly onLibraryEdit?: {
+    readonly save: (slug: string, draft: LibraryDraft) => void;
+    readonly create: (draft: LibraryDraft) => void;
+    readonly reset: (slug: string) => void;
+  };
   /** Sends your name for a project to the office (empty clears it). Left out (as in tests), cards have no Rename. */
   readonly onRenameProject?: (project: string, name: string) => void;
   /** What the Office code card and the join requests can ask of the office. Left out (as in tests), they only show. */
@@ -173,6 +180,7 @@ export function App({
   onNameFeature,
   onChooseRole,
   onOpenLibraryAgent,
+  onLibraryEdit,
   onRenameProject,
   officeCodeActions,
   onAddEnvironment,
@@ -218,6 +226,8 @@ export function App({
   const libraryOpen = useStore(store, (s) => s.libraryOpen);
   const openLibrary = useStore(store, (s) => s.openLibrary);
   const closeLibrary = useStore(store, (s) => s.closeLibrary);
+  const libraryResult = useStore(store, (s) => s.libraryResult);
+  const clearLibraryResult = useStore(store, (s) => s.clearLibraryResult);
   const agentVersions = useStore(store, (s) => s.agentVersions);
   const [releaseOpen, setReleaseOpen] = useState<string | undefined>();
   const [boardOpen, setBoardOpen] = useState(false);
@@ -573,7 +583,7 @@ export function App({
             label: "Board",
             panel: (
               <BoardTab
-                {...(onOpenLibraryAgent !== undefined
+                {...(onOpenLibraryAgent !== undefined && onLibraryEdit !== undefined
                   ? {
                       details: {
                         library,
@@ -584,6 +594,12 @@ export function App({
                           onOpenLibraryAgent(slug);
                         },
                         onClose: closeLibrary,
+                        projects: (heardProjects ?? []).map((project) => project.name),
+                        result: libraryResult,
+                        onClearResult: clearLibraryResult,
+                        onSave: onLibraryEdit.save,
+                        onCreate: onLibraryEdit.create,
+                        onReset: onLibraryEdit.reset,
                       },
                     }
                   : {})}

@@ -1,4 +1,4 @@
-import type { LibraryCard, LibraryDetail, LibraryMark } from "@parks-and-recs/core";
+import type { LibraryCard, LibraryDetail, LibraryMark, LibraryResult } from "@parks-and-recs/core";
 
 /**
  * The agent library as the Details page reads it (shared-agent-library). Everything the office sends is checked here
@@ -23,12 +23,14 @@ const isStrings = (value: unknown, max: number, each: number): value is string[]
 
 function parseCard(value: unknown): LibraryCard | undefined {
   if (!isObject(value)) return undefined;
-  const { slug, name, short, version, mark, shared, recommended, newerDefault, suggestions } = value;
+  const { slug, name, short, version, mark, shared, recommended, hasDefault, newerDefault, suggestions } =
+    value;
   if (typeof slug !== "string" || !SLUG.test(slug)) return undefined;
   if (!isText(name, LIMITS.name) || name === "" || !isText(short, LIMITS.short)) return undefined;
   if (!isCount(version, MAX_VERSION) || version < 1) return undefined;
   if (typeof mark !== "string" || !MARKS.some((one) => one === mark)) return undefined;
-  if (typeof shared !== "boolean" || typeof newerDefault !== "boolean") return undefined;
+  if (typeof shared !== "boolean" || typeof newerDefault !== "boolean" || typeof hasDefault !== "boolean")
+    return undefined;
   if (!isCount(recommended, LIMITS.projects) || !isCount(suggestions, 1)) return undefined;
   return {
     slug,
@@ -38,6 +40,7 @@ function parseCard(value: unknown): LibraryCard | undefined {
     mark: mark as LibraryMark,
     shared,
     recommended,
+    hasDefault,
     newerDefault,
     suggestions,
   };
@@ -117,3 +120,27 @@ export function headerWords(
 
 /** Who can read the agent. */
 export const sharingWords = (shared: boolean): string => (shared ? "Shared" : "Only here");
+
+const ACTIONS = ["save", "create", "default"] as const;
+
+/** The office's answer to a save, create or reset: a version, or one to ten refusals in fixed words. */
+export function parseLibraryResult(value: unknown): LibraryResult | undefined {
+  if (!isObject(value)) return undefined;
+  const { action, slug, ok } = value;
+  const named = ACTIONS.find((one) => one === action);
+  // A create that was refused has no address word yet, so the slug may be empty.
+  if (named === undefined || typeof slug !== "string" || (slug !== "" && !SLUG.test(slug))) return undefined;
+  if (ok === true) {
+    const { version, changed } = value;
+    if (!isCount(version, MAX_VERSION) || version < 1 || typeof changed !== "boolean") return undefined;
+    return { action: named, slug, ok: true, version, changed };
+  }
+  const { errors } = value;
+  if (ok !== false || !Array.isArray(errors) || errors.length < 1 || errors.length > 10) return undefined;
+  const kept = errors.flatMap((one: unknown) =>
+    isObject(one) && isText(one["field"], 40) && isText(one["reason"], 200)
+      ? [{ field: one["field"], reason: one["reason"] }]
+      : [],
+  );
+  return kept.length === errors.length ? { action: named, slug, ok: false, errors: kept } : undefined;
+}

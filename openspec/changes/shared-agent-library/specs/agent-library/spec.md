@@ -27,8 +27,10 @@ never repeat the text.
 #### Scenario: The refusal words
 - **WHEN** a save is refused
 - **THEN** the page says one of "Too long. 90 characters at most.", "Too long. 240 characters at most.",
-  "Too long. 8 KB at most.", "That looks like a secret, so nothing was saved." or
-  "Plain text only. Remove the markup and try again."
+  "Too long. 8 KB at most.", "That looks like a secret, so nothing was saved.",
+  "Plain text only. Remove the markup and try again.", "Cannot be empty.", "Too long. 40 characters at most.",
+  "Pick a Sonnet or Haiku model. Others need your OK first.", "Only known tools are allowed.",
+  "The library holds 40 agents at most.", "Give the agent a name." or "A name cannot be changed here."
 
 #### Scenario: A secret-looking line
 - **WHEN** the owner saves rules that contain something that looks like a key

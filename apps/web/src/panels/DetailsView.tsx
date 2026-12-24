@@ -1,8 +1,16 @@
-import type { AgentLook, Harness, LibraryCard, LibraryDetail } from "@parks-and-recs/core";
-import { Fragment, useEffect, useRef } from "react";
+import type {
+  AgentLook,
+  Harness,
+  LibraryCard,
+  LibraryDetail,
+  LibraryDraft,
+  LibraryResult,
+} from "@parks-and-recs/core";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { headerWords, rulesInParts, sharingWords } from "../office-model/library-view.ts";
 import type { Face } from "../office-model/chat/speaker.ts";
+import { AgentEditor } from "./AgentEditor.tsx";
 import { Avatar } from "./Avatar.tsx";
 
 /** What the page needs of a teammate to show an agent as a person: the name, the job and the portrait. */
@@ -25,6 +33,14 @@ export interface DetailsViewProps {
   readonly open: { readonly slug: string; readonly agent?: LibraryDetail | null } | undefined;
   readonly onOpen: (slug: string) => void;
   readonly onClose: () => void;
+  /** The projects the office knows, for "Recommended for". */
+  readonly projects: readonly string[];
+  /** The office's last answer to a save, create or reset. */
+  readonly result: LibraryResult | undefined;
+  readonly onClearResult: () => void;
+  readonly onSave: (slug: string, draft: LibraryDraft) => void;
+  readonly onCreate: (draft: LibraryDraft) => void;
+  readonly onReset: (slug: string) => void;
 }
 
 const projectsWords = (count: number): string =>
@@ -155,6 +171,9 @@ function AgentPopup({
   person,
   now,
   onClose,
+  onEdit,
+  editing,
+  editingNote,
 }: {
   readonly open: { readonly slug: string; readonly agent?: LibraryDetail | null };
   readonly name: string;
@@ -162,6 +181,11 @@ function AgentPopup({
   readonly person: LibraryPerson | undefined;
   readonly now: number;
   readonly onClose: () => void;
+  readonly onEdit: () => void;
+  /** The editor, when the owner is editing: it takes the place of the reading body and foot. */
+  readonly editing?: React.ReactNode;
+  /** The line under the name while editing; it replaces the version line and the job chip. */
+  readonly editingNote?: string;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -185,17 +209,24 @@ function AgentPopup({
           <div>
             <h2>
               <span id="agent-popup-title">{who.teammate ? who.personal : (agent?.name ?? name)}</span>
-              <span className="library-chip role">{who.job}</span>
+              {editingNote === undefined && <span className="library-chip role">{who.job}</span>}
             </h2>
-            {agent !== undefined && agent !== null && (
+            {editingNote !== undefined && <p className="agent-popup-sub">{editingNote}</p>}
+            {editingNote === undefined && agent !== undefined && agent !== null && (
               <p className="agent-popup-sub">{headerWords(agent, now)}</p>
             )}
           </div>
+          <button type="button" className="agent-popup-x" aria-label="Close the pop-up" onClick={onClose}>
+            ×
+          </button>
         </header>
-        <div className="agent-popup-body">
-          {agent === undefined && <p className="quiet">Reading the agent...</p>}
-          {agent === null && <p className="quiet">This agent is not in the library any more.</p>}
-          {agent !== undefined && agent !== null && (
+        <div className={editing === undefined ? "agent-popup-body" : "agent-popup-body editing"}>
+          {editing}
+          {editing === undefined && agent === undefined && <p className="quiet">Reading the agent...</p>}
+          {editing === undefined && agent === null && (
+            <p className="quiet">This agent is not in the library any more.</p>
+          )}
+          {editing === undefined && agent !== undefined && agent !== null && (
             <>
               <div className="library-chips">
                 <span className="library-chip">
@@ -237,11 +268,24 @@ function AgentPopup({
             </>
           )}
         </div>
-        <footer className="agent-popup-foot">
-          <button ref={closeRef} type="button" onClick={onClose}>
-            Close
-          </button>
-        </footer>
+        {editing === undefined && (
+          <footer className="agent-popup-foot">
+            {agent !== undefined && agent !== null && (
+              <>
+                <button type="button" onClick={onEdit}>
+                  Edit
+                </button>
+                {/* Kept versions arrive with the history view; until then the link is shown but off. */}
+                <button type="button" disabled title="Versions are coming next">
+                  History
+                </button>
+              </>
+            )}
+            <button ref={closeRef} type="button" onClick={onClose}>
+              Close
+            </button>
+          </footer>
+        )}
       </div>
     </div>,
     document.body,
@@ -249,9 +293,46 @@ function AgentPopup({
 }
 
 /** The third Board view: the owner's agent library on one page (shared-agent-library). */
-export function DetailsView({ library, team = [], now, open, onOpen, onClose }: DetailsViewProps) {
+export function DetailsView(props: DetailsViewProps) {
+  const { library, team = [], now, open, onOpen, onClose } = props;
+  const { projects, result, onClearResult, onSave, onCreate, onReset } = props;
+  // "edit": the open agent's editor; "new": an empty editor with no agent behind it.
+  const [mode, setMode] = useState<"read" | "edit" | "new">("read");
   const openCard = open === undefined ? undefined : library.find((card) => card.slug === open.slug);
   const name = openCard?.name ?? open?.slug ?? "";
+
+  // A saved answer ends the editing: read the agent again (a new one opens at its own address word).
+  useEffect(() => {
+    if (result?.ok !== true) return;
+    setMode("read");
+    onClearResult();
+    if (result.slug !== "") onOpen(result.slug);
+  }, [result, onClearResult, onOpen]);
+
+  const finish = (): void => {
+    setMode("read");
+    onClearResult();
+  };
+  const closeAll = (): void => {
+    finish();
+    onClose();
+  };
+  const editorAgent =
+    mode === "edit" && open?.agent !== undefined && open.agent !== null ? open.agent : undefined;
+  const editor =
+    mode === "new" || editorAgent !== undefined ? (
+      <AgentEditor
+        agent={mode === "new" ? undefined : editorAgent}
+        displayName={open === undefined ? name : whoIs({ slug: open.slug, name }, team).personal}
+        projects={projects}
+        result={result}
+        onSave={onSave}
+        onCreate={onCreate}
+        onReset={onReset}
+        onCancel={mode === "new" ? closeAll : finish}
+      />
+    ) : undefined;
+  const popup = mode === "new" ? { slug: "" } : open;
   const people = library.map((card) => ({ card, who: whoIs(card, team) }));
   const groups = [
     { heading: "Work roles", items: people.filter((item) => item.who.teammate) },
@@ -259,6 +340,19 @@ export function DetailsView({ library, team = [], now, open, onOpen, onClose }: 
   ].filter((group) => group.items.length > 0);
   return (
     <section className="details-view" aria-label="Agent library">
+      <div className="details-head">
+        <h2 className="details-title">Who is who</h2>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => {
+            onClearResult();
+            setMode("new");
+          }}
+        >
+          New agent
+        </button>
+      </div>
       {library.length === 0 && <p className="quiet">No agents in the library yet.</p>}
       {groups.map((group) => (
         <div key={group.heading} className="library-group">
@@ -270,14 +364,27 @@ export function DetailsView({ library, team = [], now, open, onOpen, onClose }: 
           </ul>
         </div>
       ))}
-      {open !== undefined && (
+      {popup !== undefined && (
         <AgentPopup
-          open={open}
-          name={name}
-          who={whoIs({ slug: open.slug, name }, team)}
-          person={team.find((member) => member.agentId === open.slug)}
+          open={popup}
+          name={mode === "new" ? "New agent" : name}
+          who={whoIs({ slug: popup.slug, name }, team)}
+          person={team.find((member) => member.agentId === popup.slug)}
           now={now}
-          onClose={onClose}
+          onClose={closeAll}
+          onEdit={() => {
+            onClearResult();
+            setMode("edit");
+          }}
+          editing={editor}
+          {...(editor === undefined
+            ? {}
+            : {
+                editingNote:
+                  mode === "new"
+                    ? "Nothing is sent to a model. No approval is needed."
+                    : `Editing · saves as version ${String((editorAgent?.version ?? 0) + 1)}`,
+              })}
         />
       )}
     </section>

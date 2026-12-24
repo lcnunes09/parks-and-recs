@@ -15,6 +15,8 @@ export interface LibraryCard {
   readonly shared: boolean;
   /** How many projects the agent is recommended for. */
   readonly recommended: number;
+  /** The agent has shipped words, so "Use the default" makes sense for it. */
+  readonly hasDefault: boolean;
   /** A newer shipped default exists (offered, never applied). */
   readonly newerDefault: boolean;
   /** A proposed new version from the retrospective waits (0 or 1). Never counted anywhere else. */
@@ -38,3 +40,46 @@ export function markOf(source: string): LibraryMark {
   if (source === "Default") return "Default";
   return "From the retrospective";
 }
+
+/** The address word for a new agent's name: lower-case letters, digits and single dashes; nothing when none is left. */
+export function slugOfName(name: string): string | undefined {
+  const slug = name
+    .normalize("NFKD")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+/, "")
+    .slice(0, 40)
+    .replace(/-+$/, "");
+  return slug === "" ? undefined : slug;
+}
+
+/** The models the editor offers: the ones the office allows without asking. One list, read by the page and the checks. */
+export const LIBRARY_MODELS: readonly string[] = ["claude-sonnet-5-5", "claude-haiku-5-5"];
+
+/** What the editor sends to save or create an agent. The office checks the words; only plain fields go through. */
+export interface LibraryDraft {
+  /** Only for a new agent: its address word is made from it. */
+  readonly name?: string;
+  readonly short: string;
+  readonly description: string;
+  readonly rules: string;
+  readonly projects: readonly string[];
+  readonly shared: boolean;
+  readonly model?: string;
+}
+
+/** The office's answer to a save, a create or "Use the default", sent to the window that asked. */
+export type LibraryResult =
+  | {
+      readonly action: "save" | "create" | "default";
+      readonly slug: string;
+      readonly ok: true;
+      readonly version: number;
+      readonly changed: boolean;
+    }
+  | {
+      readonly action: "save" | "create" | "default";
+      readonly slug: string;
+      readonly ok: false;
+      readonly errors: readonly { readonly field: string; readonly reason: string }[];
+    };

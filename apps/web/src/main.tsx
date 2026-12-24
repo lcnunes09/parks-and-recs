@@ -117,6 +117,17 @@ const show = (iconSvg?: string) => {
         onOpenLibraryAgent={(slug) => {
           connection.openLibraryAgent(slug);
         }}
+        onLibraryEdit={{
+          save: (slug, draft) => {
+            connection.saveLibraryAgent(slug, draft);
+          },
+          create: (draft) => {
+            connection.createLibraryAgent(draft);
+          },
+          reset: (slug) => {
+            connection.resetLibraryAgent(slug);
+          },
+        }}
         onRenameProject={(project, name) => {
           connection.renameProject(project, name);
         }}

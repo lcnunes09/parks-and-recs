@@ -12,6 +12,7 @@ const card = (over: Partial<LibraryCard> = {}): LibraryCard => ({
   mark: "Edited by you",
   shared: true,
   recommended: 0,
+  hasDefault: true,
   newerDefault: false,
   suggestions: 0,
   ...over,
@@ -28,6 +29,15 @@ const detail = (over: Partial<LibraryDetail> = {}): LibraryDetail => ({
   ...over,
 });
 
+const EDITING = {
+  projects: ["next-game"],
+  result: undefined,
+  onClearResult: () => undefined,
+  onSave: () => undefined,
+  onCreate: () => undefined,
+  onReset: () => undefined,
+};
+
 function show(over: Partial<React.ComponentProps<typeof DetailsView>> = {}) {
   const props: React.ComponentProps<typeof DetailsView> = {
     library: [card()],
@@ -35,6 +45,7 @@ function show(over: Partial<React.ComponentProps<typeof DetailsView>> = {}) {
     open: undefined,
     onOpen: () => undefined,
     onClose: () => undefined,
+    ...EDITING,
     ...over,
   };
   return render(<DetailsView {...props} />);
@@ -198,6 +209,7 @@ describe("the agent pop-up", () => {
         open={{ slug: "builder", agent: null }}
         onOpen={() => undefined}
         onClose={onClose}
+        {...EDITING}
       />,
     );
     expect(screen.getByText("This agent is not in the library any more.")).toBeTruthy();
@@ -210,5 +222,76 @@ describe("the agent pop-up", () => {
     show({ open: { slug: "builder", agent: detail() }, onClose });
     fireEvent.keyDown(screen.getByRole("dialog", { name: "Builder" }), { key: "Escape" });
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe("editing from Details (shared-agent-library)", () => {
+  const detailed = { slug: "builder", agent: detail() };
+
+  it("opens an empty editor from New agent and sends a create", () => {
+    const onCreate = vi.fn();
+    show({ onCreate });
+    fireEvent.click(screen.getByRole("button", { name: "New agent" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "iOS builder" } });
+    fireEvent.change(screen.getByLabelText("Short line"), { target: { value: "Builds iOS apps." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as version 1" }));
+    expect(onCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "iOS builder", short: "Builds iOS apps." }),
+    );
+  });
+
+  it("swaps the reading body for the editor on Edit, and back on Cancel", () => {
+    show({ open: detailed });
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByLabelText("Short line")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+  });
+
+  it("reads the agent again and clears the answer once a save came back ok", () => {
+    const onOpen = vi.fn();
+    const onClearResult = vi.fn();
+    const result = { action: "save" as const, slug: "builder", ok: true as const, version: 5, changed: true };
+    show({ open: detailed, onOpen, onClearResult, result });
+    expect(onClearResult).toHaveBeenCalled();
+    expect(onOpen).toHaveBeenCalledWith("builder");
+  });
+
+  it("keeps the editor open with the office's words when a save is refused", () => {
+    const result = {
+      action: "save" as const,
+      slug: "builder",
+      ok: false as const,
+      errors: [{ field: "short", reason: "Too long. 90 characters at most." }],
+    };
+    show({ open: detailed, result });
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByText("Too long. 90 characters at most.")).toBeTruthy();
+  });
+});
+
+describe("the pop-up header while editing (shared-agent-library)", () => {
+  const editing = (over: Partial<React.ComponentProps<typeof DetailsView>> = {}) =>
+    show({ open: { slug: "builder", agent: detail() }, ...over });
+
+  it("says which version an edit saves as, without the job chip or the version line", () => {
+    editing();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByText("Editing · saves as version 5")).toBeTruthy();
+    expect(screen.queryByText(/v4 · Edited by you/)).toBeNull();
+    expect(within(screen.getByRole("dialog")).queryByText("Agent")).toBeNull();
+  });
+
+  it("says nothing is sent to a model when starting a new agent", () => {
+    editing({ open: undefined });
+    fireEvent.click(screen.getByRole("button", { name: "New agent" }));
+    expect(screen.getByText("Nothing is sent to a model. No approval is needed.")).toBeTruthy();
+  });
+
+  it("shows a teammate's personal name in the Name box", () => {
+    editing({ team: [{ agentId: "builder", name: "Leo", title: "Builder" }] });
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe("Leo");
   });
 });

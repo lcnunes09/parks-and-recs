@@ -25,7 +25,7 @@ import type { AlertSettings } from "../alerts/alert-settings.ts";
 import type { FeatureDesk } from "../work/feature-desk.ts";
 import { parseReleasePress, type Releases } from "../release/releases.ts";
 import type { ProjectNameSettings } from "../project-names/project-names.ts";
-import type { AgentLibrary } from "../agent-library/agent-library.ts";
+import type { AgentDraft, AgentLibrary } from "../agent-library/agent-library.ts";
 import type { ConnectionSettings } from "../connections/connection-settings.ts";
 import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
@@ -93,7 +93,7 @@ export interface LiveWindowDeps {
   /** What is and is not connected, and the environments you named (connect-every-project). */
   readonly connections?: Pick<ConnectionSettings, "view" | "addEnvironment">;
   /** The agent library as the Details page reads it: cards for the list, one agent's words for its pop-up. */
-  readonly library?: Pick<AgentLibrary, "cards" | "detail">;
+  readonly library?: Pick<AgentLibrary, "cards" | "detail" | "save" | "createNamed" | "useDefault">;
   /** Each library agent's current version by name, so a row can say a newer one exists (shared-agent-library). */
   readonly agentVersions?: () => Record<string, number>;
   /** The office code: the card, the requests to join and the owner's answers (join-with-office-code). */
@@ -285,6 +285,52 @@ const asText = (data: unknown): string => (Buffer.isBuffer(data) ? data.toString
  * One open office window. Browsers cannot add headers to WebSockets, so the window proves it has the
  * key with its first message. Until then it receives nothing; a wrong or late key closes it.
  */
+/** What the editor sends: only these fields, as plain text, numbers and switches. The library checks the words. */
+function parseDraft(value: unknown): (AgentDraft & { name?: string }) | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const d = value as Record<string, unknown>;
+  const text = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;
+  if (!text(d["short"], 400) || !text(d["description"], 2_000) || !text(d["rules"], 20_000)) return undefined;
+  if (typeof d["shared"] !== "boolean") return undefined;
+  const projects = d["projects"];
+  if (!Array.isArray(projects) || projects.length > 50 || !projects.every((p) => text(p, 200)))
+    return undefined;
+  if (d["model"] !== undefined && !text(d["model"], 100)) return undefined;
+  if (d["name"] !== undefined && !text(d["name"], 200)) return undefined;
+  return {
+    short: d["short"],
+    description: d["description"],
+    rules: d["rules"],
+    shared: d["shared"],
+    projects: projects,
+    ...(d["model"] === undefined ? {} : { model: d["model"] }),
+    ...(d["name"] === undefined ? {} : { name: d["name"] }),
+  };
+}
+
+type LibraryRequest =
+  | { readonly action: "save"; readonly slug: string; readonly draft: AgentDraft }
+  | { readonly action: "create"; readonly draft: AgentDraft & { name: string } }
+  | { readonly action: "default"; readonly slug: string };
+
+/** `library_save`, `library_create` or `library_default`; anything else is nothing. */
+function parseLibraryRequest(text: string): LibraryRequest | undefined {
+  const message = parseJson(text);
+  if (message === undefined) return undefined;
+  const slug = typeof message.slug === "string" && AGENT_SLUG.test(message.slug) ? message.slug : undefined;
+  if (message.type === "library_default" && slug !== undefined) return { action: "default", slug };
+  const draft = parseDraft(message.draft);
+  if (draft === undefined) return undefined;
+  // A save never carries a name: only a new agent is named.
+  if (message.type === "library_save" && slug !== undefined) {
+    const { name: _ignored, ...words } = draft;
+    return { action: "save", slug, draft: words };
+  }
+  if (message.type === "library_create" && draft.name !== undefined)
+    return { action: "create", draft: { ...draft, name: draft.name } };
+  return undefined;
+}
+
 /** `{"type":"library_open","slug":"builder"}`: which agent's pop-up the window opened. Anything else is nothing. */
 function parseLibraryOpen(text: string): string | undefined {
   const message = parseJson(text);
@@ -292,6 +338,9 @@ function parseLibraryOpen(text: string): string | undefined {
     ? message.slug
     : undefined;
 }
+
+/** The key is short; a longer first message is never one. */
+const FIRST_MESSAGE_MAX = 1024;
 
 export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void {
   const refuse = (): void => {
@@ -304,7 +353,9 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
 
   socket.once("message", (data) => {
     clearTimeout(timer);
-    if (!tokenMatches(asText(data), deps.token)) {
+    // The first message is only the key: anything longer than 1 KB is refused before it is even compared.
+    const first = asText(data);
+    if (first.length > FIRST_MESSAGE_MAX || !tokenMatches(first, deps.token)) {
       refuse();
       return;
     }
@@ -312,6 +363,8 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
     const send = (message: object): void => {
       if (socket.readyState === OPEN) socket.send(JSON.stringify(message));
     };
+    /** The agent whose pop-up this window last opened, so a change elsewhere can refresh it. */
+    let openedAgent: string | undefined;
     send({
       type: "snapshot",
       version: deps.version,
@@ -362,8 +415,12 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
         send({ type: "releases", releases: deps.releases.view() });
       if (message.kind === "joins_changed" && deps.officeCode !== undefined)
         send({ type: "office_code", officeCode: deps.officeCode.view() });
-      if (message.kind === "agent_library_changed" && deps.library !== undefined)
+      if (message.kind === "agent_library_changed" && deps.library !== undefined) {
         send({ type: "library", library: deps.library.cards() });
+        // A pop-up open in this window reads the new words too, so it never shows a version that is gone.
+        if (openedAgent !== undefined)
+          send({ type: "library_agent", slug: openedAgent, agent: deps.library.detail(openedAgent) ?? null });
+      }
       if (message.kind === "agent_library_changed" && deps.agentVersions !== undefined)
         send({ type: "agent_versions", agentVersions: deps.agentVersions() });
       if (message.kind === "connections_changed" && deps.connections !== undefined)
@@ -449,10 +506,37 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (open !== undefined) {
         // The words of one agent go to the window that opened it only.
         const agent = deps.library?.detail(open);
+        openedAgent = open;
         send(
           agent === undefined
             ? { type: "library_agent", slug: open, agent: null }
             : { type: "library_agent", slug: open, agent },
+        );
+        return;
+      }
+      const request = deps.library === undefined ? undefined : parseLibraryRequest(text);
+      if (request !== undefined && deps.library !== undefined) {
+        const library = deps.library;
+        const result =
+          request.action === "save"
+            ? library.save(request.slug, request.draft)
+            : request.action === "create"
+              ? library.createNamed(request.draft)
+              : library.useDefault(request.slug);
+        // The answer goes to this window only, in fixed words that never repeat the text it sent.
+        const slug =
+          request.action === "create" ? (("slug" in result ? result.slug : undefined) ?? "") : request.slug;
+        send(
+          result.ok
+            ? {
+                type: "library_result",
+                action: request.action,
+                slug,
+                ok: true,
+                version: result.version,
+                changed: result.changed,
+              }
+            : { type: "library_result", action: request.action, slug, ok: false, errors: result.errors },
         );
         return;
       }

@@ -258,11 +258,18 @@ describe("AgentLibrary cards and detail", () => {
         mark: "Default",
         shared: true,
         recommended: 0,
+        hasDefault: true,
         newerDefault: false,
         suggestions: 0,
       },
     ]);
     expect(JSON.stringify(library.cards())).not.toContain("You build");
+  });
+
+  it("says an agent has no shipped default when the owner made it", () => {
+    const { library } = setup();
+    library.create("mine", { ...draft(), name: "Mine" });
+    expect(library.cards().find((c) => c.slug === "mine")?.hasDefault).toBe(false);
   });
 
   it("marks an edited agent, counts what it is recommended for and a waiting suggestion", () => {
@@ -294,6 +301,31 @@ describe("AgentLibrary cards and detail", () => {
   });
 });
 
+describe("AgentLibrary.createNamed", () => {
+  it("makes the address word from the name and takes the next free one when it is taken", () => {
+    const { library } = setup();
+    expect(library.createNamed({ ...draft(), name: "iOS builder" })).toMatchObject({
+      ok: true,
+      version: 1,
+      slug: "ios-builder",
+    });
+    expect(library.createNamed({ ...draft(), name: "iOS Builder" })).toMatchObject({
+      ok: true,
+      slug: "ios-builder-2",
+    });
+    expect(library.createNamed({ ...draft(), name: "builder" })).toMatchObject({
+      ok: true,
+      slug: "builder-2",
+    });
+  });
+
+  it("refuses a name with no letters or digits, and never uses a reserved word", () => {
+    const { library } = setup();
+    expect(library.createNamed({ ...draft(), name: "???" })).toMatchObject({ ok: false });
+    expect(library.createNamed({ ...draft(), name: "Index" })).toMatchObject({ ok: true, slug: "index-2" });
+  });
+});
+
 describe("AgentLibrary.versions", () => {
   it("lists each agent's current version by its name, for rows that report a version", () => {
     const { library } = setup();
@@ -305,5 +337,62 @@ describe("AgentLibrary.versions", () => {
   it("sends only names and numbers, never rules or descriptions", () => {
     const { library } = setup();
     expect(JSON.stringify(library.versions())).not.toContain("build things");
+  });
+});
+
+describe("AgentLibrary.save cannot name or create an agent (shared-agent-library)", () => {
+  it("refuses a name on a save, so a shipped agent is not renamed", () => {
+    const { library } = setup();
+    const result = library.save("builder", draft({ name: "Renamed", rules: "## Role\nYou build well." }));
+    expect(result).toMatchObject({ ok: false, errors: [{ field: "name" }] });
+    expect(library.effective("builder")?.definition).toMatchObject({ name: shipped.name, version: 1 });
+  });
+
+  it("does not create an unknown agent from a save, so the limits and reserved words cannot be skipped", () => {
+    const { library } = setup();
+    const before = library.list().length;
+    expect(library.save("index", draft({ name: "Index" }))).toMatchObject({ ok: false });
+    expect(library.save("ghost", draft({ name: "Ghost" }))).toMatchObject({ ok: false });
+    expect(library.save("ghost", draft())).toMatchObject({ ok: false });
+    expect(library.list()).toHaveLength(before);
+  });
+
+  it("keeps the 40-agent limit and the reserved words on create", () => {
+    const { library } = setup();
+    for (let n = 0; library.list().length < 40; n += 1)
+      expect(library.createNamed({ ...draft(), name: `Helper ${String(n)}` }).ok).toBe(true);
+    expect(library.createNamed({ ...draft(), name: "One more" })).toMatchObject({
+      ok: false,
+      errors: [{ field: "agents" }],
+    });
+    expect(library.create("index", { ...draft(), name: "Index" })).toMatchObject({ ok: false });
+  });
+});
+
+describe("AgentLibrary.save with the model (shared-agent-library)", () => {
+  it("counts a model-only change as a change without raising the version", () => {
+    const { library } = setup();
+    const result = library.save("builder", draft({ model: "claude-haiku-5-5" }));
+    expect(result).toMatchObject({ ok: true, version: 1, changed: true });
+    expect(library.effective("builder")?.definition.model).toBe("claude-haiku-5-5");
+  });
+
+  it("keeps the agent's model on a words-only save that names none", () => {
+    const { library } = setup();
+    library.save("builder", draft({ model: "claude-haiku-5-5" }));
+    library.save("builder", draft({ rules: "## Role\nYou build well." }));
+    expect(library.effective("builder")?.definition.model).toBe("claude-haiku-5-5");
+  });
+
+  it("refuses a model that needs approval and unknown tools, in fixed words", () => {
+    const { library } = setup();
+    expect(library.save("builder", draft({ model: "claude-opus-5-6" }))).toMatchObject({
+      ok: false,
+      errors: [{ field: "model" }],
+    });
+    expect(library.save("builder", draft({ tools: ["Teleport"] }))).toMatchObject({
+      ok: false,
+      errors: [{ field: "tools" }],
+    });
   });
 });

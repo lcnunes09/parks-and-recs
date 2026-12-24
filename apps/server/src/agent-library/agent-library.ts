@@ -1,5 +1,6 @@
 import {
   markOf,
+  slugOfName,
   type LibraryCard,
   type LibraryDetail,
   agentKeyOf,
@@ -138,6 +139,7 @@ export class AgentLibrary {
       mark: markOf(agent.source),
       shared: agent.shared,
       recommended: agent.projects.length,
+      hasDefault: this.shippedFor(definition.slug) !== undefined,
       newerDefault: agent.newerShipped,
       suggestions: this.proposals(definition.slug).length,
     };
@@ -155,8 +157,9 @@ export class AgentLibrary {
     return this.stored(slug);
   }
 
+  /** Edits an agent that exists. A name never comes with a save: only `create` may name an agent. */
   save(slug: string, draft: AgentDraft): LibraryResult {
-    return this.write(slug, draft, "edited");
+    return this.write(slug, draft, "edited", false);
   }
 
   create(slug: string, draft: AgentDraft & { name: string }): LibraryResult {
@@ -165,7 +168,20 @@ export class AgentLibrary {
     if (this.effective(slug) !== undefined) return fail("slug", "An agent with that address already exists.");
     if (this.list().length >= LIBRARY_LIMITS.agents)
       return fail("agents", "The library holds 40 agents at most.");
-    return this.write(slug, draft, "edited");
+    return this.write(slug, draft, "edited", true);
+  }
+
+  /** A new agent from its name: the address word is made from the name, with -2, -3 ... when it is taken. */
+  createNamed(draft: AgentDraft & { name: string }): LibraryResult & { slug?: string } {
+    const base = slugOfName(draft.name);
+    if (base === undefined) return fail("name", "Give the agent a name.");
+    let slug = base;
+    for (let n = 2; this.effective(slug) !== undefined || RESERVED_SLUGS.includes(slug); n += 1) {
+      const tail = `-${String(n)}`;
+      slug = `${base.slice(0, 40 - tail.length)}${tail}`;
+    }
+    const result = this.create(slug, draft);
+    return result.ok ? { ...result, slug } : result;
   }
 
   restore(slug: string, version: number): LibraryResult {
@@ -225,7 +241,8 @@ export class AgentLibrary {
   accept(slug: string): LibraryResult {
     const [draft] = this.proposals(slug);
     if (draft === undefined) return fail("proposal", "There is no proposal waiting.");
-    const result = this.write(slug, draft, "retrospective");
+    const { name: _ignored, ...words } = draft;
+    const result = this.write(slug, words, "retrospective", false);
     if (result.ok) this.deps.book.clearProposal(slug);
     return result;
   }
@@ -276,13 +293,14 @@ export class AgentLibrary {
     return { ok: true, rules: rules.text, name };
   }
 
-  private write(slug: string, draft: AgentDraft, source: VersionSource): LibraryResult {
+  private write(slug: string, draft: AgentDraft, source: VersionSource, creating: boolean): LibraryResult {
+    // Only `create` gives an agent a name, after its own limit, reserved-word and exists checks.
+    if (!creating && draft.name !== undefined) return fail("name", "A name cannot be changed here.");
     const checked = this.validate(slug, draft);
     if (!("rules" in checked)) return checked;
     const current = this.effective(slug);
     const shipped = this.shippedFor(slug);
-    if (current === undefined && shipped === undefined && draft.name === undefined)
-      return fail("slug", "No such agent.");
+    if (!creating && current === undefined && shipped === undefined) return fail("slug", "No such agent.");
     const base = current?.definition ?? shipped;
     const words = {
       short: draft.short,
@@ -296,6 +314,7 @@ export class AgentLibrary {
       words.rules !== current.definition.rules;
     const metaChanged =
       current === undefined ||
+      (draft.model !== undefined && draft.model !== current.definition.model) ||
       draft.shared !== current.shared ||
       draft.projects.join("\n") !== current.projects.join("\n");
     if (!wordsChanged && !metaChanged)

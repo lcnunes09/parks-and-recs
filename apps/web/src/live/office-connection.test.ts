@@ -763,6 +763,7 @@ describe("the agent library (shared-agent-library)", () => {
     mark: "Edited by you",
     shared: true,
     recommended: 0,
+    hasDefault: true,
     newerDefault: false,
     suggestions: 0,
   };
@@ -794,6 +795,25 @@ describe("the agent library (shared-agent-library)", () => {
     expect(
       parseMessage(JSON.stringify({ type: "library_agent", slug: "builder", agent: { ...agent, rules: 5 } })),
     ).toBeUndefined();
+  });
+});
+
+describe("the answer to a library save (shared-agent-library)", () => {
+  it("reads a saved answer and a refusal, and drops anything else", () => {
+    const saved = {
+      type: "library_result",
+      action: "save",
+      slug: "builder",
+      ok: true,
+      version: 2,
+      changed: true,
+    };
+    expect(parseMessage(JSON.stringify(saved))).toEqual({
+      type: "library_result",
+      result: { action: "save", slug: "builder", ok: true, version: 2, changed: true },
+    });
+    expect(parseMessage(JSON.stringify({ ...saved, ok: "yes" }))).toBeUndefined();
+    expect(parseMessage(JSON.stringify({ ...saved, action: "wipe" }))).toBeUndefined();
   });
 });
 
