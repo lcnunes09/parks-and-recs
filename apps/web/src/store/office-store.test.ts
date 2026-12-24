@@ -650,3 +650,20 @@ describe("library versions (shared-agent-library)", () => {
     expect(store.getState().agentVersions).toEqual({ builder: 3 });
   });
 });
+
+describe("projects shown under another (match-project-name-and-titles)", () => {
+  it("keeps the choices from the picture and each change, and the last refusal until the next change", () => {
+    const store = createOfficeStore();
+    store
+      .getState()
+      .apply({ type: "snapshot", agents: [], team: [], projectAliases: { "ng-cli": "next-game" } });
+    expect(store.getState().projectAliases).toEqual({ "ng-cli": "next-game" });
+
+    store.getState().apply({ type: "show_under_refused", project: "x", reason: "unknown-project" });
+    expect(store.getState().showUnderRefused).toEqual({ project: "x", reason: "unknown-project" });
+
+    store.getState().apply({ type: "project_aliases", aliases: {} });
+    expect(store.getState().projectAliases).toEqual({});
+    expect(store.getState().showUnderRefused).toBeUndefined();
+  });
+});

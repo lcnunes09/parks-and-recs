@@ -27,9 +27,8 @@ describe("the agent library rule (guide version 7)", () => {
   });
 
   it("raises the version to 7 with a change entry", () => {
-    expect(GUIDE_VERSION).toBe(7);
-    expect(GUIDE_CHANGES.at(-1)?.version).toBe(7);
-    expect(GUIDE_CHANGES.at(-1)?.summary).toMatch(/agent library/i);
+    expect(GUIDE_VERSION).toBeGreaterThanOrEqual(7);
+    expect(GUIDE_CHANGES.find((change) => change.version === 7)?.summary).toMatch(/agent library/i);
   });
 
   it("puts the address only in the owner's copy from Connections, never in the public guide", () => {
@@ -79,6 +78,6 @@ describe("the agent library rule (guide version 7)", () => {
 
   it("is told in the guide's changelog", () => {
     expect(guide).toMatch(/^### Version 7$/m);
-    expect(guide.split("\n")).toContain("Guide version: 7");
+    expect(guide.split("\n")).toContain(`Guide version: ${GUIDE_VERSION}`);
   });
 });

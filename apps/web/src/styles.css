@@ -6873,3 +6873,30 @@ li.merged .ready-meta {
     display: none;
   }
 }
+
+/* "Show under" on a project card: the same quiet pill look as Rename (match-project-name-and-titles). */
+.projects .show-under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+.projects .show-under select,
+.projects .show-under button {
+  font: inherit;
+  font-size: 0.72rem;
+  padding: 0.1rem 0.45rem;
+  margin: 0.1rem 0.25rem 0.1rem 0;
+  border: 1px solid var(--line, #ccc);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.projects .show-under select option {
+  background: var(--panel, Canvas);
+  color: var(--ink, CanvasText);
+}
+.projects .show-under p {
+  margin: 0.1rem 0;
+}

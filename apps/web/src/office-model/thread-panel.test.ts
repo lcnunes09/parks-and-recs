@@ -7,6 +7,7 @@ import {
   panelCounts,
   phaseWords,
   readableName,
+  standInTitle,
   visibleGroups,
   workingIn,
   type ThreadPanelInput,
@@ -74,6 +75,7 @@ const panel = (over: {
   features?: FeatureView[];
   threads?: ThreadBoard;
   names?: Record<string, string>;
+  aliases?: Record<string, string>;
   agentVersions?: Readonly<Record<string, number>>;
 }) =>
   buildThreadPanel({
@@ -82,6 +84,7 @@ const panel = (over: {
     features: over.features ?? [],
     threads: over.threads ?? NO_THREADS,
     names: over.names ?? {},
+    ...(over.aliases === undefined ? {} : { aliases: over.aliases }),
     now: NOW,
   });
 
@@ -1902,5 +1905,102 @@ describe("the agent line of a row (shared-agent-library)", () => {
     expect(panelCounts(quiet)).toEqual(
       panelCounts(panel({ threads: { lone: [lone({ live: live() })], waiting: [] } })),
     );
+  });
+});
+
+describe("a project shown under another (spec: match-project-name-and-titles)", () => {
+  const two = (): FeatureView[] => [
+    feature({ project: "next-game", name: "first" }),
+    feature({ project: "ng-cli", name: "second" }),
+  ];
+
+  it("makes one group, one name and one count out of two projects", () => {
+    const { groups } = panel({ features: two(), aliases: { "ng-cli": "next-game" } });
+
+    expect(groups.map((g) => [g.project, g.name, g.rows.length])).toEqual([["next-game", "next-game", 2]]);
+  });
+
+  it("keeps them apart without the choice, and again after it is undone", () => {
+    expect(panel({ features: two() }).groups.map((g) => g.project)).toEqual(["next-game", "ng-cli"]);
+    expect(panel({ features: two(), aliases: {} }).groups).toHaveLength(2);
+  });
+
+  it("shows the group under the name the owner gave the target", () => {
+    const { groups } = panel({
+      features: two(),
+      aliases: { "ng-cli": "next-game" },
+      names: { "next-game": "Next game" },
+    });
+
+    expect(groups.map((g) => g.name)).toEqual(["Next game"]);
+  });
+
+  it("finds both through the filter, by the target or by the project that was shown under it", () => {
+    const aliases = { "ng-cli": "next-game" };
+    const { groups } = panel({ features: two(), aliases });
+
+    expect(visibleGroups(groups, ["next-game"], aliases)).toHaveLength(1);
+    expect(visibleGroups(groups, ["ng-cli"], aliases)).toHaveLength(1);
+    expect(visibleGroups(groups, ["ng-cli"])).toHaveLength(0);
+  });
+});
+
+describe("a stand-in title from the role (spec: match-project-name-and-titles)", () => {
+  const reviewerRow = (over: Partial<LoneRow> = {}) =>
+    panel({ threads: { lone: [lone({ teammate: "reviewer", ...over })], waiting: [] } }).groups[0]?.rows[0];
+
+  it("shows the role in place of 'no title', and keeps the quiet Needs fixing line", () => {
+    const row = reviewerRow();
+    expect(row).toMatchObject({
+      title: "Reviewer",
+      titleMissing: true,
+      standIn: true,
+      fixWords: "Needs fixing: no title",
+    });
+  });
+
+  it("names the other missing parts on the same quiet line", () => {
+    expect(reviewerRow({ project: "unknown" })).toMatchObject({
+      title: "Reviewer",
+      fixWords: "Needs fixing: no title and no project name",
+    });
+  });
+
+  it("lets a real title always win, with no stand-in", () => {
+    const row = reviewerRow({ title: "Review pr 401" });
+    expect(row?.title).toBe("Review pr 401");
+    expect(row).not.toHaveProperty("standIn");
+    expect(row).not.toHaveProperty("fixWords");
+  });
+
+  it("shows no stand-in when the role is not chosen, or is only Generalist (it says nothing)", () => {
+    expect(reviewerRow({ roleMissing: true })?.title).toBe("Needs fixing: no title and no role");
+    const generalist = panel({ threads: { lone: [lone()], waiting: [] } }).groups[0]?.rows[0];
+    expect(generalist?.title).toBe("Needs fixing: no title");
+    expect(generalist).not.toHaveProperty("standIn");
+  });
+
+  it("does the same for a thread waiting in line, from its role", () => {
+    const line = panel({
+      threads: {
+        lone: [],
+        waiting: [{ sessionId: "w1", project: "parks-and-recs", skill: "reviewer", since: NOW - MIN }],
+      },
+    }).groups[0]?.rows[0];
+    expect(line).toMatchObject({ title: "Reviewer", standIn: true, fixWords: "Needs fixing: no title" });
+  });
+});
+
+describe("standInTitle", () => {
+  it("builds '<Role>: <feature in words>', or the role alone", () => {
+    expect(standInTitle("Reviewer", "review-pr-401")).toBe("Reviewer: review pr 401");
+    expect(standInTitle("Reviewer", undefined)).toBe("Reviewer");
+    expect(standInTitle("Reviewer", "none")).toBe("Reviewer");
+    expect(standInTitle("QA tester", "release_notes")).toBe("QA tester: release notes");
+  });
+
+  it("has nothing for a missing role or a Generalist", () => {
+    expect(standInTitle(undefined, "review-pr-401")).toBeUndefined();
+    expect(standInTitle("Generalist", "x")).toBeUndefined();
   });
 });

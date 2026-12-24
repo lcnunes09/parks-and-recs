@@ -8,6 +8,7 @@ import type {
   LifeView,
   Move,
   NeedsYouAlerts,
+  ProjectAliases,
   ProjectNames,
   SaidAt,
 } from "@parks-and-recs/core";
@@ -55,6 +56,8 @@ export type OfficeMessage =
   | { readonly kind: "alerts_changed"; readonly alerts: NeedsYouAlerts }
   /** You renamed a project, or went back to its own name: every window shows the new names. */
   | { readonly kind: "project_names_changed"; readonly names: ProjectNames }
+  /** You showed a project under another's name, or undid it: every window groups the same way. */
+  | { readonly kind: "project_aliases_changed"; readonly aliases: ProjectAliases }
   /** What is and is not connected changed, or you named an environment: windows get the new rows (connect-every-project). */
   | { readonly kind: "connections_changed" }
   /** A release card opened, changed or closed, or Rosa's board changed: windows get the new releases. */

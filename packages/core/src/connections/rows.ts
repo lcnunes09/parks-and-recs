@@ -1,5 +1,6 @@
 import type { CloudHearing } from "./cloud-hearing.ts";
 import { guideBlock } from "../guide/block.ts";
+import { GUIDE_VERSION } from "../guide/version.ts";
 import { projectLabel, UNKNOWN_PROJECT } from "../state/project-label.ts";
 
 export { STANDING_RULES } from "../guide/rules.ts";
@@ -47,6 +48,8 @@ export interface ConnectionRow {
    * it ("current": they do) or the office cannot tell ("unknown"). Never a state mark and never counted.
    */
   readonly rules?: "behind" | "current" | "unknown";
+  /** The guide version the project's threads reported, when they did (match-project-name-and-titles). */
+  readonly guideVersion?: number;
   /** An environment seen reporting that is not on the list: the card offers "Add to my list". */
   readonly canAdd?: true;
 }
@@ -73,6 +76,8 @@ export interface ConnectionInputs {
   readonly cloudProjects: readonly string[];
   /** The cloud projects whose threads state their own project name (they follow guide version 5). */
   readonly cloudProjectsStatingName?: readonly string[];
+  /** The guide version each cloud project's threads reported, by project, when they reported one. */
+  readonly cloudProjectGuideVersions?: Readonly<Record<string, number>>;
   /** The shared library address; its line is added to the copy for a cloud project. Left out: no line. */
   readonly libraryAddress?: string;
   /** The signed setup line to paste into a cloud environment, when there is one. */
@@ -114,6 +119,13 @@ function rulesNote(rules: "behind" | "current" | "unknown"): string {
     case "unknown":
       return "The office cannot read this project's instructions, so it cannot tell whether the rules are already there.";
   }
+}
+
+/** "Rules version 7, current." or "Rules version 5, behind (current is 8).": only for a version a thread reported. */
+function versionNote(version: number): string {
+  return version >= GUIDE_VERSION
+    ? `Rules version ${String(version)}, current.`
+    : `Rules version ${String(version)}, behind (current is ${String(GUIDE_VERSION)}).`;
 }
 
 /** What the office can really know: threads that state a name follow the rules; the reserved project has none. */
@@ -216,8 +228,15 @@ export function connectionRows(input: ConnectionInputs): Connections {
 
   const stating = new Set(input.cloudProjectsStatingName ?? []);
   const rulesBehind: string[] = [];
+  const versions = new Map(Object.entries(input.cloudProjectGuideVersions ?? {}));
   for (const project of input.cloudProjects) {
-    const rules = cloudRulesOf(project, stating);
+    const version = versions.get(project);
+    const rules =
+      version === undefined
+        ? cloudRulesOf(project, stating)
+        : version >= GUIDE_VERSION
+          ? "current"
+          : "behind";
     const label = projectLabel(project, {});
     if (rules === "behind") rulesBehind.push(label);
     rows.push({
@@ -225,6 +244,7 @@ export function connectionRows(input: ConnectionInputs): Connections {
       label,
       state: "connected",
       rules,
+      ...(version !== undefined ? { guideVersion: version } : {}),
       ...(rules === "current" && input.libraryAddress === undefined
         ? {}
         : {
@@ -233,7 +253,7 @@ export function connectionRows(input: ConnectionInputs): Connections {
               text: rulesToPaste(input.libraryAddress),
             },
           }),
-      note: rulesNote(rules),
+      note: version === undefined ? rulesNote(rules) : versionNote(version),
     });
   }
 

@@ -140,6 +140,9 @@ const show = (iconSvg?: string) => {
         onRenameProject={(project, name) => {
           connection.renameProject(project, name);
         }}
+        onShowProjectUnder={(project, target) => {
+          connection.showProjectUnder(project, target);
+        }}
         onReleasePress={(press) => {
           connection.pressRelease(press);
         }}

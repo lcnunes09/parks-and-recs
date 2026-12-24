@@ -148,6 +148,8 @@ export interface AppProps {
   };
   /** Sends your name for a project to the office (empty clears it). Left out (as in tests), cards have no Rename. */
   readonly onRenameProject?: (project: string, name: string) => void;
+  /** Shows a project under another's name, or undoes it with an empty target ("Show under"). */
+  readonly onShowProjectUnder?: (project: string, target: string) => void;
   /** What the Office code card and the join requests can ask of the office. Left out (as in tests), they only show. */
   readonly officeCodeActions?: OfficeCodeActions;
   /** Puts a cloud environment on your list (connect-every-project). */
@@ -187,6 +189,7 @@ export function App({
   onOpenLibraryAgent,
   onLibraryEdit,
   onRenameProject,
+  onShowProjectUnder,
   officeCodeActions,
   onAddEnvironment,
   onReleasePress,
@@ -245,6 +248,8 @@ export function App({
   const threads = useStore(store, (s) => s.threads);
   const heardProjects = useStore(store, (s) => s.projects);
   const projectNames = useStore(store, (s) => s.projectNames);
+  const projectAliases = useStore(store, (s) => s.projectAliases);
+  const refusedShowUnder = useStore(store, (s) => s.showUnderRefused);
   const refusedRename = useStore(store, (s) => s.renameRefused);
   // Without office life (as in most tests) a still, empty life store stands in, so the hooks below always run.
   const still = useMemo(() => createLifeStore(), []);
@@ -320,6 +325,7 @@ export function App({
         features,
         threads,
         names: projectNames,
+        aliases: projectAliases,
         now,
         pullRequestFacts,
         pullRequestHealth,
@@ -333,6 +339,7 @@ export function App({
       features,
       threads,
       projectNames,
+      projectAliases,
       now,
       pullRequestFacts,
       pullRequestHealth,
@@ -408,6 +415,7 @@ export function App({
     features,
     threads,
     names: projectNames,
+    aliases: projectAliases,
     now,
     pullRequestFacts,
     pullRequestHealth,
@@ -482,10 +490,13 @@ export function App({
         />
       )}
       <NoDeskLabel
-        count={noDeskCount({ ...builtPanel, groups: visibleGroups(panelGroups, projectsShown) })}
+        count={noDeskCount({
+          ...builtPanel,
+          groups: visibleGroups(panelGroups, projectsShown, projectAliases),
+        })}
         onOpen={() => {
           // The first row without a desk: bring it into view and focus its title, so the owner lands on it.
-          const first = visibleGroups(panelGroups, projectsShown)
+          const first = visibleGroups(panelGroups, projectsShown, projectAliases)
             .flatMap((g) => g.rows)
             .find((r) => r.noDesk !== undefined && (r.phase === "working" || r.phase === "answered"));
           const row =
@@ -510,6 +521,7 @@ export function App({
           features={features}
           threads={threads}
           names={projectNames}
+          aliases={projectAliases}
           now={now}
           pullRequestFacts={pullRequestFacts}
           pullRequestHealth={pullRequestHealth}
@@ -586,6 +598,9 @@ export function App({
                 names={projectNames}
                 {...(refusedRename ? { refused: refusedRename } : {})}
                 {...(onRenameProject ? { onRename: onRenameProject } : {})}
+                aliases={projectAliases}
+                {...(onShowProjectUnder ? { onShowUnder: onShowProjectUnder } : {})}
+                {...(refusedShowUnder ? { showUnderRefused: refusedShowUnder } : {})}
                 {...(heardProjects ? { heard: heardProjects } : {})}
               />
             ),

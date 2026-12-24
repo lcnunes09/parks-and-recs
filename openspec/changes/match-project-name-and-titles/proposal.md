@@ -41,7 +41,7 @@ was wrong. What the code allows:
   project's own name as the owner knows it, taken from its instructions, never an abbreviation, a command line
   tool's name or a repository nickname; the copy-this block shows the place to write that name once.
 - **A title that exists in words.** When a row has no title but has a role and a feature, the row shows
-  "<Role>: <feature in words>" (for example "Reviewer: review pr 401") in place of the empty "no title". The quiet
+  the role (for example "Reviewer") in place of the empty "no title". The quiet
   "Needs fixing" line stays, so the owner still knows the title was not read, and the word that makes it clear is
   that the title is a stand-in.
 - **Connections names the rules version a project follows.** Where a thread of a cloud project reports the guide

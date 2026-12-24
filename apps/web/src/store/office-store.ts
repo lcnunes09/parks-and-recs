@@ -44,6 +44,7 @@ import {
   type ChatLine,
   type FeatureView,
   type NeedsYouAlerts,
+  type ProjectAliases,
   type ProjectNames,
   type ThreadBoard,
 } from "@parks-and-recs/core";
@@ -105,6 +106,10 @@ export interface OfficeState {
   readonly projects: readonly HeardProject[] | undefined;
   /** The names you gave projects, kept by the office for every window (none until you rename one). */
   readonly projectNames: ProjectNames;
+  /** Which project each project is shown under, by the office's own names ("Show under"). */
+  readonly projectAliases: ProjectAliases;
+  /** The office's last "no" to a Show under choice, shown on that card. */
+  readonly showUnderRefused: { readonly project: string; readonly reason: string } | undefined;
   /** The Office code card and requests to join, as the office keeps them. Never the code. */
   readonly officeCode: OfficeCodeView;
   /** Rosa's releases, as the office keeps them (rosa-releases-any-project). */
@@ -209,6 +214,8 @@ export function createOfficeStore({
     threads: NO_THREADS,
     projects: undefined,
     projectNames: {},
+    projectAliases: {},
+    showUnderRefused: undefined,
     officeCode: NO_OFFICE_CODE,
     releases: NO_RELEASES,
     connections: undefined,
@@ -255,6 +262,7 @@ export function createOfficeStore({
             threads: event.threads ?? NO_THREADS,
             projects: event.projects,
             projectNames: event.projectNames ?? {},
+            projectAliases: event.projectAliases ?? {},
             officeCode: event.officeCode ?? NO_OFFICE_CODE,
             releases: event.releases ?? NO_RELEASES,
             connections: event.connections,
@@ -310,6 +318,12 @@ export function createOfficeStore({
           return;
         case "project_names":
           set({ projectNames: event.names, renameRefused: undefined });
+          return;
+        case "project_aliases":
+          set({ projectAliases: event.aliases, showUnderRefused: undefined });
+          return;
+        case "show_under_refused":
+          set({ showUnderRefused: { project: event.project, reason: event.reason } });
           return;
         case "rename_refused":
           set({ renameRefused: { project: event.project, reason: event.reason } });

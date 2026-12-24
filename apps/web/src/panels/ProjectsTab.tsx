@@ -4,6 +4,7 @@ import {
   UNKNOWN_PROJECT,
   type FeatureView,
   type HeardProject,
+  type ProjectAliases,
   type ProjectNames,
 } from "@parks-and-recs/core";
 import {
@@ -22,6 +23,11 @@ import { Steps } from "./FeatureSteps.tsx";
 const WHY: Readonly<Record<string, string>> = {
   taken: "Another project already has that name.",
   invalid: "Use up to 40 letters, numbers, spaces and . _ : - only.",
+  "unknown-project": "The office does not know that project any more.",
+};
+
+const SHOW_UNDER_WHY: Readonly<Record<string, string>> = {
+  invalid: "A project cannot be shown under itself, or under a project that is shown under another.",
   "unknown-project": "The office does not know that project any more.",
 };
 
@@ -105,6 +111,74 @@ function RenameForm({
 }
 
 /**
+ * "Show under": joins this project to another one's card (same project, two names), and, on the card that holds
+ * others, says which and offers Undo. A card that holds others cannot itself be shown under another (no chains).
+ */
+function ShowUnder({
+  project,
+  others,
+  onShowUnder,
+  refusedWhy,
+  takenBy,
+}: {
+  readonly project: ProjectView;
+  readonly others: readonly ProjectView[];
+  readonly onShowUnder: (key: string, target: string) => void;
+  readonly refusedWhy: string | undefined;
+  readonly takenBy: ProjectView | undefined;
+}) {
+  const holdsOthers = project.alsoShown !== undefined;
+  return (
+    <div className="show-under">
+      {!holdsOthers && others.length > 0 && (
+        <select
+          aria-label={`Show ${project.name} under`}
+          value=""
+          onChange={(event) => {
+            if (event.target.value !== "") onShowUnder(project.key, event.target.value);
+          }}
+        >
+          <option value="">Show under…</option>
+          {others.map((other) => (
+            <option key={other.key} value={other.key}>
+              {other.name}
+            </option>
+          ))}
+        </select>
+      )}
+      {takenBy !== undefined && (
+        <button
+          type="button"
+          onClick={() => {
+            onShowUnder(project.key, takenBy.key);
+          }}
+        >
+          {`Show ${project.name} under ${takenBy.name}`}
+        </button>
+      )}
+      {project.alsoShown !== undefined && (
+        <p className="quiet">
+          {`Also shown here: ${project.alsoShown.join(", ")}`}{" "}
+          {project.alsoShown.map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-label={`Undo showing ${key} here`}
+              onClick={() => {
+                onShowUnder(key, "");
+              }}
+            >
+              Undo
+            </button>
+          ))}
+        </p>
+      )}
+      {refusedWhy !== undefined && <p role="alert">{refusedWhy}</p>}
+    </div>
+  );
+}
+
+/**
  * Every project the office has heard of in the last 30 days, as cards: who is in it right now, how many asks wait
  * there, and, when nobody is in it, when work last happened. A project can be a repository, an area of work that is
  * not code (Email), or "Other work"; you can name any of them yourself.
@@ -115,6 +189,9 @@ export function ProjectsTab({
   names = {},
   onRename,
   refused,
+  aliases = {},
+  onShowUnder,
+  showUnderRefused,
   now = Date.now(),
   features = [],
 }: {
@@ -126,11 +203,19 @@ export function ProjectsTab({
   readonly onRename?: (key: string, name: string) => void;
   /** The office's last "no" to a rename, shown on that project's card. */
   readonly refused?: { readonly project: string; readonly reason: string };
+  /** Which project each project is shown under ("Show under"), by the office's own names. */
+  readonly aliases?: ProjectAliases;
+  /** Sends a "Show under" choice (empty target undoes it). Left out, the cards have no such choice. */
+  readonly onShowUnder?: (key: string, target: string) => void;
+  /** The office's last "no" to a Show under choice, shown on that project's card. */
+  readonly showUnderRefused?: { readonly project: string; readonly reason: string };
   readonly now?: number;
   /** Every feature the office has seen (work-pipeline), listed under its project. */
   readonly features?: readonly FeatureView[];
 }) {
-  const projects = projectsView(rows, heard, names);
+  const projects = projectsView(rows, heard, names, aliases);
+  // What was last typed for a rename, so a "taken" answer can offer to show the project under the one with that name.
+  const [tried, setTried] = useState<{ readonly key: string; readonly text: string } | undefined>();
   const byId = new Map(rows.map((r) => [r.agentId, r]));
   return (
     <section className="page">
@@ -151,8 +236,34 @@ export function ProjectsTab({
                   key={project.name}
                   project={project}
                   given={Object.hasOwn(names, project.key)}
-                  onRename={onRename}
+                  onRename={(key, name) => {
+                    setTried({ key, text: name });
+                    onRename(key, name);
+                  }}
                   refusedWhy={refused?.project === project.key ? WHY[refused.reason] : undefined}
+                />
+              )}
+              {onShowUnder !== undefined && (
+                <ShowUnder
+                  project={project}
+                  others={projects.filter((other) => other.key !== project.key)}
+                  onShowUnder={onShowUnder}
+                  refusedWhy={
+                    showUnderRefused?.project === project.key
+                      ? SHOW_UNDER_WHY[showUnderRefused.reason]
+                      : undefined
+                  }
+                  takenBy={
+                    refused?.project === project.key &&
+                    refused.reason === "taken" &&
+                    tried?.key === project.key
+                      ? projects.find(
+                          (other) =>
+                            other.key !== project.key &&
+                            other.name.toLowerCase() === tried.text.trim().toLowerCase(),
+                        )
+                      : undefined
+                  }
                 />
               )}
               {project.waiting > 0 && (

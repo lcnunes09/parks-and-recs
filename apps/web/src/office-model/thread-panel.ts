@@ -10,6 +10,7 @@ import {
   pullRequestUrl,
   modelWords,
   projectLabel,
+  shownUnder,
   readableName,
   showMeTarget,
   stageWord,
@@ -27,6 +28,7 @@ import {
   type PullRequestHealthStatus,
   type PullRequestLines,
   minutesBehind,
+  type ProjectAliases,
   type ProjectNames,
   type WaitingThread,
   ROLE_TO_STAGE,
@@ -119,6 +121,8 @@ export interface PanelRow {
   readonly roleMissing?: true;
   /** The thread reported no title: the row says it needs fixing, never a made-up name (show-real-thread-titles). */
   readonly titleMissing?: true;
+  /** The row shows a stand-in built from its role, not the thread's own title (match-project-name-and-titles). */
+  readonly standIn?: true;
   /** The thread's project could not be named: the row says so quietly (report-project-name-for-every-thread). */
   readonly projectMissing?: true;
   /** The quiet "Needs fixing: ..." line of a row that has a title but lacks a role or a project name. */
@@ -209,6 +213,8 @@ export interface ThreadPanelInput {
   readonly features: readonly FeatureView[];
   readonly threads: ThreadBoard;
   readonly names: ProjectNames;
+  /** Projects the owner shows under another ("Show under"): they group, count and filter as one. */
+  readonly aliases?: ProjectAliases;
   readonly now: number;
   /** What GitHub says about pull requests; absent until the office can read them, and then nothing is claimed. */
   readonly pullRequestFacts?: PullRequestFacts;
@@ -621,7 +627,13 @@ function loneRow(
   return {
     key: `thread:${thread.sessionId}`,
     phase,
-    ...titleAndFixing(thread.title, thread.roleMissing === true, thread.project, names),
+    ...titleAndFixing(
+      thread.title,
+      thread.roleMissing === true,
+      thread.project,
+      names,
+      holderRow === undefined ? undefined : teammateRole(holderRow, rows),
+    ),
     project: thread.project,
     state,
     stateWords,
@@ -711,16 +723,35 @@ function titleAndFixing(
   roleMissing: boolean,
   project: string,
   names: ProjectNames,
-): Pick<PanelRow, "title" | "titleMissing" | "projectMissing" | "fixWords"> {
+  role?: string,
+  feature?: string,
+): Pick<PanelRow, "title" | "titleMissing" | "standIn" | "projectMissing" | "fixWords"> {
   const own = new Map(Object.entries(names)).get(project);
   const projectMissing = project === UNKNOWN_PROJECT && (own === undefined || own === "");
   const parts = missingParts({ title: title === undefined, role: roleMissing, project: projectMissing });
+  // A thread with no title but a known role shows that role in its place; the quiet line still says the title was not read.
+  const standIn = title === undefined && !roleMissing ? standInTitle(role, feature) : undefined;
   return {
-    title: title ?? fixingLine(parts),
+    title: title ?? standIn ?? fixingLine(parts),
     ...(title === undefined ? { titleMissing: true as const } : {}),
+    ...(standIn !== undefined ? { standIn: true as const } : {}),
     ...(projectMissing ? { projectMissing: true as const } : {}),
-    ...(title !== undefined && parts.length > 0 ? { fixWords: fixingLine(parts) } : {}),
+    ...((title !== undefined || standIn !== undefined) && parts.length > 0
+      ? { fixWords: fixingLine(parts) }
+      : {}),
   };
+}
+
+/**
+ * The words that stand in for a title nobody read: "<Role>: <feature in words>", or the role alone when there is no
+ * feature. Nothing for an unknown role, and nothing for Generalist, which says nothing about the work. Never the
+ * branch or a made-up name.
+ */
+export function standInTitle(role: string | undefined, feature: string | undefined): string | undefined {
+  if (role === undefined || role.trim() === "" || role.trim().toLowerCase() === "generalist")
+    return undefined;
+  const words = (feature ?? "").replace(/[-_]+/g, " ").trim();
+  return words === "" || words.toLowerCase() === "none" ? role : `${role}: ${words}`;
 }
 
 /** The text itself, or nothing when there is none. */
@@ -787,7 +818,13 @@ function lineRows(
     return {
       key: `line:${thread.sessionId}`,
       ...lineState(thread, index + 1, now, rows),
-      ...titleAndFixing(title, false, thread.project, names),
+      ...titleAndFixing(
+        title,
+        false,
+        thread.project,
+        names,
+        thread.skill !== "" ? roleNameFor(thread.skill, rows) : undefined,
+      ),
       project: thread.project,
       steps: thread.worked === true && stage !== undefined ? stepsOf([stage], stage, rows) : [],
       links: {},
@@ -936,6 +973,7 @@ export function buildThreadPanel({
   features,
   threads,
   names,
+  aliases = {},
   now,
   pullRequestFacts = NO_FACTS,
   pullRequestHealth = NO_HEALTH,
@@ -994,7 +1032,10 @@ export function buildThreadPanel({
   });
   archived.sort((a, b) => b.at - a.at || a.row.key.localeCompare(b.row.key));
   const byProject = new Map<string, PanelRow[]>();
-  for (const r of all) byProject.set(r.project, [...(byProject.get(r.project) ?? []), r]);
+  for (const r of all) {
+    const project = shownUnder(r.project, aliases);
+    byProject.set(project, [...(byProject.get(project) ?? []), r]);
+  }
   const groups = [...byProject.entries()].map(([project, list]): ProjectGroup => {
     const sorted = [...list].sort(
       (a, b) =>
@@ -1025,8 +1066,14 @@ export function buildThreadPanel({
 }
 
 /** The groups the filter shows; an empty choice shows every project. */
-export function visibleGroups(groups: readonly ProjectGroup[], chosen: readonly string[]): ProjectGroup[] {
-  return chosen.length === 0 ? [...groups] : groups.filter((g) => chosen.includes(g.project));
+export function visibleGroups(
+  groups: readonly ProjectGroup[],
+  chosen: readonly string[],
+  aliases: ProjectAliases = {},
+): ProjectGroup[] {
+  // A choice made before two projects were joined still finds the joined group.
+  const keys = chosen.map((key) => shownUnder(key, aliases));
+  return chosen.length === 0 ? [...groups] : groups.filter((g) => keys.includes(g.project));
 }
 
 /**

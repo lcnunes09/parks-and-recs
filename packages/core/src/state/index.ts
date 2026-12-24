@@ -52,4 +52,5 @@ export {
   type NameCheck,
   type ProjectNames,
 } from "./project-label.ts";
+export { shownUnder, type ProjectAliases } from "./project-alias.ts";
 export { PROJECT_MEMORY_MS, projectsHeard, type HeardProject } from "./projects-heard.ts";
