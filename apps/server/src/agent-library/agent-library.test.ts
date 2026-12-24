@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AgentDefinition } from "@parks-and-recs/core";
+import type { AgentDefinition, LibraryRecord } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
 import { AgentLibrary, type LibraryEvent } from "./agent-library.ts";
 import { SqliteVersionBook } from "./sqlite-version-book.ts";
@@ -451,6 +451,101 @@ describe("AgentLibrary history keeps the shipped words (shared-agent-library)", 
     library.save("builder", draft({ rules: "## Role\nYou build well." }));
     expect(library.restore("builder", 1)).toMatchObject({ ok: true, version: 3, changed: true });
     expect(library.effective("builder")?.definition.rules).toBe(shipped.rules);
+  });
+});
+
+describe("AgentLibrary records and adopt (sync, shared-agent-library)", () => {
+  it("makes one record per agent, shipped ones with changedAt 0 until the owner edits them", () => {
+    const { library } = setup();
+    expect(library.records()).toMatchObject([{ slug: "builder", version: 1, changedAt: 0, shared: true }]);
+    library.save("builder", draft({ rules: "## Role\nYou build well." }));
+    const [record] = library.records();
+    expect(record).toMatchObject({ slug: "builder", version: 2, rules: "## Role\nYou build well." });
+    expect(record?.changedAt).toBeGreaterThan(0);
+  });
+
+  const incoming = (over: Record<string, unknown> = {}) => ({
+    slug: "builder",
+    name: "Builder",
+    short: "Builds.",
+    description: "Builds things test first.",
+    rules: "## Role\nFrom the other computer.",
+    version: 3,
+    changedAt: 5_000,
+    shared: true,
+    projects: [] as string[],
+    model: undefined,
+    tools: [] as string[],
+    ...over,
+  });
+
+  it("takes a newer version from another computer, keeps its time and tells the windows once", () => {
+    const { library, events } = setup();
+    expect(library.adopt(incoming())).toBe(true);
+    expect(library.effective("builder")).toMatchObject({
+      definition: { version: 3, rules: "## Role\nFrom the other computer." },
+      changedAt: 5_000,
+    });
+    expect(events).toEqual([{ kind: "agent_library_changed" }]);
+  });
+
+  it("keeps a local edit when another computer saved the same next version, whichever one wins", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nMine." }));
+    // The other computer also made version 2, with other words and a later time: its words win, mine stay in history.
+    expect(library.adopt(incoming({ version: 2, changedAt: 9_999_999_999_999 }))).toBe(true);
+    expect(library.effective("builder")?.definition).toMatchObject({
+      version: 3,
+      rules: "## Role\nFrom the other computer.",
+    });
+    const kept = library.historyView("builder").map((v) => [v.version, v.rules]);
+    expect(kept).toContainEqual([2, "## Role\nMine."]);
+  });
+
+  it("settles a same-version clash the same way on both computers, even when the clocks are wrong", () => {
+    const mine = setup().library;
+    const theirs = setup().library;
+    mine.save("builder", draft({ rules: "## Role\nA." }));
+    theirs.save("builder", draft({ rules: "## Role\nB." }));
+    const a = mine.records()[0] as LibraryRecord;
+    const b = theirs.records()[0] as LibraryRecord;
+    // Both saved at the same moment (the test clock is fixed), so only the words decide.
+    expect(a.changedAt).toBe(b.changedAt);
+    mine.adopt(b);
+    theirs.adopt(a);
+    const winner = (library: AgentLibrary) => library.effective("builder")?.definition.rules;
+    expect(winner(mine)).toBe(winner(theirs));
+  });
+
+  it("ignores the same words arriving again, and stops at forty agents", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nMine." }));
+    const [mineNow] = library.records();
+    expect(library.adopt(mineNow)).toBe(false);
+    for (let i = 0; i < 39; i += 1)
+      expect(
+        library.adopt(incoming({ slug: `agent-${String(i)}`, name: `Agent ${String(i)}`, version: 1 })),
+      ).toBe(true);
+    expect(library.adopt(incoming({ slug: "one-too-many", name: "One too many", version: 1 }))).toBe(false);
+  });
+
+  it("ignores an older or equal version, and a record for a reserved or invalid address", () => {
+    const { library, events } = setup();
+    library.save("builder", draft({ rules: "## Role\nMine." }));
+    events.length = 0;
+    expect(library.adopt(incoming({ version: 1 }))).toBe(false);
+    expect(library.adopt(incoming({ version: 2, changedAt: 1 }))).toBe(false);
+    expect(library.adopt(incoming({ slug: "index" }))).toBe(false);
+    expect(library.effective("builder")?.definition.rules).toBe("## Role\nMine.");
+    expect(events).toEqual([]);
+  });
+
+  it("takes an agent it has never seen, and carries its sharing and projects", () => {
+    const { library } = setup();
+    expect(
+      library.adopt(incoming({ slug: "ios-builder", name: "iOS builder", shared: false, projects: ["hub"] })),
+    ).toBe(true);
+    expect(library.effective("ios-builder")).toMatchObject({ shared: false, projects: ["hub"] });
   });
 });
 
