@@ -458,6 +458,7 @@ export function DetailsView(props: DetailsViewProps) {
       {onAddress !== undefined && (
         <LibraryAddressStrip
           view={address}
+          shared={library.filter((card) => card.shared).length}
           onReplace={() => {
             onAddress(true);
           }}

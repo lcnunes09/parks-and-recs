@@ -95,6 +95,10 @@ const DAY = 86_400_000;
 export const CONNECTIONS_FOOTNOTE =
   "Environments that were never named or heard from cannot be listed. Add one to have it checked.";
 
+/** With a library address, the card's footnote tells the once-only paste instead (shared-agent-library). */
+export const LIBRARY_FOOTNOTE =
+  "Each cloud project pastes this once. After that, changes to your agents reach its threads on their own. Environments that were never named or heard from cannot be listed. Add one to have it checked.";
+
 const SETUP_COMMAND: ConnectionFix = { where: "In Ubuntu", text: "npm run office:connect-claude" };
 
 const NO_FOLDER_NOTE =
@@ -242,6 +246,6 @@ export function connectionRows(input: ConnectionInputs): Connections {
     rulesBehind,
     notConnectedCount,
     everythingConnected: notConnectedCount === 0 && !rows.some((row) => row.state === "not-on-list"),
-    footnote: CONNECTIONS_FOOTNOTE,
+    footnote: input.libraryAddress === undefined ? CONNECTIONS_FOOTNOTE : LIBRARY_FOOTNOTE,
   };
 }

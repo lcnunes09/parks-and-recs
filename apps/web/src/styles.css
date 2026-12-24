@@ -6621,48 +6621,93 @@ li.merged .ready-meta {
   font-size: 12px;
 }
 
+.library-address-wrap {
+  margin: 0 0 12px;
+}
+
+/* A quiet dashed strip in the soft green of the library: not a plain box, not an alert. */
 .library-address {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: 4px 12px;
   align-items: center;
-  margin: 0 0 12px;
-  padding: 6px 10px;
-  border: 1px solid var(--line);
+  padding: 6px 12px;
+  border: 1px dashed var(--green);
   border-radius: 10px;
+  background: var(--install-green-soft);
+  color: var(--green-ink);
   font-size: 12px;
 }
 
-.library-address p {
-  margin: 0;
-}
-
-.library-address-label {
-  color: var(--muted);
+.library-address-title {
+  color: var(--ink);
 }
 
 .library-address-url {
-  min-width: 0;
-  overflow-wrap: anywhere;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+}
+
+.library-address-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-left: auto;
 }
 
 .library-address-said {
   color: var(--green-ink);
 }
 
+/* The question is a card of its own, in the page's own panel colours so it reads in dark mode too. */
 .library-address-ask {
-  flex-basis: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  padding: 6px 8px;
-  border-radius: 8px;
-  background: var(--ask-tint);
-  color: var(--low-ink);
+  margin: 8px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.library-address-ask h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
 }
 
 .library-address-ask p {
-  flex-basis: 100%;
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+
+.library-address-ask-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.library-address-ask-buttons button {
+  padding: 4px 14px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.library-address-go {
+  border: 1px solid var(--green);
+  background: var(--green);
+  color: #fff;
+}
+
+.library-address-keep {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+}
+
+/* On a phone the strip keeps only its name and the two actions. */
+@media (max-width: 640px) {
+  .library-address-count,
+  .library-address-url {
+    display: none;
+  }
 }

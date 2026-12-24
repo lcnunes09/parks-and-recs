@@ -405,9 +405,9 @@ describe("the library address strip on Details (shared-agent-library)", () => {
     const onAddress = vi.fn();
     show({ address: { state: "ready", address: `https://r.example/l/${"a".repeat(32)}` }, onAddress });
     expect(onAddress).toHaveBeenCalledWith(false);
-    expect(screen.getByText(`https://r.example/l/${"a".repeat(32)}`)).toBeTruthy();
+    expect(screen.getByText("aaaa••••••")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Replace address" }));
-    fireEvent.click(screen.getByRole("button", { name: "Replace it" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Replace address" }));
     expect(onAddress).toHaveBeenLastCalledWith(true);
   });
 

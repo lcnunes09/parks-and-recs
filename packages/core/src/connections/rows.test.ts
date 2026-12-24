@@ -239,6 +239,11 @@ describe("the library line in a cloud project's copy (shared-agent-library)", ()
     expect(result.rows.find((r) => r.kind === "cloud-project")?.fix?.text).toBe(rulesToPaste(address));
   });
 
+  it("says that each cloud project pastes this once, only when there is an address", () => {
+    expect(rows({ libraryAddress: address }).footnote).toMatch(/^Each cloud project pastes this once/);
+    expect(rows({}).footnote).not.toMatch(/pastes this once/);
+  });
+
   it("leaves the line out when there is no address", () => {
     const result = rows({ cloudProjects: ["Hub site"] });
     expect(result.rows.find((r) => r.kind === "cloud-project")?.fix?.text).not.toContain("Agent library");
