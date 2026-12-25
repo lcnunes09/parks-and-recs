@@ -503,7 +503,7 @@ describe("runReporter", () => {
     });
 
     it("keeps a roster helper as itself", async () => {
-      const payload = { ...payloads.PreToolUse, agent_type: "reviewer" };
+      const payload = { ...payloads.PreToolUse, agent_type: "reviewer", agent_id: "ag_01EXAMPLE" };
       const { d, sendToRelay } = cloud({ readStdin: () => Promise.resolve(JSON.stringify(payload)) });
       await runReporter(d);
       expect(sendToRelay.mock.calls[0]?.[0]).toMatchObject({ agentId: "reviewer" });
