@@ -135,7 +135,7 @@ export class ReleaseDoor {
     try {
       head = await github.headOf(details.repo);
     } catch (error) {
-      return this.#draft(details, approval.via, `GitHub did not answer: ${message(error)}`, log);
+      return this.#draft(details, approval.via, `${message(error)}.`, log);
     }
     if (head !== details.sha) {
       return stop(
@@ -152,7 +152,7 @@ export class ReleaseDoor {
         log("refused", approval.via, { reason: error.message });
         return { status: "stopped", reason: `GitHub refused: ${error.message}` };
       }
-      return this.#draft(details, approval.via, `Publishing failed: ${message(error)}`, log);
+      return this.#draft(details, approval.via, `Publishing failed: ${message(error)}.`, log);
     }
   }
 
@@ -171,11 +171,12 @@ export class ReleaseDoor {
       log("drafted", via, { reason, link: url });
       return { status: "drafted", url, reason };
     } catch (error) {
-      const why = `${reason} A draft could not be saved either: ${message(error)}`;
+      const why = `${reason} A draft could not be saved either: ${message(error)}.`;
       log("stopped", via, { reason: why });
       return { status: "stopped", reason: why };
     }
   }
 }
 
-const message = (error: unknown): string => explainNetworkError(error);
+const message = (error: unknown): string =>
+  error instanceof GitHubRefusal ? error.message : explainNetworkError(error);

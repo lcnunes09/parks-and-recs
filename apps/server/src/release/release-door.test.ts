@@ -93,6 +93,14 @@ describe("publish: the narrow door (spec: The limit holds even if Rosa misbehave
     expect(history.list()[0]?.reason).toMatch(/could not find github\.com/);
   });
 
+  it("states the reason once, without a doubled 'GitHub did not answer' lead-in", async () => {
+    ledger.approveFromCard(details);
+    github.headError = Object.assign(new Error("x"), { name: "TimeoutError" });
+    const result = await door.publish(details);
+    expect(JSON.stringify(result)).toContain("GitHub did not answer in time");
+    expect(JSON.stringify(result)).not.toMatch(/did not answer: GitHub/);
+  });
+
   it("a connection failure while creating is not repeated by the door", async () => {
     ledger.approveFromCard(details);
     github.failCreates = 1;
