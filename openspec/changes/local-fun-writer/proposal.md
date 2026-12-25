@@ -50,7 +50,7 @@ is checked the same way as today's lines and is only ever shown, never carried o
 ## Sign-off points for the owner
 
 1. The default is **off**, and "back up" is the mode offered first.
-2. The service is private to the office (no internet, no folders, this computer only).
+2. The service is private to the office: no internet and no folders, this computer only. This is a firm rule, confirmed by the owner, not a default that can be loosened.
 3. The model size target (about 14 billion parameters) and that the owner downloads it herself, by name.
 4. The setup block is for the owner to run; the office never installs or starts the service by itself.
 

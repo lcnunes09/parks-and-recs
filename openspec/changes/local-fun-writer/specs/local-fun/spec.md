@@ -93,6 +93,10 @@ Turning Local fun off SHALL need one action in the office, and the setup guide S
 The office SHALL only talk to a local model service on this computer, SHALL never send the model anything it does not
 send the paid model today, and SHALL treat everything the model writes as untrusted text that is only shown.
 
+#### Scenario: No internet, no folders
+- **WHEN** the local service is set up for the office
+- **THEN** it has no way out to the internet and no access to any of the owner's folders, and this is a firm rule that no setting loosens
+
 #### Scenario: Only this computer
 - **WHEN** the office is set to use a service that is not on this computer
 - **THEN** the office refuses it, the chip says Not available, and nothing is sent
