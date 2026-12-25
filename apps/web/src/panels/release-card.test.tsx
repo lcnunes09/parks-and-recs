@@ -138,6 +138,20 @@ describe("editing the version or the notes", () => {
   });
 });
 
+describe("the Release card, stopped after a good read", () => {
+  it("says when the checks were read, so green ticks are not taken as current", () => {
+    setup(
+      entry({
+        state: "stopped",
+        reason: "GitHub did not answer in time",
+        readAt: new Date(2026, 11, 24, 21, 21).getTime(),
+      }),
+    );
+    expect(screen.getByText(/read at/i)).toBeTruthy();
+    expect(screen.getByText(/not checked again yet/i)).toBeTruthy();
+  });
+});
+
 describe("the Release card, stopped", () => {
   const red = entry({
     state: "stopped",

@@ -40,12 +40,22 @@ export interface GitHubApiDeps {
   readonly privateKeyPem: string;
   readonly fetch: typeof fetch;
   readonly now: () => number;
+  /** Waits between tries. Tests pass one that returns at once. */
+  readonly sleep?: (ms: number) => Promise<void>;
+  /** The longest one try may take. Default 10 seconds. */
+  readonly timeoutMs?: number;
 }
 
 interface Answer {
   readonly status: number;
   readonly body: unknown;
 }
+
+/** Tries per read, and the pause before each new try. Reads are safe to repeat; creating a release never is. */
+const TRIES = 3;
+const PAUSES_MS = [300, 900];
+const BUSY = new Set([502, 503, 504]);
+const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 const b64url = (data: Buffer | string): string => Buffer.from(data).toString("base64url");
 
@@ -68,23 +78,47 @@ export class GitHubApi implements GitHubPort {
     return `${head}.${claims}.${b64url(signature)}`;
   }
 
-  async #call(method: string, path: string, token: string, body?: unknown): Promise<Answer> {
+  /**
+   * One GitHub call. `repeatable` calls (reads, and minting a token) get a time limit per try and a couple of quick
+   * second tries when the network drops or GitHub is busy. A real answer (401, 403, 404, 422) is never retried, and
+   * neither is creating a release.
+   */
+  async #call(
+    method: string,
+    path: string,
+    token: string,
+    body?: unknown,
+    repeatable = method === "GET",
+  ): Promise<Answer> {
     const bare = path.split("?")[0] ?? path;
     if (!callAllowed(method, bare))
       throw new Error(`The office does not make this GitHub call: ${method} ${bare}`);
-    const response = await this.#deps.fetch(`${API}${path}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${token}`,
-        accept: "application/vnd.github+json",
-        "x-github-api-version": "2022-11-28",
-        "user-agent": "parks-and-recs-rosa",
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    const text = await response.text();
-    return { status: response.status, body: parseJson(text) };
+    const tries = repeatable ? TRIES : 1;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        const response = await this.#deps.fetch(`${API}${path}`, {
+          method,
+          headers: {
+            authorization: `Bearer ${token}`,
+            accept: "application/vnd.github+json",
+            "x-github-api-version": "2022-11-28",
+            "user-agent": "parks-and-recs-rosa",
+            ...(body === undefined ? {} : { "content-type": "application/json" }),
+          },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          signal: AbortSignal.timeout(this.#deps.timeoutMs ?? 10_000),
+        });
+        if (BUSY.has(response.status) && attempt < tries) {
+          await (this.#deps.sleep ?? wait)(PAUSES_MS[attempt - 1] ?? 900);
+          continue;
+        }
+        const text = await response.text();
+        return { status: response.status, body: parseJson(text) };
+      } catch (error) {
+        if (attempt >= tries) throw error;
+        await (this.#deps.sleep ?? wait)(PAUSES_MS[attempt - 1] ?? 900);
+      }
+    }
   }
 
   /** A short-lived token for this repository, or undefined when the App is not installed there. */
@@ -95,7 +129,7 @@ export class GitHubApi implements GitHubPort {
     const found = await this.#call("GET", `/repos/${repo}/installation`, jwt);
     const id = (found.body as { id?: unknown }).id;
     if (found.status !== 200 || typeof id !== "number") return undefined;
-    const minted = await this.#call("POST", `/app/installations/${String(id)}/access_tokens`, jwt, {});
+    const minted = await this.#call("POST", `/app/installations/${String(id)}/access_tokens`, jwt, {}, true);
     const token = (minted.body as { token?: unknown }).token;
     if (minted.status >= 300 || typeof token !== "string") return undefined;
     this.#tokens.set(repo, { token, until: this.#deps.now() + 50 * 60 * 1000 });
@@ -120,6 +154,19 @@ export class GitHubApi implements GitHubPort {
       if (rows.length < 100) break;
     }
     return names;
+  }
+
+  /** Only the commit the main line points at now: two reads after sign-in. */
+  async headOf(repo: string): Promise<string> {
+    if (!REPO_NAME.test(repo)) throw new Error("not a plain owner/name");
+    const access = await this.#installationToken(repo);
+    if (access === undefined) throw new GitHubRefusal("Rosa's App is not installed on this project");
+    const token = access;
+    const info = await this.#get<{ default_branch: string }>(`/repos/${repo}`, token);
+    if (info === undefined) throw new Error("GitHub did not answer about the project");
+    const head = await this.#get<{ sha: string }>(`/repos/${repo}/commits/${info.default_branch}`, token);
+    if (head === undefined) throw new Error("GitHub did not answer about the main line");
+    return head.sha;
   }
 
   async inspect(repo: string): Promise<ReleaseFacts> {

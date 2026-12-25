@@ -119,6 +119,12 @@ function Checks({ entry, title }: { readonly entry: ReleaseEntry; readonly title
         {entry.state === "ready" && (
           <span className="aside">{bad === 0 ? "all passed" : `${String(bad)} not passed`}</span>
         )}
+        {entry.state === "stopped" && entry.readAt !== undefined && (
+          <span className="aside">
+            read at {new Date(entry.readAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })},
+            not checked again yet
+          </span>
+        )}
       </h3>
       <ul className="release-checks">
         {entry.checks.map((check) => (
