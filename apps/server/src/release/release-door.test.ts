@@ -67,26 +67,45 @@ describe("publish: the narrow door (spec: The limit holds even if Rosa misbehave
     expect(github.published).toEqual([]);
   });
 
-  it("refuses an existing version", async () => {
-    const used = { ...details, version: "v1.0.0" };
-    ledger.approveFromCard(used);
-    expect(await door.publish(used)).toMatchObject({ status: "stopped" });
-    expect(github.published).toEqual([]);
-  });
-
-  it("refuses when main is not green", async () => {
+  it("only confirms the main line on a press: it does not read the whole project again", async () => {
     ledger.approveFromCard(details);
-    github.facts = { ...HEALTHY, mainChecks: "failing" };
-    expect(await door.publish(details)).toMatchObject({ status: "stopped" });
+    await door.publish(details);
+    expect(github.inspected).toBe(0);
+    expect(github.headReads).toBe(1);
   });
 
   it("when GitHub does not answer: saves a draft with the reason and publishes nothing", async () => {
     ledger.approveFromCard(details);
-    github.failInspect = true;
+    github.failHead = true;
     const result = await door.publish(details);
     expect(result.status).toBe("drafted");
     expect(JSON.stringify(result)).toMatch(/did not answer/i);
     expect(github.published).toEqual([{ ...details, draft: true }]);
+  });
+
+  it("says the real reason when the connection fails, never a bare 'fetch failed'", async () => {
+    ledger.approveFromCard(details);
+    github.headError = Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } });
+    const result = await door.publish(details);
+    expect(result).toMatchObject({ status: "drafted" });
+    expect(JSON.stringify(result)).toMatch(/could not find github\.com/);
+    expect(JSON.stringify(result)).not.toMatch(/fetch failed/);
+    expect(history.list()[0]?.reason).toMatch(/could not find github\.com/);
+  });
+
+  it("states the reason once, without a doubled 'GitHub did not answer' lead-in", async () => {
+    ledger.approveFromCard(details);
+    github.headError = Object.assign(new Error("x"), { name: "TimeoutError" });
+    const result = await door.publish(details);
+    expect(JSON.stringify(result)).toContain("GitHub did not answer in time");
+    expect(JSON.stringify(result)).not.toMatch(/did not answer: GitHub/);
+  });
+
+  it("a connection failure while creating is not repeated by the door", async () => {
+    ledger.approveFromCard(details);
+    github.failCreates = 1;
+    await door.publish(details);
+    expect(github.published.filter((c) => !c.draft)).toEqual([]);
   });
 
   it("a server hiccup while publishing falls back to a draft", async () => {

@@ -36,7 +36,7 @@ export function openReleases(
   const history = ReleaseHistory.open(new Database(dbPath), now);
   const github = new GitHubApi({ appId: rosa.appId, privateKeyPem, fetch: fetchFn, now });
   const door = new ReleaseDoor({ github, ledger, history, allowList: rosa.repos });
-  const desk = new ReleaseDesk({ door, ledger, newId: () => randomBytes(8).toString("hex") });
+  const desk = new ReleaseDesk({ door, ledger, newId: () => randomBytes(8).toString("hex"), now });
   // The install status only ever reads, and only the projects on Rosa's list.
   const installs = new InstallWatch({
     read: (repo, tag) =>

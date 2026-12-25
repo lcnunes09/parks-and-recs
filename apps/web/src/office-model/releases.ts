@@ -27,6 +27,8 @@ export interface ReleaseEntry {
   readonly link?: string;
   readonly releaseWorkflows: readonly string[];
   readonly immutableReleases: boolean;
+  /** When the checks were last read from GitHub (epoch ms). */
+  readonly readAt?: number;
   readonly lastTag?: string;
   readonly suggested: boolean;
   /** Who asked for this card through the relay. Left out for a card opened on this computer. */

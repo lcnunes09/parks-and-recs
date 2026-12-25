@@ -25,11 +25,24 @@ export class FakeGitHub implements GitHubPort {
   facts: ReleaseFacts = HEALTHY;
   readonly published: PublishCall[] = [];
   failInspect = false;
+  /** The next head reads fail (with `headError` when set). */
+  failHead = false;
+  headError: Error | undefined;
+  inspected = 0;
+  headReads = 0;
   refuse = false;
   /** A server hiccup (not a refusal) for the next calls: the first `failCreates` creates fail. */
   failCreates = 0;
 
+  headOf(): Promise<string> {
+    this.headReads += 1;
+    if (this.headError !== undefined) return Promise.reject(this.headError);
+    if (this.failHead) return Promise.reject(new Error("GitHub did not answer"));
+    return Promise.resolve(this.facts.headSha);
+  }
+
   inspect(): Promise<ReleaseFacts> {
+    this.inspected += 1;
     return this.failInspect
       ? Promise.reject(new Error("GitHub did not answer"))
       : Promise.resolve(this.facts);

@@ -16,7 +16,7 @@ beforeEach(() => {
   const ledger = new ApprovalLedger(() => 1_000);
   history = ReleaseHistory.open(new Database(":memory:"), () => 1_000);
   const door = new ReleaseDoor({ github, ledger, history, allowList: ["o/r"] });
-  desk = new ReleaseDesk({ door, ledger, newId: () => `id${String((n += 1))}` });
+  desk = new ReleaseDesk({ door, ledger, newId: () => `id${String((n += 1))}`, now: () => 5_000 });
 });
 
 describe("the release request and card (spec: The owner approves each release)", () => {
@@ -71,11 +71,18 @@ describe("the release request and card (spec: The owner approves each release)",
 
   it("a saved draft is reported as stopped with the draft link", async () => {
     const { id } = await desk.request({ repo: "o/r" });
-    github.failInspect = true;
+    github.failHead = true;
     const out = await desk.release(id);
     expect(out).toMatchObject({ state: "stopped" });
     expect(out?.link).toContain("v1.1.0");
     expect(github.published[0]?.draft).toBe(true);
+  });
+
+  it("a stopped card says when its checks were read, not that they pass now (spec: A stopped card does not show old checks as current)", async () => {
+    const { id } = await desk.request({ repo: "o/r" });
+    github.failHead = true;
+    const out = await desk.release(id);
+    expect(out).toMatchObject({ state: "stopped", readAt: 5_000 });
   });
 
   it("editing the version or notes re-checks them; Release stays unavailable until they pass", async () => {

@@ -439,3 +439,110 @@ describe("GitHubApi.readInstallFiles (release-install-status)", () => {
     await expect(github.readInstallFiles("o/r", "v1.2.0")).rejects.toBeInstanceOf(GitHubRefusal);
   });
 });
+
+describe("GitHub reads survive a short hiccup (spec: A short connection problem does not stop a release)", () => {
+  const fetchFailed = () => Object.assign(new TypeError("fetch failed"), { cause: { code: "ETIMEDOUT" } });
+  const asFetch = (fn: (input: string, init: RequestInit) => Promise<Response>) =>
+    fn as unknown as typeof fetch;
+  const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+  const make = (fn: (input: string, init: RequestInit) => Promise<Response>) => {
+    const waits: number[] = [];
+    const github = new GitHubApi({
+      appId: "123",
+      privateKeyPem: PEM,
+      fetch: asFetch(fn),
+      now: () => 1_700_000_000_000,
+      sleep: (ms) => {
+        waits.push(ms);
+        return Promise.resolve();
+      },
+    });
+    return { github, waits };
+  };
+
+  it("a read that fails once and then works carries on", async () => {
+    let failed = false;
+    const { fetchFn } = fakeFetch(healthyRoutes());
+    const { github, waits } = make((input, init) => {
+      if (!failed && input.endsWith("/repos/o/r/commits/main")) {
+        failed = true;
+        return Promise.reject(fetchFailed());
+      }
+      return (fetchFn as unknown as (i: string, n: RequestInit) => Promise<Response>)(input, init);
+    });
+    await expect(github.headOf("o/r")).resolves.toBe(SHA);
+    expect(waits).toHaveLength(1);
+  });
+
+  it("a read that fails every time gives up after three tries and says why", async () => {
+    let tries = 0;
+    const { fetchFn } = fakeFetch(healthyRoutes());
+    const { github } = make((input, init) => {
+      if (input.endsWith("/repos/o/r")) {
+        tries += 1;
+        return Promise.reject(fetchFailed());
+      }
+      return (fetchFn as unknown as (i: string, n: RequestInit) => Promise<Response>)(input, init);
+    });
+    await expect(github.headOf("o/r")).rejects.toThrow();
+    expect(tries).toBe(3);
+  });
+
+  it("retries a busy GitHub (502, 503, 504) but never a real answer like 404", async () => {
+    let busy = 0;
+    let missing = 0;
+    const { github } = make((input) => {
+      if (input.endsWith("/installation")) return Promise.resolve(ok({ id: 99 }));
+      if (input.endsWith("/access_tokens")) return Promise.resolve(ok({ token: "t" }));
+      if (input.endsWith("/repos/o/r")) {
+        busy += 1;
+        return Promise.resolve(busy < 3 ? ok({}, 503) : ok({ default_branch: "main" }));
+      }
+      missing += 1;
+      return Promise.resolve(ok({ message: "Not Found" }, 404));
+    });
+    await expect(github.headOf("o/r")).rejects.toThrow(/main line/);
+    expect(busy).toBe(3);
+    expect(missing).toBe(1);
+  });
+
+  it("never repeats the step that creates a release", async () => {
+    let posts = 0;
+    const { github } = make((input, init) => {
+      if (input.endsWith("/installation")) return Promise.resolve(ok({ id: 99 }));
+      if (input.endsWith("/access_tokens")) return Promise.resolve(ok({ token: "t" }));
+      if (input.endsWith("/releases/latest")) return Promise.resolve(ok({ name: "x" }));
+      if (init.method === "POST") {
+        posts += 1;
+        return Promise.reject(fetchFailed());
+      }
+      return Promise.resolve(ok({}));
+    });
+    await expect(
+      github.createRelease({ repo: "o/r", version: "v1.1.0", sha: SHA, notes: "n", draft: false }),
+    ).rejects.toThrow();
+    expect(posts).toBe(1);
+  });
+
+  it("gives each attempt a time limit", async () => {
+    const signals: (AbortSignal | null | undefined)[] = [];
+    const { github } = make((_input, init) => {
+      signals.push(init.signal);
+      return Promise.resolve(ok({ id: 99, token: "t", default_branch: "main", sha: SHA }));
+    });
+    await github.headOf("o/r");
+    expect(signals.length).toBeGreaterThan(0);
+    expect(signals.every((s) => s instanceof AbortSignal)).toBe(true);
+  });
+
+  it("reads only the main line to confirm the head (two reads after sign-in)", async () => {
+    const { fetchFn, calls } = fakeFetch(healthyRoutes());
+    const github = new GitHubApi({ appId: "123", privateKeyPem: PEM, fetch: fetchFn, now: () => 1 });
+    await expect(github.headOf("o/r")).resolves.toBe(SHA);
+    expect(calls.map((c) => `${c.method} ${c.path}`).slice(2)).toEqual([
+      "GET /repos/o/r",
+      "GET /repos/o/r/commits/main",
+    ]);
+  });
+});

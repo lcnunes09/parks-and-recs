@@ -45,6 +45,8 @@ export interface PublishCall {
 
 export interface GitHubPort {
   inspect(repo: string): Promise<ReleaseFacts>;
+  /** Only the commit the main line points at now, for the last look before publishing. */
+  headOf(repo: string): Promise<string>;
   createRelease(call: PublishCall): Promise<{ readonly url: string }>;
 }
 

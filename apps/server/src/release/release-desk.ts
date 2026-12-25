@@ -19,6 +19,8 @@ export interface ReleaseEntry {
   readonly link?: string;
   readonly releaseWorkflows: readonly string[];
   readonly immutableReleases: boolean;
+  /** When the checks were last read from GitHub (epoch ms), so a stopped card can say how old they are. */
+  readonly readAt?: number;
   /** The release before this one, so the card can say what the version follows. */
   readonly lastTag?: string;
   /** True when Rosa proposed the version; false when the owner chose or edited it. */
@@ -63,6 +65,8 @@ export interface ReleaseDeskDeps {
   readonly door: ReleaseDoor;
   readonly ledger: ApprovalLedger;
   readonly newId: () => string;
+  /** The clock. Left out, the real one. */
+  readonly now?: () => number;
   readonly polish?: Polish;
 }
 
@@ -192,6 +196,7 @@ export class ReleaseDesk {
     ask: { version?: string | undefined; notes?: string; keepNotes?: boolean },
   ): Promise<ReleaseEntry> {
     const { door } = this.#deps;
+    const readAt = (this.#deps.now ?? Date.now)();
     let notes = ask.notes ?? "";
     let version = ask.version ?? "";
     const suggested = version === "";
@@ -229,6 +234,7 @@ export class ReleaseDesk {
       version,
       notes,
       sha: view.headSha,
+      readAt,
       releaseWorkflows: view.releaseWorkflows,
       immutableReleases: view.immutableReleases,
       suggested,

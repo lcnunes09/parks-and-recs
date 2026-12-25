@@ -1,5 +1,6 @@
+import { explainNetworkError } from "./network-reason.ts";
 import { type ApprovalLedger, type ReleaseDetails } from "./approval.ts";
-import { failures, missingStep, runChecks, type CheckResult, type ReleaseAsk } from "./checks.ts";
+import { missingStep, runChecks, type CheckResult, type ReleaseAsk } from "./checks.ts";
 import {
   GitHubRefusal,
   REPO_NAME,
@@ -128,21 +129,19 @@ export class ReleaseDoor {
     const approval = ledger.takeRecord(details);
     if (approval === undefined) return stop("The owner has not approved this version, commit and notes.");
 
-    let facts;
+    // The owner saw the full checks on the card. Here Rosa only confirms the main line is still the commit they
+    // approved; Check again re-runs everything. (spec: Release re-checks only that the main line has not moved)
+    let head;
     try {
-      facts = await github.inspect(details.repo);
+      head = await github.headOf(details.repo);
     } catch (error) {
-      return this.#draft(details, approval.via, `GitHub did not answer: ${message(error)}`, log);
+      return this.#draft(details, approval.via, `${message(error)}.`, log);
     }
-    if (facts.headSha !== details.sha) {
+    if (head !== details.sha) {
       return stop(
         "The main line moved after the owner's OK, so the approved commit is not the latest. Asking again.",
       );
     }
-    const failed = failures(
-      runChecks(facts, { version: details.version, notes: details.notes, mustGoFirst: [] }),
-    );
-    if (failed.length > 0) return stop(failed.map((c) => c.reason).join(" "), failed);
 
     try {
       const { url } = await github.createRelease({ ...details, draft: false });
@@ -153,7 +152,7 @@ export class ReleaseDoor {
         log("refused", approval.via, { reason: error.message });
         return { status: "stopped", reason: `GitHub refused: ${error.message}` };
       }
-      return this.#draft(details, approval.via, `Publishing failed: ${message(error)}`, log);
+      return this.#draft(details, approval.via, `Publishing failed: ${message(error)}.`, log);
     }
   }
 
@@ -172,11 +171,12 @@ export class ReleaseDoor {
       log("drafted", via, { reason, link: url });
       return { status: "drafted", url, reason };
     } catch (error) {
-      const why = `${reason} A draft could not be saved either: ${message(error)}`;
+      const why = `${reason} A draft could not be saved either: ${message(error)}.`;
       log("stopped", via, { reason: why });
       return { status: "stopped", reason: why };
     }
   }
 }
 
-const message = (error: unknown): string => (error instanceof Error ? error.message : "unknown error");
+const message = (error: unknown): string =>
+  error instanceof GitHubRefusal ? error.message : explainNetworkError(error);
