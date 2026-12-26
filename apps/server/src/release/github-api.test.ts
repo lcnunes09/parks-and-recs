@@ -103,7 +103,14 @@ describe("the allow-list of GitHub calls (spec: The limit holds even if Rosa mis
     expect(callAllowed("POST", "/repos/o/r/releases")).toBe(true);
     // The one read added for the install status: one release by its version tag, GET only.
     expect(callAllowed("GET", "/repos/o/r/releases/tags/v1.2.0")).toBe(true);
+    // The one read added for the connect card: the App's own page address, GET only.
+    expect(callAllowed("GET", "/app")).toBe(true);
     for (const [method, path] of [
+      ["POST", "/app"],
+      ["PATCH", "/app"],
+      ["GET", "/app/installations"],
+      ["POST", "/repos/o/r/rulesets"],
+      ["DELETE", "/repos/o/r/rulesets/5"],
       ["PUT", "/repos/o/r/pulls/7/merge"],
       ["DELETE", "/repos/o/r/git/refs/heads/main"],
       ["POST", "/repos/o/r/git/refs"],
@@ -551,6 +558,22 @@ describe("GitHubApi", () => {
     const { github, calls } = api(healthyRoutes());
     await expect(github.inspect("o/r/../../x")).rejects.toThrow();
     expect(calls).toEqual([]);
+  });
+});
+
+describe("GitHubApi.appPage (the address of Rosa's App on GitHub)", () => {
+  it("reads it with the App's own sign-in and returns only the address", async () => {
+    const { github, calls } = api({
+      "GET /app": { html_url: "https://github.com/apps/rosa", slug: "rosa", id: 1 },
+    });
+    expect(await github.appPage()).toBe("https://github.com/apps/rosa");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.auth).toMatch(/^Bearer ey/);
+  });
+
+  it("is an error when GitHub does not answer with an address", async () => {
+    const { github } = api({ "GET /app": { status: 401, body: {} } });
+    await expect(github.appPage()).rejects.toThrow();
   });
 });
 

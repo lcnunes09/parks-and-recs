@@ -1,3 +1,4 @@
+import { parseConnectCards, type ConnectCardView } from "./release-connect.ts";
 import { parseInstall, type InstallView } from "./release-install.ts";
 import type { AskedBy, HeldReason, HeldRequest } from "./release-requests.ts";
 
@@ -64,6 +65,8 @@ export interface ReleasesView {
   readonly latest: Readonly<Record<string, LatestRelease>>;
   /** The install status of each project's latest release, by "owner/name": what the Releases table shows. */
   readonly installs?: Readonly<Record<string, InstallView>>;
+  /** Projects waiting to be connected (and ones that finished lately): the connect cards. */
+  readonly connecting: readonly ConnectCardView[];
   /** This computer's own name, for "Installed on {name}". */
   readonly computerName?: string;
 }
@@ -78,6 +81,7 @@ export const NO_RELEASES: ReleasesView = {
   askedDropped: 0,
   refusedToday: 0,
   latest: {},
+  connecting: [],
 };
 
 const MAX_NOTES = 20_000;
@@ -248,6 +252,7 @@ export function parseReleasesView(value: unknown): ReleasesView | undefined {
     askedDropped: count(value.askedDropped),
     refusedToday: count(value.refusedToday),
     latest: parseLatest(value.latest),
+    connecting: parseConnectCards(value.connecting),
     ...(installs === undefined ? {} : { installs }),
     ...(typeof value.computerName === "string" && DEVICE.test(value.computerName)
       ? { computerName: value.computerName }

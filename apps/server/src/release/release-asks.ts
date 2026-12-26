@@ -66,7 +66,7 @@ export interface ReleaseAsksDeps {
   /** Whether a version is already out in a project. Left out, nothing is (and nothing closes by itself). */
   readonly settled?: (repo: string, version: string) => boolean;
   /** Reads and finishes a project's connection (rosa-connect-new-repos). Left out, a refusal is final as before. */
-  readonly connect?: Pick<ConnectFlow, "step" | "refreshIfDue" | "forget">;
+  readonly connect?: Pick<ConnectFlow, "step" | "refreshIfDue" | "forget" | "installUrl">;
   readonly say?: (text: string) => void;
   /** Writes a quiet line into the release board's history (an expired or dismissed request). */
   readonly history?: (entry: HistoryEntry) => void;
@@ -80,6 +80,14 @@ export interface ConnectingView {
   /** When the first of them was asked, in milliseconds since the epoch. */
   readonly since: number;
   readonly state: ConnectState;
+}
+
+/** A project that finished connecting lately, with what the office did by itself. */
+export interface ConnectedView {
+  readonly repo: string;
+  readonly at: number;
+  readonly addedToList: boolean;
+  readonly madeRule: boolean;
 }
 
 /** The "version" the Not now memory uses for a connect card, so it never mixes with a release version. */
@@ -130,6 +138,7 @@ export class ReleaseAsks {
   readonly #toldMissing = new Map<string, MissingPiece>();
   /** The last look at each waiting project, for its card. */
   readonly #states = new Map<string, ConnectState>();
+  readonly #connected = new Map<string, { at: number; addedToList: boolean; madeRule: boolean }>();
   /** Projects whose "connected" line was already written in this run. */
   readonly #lined = new Set<string>();
 
@@ -402,7 +411,7 @@ export class ReleaseAsks {
     }
     await this.#openCard(id, request, at, now(), true, late ? "accepted" : undefined);
     if (state !== undefined && (late || state.done.addedToList || state.done.madeRule))
-      this.#connectedLine(request.repo);
+      this.#connectedLine(request.repo, state);
   }
 
   /**
@@ -423,6 +432,8 @@ export class ReleaseAsks {
       return this.#tell(id, "not-now", { reason: NOT_CONNECTING });
     }
     book.markSeen({ id, outcome: "connecting", request, at });
+    // Read the App's page now, so the card's button opens the right place when the window draws it.
+    if (missing === "not-installed" || missing === "not-connected") await this.#deps.connect?.installUrl();
     if (this.#toldMissing.get(id) === missing) return;
     this.#toldMissing.set(id, missing);
     await this.#tell(id, "refused", { reason, missing });
@@ -482,8 +493,22 @@ export class ReleaseAsks {
     return moved;
   }
 
+  /** Projects that finished connecting in the last day, newest first, for the connected card. */
+  connected(): ConnectedView[] {
+    const cutoff = this.#deps.now() - RELEASE_REQUEST_LIMITS.lapseMs;
+    return [...this.#connected.entries()]
+      .filter(([, one]) => one.at >= cutoff)
+      .map(([repo, one]) => ({ repo, ...one }))
+      .sort((a, b) => b.at - a.at);
+  }
+
   /** One quiet History line: the project finished connecting. */
-  #connectedLine(repo: string): void {
+  #connectedLine(repo: string, state?: ConnectState): void {
+    this.#connected.set(repo, {
+      at: this.#deps.now(),
+      addedToList: state?.done.addedToList ?? false,
+      madeRule: state?.done.madeRule ?? false,
+    });
     if (this.#lined.has(repo)) return;
     this.#lined.add(repo);
     this.#deps.history?.({

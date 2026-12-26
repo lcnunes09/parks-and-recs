@@ -62,6 +62,22 @@ describe("ConnectFlow (the steps the office does by itself, after the owner inst
     expect(state.done).toEqual({ addedToList: true, madeRule: true });
   });
 
+  it("keeps count of what it did across passes, so the connected card can say it", async () => {
+    github.connection = NO_RULE;
+    flow = new ConnectFlow({
+      github,
+      added,
+      list: releaseList([], added),
+      makeRule: () => Promise.resolve({ kind: "no-sign-in" }),
+      now: () => clock,
+    });
+    await flow.step("o/new");
+    expect(flow.stateOf("o/new")?.done).toEqual({ addedToList: true, madeRule: false });
+    github.connection = GOOD;
+    const later = await flow.step("o/new");
+    expect(later.done).toEqual({ addedToList: true, madeRule: false });
+  });
+
   it("makes no rule when one that needs a pull request is already there, and adds nothing already listed", async () => {
     github.connection = GOOD;
     const state = await flow.step("o/old");
@@ -124,6 +140,48 @@ describe("ConnectFlow (the steps the office does by itself, after the owner inst
     added.setRule("o/new", 3);
     await flow.step("o/new");
     expect(made).toEqual([]);
+  });
+
+  it("reads the App's install page once and keeps it, so the card's button opens the right place", async () => {
+    let reads = 0;
+    flow = new ConnectFlow({
+      github,
+      added,
+      list: releaseList([], added),
+      makeRule: () => Promise.resolve({ kind: "failed" }),
+      now: () => clock,
+      appPage: () => {
+        reads += 1;
+        return Promise.resolve("https://github.com/apps/lcnunes09-rosa-releases");
+      },
+    });
+    expect(await flow.installUrl()).toBe("https://github.com/apps/lcnunes09-rosa-releases/installations/new");
+    expect(await flow.installUrl()).toBeDefined();
+    expect(reads).toBe(1);
+  });
+
+  it("falls back to the page that lists installed Apps when the App's own page cannot be read", async () => {
+    flow = new ConnectFlow({
+      github,
+      added,
+      list: releaseList([], added),
+      makeRule: () => Promise.resolve({ kind: "failed" }),
+      now: () => clock,
+      appPage: () => Promise.reject(new Error("offline")),
+    });
+    expect(await flow.installUrl()).toBe("https://github.com/settings/installations");
+  });
+
+  it("refuses an App page address that is not on github.com/apps", async () => {
+    flow = new ConnectFlow({
+      github,
+      added,
+      list: releaseList([], added),
+      makeRule: () => Promise.resolve({ kind: "failed" }),
+      now: () => clock,
+      appPage: () => Promise.resolve("https://evil.example/apps/x"),
+    });
+    expect(await flow.installUrl()).toBe("https://github.com/settings/installations");
   });
 
   it("makes nothing for a name that is not a plain owner/name", async () => {

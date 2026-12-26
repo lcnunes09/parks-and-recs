@@ -71,3 +71,21 @@ feebef4; anything not read is marked "to verify".
 4. **A project with a different existing rule** (for example approvals required): leave it and say so (recommended)?
 5. **Private projects on a free GitHub plan** may not allow rules. OK to say so on the card and stop?
 6. **Creating the rule is hard to undo by the office** (she would delete it in GitHub). Fine, since the installation is her consent?
+
+## Build notes
+
+- The six open questions took their recommended answers: the install is the consent, the owner's own `gh` sign-in
+  makes the rule, added projects live in the office's own file (`rosa-added-projects.json` beside the database), a
+  different existing rule is left alone and named, a free-plan private project gets a plain reason, and the rule is
+  undone by the owner in GitHub.
+- Undo is a link, not a button (the approved drawing, section 35, choice 7): the office never deletes a rule, so
+  nothing in the server calls a delete. The rule number the office made is kept only so it never makes a second one.
+- `ROSA_RELEASE_REPOS` became optional, so a fresh install with only the App number and key file works.
+- New status word `accepted` for the asker; the relay's list of words the office may write was extended.
+- Three refusal codes were added to the list (`no-sign-in`, `plan-blocks-rule`, `other-rule`); the words for the
+  card and the Connections line are in `apps/web/src/office-model/release-connect.ts`.
+- Reads of the App's own page (`GET /app`) were added to the call allow-list for the install button; nothing that
+  writes was added, and a test asserts rule creation and deletion are not on the list.
+- Tasks 1.1 and 1.2 need Rosa's key and the owner's `gh` sign-in, which exist only on the owner's computer, so the
+  calls follow GitHub's documented API and are covered by fake-fetch and fake-`gh` tests; the first real run is the
+  check.

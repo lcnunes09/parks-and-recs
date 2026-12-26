@@ -30,7 +30,12 @@ export interface ConnectFlowDeps {
   /** Makes the rule with the owner's own sign-in. Never Rosa's App. */
   readonly makeRule: (repo: string) => Promise<RuleResult>;
   readonly now: () => number;
+  /** Reads the App's own page address (GitHub's `GET /app`). Left out, the card uses the list of installed Apps. */
+  readonly appPage?: () => Promise<string>;
 }
+
+const APP_PAGE = /^https:\/\/github\.com\/apps\/[A-Za-z0-9-]{1,60}$/;
+const INSTALLED_APPS_PAGE = "https://github.com/settings/installations";
 
 const MINUTE = 60_000;
 /** After the rule could not be made, the office waits this long before trying again (the owner may have fixed it). */
@@ -51,6 +56,31 @@ export class ConnectFlow {
 
   constructor(deps: ConnectFlowDeps) {
     this.#deps = deps;
+  }
+
+  #installUrl: string | undefined;
+
+  /**
+   * Where the owner installs Rosa's App: the App's own page, read once. When it cannot be read (or is not a
+   * github.com/apps address) the page that lists installed Apps is the fallback, so the button always opens GitHub.
+   */
+  async installUrl(): Promise<string> {
+    if (this.#installUrl !== undefined) return this.#installUrl;
+    try {
+      const page = await this.#deps.appPage?.();
+      if (page !== undefined && APP_PAGE.test(page)) {
+        this.#installUrl = `${page}/installations/new`;
+        return this.#installUrl;
+      }
+    } catch {
+      /* the fallback below */
+    }
+    return INSTALLED_APPS_PAGE;
+  }
+
+  /** The install address if it was read already (the screens cannot wait for GitHub). */
+  knownInstallUrl(): string | undefined {
+    return this.#installUrl;
   }
 
   /** What the last pass found for a project, if there was one. */
@@ -112,7 +142,11 @@ export class ConnectFlow {
     const state: ConnectState = {
       repo,
       pieces: connectionPieces(list.includes(repo), reads, stop),
-      done: { addedToList, madeRule },
+      // What was done on earlier passes still counts, so the connected card can say it.
+      done: {
+        addedToList: addedToList || (this.#states.get(repo)?.done.addedToList ?? false),
+        madeRule: madeRule || (this.#states.get(repo)?.done.madeRule ?? false),
+      },
       checkedAt: now(),
       checked: true,
     };

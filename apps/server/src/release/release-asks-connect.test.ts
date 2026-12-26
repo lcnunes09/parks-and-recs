@@ -70,6 +70,7 @@ describe("a request for a project that is not connected yet (rosa-connect-new-re
           return Promise.resolve(stateOf(reads, listed));
         },
         forget: () => undefined,
+        installUrl: () => Promise.resolve("https://github.com/settings/installations"),
       },
     });
   });
@@ -150,6 +151,17 @@ describe("a request for a project that is not connected yet (rosa-connect-new-re
     expect(asks.connectHidden("o/new")).toBe(false);
   });
 
+  it("lists a project that finished connecting for a day, with what the office did", async () => {
+    await asks.take([row("a")]);
+    expect(asks.connected()).toEqual([]);
+    reads = GOOD;
+    listed = true;
+    await asks.recheckConnecting();
+    expect(asks.connected()).toEqual([{ repo: "o/new", at: NOW, addedToList: false, madeRule: false }]);
+    now += 25 * HOUR;
+    expect(asks.connected()).toEqual([]);
+  });
+
   it("writes one quiet History line when the project finishes connecting", async () => {
     await asks.take([row("a")]);
     reads = GOOD;
@@ -178,6 +190,7 @@ describe("a request for a project that is not connected yet (rosa-connect-new-re
         step: () => Promise.resolve(stateOf(GOOD)),
         refreshIfDue: () => Promise.resolve(stateOf(GOOD)),
         forget: () => undefined,
+        installUrl: () => Promise.resolve("https://github.com/settings/installations"),
       },
     });
     await strange.recheckConnecting();

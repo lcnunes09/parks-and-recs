@@ -25,6 +25,8 @@ const API = "https://api.github.com";
 const SEG = "[A-Za-z0-9._-]+";
 const R = `/repos/${SEG}/${SEG}`;
 const ALLOWED: readonly { method: string; path: RegExp }[] = [
+  // The App's own page address, for the connect card's button.
+  { method: "GET", path: /^\/app$/ },
   {
     method: "GET",
     path: new RegExp(
@@ -37,6 +39,7 @@ const ALLOWED: readonly { method: string; path: RegExp }[] = [
 
 /** What a read is for, in plain words, so a failure names it without showing an address, a commit or a token. */
 const READ_LABELS: readonly [RegExp, string][] = [
+  [/^\/app$/, "the App's page"],
   [/\/installation$/, "the App's install"],
   [/\/access_tokens$/, "the sign-in token"],
   [/\/commits\/[a-f0-9]{40}\/check-runs$/, "the main line's check runs"],
@@ -230,6 +233,15 @@ export class GitHubApi implements GitHubPort {
       "the main line",
     );
     return head.sha;
+  }
+
+  /** The App's own page on GitHub (for the connect card's install button). Only the address is returned. */
+  async appPage(): Promise<string> {
+    const answer = await this.#call("GET", "/app", this.#appJwt());
+    const url = (answer.body as { html_url?: unknown }).html_url;
+    if (answer.status !== 200 || typeof url !== "string")
+      throw new Error("GitHub gave no address for the App");
+    return url;
   }
 
   /**
