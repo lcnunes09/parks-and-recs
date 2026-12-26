@@ -52,6 +52,7 @@ export class LocalHealth {
       try {
         const response = await fetch(`${url.replace(/\/+$/, "")}/v1/models`, {
           signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+          redirect: "error",
         });
         if (!response.ok) found = { state: "down" };
         else {

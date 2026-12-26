@@ -42,6 +42,8 @@ export class LocalWriter implements Writer {
       method: "POST",
       headers: { "content-type": "application/json" },
       signal: AbortSignal.timeout(timeoutMs),
+      // A redirect could lead off this computer; the loopback check only covers the address we were given.
+      redirect: "error",
       body: JSON.stringify({
         model,
         messages: [

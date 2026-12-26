@@ -28,6 +28,12 @@ describe("LocalWriter", () => {
     });
   });
 
+  it("refuses to follow a redirect, which could lead off this computer", async () => {
+    const fetch = vi.fn<FetchLike>(() => Promise.resolve(reply(good)));
+    await writer(fetch).write(PROMPT, 120);
+    expect((fetch.mock.calls[0] as [string, RequestInit])[1].redirect).toBe("error");
+  });
+
   it("sends only the shared prompt text, to this computer, without streaming", async () => {
     const fetch = vi.fn<FetchLike>(() => Promise.resolve(reply(good)));
     await writer(fetch).write(PROMPT, 120);
