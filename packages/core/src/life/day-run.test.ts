@@ -137,6 +137,37 @@ describe("one second of the office day", () => {
     expect(next.states.has("stranger")).toBe(false);
   });
 
+  it("a wish from free-time choices is held by a free agent for its next break", () => {
+    const wish = { kind: "spot", spot: "games" } as const;
+    const input: LifeInput = { at: TEN_AM + 100, id: "w", kind: "wish", agent: "builder", wish };
+    const frame = nextFrame(startFrame(START, "office", settings), [input], settings).frame;
+
+    const held = frame.world.agents.get("builder");
+    expect(held?.wish).toEqual(wish);
+  });
+
+  it("drops a wish that comes late: for someone working, away, still walking or not on the team", () => {
+    const wish = { kind: "spot", spot: "games" } as const;
+    const at = (agent: string, id: string): LifeInput => ({
+      at: TEN_AM + 500,
+      id,
+      kind: "wish",
+      agent,
+      wish,
+    });
+    const heldBy = (frame: ReturnType<typeof startFrame>, id: string) => frame.world.agents.get(id)?.wish;
+
+    const busy = nextFrame(
+      startFrame(START, "office", settings),
+      [status(TEN_AM + 100, "s", "builder", "thinking"), at("builder", "w1")],
+      settings,
+    ).frame;
+    expect(heldBy(busy, "builder")).toBeUndefined();
+
+    const stranger = nextFrame(startFrame(START, "office", settings), [at("stranger", "w2")], settings).frame;
+    expect(stranger.world.agents.has("stranger")).toBe(false);
+  });
+
   it("You walk: your walk starts in the second you clicked, to a spot or to a place", () => {
     const frame = startFrame(START, "office", settings);
     const toSpot = nextFrame(

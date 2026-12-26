@@ -111,6 +111,11 @@ export class FreeTime {
     return settings.on && settings.choices;
   }
 
+  /** Whether free-time choices are switched on, so office life knows whether to ask at all. */
+  on(): boolean {
+    return this.#choicesOn();
+  }
+
   #save(next: FreeTimeState): void {
     this.#state = next;
     this.#deps.store.write(next);

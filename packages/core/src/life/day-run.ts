@@ -11,7 +11,8 @@ import { minuteOfDay } from "./day.ts";
 import { movesBetween, type Move } from "./moves.ts";
 import type { Point } from "./paths.ts";
 import { startPets, stepPets, tellSpot, type PetLife } from "./pets.ts";
-import { EMPTY_WORLD, meet, step, toLifeRow, type LifeRow, type World } from "./step.ts";
+import { STATUS } from "../view/status.ts";
+import { EMPTY_WORLD, meet, step, toLifeRow, type LifeRow, type Wish, type World } from "./step.ts";
 import type { SpotId } from "./spots.ts";
 import {
   NO_CHATS,
@@ -36,7 +37,9 @@ export type LifeInput =
   /** The model's one line for an invite, shown over the inviter (fun tokens). */
   | (InputBase & { readonly kind: "invite"; readonly speaker: string; readonly text: string })
   /** You switched "Pixel comes to tell you" on or off (needs-you-alert). */
-  | (InputBase & { readonly kind: "pixel_alert"; readonly on: boolean });
+  | (InputBase & { readonly kind: "pixel_alert"; readonly on: boolean })
+  /** What free-time choices offered an agent for its next break (only on a computer that has them switched on). */
+  | (InputBase & { readonly kind: "wish"; readonly agent: string; readonly wish: Wish });
 
 interface InputBase {
   readonly at: number;
@@ -147,6 +150,21 @@ function withWait(frame: LifeFrame, agentId: string, state: WorkState): Readonly
   return waiting;
 }
 
+/**
+ * A wish is held only by someone free and still waiting to choose (at the desk or at a spot). One that comes late,
+ * for someone called to work, away or already walking off, is dropped.
+ */
+function withWish(frame: LifeFrame, agentId: string, wish: Wish): LifeFrame {
+  const agent = frame.world.agents.get(agentId);
+  const state = frame.states.get(agentId);
+  // eslint-disable-next-line security/detect-object-injection -- state is a typed WorkState, a fixed list
+  if (agent === undefined || state === undefined || STATUS[state].group !== "free") return frame;
+  const waiting = agent.plan.kind === "desk" || agent.plan.kind === "spot" || agent.plan.kind === "doing";
+  if (!waiting) return frame;
+  const agents = new Map(frame.world.agents).set(agentId, { ...agent, wish });
+  return { ...frame, world: { ...frame.world, agents } };
+}
+
 /** Earlier first; at the same millisecond, by id. */
 const byTime = (a: LifeInput, b: LifeInput) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -160,6 +178,7 @@ function applyInput(frame: LifeFrame, input: LifeInput, settings: DaySettings): 
     };
   }
   if (input.kind === "pixel_alert") return { ...frame, pixelAlert: input.on };
+  if (input.kind === "wish") return withWish(frame, input.agent, input.wish);
   if (input.kind === "lines") return { ...frame, chats: withLines(frame.chats, input.spot, input.lines) };
   if (input.kind === "invite") return { ...frame, chats: withInvite(frame.chats, input.speaker, input.text) };
   const wings = wingsOf(settings);

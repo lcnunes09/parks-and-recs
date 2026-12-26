@@ -59,12 +59,12 @@ describe("chooseSpot with a wish", () => {
     const random = seededRandom(3);
     for (let i = 0; i < 200; i += 1) picks.add(chooseSpot(hungry, SPOTS, random, "games")?.id ?? "cafe");
     expect(picks.size).toBeGreaterThan(1);
-    expect(followsWish(hungry, spotById("lunch"), never)).toBe(true);
-    expect(followsWish(hungry, spotById("games"), never)).toBe(false);
+    expect(followsWish(hungry, spotById("lunch").fills, never)).toBe(true);
+    expect(followsWish(hungry, spotById("games").fills, never)).toBe(false);
   });
 
   it("a small chance that the dice override", () => {
     expect(chooseSpot(FINE, SPOTS, always, "games")).toBeDefined();
-    expect(followsWish(FINE, spotById("games"), always)).toBe(false);
+    expect(followsWish(FINE, spotById("games").fills, always)).toBe(false);
   });
 });
