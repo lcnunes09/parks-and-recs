@@ -85,6 +85,9 @@ describe("the agent library routes (owner only)", () => {
       ["POST", "/agents/builder/restore"],
       ["POST", "/agents/builder/default"],
       ["POST", "/agents/builder/accept"],
+      ["GET", "/agents/builder/proposal"],
+      ["POST", "/agents/builder/decline"],
+      ["GET", "/agent-helpers"],
     ] as const)
       expect((await send(app, method, url, body(), noKey)).statusCode, url).toBe(401);
     expect(library.effective("builder")?.definition.version).toBe(1);
@@ -163,5 +166,30 @@ describe("the agent library routes (owner only)", () => {
       expect(response.json()).toHaveProperty("errors");
     }
     expect((await send(app, "POST", "/agents/builder/accept", {})).statusCode).toBe(400);
+  });
+});
+
+describe("suggestions and helper files (routes)", () => {
+  it("shows a waiting suggestion as before and after, and Not now clears it", async () => {
+    const { app, library } = setup();
+    expect((await send(app, "GET", "/agents/builder/proposal")).statusCode).toBe(404);
+    library.suggest("builder", { rules: "## Role\nYou build and re-read." });
+    const shown = await send(app, "GET", "/agents/builder/proposal");
+    expect(shown.json()).toMatchObject({
+      nextVersion: 2,
+      before: "## Role\nYou build.",
+      after: "## Role\nYou build and re-read.",
+    });
+    expect((await send(app, "POST", "/agents/builder/decline", {})).statusCode).toBe(200);
+    expect((await send(app, "GET", "/agents/builder/proposal")).statusCode).toBe(404);
+    expect(library.effective("builder")?.definition.version).toBe(1);
+  });
+
+  it("serves the rendered helper files, to the office key only", async () => {
+    const { app } = setup();
+    const response = await send(app, "GET", "/agent-helpers");
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({ files: [{ name: "builder.md" }], skipped: 0 });
+    expect(response.json<{ files: { text: string }[] }>().files[0]?.text).toContain("## Role\nYou build.");
   });
 });

@@ -38,9 +38,9 @@
       share and recommended, the thread row line, the Connections copy and the suggestion card
 - [ ] 6.2 Real check on one cloud project: can a thread read the address? Record the result
 - [ ] 6.3 Failing tests then the Details editor, history/restore, the New agent flow (no Hire press), the pop-up
-- [ ] 6.4 Retrospective hook: proposed version with before/after (when that change is built)
+- [x] 6.4 Retrospective hook: `AgentLibrary.suggest` stores a proposed version (words only; a different model or tools is refused, accept keeps the agent's own), `proposalView` gives before/after, `decline` is Not now. The Needs you card and Details list belong to the retrospective build and the editor task 6.3
 
 ## 7. Local helpers and close out
-- [ ] 7.1 `parks-update` regenerates local helper files from the library; test with a fake library
+- [x] 7.1 `parks-update` regenerates local helper files from the library (`~/.parks-and-recs/agents`, version in each file); the office's links in `~/.claude/agents` move to them; test with a fake library
 - [ ] 7.2 Delete the retired change `suggest-specific-agent-when-none-fits` (done in the spec PR)
 - [ ] 7.3 Release, republish the reporter, `parks-update`; paste guide v7 once per cloud project
