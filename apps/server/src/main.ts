@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { scanLocalRepos } from "./setup/local-repos.ts";
 import { realFolders } from "./setup/real-folders.ts";
 import { loadConfig } from "./config.ts";
-import { startOffice } from "./office.ts";
+import { OFFICE_ROOT, startOffice } from "./office.ts";
+import { createRulesPublishRunner, realExecute } from "./relay/rules-publish.ts";
 import { runUpdateCheck } from "./updates/run-update-check.ts";
 import { definitionReader } from "./team/definitions.ts";
 
@@ -63,6 +64,7 @@ const office = await startOffice({
   foundRepos,
   ...(originUrl !== undefined ? { githubOriginUrl: originUrl } : {}),
   updateChecks: { run: runUpdateCheck(config.home) },
+  rulesPublishing: createRulesPublishRunner({ execute: realExecute(OFFICE_ROOT) }),
   say: (message) => {
     console.log(message);
   },

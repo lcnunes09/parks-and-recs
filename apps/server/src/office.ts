@@ -116,6 +116,11 @@ export interface OfficeDeps {
    */
   readonly updateChecks?: { readonly run: () => Promise<void> };
   /**
+   * Puts the owner's signed rules on the relay (projects-fetch-rules-themselves): at start and when the shared library
+   * address changes. Left out (as in tests), nothing is published; main.ts supplies the real one.
+   */
+  readonly rulesPublishing?: { readonly run: () => Promise<void> };
+  /**
    * The repositories whose pull request state the office may read (read-pr-state-for-phases). Left out or empty, the
    * office reads nothing and works from its threads alone.
    */
@@ -169,6 +174,7 @@ export async function startOffice({
   hostname = machineHostname(),
   funWriter,
   updateChecks,
+  rulesPublishing,
   githubRepos = [],
   githubOriginUrl,
   foundRepos,
@@ -646,6 +652,8 @@ export async function startOffice({
     if (next !== knownLibraryAddress) {
       knownLibraryAddress = next;
       connections.refresh();
+      // A new address is part of the signed rules, so projects must never keep reading the old one.
+      void rulesPublishing?.run();
     }
     return view;
   };
@@ -654,7 +662,10 @@ export async function startOffice({
     replace: () => addressOnRelay.replace().then(remember),
   };
   // Learn the address at start, so the first copy already has its line (only with a relay and a computer key).
-  if (relayLine !== undefined && computerKey !== undefined) void libraryAddressAsk.read();
+  if (relayLine !== undefined && computerKey !== undefined) {
+    void libraryAddressAsk.read();
+    void rulesPublishing?.run();
+  }
 
   const app = buildOfficeApp({
     port: config.port,

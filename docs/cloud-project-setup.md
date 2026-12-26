@@ -113,6 +113,14 @@ block into the project's instructions; do not copy it anywhere else, so it canno
 The role list is closed: `Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`,
 `Release keeper`, `Generalist`. A request that does not clearly belong to one role is a Generalist thread.
 
+**Or carry one line instead of the block.** The guide's [one permanent line](working-with-parks-and-recs.md#the-one-permanent-line)
+tells a thread to run the reporter's `rules` command and follow the owner's signed rules it prints, so rules changes
+never need pasting again. The cloud setup places that line in the cloud computer's own instructions, and a thread
+opens one small pull request (never merged by the thread) when a repository's instructions file lacks it. The office
+signs and publishes the rules itself: at start, when the shared library address changes, and in every `parks-update`.
+The one step that can stay manual: for a project with no repository, add the cloud setup line to its environment once;
+only if cloud threads turn out not to read the placed line, paste the one line once.
+
 Notes:
 
 - The first two rules of the block are what the office reads to seat the thread (Part 3).
@@ -210,6 +218,9 @@ The office found no role. Work through these in order:
   planned "connect every project" change would list expected environments; it is specified but not built.
 - **The pending command change.** `--show-line` and the one-line status come from pull request 340, which was open
   when this was written.
+- **Whether a cloud thread reads the placed line.** The setup writes the line into the cloud computer's own
+  instructions file, but nobody has confirmed from a real cloud thread that it is loaded. Until it is confirmed, the
+  one pasted line (or the repository's pull request) is the dependable way.
 - **Keys and the relay.** This guide was written without access to any key or relay, so no live note was sent.
 - **Wrapped first messages from tools other than Claude projects.** The wrapped-message reading was built for a
   project thread's known wrapper; another tool's wrapper may differ.

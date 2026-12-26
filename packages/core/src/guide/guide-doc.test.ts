@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { guideBlock } from "./block.ts";
 import { GUIDE_CHANGES, GUIDE_URL, GUIDE_VERSION } from "./version.ts";
 import { STANDING_RULES } from "./rules.ts";
+import { BOOTSTRAP_LINE, RULES_COMMAND } from "./bootstrap-line.ts";
 
 /*
  * Checks on the public guide and the pages around it. The guide is plain text any stranger reads, so these tests
@@ -166,5 +167,41 @@ describe("the Reviewer names its pull request (show-pr-status-always)", () => {
   it("keeps the Reviewer's PR note out of the shared rules block (guide v7 added only the library pointer)", () => {
     expect(GUIDE_VERSION).toBeGreaterThanOrEqual(7);
     for (const rule of STANDING_RULES) expect(rule).not.toMatch(/name the pull request/i);
+  });
+});
+
+describe("the one permanent line (projects-fetch-rules-themselves)", () => {
+  const section = guide.split(/^## /m).find((part) => part.startsWith("The one permanent line")) ?? "";
+
+  it("shows the line exactly as the office renders it, so the guide and the placed line cannot drift", () => {
+    expect(/```text\n([\s\S]*?)\n```/.exec(section)?.[1]).toBe(BOOTSTRAP_LINE);
+  });
+
+  it("names the command, which exists in the cloud reporter", () => {
+    expect(section).toContain(RULES_COMMAND);
+    expect(read("packages/hooks/src/cloud-bundle.ts")).toContain('"rules"');
+  });
+
+  it("names the one step that can stay manual and says nothing repeats when rules change", () => {
+    expect(section).toMatch(/the one step/i);
+    expect(section).toMatch(/nothing (needs|to be) (repeat|paste)/i);
+  });
+
+  it("says a repository gets a small pull request that the owner merges, never the thread", () => {
+    expect(section).toMatch(/small pull request/i);
+    expect(section).toMatch(/never merges/i);
+  });
+
+  it("holds no address or key", () => {
+    expect(section.replace(/https:\/\/github\.com\/lcnunes09\/parks-and-recs[^\s)]*/g, "")).not.toMatch(
+      /https?:\/\//,
+    );
+  });
+});
+
+describe("the fetched rules carry every shared rule, so a project reading them sees the same list as the block", () => {
+  it("keeps the branch-naming words in the list that the office signs", () => {
+    expect(STANDING_RULES.join("\n")).toContain("branches named `<type>/<topic>`");
+    expect(GUIDE_CHANGES.at(-1)?.version).toBe(GUIDE_VERSION);
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { STANDING_RULES } from "./rules.ts";
 import {
   MAX_RULES_BYTES,
   MAX_RULE_CHARS,
@@ -55,6 +56,15 @@ describe("building the rules document", () => {
   it("stays under the byte limit it states", () => {
     const built = buildRulesDocument(base);
     expect(built.ok && new TextEncoder().encode(built.text).length).toBeLessThan(MAX_RULES_BYTES);
+  });
+});
+
+describe("the real list of standing rules", () => {
+  it("fits the bounds, so the office can always publish it (a rule may grow, but never past a bound unnoticed)", () => {
+    const built = buildRulesDocument({ ...base, rules: STANDING_RULES });
+    expect(built, "The standing rules no longer fit the signed document's bounds.").toMatchObject({
+      ok: true,
+    });
   });
 });
 

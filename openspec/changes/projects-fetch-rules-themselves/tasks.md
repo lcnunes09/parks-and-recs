@@ -18,9 +18,9 @@
 
 - [ ] 3.1 Failing tests: document signing and size bounds; the publisher refuses secrets, control characters and
       note text; `PUT` needs the computer key, `GET` the read key; the self-count rises
-- [x] 3.2 Add the signed document, the publisher function and the relay routes (done: PR 503 and this one). Still to do: call the publisher on start, version change and `parks-update`, with the self-count
+- [x] 3.2 Add the signed document, the publisher function and the relay routes (done: PR 503 and this one). Wired: office start, library address change, `parks-update` (publish-rules-cli). Not built: the relay self-count of rules reads
 
-- [ ] 3.5 Failing tests: install places the line once between markers, twice is a no-op, other text untouched,
+- [x] 3.5 Failing tests: install places the line once between markers, twice is a no-op, other text untouched,
       unwritable file is non-fatal; then add `placeLine()` to the cloud install
 
 ## 4. The rules command (test first)
@@ -40,5 +40,7 @@
 
 ## 6. Close
 
-- [ ] 6.1 Docs: working guide, cloud project setup (the one line, the pull request request), windows notes
+- [x] 6.1 Docs: working guide, cloud project setup (the one line, the pull request request), windows notes
+- [ ] 6.3 Release notes say: publish the reporter and run a new cloud setup before relying on rules longer than 600
+      characters (older reporters refuse them and use the fixed rules)
 - [ ] 6.2 `npm test`, `npm run typecheck`, `npm run spec:validate` pass; real read recorded from one cloud project
