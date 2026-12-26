@@ -45,6 +45,8 @@ export function startReleaseAsks(deps: StartReleaseAsksDeps): ReleaseAsksRunning
     connected: (repo) => releases.view().projects.includes(repo),
     thread: deps.threadFacts,
     openCard: (repo) => releases.openCardFor(repo),
+    openCardVersion: (repo) => releases.openVersionFor(repo),
+    refresh: (id) => releases.refreshOpen(id),
     cardExists: (id) => releases.has(id),
     settled: (repo, version) => releases.isSettled(repo, version),
     open: (request) => releases.request(request),

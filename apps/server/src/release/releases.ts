@@ -5,6 +5,7 @@ import { REPO_NAME } from "./github-port.ts";
 import type { InstallView, InstallWatch } from "./install-watch.ts";
 import type { HistoryEntry, HistoryRow, PublishedRelease, ReleaseHistory } from "./history.ts";
 import type { ReleaseAsks, HeldView } from "./release-asks.ts";
+import { tidyCards, type TidyInput } from "./release-card-tidy.ts";
 import type { AskedBy, ReleaseDesk, ReleaseEntry, SettledInfo } from "./release-desk.ts";
 
 /** One project's latest published release, with the install line for this computer (release-board-cleanup). */
@@ -43,7 +44,7 @@ export type AskDesk = Pick<
   ReleaseAsks,
   "held" | "heldDropped" | "refusedToday" | "expireHeld" | "openAnyway" | "dismiss" | "entryChanged"
 > &
-  Partial<Pick<ReleaseAsks, "closeSettled" | "recheckHeld">>;
+  Partial<Pick<ReleaseAsks, "closeSettled" | "recheckHeld" | "entryClosed">>;
 
 /** What Rosa may ask: a project, and optionally a version and the pull requests that must go in first. */
 export interface ReleaseRequestBody {
@@ -162,6 +163,48 @@ export class Releases {
   /** The id of the card open for a project, if any. */
   openCardFor(repo: string): string | undefined {
     return this.#desk.openCardFor(repo);
+  }
+
+  /** The version on the card open for a project, if any. */
+  openVersionFor(repo: string): string | undefined {
+    return this.#desk.openVersionFor(repo);
+  }
+
+  /** A resend for a card already open: its checks are read again and the windows hear of it. */
+  async refreshOpen(id: string): Promise<ReleaseEntry | undefined> {
+    const entry = await this.#desk.refreshOpen(id);
+    this.#bus.publish({ kind: "releases_changed" });
+    return entry;
+  }
+
+  /**
+   * Moves cards that no longer belong on the desk to History, each with its one reason (clean-up-stale-release-cards).
+   * It changes only the office's own cards and History: it has no way to reach GitHub, and it is no approval. A record
+   * that cannot be read closes nothing, except that a newer card still replaces the older ones.
+   */
+  async tidy(moment: Pick<TidyInput, "opened" | "justPublished"> = {}): Promise<number> {
+    const record = this.#record();
+    if (record === undefined && moment.opened === undefined) return 0;
+    const published = record ?? [];
+    const closings = tidyCards({ cards: this.#desk.cards(), published, now: this.#now(), ...moment });
+    for (const closing of closings) {
+      const entry = this.#desk.close(closing.id);
+      if (entry === undefined) continue;
+      this.#history.add({
+        action: "publish",
+        repo: entry.repo,
+        version: entry.version,
+        result: closing.reason,
+        ...(closing.byVersion === undefined ? {} : { byVersion: closing.byVersion }),
+        ...(entry.reason === undefined ? {} : { reason: entry.reason }),
+      });
+      const link = published.find(
+        (row) => row.repo === entry.repo && row.version === closing.byVersion,
+      )?.link;
+      await this.#asks?.entryClosed?.(entry, closing.reason, link);
+    }
+    if (closings.length > 0) this.#bus.publish({ kind: "releases_changed" });
+    return closings.length;
   }
 
   /** Whether a card is still on the desk (a restart empties it). */
@@ -314,6 +357,7 @@ export class Releases {
     // A request read before its thread's notes arrived opens now that the thread is known.
     if (((await this.#asks?.recheckHeld?.()) ?? 0) > 0) this.#bus.publish({ kind: "releases_changed" });
     await this.#asks?.closeSettled?.();
+    await this.tidy();
     await this.#closeStaleSettledCards();
     this.askListsChanged();
     return left;
@@ -321,6 +365,8 @@ export class Releases {
 
   async request(body: ReleaseRequestBody & { readonly askedBy?: AskedBy }): Promise<ReleaseEntry> {
     const entry = await this.#desk.request(body);
+    // A new card replaces the older live cards of its project before any window sees two.
+    await this.tidy({ opened: entry.id });
     this.#bus.publish({ kind: "releases_changed" });
     return entry;
   }
@@ -356,6 +402,9 @@ export class Releases {
     } else if (press.action === "release") entry = await this.#desk.release(press.id);
     else if (press.action === "check-again") entry = await this.#desk.checkAgain(press.id);
     else entry = this.#desk.notNow(press.id);
+    // A card that published closes the older cards of its project that did not.
+    if (entry?.state === "done" && press.action === "release")
+      await this.tidy({ justPublished: { repo: entry.repo, version: entry.version, byCard: entry.id } });
     this.#bus.publish({ kind: "releases_changed" });
     // The request's own card changed, so its asker hears of it. A card the office opened itself is not told.
     if (entry !== undefined) await this.#asks?.entryChanged(entry);

@@ -203,6 +203,27 @@ describe("PUT /release-requests/<id> (the office answers)", () => {
     ).toBe(200);
   });
 
+  it("takes the words for a card that was replaced, superseded or expired, with only a plain reason and link", async () => {
+    const r = relay();
+    for (const repo of ["owner/a", "owner/b", "owner/c", "owner/d"])
+      await r.call("/release-requests", send("POST", ask(repo), WRITE));
+    const put = (n: number, body: unknown) =>
+      r.call(`/release-requests/${ID(n)}`, send("PUT", body, COMPUTER));
+    expect((await put(1, { status: "replaced", reason: "a newer request took its place" })).status).toBe(200);
+    expect(
+      (
+        await put(2, {
+          status: "superseded",
+          link: "https://github.com/owner/project/releases/tag/v1.0.0",
+        })
+      ).status,
+    ).toBe(200);
+    expect((await put(3, { status: "expired", reason: "stopped with no action for 3 days" })).status).toBe(
+      200,
+    );
+    expect((await put(4, { status: "superseded", link: "http://evil.example/x" })).status).toBe(400);
+  });
+
   it("is a 404 for an unknown request, and a 409 once it expired or was replaced", async () => {
     const r = relay();
     expect(
