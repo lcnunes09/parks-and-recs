@@ -539,7 +539,7 @@ describe("ChatSection: the paused line (local-free-time-choices)", () => {
   it("closes the list with one quiet status line while the hour's lines are used up", () => {
     render(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} paused />);
     const line = screen.getByText(WORDS);
-    expect(line.closest("[role='status']")).not.toBeNull();
+    expect(line.closest("[aria-live='polite']")).not.toBeNull();
     expect(line.closest("ol")).toBeNull(); // it is a status, not one more entry
     const region = screen.getByTestId("chat-paused");
     expect(region.getAttribute("aria-live")).toBe("polite");

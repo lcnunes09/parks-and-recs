@@ -56,6 +56,13 @@ describe("contrast", () => {
   }
 
   for (const scheme of ["light", "dark"] as const) {
+    it(`the violet Request label is readable (${scheme})`, () => {
+      expect(ratio(token("request-ink", scheme), token("request-fill", scheme))).toBeGreaterThanOrEqual(MIN);
+      expect(ratio(token("muted", scheme), token("panel", scheme))).toBeGreaterThanOrEqual(MIN);
+    });
+  }
+
+  for (const scheme of ["light", "dark"] as const) {
     it(`the red word of a low need is readable (${scheme})`, () => {
       expect(ratio(token("low-ink", scheme), token("panel", scheme))).toBeGreaterThanOrEqual(MIN);
     });

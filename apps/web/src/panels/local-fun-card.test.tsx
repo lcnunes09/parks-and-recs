@@ -379,7 +379,7 @@ describe("the Local fun card: counting requests", () => {
 
   it("is greyed with its reason while free time is off, and cannot be pressed", () => {
     const actions = setup({ ...READY, choices: false });
-    const counting = screen.getByRole("switch", { name: SWITCH }) as HTMLButtonElement;
+    const counting = screen.getByRole<HTMLButtonElement>("switch", { name: SWITCH });
     expect(counting.disabled).toBe(true);
     expect(screen.getByText("Needs free time on.")).toBeTruthy();
     fireEvent.click(counting);

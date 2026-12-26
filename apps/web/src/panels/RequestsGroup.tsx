@@ -63,7 +63,6 @@ export function RequestsGroup({ requests, rows, now, counted, onAnswer, see }: R
     if (previous === undefined) return;
     const changed = requests.find((r) => previous.get(r.id) === "open" && r.state !== "open");
     if (changed !== undefined) setAnnounced(`${nameOf(changed.agent)}'s request: ${changed.state}`);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the names do not change what happened
   }, [requests]);
 
   // "See request": move focus to the entry and ring it for two seconds. The ring is still, nothing scrolls smoothly.

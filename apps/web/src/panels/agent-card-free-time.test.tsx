@@ -78,7 +78,7 @@ describe("the agent card: wants and diary (local-free-time-choices)", () => {
     show(view());
     fireEvent.click(screen.getByRole("button", { name: "Open Iris's diary" }));
     expect(screen.getByText("Nothing here yet.")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Clear diary" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Clear diary" }).disabled).toBe(true);
   });
 
   it("asks once, inside the card, with focus on Keep it, and clears only after the owner confirms", () => {

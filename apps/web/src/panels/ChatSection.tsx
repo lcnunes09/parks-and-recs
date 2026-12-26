@@ -303,7 +303,7 @@ export function ChatSection({
           </ol>
         )}
         {/* Always there, so a screen reader hears the line appear; it is about agents chatting, not work. */}
-        <div className="chat-paused" role="status" aria-live="polite" data-testid="chat-paused">
+        <div className="chat-paused" aria-live="polite" data-testid="chat-paused">
           {paused && filter !== "work" ? PAUSED_WORDS : ""}
         </div>
         {unread > 0 && (
