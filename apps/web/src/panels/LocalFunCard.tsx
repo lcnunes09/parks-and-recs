@@ -4,6 +4,7 @@ import {
   chipWords,
   notAvailableWords,
   notShownWords,
+  requestsShown,
   treatmentWords,
   type FreeTimeLogRow,
   type FreeTimeView,
@@ -32,6 +33,8 @@ export interface LocalFunCardProps {
   readonly freeTime?: FreeTimeView;
   /** Turns an agent id into the name people know; an id nobody knows is shown as it is. */
   readonly agentName?: (id: string) => string;
+  /** "See request" in the log: move to that entry in the Requests group and ring it. */
+  readonly onSeeRequest?: (id: string) => void;
 }
 
 /** The log shows this many rows first, and "See more" opens the rest (the office keeps fifty). */
@@ -81,6 +84,7 @@ export function LocalFunCard({
   failed = false,
   freeTime,
   agentName = SAME,
+  onSeeRequest,
 }: LocalFunCardProps) {
   const [asking, setAsking] = useState(false);
   const [routine, setRoutine] = useState(false);
@@ -285,8 +289,29 @@ export function LocalFunCard({
           ? "They say what they want; the office shows it as well as it can. Nothing leaves the office."
           : "Needs Local fun on."}
       </p>
+      <div className={`local-top second${view.choices ? "" : " greyed"}`}>
+        <h4>Count requests in Needs you</h4>
+        <Switch
+          label="Count requests in Needs you"
+          on={view.countRequests}
+          disabled={!view.choices}
+          onPress={() => {
+            change({ countRequests: !view.countRequests });
+          }}
+        />
+      </div>
+      <p className={`hint${view.choices ? "" : " greyed"}`}>
+        {view.choices ? "Off: requests stay quiet. On: they count in Needs you." : "Needs free time on."}
+      </p>
       {freeTime !== undefined && (
-        <FreeTimeLog freeTime={freeTime} agentName={agentName} greyed={!view.on} phone={phone} />
+        <FreeTimeLog
+          freeTime={freeTime}
+          agentName={agentName}
+          greyed={!view.on}
+          phone={phone}
+          now={now}
+          onSeeRequest={onSeeRequest}
+        />
       )}
     </section>
   );
@@ -338,7 +363,11 @@ function FreeTimeLog({
   agentName,
   greyed,
   phone,
+  now,
+  onSeeRequest,
 }: {
+  readonly now: number;
+  readonly onSeeRequest: ((id: string) => void) | undefined;
   readonly freeTime: FreeTimeView;
   readonly agentName: (id: string) => string;
   readonly greyed: boolean;
@@ -360,6 +389,8 @@ function FreeTimeLog({
               key={`${row.agent}-${String(row.at)}-${row.label}`}
               row={row}
               name={agentName(row.agent)}
+              listed={requestsShown(freeTime.requests, now).some((r) => r.id === row.requestId)}
+              onSeeRequest={onSeeRequest}
             />
           ))}
         </ul>
@@ -381,7 +412,17 @@ function FreeTimeLog({
   );
 }
 
-function LogRow({ row, name }: { readonly row: FreeTimeLogRow; readonly name: string }) {
+function LogRow({
+  row,
+  name,
+  listed,
+  onSeeRequest,
+}: {
+  readonly row: FreeTimeLogRow;
+  readonly name: string;
+  readonly listed: boolean;
+  readonly onSeeRequest: ((id: string) => void) | undefined;
+}) {
   return (
     <li className="log-row">
       <span className="log-who">{name}</span>
@@ -395,6 +436,21 @@ function LogRow({ row, name }: { readonly row: FreeTimeLogRow; readonly name: st
         {clock(row.at)}
       </time>
       <span className="local-mark">local</span>
+      {row.requestId !== undefined &&
+        (listed ? (
+          <button
+            type="button"
+            className="log-see"
+            aria-label={`See ${name}'s request`}
+            onClick={() => {
+              onSeeRequest?.(row.requestId ?? "");
+            }}
+          >
+            See request
+          </button>
+        ) : (
+          <span className="log-closed">Request closed</span>
+        ))}
     </li>
   );
 }

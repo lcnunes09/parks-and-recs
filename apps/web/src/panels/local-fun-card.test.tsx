@@ -363,3 +363,96 @@ describe("the Free-time log on the Local fun card", () => {
     expect(screen.queryByRole("heading", { name: "Free-time log" })).toBeNull();
   });
 });
+
+describe("the Local fun card: counting requests", () => {
+  const SWITCH = "Count requests in Needs you";
+
+  it("has the switch under the free-time switch, off by default, with a quiet line about what it does", () => {
+    setup({ ...READY, choices: true });
+    const counting = screen.getByRole("switch", { name: SWITCH });
+    expect(counting.getAttribute("aria-checked")).toBe("false");
+    expect((counting as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByText("Off: requests stay quiet. On: they count in Needs you.")).toBeTruthy();
+    const switches = screen.getAllByRole("switch").map((s) => s.getAttribute("aria-label"));
+    expect(switches.indexOf(SWITCH)).toBe(switches.indexOf("Let agents do what they like in free time") + 1);
+  });
+
+  it("is greyed with its reason while free time is off, and cannot be pressed", () => {
+    const actions = setup({ ...READY, choices: false });
+    const counting = screen.getByRole("switch", { name: SWITCH }) as HTMLButtonElement;
+    expect(counting.disabled).toBe(true);
+    expect(screen.getByText("Needs free time on.")).toBeTruthy();
+    fireEvent.click(counting);
+    expect(actions.change).not.toHaveBeenCalled();
+  });
+
+  it("moves with one press, both ways, and shows the state", () => {
+    const actions = setup({ ...READY, choices: true, countRequests: true });
+    const counting = screen.getByRole("switch", { name: SWITCH });
+    expect(counting.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(counting);
+    expect(actions.change).toHaveBeenCalledWith({ countRequests: false });
+  });
+});
+
+describe("the Free-time log points to its request", () => {
+  const HOUR = 3_600_000;
+  const filed: FreeTimeLogRow = {
+    agent: "sam",
+    label: "A real beach, please",
+    treatment: "filed_as_request",
+    place: "outside the office",
+    at: NOW - HOUR,
+    requestId: "r1",
+  };
+  const asked = {
+    id: "r1",
+    agent: "sam",
+    text: "A real beach, please",
+    state: "open" as const,
+    at: NOW - HOUR,
+    openedAt: NOW - HOUR,
+  };
+  const names = (id: string) => (id === "sam" ? "Sam" : id);
+  const show = (requests: FreeTimeView["requests"], onSeeRequest = vi.fn()) => {
+    render(
+      <LocalFunCard
+        view={{ ...READY, choices: true }}
+        now={NOW}
+        freeTime={{ ...NO_FREE_TIME, log: [filed], requests }}
+        agentName={names}
+        onSeeRequest={onSeeRequest}
+      />,
+    );
+    return onSeeRequest;
+  };
+
+  it("has a See request button naming the agent, that asks to move to the entry", () => {
+    const seen = show([asked]);
+    fireEvent.click(screen.getByRole("button", { name: "See Sam's request" }));
+    expect(seen).toHaveBeenCalledWith("r1");
+  });
+
+  it("says Request closed, with no button, once the request has left the list", () => {
+    show([{ ...asked, state: "declined", answeredAt: NOW - 30 * HOUR }]);
+    expect(screen.queryByRole("button", { name: "See Sam's request" })).toBeNull();
+    expect(screen.getByText("Request closed")).toBeTruthy();
+  });
+
+  it("has no link for a row that was not filed as a request", () => {
+    render(
+      <LocalFunCard
+        view={{ ...READY, choices: true }}
+        now={NOW}
+        freeTime={{
+          ...NO_FREE_TIME,
+          log: [
+            { agent: "sam", label: "Stretching", treatment: "as_written", place: "on the floor", at: NOW },
+          ],
+        }}
+        agentName={names}
+      />,
+    );
+    expect(screen.queryByText("Request closed")).toBeNull();
+  });
+});

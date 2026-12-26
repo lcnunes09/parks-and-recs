@@ -224,11 +224,23 @@ export {
 } from "./local-fun.ts";
 export {
   NO_FREE_TIME,
+  chatIsPaused,
+  countedRequests,
+  diaryOf,
+  expiresWords,
   notShownWords,
   parseFreeTimeView,
+  requestAgeWords,
+  requestAnswerWords,
+  requestsShown,
   treatmentWords,
+  wantsOf,
+  type DiaryRow,
   type FreeTimeLogRow,
   type FreeTimeView,
+  type RequestRow,
+  type RequestState,
+  type WantRow,
   type Treatment,
 } from "./free-time.ts";
 export { hearingWords, type HiddenByChoice } from "./hearing-words.ts";
