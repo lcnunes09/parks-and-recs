@@ -1,4 +1,4 @@
-import { isLoopbackUrl, type Prompt } from "@parks-and-recs/core";
+import { WISH_SCHEMA, isLoopbackUrl, type Prompt } from "@parks-and-recs/core";
 import { LINES_SCHEMA, linesOf } from "../budget/anthropic-writer.ts";
 import type { Writer, WriterAnswer } from "../budget/fun-desk.ts";
 
@@ -36,6 +36,35 @@ export class LocalWriter implements Writer {
   }
 
   async write(prompt: Prompt, maxTokens: number): Promise<WriterAnswer> {
+    const data = await this.#post(prompt, maxTokens, "lines", LINES_SCHEMA);
+    const choice = data.choices?.at(0);
+    return {
+      lines: linesOf(choice?.message?.content ?? ""),
+      usage: {
+        input_tokens: data.usage?.prompt_tokens ?? 0,
+        output_tokens: data.usage?.completion_tokens ?? 0,
+      },
+      complete: choice?.finish_reason === "stop",
+      free: true,
+    };
+  }
+
+  /**
+   * One short free-time wish (local-free-time-choices): the parsed JSON `{ wish, want?, outside? }`, unchecked.
+   * An answer that was cut off or is not JSON is `undefined`. Nothing here runs or opens what the model wrote.
+   */
+  async ask(prompt: Prompt, maxTokens: number): Promise<unknown> {
+    const data = await this.#post(prompt, maxTokens, "wish", WISH_SCHEMA);
+    const choice = data.choices?.at(0);
+    if (choice?.finish_reason !== "stop") return undefined;
+    try {
+      return JSON.parse(choice.message?.content ?? "") as unknown;
+    } catch {
+      return undefined;
+    }
+  }
+
+  async #post(prompt: Prompt, maxTokens: number, name: string, schema: object): Promise<ChatAnswer> {
     const { fetch, url, model, timeoutMs } = this.#options;
     if (!isLoopbackUrl(url)) throw new Error("The local model must be on this computer.");
     const response = await fetch(`${url.replace(/\/+$/, "")}/v1/chat/completions`, {
@@ -53,23 +82,10 @@ export class LocalWriter implements Writer {
         max_tokens: maxTokens,
         temperature: 0.8,
         stream: false,
-        response_format: {
-          type: "json_schema",
-          json_schema: { name: "lines", strict: true, schema: LINES_SCHEMA },
-        },
+        response_format: { type: "json_schema", json_schema: { name, strict: true, schema } },
       }),
     });
     if (!response.ok) throw new Error(`The local model answered ${String(response.status)}.`);
-    const data = (await response.json()) as ChatAnswer;
-    const choice = data.choices?.at(0);
-    return {
-      lines: linesOf(choice?.message?.content ?? ""),
-      usage: {
-        input_tokens: data.usage?.prompt_tokens ?? 0,
-        output_tokens: data.usage?.completion_tokens ?? 0,
-      },
-      complete: choice?.finish_reason === "stop",
-      free: true,
-    };
+    return (await response.json()) as ChatAnswer;
   }
 }

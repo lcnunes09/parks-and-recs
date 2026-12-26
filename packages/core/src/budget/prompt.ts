@@ -26,7 +26,7 @@ export function dayPartAt(date: Date): DayPart {
 }
 
 /** "in the morning", "at night": the time of day as a prompt says it. */
-const PART_WORDS: Readonly<Record<DayPart, string>> = {
+export const PART_WORDS: Readonly<Record<DayPart, string>> = {
   morning: "in the morning",
   lunch: "at lunchtime",
   afternoon: "in the afternoon",

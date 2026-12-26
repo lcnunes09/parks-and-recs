@@ -29,3 +29,16 @@ describe("looksUnsafe", () => {
     expect(looksUnsafe(text)).toBe(true);
   });
 });
+
+describe("single-segment and share paths", () => {
+  it.each(["look in /etc", "go to /home now", "open /Users", "see \\\\server\\share"])(
+    "%s is unsafe",
+    (text) => {
+      expect(looksUnsafe(text)).toBe(true);
+    },
+  );
+
+  it.each(["half and half", "a 3/4 turn", "and/or maybe", "I like 24/7 coffee"])("%s is fine", (text) => {
+    expect(looksUnsafe(text)).toBe(false);
+  });
+});

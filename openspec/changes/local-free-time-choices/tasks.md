@@ -4,33 +4,39 @@ Starts after `local-fun-writer` is built and released.
 
 ## 1. Screening and parsing in core (test first)
 
-- [ ] 1.1 Failing tests: `parseWish` trims, keeps the first sentence, caps length, rejects empty; `screenWish` returns `ok`, `soften` or `refuse` for links, commands, paths, messages/files/web/purchase requests, abusive and unsuitable text, and ordinary activities
-- [ ] 1.2 Implement `parseWish` and `screenWish`; tests pass
+- [x] 1.1 Failing tests: `parseWish` trims, keeps the first sentence, caps length, rejects empty; `screenWish` returns `ok`, `soften` or `refuse` for links, commands, paths, messages/files/web/purchase requests, abusive and unsuitable text, and ordinary activities
+- [x] 1.2 Implement `parseWish` and `screenWish`; tests pass
 
 ## 2. Resolving a wish into a plan in core (test first)
 
-- [ ] 2.1 Failing tests (seeded random generator): each category maps to its nearest fitting spot with a free seat; a full spot falls to the next fitting one; nothing free falls to a floor point; unknown activity gets the generic pose and bubble; a teammate name picks that teammate only if free; `isNew` follows the diary
-- [ ] 2.2 Implement the keyword table, floor points, `categoryOf` and `resolveWish`; tests pass
+- [x] 2.1 Failing tests (seeded random generator): each category maps to its nearest fitting spot with a free seat; a full spot falls to the next fitting one; nothing free falls to a floor point; unknown activity gets the generic pose and bubble; a teammate name picks that teammate only if free; `isNew` follows the diary
+- [x] 2.2 Implement the keyword table, floor points, `categoryOf` and `resolveWish`; tests pass
 
 ## 3. Diary in core (test first)
 
-- [ ] 3.1 Failing tests: entries merge by normalised label, count and times update, at most 20 kept, refused wishes add nothing, clearing empties it, the prompt summary lists the last five and up to three favourites
-- [ ] 3.2 Implement the diary; tests pass
+- [x] 3.1 Failing tests: entries merge by normalised label, count and times update, at most 20 kept, refused wishes add nothing, clearing empties it, the prompt summary lists the last five and up to three favourites
+- [x] 3.2 Implement the diary; tests pass
 
 ## 3b. Wants, requests and talk (test first)
 
-- [ ] 3b.1 Failing tests: a want is kept, capped at 3 open, closed when met or after 90 minutes quiet; free teammates' wants reach the next prompt (names and text only, max 3); outside wishes become requests; requests are limited (3 per agent per day, no duplicates); accept, decline and snooze change only the request's state and the agent's line; expiry after 7 days; no path from a request to any tool, file, network or session; chat lines limited (12 per hour, 3 per pair, 100 characters), filtered and dropped when unsuitable; paid writer never called
-- [ ] 3b.2 Implement wants, the request store and its three actions, and the chat lines; tests pass
+- [x] 3b.1 Failing tests: a want is kept, capped at 3 open, closed when met or after 90 minutes quiet; free teammates' wants reach the next prompt (names and text only, max 3); outside wishes become requests; requests are limited (3 per agent per day, no duplicates); accept, decline and snooze change only the request's state and the agent's line; expiry after 7 days; no path from a request to any tool, file, network or session; chat lines limited (12 per hour, 3 per pair, 100 characters), filtered and dropped when unsuitable; paid writer never called
+- [x] 3b.2 Implement wants, the request store and its three actions, and the chat lines; tests pass
 
 ## 4. Choosing in the page (test first)
 
-- [ ] 4.1 Failing tests: a valid plan is used; no reply uses dice; an urgent need overrides; work or a call to work clears the bubble and sends the agent to its desk; a late plan for a busy agent is dropped; the dice override chance and repeated labels are handled
-- [ ] 4.2 Implement the plan as an extra input to `choose.ts`; tests pass
+- [x] 4.1 Failing tests: a valid plan is used; no reply uses dice; an urgent need overrides; work or a call to work clears the bubble and sends the agent to its desk; a late plan for a busy agent is dropped; the dice override chance and repeated labels are handled
+- [x] 4.2 Implement the plan as an extra input to `choose.ts`; tests pass (`chooseSpot` takes a wished-for spot and `step` takes a map of wishes; the life host does not feed it yet, see the note below)
 
 ## 5. Server request (test first)
 
-- [ ] 5.1 Failing tests: one request at a time; per-agent pause; daily cap; refused when either switch is off or the model is not available; either switch turning off discards the queue and in-flight answers; prompt holds only persona, needs, mood, time and diary labels; the answer is never executed or opened; no paid call; no purse changes
-- [ ] 5.2 Implement `wish_wanted` / `wish_made` and the `free_choice` record; tests pass
+- [x] 5.1 Failing tests: one request at a time; per-agent pause; daily cap; refused when either switch is off or the model is not available; either switch turning off discards the queue and in-flight answers; prompt holds only persona, needs, mood, time and diary labels; the answer is never executed or opened; no paid call; no purse changes
+- [x] 5.2 Implement `wish_wanted` / `wish_made` and the `free_choice` record; tests pass (the record is kept in the office's own `free-time.json`, not the hook event log, which only holds hook notes)
+
+> Built so far (no screens): sections 1 to 5, plus the chat limits guard and the request, diary and clear-diary
+> messages. Still to do before the screens are useful: a `wish` input kind in the life host (`day-run.ts`) so a
+> plan reaches `step` on every computer, and plans of kind teammate and floor (only spot plans are used by `step`
+> today), and reporting the "chat paused for this hour" state to the window (`FreeTime.chatPaused()` is the
+> source; it has no caller until the screens). The switch, card line, bubble, diary, log and request screens are section 6.
 
 ## 6. Page: switch, card line, bubble, diary, Free-time log (test first)
 

@@ -181,11 +181,12 @@ function goSomewhere(
   wings: number,
   random: Random,
   leaving?: SpotId,
+  wished?: SpotId,
 ): AgentLife {
   const open = SPOTS.filter(
     (spot: Spot) => spot.id !== leaving && hasRoom(spot, occupants(agents, spot.id, agent.id).length),
   );
-  const spot = chooseSpot(agent.needs, open, random);
+  const spot = chooseSpot(agent.needs, open, random, wished);
   if (!spot) return walk(agent, row.desk, { place: "desk" }, wings);
   const taken = new Set(occupants(agents, spot.id, agent.id).map((other) => seatHeld(other.plan)));
   const seat = spot.seats.findIndex((_, i) => !taken.has(i));
@@ -200,13 +201,14 @@ function freeTime(
   seconds: number,
   wings: number,
   random: Random,
+  wished?: SpotId,
 ): AgentLife {
   const { plan } = agent;
   if (plan.kind === "desk") {
     const rest = (plan.rest ?? between(random, DESK_REST)) - seconds;
     return rest > 0
       ? { ...agent, plan: { kind: "desk", rest } }
-      : goSomewhere(agent, row, agents, wings, random);
+      : goSomewhere(agent, row, agents, wings, random, undefined, wished);
   }
   if (plan.kind !== "spot") return agent;
 
@@ -228,7 +230,7 @@ function freeTime(
   if (left > 0) return { ...agent, plan: { ...plan, left } };
   return random() < BACK_TO_DESK
     ? walk(agent, row.desk, { place: "desk" }, wings)
-    : goSomewhere(agent, row, agents, wings, random, plan.spot);
+    : goSomewhere(agent, row, agents, wings, random, plan.spot, wished);
 }
 
 const eating = (plan: Plan) => plan.kind === "spot" && plan.spot === "lunch";
@@ -317,6 +319,8 @@ export function step(
   random: Random,
   minute = 10 * 60,
   bystanders: readonly Point[] = [],
+  /** Free-time choices: a spot an agent wished for (by agent id), used for its next break when it has room. */
+  wishes: ReadonlyMap<string, SpotId> = new Map(),
 ): World {
   const { wings } = world;
   const agents = new Map<string, AgentLife>();
@@ -330,7 +334,10 @@ export function step(
   for (const row of rows) {
     const current = agents.get(row.id);
     if (!current) continue;
-    const planned = row.group === "free" ? freeTime(current, row, agents, seconds, wings, random) : current;
+    const planned =
+      row.group === "free"
+        ? freeTime(current, row, agents, seconds, wings, random, wishes.get(row.id))
+        : current;
     const needs = updateNeeds(planned, row, agents, seconds, minute);
     const others = othersThan(row.id, agents, bystanders);
     agents.set(
