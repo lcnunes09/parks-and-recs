@@ -51,6 +51,18 @@ Do these before anything else. They need no drawing, and today's 8-desk wings al
 - [ ] 4.11 The map's outline of the current view, the tab at a street's left that goes to the whole street, and the bar form
 - [ ] 4.12 Fit all by built places, the glide only for the hall's first opening and for a new street, and the raised maximum zoom (140 in the prototype)
 
+## 4a. Connect the layout to the live office (core, server, web; before the scene shows real people)
+
+Found while building the scene: the layout, seat order and label levels are pure code, and the live office still
+uses whole-number desks and the old 8-desk wings. These tasks connect them, in this order, each its own pull request.
+
+- [x] 4a.1 Failing tests: `deskSpot(desk, layout)` gives the spot of any seat id (home desks exactly where the old numbers put them, hires and pod desks from the built places), and 200 people all get a distinct, drawable desk
+- [ ] 4a.2 Failing tests (server): the seat book stores text desk ids, migrates the old whole-number book once (`migrateSeatBook`, real fixture), and stores the ordered built list with its stamps; two computers converge (`mergeBuilt`)
+- [ ] 4a.3 Failing tests (server): the team is seated by `seatPeople` (hires and extras included), the built list grows from its demand (`growBuilt`) and is kept once built, and the projection carries each member's desk id and the built list (this finishes 1.1 and 1.2 and the count in 0.4)
+- [ ] 4a.4 Failing tests (web store): rows carry the desk id and the scene reads the built list; the old wing count is no longer used for drawing
+- [ ] 4a.5 Failing tests (core life): walking and pathfinding know the hall, the walk, the avenue and the streets, so people at far desks can walk to the café and back, and nobody walks through a wall; until then people at grown desks stay seated
+- [ ] 4a.6 Failing tests (web scene): desks, stools and chairs of built places are instanced, and a person sits at their own desk id in the hall and the pods
+
 ## 5. Checks
 
 - [ ] 5.1 A scripted office of 200 people (3 hires blocks, 8 streets, 41 pods): frame-time budget on the slowest computer and on a phone, and the draw-call count (623 at Fit all and 264 close up in the prototype), written into the pull request
