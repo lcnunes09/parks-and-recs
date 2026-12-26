@@ -283,20 +283,37 @@ export interface ReleaseHistoryRow {
   readonly version: string;
   readonly approval?: Approval;
   readonly link?: string;
+  /** Why the card left (clean-up-stale-release-cards). Left out for a release that went out. */
+  readonly closed?: ClosedReason;
+  /** For replaced and superseded: the version that took its place. */
+  readonly byVersion?: string;
+  /** For expired: the reason the card had stopped for. */
+  readonly stopReason?: string;
 }
+
+export type ClosedReason = "replaced" | "superseded" | "expired";
+const CLOSED: readonly unknown[] = ["replaced", "superseded", "expired"];
 
 const APPROVALS: readonly unknown[] = ["card", "thread"];
 
 function historyRow(v: Record<string, unknown>): ReleaseHistoryRow | undefined {
-  if (v.action !== "publish" || (v.result !== "published" && v.result !== "drafted")) return undefined;
+  const closed = CLOSED.includes(v.result) ? (v.result as ClosedReason) : undefined;
+  if (v.action !== "publish" || (closed === undefined && v.result !== "published" && v.result !== "drafted"))
+    return undefined;
   if (typeof v.at !== "number" || typeof v.repo !== "string" || typeof v.version !== "string")
     return undefined;
   const approval = APPROVALS.includes(v.approval) ? (v.approval as Approval) : undefined;
   const link = typeof v.link === "string" && /^https:\/\//.test(v.link) ? v.link.slice(0, 300) : undefined;
+  const byVersion = typeof v.byVersion === "string" ? v.byVersion.slice(0, 40) : undefined;
+  const stopReason =
+    typeof v.reason === "string" && v.reason.trim() !== "" ? v.reason.slice(0, 200) : undefined;
   return {
     at: v.at,
     repo: v.repo.slice(0, 140),
     version: v.version.slice(0, 40),
+    ...(closed === undefined ? {} : { closed }),
+    ...(closed === undefined || byVersion === undefined ? {} : { byVersion }),
+    ...(closed !== "expired" || stopReason === undefined ? {} : { stopReason }),
     ...(approval === undefined ? {} : { approval }),
     ...(link === undefined ? {} : { link }),
   };
@@ -322,7 +339,7 @@ export interface ProjectRelease {
 /** One line per project on Rosa's list, from what she last saw there. Nothing here is guessed. */
 export function releaseProjects(view: ReleasesView): readonly ProjectRelease[] {
   const cards = [...view.open, ...view.held, ...view.done];
-  const releases = releaseHistory(view);
+  const releases = releaseHistory(view).filter((r) => r.closed === undefined);
   return view.projects.map((repo) => {
     // The cards are newest last in each list; the most recent open one is the freshest look.
     const card = [...view.open].reverse().find((e) => e.repo === repo) ?? cards.find((e) => e.repo === repo);
@@ -361,7 +378,11 @@ export interface BoardFlag {
  * beats stopped, held, and done; a project she has never released in and has nothing open for has no flag.
  */
 export function boardFlags(view: ReleasesView): readonly BoardFlag[] {
-  const released = new Set(releaseHistory(view).map((r) => r.repo));
+  const released = new Set(
+    releaseHistory(view)
+      .filter((r) => r.closed === undefined)
+      .map((r) => r.repo),
+  );
   const flags: BoardFlag[] = [];
   for (const repo of view.projects) {
     const open = view.open.filter((e) => e.repo === repo);
@@ -392,7 +413,7 @@ export function shortHistory(view: ReleasesView): {
 } {
   const rest = releaseHistory(view).filter((row) => {
     const latest = new Map(Object.entries(view.latest)).get(row.repo);
-    return latest === undefined || latest.version !== row.version;
+    return row.closed !== undefined || latest === undefined || latest.version !== row.version;
   });
   return { shown: rest.slice(0, HISTORY_SHOWN), older: rest.slice(HISTORY_SHOWN) };
 }

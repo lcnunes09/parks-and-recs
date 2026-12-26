@@ -32,9 +32,9 @@
 
 ## 6. What the owner sees (UX designer first, then test first)
 
-- [ ] 6.1 UX designer draws the four History lines (quiet look, words as well as colour) and the closed-card view
-- [ ] 6.2 Failing web tests for the four lines, no Release on a closed card, no sound, nothing in Needs you
-- [ ] 6.3 Build to the approved drawing; design check on desktop and phone, light and dark
+- [x] 6.1 UX designer draws the four History lines (quiet look, words as well as colour) and the closed-card view
+- [x] 6.2 Failing web tests for the four lines, no Release on a closed card, no sound, nothing in Needs you
+- [x] 6.3 Build to the approved drawing; design check on desktop and phone, light and dark
 
 ## 7. Before the owner sees it
 
