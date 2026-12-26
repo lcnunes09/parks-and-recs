@@ -56,6 +56,15 @@ export class ReleaseDoor {
     this.#deps = deps;
   }
 
+  /** Tells the owner's terminal. A broken log can never break a release. */
+  #say(line: string): void {
+    try {
+      this.#deps.log?.(line);
+    } catch {
+      /* the terminal is not worth stopping for */
+    }
+  }
+
   #allowed(repo: string): boolean {
     return REPO_NAME.test(repo) && this.#deps.allowList.includes(repo);
   }
@@ -82,7 +91,7 @@ export class ReleaseDoor {
       facts = await github.inspect(repo);
     } catch (error) {
       history.add({ action: "inspect", repo, result: "stopped", reason: message(error) });
-      this.#deps.log?.(`Rosa could not read ${repo}: ${message(error)} (${errorTrace(error)}).`);
+      this.#say(`Rosa could not read ${repo}: ${message(error)} (${errorTrace(error)}).`);
       // Say the real reason (already plain and free of tokens or addresses), so Check again never hides it.
       return { ...empty, missing: `${message(error)}.` };
     }
@@ -109,12 +118,19 @@ export class ReleaseDoor {
             }),
       };
     } catch (error) {
-      const reason = `Rosa read GitHub but could not prepare the card (${errorTrace(error)})`;
-      history.add({ action: "inspect", repo, result: "stopped", reason });
-      // Our own error text, for the owner's terminal only (cut short).
-      const detail = error instanceof Error ? error.message.slice(0, 160) : "";
-      this.#deps.log?.(`Rosa could not prepare the card for ${repo}: ${reason}. ${detail}`.trim());
-      return { ...empty, missing: `${reason}.` };
+      // The card stays plain; the error's kind goes to History and the terminal. Its text never does (it could quote a path).
+      const trace = errorTrace(error);
+      history.add({
+        action: "inspect",
+        repo,
+        result: "stopped",
+        reason: `Rosa read GitHub but could not prepare the card (${trace})`,
+      });
+      this.#say(`Rosa could not prepare the card for ${repo} (${trace}).`);
+      return {
+        ...empty,
+        missing: "Rosa read GitHub but could not prepare the card. The details are in the office terminal.",
+      };
     }
   }
 

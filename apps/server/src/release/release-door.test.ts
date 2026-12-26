@@ -179,11 +179,31 @@ describe("inspect: read-only look at a project", () => {
   it("does not blame GitHub when the card could not be prepared after a good read", async () => {
     const lines: string[] = [];
     door = new ReleaseDoor({ github, ledger, history, allowList: ["o/r"], log: (line) => lines.push(line) });
-    const view = await door.inspect("o/r", () => Promise.reject(new TypeError("title is undefined")));
-    expect(view.missing).toMatch(/could not prepare/i);
-    expect(view.missing).toMatch(/TypeError/);
-    expect(view.missing).not.toMatch(/did not answer|could not be reached/);
-    expect(lines.join("\n")).toMatch(/title is undefined/);
+    const view = await door.inspect("o/r", () =>
+      Promise.reject(new TypeError("cannot read /home/someone/secret-notes.md")),
+    );
+    expect(view.missing).toBe(
+      "Rosa read GitHub but could not prepare the card. The details are in the office terminal.",
+    );
+    expect(history.list()[0]?.reason).toMatch(/could not prepare the card \(TypeError\)/);
+    // The kind of error reaches the terminal and History; the error's own text, which could quote a path, never does.
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/TypeError/);
+    expect(JSON.stringify([lines, history.list(), view])).not.toMatch(/secret-notes|\/home\/someone/);
+  });
+
+  it("a broken terminal log never breaks the read", async () => {
+    door = new ReleaseDoor({
+      github,
+      ledger,
+      history,
+      allowList: ["o/r"],
+      log: () => {
+        throw new Error("terminal closed");
+      },
+    });
+    github.failInspect = true;
+    await expect(door.inspect("o/r")).resolves.toMatchObject({ connected: false });
   });
 
   it("names a network reason in the same plain words on a Check again", async () => {
