@@ -33,6 +33,7 @@ export const RELEASE_REQUEST_STATUSES = [
   "expired",
   "refused",
   "replaced",
+  "superseded",
   "already-published",
 ] as const;
 export type ReleaseRequestStatus = (typeof RELEASE_REQUEST_STATUSES)[number];

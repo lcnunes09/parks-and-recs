@@ -2,6 +2,7 @@ import type { ApprovalLedger } from "./approval.ts";
 import { failures, proposeVersion, type CheckResult } from "./checks.ts";
 import type { InstallView } from "./install-watch.ts";
 import { buildNotes, kindOf, type Polish } from "./notes.ts";
+import type { TidyCard } from "./release-card-tidy.ts";
 import type { ReleaseDoor } from "./release-door.ts";
 
 export type EntryState = "ready" | "stopped" | "held" | "done";
@@ -21,6 +22,11 @@ export interface ReleaseEntry {
   readonly immutableReleases: boolean;
   /** When the checks were last read from GitHub (epoch ms), so a stopped card can say how old they are. */
   readonly readAt?: number;
+  /**
+   * When the owner or the office last changed this card (epoch ms): set on open, Check again, edit, resend and a
+   * publish that stopped. A stopped card untouched for three days expires (clean-up-stale-release-cards).
+   */
+  readonly touchedAt?: number;
   /** The release before this one, so the card can say what the version follows. */
   readonly lastTag?: string;
   /** True when Rosa proposed the version; false when the owner chose or edited it. */
@@ -139,10 +145,11 @@ export class ReleaseDesk {
       { repo: entry.repo, version: entry.version, sha: entry.sha, notes: entry.notes },
       entry.askedBy === undefined ? undefined : { thread: entry.askedBy.thread },
     );
+    const touchedAt = this.#now();
     if (result.status === "published") return this.#put({ ...entry, state: "done", link: result.url });
     if (result.status === "drafted")
-      return this.#put({ ...entry, state: "stopped", reason: result.reason, link: result.url });
-    return this.#put({ ...entry, state: "stopped", reason: result.reason });
+      return this.#put({ ...entry, state: "stopped", reason: result.reason, link: result.url, touchedAt });
+    return this.#put({ ...entry, state: "stopped", reason: result.reason, touchedAt });
   }
 
   notNow(id: string): ReleaseEntry | undefined {
@@ -178,9 +185,42 @@ export class ReleaseDesk {
     );
   }
 
+  /** The facts the clean-up rules need about every card on the desk. */
+  cards(): TidyCard[] {
+    return [...this.#entries.values()].map((entry) => ({
+      id: entry.id,
+      repo: entry.repo,
+      version: entry.version,
+      state: entry.state,
+      touchedAt: entry.touchedAt ?? entry.readAt ?? 0,
+      publishing: this.#pressing.has(entry.id),
+    }));
+  }
+
+  /**
+   * A resend for a card that is already open: the checks are read again and the card keeps its place. A card that is
+   * publishing, or a card the desk does not hold, is left as it is.
+   */
+  refreshOpen(id: string): Promise<ReleaseEntry | undefined> {
+    if (this.#pressing.has(id)) return Promise.resolve(this.#entries.get(id));
+    const entry = this.#entries.get(id);
+    if (entry === undefined || (entry.state !== "ready" && entry.state !== "stopped"))
+      return Promise.resolve(entry);
+    return this.checkAgain(id);
+  }
+
+  #now(): number {
+    return (this.#deps.now ?? Date.now)();
+  }
+
   /** The id of the card open for a project (ready or stopped), if any. */
   openCardFor(repo: string): string | undefined {
     return this.view().open.find((entry) => entry.repo === repo)?.id;
+  }
+
+  /** The version on the card open for a project, if any. */
+  openVersionFor(repo: string): string | undefined {
+    return this.view().open.find((entry) => entry.repo === repo)?.version;
   }
 
   #put(entry: ReleaseEntry): ReleaseEntry {
@@ -196,7 +236,7 @@ export class ReleaseDesk {
     ask: { version?: string | undefined; notes?: string; keepNotes?: boolean },
   ): Promise<ReleaseEntry> {
     const { door } = this.#deps;
-    const readAt = (this.#deps.now ?? Date.now)();
+    const readAt = this.#now();
     let notes = ask.notes ?? "";
     let version = ask.version ?? "";
     const suggested = version === "";
@@ -225,6 +265,7 @@ export class ReleaseDesk {
         releaseWorkflows: [],
         immutableReleases: false,
         suggested,
+        touchedAt: readAt,
       });
     }
     const failed = failures(view.checks ?? []);
@@ -235,6 +276,7 @@ export class ReleaseDesk {
       notes,
       sha: view.headSha,
       readAt,
+      touchedAt: readAt,
       releaseWorkflows: view.releaseWorkflows,
       immutableReleases: view.immutableReleases,
       suggested,

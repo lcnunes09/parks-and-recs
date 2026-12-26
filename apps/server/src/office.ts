@@ -489,6 +489,7 @@ export async function startOffice({
             const chosen = settingOf(officeEnv, "OFFICE_DEVICE");
             return chosen !== undefined && isDeviceName(chosen) ? chosen : undefined;
           })(),
+          say,
         );
   releasesNow.current = releases;
   if (releases !== undefined) say("Rosa's release door is on.");

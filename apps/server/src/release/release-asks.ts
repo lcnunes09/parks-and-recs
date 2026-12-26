@@ -9,6 +9,7 @@ import {
   type ReleaseRequestStatus,
 } from "@parks-and-recs/core";
 import type { SeenAsk, SqliteAskBook } from "./ask-book.ts";
+import type { MissingPiece } from "./connection-pieces.ts";
 import { type AskOutcome, decideAsk, type HeldReason, type KnownThread } from "./ask-checks.ts";
 import type { HistoryEntry } from "./history.ts";
 import type { AskedBy, ReleaseEntry } from "./release-desk.ts";
@@ -55,8 +56,12 @@ export interface ReleaseAsksDeps {
   readonly answer: (
     id: string,
     status: ReleaseRequestStatus,
-    extra: { reason?: string; link?: string },
+    extra: { reason?: string; link?: string; missing?: MissingPiece },
   ) => Promise<void>;
+  /** The version on the card open for a project, if any. */
+  readonly openCardVersion?: (repo: string) => string | undefined;
+  /** Reads the checks of an open card again (a resend). Left out, a resend only says the card is open. */
+  readonly refresh?: (entryId: string) => Promise<ReleaseEntry | undefined>;
   /** Whether a version is already out in a project. Left out, nothing is (and nothing closes by itself). */
   readonly settled?: (repo: string, version: string) => boolean;
   readonly say?: (text: string) => void;
@@ -225,13 +230,66 @@ export class ReleaseAsks {
     }
   }
 
+  async #refresh(entryId: string): Promise<ReleaseEntry | undefined> {
+    try {
+      return await this.#deps.refresh?.(entryId);
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * A card left the desk without a press (replaced, superseded or expired): every request on it reads the word, a
+   * short fixed reason, and for "superseded" the public link of the version that went out. Nothing private.
+   */
+  async entryClosed(
+    entry: ReleaseEntry,
+    reason: "replaced" | "superseded" | "expired",
+    link?: string,
+  ): Promise<void> {
+    const words = new Map([
+      ["replaced", "a newer request took its place"],
+      ["superseded", "a newer version went out"],
+      ["expired", "stopped with no action for 3 days"],
+    ]);
+    for (const seen of this.#deps.book.allSeenByEntry(entry.id)) {
+      this.#deps.book.setOutcome(seen.id, reason);
+      await this.#tell(seen.id, reason, {
+        reason: words.get(reason) ?? reason,
+        ...(reason === "superseded" && link !== undefined ? { link } : {}),
+      });
+    }
+  }
+
   /** After a restart the desk is empty: open again the cards of requests that were still waiting for the owner. */
   async recover(): Promise<void> {
     const { book, now } = this.#deps;
-    for (const seen of book.withCards()) {
-      const lapsed = now() - seen.at > RELEASE_REQUEST_LIMITS.lapseMs;
-      if (lapsed || (seen.entryId !== undefined && this.#deps.cardExists(seen.entryId))) continue;
-      await this.#reopen(seen);
+    const toReopen = book
+      .withCards()
+      .filter(
+        (seen) =>
+          now() - seen.at <= RELEASE_REQUEST_LIMITS.lapseMs &&
+          !(seen.entryId !== undefined && this.#deps.cardExists(seen.entryId)),
+      );
+    // One live card per project: only the newest request of a project comes back. An older one asked for the same
+    // version (or any) joins that card, and one for another version reads "replaced", as it would have live.
+    const newest = new Map<string, SeenAsk>();
+    for (const seen of toReopen) {
+      const current = newest.get(seen.request.repo);
+      if (current === undefined || seen.at >= current.at) newest.set(seen.request.repo, seen);
+    }
+    for (const seen of newest.values()) await this.#reopen(seen);
+    for (const seen of toReopen) {
+      const winner = newest.get(seen.request.repo);
+      if (winner === undefined || winner.id === seen.id) continue;
+      const sameCard = seen.request.version === undefined || seen.request.version === winner.request.version;
+      const entryId = book.seen(winner.id)?.entryId;
+      if (sameCard && entryId !== undefined)
+        book.setOutcome(seen.id, book.seen(winner.id)?.outcome ?? "card-open", entryId);
+      else {
+        book.setOutcome(seen.id, "replaced");
+        await this.#tell(seen.id, "replaced", { reason: "a newer request took its place" });
+      }
     }
   }
 
@@ -265,7 +323,10 @@ export class ReleaseAsks {
     if (outcome.kind === "refused" || outcome.kind === "not-now") {
       book.markSeen({ id: row.id, outcome: outcome.kind, request, at: row.at });
       if (outcome.kind === "refused") book.addRefused(now());
-      return this.#tell(row.id, outcome.kind, { reason: outcome.reason });
+      return this.#tell(row.id, outcome.kind, {
+        reason: outcome.reason,
+        ...(outcome.kind === "refused" && outcome.missing !== undefined ? { missing: outcome.missing } : {}),
+      });
     }
     if (outcome.kind === "held") {
       book.markSeen({ id: row.id, outcome: "held", request, at: row.at });
@@ -285,8 +346,13 @@ export class ReleaseAsks {
       return this.#tell(row.id, "held", {});
     }
     if (outcome.kind === "already-open") {
-      book.markSeen({ id: row.id, outcome: "card-open", entryId: outcome.entryId, request, at: row.at });
-      return this.#tell(row.id, "card-open", {});
+      // A resend reuses the card: its checks are read again and every request on it hears the result.
+      const refreshed = await this.#refresh(outcome.entryId);
+      const { status, ...extra } =
+        refreshed === undefined ? { status: "card-open" as const } : statusOf(refreshed);
+      book.markSeen({ id: row.id, outcome: status, entryId: outcome.entryId, request, at: row.at });
+      if (refreshed !== undefined) await this.entryChanged(refreshed);
+      return this.#tell(row.id, status, extra);
     }
     await this.#openCard(row.id, request, row.at, now(), true);
   }
@@ -302,6 +368,7 @@ export class ReleaseAsks {
       thread: this.#deps.thread,
       notNow: (repo, version) => book.notNowSince(repo, version, now() - RELEASE_REQUEST_LIMITS.notNowMs),
       openCard: this.#deps.openCard,
+      ...(this.#deps.openCardVersion === undefined ? {} : { openCardVersion: this.#deps.openCardVersion }),
       ...(this.#deps.settled === undefined ? {} : { settled: this.#deps.settled }),
     });
   }
@@ -376,7 +443,7 @@ export class ReleaseAsks {
   async #tell(
     id: string,
     status: ReleaseRequestStatus,
-    extra: { reason?: string; link?: string },
+    extra: { reason?: string; link?: string; missing?: MissingPiece },
   ): Promise<void> {
     try {
       await this.#deps.answer(id, status, extra);

@@ -96,6 +96,17 @@ describe("OfficeConnection", () => {
     expect(h.timers).toHaveLength(0);
   });
 
+  it("keeps the key and tries again when the office closed a window that was too slow to send it", () => {
+    // 4008: the office's own code for "no key arrived in time" (a slow page), not a wrong key.
+    const h = harness();
+    h.connection.start();
+    h.last().handlers.onClose(4008);
+
+    expect(h.forgotten()).toBe(false);
+    expect(h.statuses()).toEqual(["connecting", "offline"]);
+    expect(h.timers).toHaveLength(1);
+  });
+
   it("says it is offline and retries with growing pauses, up to ten seconds", () => {
     const h = harness();
     h.connection.start();

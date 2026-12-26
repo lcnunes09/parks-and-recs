@@ -7,6 +7,7 @@ import {
   parseIntroduction,
   parseLifeNote,
   parseReleaseRequest,
+  readRulesDocument,
   RELEASE_REQUEST_STATUSES,
   type AgentEvent,
 } from "@parks-and-recs/core";
@@ -74,6 +75,7 @@ export async function handle(request: Request, deps: RelayDeps): Promise<Respons
     return deps.listen(request);
   }
   if (url.pathname === "/reporter/current") return currentNoteRoute(request, key, deps);
+  if (url.pathname === "/rules/current") return rulesRoute(request, key, deps);
   if (url.pathname === "/join" || url.pathname.startsWith("/join/"))
     return joinRoute(request, url, key, deps);
   if (url.pathname === "/hires" || url.pathname.startsWith("/hires/"))
@@ -151,6 +153,55 @@ async function currentNoteRoute(request: Request, key: string, deps: RelayDeps):
   if (have !== undefined && fields.n <= have.n) return text(409, "the number must go up");
   deps.mailbox.keepCurrentReporterNote(body);
   return text(201, "");
+}
+
+/** A rules document is under 8 KB (the core's own bound); the note around it adds a signature. */
+const MAX_RULES_NOTE_BYTES = 12 * 1_024;
+
+/**
+ * The owner's signed rules (projects-fetch-rules-themselves). `PUT` needs the owner's computer key and only takes a
+ * well-formed, newer document; `GET` needs a key (the cloud key, which the cloud network adds, or the read or computer
+ * key) because the text carries the library address. The relay never decides trust: a reader checks the signature
+ * itself with a public key that is not on the relay.
+ */
+async function rulesRoute(request: Request, key: string, deps: RelayDeps): Promise<Response> {
+  if (request.method === "GET") {
+    const allowed =
+      (await keyMatches(key, deps.writeKey)) ||
+      (await keyMatches(key, deps.readKey)) ||
+      (await keyMatches(key, deps.computerKey));
+    if (!allowed) return NOT_ALLOWED();
+    const kept = deps.mailbox.currentRules();
+    return kept === undefined
+      ? text(404, "not found")
+      : new Response(kept, {
+          status: 200,
+          headers: { "content-type": "application/json", "cache-control": "no-store" },
+        });
+  }
+  if (request.method !== "PUT") return text(404, "not found");
+  if (!(await keyMatches(key, deps.computerKey))) return NOT_ALLOWED();
+  const body = await request.text();
+  if (new TextEncoder().encode(body).length > MAX_RULES_NOTE_BYTES) return text(413, "too big");
+  const fields = readSignedRules(body);
+  if (fields === undefined) return text(400, "the rules are not a signed document");
+  const kept = deps.mailbox.currentRules();
+  const have = kept === undefined ? undefined : readSignedRules(kept);
+  if (have !== undefined && fields.n <= have.n) return text(409, "the number must go up");
+  deps.mailbox.keepCurrentRules(body);
+  return text(201, "");
+}
+
+/** The number in a signed rules note, or undefined when it is not a note around a well-formed document. */
+function readSignedRules(body: string): { n: number } | undefined {
+  try {
+    const { manifest, signature } = JSON.parse(body) as { manifest?: unknown; signature?: unknown };
+    if (typeof manifest !== "string" || typeof signature !== "string" || signature === "") return undefined;
+    const document = readRulesDocument(manifest);
+    return document === undefined ? undefined : { n: document.n };
+  } catch {
+    return undefined;
+  }
 }
 
 /** An introduction is about 2 KB; this leaves room for the owner's answer (name, look, desk) too. */

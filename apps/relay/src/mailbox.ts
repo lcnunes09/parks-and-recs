@@ -51,6 +51,10 @@ export interface Shelf {
   currentNote(): string | undefined;
   /** Keeps the signed note, replacing the one before. */
   keepCurrentNote(body: string): void;
+  /** The signed rules document (projects-fetch-rules-themselves), exactly as put in, or undefined before the first. */
+  currentRules(): string | undefined;
+  /** Keeps the signed rules, replacing the ones before. */
+  keepCurrentRules(body: string): void;
   /** One agent's row, by its id (a keyed read). */
   hire(agentId: string): HireRow | undefined;
   /** Rows changed after number `seq`, oldest change first, at most `limit` (an indexed read). */
@@ -165,6 +169,16 @@ export class MemoryShelf implements Shelf {
 
   keepCurrentNote(body: string): void {
     this.note = body;
+  }
+
+  private rules: string | undefined;
+
+  currentRules(): string | undefined {
+    return this.rules;
+  }
+
+  keepCurrentRules(body: string): void {
+    this.rules = body;
   }
 
   reporter(hash: string): string | undefined {
@@ -342,7 +356,7 @@ export const RELEASE_REQUEST_KEPT_MS = 7 * 24 * 60 * 60 * 1_000;
 export type AskReleaseResult =
   { readonly result: "taken"; readonly id: string } | { readonly result: "too-many-waiting" };
 export type ReleaseAnswerResult = "saved" | "not-found" | "not-allowed";
-/** The words the owner's office may write back. "waiting", "expired" and "replaced" belong to the relay. */
+/** The words the owner's office may write back. "waiting" belongs to the relay; "expired" and "replaced" it also writes itself for lapsed or newer requests. */
 export const OFFICE_RELEASE_STATUSES: readonly ReleaseRequestStatus[] = [
   "card-open",
   "released",
@@ -352,6 +366,10 @@ export const OFFICE_RELEASE_STATUSES: readonly ReleaseRequestStatus[] = [
   "stopped",
   "refused",
   "already-published",
+  // What became of a card (clean-up-stale-release-cards). A request the relay already closed cannot be answered.
+  "replaced",
+  "superseded",
+  "expired",
 ];
 
 /** Why an introduction was not taken. */
@@ -411,6 +429,15 @@ export class Mailbox {
 
   keepCurrentReporterNote(body: string): void {
     this.deps.shelf.keepCurrentNote(body);
+  }
+
+  /** The signed rules document, as text. */
+  currentRules(): string | undefined {
+    return this.deps.shelf.currentRules();
+  }
+
+  keepCurrentRules(body: string): void {
+    this.deps.shelf.keepCurrentRules(body);
   }
 
   after(seq: number): Entry[] {

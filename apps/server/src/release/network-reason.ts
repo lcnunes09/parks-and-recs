@@ -34,7 +34,17 @@ export function explainNetworkError(error: unknown): string {
     if (found.some((c) => c === "ENETUNREACH" || c === "EHOSTUNREACH"))
       return "this computer has no route to GitHub";
     // Messages the office wrote itself ("GitHub answered 502") are already plain.
-    if (/^GitHub (answered|did not answer)/.test(error.message)) return error.message;
+    if (/^GitHub (answered|did not answer|refused)/.test(error.message)) return error.message;
   }
   return "GitHub could not be reached";
+}
+
+/**
+ * For the terminal: the kind of error and the codes on its cause chain (ENOTFOUND, ECONNRESET, ...). Never the
+ * error's message text, which could quote a header or a key.
+ */
+export function errorTrace(error: unknown): string {
+  const name = error instanceof Error ? error.name : typeof error;
+  const found = codes(error);
+  return found.length === 0 ? name : `${name}, ${found.join(" > ")}`;
 }

@@ -782,11 +782,13 @@ describe("GET /live", () => {
     expect(received).toEqual([]);
   });
 
-  it("closes a window that does not send the key in time", async () => {
+  it("closes a window that does not send the key in time, with a code that is not 'wrong key'", async () => {
+    // A slow page (a busy computer, a frozen first frame) can send its key late. That must not look like a wrong
+    // key, or the page would forget a good key and show the help page until a new link is opened.
     const { port } = await setup();
     const { received, closed } = await openWindow(port);
 
-    expect((await closed).code).toBe(1008);
+    expect((await closed).code).toBe(4008);
     expect(received).toEqual([]);
   });
 
