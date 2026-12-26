@@ -182,12 +182,15 @@ export function ConnectionsCard({
   const [name, setName] = useState("");
 
   const { rows, notConnectedCount, everythingConnected, rulesBehind, thisComputer } = connections;
-  // Until this computer's own look has answered, nothing is claimed about it (no green line).
+  // Until this computer's own look has answered, nothing is claimed about it (no green line). A short pill in the
+  // header, the full sentence in the body.
+  const computerPill =
+    thisComputer === "checking" ? "Checking…" : thisComputer === "unreadable" ? "Not checked" : undefined;
   const computerLine =
     thisComputer === "checking"
       ? "Checking this computer…"
       : thisComputer === "unreadable"
-        ? "This computer could not be checked just now"
+        ? "Could not check this computer just now. Trying again soon."
         : undefined;
   const keyOf = (row: ConnectionRow): string => `${row.kind}:${row.label}`;
   const copy = (row: ConnectionRow) => {
@@ -219,8 +222,8 @@ export function ConnectionsCard({
       </span>
     ) : waitingCount > 0 ? (
       <span className="conn-sum">{waitingCount} waiting for your list</span>
-    ) : computerLine !== undefined ? (
-      <span className="conn-sum">{computerLine}</span>
+    ) : computerPill !== undefined ? (
+      <span className="conn-sum">{computerPill}</span>
     ) : (
       <span className="conn-sum ok">Everything is connected</span>
     );
@@ -234,6 +237,9 @@ export function ConnectionsCard({
         Folder names and times only. Nothing from inside your sessions is read, and none of it leaves this
         computer.
       </p>
+      {computerLine !== undefined && (notConnectedCount > 0 || waitingCount > 0) && (
+        <p className="conn-priv">{computerLine}</p>
+      )}
     </>
   );
 
@@ -244,7 +250,7 @@ export function ConnectionsCard({
         <p className="conn-calm">
           <b>{computerLine ?? "Everything is connected"}</b>
         </p>
-        {rows.length > 0 && (
+        {rows.length > 0 && thisComputer === undefined && (
           <button
             type="button"
             className="conn-more"
