@@ -71,6 +71,9 @@ export class OfficeProjection {
   /** What windows were last told, with each time rounded down to the minute: seconds of chatter are not news. */
   private told = "";
   private unsubscribe: (() => void) | undefined;
+  /** More than 0 while a batch of notes is being taken in: the picture is worked out once, when the batch ends. */
+  private batching = 0;
+  private refreshWanted = false;
 
   constructor(deps: OfficeProjectionDeps) {
     this.deps = deps;
@@ -89,8 +92,27 @@ export class OfficeProjection {
     this.unsubscribe = this.deps.bus.subscribe((message) => {
       if (message.kind !== "event_recorded") return;
       this.engine = applyEvent(this.engine, message.event);
-      this.refresh();
+      if (this.batching > 0) this.refreshWanted = true;
+      else this.refresh();
     });
+  }
+
+  /**
+   * Takes in many notes as one piece of work: each note still counts at once, but what to show is worked out a
+   * single time at the end. Working it out per note grows with the number of threads, so a full page of notes from
+   * the relay used to stop the whole office for many seconds.
+   */
+  batch<T>(run: () => T): T {
+    this.batching += 1;
+    try {
+      return run();
+    } finally {
+      this.batching -= 1;
+      if (this.batching === 0 && this.refreshWanted) {
+        this.refreshWanted = false;
+        this.refresh();
+      }
+    }
   }
 
   stop(): void {

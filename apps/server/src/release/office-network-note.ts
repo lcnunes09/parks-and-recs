@@ -99,6 +99,8 @@ export interface PauseWatchDeps {
   readonly every?: (run: () => void, ms: number) => () => void;
   /** The local clock time as text, for the line. */
   readonly stamp?: () => string;
+  /** The slowest named job that ended since a moment, so the line can say what kept the office busy. */
+  readonly blame?: (since: number) => string | undefined;
 }
 
 /**
@@ -121,11 +123,19 @@ export function watchBusyPauses(deps: PauseWatchDeps): () => void {
   return every(() => {
     const now = deps.now();
     const late = now - last - WATCH_EVERY_MS;
+    const since = last;
     last = now;
     if (late < LONG_PAUSE_MS) return;
     try {
+      const job = deps.blame?.(since);
+      const named =
+        deps.blame === undefined
+          ? ""
+          : job === undefined
+            ? " No named job accounts for it."
+            : ` Busiest named job in it: ${job}.`;
       deps.log(
-        `The office stopped answering for ${String(Math.round(late / 1000))} s, ending at ${stamp()}.`,
+        `The office stopped answering for ${String(Math.round(late / 1000))} s, ending at ${stamp()}.${named}`,
       );
     } catch {
       return;

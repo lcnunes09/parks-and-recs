@@ -29,6 +29,8 @@ import { ensureInstallId, ensureToken, type OfficeConfig } from "./config.ts";
 import { SqliteEventLog } from "./event-log/sqlite-event-log.ts";
 import Database from "better-sqlite3";
 import { openReleases } from "./release/open-releases.ts";
+import { watchBusyPauses } from "./release/office-network-note.ts";
+import { BusyJobs } from "./busy-jobs.ts";
 import type { Releases } from "./release/releases.ts";
 import { startReleaseAsks } from "./release/start-release-asks.ts";
 import { rosaSettings } from "./release/rosa-setup.ts";
@@ -275,6 +277,13 @@ export async function startOffice({
       bus.publish({ kind: "pull_requests_changed" });
     },
   });
+  // Names what keeps the office busy: a stop of many seconds says which job held it (office-event-loop-freeze).
+  const jobs = new BusyJobs({ now: () => Date.now(), log: say });
+  const stopPauseWatch = watchBusyPauses({
+    log: say,
+    now: () => Date.now(),
+    blame: (since) => jobs.blame(since),
+  });
   // Rosa's door is opened further down; the projection reads what it published through this holder.
   const releasesNow: { current: Releases | undefined } = { current: undefined };
   const projection: OfficeProjection = new OfficeProjection({
@@ -367,7 +376,9 @@ export async function startOffice({
     },
   });
   const freeTimeTimer = setInterval(() => {
-    freeTime.tick();
+    jobs.run("free time check", () => {
+      freeTime.tick();
+    });
   }, 60_000);
   freeTimeTimer.unref();
 
@@ -403,8 +414,12 @@ export async function startOffice({
   };
 
   const stopTicker = startTicker(() => {
-    projection.refresh();
-    connections.refresh();
+    jobs.run("quiet-period check (what each teammate shows)", () => {
+      projection.refresh();
+    });
+    jobs.run("connections card check", () => {
+      connections.refresh();
+    });
     work.tick();
     if (funActive()) void fun.tick();
   });
@@ -442,6 +457,12 @@ export async function startOffice({
     },
     onReleaseRequestsNews: () => {
       releaseAsks?.nudge(GATHER_MS);
+    },
+    // A page of relay notes is taken in as one piece of work: what to show is worked out once for the page.
+    batch: (run) => {
+      jobs.run("a page of relay notes", () => {
+        projection.batch(run);
+      });
     },
   });
   // The hired list follows the relay, so a hire made on one computer shows on the others within about a minute.
@@ -780,6 +801,7 @@ export async function startOffice({
     address: { host, port },
     async stop() {
       scansEnd.abort();
+      stopPauseWatch();
       pullRequestPolling.stop();
       checks?.stop();
       relay?.stop();
@@ -832,7 +854,7 @@ function connectRelayFrom(
   officeEnvPath: string,
   deps: Pick<
     ConnectRelayDeps,
-    "record" | "now" | "say" | "onCloudCrewChange" | "onHiresNews" | "onReleaseRequestsNews"
+    "record" | "now" | "say" | "onCloudCrewChange" | "onHiresNews" | "onReleaseRequestsNews" | "batch"
   > & {
     readonly hostname: string;
   },

@@ -424,3 +424,33 @@ describe("a published release finishes the row (finish-release-row-when-publishe
     expect([...projection.pullRequestRefs()].sort()).toEqual(["me/office#7", "me/relay#2"]);
   });
 });
+
+describe("OfficeProjection batch", () => {
+  it("works out the picture once for a whole batch of notes, not once per note", () => {
+    const { record, projection, bus } = setup();
+    projection.start();
+    let refreshes = 0;
+    bus.subscribe((m) => {
+      if (m.kind === "threads_changed") refreshes += 1;
+    });
+    projection.batch(() => {
+      for (let i = 0; i < 20; i += 1) record(makeEvent("prompt_received", { sessionId: `s${String(i)}` }));
+    });
+    expect(refreshes).toBe(1);
+    expect(projection.snapshot().length).toBeGreaterThan(0);
+  });
+
+  it("still shows the notes, and leaves batching cleanly when the work throws", () => {
+    const { record, projection } = setup();
+    projection.start();
+    expect(() =>
+      projection.batch(() => {
+        record(makeEvent("approval_requested"));
+        throw new Error("stop");
+      }),
+    ).toThrow("stop");
+    expect(stateOf(projection.snapshot(), "builder")?.state).toBe("blocked");
+    record(makeEvent("prompt_received"));
+    expect(stateOf(projection.snapshot(), "builder")?.state).toBe("thinking");
+  });
+});

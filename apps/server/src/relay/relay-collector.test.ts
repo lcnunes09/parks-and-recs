@@ -448,3 +448,24 @@ describe("startCollecting", () => {
     }
   });
 });
+
+describe("RelayCollector page batching", () => {
+  it("records a whole page inside one batch, so the office works out what to show once", async () => {
+    const order: string[] = [];
+    const c = new RelayCollector({
+      fetchNotes: () =>
+        Promise.resolve({ notes: [1, 2, 3].map((n) => ({ seq: n, note: note(`e${String(n)}`) })) }),
+      record: (event) => {
+        order.push(`record ${event.eventId}`);
+      },
+      now: () => T0,
+      batch: (run) => {
+        order.push("batch start");
+        run();
+        order.push("batch end");
+      },
+    });
+    await c.pollOnce();
+    expect(order).toEqual(["batch start", "record e1", "record e2", "record e3", "batch end"]);
+  });
+});

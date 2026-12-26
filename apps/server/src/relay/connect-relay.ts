@@ -23,6 +23,8 @@ export interface ConnectRelayDeps {
   readonly onReleaseRequestsNews?: () => void;
   /** Called when what the Cloud crew panel should say changes (the relay started or stopped refusing). */
   readonly onCloudCrewChange?: () => void;
+  /** Takes in a page of notes as one piece of work (see the collector). */
+  readonly batch?: (run: () => void) => void;
 }
 
 /** The office log's lines when the relay starts and stops refusing. They never contain the key or address. */
@@ -57,6 +59,7 @@ export function connectRelay(deps: ConnectRelayDeps): RelayConnection {
     fetchNotes: deps.fetchNotes,
     record: deps.record,
     now: deps.now,
+    ...(deps.batch ? { batch: deps.batch } : {}),
     onRefusedChange: (refused) => {
       deps.say(refused ? REFUSED_LINE : ACCEPTED_AGAIN_LINE);
       deps.onCloudCrewChange?.();
