@@ -112,8 +112,7 @@ export function LocalFunCard({ view, now, actions, phone = false, failed = false
         />
       </div>
       <p className="hint">
-        The agents' free-time lines are written by a model that runs on this computer, free, with no internet.
-        It never touches your files, projects or the web.
+        The agents' free-time lines are written by a model that runs on this computer, free.
       </p>
       <div className="local-lock" role="note" aria-label="Closed off, always">
         <span aria-hidden="true">🔒</span>
@@ -208,16 +207,6 @@ export function LocalFunCard({ view, now, actions, phone = false, failed = false
         <dt>Last check</dt>
         <dd>{view.on ? checked : "Never"}</dd>
       </dl>
-      {why !== undefined && (
-        <div
-          className="local-why"
-          role="group"
-          aria-live="polite"
-          aria-label="Why Local fun is not available"
-        >
-          <b>{why.reason}</b> {why.step} The office is using paid or written lines meanwhile.
-        </div>
-      )}
       <p className="code-actions">
         <button
           type="button"
@@ -244,16 +233,16 @@ export function LocalFunCard({ view, now, actions, phone = false, failed = false
           office folder. The office never installs or starts anything by itself.
         </p>
       )}
-      {failed && (
-        <p className="local-why" aria-live="polite">
-          That choice could not be saved. Nothing was changed.
-        </p>
-      )}
-      {routine && (
-        <p className="local-calm" aria-live="polite">
-          {ROUTINE}
-        </p>
-      )}
+      {/* One region that is always there, so a screen reader hears a line that appears inside it. */}
+      <div className="local-notices" aria-live="polite">
+        {why !== undefined && (
+          <div className="local-why" role="group" aria-label="Why Local fun is not available">
+            <b>{why.reason}</b> {why.step} The office is using paid or written lines meanwhile.
+          </div>
+        )}
+        {failed && <p className="local-why">That could not be done. Nothing was changed.</p>}
+        {routine && <p className="local-calm">{ROUTINE}</p>}
+      </div>
       <hr className="local-rule" />
       <div className={`local-top second${view.on ? "" : " greyed"}`}>
         <h4>Let agents do what they like in free time</h4>

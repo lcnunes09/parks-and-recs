@@ -49,11 +49,21 @@ describe("the Local fun card: its chip and switch", () => {
     expect(said().textContent).toBe("Local fun: Not available");
   });
 
-  it("says plainly when a choice could not be saved, and nothing changed", () => {
-    const { rerender } = render(<LocalFunCard view={READY} now={NOW} />);
-    expect(screen.queryByText(/could not be saved/)).toBeNull();
+  it("keeps one live region in place, so a line that appears inside it is heard", () => {
+    const { container, rerender } = render(<LocalFunCard view={READY} now={NOW} />);
+    const region = container.querySelector(".local-notices");
+    expect(region?.getAttribute("aria-live")).toBe("polite");
+    expect(region?.textContent).toBe("");
     rerender(<LocalFunCard view={READY} now={NOW} failed />);
-    expect(screen.getByText("That choice could not be saved. Nothing was changed.")).toBeTruthy();
+    expect(container.querySelector(".local-notices")).toBe(region);
+    expect(region?.textContent).toContain("Nothing was changed");
+  });
+
+  it("says plainly when something could not be done, and nothing changed", () => {
+    const { rerender } = render(<LocalFunCard view={READY} now={NOW} />);
+    expect(screen.queryByText(/could not be done/)).toBeNull();
+    rerender(<LocalFunCard view={READY} now={NOW} failed />);
+    expect(screen.getByText("That could not be done. Nothing was changed.")).toBeTruthy();
   });
 
   it("says Ready and Writing in words, and Not available in amber, never red", () => {
