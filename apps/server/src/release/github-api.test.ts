@@ -327,6 +327,42 @@ describe("GitHubApi", () => {
     expect((error as Error).message).toMatch(/could not make sense of.*merged work since the last release/);
   });
 
+  it("does not call a reply a timeout when the office itself was frozen while waiting", async () => {
+    const { fetchFn } = fakeFetch(healthyRoutes());
+    let installationTries = 0;
+    let freeze = 0;
+    let first = true;
+    const slowFirst = ((input: string, init?: RequestInit) => {
+      if (input.endsWith("/installation")) installationTries += 1;
+      if (!first) return fetchFn(input, init);
+      first = false;
+      // GitHub's reply is ready at 450 ms; the 300 ms limit fires "late" because the office was frozen meanwhile.
+      setTimeout(() => {
+        freeze = 40_000;
+      }, 150);
+      return new Promise<Response>((resolve, reject) => {
+        const answer = setTimeout(() => {
+          resolve(fetchFn(input, init));
+        }, 450);
+        init?.signal?.addEventListener("abort", () => {
+          clearTimeout(answer);
+          reject(init.signal?.reason as Error);
+        });
+      });
+    }) as unknown as typeof fetch;
+    const github = new GitHubApi({
+      appId: "123",
+      privateKeyPem: PEM,
+      fetch: slowFirst,
+      now: () => Date.now() + freeze,
+      timeoutMs: 300,
+      sleep: () => Promise.resolve(),
+    });
+    await expect(github.headOf("o/r")).resolves.toBe(SHA);
+    // The first try was waited for: a retry would have hidden the problem this test is about.
+    expect(installationTries).toBe(1);
+  });
+
   it("an unreadable rule counts as 'can bypass' too", async () => {
     let routes = healthyRoutes();
     routes = without(routes, "GET /repos/o/r/rulesets/5");
