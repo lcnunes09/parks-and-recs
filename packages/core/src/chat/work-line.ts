@@ -31,6 +31,8 @@ export interface ChatLine {
   readonly cloud?: true;
   /** Written by the model from the office's own token budget; the chat marks it "fun tokens". */
   readonly fun?: boolean;
+  /** Written by the model on this computer (Local fun): free of charge, so the chat marks it "local", not "fun tokens". */
+  readonly local?: true;
   /** Social lines: the conversation they belong to ("cafe-3") and where ("the café"), to show them together. */
   readonly conversation?: string;
   readonly place?: string;
@@ -56,6 +58,7 @@ export function isChatLine(value: unknown): value is ChatLine {
     CHAT_KINDS.has(line.kind) &&
     [line.to, line.project, line.conversation, line.place, line.skill].every(textOrNothing) &&
     (line.fun === undefined || typeof line.fun === "boolean") &&
+    (line.local === undefined || line.local === true) &&
     (line.cloud === undefined || line.cloud === true) &&
     (line.stop === undefined || line.stop === true) &&
     (line.thread === undefined || isChatThread(line.thread))

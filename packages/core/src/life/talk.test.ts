@@ -87,6 +87,22 @@ describe("talk: only lines the model wrote", () => {
     expect(next.said.map((line) => line.text)).toEqual(["Tea. Then home."]);
   });
 
+  it("A line written by the model on this computer is marked local, not fun tokens", () => {
+    const chats = untilMeeting(cafe);
+    const filled = withLines(chats, "cafe", [
+      { speaker: "builder", text: "Tea?", source: "local" },
+      { speaker: "reviewer", text: "Please." },
+    ]);
+    const first = run(cafe, 1, { start: filled });
+    expect(first.said).toEqual([
+      { speaker: "builder", text: "Tea?", source: "local", spot: "cafe", conversation: "cafe-1" },
+    ]);
+    const second = run(cafe, LINE_SECONDS, { start: first.chats });
+    expect(second.said).toEqual([
+      { speaker: "reviewer", text: "Please.", fun: true, spot: "cafe", conversation: "cafe-1" },
+    ]);
+  });
+
   it("ends a meeting quietly when no lines come in time", () => {
     const chats = untilMeeting(cafe);
     const { chats: later, said } = run(cafe, LINES_WAIT_SECONDS + 1, { start: chats });

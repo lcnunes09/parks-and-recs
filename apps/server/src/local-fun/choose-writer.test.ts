@@ -22,10 +22,15 @@ function make(options: {
       ? undefined
       : { write: vi.fn(options.paid ?? (() => Promise.resolve(said("paid")))) };
   const local = { write: vi.fn(options.local ?? (() => Promise.resolve(said("local", true)))) };
+  const judged: ((result: unknown) => boolean)[] = [];
   const gate = {
     settings: () => options.settings,
     available: () => options.available ?? true,
-    run: <T>(call: () => Promise<T>) => call(),
+    judged,
+    run: <T>(call: () => Promise<T>, usable?: (result: T) => boolean) => {
+      judged.push(usable as (result: unknown) => boolean);
+      return call();
+    },
     refresh: vi.fn(),
   };
   return { writer: new ChooseWriter({ paid, local, gate }), paid, local, gate };
@@ -34,6 +39,18 @@ const off: LocalFunSettings = { on: false, mode: "backup", choices: false };
 const backup: LocalFunSettings = { on: true, mode: "backup", choices: false };
 const replace: LocalFunSettings = { on: true, mode: "replace", choices: false };
 const ask = (w: ChooseWriter, paidRoom = true) => w.write(PROMPT, 100, { paidRoom });
+
+describe("ChooseWriter local answers", () => {
+  it("tells the gate what a usable local answer is: complete, with at least one line", async () => {
+    const { writer, gate } = make({ settings: replace });
+    await ask(writer);
+    const usable = gate.judged.at(0) as (answer: WriterAnswer) => boolean;
+    expect(usable(said("local", true))).toBe(true);
+    expect(usable({ ...said("local", true), complete: false })).toBe(false);
+    expect(usable({ ...said("local", true), lines: [] })).toBe(false);
+    expect(usable({ ...said("local", true), lines: undefined })).toBe(false);
+  });
+});
 
 describe("ChooseWriter planning", () => {
   it.each([
