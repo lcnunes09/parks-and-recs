@@ -3,7 +3,14 @@
  * hides the real reason in `error.cause.code`; this reads it and nothing else, so no address, header or token text
  * can end up on a card or in the History.
  */
-const TIMEOUT = new Set(["UND_ERR_CONNECT_TIMEOUT", "UND_ERR_HEADERS_TIMEOUT", "ETIMEDOUT"]);
+const TIMEOUT = new Set([
+  "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_HEADERS_TIMEOUT",
+  "UND_ERR_BODY_TIMEOUT",
+  "ETIMEDOUT",
+]);
+/** The line closed under the office (a socket that sat unused while the office was busy, or a drop mid-answer). */
+const CLOSED = new Set(["UND_ERR_SOCKET", "EPIPE"]);
 const NOT_FOUND = new Set(["ENOTFOUND", "EAI_AGAIN"]);
 
 const codeOf = (error: unknown): string | undefined => {
@@ -31,6 +38,8 @@ export function explainNetworkError(error: unknown): string {
     if (found.some((c) => TIMEOUT.has(c))) return "GitHub did not answer in time";
     if (found.some((c) => NOT_FOUND.has(c))) return "this computer could not find github.com";
     if (found.includes("ECONNRESET")) return "the connection was reset";
+    if (found.some((c) => CLOSED.has(c))) return "the connection closed before GitHub finished answering";
+    if (found.includes("ECONNREFUSED")) return "this computer could not open a connection to GitHub";
     if (found.some((c) => c === "ENETUNREACH" || c === "EHOSTUNREACH"))
       return "this computer has no route to GitHub";
     // Messages the office wrote itself ("GitHub answered 502") are already plain.

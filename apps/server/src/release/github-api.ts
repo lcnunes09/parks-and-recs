@@ -76,8 +76,8 @@ interface Answer {
 }
 
 /** Tries per read, and the pause before each new try. Reads are safe to repeat; creating a release never is. */
-const TRIES = 3;
-const PAUSES_MS = [300, 900];
+const TRIES = 4;
+const PAUSES_MS = [300, 900, 2000];
 const BUSY = new Set([502, 503, 504]);
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -110,7 +110,7 @@ export class GitHubApi implements GitHubPort {
   }
 
   /**
-   * One GitHub call. `repeatable` calls (reads, and minting a token) get a time limit per try and a couple of quick
+   * One GitHub call. `repeatable` calls (reads, and minting a token) get a time limit per try and a few
    * second tries when the network drops or GitHub is busy. A real answer (401, 403, 404, 422) is never retried, and
    * neither is creating a release.
    */
@@ -135,6 +135,9 @@ export class GitHubApi implements GitHubPort {
             accept: "application/vnd.github+json",
             "x-github-api-version": "2022-11-28",
             "user-agent": "parks-and-recs-rosa",
+            // A fresh connection for every call. A kept-open one that sat unused while the office was busy is
+            // already closed by GitHub's side, and the next call on it fails with a reset or closed socket.
+            connection: "close",
             ...(body === undefined ? {} : { "content-type": "application/json" }),
           },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),

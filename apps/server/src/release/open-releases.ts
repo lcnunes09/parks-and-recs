@@ -9,7 +9,7 @@ import { GitHubRefusal } from "./github-port.ts";
 import { InstallWatch } from "./install-watch.ts";
 import { ReleaseHistory } from "./history.ts";
 import { ReleaseDesk } from "./release-desk.ts";
-import { logWithOfficeNote, realOfficeProbe } from "./office-network-note.ts";
+import { logWithOfficeNote, realOfficeProbe, watchBusyPauses } from "./office-network-note.ts";
 import { ReleaseDoor } from "./release-door.ts";
 import { Releases } from "./releases.ts";
 import type { RosaSettings } from "./rosa-setup.ts";
@@ -38,6 +38,7 @@ export function openReleases(
   // A failed read also tells the terminal how the office itself stands (name lookup, busy pauses), because a read
   // that times out only inside the long-running office points at the office, not at GitHub.
   const logWithOffice = log === undefined ? undefined : logWithOfficeNote(log, realOfficeProbe());
+  if (log !== undefined) watchBusyPauses({ log, now });
   const ledger = new ApprovalLedger(now);
   const history = ReleaseHistory.open(new Database(dbPath), now);
   const github = new GitHubApi({ appId: rosa.appId, privateKeyPem, fetch: fetchFn, now });

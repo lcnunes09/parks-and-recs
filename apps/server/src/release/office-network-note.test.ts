@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { logWithOfficeNote, officeNetworkNote, type OfficeProbe } from "./office-network-note.ts";
+import {
+  logWithOfficeNote,
+  officeNetworkNote,
+  watchBusyPauses,
+  type OfficeProbe,
+} from "./office-network-note.ts";
 
 const probe = (over: Partial<OfficeProbe> = {}): OfficeProbe => ({
   lookup: () => Promise.resolve([]),
@@ -111,5 +116,29 @@ describe("logWithOfficeNote", () => {
     } finally {
       process.off("unhandledRejection", catcher);
     }
+  });
+});
+
+describe("watchBusyPauses", () => {
+  it("tells the terminal when the office stopped answering for a long time, and when", () => {
+    const lines: string[] = [];
+    let tick: () => void = () => undefined;
+    let clock = 1_000_000;
+    const stop = watchBusyPauses({
+      log: (line) => lines.push(line),
+      now: () => clock,
+      every: (run) => {
+        tick = run;
+        return () => undefined;
+      },
+      stamp: () => "10:15:00",
+    });
+    clock += 1_000;
+    tick();
+    expect(lines).toEqual([]);
+    clock += 47_000;
+    tick();
+    expect(lines).toEqual(["The office stopped answering for 46 s, ending at 10:15:00."]);
+    stop();
   });
 });

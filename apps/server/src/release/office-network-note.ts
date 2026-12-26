@@ -87,3 +87,48 @@ export function realOfficeProbe(): OfficeProbe {
     },
   };
 }
+
+/** A pause this long is worth a line of its own in the terminal. */
+const LONG_PAUSE_MS = 5_000;
+const WATCH_EVERY_MS = 1_000;
+
+export interface PauseWatchDeps {
+  readonly log: (line: string) => void;
+  readonly now: () => number;
+  /** Runs `run` again and again; returns a function that stops it. Tests pass their own. */
+  readonly every?: (run: () => void, ms: number) => () => void;
+  /** The local clock time as text, for the line. */
+  readonly stamp?: () => string;
+}
+
+/**
+ * Says in the terminal each time the whole office stopped answering for more than a few seconds, and when it ended.
+ * A tick that comes much later than due means the office's one main thread was busy (or the computer slept), so the
+ * time tells the owner whether it happened at start-up, during a read or while the computer slept.
+ */
+export function watchBusyPauses(deps: PauseWatchDeps): () => void {
+  const every =
+    deps.every ??
+    ((run: () => void, ms: number) => {
+      const timer = setInterval(run, ms);
+      timer.unref();
+      return () => {
+        clearInterval(timer);
+      };
+    });
+  const stamp = deps.stamp ?? (() => new Date().toLocaleTimeString());
+  let last = deps.now();
+  return every(() => {
+    const now = deps.now();
+    const late = now - last - WATCH_EVERY_MS;
+    last = now;
+    if (late < LONG_PAUSE_MS) return;
+    try {
+      deps.log(
+        `The office stopped answering for ${String(Math.round(late / 1000))} s, ending at ${stamp()}.`,
+      );
+    } catch {
+      return;
+    }
+  }, WATCH_EVERY_MS);
+}
