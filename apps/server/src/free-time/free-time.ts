@@ -47,7 +47,7 @@ export interface WishAsker {
 export interface Gate {
   settings(): LocalFunSettings;
   available(): boolean;
-  run<T>(call: () => Promise<T>): Promise<T>;
+  run<T>(call: () => Promise<T>, usable?: (result: T) => boolean): Promise<T>;
 }
 
 export interface FreeTimeDeps {
@@ -218,7 +218,10 @@ export class FreeTime {
 
     let answer: unknown;
     try {
-      answer = await gate.run(() => this.#deps.asker.ask(prompt, WISH_TOKENS));
+      answer = await gate.run(
+        () => this.#deps.asker.ask(prompt, WISH_TOKENS),
+        (made) => made !== undefined,
+      );
     } catch {
       return undefined;
     }
