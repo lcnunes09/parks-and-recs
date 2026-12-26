@@ -14,6 +14,8 @@ export interface HealthPort {
   current(): Probe | undefined;
   check(): Promise<Probe>;
   refreshIfStale(): Promise<void>;
+  /** When the last check ran, if any has. */
+  checkedAt(): number | undefined;
 }
 
 export interface LocalFunDeps {
@@ -22,6 +24,8 @@ export interface LocalFunDeps {
   readonly calls: LocalCalls;
   /** Most local lines per day, for the whole office. */
   readonly dailyCap: number;
+  /** The chosen model's name, shown on the card (not a secret). */
+  readonly model: string;
   readonly now: () => number;
   /** Tells every window something changed. */
   readonly changed: () => void;
@@ -38,6 +42,10 @@ export interface LocalFunView {
   /** Lines the local model wrote today. */
   readonly today: number;
   readonly cap: number;
+  /** The chosen model's name. */
+  readonly model: string;
+  /** When the service was last checked (milliseconds), once it has been. */
+  readonly checkedAt?: number | undefined;
 }
 
 /**
@@ -117,6 +125,8 @@ export class LocalFun {
       ...(chip === "unavailable" ? { reason: probe?.state } : {}),
       today: this.#deps.calls.countOn(this.#today()),
       cap: this.#deps.dailyCap,
+      model: this.#deps.model,
+      ...(this.#deps.health.checkedAt() !== undefined ? { checkedAt: this.#deps.health.checkedAt() } : {}),
     };
   }
 }

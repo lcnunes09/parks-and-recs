@@ -96,3 +96,41 @@ describe("the office code over the live window", () => {
     expect(parseMessage(JSON.stringify({ type: "office_code", officeCode: { state: "x" } }))).toBeUndefined();
   });
 });
+
+describe("Local fun in the connection", () => {
+  const view = {
+    on: true,
+    mode: "backup",
+    choices: false,
+    chip: "ready",
+    today: 3,
+    cap: 300,
+    model: "qwen3:14b",
+  };
+
+  it("reads the card in a snapshot and a change, and drops one with the wrong shape", () => {
+    expect(
+      parseMessage(JSON.stringify({ type: "snapshot", agents: [], team: [], localFun: view })),
+    ).toMatchObject({ localFun: view });
+    expect(parseMessage(JSON.stringify({ type: "local_fun", localFun: view }))).toEqual({
+      type: "local_fun",
+      localFun: view,
+    });
+    expect(parseMessage(JSON.stringify({ type: "local_fun", localFun: { chip: "red" } }))).toBeUndefined();
+  });
+
+  it("sends the switches and Check as the office expects them, only on a live connection", () => {
+    const { connection, sent, say, open } = live();
+    expect(connection.changeLocalFun({ on: true })).toBe(false);
+    open();
+    say(SNAPSHOT);
+    expect(connection.changeLocalFun({ on: true })).toBe(true);
+    connection.changeLocalFun({ mode: "replace" });
+    connection.checkLocalFun();
+    expect(sent.slice(1).map((s) => JSON.parse(s) as unknown)).toEqual([
+      { type: "local_fun_change", change: { on: true } },
+      { type: "local_fun_change", change: { mode: "replace" } },
+      { type: "local_fun_check" },
+    ]);
+  });
+});

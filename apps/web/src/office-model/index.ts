@@ -212,6 +212,16 @@ export {
   type CodeResult,
   type OfficeCodeView,
 } from "./office-code.ts";
+export {
+  chipWords,
+  notAvailableWords,
+  parseLocalFunView,
+  type LocalChip,
+  type LocalFunChange,
+  type LocalFunView,
+  type LocalMode,
+  type LocalReason,
+} from "./local-fun.ts";
 export { hearingWords, type HiddenByChoice } from "./hearing-words.ts";
 export {
   archivedSets,

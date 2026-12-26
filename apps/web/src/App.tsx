@@ -18,6 +18,7 @@ import { projectFilterWords } from "./panels/project-filter-words.ts";
 import { ArchiveTab } from "./panels/ArchiveTab.tsx";
 import { BoardTab } from "./panels/BoardTab.tsx";
 import type { OfficeCodeActions } from "./panels/OfficeCodeCard.tsx";
+import type { LocalFunActions } from "./panels/LocalFunCard.tsx";
 import { ReleaseBoard } from "./panels/ReleaseBoard.tsx";
 import { ReleaseCard, type AskedPress, type InstallPress, type ReleasePress } from "./panels/ReleaseCard.tsx";
 import { ControlTowerTab } from "./panels/ControlTowerTab.tsx";
@@ -152,6 +153,8 @@ export interface AppProps {
   readonly onShowProjectUnder?: (project: string, target: string) => void;
   /** What the Office code card and the join requests can ask of the office. Left out (as in tests), they only show. */
   readonly officeCodeActions?: OfficeCodeActions;
+  /** Local fun's switches and Check (local-fun-writer). Left out, the card only shows its state. */
+  readonly localFunActions?: LocalFunActions;
   /** Puts a cloud environment on your list (connect-every-project). */
   readonly onAddEnvironment?: (name: string) => void;
   /** Sends your press on a Release card (Release, Not now, Check again, edit). Left out (as in tests), the card only reads. */
@@ -191,6 +194,7 @@ export function App({
   onRenameProject,
   onShowProjectUnder,
   officeCodeActions,
+  localFunActions,
   onAddEnvironment,
   onReleasePress,
   iconSvg,
@@ -219,6 +223,7 @@ export function App({
   const modelRules = useStore(store, (s) => s.modelRules);
   const alerts = useStore(store, (s) => s.alerts);
   const officeCode = useStore(store, (s) => s.officeCode);
+  const localFun = useStore(store, (s) => s.localFun);
   const pullRequests = useStore(store, (s) => s.pullRequests);
   // What GitHub says about each pull request, so merged or closed work moves to the Archive (and is never counted).
   const pullRequestFacts = useMemo(() => pullRequestFactsOf(pullRequests.records), [pullRequests.records]);
@@ -692,6 +697,8 @@ export function App({
                 modelRules={modelRules}
                 plan={plan}
                 officeCode={officeCode}
+                localFun={localFun}
+                {...(localFunActions ? { localFunActions } : {})}
                 codeResult={codeResult}
                 phone={narrow}
                 releases={releases}

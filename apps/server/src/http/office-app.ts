@@ -406,6 +406,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         ...(deps.agentVersions !== undefined ? { agentVersions: deps.agentVersions } : {}),
         ...(deps.releases !== undefined ? { releases: deps.releases } : {}),
         ...(deps.officeCode !== undefined ? { officeCode: deps.officeCode } : {}),
+        ...(deps.localFun !== undefined ? { localFun: deps.localFun } : {}),
         ...(questions !== undefined
           ? {
               questions,

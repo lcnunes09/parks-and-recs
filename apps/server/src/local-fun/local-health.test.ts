@@ -18,6 +18,13 @@ describe("LocalHealth", () => {
     expect(local.current()).toEqual({ state: "ready" });
   });
 
+  it("remembers when it last looked, and knows nothing before the first look", async () => {
+    const { local } = health(() => Promise.resolve(models("big:14b")));
+    expect(local.checkedAt()).toBeUndefined();
+    await local.check();
+    expect(local.checkedAt()).toBe(1_000_000);
+  });
+
   it("says which model is missing", async () => {
     const { local } = health(() => Promise.resolve(models("other")));
     expect(await local.check()).toEqual({ state: "model_missing", model: "big:14b" });

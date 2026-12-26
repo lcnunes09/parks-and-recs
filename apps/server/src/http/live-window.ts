@@ -1,4 +1,6 @@
 import {
+  type LocalFunSettings,
+  type LocalMode,
   type ApprovalScope,
   AGENT_SLUG,
   checkWalk,
@@ -32,6 +34,7 @@ import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
 import type { Behavior, QuestionDesk } from "../questions/question-desk.ts";
 import type { MakeWhat, OfficeCodeCard } from "../join/office-code-card.ts";
+import type { LocalFun } from "../local-fun/local-fun.ts";
 import { tokenMatches } from "./token-check.ts";
 
 /** WebSocket close code for "policy violation": used for every refusal, with the same reason. */
@@ -113,6 +116,35 @@ export interface LiveWindowDeps {
   readonly agentVersions?: () => Record<string, number>;
   /** The office code: the card, the requests to join and the owner's answers (join-with-office-code). */
   readonly officeCode?: Pick<OfficeCodeCard, "view" | "reveal" | "answer" | "setApproval" | "make">;
+  /** Local fun's switches and card (local-fun-writer). Only the three switches and Check reach it from a window. */
+  readonly localFun?: Pick<LocalFun, "view" | "change" | "check">;
+}
+
+/**
+ * The owner's Local fun switches: on, mode and free-time choices, nothing else. The service address and model are
+ * never set from a window (they live in office.env), so an unknown key voids the whole message.
+ */
+export function parseLocalFunChange(text: string): Partial<LocalFunSettings> | undefined {
+  const message = parseJson(text);
+  if (message?.type !== "local_fun_change") return undefined;
+  const change = message.change;
+  if (typeof change !== "object" || change === null || Array.isArray(change)) return undefined;
+  const { on, mode, choices, ...rest } = change as Record<string, unknown>;
+  if (Object.keys(rest).length > 0) return undefined;
+  const out: { on?: boolean; mode?: LocalMode; choices?: boolean } = {};
+  if (on !== undefined) {
+    if (typeof on !== "boolean") return undefined;
+    out.on = on;
+  }
+  if (choices !== undefined) {
+    if (typeof choices !== "boolean") return undefined;
+    out.choices = choices;
+  }
+  if (mode !== undefined) {
+    if (mode !== "backup" && mode !== "replace") return undefined;
+    out.mode = mode;
+  }
+  return Object.keys(out).length === 0 ? undefined : out;
 }
 
 /** One walk per window per quarter second at most: nobody clicks faster, so more is noise. */
@@ -448,6 +480,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       ...(deps.work !== undefined ? { work: deps.work() } : {}),
       ...(deps.plan !== undefined ? { plan: deps.plan() } : {}),
       ...(deps.officeCode !== undefined ? { officeCode: deps.officeCode.view() } : {}),
+      ...(deps.localFun !== undefined ? { localFun: deps.localFun.view() } : {}),
       ...(deps.connections !== undefined ? { connections: deps.connections.view() } : {}),
       ...(deps.library !== undefined ? { library: deps.library.cards() } : {}),
       ...(deps.agentVersions !== undefined ? { agentVersions: deps.agentVersions() } : {}),
@@ -456,6 +489,8 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (message.kind === "agent_changed") send({ type: "agent", agent: message.agent });
       if (message.kind === "projects_changed") send({ type: "projects", projects: message.projects });
       if (message.kind === "budget_changed") send({ type: "budget", budget: deps.budget?.() ?? OFF });
+      if (message.kind === "budget_changed" && deps.localFun !== undefined)
+        send({ type: "local_fun", localFun: deps.localFun.view() });
       if (message.kind === "cloud_crew_changed") send({ type: "cloud_crew", cloudCrew: cloudCrewFlag(deps) });
       if (message.kind === "life_lived") send({ type: "life", life: message.life });
       if (message.kind === "chat_said") send({ type: "chat", line: message.line });
@@ -665,6 +700,18 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
           // The code leaves the office only here, to the window that pressed Show or Copy.
           const code = officeCode.reveal();
           send(code === undefined ? { type: "code", code: null } : { type: "code", code });
+          return;
+        }
+      }
+      const localFun = deps.localFun;
+      if (localFun !== undefined) {
+        const change = parseLocalFunChange(text);
+        if (change !== undefined) {
+          void localFun.change(change);
+          return;
+        }
+        if (parseJson(text)?.type === "local_fun_check") {
+          void localFun.check();
           return;
         }
       }

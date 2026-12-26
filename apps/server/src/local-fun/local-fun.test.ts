@@ -18,7 +18,13 @@ function make(options: { probe?: Probe; cap?: number; settings?: LocalFunSetting
   const calls = new MemoryLocalCalls();
   const local = new LocalFun({
     settings,
-    health: { current: () => probe, check, refreshIfStale: () => Promise.resolve() },
+    health: {
+      current: () => probe,
+      check,
+      refreshIfStale: () => Promise.resolve(),
+      checkedAt: () => (probe === undefined ? undefined : NOW - 60_000),
+    },
+    model: "qwen3:14b",
     calls,
     dailyCap: options.cap ?? 3,
     now: () => NOW,
@@ -29,6 +35,14 @@ function make(options: { probe?: Probe; cap?: number; settings?: LocalFunSetting
 const ON: LocalFunSettings = { on: true, mode: "backup", choices: false };
 
 describe("LocalFun", () => {
+  it("names the model and the time of the last check, for the card's facts line", async () => {
+    const { local } = make();
+    expect(local.view()).toMatchObject({ model: "qwen3:14b" });
+    expect(local.view().checkedAt).toBeUndefined(); // nothing has been checked yet
+    await local.change({ on: true });
+    expect(local.view().checkedAt).toBe(NOW - 60_000);
+  });
+
   it("is off by default, and says so", () => {
     const { local } = make();
     expect(local.view()).toMatchObject({ chip: "off", on: false, mode: "backup", choices: false, today: 0 });
@@ -68,9 +82,11 @@ describe("LocalFun", () => {
         current: () => undefined,
         check: () => Promise.resolve({ state: "down" }),
         refreshIfStale: () => Promise.resolve(),
+        checkedAt: () => undefined,
       },
       calls: new MemoryLocalCalls(),
       dailyCap: 1,
+      model: "m",
       now: () => NOW,
       changed: () => undefined,
     });

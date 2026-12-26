@@ -26,11 +26,19 @@ export class TestOffice {
    * `answers: true` switches on answering approvals from the office (OFFICE_ANSWERS=on in office.env), as the owner
    * would. Off by default, as in a real install.
    */
-  constructor(options: { readonly answers?: boolean; readonly maxExtras?: number } = {}) {
+  constructor(
+    options: {
+      readonly answers?: boolean;
+      readonly maxExtras?: number;
+      /** More lines for office.env, such as `LOCAL_LLM_URL=...` (never a secret in a test). */
+      readonly settings?: readonly string[];
+    } = {},
+  ) {
     this.maxExtras = options.maxExtras;
-    if (options.answers === true) {
+    if (options.answers === true || options.settings !== undefined) {
       const key = randomBytes(32).toString("base64url");
-      writeFileSync(join(this.home, "office.env"), `OFFICE_TOKEN=${key}\nOFFICE_ANSWERS=on\n`, {
+      const lines = [`OFFICE_TOKEN=${key}`, ...(options.answers === true ? ["OFFICE_ANSWERS=on"] : [])];
+      writeFileSync(join(this.home, "office.env"), [...lines, ...(options.settings ?? []), ""].join("\n"), {
         mode: 0o600,
       });
     }
