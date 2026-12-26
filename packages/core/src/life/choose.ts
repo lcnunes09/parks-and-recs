@@ -1,6 +1,6 @@
 import { FREE_TIME } from "../free-time/config.ts";
 import { level, NEED_IDS, type Needs } from "./needs.ts";
-import type { Spot, SpotId } from "./spots.ts";
+import type { Fill, Spot, SpotId } from "./spots.ts";
 
 /**
  * Every spot keeps this much chance, however full its need is, so the office never looks scripted.
@@ -28,7 +28,7 @@ export function chooseSpot(
   wished?: SpotId,
 ): Spot | undefined {
   const wanted = wished === undefined ? undefined : open.find((spot) => spot.id === wished);
-  if (wanted !== undefined && followsWish(needs, wanted, random)) return wanted;
+  if (wanted !== undefined && followsWish(needs, wanted.fills, random)) return wanted;
   const weights = open.map((spot) => wish(needs, spot));
   const total = weights.reduce((sum, w) => sum + w, 0);
   let ticket = random() * total;
@@ -47,8 +47,8 @@ export const URGENT_NEED = 0.15;
  * it, and not when the dice override (a small chance, so the office keeps surprising its owner). The random
  * draw happens only when the wish could be used, so a seeded day replays the same either way.
  */
-export function followsWish(needs: Needs, spot: Spot, random: () => number): boolean {
+export function followsWish(needs: Needs, fills: readonly Fill[], random: () => number): boolean {
   const urgent = NEED_IDS.filter((need) => level(needs, need) < URGENT_NEED);
-  if (urgent.some((need) => !spot.fills.some((fill) => fill.need === need))) return false;
+  if (urgent.some((need) => !fills.some((fill) => fill.need === need))) return false;
   return random() >= FREE_TIME.diceOverride;
 }

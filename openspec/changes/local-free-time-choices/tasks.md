@@ -32,11 +32,14 @@ Starts after `local-fun-writer` is built and released.
 - [x] 5.1 Failing tests: one request at a time; per-agent pause; daily cap; refused when either switch is off or the model is not available; either switch turning off discards the queue and in-flight answers; prompt holds only persona, needs, mood, time and diary labels; the answer is never executed or opened; no paid call; no purse changes
 - [x] 5.2 Implement `wish_wanted` / `wish_made` and the `free_choice` record; tests pass (the record is kept in the office's own `free-time.json`, not the hook event log, which only holds hook notes)
 
-> Built so far (no screens): sections 1 to 5, plus the chat limits guard and the request, diary and clear-diary
-> messages. Still to do before the screens are useful: a `wish` input kind in the life host (`day-run.ts`) so a
-> plan reaches `step` on every computer, and plans of kind teammate and floor (only spot plans are used by `step`
-> today), and reporting the "chat paused for this hour" state to the window (`FreeTime.chatPaused()` is the
-> source; it has no caller until the screens). The Free-time log on the Local fun card is built (with the office sending it in the snapshot and on every budget change; the window no longer asks for wishes, the life host does). The card line, diary and request screens are still section 6.
+> Built so far: sections 1 to 5, plus the chat limits guard and the request, diary and clear-diary messages, and
+> the life side: a `wish` input in the life day (`day-run.ts`) that a free agent holds for its next break, plans
+> of kind spot, floor and teammate in `step` (a floor or teammate wish walks over and does it standing, with the
+> words in a bubble, at most two minutes), the question asked about 25 seconds before a break (`office-life.ts`),
+> and a design check that shows the agent and its bubble. The Free-time log on the Local fun card is built (the
+> office sends it in the snapshot and on every budget change; the window no longer asks for wishes, the life host
+> does). Still to do: the card line, diary and request screens in section 6, and reporting the "chat paused for this
+> hour" state to the window (`FreeTime.chatPaused()` has no caller until then).
 
 ## 6. Page: switch, card line, bubble, diary, Free-time log (test first)
 
