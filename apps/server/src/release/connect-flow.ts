@@ -101,7 +101,18 @@ export class ConnectFlow {
     return this.step(repo);
   }
 
-  async step(repo: string): Promise<ConnectState> {
+  /** One pass per project at a time: a second caller waits for the pass already running and shares its answer. */
+  readonly #running = new Map<string, Promise<ConnectState>>();
+
+  step(repo: string): Promise<ConnectState> {
+    const running = this.#running.get(repo);
+    if (running !== undefined) return running;
+    const pass = this.#pass(repo).finally(() => this.#running.delete(repo));
+    this.#running.set(repo, pass);
+    return pass;
+  }
+
+  async #pass(repo: string): Promise<ConnectState> {
     const { github, added, list, now } = this.#deps;
     const fallback = (): ConnectState =>
       this.#states.get(repo) ?? {

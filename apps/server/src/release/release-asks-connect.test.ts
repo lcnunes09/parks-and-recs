@@ -84,6 +84,56 @@ describe("a request for a project that is not connected yet (rosa-connect-new-re
     expect(asks.connecting()).toMatchObject([{ repo: "o/new", asks: 1, since: NOW - HOUR }]);
   });
 
+  it("does not set the connect step going for a thread the office has not heard of", async () => {
+    let steps = 0;
+    const quiet = new ReleaseAsks({
+      book,
+      now: () => now,
+      connected: () => false,
+      thread: () => undefined,
+      openCard: () => undefined,
+      cardExists: () => false,
+      open: () => Promise.reject(new Error("no card")),
+      answer: () => Promise.resolve(),
+      connect: {
+        step: () => {
+          steps += 1;
+          return Promise.resolve(stateOf(GOOD, true));
+        },
+        refreshIfDue: () => Promise.resolve(stateOf(GOOD, true)),
+        forget: () => undefined,
+        installUrl: () => Promise.resolve("https://github.com/settings/installations"),
+      },
+    });
+    await quiet.take([row("a")]);
+    expect(steps).toBe(0);
+  });
+
+  it("does not set the connect step going for a thread of another role", async () => {
+    let steps = 0;
+    const other = new ReleaseAsks({
+      book,
+      now: () => now,
+      connected: () => false,
+      thread: () => ({ project: "new", role: "builder", lastEventAt: NOW - HOUR }),
+      openCard: () => undefined,
+      cardExists: () => false,
+      open: () => Promise.reject(new Error("no card")),
+      answer: () => Promise.resolve(),
+      connect: {
+        step: () => {
+          steps += 1;
+          return Promise.resolve(stateOf(GOOD, true));
+        },
+        refreshIfDue: () => Promise.resolve(stateOf(GOOD, true)),
+        forget: () => undefined,
+        installUrl: () => Promise.resolve("https://github.com/settings/installations"),
+      },
+    });
+    await other.take([row("a")]);
+    expect(steps).toBe(0);
+  });
+
   it("moves on by itself once the pieces are in place: card opened, asker reads accepted", async () => {
     await asks.take([row("a")]);
     reads = GOOD;

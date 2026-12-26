@@ -52,6 +52,13 @@ describe("ConnectFlow (the steps the office does by itself, after the owner inst
     expect(made).toEqual([]);
   });
 
+  it("makes the rule once when two passes for one project run at the same time", async () => {
+    github.connection = NO_RULE;
+    const [one, two] = await Promise.all([flow.step("o/new"), flow.step("o/new")]);
+    expect(made).toEqual(["o/new"]);
+    expect(two).toBe(one);
+  });
+
   it("adds the project and makes the rule once the install is seen, then reports all three in place", async () => {
     github.connection = NO_RULE;
     const state = await flow.step("o/new");

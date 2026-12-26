@@ -11,7 +11,13 @@ import {
 import type { SeenAsk, SqliteAskBook } from "./ask-book.ts";
 import type { ConnectFlow, ConnectState } from "./connect-flow.ts";
 import type { MissingPiece } from "./connection-pieces.ts";
-import { type AskOutcome, decideAsk, type HeldReason, type KnownThread } from "./ask-checks.ts";
+import {
+  type AskOutcome,
+  decideAsk,
+  recognisedAsker,
+  type HeldReason,
+  type KnownThread,
+} from "./ask-checks.ts";
 import type { HistoryEntry } from "./history.ts";
 import type { AskedBy, ReleaseEntry } from "./release-desk.ts";
 
@@ -353,7 +359,9 @@ export class ReleaseAsks {
     const asking = now() - at <= RELEASE_REQUEST_LIMITS.lapseMs;
     const state =
       known ??
-      (this.#deps.connect !== undefined && asking ? await this.#deps.connect.step(request.repo) : undefined);
+      (this.#deps.connect !== undefined && asking && this.#recognised(request)
+        ? await this.#deps.connect.step(request.repo)
+        : undefined);
     if (state !== undefined) this.#states.set(request.repo, state);
     const outcome = this.#decide(request, at, state);
     if (outcome.kind === "already-published") {
@@ -412,6 +420,12 @@ export class ReleaseAsks {
     await this.#openCard(id, request, at, now(), true, late ? "accepted" : undefined);
     if (state !== undefined && (late || state.done.addedToList || state.done.madeRule))
       this.#connectedLine(request.repo, state);
+  }
+
+  /** Only a request from a thread the office knows (right project, right role) may set the connect step going. */
+  #recognised(request: ReleaseRequest): boolean {
+    const { now, thread } = this.#deps;
+    return recognisedAsker({ request, thread, now: now() });
   }
 
   /**

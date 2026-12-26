@@ -89,3 +89,8 @@ feebef4; anything not read is marked "to verify".
 - Tasks 1.1 and 1.2 need Rosa's key and the owner's `gh` sign-in, which exist only on the owner's computer, so the
   calls follow GitHub's documented API and are covered by fake-fetch and fake-`gh` tests; the first real run is the
   check.
+
+### Review notes
+
+- The connect step runs only for a request from a thread the office knows (right project and role), and only one pass runs per project at a time, so two requests or a request and the timed re-check never make the rule twice.
+- The branch-rules read counts as "no rules" when GitHub does not answer 200 for it (only the ruleset list read fails closed), and classic branch protection is not visible to it. An existing rule that the read cannot see is therefore not detected; the office then tries to make its own, which GitHub would refuse or add beside it. Left as is.
