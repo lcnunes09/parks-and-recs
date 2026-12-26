@@ -36,6 +36,8 @@ export interface SessionState {
   readonly roleMissing?: true;
   /** The library agent and version the thread said it followed; a claim by the thread, never checked (shared-agent-library). */
   readonly agent?: { readonly name: string; readonly version: number };
+  /** The rules version the thread's computer last read (projects-fetch-rules-themselves); a claim, the newest wins. */
+  readonly rulesVersion?: number;
   /** The feature (branch topic) the session works on (work-pipeline); like the kind, the first one sticks. */
   readonly feature?: string;
   /** The session's branch name; the newest one reported wins (fix-thread-names-and-status). */
@@ -158,6 +160,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
     event.agentName !== undefined && event.agentVersion !== undefined
       ? { name: event.agentName, version: event.agentVersion }
       : previous?.agent;
+  const rulesVersion = event.rulesVersion ?? previous?.rulesVersion;
   const cloudEnv = event.cloudEnv ?? previous?.cloudEnv;
   const startedFrom = event.startedFrom ?? previous?.startedFrom;
   const threadId = event.threadId ?? previous?.threadId;
@@ -183,6 +186,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
     ...(role !== undefined ? { role } : {}),
     ...(feature !== undefined ? { feature } : {}),
     ...(agent !== undefined ? { agent } : {}),
+    ...(rulesVersion !== undefined ? { rulesVersion } : {}),
     ...(branch !== undefined ? { branch } : {}),
     ...(chat ? { chat: true as const } : {}),
     ...(reviewStartedAt !== undefined ? { reviewStartedAt } : {}),
