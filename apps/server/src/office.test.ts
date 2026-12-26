@@ -128,21 +128,40 @@ describe("startOffice", () => {
     ]);
   });
 
-  it("puts the signed rules on the relay at start, but only with a relay and a computer key", async () => {
-    const runs: string[] = [];
-    const rulesPublishing = {
-      run: () => {
-        runs.push("run");
-        return Promise.resolve();
-      },
+  describe("puts the signed rules on the relay at start, but only with a relay and a computer key", () => {
+    // One office per test, so a slow runner has the whole time limit for each start.
+    const publisher = () => {
+      const runs: string[] = [];
+      return {
+        runs,
+        rulesPublishing: {
+          run: () => {
+            runs.push("run");
+            return Promise.resolve();
+          },
+        },
+      };
     };
-    await start(`${TOKEN}${RELAY}OFFICE_RELAY_COMPUTER_KEY=${"c".repeat(43)}\n`, undefined, {
-      rulesPublishing,
+
+    it("with a relay and a computer key", async () => {
+      const { runs, rulesPublishing } = publisher();
+      await start(`${TOKEN}${RELAY}OFFICE_RELAY_COMPUTER_KEY=${"c".repeat(43)}\n`, undefined, {
+        rulesPublishing,
+      });
+      expect(runs).toEqual(["run"]);
     });
-    expect(runs).toEqual(["run"]);
-    await start(`${TOKEN}${RELAY}`, undefined, { rulesPublishing });
-    await start(undefined, undefined, { rulesPublishing });
-    expect(runs).toEqual(["run"]);
+
+    it("not with a relay but no computer key", async () => {
+      const { runs, rulesPublishing } = publisher();
+      await start(`${TOKEN}${RELAY}`, undefined, { rulesPublishing });
+      expect(runs).toEqual([]);
+    });
+
+    it("not without a relay", async () => {
+      const { runs, rulesPublishing } = publisher();
+      await start(undefined, undefined, { rulesPublishing });
+      expect(runs).toEqual([]);
+    });
   });
 
   it("One key, one day: when sharing, asks the relay for the shared seed and says nothing more", async () => {
