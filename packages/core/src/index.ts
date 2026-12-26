@@ -21,3 +21,4 @@ export * from "./agents/index.ts";
 export * from "./layout/layout.ts";
 export * from "./layout/seat-order.ts";
 export * from "./local-fun/index.ts";
+export * from "./free-time/index.ts";

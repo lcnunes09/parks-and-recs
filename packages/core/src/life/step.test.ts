@@ -401,3 +401,15 @@ describe("step: lunch", () => {
     expect(agent(world, "a").food).toBeUndefined();
   });
 });
+
+describe("a wished-for spot (free-time choices)", () => {
+  it("is used for the next break when it has room and nothing is urgent", () => {
+    const rows = [{ id: "sam", desk: { x: 0, z: 0 }, group: "free" as const }];
+    let world = step(EMPTY_WORLD, rows, 0, () => 0.99);
+    for (let i = 0; i < 40 && world.agents.get("sam")?.plan.kind !== "walk"; i += 1) {
+      world = step(world, rows, 5, () => 0.99, 10 * 60, [], new Map([["sam", "games" as const]]));
+    }
+    const plan = world.agents.get("sam")?.plan;
+    expect(plan?.kind === "walk" && plan.target.place).toBe("games");
+  });
+});

@@ -117,6 +117,8 @@ export interface OfficeAppDeps {
   readonly agentLibrary?: AgentLibrary;
   /** Local fun's switches on this computer (local-fun-writer). Left out, the office has no Local fun routes. */
   readonly localFun?: LocalFun;
+  /** Free-time choices (local-free-time-choices). Left out, live windows' wishes are ignored. */
+  readonly freeTime?: LiveWindowDeps["freeTime"];
   /** The shared library address, for the strip on Details. */
   readonly libraryAddress?: LiveWindowDeps["libraryAddress"];
   /** What the live windows learn of the library's versions (rows say "vN is newer"). */
@@ -403,6 +405,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         ...(deps.connections !== undefined ? { connections: deps.connections } : {}),
         ...(deps.agentLibrary !== undefined ? { library: deps.agentLibrary } : {}),
         ...(deps.libraryAddress !== undefined ? { libraryAddress: deps.libraryAddress } : {}),
+        ...(deps.freeTime !== undefined ? { freeTime: deps.freeTime } : {}),
         ...(deps.agentVersions !== undefined ? { agentVersions: deps.agentVersions } : {}),
         ...(deps.releases !== undefined ? { releases: deps.releases } : {}),
         ...(deps.officeCode !== undefined ? { officeCode: deps.officeCode } : {}),

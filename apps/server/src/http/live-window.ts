@@ -18,6 +18,7 @@ import {
   type WalkTo,
   type WorkView,
   type LibraryAddressView,
+  type RequestAction,
 } from "@parks-and-recs/core";
 import { OFF, type BudgetReport } from "../budget/report.ts";
 import type { EventBus } from "../bus/event-bus.ts";
@@ -33,6 +34,8 @@ import type { OfficeProjection } from "../projection/office-projection.ts";
 import type { Behavior, QuestionDesk } from "../questions/question-desk.ts";
 import type { MakeWhat, OfficeCodeCard } from "../join/office-code-card.ts";
 import { tokenMatches } from "./token-check.ts";
+import type { WishMade, WishRequest } from "../free-time/free-time.ts";
+import { parseDiaryClear, parseRequestAction, parseWishWanted } from "./free-time-messages.ts";
 
 /** WebSocket close code for "policy violation": used for every refusal, with the same reason. */
 export const NOT_ALLOWED_CLOSE_CODE = 1008;
@@ -57,6 +60,13 @@ export interface LiveSocket {
   on(event: "close", listener: () => void): unknown;
 }
 
+/** What a window may ask of free-time choices: a plan for a break, an answer to a request, a cleared diary. */
+export interface FreeTimePort {
+  wanted(request: WishRequest): Promise<WishMade | undefined>;
+  act(id: string, action: RequestAction): void;
+  clearDiary(agent: string): void;
+}
+
 export interface LiveWindowDeps {
   readonly token: string;
   readonly projection: OfficeProjection;
@@ -71,6 +81,8 @@ export interface LiveWindowDeps {
   readonly releases?: Releases;
   /** Open approvals the window may answer, when answering from the office is on. */
   readonly questions?: QuestionDesk;
+  /** Free-time choices (local-free-time-choices). Left out, the window's wishes are ignored. */
+  readonly freeTime?: FreeTimePort;
   /** Called after an answer was taken, for the office's log. */
   readonly onAnswer?: (line: { readonly answered: Behavior; readonly agentId: string }) => void;
   /** The Tokens tab's numbers. Left out, the fun budget is off. */
@@ -203,6 +215,34 @@ export function parseModelAction(text: string): ModelAction | undefined {
   }
   if (type === "model_remove" && isPlainKey(key)) return { action: "remove", scope: reach, key, model };
   return undefined;
+}
+
+/**
+ * The three free-time messages from a window. A plan goes back to the window that asked (and only that one); the
+ * rest only change the office's own notes. Returns true when the message was one of them.
+ */
+function handleFreeTime(freeTime: FreeTimePort, text: string, send: (message: object) => void): boolean {
+  const wish = parseWishWanted(text);
+  if (wish !== undefined) {
+    void freeTime.wanted(wish).then(
+      (made) => {
+        if (made !== undefined) send({ type: "wish_made", agent: made.agent, plan: made.plan });
+      },
+      () => undefined,
+    );
+    return true;
+  }
+  const action = parseRequestAction(text);
+  if (action !== undefined) {
+    freeTime.act(action.id, action.action);
+    return true;
+  }
+  const agent = parseDiaryClear(text);
+  if (agent !== undefined) {
+    freeTime.clearDiary(agent);
+    return true;
+  }
+  return false;
 }
 
 /** Your four "Needs you alerts" switches, from your card. Anything but exactly four true/false values is ignored. */
@@ -537,6 +577,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
         else deps.modelRules.remove(modelAction.scope, modelAction.key, modelAction.model);
         return;
       }
+      if (deps.freeTime !== undefined && handleFreeTime(deps.freeTime, text, send)) return;
       const alerts = deps.alerts === undefined ? undefined : parseAlertsMessage(text);
       if (alerts !== undefined) {
         // Saved and told to every window (this one too) through the bus.

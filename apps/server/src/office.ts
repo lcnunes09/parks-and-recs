@@ -36,6 +36,9 @@ import { funKeyFrom } from "./budget/anthropic-writer.ts";
 import type { Writer } from "./budget/fun-desk.ts";
 import { startFunOffice } from "./budget/fun-office.ts";
 import { startLocalFun } from "./local-fun/start-local-fun.ts";
+import { FreeTime } from "./free-time/free-time.ts";
+import { FileFreeTimeStore } from "./free-time/free-time-store.ts";
+import { guardedBanter } from "./free-time/guarded-banter.ts";
 import { buildOfficeApp, type AnswerLogLine, type RequestLogLine } from "./http/office-app.ts";
 import { startOfficeChat } from "./chat/office-chat.ts";
 import { SqliteChatBook } from "./chat/sqlite-chat-book.ts";
@@ -332,6 +335,36 @@ export async function startOffice({
   const funActive = () => funKey !== undefined || localFun.local.settings().on;
   if (funKey !== undefined) say("The fun budget is on.");
 
+  // Free-time choices (local-free-time-choices): only ever the model on this computer, only while both switches are on.
+  const freeTime = new FreeTime({
+    gate: localFun.local,
+    asker: localFun.asker,
+    store: new FileFreeTimeStore(join(config.home, "free-time.json")),
+    persona: (id) => {
+      const member = team.find((m) => m.agentId === id);
+      return member === undefined
+        ? undefined
+        : { name: member.name ?? member.title, title: member.title, role: member.role };
+    },
+    now: () => clock.now().getTime(),
+    newId: () => randomBytes(8).toString("hex"),
+    random: Math.random,
+    changed: () => {
+      bus.publish({ kind: "budget_changed" });
+    },
+    // A fixed written line from the agent after the owner answers a request, for the chat.
+    tell: (agent, text) => {
+      bus.publish({
+        kind: "chat_said",
+        line: { at: clock.now().getTime(), from: agent, text, kind: "life" },
+      });
+    },
+  });
+  const freeTimeTimer = setInterval(() => {
+    freeTime.tick();
+  }, 60_000);
+  freeTimeTimer.unref();
+
   // Work tokens per agent, from the counts on notes (show-work-tokens): rebuilt from the history, no table of its own.
   const work = new WorkTokens({
     log,
@@ -599,7 +632,14 @@ export async function startOffice({
     },
     officeSeed,
     // Only the office asks the fun desk, for its own meetings; no page can (continuous-office).
-    fun: fun.desk,
+    fun: guardedBanter(fun.desk, {
+      on: () => localFun.local.settings().on && localFun.local.settings().choices,
+      chatRoom: (a, b) => freeTime.chatRoom(a, b),
+      chatSaid: (a, b) => {
+        freeTime.chatSaid(a, b);
+      },
+      chatLine: (text) => freeTime.chatLine(text),
+    }),
     canTalk: funActive,
     pixelAlert: alerts.view().pixel,
   });
@@ -674,6 +714,7 @@ export async function startOffice({
     // The Tokens tab is only for the paid budget: without a paid key the office shows none of it, as before.
     ...(funKey !== undefined ? { budget: fun.report } : {}),
     localFun: localFun.local,
+    freeTime,
     work: () => work.view(),
     plan,
     updates: {
@@ -742,6 +783,7 @@ export async function startOffice({
       modelRules.stop();
       approvals.close();
       fun.stop();
+      clearInterval(freeTimeTimer);
       localFun.stop();
       chatBook.close();
       alertBook.close();

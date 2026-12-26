@@ -8,6 +8,7 @@ import { SqliteLocalCalls } from "./local-calls.ts";
 import { LocalFun } from "./local-fun.ts";
 import { LocalHealth } from "./local-health.ts";
 import { FileLocalSettings } from "./local-settings.ts";
+import type { WishAsker } from "../free-time/free-time.ts";
 import { LocalWriter, type FetchLike } from "./local-writer.ts";
 
 export const DEFAULT_LOCAL_URL = "http://127.0.0.1:11435";
@@ -39,6 +40,8 @@ export interface StartLocalFunDeps {
 export interface StartedLocalFun {
   readonly local: LocalFun;
   /** Given the paid writer (if any), the writer the fun desk uses: paid and local, by the owner's switch and mode. */
+  /** Asks the local model for one free-time wish (local-free-time-choices). Never the paid model. */
+  readonly asker: WishAsker;
   readonly chooseWriter: (paid: Writer | undefined) => Writer;
   stop(): void;
 }
@@ -62,6 +65,7 @@ export function startLocalFun(deps: StartLocalFunDeps): StartedLocalFun {
   const localWriter = new LocalWriter({ fetch, url, model, timeoutMs: TIMEOUT_MS });
   return {
     local,
+    asker: localWriter,
     chooseWriter: (paid) => new ChooseWriter({ paid, local: localWriter, gate: local }),
     stop: () => {
       calls.close();

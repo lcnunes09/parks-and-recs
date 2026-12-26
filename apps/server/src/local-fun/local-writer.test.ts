@@ -82,3 +82,43 @@ describe("LocalWriter", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 });
+
+describe("LocalWriter.ask", () => {
+  const answer = (content: string, finish = "stop") =>
+    new Response(JSON.stringify({ choices: [{ finish_reason: finish, message: { content } }] }), {
+      status: 200,
+    });
+  const writerWith = (response: Response, seen: { body?: string } = {}) =>
+    new LocalWriter({
+      fetch: (_url, init) => {
+        seen.body = typeof init?.body === "string" ? init.body : "";
+        return Promise.resolve(response);
+      },
+      url: "http://127.0.0.1:11435",
+      model: "m",
+      timeoutMs: 1000,
+    });
+  const prompt = { system: "s", user: "u" };
+
+  it("returns the parsed JSON and asks for the wish shape", async () => {
+    const seen: { body?: string } = {};
+    const out = await writerWith(answer('{"wish":"I want a walk"}'), seen).ask(prompt, 50);
+    expect(out).toEqual({ wish: "I want a walk" });
+    expect(seen.body).toContain('"name":"wish"');
+  });
+
+  it("a cut-off or broken answer is undefined", async () => {
+    expect(await writerWith(answer('{"wish":"x"}', "length")).ask(prompt, 50)).toBeUndefined();
+    expect(await writerWith(answer("not json")).ask(prompt, 50)).toBeUndefined();
+  });
+
+  it("refuses an address that is not on this computer", async () => {
+    const writer = new LocalWriter({
+      fetch: () => Promise.resolve(answer("{}")),
+      url: "http://example.com",
+      model: "m",
+      timeoutMs: 1,
+    });
+    await expect(writer.ask(prompt, 5)).rejects.toThrow(/this computer/);
+  });
+});

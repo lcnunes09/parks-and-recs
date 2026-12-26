@@ -146,3 +146,23 @@ docker rm -f parks-recs-door parks-recs-ollama
 docker volume rm parks-recs-models
 docker network rm parks-recs-inner
 ```
+
+## Free-time choices (no screens yet)
+
+With **Let agents do what they like in free time** on (it needs Local fun on, and is off by default), a free agent
+asks the local model for one short sentence about what it feels like doing. The model only writes text. The office
+reads it, screens it, and decides how to show it; nothing the model writes is ever run, opened or sent.
+
+- **What is kept** (in `free-time.json` beside `local-fun.json`): each agent's diary (cleaned labels, at most 20),
+  open wants (at most 3, 90 minutes), requests for the owner, the last 50 choices for the Free-time log, the hour's
+  chat counts, and a count of refused wishes (never the words).
+- **Requests are notes.** A wish that reaches outside the office (a message, a file, a web page, a purchase, a real
+  place, a new tool) is filed as a request: 3 per agent per day, none while the same one is open, 7 days to expire,
+  snooze comes back once after a day. Accept, Decline and Snooze change only the request's state.
+- **Chat limits for local lines:** 12 an hour overall, 3 per pair, 100 characters, each line checked again.
+- **Cost:** local calls only, under the same daily cap; one wish at a time, 3 minutes between one agent's wishes,
+  at most 40 wishes per agent per day. The paid model is never called on these paths.
+- **Turning a switch off** drops any answer still on its way, and agents go back to the usual dice at once.
+
+To change a limit, edit `FREE_TIME` in `packages/core/src/free-time/config.ts`. To teach the office a new activity,
+add a row to the table in `packages/core/src/free-time/categories.ts`.
