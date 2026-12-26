@@ -12,6 +12,7 @@ import {
 import { VERSION_STYLE } from "./checks.ts";
 import type { InstallRead } from "./install-watch.ts";
 import { releaseTitle } from "./release-title.ts";
+import { lagTolerantTimeout } from "./lag-tolerant-timeout.ts";
 import { explainNetworkError } from "./network-reason.ts";
 
 const API = "https://api.github.com";
@@ -125,6 +126,7 @@ export class GitHubApi implements GitHubPort {
       throw new Error(`The office does not make this GitHub call: ${method} ${bare}`);
     const tries = repeatable ? TRIES : 1;
     for (let attempt = 1; ; attempt += 1) {
+      const limit = lagTolerantTimeout({ limitMs: this.#deps.timeoutMs ?? 10_000, now: this.#deps.now });
       try {
         const response = await this.#deps.fetch(`${API}${path}`, {
           method,
@@ -136,7 +138,7 @@ export class GitHubApi implements GitHubPort {
             ...(body === undefined ? {} : { "content-type": "application/json" }),
           },
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-          signal: AbortSignal.timeout(this.#deps.timeoutMs ?? 10_000),
+          signal: limit.signal,
         });
         if (BUSY.has(response.status) && attempt < tries) {
           await (this.#deps.sleep ?? wait)(PAUSES_MS[attempt - 1] ?? 900);
@@ -148,6 +150,8 @@ export class GitHubApi implements GitHubPort {
         if (attempt >= tries)
           throw new ReleaseReadError(`${explainNetworkError(error)} (reading ${readLabel(bare)})`, error);
         await (this.#deps.sleep ?? wait)(PAUSES_MS[attempt - 1] ?? 900);
+      } finally {
+        limit.done();
       }
     }
   }
