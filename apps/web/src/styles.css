@@ -7097,6 +7097,79 @@ li.merged .ready-meta {
   border-top: 1px solid var(--line);
   margin: 0.8rem 0 0.6rem;
 }
+/* The Free-time log (local-free-time-choices): one row per choice, words plus a shape, nothing red. */
+.free-time-log {
+  margin-top: 0.8rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.6rem;
+}
+.free-time-log h4 {
+  margin: 0 0 0.3rem;
+}
+.log-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.log-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.5rem;
+  font-size: 0.8rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px dashed var(--line);
+}
+.log-who {
+  font-weight: 700;
+}
+.log-what {
+  flex: 1 1 10rem;
+  overflow-wrap: anywhere;
+}
+.log-treatment {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 0.72rem;
+}
+.log-treatment[data-treatment="filed_as_request"] {
+  background: var(--local-ready-fill);
+  color: var(--local-ready-ink);
+}
+.log-treatment[data-treatment="not_shown"] {
+  color: var(--muted);
+}
+.log-treatment i {
+  font-style: normal;
+}
+.log-where,
+.log-when {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.free-time-log .local-mark {
+  font-size: 0.68rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--local-write-fill);
+  color: var(--local-write-ink);
+}
+.log-more {
+  margin-top: 0.4rem;
+}
+.log-quiet {
+  margin: 0.4rem 0 0;
+}
+.free-time-log.phone .log-more {
+  min-height: 44px;
+  width: 100%;
+}
 /* A phone: one column, the chip under the title, buttons across the width, every control 44 px tall. */
 .local-fun.phone .local-top {
   display: grid;

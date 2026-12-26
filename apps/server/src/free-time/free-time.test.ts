@@ -85,6 +85,40 @@ const request = (over: Partial<WishRequest> = {}): WishRequest => ({
   ...over,
 });
 
+describe("FreeTime.view", () => {
+  it("lists the newest choices first, as words only, with how many wishes were not shown today", async () => {
+    const { free, clock, asker } = setup();
+    await free.wanted(request());
+    clock.now += FREE_TIME.agentPauseMs + 1;
+    asker.answer = { wish: "Counting the ceiling tiles" };
+    const second = clock.now;
+    await free.wanted(request());
+    clock.now += FREE_TIME.agentPauseMs + 1;
+    asker.answer = { wish: "Shout stupid things at the boss" };
+    await free.wanted(request());
+
+    const view = free.view();
+    expect(view.log.map((row) => row.label)).toEqual(["Counting the ceiling tiles", "I want a coffee."]);
+    expect(view.log[0]).toEqual({
+      agent: "sam",
+      label: "Counting the ceiling tiles",
+      treatment: "as_written",
+      place: "on the floor",
+      at: second,
+    });
+    expect(view.notShownToday).toBe(1);
+    expect(JSON.stringify(view)).not.toContain("stupid");
+  });
+
+  it("keeps the request a wish was filed as, so the log can point to it", async () => {
+    const { free } = setup({ wish: "Send an email to my friend." });
+    await free.wanted(request());
+    const row = free.view().log.at(0);
+    expect(row?.treatment).toBe("filed_as_request");
+    expect(row?.requestId).toBe(free.requests().at(0)?.id);
+  });
+});
+
 describe("FreeTime.wanted", () => {
   it("returns a plan for a good wish and records the choice and the diary", async () => {
     const { free } = setup();

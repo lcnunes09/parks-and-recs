@@ -97,6 +97,27 @@ describe("the office code over the live window", () => {
   });
 });
 
+describe("the Free-time log in the connection", () => {
+  const freeTime = {
+    log: [{ agent: "sam", label: "Stretching", treatment: "as_written", place: "on the floor", at: 5 }],
+    notShownToday: 1,
+  };
+
+  it("reads the log in a snapshot and a change, and drops one with the wrong shape", () => {
+    expect(parseMessage(JSON.stringify({ type: "snapshot", agents: [], team: [], freeTime }))).toMatchObject({
+      freeTime,
+    });
+    expect(parseMessage(JSON.stringify({ type: "free_time", freeTime }))).toEqual({
+      type: "free_time",
+      freeTime,
+    });
+    expect(parseMessage(JSON.stringify({ type: "free_time", freeTime: { log: 3 } }))).toBeUndefined();
+    expect(parseMessage(JSON.stringify({ type: "snapshot", agents: [], team: [] }))).not.toHaveProperty(
+      "freeTime",
+    );
+  });
+});
+
 describe("Local fun in the connection", () => {
   const view = {
     on: true,

@@ -8,7 +8,7 @@ import { recordActivity } from "../record-activity.ts";
 import { manualClock, testRoster } from "../test-support/events.ts";
 import { freePort } from "../test-support/net.ts";
 import { buildOfficeApp, type OfficeApp } from "./office-app.ts";
-import type { WishMade, WishRequest } from "../free-time/free-time.ts";
+import type { FreeTimeView } from "../free-time/free-time.ts";
 
 const TOKEN = "test-token-that-is-long-enough-0123456789";
 const apps: OfficeApp[] = [];
@@ -16,17 +16,17 @@ afterEach(async () => {
   for (const app of apps.splice(0)) await app.close();
 });
 
-const PLAN: WishMade = {
-  agent: "sam",
-  plan: {
-    kind: "spot",
-    spot: "cafe",
-    pose: "sit",
-    label: "I want a coffee",
-    category: "drink",
-    treatment: "as_written",
-    isNew: true,
-  },
+const VIEW: FreeTimeView = {
+  log: [
+    {
+      agent: "sam",
+      label: "Counting the ceiling tiles",
+      treatment: "as_written",
+      place: "on the floor",
+      at: 1_000,
+    },
+  ],
+  notShownToday: 2,
 };
 
 async function setup() {
@@ -37,7 +37,6 @@ async function setup() {
   const projection = new OfficeProjection({ log, bus, clock, roster: testRoster });
   projection.start();
   const seen = {
-    wished: [] as WishRequest[],
     acted: [] as [string, RequestAction][],
     cleared: [] as string[],
   };
@@ -52,10 +51,7 @@ async function setup() {
     team: seatTeam(teamFrom(testRoster.agents()), new Map()).team,
     liveAuthTimeoutMs: 50,
     freeTime: {
-      wanted: (request) => {
-        seen.wished.push(request);
-        return Promise.resolve(PLAN);
-      },
+      view: () => VIEW,
       act: (id, action) => {
         seen.acted.push([id, action]);
       },
@@ -75,7 +71,7 @@ async function setup() {
     socket.addEventListener("open", resolve, { once: true });
   });
   socket.send(TOKEN);
-  return { socket, received, seen };
+  return { socket, received, seen, bus };
 }
 
 async function eventually(check: () => void, timeoutMs = 1_000): Promise<void> {
@@ -103,13 +99,24 @@ const wish = {
 };
 
 describe("free-time messages in a window", () => {
-  it("a wish gets its plan back, to that window", async () => {
-    const { socket, received, seen } = await setup();
+  it("a window cannot ask the model for a wish: the office asks for itself, and a wish message is ignored", async () => {
+    const { socket, received } = await setup();
     socket.send(JSON.stringify(wish));
+    socket.send(JSON.stringify({ type: "diary_clear", agent: "sam" }));
     await eventually(() => {
-      expect(received).toContainEqual({ type: "wish_made", agent: "sam", plan: PLAN.plan });
+      expect(received.some((m) => m.type === "wish_made")).toBe(false);
     });
-    expect(seen.wished[0]?.agent).toBe("sam");
+  });
+
+  it("the log arrives with the first picture and again whenever something changes", async () => {
+    const { received, bus } = await setup();
+    await eventually(() => {
+      expect(received.find((m) => m.type === "snapshot")?.freeTime).toEqual(VIEW);
+    });
+    bus.publish({ kind: "budget_changed" });
+    await eventually(() => {
+      expect(received).toContainEqual({ type: "free_time", freeTime: VIEW });
+    });
   });
 
   it("request answers and diary clears reach the service, and nothing else does", async () => {
@@ -122,6 +129,5 @@ describe("free-time messages in a window", () => {
       expect(seen.acted).toEqual([["r1", "snooze"]]);
       expect(seen.cleared).toEqual(["sam"]);
     });
-    expect(seen.wished).toHaveLength(0);
   });
 });

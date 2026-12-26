@@ -78,6 +78,25 @@ export interface WishRequest {
   readonly free: readonly { readonly id: string; readonly name: string }[];
 }
 
+/** One row of the Free-time log, as a window shows it: words and a time, never a prompt or a model answer. */
+export interface FreeTimeLogRow {
+  readonly agent: string;
+  readonly label: string;
+  readonly treatment: FreeChoice["treatment"];
+  readonly place: string;
+  readonly at: number;
+  /** Set when the wish was filed as a request, so the log can point to it. */
+  readonly requestId?: string;
+}
+
+/** What a window is told about free-time choices. */
+export interface FreeTimeView {
+  /** The last fifty choices, newest first. */
+  readonly log: readonly FreeTimeLogRow[];
+  /** Wishes the office did not show today (refused): only a count, never the words. */
+  readonly notShownToday: number;
+}
+
 export interface WishMade {
   readonly agent: string;
   readonly plan: WishPlan;
@@ -139,6 +158,21 @@ export class FreeTime {
 
   choices(): readonly FreeChoice[] {
     return this.#state.choices;
+  }
+
+  /** The Free-time log and its quiet count, for the windows. */
+  view(): FreeTimeView {
+    const log = [...this.#state.choices]
+      .reverse()
+      .map(({ agent, label, treatment, place, at, requestId }): FreeTimeLogRow => ({
+        agent,
+        label,
+        treatment,
+        place,
+        at,
+        ...(requestId === undefined ? {} : { requestId }),
+      }));
+    return { log, notShownToday: this.refusedToday() };
   }
 
   /** How many wishes the office refused today, a count only. */
