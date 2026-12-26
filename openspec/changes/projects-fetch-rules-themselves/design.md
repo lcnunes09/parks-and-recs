@@ -22,7 +22,7 @@
    `{ v: 1, n, guide, signedAt, rules: string[], library: string | null }` plus `signature` (base64 Ed25519 over the
    exact text sent). `n` rises by one on every change of text, so it is also the downgrade counter. The command
    verifies with the key it already holds (`PARKS_TRUST_KEY`); if the key is absent it prints the "not connected"
-   sentence. Bounds: `rules` at most 24 lines of 600 characters, total under 8 KB, `library` a plain https address
+   sentence. Bounds: `rules` at most 24 lines of 1,200 characters (the longest real rule is 866), total under 8 KB, `library` a plain https address
    under 200 characters; anything else is a failed check.
 3. **Relay routes.** `PUT /rules/current` (computer key) stores the document; `GET /rules/current` (read key) returns
    it. Same pattern, caps and self-count as `/reporter/current` and the library routes. The route is behind the read
@@ -59,7 +59,7 @@
    button as the rules copy. It names the section heading, the line, and the rules "add a section, never overwrite, report
    differences, never merge". Which project has a repository comes from the repository name the reporter already
    reports.
-10. **Guide version 9.** `GUIDE_CHANGES` gains the entry; the 18-line test now applies to the fetched list; a new
+10. **Guide version 10** (9 was taken by the branch-naming rule, which merged first). `GUIDE_CHANGES` gains the entry; the 18-line test now applies to the fetched list; a new
     test proves the guide document, the Connections copy and the command output all render from the same constants.
 11. **Placing the line, automatically.** The reporter's cloud `install` step (already run by the stable setup line)
     gains `placeLine()`: append `BOOTSTRAP_LINE` between two marker comments to the cloud computer's own

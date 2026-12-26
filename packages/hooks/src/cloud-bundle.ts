@@ -59,7 +59,7 @@ if (process.argv[2] === "rules") {
 } else if (process.argv[2] === "install") {
   try {
     const trust = trustFromEnv(process.env);
-    const { agents } = installInCloud({
+    const { agents, line } = installInCloud({
       home: homedir(),
       bundlePath: process.argv[1] ?? "",
       assets: __TEAM__,
@@ -69,6 +69,8 @@ if (process.argv[2] === "rules") {
     console.log(
       `Parks & Recs: cloud sessions in any project now report; ${String(agents)} team helpers are ready.`,
     );
+    if (line === "not placed")
+      console.log("Parks & Recs: the rules line could not be placed in this environment.");
   } catch {
     // A setup that cannot finish leaves the session as it was: it simply does not show in the office.
   }

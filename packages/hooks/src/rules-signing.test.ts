@@ -75,7 +75,7 @@ describe("checking the rules", () => {
   });
 
   it("refuses a signed document that breaks a bound, because a good key can still be given bad text", () => {
-    const manifest = JSON.stringify({ v: 1, ...fields, rules: ["x".repeat(601)] });
+    const manifest = JSON.stringify({ v: 1, ...fields, rules: ["x".repeat(1_201)] });
     expect(verifyRules({ manifest, signature: key.sign(manifest) }, trust())).toEqual({
       ok: false,
       reason: "manifest",

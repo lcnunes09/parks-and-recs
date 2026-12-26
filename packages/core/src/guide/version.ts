@@ -9,7 +9,7 @@ export const GUIDE_URL =
   "https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md";
 
 /** One whole number. Raise it by one whenever the guide's rules change. */
-export const GUIDE_VERSION = 9;
+export const GUIDE_VERSION = 10;
 
 export interface GuideChange {
   readonly version: number;
@@ -82,6 +82,13 @@ export const GUIDE_CHANGES: readonly GuideChange[] = [
       "Local sessions now name their own branch. The one pointer line in the shared rules also says branches are named `<type>/<topic>`, that a session running on the owner's own computer is local even when the app names a branch for it and so creates its own `<type>/<topic>` branch instead of reusing the app's name, and that only a cloud thread keeps the name the app gave it. The guide's Starting a thread section says the same once, in place of two separate bullets. The block stays at 18 lines.",
     projectDoes:
       "Replace the rules in the project's instructions with the new block, once the owner agrees, keep the Default model line and the Agent library line.",
+  },
+  {
+    version: 10,
+    summary:
+      "A project can carry one permanent line instead of the 18-line block. The line tells a thread to run the reporter's `rules` command at the start of every thread and follow the owner's signed rules it prints, and holds the six rules that must hold even if the command fails: never merge, never delete data or add a dependency without sign-off, never include secrets, neutral product language, keep every approval gate and never copy the library address. The line holds no address and no key and never changes when the rules change. The cloud setup places it automatically, and a thread opens one small pull request for a repository that lacks it. The rules themselves are unchanged, so the block stays at 18 lines.",
+    projectDoes:
+      "Nothing is required: a project on the old block keeps working. To stop pasting, replace the block with the one line, once; after that nothing needs repeating when the rules change.",
   },
 ];
 

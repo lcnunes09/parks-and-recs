@@ -96,7 +96,7 @@ describe("the signed rules route (/rules/current)", () => {
     ["not JSON", "nope"],
     ["not a signed note", { hello: "x" }],
     ["an empty signature", { manifest: document(1), signature: "" }],
-    ["rules over the bounds", signed(1, { rules: ["x".repeat(601)] })],
+    ["rules over the bounds", signed(1, { rules: ["x".repeat(1_201)] })],
     ["an extra field in the rules", signed(1, { extra: "x" })],
   ])("refuses %s", async (_name, body) => {
     const { call } = relay();

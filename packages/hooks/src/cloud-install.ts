@@ -1,5 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { placeLine, type PlaceOutcome } from "./place-line.ts";
 import { parseTrust, type Trust } from "./reporter-refresh.ts";
 import { OUTSIDE_TAG, quoted, reporterSettings } from "./settings.ts";
 
@@ -46,6 +47,8 @@ const HELPER_FILE = /^[a-z0-9][a-z0-9-]*\.md$/;
 
 export function installInCloud({ home, bundlePath, assets, trust }: CloudInstall): {
   readonly agents: number;
+  /** Whether the permanent rules line is now in the cloud computer's own instructions. */
+  readonly line: PlaceOutcome;
 } {
   const claude = join(home, ".claude");
   const folder = join(claude, "parks-and-recs");
@@ -71,5 +74,5 @@ export function installInCloud({ home, bundlePath, assets, trust }: CloudInstall
     settingsPath,
     reporterSettings(existing, (hook) => `node ${quoted(installed)} ${hook} ${OUTSIDE_TAG}`),
   );
-  return { agents };
+  return { agents, line: placeLine(home) };
 }

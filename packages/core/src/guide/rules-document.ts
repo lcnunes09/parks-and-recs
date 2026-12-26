@@ -7,7 +7,7 @@ import { looksLikeSecret } from "../events/secret-detector.ts";
  */
 
 export const MAX_RULE_LINES = 24;
-export const MAX_RULE_CHARS = 600;
+export const MAX_RULE_CHARS = 1_200;
 export const MAX_RULES_BYTES = 8 * 1_024;
 const MAX_LIBRARY_CHARS = 200;
 const MAX_NUMBER = 1_000_000;

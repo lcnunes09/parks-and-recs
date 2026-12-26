@@ -11,6 +11,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { publishSigned } from "../packages/hooks/src/publish-signed.ts";
+import { runPublishRules } from "../packages/hooks/src/publish-rules-run.ts";
 import { describePublish } from "../packages/hooks/src/publish-status.ts";
 import { reasonLine } from "../packages/updater/src/reporter-reason.ts";
 import { librariesMissingMessage, reporterNpmProblem } from "../packages/updater/src/library-check.ts";
@@ -93,6 +94,14 @@ try {
   stop(error instanceof Error ? error.message : "The relay did not take the reporter.");
 }
 
+// The owner's signed rules go up in the same step, so projects read current rules after every update.
+const rulesLine = await runPublishRules({
+  officeEnv: env,
+  keyFolder: officeHome,
+  doFetch: fetch,
+  now: () => new Date(),
+});
+
 const { line, n, keyCreated, unchanged } = published;
 if (process.argv.includes("--json")) {
   console.log(JSON.stringify({ hash, line, build: n, keyCreated, unchanged }));
@@ -103,6 +112,7 @@ if (process.argv.includes("--json")) {
   const showLine = process.argv.includes("--show-line");
   const needsPaste = keyCreated || known !== line;
   console.log(describePublish({ line, knownLine: known, unchanged, keyCreated, n, showLine }));
+  console.log(rulesLine);
   // Remember what you were shown, so the next run can say "nothing to do" instead of repeating the line.
   if (needsPaste) await state.write({ ...(await state.read()), line });
 }

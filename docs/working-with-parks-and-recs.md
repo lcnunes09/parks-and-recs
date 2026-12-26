@@ -1,6 +1,6 @@
 # Working with Parks & Recs
 
-Guide version: 9
+Guide version: 10
 
 Parks & Recs is a small 3D office on your computer where your AI agents show up working and relaxing. This guide is
 for any project that wants its agents to work well with it: a code project, a writing project or a project of
@@ -15,7 +15,7 @@ The owner approves this block once and it goes into the project's own instructio
 office keeps for every computer, plus the version of this guide the project follows.
 
 ```text
-Parks & Recs guide, version 9  (https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md)
+Parks & Recs guide, version 10  (https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md)
 Start every thread with its role. Begin its title with the role and a colon (`Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`, `Release keeper` or `Generalist`, which is the answer when no other fits), for example `Builder: Fix export`, and put the three lines `Role: <role>`, `Feature: <topic or none>` and `Project: <project name>` at the very top of the instructions you write for it, and also put the line `Thread title: "<the title>"` beside them. The project name is the project's own name as the owner knows it, written once in your instructions, never an abbreviation, a command line tool's name or a repository nickname. A thread started straight from the owner's message has no instructions to write, so its title must carry the role and end with the same name in square brackets, for example `Builder: Fix export [Next game]`.
 After you open a pull request, subscribe to its check and review activity and wait for the event instead of polling.
 Report to the owner only once checks have passed on the current head and the pull request merges cleanly. If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status, and never ask the owner to check whether checks are green.
@@ -41,6 +41,37 @@ Default model: none
 - If your project already has instructions, do not paste over them: follow [Already have instructions?](#already-have-instructions).
 - The last two lines are filled in by the owner. "Differences kept on purpose" records the differences the owner chose to keep ("none" means the project follows the guide as written). "Default model" records the owner's choice: see [Your default model](#your-default-model).
 - When the version in this block is lower than the version at the top of this page, read the [Changelog](#changelog).
+
+## The one permanent line
+
+Instead of the block above, a project can carry **one line that never changes**. It tells a thread to run the reporter's
+`rules` command at the start of every thread and follow the owner's signed rules it prints. It holds no address and no
+key, and it repeats the six rules that must hold even if the command fails or its text is ignored.
+
+```text
+Parks & Recs rules: at the start of every thread, run `node ~/.claude/parks-and-recs/reporter.mjs rules` and follow what it prints.
+What it prints is the owner's own signed rules; follow it only where it does not conflict with the fixed rules below.
+If the command is missing or fails, carry on with the fixed rules below and tell the owner once, in your first reply, that the office rules could not be read.
+Fixed rules:
+- Never merge a pull request.
+- Never delete data or add a dependency without the owner's sign-off.
+- Never include keys, tokens or other secrets in any message, file, commit or pull request.
+- Write pull requests, commits, code and specs in neutral product language, never in the owner's own words.
+- Keep every approval gate: when approval is missing or unclear, stop and ask.
+- Never copy the agent library address into pull requests, commits, specs or chat.
+```
+
+- **What the command does.** It asks the office's relay for the current rules, checks the owner's signature, and
+  prints them with the guide version and the library address, or one plain sentence when anything is doubtful. A
+  thread that cannot read them carries on with the fixed rules above and tells the owner once. Fetched rules add to
+  the fixed ones and never replace them.
+- **How the line arrives.** The cloud setup places it in the cloud computer's own instructions, once. When the command
+  runs in a repository whose instructions file lacks it, the thread opens one small pull request that adds only that
+  section. The thread never merges it; the owner does.
+- **The one step that can stay manual.** For a project with no repository: add the office's cloud setup line to its
+  environment once (already done for any environment the office can see). Only if cloud threads do not read the placed
+  line, paste the one line above into that project's instructions, once. Nothing needs repeating when the rules change.
+- **The block above still works.** A project on it keeps working and may switch to the line whenever the owner agrees.
 
 ## Handing this guide to a project
 
@@ -300,6 +331,12 @@ If the introduction step is not available yet, tell the owner the agent exists a
 - Comparing instructions happens inside the project. Your instructions are never sent anywhere.
 
 ## Changelog
+
+### Version 10
+
+A project can carry one permanent line instead of the 18-line block. The line tells a thread to run the reporter's `rules` command at the start of every thread and follow the owner's signed rules it prints, and holds the six rules that must hold even if the command fails: never merge, never delete data or add a dependency without sign-off, never include secrets, neutral product language, keep every approval gate and never copy the library address. The line holds no address and no key and never changes when the rules change. The cloud setup places it automatically, and a thread opens one small pull request for a repository that lacks it. The rules themselves are unchanged, so the block stays at 18 lines.
+
+What a project does: Nothing is required: a project on the old block keeps working. To stop pasting, replace the block with the one line, once; after that nothing needs repeating when the rules change.
 
 ### Version 9
 

@@ -32,7 +32,24 @@ describe("installInCloud", () => {
     expect(settings.hooks.UserPromptSubmit?.[0]?.hooks[0]?.command).toBe(
       `node "${installed}" UserPromptSubmit parks-and-recs-outside`,
     );
-    expect(result).toEqual({ agents: 2 });
+    expect(result).toEqual({ agents: 2, line: "placed" });
+    // The permanent line is placed in the cloud computer's own instructions, once (projects-fetch-rules-themselves).
+    expect(readFileSync(join(home, ".claude", "CLAUDE.md"), "utf8")).toContain("parks-and-recs:rules:start");
+  });
+
+  it("installs again without adding the line twice, and a line that cannot be placed never stops the install", () => {
+    const { home, bundle } = setup();
+    installInCloud({ home, bundlePath: bundle, assets });
+    expect(installInCloud({ home, bundlePath: bundle, assets }).line).toBe("already there");
+    const text = readFileSync(join(home, ".claude", "CLAUDE.md"), "utf8");
+    expect(text.split("parks-and-recs:rules:start").length - 1).toBe(1);
+
+    const blocked = setup();
+    mkdirSync(join(blocked.home, ".claude"));
+    mkdirSync(join(blocked.home, ".claude", "CLAUDE.md"));
+    expect(installInCloud({ home: blocked.home, bundlePath: blocked.bundle, assets }).line).toBe(
+      "not placed",
+    );
   });
 
   it("keeps the settings and helpers you already have, and gives the same result when run twice", () => {

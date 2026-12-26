@@ -14,7 +14,7 @@
 ## 3. Fit with the fetch change
 
 - [x] 3.1 Confirm the fixed permanent line is unchanged and its tests pass. Verify: "The permanent line is unchanged"
-- [ ] 3.2 If the fetch change has merged, confirm the printed rules include the new line and the version shown matches the guide. Verify: "The fetched rules carry it"
+- [x] 3.2 If the fetch change has merged, confirm the printed rules include the new line and the version shown matches the guide. Verify: "The fetched rules carry it"
 
 ## Workflow follow-up
 
