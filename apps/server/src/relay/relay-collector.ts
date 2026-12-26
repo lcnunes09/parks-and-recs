@@ -34,6 +34,11 @@ export interface RelayCollectorDeps {
   readonly listening?: () => boolean;
   /** Called when the relay starts refusing the read key (true) or lets the office in again (false); only on a change. */
   readonly onRefusedChange?: (refused: boolean) => void;
+  /**
+   * Runs one page of notes as a single piece of work, so the office can work out what to show once for the page
+   * instead of once per note (a full page of 500 notes would otherwise stop the office for many seconds).
+   */
+  readonly batch?: (run: () => void) => void;
 }
 
 /**
@@ -104,11 +109,15 @@ export class RelayCollector {
     this.failures = 0;
     this.setRefused(false);
 
-    for (const { seq, note } of page.notes) {
-      this.cursor = Math.max(this.cursor, seq);
-      const parsed = parseAgentEvent(note);
-      if (parsed.ok) this.take(parsed.event);
-    }
+    const takePage = () => {
+      for (const { seq, note } of page.notes) {
+        this.cursor = Math.max(this.cursor, seq);
+        const parsed = parseAgentEvent(note);
+        if (parsed.ok) this.take(parsed.event);
+      }
+    };
+    if (this.deps.batch === undefined) takePage();
+    else this.deps.batch(takePage);
     if (page.notes.length < PAGE_SIZE && !this.caughtUp) {
       this.caughtUp = true;
       if (!this.sameName) this.deps.onCaughtUp?.();

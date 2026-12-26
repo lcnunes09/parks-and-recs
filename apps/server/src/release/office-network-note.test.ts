@@ -142,3 +142,31 @@ describe("watchBusyPauses", () => {
     stop();
   });
 });
+
+describe("watchBusyPauses naming the job", () => {
+  it("adds the busiest named job of the pause, or says none is known", () => {
+    const lines: string[] = [];
+    let tick: () => void = () => undefined;
+    let clock = 1_000_000;
+    let blame: string | undefined = "relay notes page (47 s)";
+    watchBusyPauses({
+      log: (line) => lines.push(line),
+      now: () => clock,
+      every: (run) => {
+        tick = run;
+        return () => undefined;
+      },
+      stamp: () => "10:15:00",
+      blame: () => blame,
+    });
+    clock += 48_000;
+    tick();
+    expect(lines.at(-1)).toBe(
+      "The office stopped answering for 47 s, ending at 10:15:00. Busiest named job in it: relay notes page (47 s).",
+    );
+    blame = undefined;
+    clock += 48_000;
+    tick();
+    expect(lines.at(-1)).toContain("No named job accounts for it");
+  });
+});
