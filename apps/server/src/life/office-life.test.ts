@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  type ChatLine,
   ALERTS_ON,
   seatTeam,
   teamFrom,
@@ -175,6 +176,27 @@ describe("the office asks the fun desk itself", () => {
     const asked = banter.mock.calls.filter(([request]) => request.invite === true);
     expect(asked.length).toBeGreaterThan(0);
     expect(invites).toContain("Join me?");
+  }, 60_000);
+
+  it("an invite written on this computer reaches the chat marked local, not as fun tokens", async () => {
+    const banter = vi.fn<Banter>((request) =>
+      Promise.resolve(
+        request.invite === true
+          ? [{ speaker: request.speakers[0] ?? "", text: "Join me?", source: "local" as const }]
+          : undefined,
+      ),
+    );
+    const { time, bus } = officeAt(T0, undefined, banter);
+    const lines: ChatLine[] = [];
+    bus.subscribe((message) => {
+      if (message.kind === "invite_said") lines.push(message.line);
+    });
+
+    await live(time, T0, 4 * 3_600);
+
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines[0]).toMatchObject({ text: "Join me?", local: true });
+    expect(lines[0]).not.toHaveProperty("fun");
   }, 60_000);
 
   it("a meeting whose lines never come ends quietly", async () => {

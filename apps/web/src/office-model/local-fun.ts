@@ -5,7 +5,7 @@
 export type LocalChip = "off" | "ready" | "writing" | "unavailable";
 export type LocalMode = "backup" | "replace";
 /** Why the chip says Not available, as far as the office can tell. */
-export type LocalReason = "down" | "model_missing" | "refused";
+export type LocalReason = "down" | "model_missing" | "refused" | "slow" | "unusable";
 
 export interface LocalFunView {
   readonly on: boolean;
@@ -26,7 +26,7 @@ export interface LocalFunView {
 export type LocalFunChange = Partial<Pick<LocalFunView, "on" | "mode" | "choices">>;
 
 const CHIPS: ReadonlySet<unknown> = new Set(["off", "ready", "writing", "unavailable"]);
-const REASONS: ReadonlySet<unknown> = new Set(["down", "model_missing", "refused"]);
+const REASONS: ReadonlySet<unknown> = new Set(["down", "model_missing", "refused", "slow", "unusable"]);
 const MODEL_MAX = 80;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -79,6 +79,18 @@ export function notAvailableWords(
     return {
       reason: `The model ${model} is not downloaded yet.`,
       step: "Download it with the command in the setup guide, then press Check.",
+    };
+  }
+  if (reason === "slow") {
+    return {
+      reason: "It is too slow right now.",
+      step: "Wait a few minutes or pick a smaller model, then press Check. The speed test in the setup guide shows how fast it is.",
+    };
+  }
+  if (reason === "unusable") {
+    return {
+      reason: "Its answers were not usable.",
+      step: "Press Check to try again. If it keeps happening, pick another model in the setup guide.",
     };
   }
   if (reason === "refused") {

@@ -3,8 +3,10 @@ import {
   askedWhen,
   heldReasonWords,
   heldTitle,
+  historyWords,
   projectColour,
   projectOf,
+  releaseHistory,
   releaseNeedsYou,
   requestHistoryLines,
   shortHistory,
@@ -104,6 +106,55 @@ const when = (at: number): string =>
 
 const approvedBy = (row: ReleaseHistoryRow): string =>
   row.approval === "thread" ? "Your request in a thread" : row.approval === "card" ? "Card" : "";
+
+const REASON_ICON = new Map<string, string>([
+  ["Published", "M4 8.5l2.5 2.5L12 5.5"],
+  ["Replaced", "M3 6h8M9 3l3 3-3 3M13 10H5M7 7l-3 3 3 3"],
+  ["Superseded", "M4 12l4-4 4 4M4 7l4-4 4 4"],
+  ["Expired", "M8 3.5v4.5l3 1.5M8 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12z"],
+]);
+
+/** The reason chip: a small icon and the word, so colour is never the only signal. Only Published is green. */
+function ReasonChip({ word }: { readonly word: string }) {
+  return (
+    <span className={`release-reason ${word === "Published" ? "good" : "quiet"}`}>
+      <svg
+        viewBox="0 0 16 16"
+        width="12"
+        height="12"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        aria-hidden="true"
+      >
+        <path d={REASON_ICON.get(word) ?? ""} strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {word}
+    </span>
+  );
+}
+
+/** Where "Open" goes: a published line to its own release, a superseded line to the version that went out. */
+function openLink(row: ReleaseHistoryRow, view: ReleasesView): string | undefined {
+  if (row.closed === undefined) return row.link;
+  if (row.closed !== "superseded" || row.byVersion === undefined) return undefined;
+  const went = releaseHistory(view).find(
+    (r) => r.closed === undefined && r.repo === row.repo && r.version === row.byVersion,
+  );
+  const latest = view.latest[row.repo];
+  return went?.link ?? (latest?.version === row.byVersion ? latest.link : undefined);
+}
+
+function HistoryText({ row }: { readonly row: ReleaseHistoryRow }) {
+  const words = historyWords(row);
+  return (
+    <span className="history-text">
+      <span className="version">{words.line}</span>
+      <ReasonChip word={words.chip} />
+      {words.sentence !== "" && <span className="why">{words.sentence}</span>}
+    </span>
+  );
+}
 
 function Project({ repo }: { readonly repo: string }) {
   return <ProjectChip name={projectOf(repo)} colour={projectColour(projectOf(repo))} />;
@@ -350,15 +401,18 @@ export function ReleaseBoard({ view, onReview, onRelease, onClose, onAskedPress,
                   <span className="quiet">{requestLineWords(line.request, clock)}</span>
                 </li>
               ) : (
-                <li key={`${line.release.repo}${line.release.version}${String(line.release.at)}`}>
+                <li
+                  key={`${line.release.repo}${line.release.version}${String(line.release.at)}${line.release.closed ?? ""}`}
+                  className={line.release.closed === undefined ? undefined : "closed-line"}
+                >
                   <span className="when">
                     {when(line.release.at)}
                     <small>{approvedBy(line.release)}</small>
                   </span>
                   <Project repo={line.release.repo} />
-                  <span className="version">{line.release.version}</span>
-                  {line.release.link !== undefined && (
-                    <a href={line.release.link} target="_blank" rel="noreferrer">
+                  <HistoryText row={line.release} />
+                  {openLink(line.release, view) !== undefined && (
+                    <a href={openLink(line.release, view)} target="_blank" rel="noreferrer">
                       {`Open ↗`}
                     </a>
                   )}

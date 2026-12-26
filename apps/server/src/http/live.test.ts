@@ -30,6 +30,7 @@ type Extras = Partial<
     | "agentLibrary"
     | "agentVersions"
     | "libraryAddress"
+    | "desks"
   >
 >;
 
@@ -696,6 +697,33 @@ describe("GET /live", () => {
       const last = received.at(-1) as { type: string; team: { agentId: string }[] };
       expect(last.type).toBe("team");
       expect(last.team.map((m) => m.agentId)).toContain("wren");
+    });
+  });
+
+  it("tells a new window everyone's desk and the built places, and every window when they change (bigger-office)", async () => {
+    const desks = { view: () => ({ desks: { builder: "home:4" }, built: [] as string[] }) };
+    const { port, bus } = await setup({ desks });
+    const { socket, received } = await openWindow(port);
+    socket.send(TOKEN);
+    await eventually(() => {
+      expect(received[0]).toMatchObject({
+        type: "snapshot",
+        desks: { desks: { builder: "home:4" }, built: [] },
+      });
+    });
+
+    bus.publish({
+      kind: "desks_changed",
+      desks: { builder: "home:4", nova: "hires:0:0" },
+      built: ["hires:0"],
+    });
+
+    await eventually(() => {
+      expect(received.at(-1)).toEqual({
+        type: "desks",
+        desks: { builder: "home:4", nova: "hires:0:0" },
+        built: ["hires:0"],
+      });
     });
   });
 

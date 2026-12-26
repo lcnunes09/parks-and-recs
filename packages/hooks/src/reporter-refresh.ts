@@ -45,23 +45,37 @@ export interface RefreshPorts {
   sha256(bytes: Uint8Array): string;
   /** Replaces the installed reporter in one step (write beside it, then rename), never half a file. */
   replaceReporter(bytes: Uint8Array): void;
+  /** Places or updates the permanent rules line in the computer's own instructions file; may throw, never matters. */
+  placeRules(): void;
 }
 
 export async function refreshReporter(ports: RefreshPorts): Promise<"switched" | "kept"> {
   try {
-    const trust = ports.readTrust();
-    if (trust === undefined) return "kept";
-    const verdict = verifySignedNote(await ports.fetchJson(`${trust.relay}/reporter/current`), {
-      publicKey: trust.publicKey,
-      haveNumber: trust.n,
-    });
-    if (!verdict.ok) return "kept";
-    const bytes = await ports.fetchBytes(`${trust.relay}/reporter/${verdict.sha256}`, MAX_REPORTER_BYTES);
-    if (bytes.length > MAX_REPORTER_BYTES || ports.sha256(bytes) !== verdict.sha256) return "kept";
-    ports.replaceReporter(bytes);
-    ports.writeTrust({ ...trust, n: verdict.n });
-    return "switched";
+    return await switchReporter(ports);
   } catch {
     return "kept";
+  } finally {
+    // The permanent line is placed or brought up to date on every session start, so a computer set up before the line
+    // existed gets it without running setup again. It is idempotent and a failure here is never visible.
+    try {
+      ports.placeRules();
+    } catch {
+      // Nothing to do: the next session start tries again.
+    }
   }
+}
+
+async function switchReporter(ports: RefreshPorts): Promise<"switched" | "kept"> {
+  const trust = ports.readTrust();
+  if (trust === undefined) return "kept";
+  const verdict = verifySignedNote(await ports.fetchJson(`${trust.relay}/reporter/current`), {
+    publicKey: trust.publicKey,
+    haveNumber: trust.n,
+  });
+  if (!verdict.ok) return "kept";
+  const bytes = await ports.fetchBytes(`${trust.relay}/reporter/${verdict.sha256}`, MAX_REPORTER_BYTES);
+  if (bytes.length > MAX_REPORTER_BYTES || ports.sha256(bytes) !== verdict.sha256) return "kept";
+  ports.replaceReporter(bytes);
+  ports.writeTrust({ ...trust, n: verdict.n });
+  return "switched";
 }

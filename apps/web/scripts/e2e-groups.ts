@@ -42,6 +42,7 @@ export const E2E_FILE_SECONDS: Readonly<Record<string, number>> = {
   "queue-counter-design.spec.ts": 120,
   "release-requests.spec.ts": 169,
   "release-board-cleanup-design.spec.ts": 139,
+  "release-history-lines-design.spec.ts": 25,
   "release-card.spec.ts": 85,
   "model-notes-design.spec.ts": 66,
   "life.spec.ts": 61,

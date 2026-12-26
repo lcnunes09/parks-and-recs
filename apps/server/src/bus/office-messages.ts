@@ -64,6 +64,12 @@ export type OfficeMessage =
   | { readonly kind: "releases_changed" }
   /** The team list changed (a hire, a let-go, a rename): windows read it again (new-agents-join-office). */
   | { readonly kind: "team_changed" }
+  /** Someone's desk or the built places changed: every window follows (bigger-office). */
+  | {
+      readonly kind: "desks_changed";
+      readonly desks: Readonly<Record<string, string>>;
+      readonly built: readonly string[];
+    }
   /** The waiting requests, strangers or still-reporting list changed (new-agents-join-office). */
   | { readonly kind: "hires_changed" }
   /** A request to join arrived or was answered, or the approval switch changed: windows read the card again. */

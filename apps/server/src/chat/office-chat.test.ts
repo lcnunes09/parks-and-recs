@@ -206,6 +206,26 @@ describe("startOfficeChat", () => {
     ]);
   });
 
+  it("marks a line the model on this computer wrote as local, never as fun tokens", () => {
+    const { chat, bus } = office();
+    bus.publish({
+      ...lived(TEN_AM + 6_000, []),
+      said: [{ speaker: "builder", text: "Tea?", source: "local", spot: "cafe", conversation: "cafe-1" }],
+    } as OfficeMessage);
+
+    expect(chat.newest()).toEqual([
+      {
+        at: TEN_AM + 6_000,
+        from: "builder",
+        text: "Tea?",
+        kind: "social",
+        conversation: "cafe-1",
+        place: "the café",
+        local: true,
+      },
+    ]);
+  });
+
   it("keeps an invite the model wrote, from the inviter to the invited", () => {
     const { chat, bus } = office();
     const line: ChatLine = {
