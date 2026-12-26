@@ -222,6 +222,24 @@ describe("the office asks the fun desk itself", () => {
     expect(wanted).not.toHaveBeenCalled();
   }, 60_000);
 
+  it("when free-time choices go off, tells life so every bubble clears at once", async () => {
+    let on = true;
+    const { port } = floorWishes();
+    const { time, heard } = officeAt(T0, undefined, undefined, "office", undefined, {
+      on: () => on,
+      wanted: port.wanted,
+    });
+
+    await live(time, T0, 15 * 60);
+    expect(heard.some((view) => view.speaking.some((s) => s.text === "Stretching my legs"))).toBe(true);
+    on = false;
+    heard.length = 0;
+    await live(time, T0 + 15 * 60_000, 3);
+
+    expect(heard.at(-1)?.speaking.some((s) => s.text === "Stretching my legs")).toBe(false);
+    expect(heard.at(-1)?.agents.some((agent) => agent.plan.kind === "doing")).toBe(false);
+  }, 120_000);
+
   it("never asks about someone who is working", async () => {
     const { port, wanted } = floorWishes();
     const { time } = officeAt(

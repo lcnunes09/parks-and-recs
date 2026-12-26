@@ -154,6 +154,7 @@ export function startOfficeLife(deps: OfficeLifeDeps): OfficeLife {
 
   // Who has been asked about the break they are about to choose; cleared once they have chosen.
   const asked = new Set<string>();
+  let wasOn = false;
   /**
    * A little before a free agent chooses its next break, ask free-time choices what it feels like doing. The answer
    * is an offer: it comes back as an input a few seconds later, and life uses it only if the agent is still free and
@@ -163,8 +164,15 @@ export function startOfficeLife(deps: OfficeLifeDeps): OfficeLife {
     const wishes = deps.wishes;
     if (wishes === undefined || !wishes.on()) {
       asked.clear();
+      if (wasOn) {
+        // Switched off: offers are forgotten and anyone doing something of their own stops, at this second.
+        wasOn = false;
+        const at = deps.now();
+        host.add({ at, id: id("wishes_off", at), kind: "wishes_off" });
+      }
       return;
     }
+    wasOn = true;
     for (const agent of frame.world.agents.values()) {
       const state = frame.states.get(agent.id) ?? "idle";
       // eslint-disable-next-line security/detect-object-injection -- state is a typed WorkState, a fixed list

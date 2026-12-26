@@ -168,6 +168,39 @@ describe("one second of the office day", () => {
     expect(stranger.world.agents.has("stranger")).toBe(false);
   });
 
+  it("switching free-time choices off clears every offer and every activity's bubble at once", () => {
+    const wish = { kind: "floor", at: { x: 3.5, z: 2 }, bubble: "Stretching" } as const;
+    let frame = startFrame(START, "office", settings);
+    const builder = frame.world.agents.get("builder");
+    const reviewer = frame.world.agents.get("reviewer");
+    if (builder === undefined || reviewer === undefined) throw new Error("team missing");
+    frame = {
+      ...frame,
+      world: {
+        ...frame.world,
+        agents: new Map([
+          [
+            "builder",
+            {
+              ...builder,
+              at: { x: 3.5, z: 2 },
+              plan: { kind: "doing" as const, left: 60, bubble: "Stretching" },
+            },
+          ],
+          ["reviewer", { ...reviewer, wish }],
+        ]),
+      },
+    };
+    const off: LifeInput = { at: TEN_AM + 100, id: "off", kind: "wishes_off" };
+
+    const next = nextFrame(frame, [off], settings).frame;
+
+    expect(next.world.agents.get("reviewer")?.wish).toBeUndefined();
+    expect(next.world.agents.get("builder")?.plan.kind).not.toBe("doing");
+    // The one who was standing on the floor heads for its desk, and nothing is left to say in a bubble.
+    expect(next.world.agents.get("builder")?.plan.kind).toBe("walk");
+  });
+
   it("You walk: your walk starts in the second you clicked, to a spot or to a place", () => {
     const frame = startFrame(START, "office", settings);
     const toSpot = nextFrame(

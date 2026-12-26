@@ -39,7 +39,9 @@ export type LifeInput =
   /** You switched "Pixel comes to tell you" on or off (needs-you-alert). */
   | (InputBase & { readonly kind: "pixel_alert"; readonly on: boolean })
   /** What free-time choices offered an agent for its next break (only on a computer that has them switched on). */
-  | (InputBase & { readonly kind: "wish"; readonly agent: string; readonly wish: Wish });
+  | (InputBase & { readonly kind: "wish"; readonly agent: string; readonly wish: Wish })
+  /** Free-time choices were switched off: offers are forgotten and anyone doing something of their own stops. */
+  | (InputBase & { readonly kind: "wishes_off" });
 
 interface InputBase {
   readonly at: number;
@@ -165,6 +167,20 @@ function withWish(frame: LifeFrame, agentId: string, wish: Wish): LifeFrame {
   return { ...frame, world: { ...frame.world, agents } };
 }
 
+/** Free-time choices turned off: every held offer goes, and anyone on an activity of their own leaves it. */
+function withoutWishes(frame: LifeFrame): LifeFrame {
+  const agents = new Map(
+    [...frame.world.agents].map(([id, agent]) => {
+      const { wish: _wish, ...rest } = agent;
+      const { plan } = rest;
+      const onOwn = plan.kind === "doing" || (plan.kind === "walk" && plan.target.place === "doing");
+      // Back to the usual routine: a free agent away from its desk walks there, then the dice decide.
+      return [id, onOwn ? { ...rest, plan: { kind: "desk" as const, rest: undefined } } : rest] as const;
+    }),
+  );
+  return { ...frame, world: { ...frame.world, agents } };
+}
+
 /** Earlier first; at the same millisecond, by id. */
 const byTime = (a: LifeInput, b: LifeInput) => a.at - b.at || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
@@ -179,6 +195,7 @@ function applyInput(frame: LifeFrame, input: LifeInput, settings: DaySettings): 
   }
   if (input.kind === "pixel_alert") return { ...frame, pixelAlert: input.on };
   if (input.kind === "wish") return withWish(frame, input.agent, input.wish);
+  if (input.kind === "wishes_off") return withoutWishes(frame);
   if (input.kind === "lines") return { ...frame, chats: withLines(frame.chats, input.spot, input.lines) };
   if (input.kind === "invite") return { ...frame, chats: withInvite(frame.chats, input.speaker, input.text) };
   const wings = wingsOf(settings);
