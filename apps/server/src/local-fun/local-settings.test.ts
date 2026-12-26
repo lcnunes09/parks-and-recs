@@ -9,20 +9,21 @@ describe.each([
   ["file", () => new FileLocalSettings(join(mkdtempSync(join(tmpdir(), "local-fun-")), "local-fun.json"))],
 ])("%s settings store", (_name, make) => {
   it("is off, back-up, no choices until the owner chooses", () => {
-    expect(make().read()).toEqual({ on: false, mode: "backup", choices: false });
+    expect(make().read()).toEqual({ on: false, mode: "backup", choices: false, countRequests: false });
   });
 
   it("remembers what was chosen", () => {
     const store = make();
-    store.write({ on: true, mode: "replace", choices: true });
-    expect(store.read()).toEqual({ on: true, mode: "replace", choices: true });
+    store.write({ on: true, mode: "replace", choices: true, countRequests: true });
+    expect(store.read()).toEqual({ on: true, mode: "replace", choices: true, countRequests: true });
   });
 
   it("turning Local fun off turns free-time choices off with it", () => {
     const store = make();
-    store.write({ on: true, mode: "backup", choices: true });
-    store.write({ on: false, mode: "backup", choices: true });
+    store.write({ on: true, mode: "backup", choices: true, countRequests: true });
+    store.write({ on: false, mode: "backup", choices: true, countRequests: true });
     expect(store.read().choices).toBe(false);
+    expect(store.read().countRequests).toBe(false);
   });
 });
 
@@ -33,9 +34,19 @@ describe("FileLocalSettings", () => {
     expect(new FileLocalSettings(path).read().on).toBe(false);
   });
 
-  it("writes only the three settings", () => {
+  it("writes only the four settings", () => {
     const path = join(mkdtempSync(join(tmpdir(), "local-fun-")), "local-fun.json");
-    new FileLocalSettings(path).write({ on: true, mode: "backup", choices: false });
-    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ on: true, mode: "backup", choices: false });
+    new FileLocalSettings(path).write({
+      on: true,
+      mode: "backup",
+      choices: false,
+      countRequests: false,
+    });
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
+      on: true,
+      mode: "backup",
+      choices: false,
+      countRequests: false,
+    });
   });
 });

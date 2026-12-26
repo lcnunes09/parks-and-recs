@@ -136,7 +136,7 @@ export interface LiveWindowDeps {
 }
 
 /**
- * The owner's Local fun switches: on, mode and free-time choices, nothing else. The service address and model are
+ * The owner's Local fun switches: on, mode, free-time choices and counting requests, nothing else. The service address and model are
  * never set from a window (they live in office.env), so an unknown key voids the whole message.
  */
 export function parseLocalFunChange(text: string): Partial<LocalFunSettings> | undefined {
@@ -144,9 +144,9 @@ export function parseLocalFunChange(text: string): Partial<LocalFunSettings> | u
   if (message?.type !== "local_fun_change") return undefined;
   const change = message.change;
   if (typeof change !== "object" || change === null || Array.isArray(change)) return undefined;
-  const { on, mode, choices, ...rest } = change as Record<string, unknown>;
+  const { on, mode, choices, countRequests, ...rest } = change as Record<string, unknown>;
   if (Object.keys(rest).length > 0) return undefined;
-  const out: { on?: boolean; mode?: LocalMode; choices?: boolean } = {};
+  const out: { on?: boolean; mode?: LocalMode; choices?: boolean; countRequests?: boolean } = {};
   if (on !== undefined) {
     if (typeof on !== "boolean") return undefined;
     out.on = on;
@@ -154,6 +154,10 @@ export function parseLocalFunChange(text: string): Partial<LocalFunSettings> | u
   if (choices !== undefined) {
     if (typeof choices !== "boolean") return undefined;
     out.choices = choices;
+  }
+  if (countRequests !== undefined) {
+    if (typeof countRequests !== "boolean") return undefined;
+    out.countRequests = countRequests;
   }
   if (mode !== undefined) {
     if (mode !== "backup" && mode !== "replace") return undefined;

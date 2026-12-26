@@ -5,6 +5,7 @@ import {
   addWant,
   categoryOf,
   chatPaused,
+  chatPausedUntil,
   chatLeft,
   checkChatLine,
   clearDiary,
@@ -32,6 +33,7 @@ import {
   type Prompt,
   type Request,
   type RequestAction,
+  type RequestState,
   type SpotId,
   type Want,
   type WishPlan,
@@ -89,12 +91,51 @@ export interface FreeTimeLogRow {
   readonly requestId?: string;
 }
 
+/** One request for the owner, as a window shows it: the agent's words and what became of it. */
+export interface FreeTimeRequestRow {
+  readonly id: string;
+  readonly agent: string;
+  readonly text: string;
+  readonly state: RequestState;
+  /** When it was filed. */
+  readonly at: number;
+  /** When it last became open (a returned snooze starts a fresh seven days). */
+  readonly openedAt: number;
+  /** When the owner answered it, if she did. */
+  readonly answeredAt?: number;
+}
+
+/** One open want of an agent, in its own words. */
+export interface FreeTimeWantRow {
+  readonly agent: string;
+  readonly text: string;
+  /** The last time the agent said it. */
+  readonly at: number;
+}
+
+/** One diary entry of an agent; `favourite` is true for something it has done more than once. */
+export interface FreeTimeDiaryRow {
+  readonly agent: string;
+  readonly label: string;
+  readonly count: number;
+  readonly lastAt: number;
+  readonly favourite: boolean;
+}
+
 /** What a window is told about free-time choices. */
 export interface FreeTimeView {
   /** The last fifty choices, newest first. */
   readonly log: readonly FreeTimeLogRow[];
   /** Wishes the office did not show today (refused): only a count, never the words. */
   readonly notShownToday: number;
+  /** Open requests and those answered or expired in the last two days, oldest first. */
+  readonly requests: readonly FreeTimeRequestRow[];
+  /** Each agent's open wants, at most three per agent. */
+  readonly wants: readonly FreeTimeWantRow[];
+  /** Each agent's diary, newest first. */
+  readonly diary: readonly FreeTimeDiaryRow[];
+  /** While the hour's chat lines are used up: when the pause ends. */
+  readonly chatPausedUntil?: number;
 }
 
 export interface WishMade {
@@ -104,6 +145,8 @@ export interface WishMade {
 
 const WISH_TOKENS = 120;
 const KEPT_CHOICES = 50;
+const KEPT_ANSWERED_MS = 2 * 24 * 3_600_000;
+const WANTS_SHOWN = 3;
 const same = (a: readonly string[]) => a.length === 3 && a.every((label) => label === a[0]);
 
 /**
@@ -177,7 +220,60 @@ export class FreeTime {
         at,
         ...(requestId === undefined ? {} : { requestId }),
       }));
-    return { log, notShownToday: this.refusedToday() };
+    const now = this.#deps.now();
+    const until = chatPausedUntil(this.#state.chat, now);
+    return {
+      log,
+      notShownToday: this.refusedToday(),
+      requests: this.#requestRows(now),
+      wants: this.#wantRows(),
+      diary: this.#diaryRows(),
+      ...(until === undefined ? {} : { chatPausedUntil: until }),
+    };
+  }
+
+  #requestRows(now: number): readonly FreeTimeRequestRow[] {
+    return this.#state.requests
+      .filter((r) => {
+        if (r.state === "open") return true;
+        const settled = r.answeredAt ?? (r.openedAt ?? r.createdAt) + FREE_TIME.requestExpiryMs;
+        return now - settled < KEPT_ANSWERED_MS;
+      })
+      .map((r) => ({
+        id: r.id,
+        agent: r.agent,
+        text: r.text,
+        state: r.state,
+        at: r.createdAt,
+        openedAt: r.openedAt ?? r.createdAt,
+        ...(r.answeredAt === undefined ? {} : { answeredAt: r.answeredAt }),
+      }));
+  }
+
+  #wantRows(): readonly FreeTimeWantRow[] {
+    const open = this.#state.wants.filter((want) => want.closedAt === undefined);
+    const agents = [...new Set(open.map((want) => want.agent))];
+    return agents.flatMap((agent) =>
+      open
+        .filter((want) => want.agent === agent)
+        .sort((a, b) => b.lastMentionAt - a.lastMentionAt)
+        .slice(0, WANTS_SHOWN)
+        .map((want) => ({ agent, text: want.text, at: want.lastMentionAt })),
+    );
+  }
+
+  #diaryRows(): readonly FreeTimeDiaryRow[] {
+    return this.#state.diaries.flatMap(([agent, diary]) =>
+      [...diary]
+        .sort((a, b) => b.lastAt - a.lastAt)
+        .map((entry) => ({
+          agent,
+          label: entry.label,
+          count: entry.count,
+          lastAt: entry.lastAt,
+          favourite: entry.count > 1,
+        })),
+    );
   }
 
   /** How many wishes the office refused today, a count only. */

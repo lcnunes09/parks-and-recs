@@ -7,7 +7,7 @@ const DAY = new Date(2026, 11, 26, 9, 0, 0).getTime();
 const FINE = { energy: 0.8, coffee: 0.8, hunger: 0.8, fun: 0.8, company: 0.8 };
 
 class FakeGate implements Gate {
-  settings_: LocalFunSettings = { on: true, mode: "backup", choices: true };
+  settings_: LocalFunSettings = { on: true, mode: "backup", choices: true, countRequests: false };
   ready = true;
   running = 0;
   maxRunning = 0;
@@ -119,13 +119,84 @@ describe("FreeTime.view", () => {
   });
 });
 
+describe("FreeTime.view for the screens", () => {
+  it("lists open requests and the ones answered lately, as words only, and drops old answered ones", async () => {
+    const { free, clock, asker } = setup({ wish: "I want to see a real beach" });
+    await free.wanted(request());
+    clock.now += FREE_TIME.agentPauseMs + 1;
+    asker.answer = { wish: "Please open a website for me" };
+    await free.wanted(request());
+    const [first, second] = free.requests();
+    free.act(first?.id ?? "", "decline");
+    const view = free.view();
+    expect(view.requests.map((r) => [r.agent, r.text, r.state])).toEqual([
+      ["sam", "I want to see a real beach", "declined"],
+      ["sam", "Please open a website for me", "open"],
+    ]);
+    expect(view.requests[1]).toMatchObject({ id: second?.id, at: clock.now });
+    clock.now += 3 * 24 * 3_600_000;
+    expect(free.view().requests.map((r) => r.state)).toEqual(["open"]);
+  });
+
+  it("lists up to three open wants per agent with when they were said, and nothing for closed ones", async () => {
+    const { free, clock, asker } = setup({ wish: "I want a coffee", want: "Company for a walk" });
+    await free.wanted(request());
+    for (const want of ["A quiet corner to read", "A game of cards", "Fresh air by the lake"]) {
+      clock.now += FREE_TIME.agentPauseMs + 1;
+      asker.answer = { wish: "Something plain", want };
+      await free.wanted(request());
+    }
+    const wants = free.view().wants.filter((w) => w.agent === "sam");
+    expect(wants.length).toBeLessThanOrEqual(3);
+    expect(wants[0]).toEqual({ agent: "sam", text: wants[0]?.text, at: wants[0]?.at });
+    free.clearDiary("sam");
+    expect(free.view().wants).toEqual([]);
+  });
+
+  it("lists each agent's diary with counts and a star for repeats, and none after clearing", async () => {
+    const { free, clock, asker } = setup({ wish: "I want a coffee." });
+    await free.wanted(request());
+    clock.now += FREE_TIME.agentPauseMs + 1;
+    await free.wanted(request());
+    clock.now += FREE_TIME.agentPauseMs + 1;
+    asker.answer = { wish: "Counting the ceiling tiles" };
+    await free.wanted(request());
+    const rows = free.view().diary.filter((d) => d.agent === "sam");
+    expect(rows.find((r) => r.label === "I want a coffee.")).toMatchObject({ count: 2, favourite: true });
+    expect(rows.find((r) => r.label === "Counting the ceiling tiles")).toMatchObject({
+      count: 1,
+      favourite: false,
+    });
+    free.clearDiary("sam");
+    expect(free.view().diary).toEqual([]);
+  });
+
+  it("says until when chat is paused, and nothing when it is not", () => {
+    const { free, clock } = setup();
+    expect(free.view().chatPausedUntil).toBeUndefined();
+    const start = clock.now;
+    for (let i = 0; i < FREE_TIME.chatPerHour; i += 1) free.chatSaid(`a${String(i)}`, `b${String(i)}`);
+    expect(free.view().chatPausedUntil).toBe(start + 3_600_000);
+    clock.now += 3_600_001;
+    expect(free.view().chatPausedUntil).toBeUndefined();
+  });
+
+  it("gives the window words and numbers only: no prompt, no raw answer", async () => {
+    const { free } = setup({ wish: "I want a coffee.", want: "Company for a walk" });
+    await free.wanted(request());
+    const view = free.view();
+    expect(Object.keys(view).sort()).toEqual(["diary", "log", "notShownToday", "requests", "wants"]);
+    expect(JSON.stringify(view)).not.toMatch(/prompt|persona|schema/i);
+  });
+});
+
 describe("FreeTime.on", () => {
   it("is true only while Local fun and free-time choices are both on", () => {
     const { free, gate } = setup();
     expect(free.on()).toBe(true);
-    gate.settings_ = { on: true, mode: "backup", choices: false };
+    gate.settings_ = { on: true, mode: "backup", choices: false, countRequests: false };
     expect(free.on()).toBe(false);
-    gate.settings_ = { on: false, mode: "backup", choices: true };
+    gate.settings_ = { on: false, mode: "backup", choices: true, countRequests: false };
     expect(free.on()).toBe(false);
   });
 });
@@ -147,9 +218,9 @@ describe("FreeTime.wanted", () => {
 
   it("is refused when either switch is off", async () => {
     const { free, gate, asker } = setup();
-    gate.settings_ = { on: true, mode: "backup", choices: false };
+    gate.settings_ = { on: true, mode: "backup", choices: false, countRequests: false };
     expect(await free.wanted(request())).toBeUndefined();
-    gate.settings_ = { on: false, mode: "backup", choices: true };
+    gate.settings_ = { on: false, mode: "backup", choices: true, countRequests: false };
     expect(await free.wanted(request())).toBeUndefined();
     expect(asker.prompts).toHaveLength(0);
   });
@@ -209,7 +280,7 @@ describe("FreeTime.wanted", () => {
   it("a switch turned off while the model thinks drops the answer", async () => {
     const { free, gate, asker } = setup();
     asker.answer = () => {
-      gate.settings_ = { on: true, mode: "backup", choices: false };
+      gate.settings_ = { on: true, mode: "backup", choices: false, countRequests: false };
       return Promise.resolve({ wish: "I want a coffee" });
     };
     expect(await free.wanted(request())).toBeUndefined();

@@ -21,6 +21,7 @@ const VIEW: LocalFunView = {
   on: false,
   mode: "backup",
   choices: false,
+  countRequests: false,
   chip: "off",
   today: 0,
   cap: 300,

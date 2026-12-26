@@ -42,6 +42,7 @@ export interface LocalFunView {
   readonly on: boolean;
   readonly mode: LocalMode;
   readonly choices: boolean;
+  readonly countRequests: boolean;
   readonly chip: ChipState;
   /** Why the chip says Not available, when it does. */
   readonly reason?: Probe["state"] | Trouble | undefined;

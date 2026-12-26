@@ -35,9 +35,9 @@ function make(options: {
   };
   return { writer: new ChooseWriter({ paid, local, gate }), paid, local, gate };
 }
-const off: LocalFunSettings = { on: false, mode: "backup", choices: false };
-const backup: LocalFunSettings = { on: true, mode: "backup", choices: false };
-const replace: LocalFunSettings = { on: true, mode: "replace", choices: false };
+const off: LocalFunSettings = { on: false, mode: "backup", choices: false, countRequests: false };
+const backup: LocalFunSettings = { on: true, mode: "backup", choices: false, countRequests: false };
+const replace: LocalFunSettings = { on: true, mode: "replace", choices: false, countRequests: false };
 const ask = (w: ChooseWriter, paidRoom = true) => w.write(PROMPT, 100, { paidRoom });
 
 describe("ChooseWriter local answers", () => {

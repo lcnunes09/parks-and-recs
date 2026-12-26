@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { FREE_TIME } from "./config.ts";
-import { checkChatLine, chatLeft, chatPaused, chatRoom, recordChat, type ChatLog } from "./chat.ts";
+import {
+  checkChatLine,
+  chatLeft,
+  chatPaused,
+  chatPausedUntil,
+  chatRoom,
+  recordChat,
+  type ChatLog,
+} from "./chat.ts";
 
 const HOUR = 3_600_000;
 
@@ -42,6 +50,16 @@ describe("chat limits", () => {
     expect(chatRoom(entries, "sam", "iris", 10)).toBe(false);
     expect(chatRoom(entries, "sam", "leo", 10)).toBe(true);
     expect(chatPaused(entries, 10)).toBe(false);
+  });
+
+  it("says when the pause ends: an hour after the oldest line still counted, and not at all when not paused", () => {
+    let entries: ChatLog = [];
+    for (let i = 0; i < FREE_TIME.chatPerHour - 1; i += 1)
+      entries = recordChat(entries, "a", `b${String(i)}`, i + 5);
+    expect(chatPausedUntil(entries, 100)).toBeUndefined();
+    entries = recordChat(entries, "a", "z", 50);
+    expect(chatPausedUntil(entries, 100)).toBe(HOUR + 5);
+    expect(chatPausedUntil(entries, HOUR + 6)).toBeUndefined();
   });
 
   it("the hour turns and room comes back", () => {

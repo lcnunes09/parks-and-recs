@@ -3,8 +3,18 @@ import { chipState, DEFAULT_LOCAL_FUN, parseLocalFun, type Probe } from "./setti
 
 describe("parseLocalFun", () => {
   it("is off, in back-up mode, with free-time choices off when nothing is stored", () => {
-    expect(parseLocalFun(undefined)).toEqual({ on: false, mode: "backup", choices: false });
-    expect(DEFAULT_LOCAL_FUN).toEqual({ on: false, mode: "backup", choices: false });
+    expect(parseLocalFun(undefined)).toEqual({
+      on: false,
+      mode: "backup",
+      choices: false,
+      countRequests: false,
+    });
+    expect(DEFAULT_LOCAL_FUN).toEqual({
+      on: false,
+      mode: "backup",
+      choices: false,
+      countRequests: false,
+    });
   });
 
   it("reads a stored choice", () => {
@@ -12,7 +22,16 @@ describe("parseLocalFun", () => {
       on: true,
       mode: "replace",
       choices: true,
+      countRequests: false,
     });
+  });
+
+  it("counting requests is off by default, and only stays on while free-time choices are on", () => {
+    const on = { on: true, mode: "backup", choices: true, countRequests: true };
+    expect(parseLocalFun(on).countRequests).toBe(true);
+    expect(parseLocalFun({ ...on, choices: false }).countRequests).toBe(false);
+    expect(parseLocalFun({ ...on, on: false }).countRequests).toBe(false);
+    expect(parseLocalFun({ ...on, countRequests: "yes" }).countRequests).toBe(false);
   });
 
   it("ignores anything it does not know and falls back to the safe value", () => {
