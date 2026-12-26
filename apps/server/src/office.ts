@@ -84,6 +84,9 @@ import {
 import { sharingSettings } from "./relay/sharing.ts";
 import { FeatureDesk } from "./work/feature-desk.ts";
 import { SqliteFeatureBook } from "./work/sqlite-feature-book.ts";
+import { DeskPlanner } from "./seats/desk-planner.ts";
+import { OfficeDesks } from "./seats/office-desks.ts";
+import { SqliteDeskBook } from "./seats/sqlite-desk-book.ts";
 import { SqliteSeatBook } from "./seats/sqlite-seat-book.ts";
 import { startTicker } from "./ticker.ts";
 import { githubPullRequestSource } from "./github/github-pull-requests.ts";
@@ -286,11 +289,20 @@ export async function startOffice({
   });
   // Rosa's door is opened further down; the projection reads what it published through this holder.
   const releasesNow: { current: Releases | undefined } = { current: undefined };
+  // Everyone's desk is planned in one pass and remembered beside the old seats, which stay for a rollback.
+  const deskBook = SqliteDeskBook.open(config.dbPath);
+  const officeDesks = new OfficeDesks({
+    planner: new DeskPlanner(deskBook, () => clock.now().getTime()),
+    bus,
+    team: () => team,
+    fileIds: () => new Set(roster.agents().map((agent) => agent.id)),
+  });
   const projection: OfficeProjection = new OfficeProjection({
     log,
     bus,
     clock,
     roster: liveRoster,
+    desks: officeDesks,
     featureNotes: {
       approvals: () => featureDesk.approvals(),
       names: () => featureDesk.names(),
@@ -735,6 +747,7 @@ export async function startOffice({
     eventLog: log,
     record: relay?.record ?? record,
     projection,
+    desks: officeDesks,
     bus,
     writeLog,
     team,
@@ -826,6 +839,7 @@ export async function startOffice({
       clearInterval(freeTimeTimer);
       localFun.stop();
       chatBook.close();
+      deskBook.close();
       alertBook.close();
       featureBook.close();
       hireBook.close();
