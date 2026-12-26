@@ -13,12 +13,12 @@ describe("connectionPieces (the three pieces of a Rosa connection)", () => {
     });
   });
 
-  it("names the list first when the project is not listed, and reads the others as unknown", () => {
+  it("says only 'not connected' when the project is not listed and GitHub was not looked at", () => {
     expect(connectionPieces(false)).toEqual({
       list: "missing",
       installed: "unknown",
       rule: "unknown",
-      missing: "not-listed",
+      missing: "not-connected",
     });
   });
 
@@ -77,12 +77,18 @@ describe("refusalWords (what the asking thread reads)", () => {
     expect(refusalWords("rule-skippable")).toMatch(/skip/);
   });
 
+  it("says the project is not connected yet and the owner installs the App first, never that anything is added", () => {
+    expect(refusalWords("not-connected")).toMatch(/not connected yet/);
+    expect(refusalWords("not-connected")).toMatch(/installs Rosa's App/);
+    expect(refusalWords("not-connected")).not.toMatch(/adding/);
+  });
+
   it("says the office is adding the project to the release list", () => {
     expect(refusalWords("not-listed")).toMatch(/release list/);
   });
 
   it("never carries a key, token or path", () => {
-    for (const code of ["not-listed", "not-installed", "no-rule", "rule-skippable"] as const)
+    for (const code of ["not-connected", "not-listed", "not-installed", "no-rule", "rule-skippable"] as const)
       expect(refusalWords(code)).not.toMatch(/token|key|\/|secret/i);
   });
 });

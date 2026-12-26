@@ -1,5 +1,5 @@
-import { refusalWords, type MissingPiece } from "./connection-pieces.ts";
 import { RELEASE_REQUEST_LIMITS, ROLE_TAGS, type ReleaseRequest } from "@parks-and-recs/core";
+import { refusalWords, type MissingPiece } from "./connection-pieces.ts";
 
 /** What the office has heard from a thread (never what it said): enough to compare with a request's claim. */
 export interface KnownThread {
@@ -21,7 +21,7 @@ export interface AskFacts {
   readonly connected: (repo: string) => boolean;
   /**
    * The first piece of the connection that is missing, when the office looked (connection-pieces). Left out, an
-   * unlisted project reads as "not on the release list" and a listed one as connected.
+   * unlisted project reads as "not connected yet" and a listed one as connected.
    */
   readonly missingPiece?: (repo: string) => MissingPiece | undefined;
   /** What the office heard from the thread named in the request, or nothing. */
@@ -83,7 +83,7 @@ function expiry({ askedAt, now }: AskFacts): AskOutcome | undefined {
 }
 
 function connectedProject({ request, connected, missingPiece }: AskFacts): AskOutcome | undefined {
-  const missing = missingPiece?.(request.repo) ?? (connected(request.repo) ? undefined : "not-listed");
+  const missing = missingPiece?.(request.repo) ?? (connected(request.repo) ? undefined : "not-connected");
   return missing === undefined ? undefined : { kind: "refused", missing, reason: refusalWords(missing) };
 }
 

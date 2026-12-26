@@ -34,8 +34,8 @@ describe("decideAsk (the checks, in order)", () => {
   it("refuses a project that is not connected", () => {
     expect(decideAsk(facts({ connected: () => false }))).toEqual({
       kind: "refused",
-      missing: "not-listed",
-      reason: refusalWords("not-listed"),
+      missing: "not-connected",
+      reason: refusalWords("not-connected"),
     });
   });
 

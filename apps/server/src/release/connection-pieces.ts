@@ -6,7 +6,7 @@
 export type PieceState = "ok" | "missing" | "unknown";
 
 /** Why a project is not connected, as a code (never free text, so nothing a thread wrote can reach a screen). */
-export type MissingPiece = "not-installed" | "not-listed" | "no-rule" | "rule-skippable";
+export type MissingPiece = "not-connected" | "not-installed" | "not-listed" | "no-rule" | "rule-skippable";
 
 /** What one read-only look at GitHub found for a project. Left out when the office could not look. */
 export interface ProjectReads {
@@ -50,6 +50,9 @@ function firstMissing(
   reads: ProjectReads | undefined,
 ): MissingPiece | undefined {
   if (installed === "missing") return "not-installed";
+  // Off the list and the office has not looked at GitHub yet: say only that the project is not connected,
+  // never that something is being added, which nothing does until the install is seen.
+  if (list === "missing" && installed === "unknown") return "not-connected";
   if (list === "missing") return "not-listed";
   if (rule === "missing") return reads?.appCanBypass === true ? "rule-skippable" : "no-rule";
   return undefined;
@@ -58,6 +61,8 @@ function firstMissing(
 /** What the asking thread reads, in plain words. Fixed sentences only: no key, token or path can reach it. */
 export function refusalWords(code: MissingPiece): string {
   switch (code) {
+    case "not-connected":
+      return "this project is not connected yet; the owner installs Rosa's App on it first";
     case "not-installed":
       return "the owner needs to install Rosa's App on this project; the office does the rest after that";
     case "not-listed":

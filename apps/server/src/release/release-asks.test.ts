@@ -41,7 +41,7 @@ interface Setup {
   asks: ReleaseAsks;
   book: SqliteAskBook;
   opened: { repo: string; version?: string; askedBy: AskedBy }[];
-  answers: { id: string; status: string; extra: { reason?: string; link?: string } }[];
+  answers: { id: string; status: string; extra: { reason?: string; link?: string; missing?: string } }[];
   said: string[];
   history: HistoryEntry[];
   state: {
@@ -195,7 +195,11 @@ describe("picking up requests", () => {
     await s.asks.take([row("a")]);
     expect(s.opened).toEqual([]);
     expect(s.answers).toEqual([
-      { id: "a", status: "refused", extra: { reason: refusalWords("not-listed") } },
+      {
+        id: "a",
+        status: "refused",
+        extra: { reason: refusalWords("not-connected"), missing: "not-connected" },
+      },
     ]);
   });
 
