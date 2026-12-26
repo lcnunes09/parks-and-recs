@@ -22,6 +22,7 @@ import type { LocalFunActions } from "./panels/LocalFunCard.tsx";
 import { ReleaseBoard } from "./panels/ReleaseBoard.tsx";
 import { ReleaseCard, type AskedPress, type InstallPress, type ReleasePress } from "./panels/ReleaseCard.tsx";
 import { ControlTowerTab } from "./panels/ControlTowerTab.tsx";
+import type { FreeTimeActions, RequestChoice, SeeRequest } from "./panels/RequestsGroup.tsx";
 import { KeyHelp } from "./panels/KeyHelp.tsx";
 import { OfflineBanner } from "./panels/OfflineBanner.tsx";
 import { ProjectsTab } from "./panels/ProjectsTab.tsx";
@@ -54,6 +55,7 @@ import { useQueueSiren } from "./alert/use-queue-siren.ts";
 import { useTabAlert } from "./alert/use-tab-alert.ts";
 import {
   ceoWords,
+  countedRequests,
   featureAsks,
   nameOf,
   nameOrId,
@@ -155,6 +157,8 @@ export interface AppProps {
   readonly officeCodeActions?: OfficeCodeActions;
   /** Local fun's switches and Check (local-fun-writer). Left out, the card only shows its state. */
   readonly localFunActions?: LocalFunActions;
+  /** Your answer to a request and a confirmed "Clear diary". Left out (as in tests), nothing can be sent. */
+  readonly freeTimeActions?: FreeTimeActions;
   /** Puts a cloud environment on your list (connect-every-project). */
   readonly onAddEnvironment?: (name: string) => void;
   /** Sends your press on a Release card (Release, Not now, Check again, edit). Left out (as in tests), the card only reads. */
@@ -195,6 +199,7 @@ export function App({
   onShowProjectUnder,
   officeCodeActions,
   localFunActions,
+  freeTimeActions,
   onAddEnvironment,
   onReleasePress,
   iconSvg,
@@ -366,8 +371,14 @@ export function App({
     const waitingRows = panelRows.filter((r) => !archive.agents.has(r.agentId));
     const modelQuestions = onAnswer === undefined ? [] : questions.filter((q) => q.tool === MODEL_TOOL);
     const openFeatures = features.filter((f) => !archive.keys.has(`feature:${f.project}/${f.name}`));
-    return needsYouQueue(waitingRows, modelQuestions, featureAsks(openFeatures, waitingRows));
-  }, [panelRows, archive, questions, onAnswer, features]);
+    // Requests only count when the owner turned "Count requests in Needs you" on; otherwise there are none to add.
+    const requestAsks = countedRequests(freeTime, localFun?.countRequests === true).map((r) => ({
+      agentId: r.agent,
+    }));
+    return needsYouQueue(waitingRows, modelQuestions, featureAsks(openFeatures, waitingRows), requestAsks);
+  }, [panelRows, archive, questions, onAnswer, features, freeTime, localFun]);
+  // "See request" in the Free-time log: back to the office, to that entry, ringed for two seconds.
+  const [seeRequest, setSeeRequest] = useState<SeeRequest | undefined>();
   // One number for everything that waits on you: the summary line, the panel, the tab, the lantern and the N key.
   const waitingOnYou = queue.count + officeCode.waiting.length + releaseNeedsYou(releases).length;
   // Pull requests ready to merge: their own count and list, read from the same GitHub reading as the row chips.
@@ -548,6 +559,16 @@ export function App({
           releaseCards={releases}
           onReviewRelease={setReleaseOpen}
           {...(officeCodeActions ? { onJoinAnswer: officeCodeActions.answer } : {})}
+          requests={freeTime.requests}
+          requestsCounted={localFun?.countRequests === true}
+          {...(freeTimeActions
+            ? {
+                onRequestAnswer: (id: string, choice: RequestChoice) => {
+                  freeTimeActions.answerRequest(id, choice);
+                },
+              }
+            : {})}
+          seeRequest={seeRequest}
           narrow={narrow}
           turn={turn}
           onOpenArchive={() => {
@@ -703,6 +724,10 @@ export function App({
                 localFunFailed={localFunFailed}
                 freeTime={freeTime}
                 {...(localFunActions ? { localFunActions } : {})}
+                onSeeRequest={(id) => {
+                  setView("office");
+                  setSeeRequest((before) => ({ id, tick: (before?.tick ?? 0) + 1 }));
+                }}
                 codeResult={codeResult}
                 phone={narrow}
                 releases={releases}

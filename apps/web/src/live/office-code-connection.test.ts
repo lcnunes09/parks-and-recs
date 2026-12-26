@@ -160,3 +160,19 @@ describe("Local fun in the connection", () => {
     ]);
   });
 });
+
+describe("answering requests and clearing a diary", () => {
+  it("sends the owner's answer and the confirmed clear as the office expects them, only on a live connection", () => {
+    const { connection, sent, say, open } = live();
+    expect(connection.answerRequest("r1", "accept")).toBe(false);
+    expect(connection.clearDiary("leo")).toBe(false);
+    open();
+    say(SNAPSHOT);
+    expect(connection.answerRequest("r1", "snooze")).toBe(true);
+    expect(connection.clearDiary("leo")).toBe(true);
+    expect(sent.slice(1).map((m) => JSON.parse(m) as unknown)).toEqual([
+      { type: "request_action", id: "r1", action: "snooze" },
+      { type: "diary_clear", agent: "leo" },
+    ]);
+  });
+});

@@ -853,6 +853,20 @@ export class OfficeConnection {
     return true;
   }
 
+  /** Your answer to a request from a free agent. It only records the answer in the office; nothing is done. */
+  answerRequest(id: string, action: "accept" | "decline" | "snooze"): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "request_action", id, action }));
+    return true;
+  }
+
+  /** Your confirmed "Clear diary" for one agent (the page asked you once, inside the card). */
+  clearDiary(agent: string): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "diary_clear", agent }));
+    return true;
+  }
+
   /** The Check button: the office asks the local service whether it answers and has the model. */
   checkLocalFun(): boolean {
     if (!this.live || this.socket === undefined) return false;
