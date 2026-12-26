@@ -47,7 +47,7 @@ import { startOfficeLife } from "./life/office-life.ts";
 import { AlertSettings } from "./alerts/alert-settings.ts";
 import { SqliteAlertBook } from "./alerts/sqlite-alert-book.ts";
 import { ProjectNameSettings } from "./project-names/project-names.ts";
-import { REAL_SCAN_FILES, scanComputer } from "./connections/computer-scan.ts";
+import { scanInWorker } from "./connections/scan-in-worker.ts";
 import { ConnectionSettings } from "./connections/connection-settings.ts";
 import { SqliteEnvironmentBook } from "./connections/sqlite-environment-book.ts";
 import { SqliteProjectNameBook } from "./project-names/sqlite-project-name-book.ts";
@@ -548,9 +548,9 @@ export async function startOffice({
     clock,
     sessions: () => projection.sessionSources(),
     // This computer's own checks (apps wired, session folders, hooks switched off): names and times only.
+    // Run in a thread of its own: on a slow drive the walk takes seconds and the office must keep answering.
     scan: (reportedProjects) =>
-      scanComputer({
-        files: REAL_SCAN_FILES,
+      scanInWorker({
         home: homedir(),
         env: process.env,
         now: clock.now().getTime(),

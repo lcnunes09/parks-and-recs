@@ -26,8 +26,11 @@ export interface ConnectionSettingsDeps {
   readonly setupLine?: () => string | undefined;
   /** The shared library address as last known, so the copy for a cloud project can end with its line. */
   readonly libraryAddress?: () => string | undefined;
-  /** What this computer says about its own connection, given the projects that have reported. Left out in tests. */
-  readonly scan?: (reportedProjects: readonly string[]) => ComputerScan;
+  /**
+   * What this computer says about its own connection, given the projects that have reported. It runs apart from the
+   * office (a disk walk can take many seconds on a slow drive and must never stop the office). Left out in tests.
+   */
+  readonly scan?: (reportedProjects: readonly string[]) => Promise<ComputerScan>;
 }
 
 /** How long a look at the computer's folders is reused, so a busy office does not read the disk on every note. */
@@ -46,6 +49,7 @@ export class ConnectionSettings {
   private readonly deps: ConnectionSettingsDeps;
   private expected: readonly string[];
   private told = "";
+  private scanning = false;
   private scanned: { readonly at: number; readonly result: ComputerScan } | undefined;
 
   constructor(deps: ConnectionSettingsDeps) {
@@ -54,22 +58,47 @@ export class ConnectionSettings {
     this.told = JSON.stringify(this.view());
   }
 
-  /** The computer's own checks, reused for half a minute. A failed look is a quiet empty one, never an error. */
+  /**
+   * The computer's own checks as last known, never waiting for the disk. A look older than half a minute starts a new
+   * one in the background (one at a time); when it finishes, every window is told if the card would now read
+   * differently. A failed look keeps what was known and is tried again later.
+   */
   private computer(sessions: readonly SessionSource[]): ComputerScan {
-    if (this.deps.scan === undefined) return NO_SCAN;
+    const scan = this.deps.scan;
+    if (scan === undefined) return NO_SCAN;
     const now = this.deps.clock.now().getTime();
-    if (this.scanned !== undefined && now - this.scanned.at < SCAN_REUSE_MS) return this.scanned.result;
-    let result = NO_SCAN;
-    try {
+    const fresh = this.scanned !== undefined && now - this.scanned.at < SCAN_REUSE_MS;
+    if (!fresh && !this.scanning) {
+      this.scanning = true;
       const reported = [
         ...new Set(sessions.filter((s) => s.runsIn !== "cloud").map((s) => s.project)),
       ].sort();
-      result = this.deps.scan(reported);
-    } catch {
-      // The disk could not be read: say nothing about this computer rather than guess.
+      // The attempt counts from now even when it fails, so a broken disk is not retried on every note.
+      this.scanned = { at: now, result: this.scanned?.result ?? NO_SCAN };
+      let looking: Promise<ComputerScan>;
+      try {
+        looking = scan(reported);
+      } catch (error) {
+        looking = Promise.reject(error instanceof Error ? error : new Error("scan failed"));
+      }
+      void looking
+        .then(
+          (result) => {
+            this.scanned = { at: this.deps.clock.now().getTime(), result };
+          },
+          () => {
+            // The disk could not be read: say nothing new about this computer rather than guess.
+          },
+        )
+        .then(() => {
+          this.scanning = false;
+          this.refresh();
+        })
+        .catch(() => {
+          this.scanning = false;
+        });
     }
-    this.scanned = { at: now, result };
-    return result;
+    return this.scanned?.result ?? NO_SCAN;
   }
 
   view(): Connections {

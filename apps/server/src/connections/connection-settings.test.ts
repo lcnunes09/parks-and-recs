@@ -16,7 +16,7 @@ function setup(
     lastEventAt: number;
     chat?: boolean;
   }[] = [],
-  scan?: (reported: readonly string[]) => ComputerScan,
+  scan?: (reported: readonly string[]) => Promise<ComputerScan>,
   clock: { now: () => Date } = { now: () => new Date(NOW) },
 ) {
   const bus = new InProcessEventBus<OfficeMessage>();
@@ -142,9 +142,15 @@ describe("the Connections the office keeps (connect-every-project)", () => {
       ],
       hooksOffProjects: ["notes"],
     };
+    /** Lets the scan that was started finish (it runs apart from the office, so it answers a moment later). */
+    const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
 
-    it("shows the apps, the projects that never reported and the project with hooks off", () => {
-      const { settings } = setup([{ project: "parks-and-recs", lastEventAt: NOW - 1000 }], () => scan);
+    it("shows the apps, the projects that never reported and the project with hooks off", async () => {
+      const { settings } = setup([{ project: "parks-and-recs", lastEventAt: NOW - 1000 }], () =>
+        Promise.resolve(scan),
+      );
+      settings.view();
+      await settle();
       const rows = settings.view().rows;
       expect(rows.find((r) => r.label === "Claude in the terminal")?.state).toBe("connected");
       expect(rows.find((r) => r.label === "Claude desktop app (Windows)")).toMatchObject({
@@ -156,7 +162,16 @@ describe("the Connections the office keeps (connect-every-project)", () => {
       expect(rows.some((r) => r.label === "parks-and-recs" && r.kind === "project")).toBe(false);
     });
 
-    it("hands the scan the projects this computer has reported, by name", () => {
+    it("never waits for the disk: the view answers at once and the scan is told to every window when done", async () => {
+      const { settings, messages } = setup([], () => Promise.resolve(scan));
+      // Nothing is known about this computer yet, and the office did not wait to find out.
+      expect(settings.view().rows.find((r) => r.label === "hub-site")).toBeUndefined();
+      await settle();
+      expect(messages).toContainEqual({ kind: "connections_changed" });
+      expect(settings.view().rows.find((r) => r.label === "hub-site")).toBeDefined();
+    });
+
+    it("hands the scan the projects this computer has reported, by name", async () => {
       let seen: readonly string[] = [];
       const { settings } = setup(
         [
@@ -165,38 +180,66 @@ describe("the Connections the office keeps (connect-every-project)", () => {
         ],
         (reported) => {
           seen = reported;
-          return scan;
+          return Promise.resolve(scan);
         },
       );
       settings.view();
+      await settle();
       // A cloud thread is not a folder on this computer, so only this computer's own projects are handed over.
       expect(seen).toEqual(["parks-and-recs"]);
     });
 
-    it("does not look at the disk more than once in half a minute, and never changes the Needs you count", () => {
+    it("does not look at the disk more than once in half a minute, never twice at the same time", async () => {
       let calls = 0;
       let now = NOW;
+      let finish: (() => void) | undefined;
       const { settings } = setup(
         [],
         () => {
           calls += 1;
-          return scan;
+          return new Promise<ComputerScan>((resolve) => {
+            finish = () => {
+              resolve(scan);
+            };
+          });
         },
         { now: () => new Date(now) },
       );
       settings.view();
       settings.view();
       expect(calls).toBe(1);
+      now += 40_000;
+      settings.view(); // the first look is still running: no second one starts beside it
+      expect(calls).toBe(1);
+      finish?.();
+      await settle();
+      settings.view();
+      expect(calls).toBe(1); // finished just now, so it is fresh
       now += 31_000;
       settings.view();
       expect(calls).toBe(2);
     });
 
-    it("still answers when the scan fails, with what it can say without it", () => {
-      const { settings } = setup([], () => {
-        throw new Error("disk");
-      });
-      expect(settings.view()).toMatchObject({ rows: [] });
+    it("still answers when the scan fails, keeps what it knew, and tries again later", async () => {
+      let fail = false;
+      let now = NOW;
+      const { settings } = setup(
+        [],
+        () => (fail ? Promise.reject(new Error("disk")) : Promise.resolve(scan)),
+        { now: () => new Date(now) },
+      );
+      settings.view();
+      await settle();
+      fail = true;
+      now += 31_000;
+      expect(settings.view().rows.find((r) => r.label === "hub-site")).toBeDefined();
+      await settle();
+      expect(settings.view().rows.find((r) => r.label === "hub-site")).toBeDefined();
+      fail = false;
+      now += 31_000;
+      settings.view();
+      await settle();
+      expect(settings.view().rows.find((r) => r.label === "hub-site")).toBeDefined();
     });
   });
 });
