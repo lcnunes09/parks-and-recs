@@ -35,24 +35,32 @@ itself, with nothing to paste again after the first time.
 - **The office shows who is current.** Each project on Connections shows "Reading rules v9" (current), "Rules v7, 2
   behind" or "Not read yet". A thread's row says so quietly only when its project is behind. What the office learns
   is only the project name and the rules version the command read.
-- **Projects with a repository can carry the line themselves.** Connections offers a ready request that any thread of
-  that project can act on: open a pull request adding a short Parks & Recs section with the line to the
-  repository's own instructions file. The owner merges it; a thread never merges. Rules still never include the
-  address or the key.
+- **The line is placed automatically wherever it can be.** Every cloud environment already runs the office's setup
+  when it starts, and that setup already installs the reporter. It now also writes the permanent line into the
+  instructions file of that cloud computer itself, so every thread in that environment, in any project, with or
+  without a repository, reads it with nothing pasted. (Whether cloud threads load that file is checked first,
+  task 1.1.)
+- **Repositories can carry the line too, without being asked.** When the rules command runs in a project whose
+  repository's own instructions file lacks the line, it tells that thread to open one small pull request adding a
+  short Parks & Recs section, and nothing more. The thread never merges it. This is the backup that keeps the line
+  even if the environment is rebuilt, and the way a project that is also used outside the cloud gets it.
 - **The guide moves to version 9.** The public guide describes the one line and what the command does; the block that
   is fetched is the same single list of rules as today, so the guide, the computer's copy and the fetched text can
   never disagree.
 
-## What still needs one human click (and cannot be removed)
+## The one step that stays human
 
-- **Paste the one line once** into each cloud project that has no repository (never again after that).
-- **Paste the one line once** into each existing cloud project to replace the old 18-line block (or merge the
-  pull request below for projects with a repository).
-- **Merge the pull request** that adds the line to a repository's instructions file (one per repository project).
-- **Release, then `parks-update`.** Nothing reaches the relay or the cloud reporter before the owner publishes a
-  release and updates (the reporter is republished as part of the update).
-- **If a cloud environment blocks the relay's address**, allow it once in that environment's network setting. This is
-  checked first (task 1.1); if it cannot be done, that environment keeps the old pasted block.
+- **Projects with no repository:** add the office's cloud setup line to the project's cloud environment, once. This
+  is the same line that lets the office see that environment at all, so an environment already showing in the office
+  has nothing left to do. No project instructions are pasted, ever, and nothing needs repeating when rules change.
+- **If cloud threads turn out not to load the cloud computer's own instructions file** (checked first, task 1.1), the
+  single step becomes: paste the one permanent line into that project's instructions, once. Nothing else changes.
+- **Projects with a repository** need no step at all for the rules to work. Merging the optional pull request is
+  the owner's usual merge (a thread never merges); the rules work without it.
+- **Always, after this ships:** publish a release and run `parks-update`, which republishes the relay and reporter.
+  This is how every office update already works, not a new step.
+- **If an environment blocks the relay's address**, it is allowed once in that environment's network setting. The
+  first check tells us whether any environment needs this.
 
 ## Does this need a release? Yes, one.
 
@@ -94,9 +102,8 @@ Connections change. Until the release, nothing about threads changes.
    with the address fetched separately.
 3. **Cap on the fetched rules.** Recommended: keep today's 18-line cap. Alternative: lift it now that the text is
    fetched (costs more context in every thread).
-4. **How the repository line gets added.** Recommended: Connections offers a request the owner copies into any
-   thread of that project; the thread opens the pull request. Alternative: a thread that sees the line missing offers
-   it by itself.
+4. **How the line is placed.** Recommended: automatically by the cloud setup, with an automatic pull request as the
+   backup for repositories (the owner merges). Alternative: only by the owner pasting it (more steps, nothing to trust).
 5. **Where "behind" shows.** Recommended: Connections always; a thread's row only when behind. Alternative:
    Connections only.
 6. **A failed read.** Recommended: the thread says so once and carries on with the fixed rules, as written above.

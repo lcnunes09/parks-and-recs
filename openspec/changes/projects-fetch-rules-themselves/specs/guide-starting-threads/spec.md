@@ -16,9 +16,27 @@ for every project and every rules change.
 - **WHEN** the line is read in the public guide, a pull request or a project's instructions
 - **THEN** it holds no network address, key or library address
 
+#### Scenario: The line arrives without pasting
+- **WHEN** a cloud environment starts with the office's setup
+- **THEN** the line is already in that computer's instructions and no project pastes anything
+
 #### Scenario: The command is missing
 - **WHEN** a thread starts where the reporter is not installed
 - **THEN** it follows the fixed rules in the line and tells the owner once that this project is not connected
+
+### Requirement: The only manual step is named
+The guide SHALL name the single step that can remain manual and nothing else: for a project with no repository, adding
+the cloud setup line to its environment once (already done for any environment the office can see), or, only where
+cloud threads do not read the placed line, pasting the one permanent line once. It SHALL say nothing needs repeating
+when rules change.
+
+#### Scenario: A project with no repository
+- **WHEN** the owner reads the guide for such a project
+- **THEN** it names that one step and says no other step exists
+
+#### Scenario: A rules change
+- **WHEN** the rules change
+- **THEN** the guide says no step is needed in any project
 
 ### Requirement: The safest rules stay in the line itself
 The line SHALL itself state the rules that must hold even if the fetched text is missing, wrong or ignored: never

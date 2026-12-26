@@ -19,6 +19,40 @@ public key before printing anything, and SHALL print nothing but one fixed sente
 - **WHEN** the relay answers with rules older than the newest version this computer has already read
 - **THEN** the command refuses them with one fixed sentence and keeps what it read before
 
+### Requirement: The cloud setup places the line itself
+The office's cloud setup SHALL, when it installs the reporter, also place the permanent line in the instructions of that
+cloud computer, adding it only if absent and leaving every other word untouched. It SHALL never block a session if
+this fails, and SHALL put no address or key in the line.
+
+#### Scenario: A fresh environment
+- **WHEN** a cloud environment starts with the setup
+- **THEN** its instructions hold the line once, and every thread in any project there reads it
+
+#### Scenario: Already there
+- **WHEN** the setup runs again
+- **THEN** the line is not added twice and nothing else changes
+
+#### Scenario: It cannot be placed
+- **WHEN** the instructions file cannot be written
+- **THEN** setup finishes, says in one sentence the line was not placed, and the office shows the project as not reading the rules
+
+### Requirement: A repository gets the line by pull request, automatically
+When the rules command runs in a project whose repository's own instructions file lacks the line, it SHALL tell the
+thread to open one small pull request that adds a short Parks & Recs section and changes nothing else. The thread
+SHALL never merge it and SHALL not overwrite existing text; any difference is reported instead.
+
+#### Scenario: Line missing
+- **WHEN** the command runs in a repository without the line
+- **THEN** the thread opens one pull request adding only the section, and waits for the owner
+
+#### Scenario: Line present
+- **WHEN** the repository already has the line
+- **THEN** the command says nothing about a pull request
+
+#### Scenario: A thread never merges it
+- **WHEN** the pull request is green
+- **THEN** the thread reports it to the owner and does not merge
+
 ### Requirement: A failed read never blocks a thread
 The rules command SHALL never stop a session. When the relay cannot be reached, answers late, answers with nothing, or
 the reporter is out of date, it SHALL print one plain sentence with the reason and finish, and the thread SHALL carry

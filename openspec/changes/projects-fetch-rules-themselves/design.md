@@ -58,7 +58,16 @@
    reports.
 10. **Guide version 9.** `GUIDE_CHANGES` gains the entry; the 18-line test now applies to the fetched list; a new
     test proves the guide document, the Connections copy and the command output all render from the same constants.
-11. **Local computers.** `parks-update` and the setup command keep writing the full rules block into the personal
+11. **Placing the line, automatically.** The reporter's cloud `install` step (already run by the stable setup line)
+    gains `placeLine()`: append `BOOTSTRAP_LINE` between two marker comments to the cloud computer's own
+    `~/.claude/CLAUDE.md` if the markers are absent; idempotent, never rewrites other text, failure is non-fatal and
+    reported as `line_not_placed`. **Not verified:** that a cloud session loads that file. Task 1.1 proves it with a
+    real thread; if not, the fallback is the single manual paste named in the proposal, and `placeLine()` is dropped.
+12. **Automatic repository pull request.** `rules` also checks the working repository's instructions file for the
+    marker. If missing it prints one fixed instruction (after the rules) telling the thread to open the small
+    pull request, with the exact section text from `BOOTSTRAP_LINE`. The thread owns the git work; the office
+    never writes into a repository. The rules forbid merging, so the merge stays the owner's.
+13. **Local computers.** `parks-update` and the setup command keep writing the full rules block into the personal
     instructions from the same list (sign-off point 1). No fetch is needed there.
 
 ## Alternatives considered
