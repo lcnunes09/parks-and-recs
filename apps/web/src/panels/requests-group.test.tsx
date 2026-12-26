@@ -70,6 +70,13 @@ describe("the Requests group", () => {
     ]);
   });
 
+  it("offers no Snooze on a request that already came back from one (it can be snoozed only once)", () => {
+    show([{ ...juggle, snoozedBefore: true }], { onAnswer: vi.fn() });
+    expect(screen.getByRole("button", { name: "Accept Leo's request" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Decline Leo's request" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Snooze Leo's request" })).toBeNull();
+  });
+
   it("says once, under the group, that accepting only records the answer", () => {
     show([juggle, lake]);
     expect(screen.getAllByText("Accepting only records your answer. Nothing is done for you.")).toHaveLength(

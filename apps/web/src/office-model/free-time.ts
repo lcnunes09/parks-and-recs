@@ -12,7 +12,7 @@ export interface FreeTimeLogRow {
   /** Where it happened in words ("the lakeside park", "on the floor"). */
   readonly place: string;
   readonly at: number;
-  /** Set when the wish was filed as a request in For you. */
+  /** Set when the wish was filed as a request in the Requests group. */
   readonly requestId?: string;
 }
 
@@ -113,6 +113,7 @@ function parseRequest(value: unknown): RequestRow | undefined {
     at,
     openedAt,
     ...(isTime(answeredAt) ? { answeredAt } : {}),
+    ...(value.snoozedBefore === true ? { snoozedBefore: true as const } : {}),
   };
 }
 
@@ -158,6 +159,8 @@ export interface RequestRow {
   /** When it last became open. */
   readonly openedAt: number;
   readonly answeredAt?: number;
+  /** It was snoozed once already: no second Snooze is offered. */
+  readonly snoozedBefore?: true;
 }
 
 /** One open want of an agent, in its own words. */

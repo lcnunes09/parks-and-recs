@@ -126,8 +126,8 @@ export function DiaryPanel({ name, rows, now, onClose, onClear }: DiaryPanelProp
         <p className="quiet empty">Nothing here yet.</p>
       ) : (
         <ul>
-          {rows.map((row) => (
-            <li key={`${row.label}-${String(row.lastAt)}`}>
+          {rows.map((row, index) => (
+            <li key={`${String(index)}-${row.label}-${String(row.lastAt)}`}>
               <span className="star" aria-label={row.favourite ? "Favourite" : undefined}>
                 {row.favourite ? "★" : ""}
               </span>

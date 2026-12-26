@@ -138,6 +138,19 @@ describe("FreeTime.view for the screens", () => {
     expect(free.view().requests.map((r) => r.state)).toEqual(["open"]);
   });
 
+  it("marks a request that came back from a snooze, so the window can drop Snooze", async () => {
+    const { free, clock } = setup({ wish: "I want to see a real beach" });
+    await free.wanted(request());
+    const id = free.requests()[0]?.id ?? "";
+    expect(free.view().requests[0]?.snoozedBefore).toBeUndefined();
+    free.act(id, "snooze");
+    clock.now += 25 * 3_600_000;
+    free.tick();
+    const row = free.view().requests[0];
+    expect(row?.state).toBe("open");
+    expect(row?.snoozedBefore).toBe(true);
+  });
+
   it("lists up to three open wants per agent with when they were said, and nothing for closed ones", async () => {
     const { free, clock, asker } = setup({ wish: "I want a coffee", want: "Company for a walk" });
     await free.wanted(request());

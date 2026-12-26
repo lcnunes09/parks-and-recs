@@ -135,6 +135,18 @@ describe("parseFreeTimeView, the screens", () => {
   });
 });
 
+describe("a request that was snoozed once", () => {
+  it("is read with its flag, and without it for a request never snoozed", () => {
+    const view = parseFreeTimeView({
+      log: [],
+      notShownToday: 0,
+      requests: [request({ snoozedBefore: true }), request({ id: "r2" })],
+    });
+    expect(view?.requests[0]?.snoozedBefore).toBe(true);
+    expect(view?.requests[1]?.snoozedBefore).toBeUndefined();
+  });
+});
+
 describe("requestsShown", () => {
   it("shows open ones, newest first, then the ones answered today, and drops older answers", () => {
     const rows = [

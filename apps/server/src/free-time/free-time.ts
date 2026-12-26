@@ -103,6 +103,8 @@ export interface FreeTimeRequestRow {
   readonly openedAt: number;
   /** When the owner answered it, if she did. */
   readonly answeredAt?: number;
+  /** True once it has been snoozed: the office allows only one snooze, so a window offers no second. */
+  readonly snoozedBefore?: true;
 }
 
 /** One open want of an agent, in its own words. */
@@ -247,6 +249,7 @@ export class FreeTime {
         at: r.createdAt,
         openedAt: r.openedAt ?? r.createdAt,
         ...(r.answeredAt === undefined ? {} : { answeredAt: r.answeredAt }),
+        ...(r.wasSnoozed === true ? { snoozedBefore: true as const } : {}),
       }));
   }
 

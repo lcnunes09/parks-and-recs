@@ -157,15 +157,17 @@ export function RequestsGroup({ requests, rows, now, counted, onAnswer, see }: R
                           >
                             Decline
                           </button>
-                          <button
-                            type="button"
-                            aria-label={`Snooze ${name}'s request`}
-                            onClick={() => {
-                              onAnswer(request.id, "snooze");
-                            }}
-                          >
-                            Snooze
-                          </button>
+                          {request.snoozedBefore !== true && (
+                            <button
+                              type="button"
+                              aria-label={`Snooze ${name}'s request`}
+                              onClick={() => {
+                                onAnswer(request.id, "snooze");
+                              }}
+                            >
+                              Snooze
+                            </button>
+                          )}
                         </div>
                       )}
                     </>
