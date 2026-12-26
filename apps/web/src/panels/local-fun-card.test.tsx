@@ -32,7 +32,7 @@ describe("the Local fun card: its chip and switch", () => {
   it("is one card named Local fun with its state as a word and a shape, announced politely", () => {
     setup(OFF);
     const card = screen.getByRole("region", { name: "Local fun" });
-    const chip = within(card).getByRole("status", { name: /Local fun state/ });
+    const chip = within(card).getByText("Off").closest("[data-state]") as HTMLElement;
     expect(chip.textContent).toContain("Off");
     expect(chip.querySelector("[aria-hidden='true']")).not.toBeNull(); // the shape; the word carries the meaning
     expect(chip.getAttribute("aria-live")).toBe("polite");
@@ -165,7 +165,7 @@ describe("the Local fun card: facts and buttons", () => {
 describe("the Local fun card: when it is not available", () => {
   it("gives one reason and one next step, tells what the office does meanwhile, and stays calm", () => {
     setup({ ...READY, chip: "unavailable", reason: "down" });
-    const why = screen.getByRole("status", { name: "Why Local fun is not available" });
+    const why = screen.getByRole("group", { name: "Why Local fun is not available" });
     expect(why.textContent).toContain("The service is not running.");
     expect(why.textContent).toContain("Start it with the setup guide, then press Check.");
     expect(why.textContent).toContain("The office is using paid or written lines meanwhile.");
@@ -179,7 +179,7 @@ describe("the Local fun card: when it is not available", () => {
 
   it("adds nothing when it is off or ready", () => {
     setup(READY);
-    expect(screen.queryByRole("status", { name: "Why Local fun is not available" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Why Local fun is not available" })).toBeNull();
   });
 });
 

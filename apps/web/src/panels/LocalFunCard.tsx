@@ -84,9 +84,8 @@ export function LocalFunCard({ view, now, actions, phone = false }: LocalFunCard
         <span
           className="local-chip"
           data-state={view.chip}
-          role="status"
           aria-live="polite"
-          aria-label={`Local fun state: ${chipWords(view.chip)}`}
+          data-label={`Local fun state: ${chipWords(view.chip)}`}
         >
           <i aria-hidden="true">{SHAPE[view.chip]}</i>
           {chipWords(view.chip)}
@@ -198,7 +197,12 @@ export function LocalFunCard({ view, now, actions, phone = false }: LocalFunCard
         <dd>{view.on ? checked : "Never"}</dd>
       </dl>
       {why !== undefined && (
-        <div className="local-why" role="status" aria-label="Why Local fun is not available">
+        <div
+          className="local-why"
+          role="group"
+          aria-live="polite"
+          aria-label="Why Local fun is not available"
+        >
           <b>{why.reason}</b> {why.step} The office is using paid or written lines meanwhile.
         </div>
       )}
@@ -229,7 +233,7 @@ export function LocalFunCard({ view, now, actions, phone = false }: LocalFunCard
         </p>
       )}
       {routine && (
-        <p className="local-calm" role="status">
+        <p className="local-calm" aria-live="polite">
           {ROUTINE}
         </p>
       )}

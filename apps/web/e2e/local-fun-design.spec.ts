@@ -72,7 +72,7 @@ for (const view of VIEWS) {
 
       // Off, the way every office starts: nothing local happens, the rows below are greyed.
       if ((await main.getAttribute("aria-checked")) === "true") await main.click();
-      await expect(card.getByRole("status", { name: /Local fun state: Off/ })).toBeVisible();
+      await expect(card.locator(`[data-label="Local fun state: Off"]`)).toBeVisible();
       await expect(card.getByRole("note", { name: "Closed off, always" })).toBeVisible();
       await expect(free).toBeDisabled();
       await shot("off");
@@ -85,7 +85,7 @@ for (const view of VIEWS) {
 
       // Ready: the stand-in service answers and lists the model.
       await card.getByRole("button", { name: "Turn on" }).click();
-      await expect(card.getByRole("status", { name: /Local fun state: Ready/ })).toBeVisible();
+      await expect(card.locator(`[data-label="Local fun state: Ready"]`)).toBeVisible();
       await expect(card.getByRole("group", { name: "Local fun facts" })).toContainText("qwen3:14b");
       await shot("ready");
 
@@ -98,9 +98,9 @@ for (const view of VIEWS) {
       // Not available: amber, one reason, one step, and no Needs you entry.
       answering = false;
       await card.getByRole("button", { name: "Check" }).click();
-      const chip = card.getByRole("status", { name: /Local fun state: Not available/ });
+      const chip = card.locator(`[data-label="Local fun state: Not available"]`);
       await expect(chip).toBeVisible();
-      await expect(card.getByRole("status", { name: "Why Local fun is not available" })).toContainText(
+      await expect(card.getByRole("group", { name: "Why Local fun is not available" })).toContainText(
         "The service is not running.",
       );
       await expect(chip).toHaveAttribute("data-state", "unavailable"); // amber by its own style, never red
