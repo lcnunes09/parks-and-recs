@@ -301,7 +301,11 @@ export function LocalFunCard({
         />
       </div>
       <p className={`hint${view.choices ? "" : " greyed"}`}>
-        {view.choices ? "Off: requests stay quiet. On: they count in Needs you." : "Needs free time on."}
+        {!view.choices
+          ? "Needs free time on."
+          : view.countRequests
+            ? "Open requests count in Needs you, light the lantern and show in the tab count. Turn off to make them quiet again."
+            : "Off: requests stay quiet. They never count, light the lantern or make a sound."}
       </p>
       {freeTime !== undefined && (
         <FreeTimeLog

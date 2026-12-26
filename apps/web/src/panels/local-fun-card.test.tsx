@@ -372,7 +372,9 @@ describe("the Local fun card: counting requests", () => {
     const counting = screen.getByRole("switch", { name: SWITCH });
     expect(counting.getAttribute("aria-checked")).toBe("false");
     expect((counting as HTMLButtonElement).disabled).toBe(false);
-    expect(screen.getByText("Off: requests stay quiet. On: they count in Needs you.")).toBeTruthy();
+    expect(
+      screen.getByText("Off: requests stay quiet. They never count, light the lantern or make a sound."),
+    ).toBeTruthy();
     const switches = screen.getAllByRole("switch").map((s) => s.getAttribute("aria-label"));
     expect(switches.indexOf(SWITCH)).toBe(switches.indexOf("Let agents do what they like in free time") + 1);
   });
@@ -390,6 +392,11 @@ describe("the Local fun card: counting requests", () => {
     const actions = setup({ ...READY, choices: true, countRequests: true });
     const counting = screen.getByRole("switch", { name: SWITCH });
     expect(counting.getAttribute("aria-checked")).toBe("true");
+    expect(
+      screen.getByText(
+        "Open requests count in Needs you, light the lantern and show in the tab count. Turn off to make them quiet again.",
+      ),
+    ).toBeTruthy();
     fireEvent.click(counting);
     expect(actions.change).toHaveBeenCalledWith({ countRequests: false });
   });

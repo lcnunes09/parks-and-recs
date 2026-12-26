@@ -3,6 +3,8 @@ import {
   NO_FREE_TIME,
   chatIsPaused,
   countedRequests,
+  askedYou,
+  dayTimeWords,
   diaryOf,
   expiresWords,
   notShownWords,
@@ -10,6 +12,7 @@ import {
   requestAgeWords,
   requestAnswerWords,
   requestsShown,
+  saidWords,
   treatmentWords,
   wantsOf,
   type RequestRow,
@@ -226,5 +229,39 @@ describe("chatIsPaused", () => {
     expect(chatIsPaused(view, NOON)).toBe(true);
     expect(chatIsPaused(view, NOON + HOUR)).toBe(false);
     expect(chatIsPaused(NO_FREE_TIME, NOON)).toBe(false);
+  });
+});
+
+describe("when something was said or done, in words", () => {
+  const at = (day: number, h: number, m: number) => new Date(2026, 11, day, h, m).getTime();
+  const NOW_AT = at(26, 15, 0);
+
+  it("says the time for today, 'yesterday', or how many days ago", () => {
+    expect(dayTimeWords(at(26, 14, 41), NOW_AT)).toMatch(/^Today \d/);
+    expect(dayTimeWords(at(25, 23, 0), NOW_AT)).toBe("Yesterday");
+    expect(dayTimeWords(at(22, 9, 0), NOW_AT)).toBe("4 days ago");
+    expect(saidWords(at(26, 14, 41), NOW_AT, false)).toMatch(/^Said \d/);
+    expect(saidWords(at(25, 10, 0), NOW_AT, false)).toBe("Said yesterday");
+  });
+
+  it("adds 'asked you' for a want the agent also put to the owner as a request", () => {
+    expect(saidWords(at(26, 14, 5), NOW_AT, true)).toMatch(/ · asked you$/);
+    expect(saidWords(at(26, 14, 5), NOW_AT, false)).not.toContain("asked you");
+  });
+});
+
+describe("askedYou", () => {
+  const want = { agent: "leo", text: "Learn to juggle!", at: 1 };
+  const view = (requests: RequestRow[]) => ({ ...NO_FREE_TIME, requests });
+
+  it("matches a still-waiting request from the same agent for the same thing, ignoring case and punctuation", () => {
+    expect(askedYou(view([request({ text: "learn to juggle" })]), want)).toBe(true);
+    expect(askedYou(view([request({ text: "learn to juggle", state: "snoozed" })]), want)).toBe(true);
+  });
+
+  it("does not match another agent, another thing, or a request that was answered", () => {
+    expect(askedYou(view([request({ agent: "kenji", text: "learn to juggle" })]), want)).toBe(false);
+    expect(askedYou(view([request({ text: "a kite" })]), want)).toBe(false);
+    expect(askedYou(view([request({ text: "learn to juggle", state: "declined" })]), want)).toBe(false);
   });
 });

@@ -246,3 +246,41 @@ export const diaryOf = (view: FreeTimeView, agent: string): readonly DiaryRow[] 
 /** The hour's chat lines are used up, and the hour has not turned yet. */
 export const chatIsPaused = (view: FreeTimeView, now: number): boolean =>
   view.chatPausedUntil !== undefined && now < view.chatPausedUntil;
+
+const clockWords = (at: number): string =>
+  new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const dayGap = (at: number, now: number): number => {
+  const start = (t: number) => new Date(new Date(t).toDateString()).getTime();
+  return Math.round((start(now) - start(at)) / DAY_MS);
+};
+
+/** "Today 2:41", "Yesterday", "4 days ago": a time column for the diary. */
+export function dayTimeWords(at: number, now: number): string {
+  const gap = dayGap(at, now);
+  if (gap <= 0) return `Today ${clockWords(at)}`;
+  return gap === 1 ? "Yesterday" : `${String(gap)} days ago`;
+}
+
+/** "Said 2:41 pm", "Said yesterday", with "· asked you" when the agent also put it to the owner as a request. */
+export function saidWords(at: number, now: number, asked: boolean): string {
+  const gap = dayGap(at, now);
+  const when = gap <= 0 ? clockWords(at) : gap === 1 ? "yesterday" : `${String(gap)} days ago`;
+  return `Said ${when}${asked ? " · asked you" : ""}`;
+}
+
+const plain = (text: string): string =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** The agent also asked the owner for this want, and that request still waits (open or snoozed). */
+export function askedYou(view: FreeTimeView, want: WantRow): boolean {
+  return view.requests.some(
+    (r) =>
+      r.agent === want.agent &&
+      (r.state === "open" || r.state === "snoozed") &&
+      plain(r.text) === plain(want.text),
+  );
+}

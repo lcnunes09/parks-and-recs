@@ -224,8 +224,10 @@ export {
 } from "./local-fun.ts";
 export {
   NO_FREE_TIME,
+  askedYou,
   chatIsPaused,
   countedRequests,
+  dayTimeWords,
   diaryOf,
   expiresWords,
   notShownWords,
@@ -233,6 +235,7 @@ export {
   requestAgeWords,
   requestAnswerWords,
   requestsShown,
+  saidWords,
   treatmentWords,
   wantsOf,
   type DiaryRow,

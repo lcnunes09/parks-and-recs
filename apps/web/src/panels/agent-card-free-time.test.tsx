@@ -45,11 +45,27 @@ describe("the agent card: wants and diary (local-free-time-choices)", () => {
       expect.stringContaining("A walk by the lake"),
       expect.stringContaining("Someone to read with"),
     ]);
-    expect(items[0]?.textContent).toContain("5 min ago");
+    expect(items[0]?.textContent).toMatch(/Said \d/);
     expect(screen.queryByText("Not Iris's want")).toBeNull();
     const labels = [...document.querySelectorAll("dt")].map((dt) => dt.textContent);
     expect(labels.indexOf("Doing now")).toBeLessThan(labels.indexOf("Wants"));
     expect(labels.indexOf("Wants")).toBeLessThan(labels.indexOf("Diary"));
+  });
+
+  it("marks a want the agent also asked the owner for", () => {
+    show(
+      view({
+        wants,
+        requests: [
+          { id: "r1", agent: "iris", text: "a walk by the lake", state: "open", at: NOW, openedAt: NOW },
+        ],
+      }),
+    );
+    const items = within(screen.getByText("Wants").nextElementSibling as HTMLElement).getAllByRole(
+      "listitem",
+    );
+    expect(items[0]?.textContent).toContain("· asked you");
+    expect(items[1]?.textContent).not.toContain("asked you");
   });
 
   it("says in one quiet line when there are no open wants", () => {
@@ -65,13 +81,28 @@ describe("the agent card: wants and diary (local-free-time-choices)", () => {
     const rows = within(panel).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
     expect(rows[0]?.textContent).toContain("Coffee with a view");
-    expect(rows[0]?.textContent).toContain("3 times");
+    expect(rows[0]?.textContent).toContain("3×");
     expect(within(rows[0] as HTMLElement).getByText("★")).toBeTruthy();
-    expect(rows[0]?.textContent).toContain("10 min ago");
+    expect(rows[0]?.textContent).toContain("Today");
     expect(within(rows[1] as HTMLElement).queryByText("★")).toBeNull();
     expect(screen.queryByText("Not Iris's diary")).toBeNull();
-    fireEvent.click(within(panel).getByRole("button", { name: "Close diary" }));
+    expect(within(panel).queryByRole("button", { name: "Close diary" })).toBeNull(); // the link closes it
+    fireEvent.click(screen.getByRole("button", { name: "Close Iris's diary" }));
     expect(screen.queryByRole("region", { name: "Iris's diary" })).toBeNull();
+  });
+
+  it("puts Clear diary below the rows, and the question below that, in the calm amber box", () => {
+    show(view({ diary }), { clear: vi.fn() });
+    fireEvent.click(screen.getByRole("button", { name: "Open Iris's diary" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear diary" }));
+    const list = screen.getByRole("region", { name: "Iris's diary" }).querySelector("ul") as HTMLElement;
+    const clear = screen.getByRole("button", { name: "Clear diary" });
+    const ask = screen.getByRole("alertdialog");
+    const after = (a: Element, b: Element) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(after(list, clear)).toBeTruthy();
+    expect(after(clear, ask)).toBeTruthy();
+    expect(ask.className).toContain("calm");
+    expect(ask.textContent).toContain("It cannot be undone.");
   });
 
   it("says there is nothing yet for an empty diary and cannot clear it", () => {

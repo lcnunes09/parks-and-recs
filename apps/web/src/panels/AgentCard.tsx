@@ -154,6 +154,7 @@ export function AgentCard({
           <WantsRows
             name={nameOf(row)}
             wants={wantsOf(freeTime, row.agentId)}
+            freeTime={freeTime}
             now={now}
             off={!freeTimeOn}
             diaryOpen={diaryOpen}
@@ -261,9 +262,7 @@ export function AgentCard({
           name={nameOf(row)}
           rows={diaryOf(freeTime, row.agentId)}
           now={now}
-          onClose={() => {
-            setDiaryOpen(false);
-          }}
+          off={!freeTimeOn}
           onClear={
             onClearDiary === undefined
               ? undefined

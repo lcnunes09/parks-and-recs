@@ -7262,6 +7262,9 @@ li.merged .ready-meta {
   list-style: none;
   margin: 0;
   padding: 0;
+  /* On a short window the list scrolls inside the group, so the fixed line below it stays in view. */
+  max-height: min(18rem, 24vh);
+  overflow-y: auto;
 }
 .request {
   padding: 0.45rem 0 0.25rem;
@@ -7331,7 +7334,10 @@ li.merged .ready-meta {
 .request-buttons button {
   min-height: 32px;
   padding: 0.15rem 0.8rem;
+  border: 1px solid var(--line);
   border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
 }
 .request-buttons button.primary {
   background: var(--local-switch-on, #2eaa68);
@@ -7339,6 +7345,10 @@ li.merged .ready-meta {
   color: #04210f;
 }
 .request-fixed {
+  /* Sticks to the foot of the scrolling panel, so a short window still shows it. */
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
   margin: 0.4rem 0 0;
   font-size: 0.72rem;
   color: var(--muted);
@@ -7452,12 +7462,28 @@ li.merged .ready-meta {
   padding: 0.8rem;
   text-align: center;
 }
+.diary-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.35rem 0.6rem;
+  border-top: 1px solid var(--line);
+}
+.diary-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link, var(--request-ink));
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* A calm amber box, not the orange of what waits on you. */
 .diary-confirm {
   margin: 0.5rem 0.6rem;
   padding: 0.5rem 0.6rem;
-  border: 1px solid var(--orange);
+  border: 1px solid #c9822b88;
   border-radius: 10px;
-  background: var(--ask-tint);
+  background: #f7dc7a22;
   font-size: 0.8rem;
 }
 .diary-confirm p {

@@ -77,6 +77,8 @@ interface Patch {
   readonly counting?: boolean;
   readonly diary?: boolean;
   readonly paused?: boolean;
+  /** Free-time choices off: the count switch is greyed. */
+  readonly choicesOff?: boolean;
 }
 
 /** Draws the office with sample free-time facts: the real snapshot, with these parts replaced. */
@@ -92,7 +94,7 @@ async function open(page: Page, patch: Patch = {}) {
   const localFun = {
     on: true,
     mode: "backup",
-    choices: true,
+    choices: patch.choicesOff !== true,
     countRequests: patch.counting === true,
     chip: "ready",
     today: 3,
@@ -189,9 +191,11 @@ for (const view of VIEWS) {
       await expect(card.getByText("A walk by the lake")).toBeVisible();
       await card.screenshot({ path: `${SHOTS}/agent-card-wants-${view.name}-${scheme}.png` });
       await card.getByRole("button", { name: "Open Leo's diary" }).click();
+      await expect(card.getByRole("button", { name: "Close Leo's diary" })).toBeVisible();
       const diary = card.getByRole("region", { name: "Leo's diary" });
       await expect(diary.getByText("Coffee with a view")).toBeVisible();
-      await expect(diary.getByText("3 times")).toBeVisible();
+      await expect(diary.getByText("3×")).toBeVisible();
+      await expect(diary.getByRole("button", { name: "Close diary" })).toHaveCount(0);
       await card.screenshot({ path: `${SHOTS}/agent-card-diary-${view.name}-${scheme}.png` });
       await diary.getByRole("button", { name: "Clear diary" }).click();
       const ask = card.getByRole("alertdialog", { name: "Clear Leo's diary?" });
@@ -240,3 +244,27 @@ for (const view of VIEWS) {
     });
   }
 }
+
+test("count switch greyed while free time is off, light desktop", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, { choicesOff: true });
+  await page.getByRole("tab", { name: /^(Control tower|Tower)/ }).click();
+  const card = page.getByRole("region", { name: "Local fun" });
+  await expect(card.getByText("Needs free time on.")).toBeVisible();
+  await card.getByText("Needs free time on.").scrollIntoViewIfNeeded();
+  await card.screenshot({ path: `${SHOTS}/count-switch-greyed-desktop-light.png` });
+});
+
+test("short desktop window keeps the fixed line in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 620 });
+  await open(page);
+  const fixed = page.getByText("Accepting only records your answer. Nothing is done for you.");
+  await expect(fixed).toBeVisible();
+  // "Visible" ignores clipping, so compare with the box of the scrolling panel itself.
+  const body = await page.locator(".threads-body").boundingBox();
+  const line = await fixed.boundingBox();
+  expect((line?.y ?? 9999) + (line?.height ?? 0)).toBeLessThanOrEqual(
+    (body?.y ?? 0) + (body?.height ?? 0) + 1,
+  );
+  await page.screenshot({ path: `${SHOTS}/requests-short-window-desktop-light.png` });
+});
