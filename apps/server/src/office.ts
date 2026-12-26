@@ -674,6 +674,8 @@ export async function startOffice({
       chatLine: (text) => freeTime.chatLine(text),
     }),
     canTalk: funActive,
+    // Free-time choices: a little before a break, ask the model on this computer what an agent feels like doing.
+    wishes: { on: () => freeTime.on(), wanted: (request) => freeTime.wanted(request) },
     pixelAlert: alerts.view().pixel,
   });
 

@@ -1,6 +1,7 @@
 import { STATUS, type AgentView, type StatusGroup } from "../view/status.ts";
 import { placeForSeat } from "../view/places.ts";
-import { chooseSpot } from "./choose.ts";
+import { FREE_TIME } from "../free-time/config.ts";
+import { chooseSpot, followsWish } from "./choose.ts";
 import { lunchRush } from "./day.ts";
 import { decay, fill, FULL, type Needs } from "./needs.ts";
 import { DOOR, pathBetween, pathLength, WALK_SPEED, type Point } from "./paths.ts";
@@ -27,7 +28,11 @@ export function toLifeRow(view: Pick<AgentView, "agentId" | "state">, seat: numb
 }
 
 export type Target =
-  { readonly place: "desk" } | { readonly place: "door" } | { readonly place: SpotId; readonly seat: number };
+  | { readonly place: "desk" }
+  | { readonly place: "door" }
+  | { readonly place: SpotId; readonly seat: number }
+  /** Free-time choices: an activity the office has no place for, done standing, with its words in a bubble. */
+  | { readonly place: "doing"; readonly bubble: string };
 
 export type Plan =
   /** At the desk. `rest` counts down the free time before getting up; undefined while busy. */
@@ -49,8 +54,19 @@ export type Plan =
       readonly left: number;
       readonly playing: boolean;
     }
+  /** Free-time choices: doing something of its own on the floor. `left` counts down the stay. */
+  | { readonly kind: "doing"; readonly left: number; readonly bubble: string }
   /** Off shift: not in the room. */
   | { readonly kind: "away" };
+
+/**
+ * What free-time choices offered an agent for its next break (see `local-free-time-choices`): a place the office
+ * has, a free spot on the floor, or the side of a free teammate. Used once, at the next break, or let go.
+ */
+export type Wish =
+  | { readonly kind: "spot"; readonly spot: SpotId }
+  | { readonly kind: "floor"; readonly at: Point; readonly bubble: string }
+  | { readonly kind: "teammate"; readonly teammate: string; readonly bubble: string };
 
 export const FOODS = ["sandwich", "ramen", "sushi"] as const;
 export type Food = (typeof FOODS)[number];
@@ -62,6 +78,8 @@ export interface AgentLife {
   readonly plan: Plan;
   /** What it is eating, only while sitting at the lunch table. */
   readonly food?: Food;
+  /** An offer from free-time choices for its next break; gone once used, and gone the moment work calls. */
+  readonly wish?: Wish;
 }
 
 export interface World {
@@ -94,6 +112,8 @@ export function where(agent: AgentLife): { place: PlaceId; walking: boolean } | 
       return { place: "desk", walking: false };
     case "spot":
       return { place: agent.plan.spot, walking: false };
+    case "doing":
+      return { place: "doing", walking: false };
     case "walk":
       return { place: agent.plan.target.place, walking: true };
     case "away":
@@ -126,6 +146,12 @@ export function meet(world: World, rows: readonly LifeRow[]): World {
   const agents = new Map(world.agents);
   for (const row of newcomers) agents.set(row.id, firstSight(row));
   return { ...world, agents };
+}
+
+/** Work wins over a wish: whoever is called to work, or goes off shift, loses what free time offered. */
+function withoutWish(agent: AgentLife): AgentLife {
+  const { wish: _wish, ...rest } = agent;
+  return rest;
 }
 
 const headingToDesk = (plan: Plan) => plan.kind === "walk" && plan.target.place === "desk";
@@ -173,8 +199,41 @@ function seatHeld(plan: Plan): number | undefined {
   return undefined;
 }
 
+/** How close one agent stands to the side of another it came to be with. */
+const BESIDE = 1.2;
+
+/**
+ * An activity of its own (a floor spot, or the side of a free teammate): walk there and do it with its words.
+ * Undefined when it cannot be done now (the teammate left, was called to work or went away), so the dice decide.
+ */
+function goDoing(agent: AgentLife, wish: Wish, agents: ReadonlyMap<string, AgentLife>, wings: number) {
+  if (wish.kind === "spot") return undefined;
+  const target: Target = { place: "doing", bubble: wish.bubble };
+  if (wish.kind === "floor") return walk(agent, wish.at, target, wings);
+  const mate = agents.get(wish.teammate);
+  if (mate === undefined || mate.id === agent.id || mate.plan.kind === "away") return undefined;
+  return walk(agent, { x: mate.at.x + BESIDE, z: mate.at.z }, target, wings);
+}
+
 /** Pick a spot with room (not `leaving`), take its first empty seat and walk there; or rest at the desk. */
 function goSomewhere(
+  agent: AgentLife,
+  row: LifeRow,
+  agents: ReadonlyMap<string, AgentLife>,
+  wings: number,
+  random: Random,
+  leaving?: SpotId,
+): AgentLife {
+  const { wish, ...rest } = agent; // a wish is used once, whether or not it can be followed
+  if (wish !== undefined && wish.kind !== "spot" && followsWish(agent.needs, [], random)) {
+    const doing = goDoing(rest, wish, agents, wings);
+    if (doing !== undefined) return doing;
+  }
+  const wished = wish?.kind === "spot" ? wish.spot : undefined;
+  return goToSpot(rest, row, agents, wings, random, leaving, wished);
+}
+
+function goToSpot(
   agent: AgentLife,
   row: LifeRow,
   agents: ReadonlyMap<string, AgentLife>,
@@ -201,14 +260,20 @@ function freeTime(
   seconds: number,
   wings: number,
   random: Random,
-  wished?: SpotId,
 ): AgentLife {
   const { plan } = agent;
   if (plan.kind === "desk") {
     const rest = (plan.rest ?? between(random, DESK_REST)) - seconds;
     return rest > 0
       ? { ...agent, plan: { kind: "desk", rest } }
-      : goSomewhere(agent, row, agents, wings, random, undefined, wished);
+      : goSomewhere(agent, row, agents, wings, random);
+  }
+  if (plan.kind === "doing") {
+    const left = plan.left - seconds;
+    if (left > 0) return { ...agent, plan: { ...plan, left } };
+    return random() < BACK_TO_DESK
+      ? walk(agent, row.desk, { place: "desk" }, wings)
+      : goSomewhere(agent, row, agents, wings, random);
   }
   if (plan.kind !== "spot") return agent;
 
@@ -230,7 +295,7 @@ function freeTime(
   if (left > 0) return { ...agent, plan: { ...plan, left } };
   return random() < BACK_TO_DESK
     ? walk(agent, row.desk, { place: "desk" }, wings)
-    : goSomewhere(agent, row, agents, wings, random, plan.spot, wished);
+    : goSomewhere(agent, row, agents, wings, random, plan.spot);
 }
 
 const eating = (plan: Plan) => plan.kind === "spot" && plan.spot === "lunch";
@@ -266,6 +331,10 @@ function advance(
   const at = plan.route.at(-1) ?? agent.at;
   if (target.place === "door") return { ...agent, at, plan: { kind: "away" } };
   if (target.place === "desk") return { ...agent, at, plan: { kind: "desk", rest: undefined } };
+  if (target.place === "doing") {
+    const left = between(random, [FREE_TIME.floorStaySeconds / 4, FREE_TIME.floorStaySeconds]);
+    return { ...agent, at, plan: { kind: "doing", left, bubble: target.bubble } };
+  }
   return {
     ...agent,
     at,
@@ -319,8 +388,6 @@ export function step(
   random: Random,
   minute = 10 * 60,
   bystanders: readonly Point[] = [],
-  /** Free-time choices: a spot an agent wished for (by agent id), used for its next break when it has room. */
-  wishes: ReadonlyMap<string, SpotId> = new Map(),
 ): World {
   const { wings } = world;
   const agents = new Map<string, AgentLife>();
@@ -335,9 +402,7 @@ export function step(
     const current = agents.get(row.id);
     if (!current) continue;
     const planned =
-      row.group === "free"
-        ? freeTime(current, row, agents, seconds, wings, random, wishes.get(row.id))
-        : current;
+      row.group === "free" ? freeTime(current, row, agents, seconds, wings, random) : withoutWish(current);
     const needs = updateNeeds(planned, row, agents, seconds, minute);
     const others = othersThan(row.id, agents, bystanders);
     agents.set(

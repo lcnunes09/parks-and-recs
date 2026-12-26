@@ -14,6 +14,7 @@ export {
   type Diary,
   type DiaryEntry,
 } from "./diary.ts";
+export { wishFromPlan } from "./to-wish.ts";
 export {
   resolveWish,
   type ResolveContext,

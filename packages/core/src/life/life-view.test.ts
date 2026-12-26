@@ -35,6 +35,30 @@ describe("lifeView", () => {
   });
 });
 
+describe("an agent doing something of its own", () => {
+  it("its words show in a bubble over it, unless it is speaking in a chat", () => {
+    const frame = startFrame(start, "office", settings);
+    const sam = frame.world.agents.get("builder");
+    if (sam === undefined) throw new Error("builder is not in the world");
+    const doing = {
+      ...frame,
+      world: {
+        ...frame.world,
+        agents: new Map([
+          ["builder", { ...sam, plan: { kind: "doing" as const, left: 60, bubble: "Stretching" } }],
+        ]),
+      },
+    };
+    expect(lifeView(doing).speaking).toEqual([{ speaker: "builder", text: "Stretching" }]);
+
+    const chatting = {
+      ...doing,
+      chats: { ...doing.chats, solos: new Map([["builder", { text: "Coffee?", left: 3 }]]) },
+    };
+    expect(lifeView(chatting).speaking).toEqual([{ speaker: "builder", text: "Coffee?" }]);
+  });
+});
+
 describe("isLifeView", () => {
   const view = () =>
     JSON.parse(JSON.stringify(lifeView(startFrame(start, "office", settings)))) as Record<string, unknown>;
