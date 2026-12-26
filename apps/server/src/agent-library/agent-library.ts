@@ -19,6 +19,11 @@ import {
   resolveDefinition,
   rulePartsOf,
   useDefault as shippedAsVersion,
+  suggestionDraft,
+  renderHelperFile,
+  helperFileName,
+  parseDefinition,
+  type Suggestion,
   type AgentDefinition,
   type DefinitionError,
   type OwnerVersion,
@@ -40,6 +45,15 @@ export interface AgentDraft {
 }
 
 export type LibraryEvent = { readonly kind: "agent_library_changed" };
+
+/** What the owner sees for a waiting suggestion: the words today and the words proposed. */
+export interface ProposalView {
+  readonly slug: string;
+  readonly nextVersion: number;
+  readonly before: string;
+  readonly after: string;
+  readonly note: string;
+}
 
 export type LibraryResult =
   | { readonly ok: true; readonly version: number; readonly changed: boolean }
@@ -354,6 +368,65 @@ export class AgentLibrary {
     return { ok: true, version: this.effective(slug)?.definition.version ?? 0, changed: false };
   }
 
+  /**
+   * The retrospective's one door (weekly-retrospective): a suggestion becomes a waiting proposal built from the
+   * agent as it is now. A suggestion that would change the model or tools, or change nothing, is not stored.
+   */
+  suggest(slug: string, suggestion: Suggestion): LibraryResult {
+    const current = this.effective(slug);
+    if (current === undefined) return fail("slug", "No such agent.");
+    const built = suggestionDraft(current, suggestion);
+    if (!built.ok)
+      return fail(
+        "suggestion",
+        built.reason === "widens" ? "A suggestion cannot change tools or model." : "Nothing would change.",
+      );
+    const { model, ...rest } = built.draft;
+    return this.propose(slug, {
+      ...rest,
+      ...(model === undefined ? {} : { model }),
+      tools: [...rest.tools],
+      projects: [...rest.projects],
+    });
+  }
+
+  /** The waiting proposal as before and after, for the card in Needs you and for Details. */
+  proposalView(slug: string): ProposalView | undefined {
+    const [draft] = this.proposals(slug);
+    const current = this.effective(slug);
+    if (draft === undefined || current === undefined) return undefined;
+    return {
+      slug,
+      nextVersion: current.definition.version + 1,
+      before: current.definition.rules,
+      after: draft.rules,
+      note: "Tools and model stay the same.",
+    };
+  }
+
+  /** "Not now": the proposal goes away and the library is unchanged. */
+  decline(slug: string): { ok: true } {
+    this.deps.book.clearProposal(slug);
+    this.deps.publish({ kind: "agent_library_changed" });
+    return { ok: true };
+  }
+
+  /**
+   * The helper files `parks-update` writes on a computer: one per agent, version inside. An agent whose file would not
+   * read back as itself is left out and counted, so a bad edit never reaches a session as a broken helper.
+   */
+  helperFiles(): { files: { name: string; text: string }[]; skipped: number } {
+    const files: { name: string; text: string }[] = [];
+    let skipped = 0;
+    for (const { definition } of this.list()) {
+      const text = renderHelperFile(definition);
+      if (parseDefinition(text, definition.slug).ok)
+        files.push({ name: helperFileName(definition.slug), text });
+      else skipped += 1;
+    }
+    return { files, skipped };
+  }
+
   proposals(slug: string): AgentDraft[] {
     const row = this.deps.book.proposal(slug);
     if (row === undefined) return [];
@@ -369,8 +442,16 @@ export class AgentLibrary {
   accept(slug: string): LibraryResult {
     const [draft] = this.proposals(slug);
     if (draft === undefined) return fail("proposal", "There is no proposal waiting.");
-    const { name: _ignored, ...words } = draft;
-    const result = this.write(slug, words, "retrospective", false);
+    // Only the words of a proposal are taken. Whatever model or tools it names, the agent keeps its own, so a
+    // proposal can never widen what the agent may do.
+    const current = this.effective(slug);
+    const { name: _ignored, model: _model, tools: _tools, ...words } = draft;
+    const result = this.write(
+      slug,
+      { ...words, shared: current?.shared ?? draft.shared, projects: current?.projects ?? draft.projects },
+      "retrospective",
+      false,
+    );
     if (result.ok) this.deps.book.clearProposal(slug);
     return result;
   }

@@ -88,6 +88,23 @@ export function registerAgentLibraryRoutes(
       : reply400(reply),
   );
 
+  // The waiting suggestion as before and after; Not now clears it. Neither changes what threads read.
+  app.get<{ Params: { slug: string } }>("/agents/:slug/proposal", withKey, async (request, reply) => {
+    const view = AGENT_SLUG.test(request.params.slug) ? library.proposalView(request.params.slug) : undefined;
+    return view === undefined
+      ? reply.code(404).send({ error: "no suggestion waiting" })
+      : reply.code(200).send(view);
+  });
+
+  app.post<{ Params: { slug: string } }>("/agents/:slug/decline", withKey, async (request, reply) =>
+    AGENT_SLUG.test(request.params.slug)
+      ? reply.code(200).send(library.decline(request.params.slug))
+      : reply400(reply),
+  );
+
+  // The ready helper files, for the helper files `parks-update` writes on a computer (local-helper-files).
+  app.get("/agent-helpers", withKey, async (_request, reply) => reply.code(200).send(library.helperFiles()));
+
   app.post<{ Params: { slug: string } }>("/agents/:slug/accept", withKey, async (request, reply) =>
     AGENT_SLUG.test(request.params.slug)
       ? answer(reply, library.accept(request.params.slug))

@@ -9,6 +9,8 @@ export interface EverythingSteps {
   update(): Promise<{ status: string }>;
   /** Puts back the Claude Code hooks a settings reset removed, where the owner connected before (connect-every-project). */
   repairConnection?(): Promise<void>;
+  /** Writes the local helper files again from the agent library (shared-agent-library). Never blocks the next steps. */
+  refreshHelpers?(): Promise<void>;
   syncCloud(): Promise<void>;
   restart(): Promise<{ status: string }>;
   log(message: string): void;
@@ -30,6 +32,11 @@ export async function updateEverything(steps: EverythingSteps): Promise<{ status
     steps.log(
       `Could not check the Claude Code connection: ${error instanceof Error ? error.message : String(error)}`,
     );
+  }
+  try {
+    await steps.refreshHelpers?.();
+  } catch {
+    steps.log("Could not refresh the helper files. Run parks-update again later.");
   }
   await steps.syncCloud();
   return result.status === "up_to_date" ? steps.restart() : result;

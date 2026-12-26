@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ClonePath, FileAutoState, StatusFile } from "./auto-files.ts";
 import { realAutoPorts, realFactPorts } from "./auto-processes.ts";
@@ -8,6 +9,8 @@ import { autoUpdateRound } from "./auto-update.ts";
 import { sha256File } from "./checksum.ts";
 import { FileCloudState, GitRepo, OfficeEnvSettings } from "./cloud-adapters.ts";
 import { ScriptReporter, Wrangler } from "./cloud-processes.ts";
+import { ClaudeAgentLinks, fetchHelperFiles, FolderFiles } from "./helper-adapters.ts";
+import { refreshHelpers } from "./refresh-helpers.ts";
 import { addressLine } from "./office-address.ts";
 import type { UpdaterPorts } from "./ports.ts";
 import { GitHubReleases, localTime } from "./github-releases.ts";
@@ -51,6 +54,27 @@ function repairClaudeConnection(): Promise<void> {
   return Promise.resolve();
 }
 
+/** The helper files for sessions on this computer, written again from the agent library (shared-agent-library). */
+function refreshLocalHelpers(): Promise<void> {
+  const generated = join(officeHome(), "agents");
+  return refreshHelpers({
+    library: {
+      files: async () =>
+        // eslint-disable-next-line security/detect-non-literal-fs-filename -- the owner's own office folder
+        fetchHelperFiles(await readFile(join(officeHome(), "office.env"), "utf8").catch(() => "")),
+    },
+    files: new FolderFiles(generated),
+    links: new ClaudeAgentLinks(
+      join(homedir(), ".claude", "agents"),
+      generated,
+      join(codeRoot, "team", "agents"),
+    ),
+    log: (message) => {
+      console.log(message);
+    },
+  }).then(() => undefined);
+}
+
 /** The relay and cloud reporter steps, wired to git, wrangler and the reporter scripts (one-step-update). */
 function cloudPorts(): SyncCloudPorts {
   const root = codeRoot;
@@ -81,6 +105,7 @@ async function runCommand() {
       return await updateEverything({
         update: () => updateOffice(ports),
         repairConnection: () => repairClaudeConnection(),
+        refreshHelpers: () => refreshLocalHelpers(),
         syncCloud: () => syncCloud(cloudPorts()),
         restart: () => restartOffice(ports),
         log: (message) => {

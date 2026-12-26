@@ -602,3 +602,69 @@ describe("AgentLibrary history when a shipped number meets an owner number (shar
     expect(other.effective("builder")?.definition.rules).toBe("## Role\nOwner two.");
   });
 });
+
+describe("AgentLibrary.suggest (the retrospective's one door)", () => {
+  it("stores a proposal built from the current version, with the before and after words", () => {
+    const { library, events } = setup();
+    expect(library.suggest("builder", { rules: "## Role\nYou build and re-read." })).toMatchObject({
+      ok: true,
+    });
+    expect(library.effective("builder")?.definition.version).toBe(1);
+    expect(library.proposalView("builder")).toEqual({
+      slug: "builder",
+      nextVersion: 2,
+      before: "## Role\nYou build.",
+      after: "## Role\nYou build and re-read.",
+      note: "Tools and model stay the same.",
+    });
+    expect(events).toContainEqual({ kind: "agent_library_changed" });
+  });
+
+  it("does not offer a suggestion that would change the model or tools", () => {
+    const { library } = setup();
+    const result = library.suggest("builder", { rules: "## Role\nNew", tools: ["Read", "Bash"] });
+    expect(result).toMatchObject({ ok: false });
+    expect(library.proposals("builder")).toHaveLength(0);
+  });
+
+  it("does not offer a suggestion that changes nothing, and refuses an unknown agent", () => {
+    const { library } = setup();
+    expect(library.suggest("builder", { rules: "## Role\nYou build." }).ok).toBe(false);
+    expect(library.suggest("nobody", { rules: "## Role\nNew" }).ok).toBe(false);
+  });
+
+  it("a stored proposal that names other tools can never widen the agent when accepted", () => {
+    const { library } = setup();
+    library.propose(
+      "builder",
+      draft({ rules: "## Role\nNew", tools: ["Read", "Bash"], model: "claude-haiku-5-5" }),
+    );
+    expect(library.accept("builder")).toMatchObject({ ok: true });
+    expect(library.effective("builder")?.definition).toMatchObject({
+      tools: ["Read"],
+      model: "claude-sonnet-5-5",
+    });
+  });
+
+  it("Not now clears the proposal and leaves the library as it was", () => {
+    const { library } = setup();
+    library.suggest("builder", { rules: "## Role\nNew" });
+    expect(library.decline("builder")).toEqual({ ok: true });
+    expect(library.proposals("builder")).toHaveLength(0);
+    expect(library.effective("builder")?.definition.version).toBe(1);
+    expect(library.proposalView("builder")).toBeUndefined();
+  });
+});
+
+describe("AgentLibrary.helperFiles (local helpers)", () => {
+  it("renders one file per agent with its words and version, readable as the same agent", () => {
+    const { library } = setup();
+    library.save("builder", draft({ rules: "## Role\nYou build well." }));
+    const { files, skipped } = library.helperFiles();
+    expect(skipped).toBe(0);
+    expect(files).toHaveLength(1);
+    expect(files[0]?.name).toBe("builder.md");
+    expect(files[0]?.text).toContain("version: 2");
+    expect(files[0]?.text).toContain("You build well.");
+  });
+});
