@@ -9,6 +9,7 @@ import { GitHubRefusal } from "./github-port.ts";
 import { InstallWatch } from "./install-watch.ts";
 import { ReleaseHistory } from "./history.ts";
 import { ReleaseDesk } from "./release-desk.ts";
+import { logWithOfficeNote, realOfficeProbe } from "./office-network-note.ts";
 import { ReleaseDoor } from "./release-door.ts";
 import { Releases } from "./releases.ts";
 import type { RosaSettings } from "./rosa-setup.ts";
@@ -27,15 +28,26 @@ export function openReleases(
   installedVersion: () => string | null = () => null,
   /** This computer's own name, when the owner set one. */
   computerName?: string,
+  /** Where a failed read is told to the terminal. */
+  log?: (line: string) => void,
 ): Releases | undefined {
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's own office.env
   if (!existsSync(rosa.keyFile)) return undefined;
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's own office.env
   const privateKeyPem = readFileSync(rosa.keyFile, "utf8");
+  // A failed read also tells the terminal how the office itself stands (name lookup, busy pauses), because a read
+  // that times out only inside the long-running office points at the office, not at GitHub.
+  const logWithOffice = log === undefined ? undefined : logWithOfficeNote(log, realOfficeProbe());
   const ledger = new ApprovalLedger(now);
   const history = ReleaseHistory.open(new Database(dbPath), now);
   const github = new GitHubApi({ appId: rosa.appId, privateKeyPem, fetch: fetchFn, now });
-  const door = new ReleaseDoor({ github, ledger, history, allowList: rosa.repos });
+  const door = new ReleaseDoor({
+    github,
+    ledger,
+    history,
+    allowList: rosa.repos,
+    ...(logWithOffice === undefined ? {} : { log: logWithOffice }),
+  });
   const desk = new ReleaseDesk({ door, ledger, newId: () => randomBytes(8).toString("hex"), now });
   // The install status only ever reads, and only the projects on Rosa's list.
   const installs = new InstallWatch({

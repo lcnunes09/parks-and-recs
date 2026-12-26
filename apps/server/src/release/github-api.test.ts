@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { GitHubRefusal } from "./github-port.ts";
+import { GitHubRefusal, ReleaseReadError, RosaSetupError } from "./github-port.ts";
 import { callAllowed, GitHubApi } from "./github-api.ts";
 
 const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -257,14 +257,74 @@ describe("GitHubApi", () => {
     expect(error).not.toBeInstanceOf(GitHubRefusal);
   });
 
-  it("says GitHub did not answer when the project or its main line cannot be read", async () => {
+  it("says which answer it got when the project or its main line cannot be read", async () => {
     let noInfo = healthyRoutes();
     noInfo = without(noInfo, "GET /repos/o/r");
-    await expect(api(noInfo).github.inspect("o/r")).rejects.toThrow(/did not answer/);
+    await expect(api(noInfo).github.inspect("o/r")).rejects.toThrow(
+      /answered 404 when Rosa read the project/,
+    );
     let noHead = healthyRoutes();
     noHead = without(noHead, "GET /repos/o/main");
     noHead = without(noHead, "GET /repos/o/r/commits/main");
-    await expect(api(noHead).github.inspect("o/r")).rejects.toThrow(/did not answer/);
+    await expect(api(noHead).github.inspect("o/r")).rejects.toThrow(
+      /answered 404 when Rosa read the main line/,
+    );
+    await expect(api(noHead).github.headOf("o/r")).rejects.toThrow(
+      /answered 404 when Rosa read the main line/,
+    );
+  });
+
+  it("says the sign-in was refused, not that the App is missing, when GitHub answers 401", async () => {
+    const routes = healthyRoutes({
+      "GET /repos/o/r/installation": { status: 401, body: { message: "bad" } },
+    });
+    const error = await api(routes)
+      .github.inspect("o/r")
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RosaSetupError);
+    expect((error as Error).message).toMatch(/refused Rosa's App sign-in.*App ID.*clock/);
+  });
+
+  it("says the key file is not a usable key, without printing any of it", async () => {
+    const { fetchFn } = fakeFetch(healthyRoutes());
+    const broken = new GitHubApi({
+      appId: "123",
+      privateKeyPem: "-----BEGIN PRIVATE KEY-----\nSECRETTEXT\n-----END PRIVATE KEY-----",
+      fetch: fetchFn,
+      now: () => 1_700_000_000_000,
+    });
+    const error = await broken.inspect("o/r").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RosaSetupError);
+    expect((error as Error).message).toMatch(/key file could not be used to sign in/);
+    expect((error as Error).message).not.toMatch(/SECRETTEXT/);
+  });
+
+  it("names the call that failed when the network drops on one read", async () => {
+    const { fetchFn } = fakeFetch(healthyRoutes());
+    const dropping = ((input: string, init?: RequestInit) =>
+      input.includes("/compare/")
+        ? Promise.reject(Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNRESET" } }))
+        : fetchFn(input, init)) as unknown as typeof fetch;
+    const github = new GitHubApi({
+      appId: "123",
+      privateKeyPem: PEM,
+      fetch: dropping,
+      now: () => 1_700_000_000_000,
+      sleep: () => Promise.resolve(),
+    });
+    const error = await github.inspect("o/r").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ReleaseReadError);
+    expect((error as Error).message).toMatch(/connection was reset.*commits since the last release/);
+    expect((error as Error).message).not.toMatch(/o\/r|ghs_install/);
+  });
+
+  it("names the step when GitHub's answer has an unexpected shape", async () => {
+    const routes = healthyRoutes({ "GET /repos/o/r/commits/v1.0.0": { commit: null } });
+    const error = await api(routes)
+      .github.inspect("o/r")
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ReleaseReadError);
+    expect((error as Error).message).toMatch(/could not make sense of.*merged work since the last release/);
   });
 
   it("an unreadable rule counts as 'can bypass' too", async () => {

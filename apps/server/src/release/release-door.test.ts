@@ -2,6 +2,7 @@ import Database from "better-sqlite3";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ApprovalLedger, type ReleaseDetails } from "./approval.ts";
 import { FakeGitHub, HEALTHY } from "./fake-github.ts";
+import { RosaSetupError } from "./github-port.ts";
 import { ReleaseHistory } from "./history.ts";
 import { ReleaseDoor } from "./release-door.ts";
 
@@ -152,6 +153,67 @@ describe("publish: the narrow door (spec: The limit holds even if Rosa misbehave
 });
 
 describe("inspect: read-only look at a project", () => {
+  it("tells the owner why GitHub could not be read, not just that it did not answer", async () => {
+    github.failInspect = true;
+    github.inspectError = new RosaSetupError("GitHub answered 403 when Rosa read the main line");
+    const view = await door.inspect("o/r");
+    expect(view.missing).toBe("GitHub answered 403 when Rosa read the main line.");
+    expect(history.list()[0]).toMatchObject({ result: "stopped" });
+  });
+
+  it("writes the real cause to the terminal log too, without any message text that could hold a secret", async () => {
+    const lines: string[] = [];
+    door = new ReleaseDoor({ github, ledger, history, allowList: ["o/r"], log: (line) => lines.push(line) });
+    github.failInspect = true;
+    github.inspectError = Object.assign(new TypeError("fetch failed SECRETTEXT"), {
+      cause: { code: "ECONNRESET" },
+    });
+    await door.inspect("o/r");
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/o\/r/);
+    expect(lines[0]).toMatch(/connection was reset/);
+    expect(lines[0]).toMatch(/TypeError.*ECONNRESET/);
+    expect(lines[0]).not.toMatch(/SECRETTEXT/);
+  });
+
+  it("does not blame GitHub when the card could not be prepared after a good read", async () => {
+    const lines: string[] = [];
+    door = new ReleaseDoor({ github, ledger, history, allowList: ["o/r"], log: (line) => lines.push(line) });
+    const view = await door.inspect("o/r", () =>
+      Promise.reject(new TypeError("cannot read /home/someone/secret-notes.md")),
+    );
+    expect(view.missing).toBe(
+      "Rosa read GitHub but could not prepare the card. The details are in the office terminal.",
+    );
+    expect(history.list()[0]?.reason).toMatch(/could not prepare the card \(TypeError\)/);
+    // The kind of error reaches the terminal and History; the error's own text, which could quote a path, never does.
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/TypeError/);
+    expect(JSON.stringify([lines, history.list(), view])).not.toMatch(/secret-notes|\/home\/someone/);
+  });
+
+  it("a broken terminal log never breaks the read", async () => {
+    door = new ReleaseDoor({
+      github,
+      ledger,
+      history,
+      allowList: ["o/r"],
+      log: () => {
+        throw new Error("terminal closed");
+      },
+    });
+    github.failInspect = true;
+    await expect(door.inspect("o/r")).resolves.toMatchObject({ connected: false });
+  });
+
+  it("names a network reason in the same plain words on a Check again", async () => {
+    github.failInspect = true;
+    github.inspectError = Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } });
+    const view = await door.inspect("o/r");
+    expect(view.missing).toMatch(/could not find github\.com/);
+    expect(view.missing).not.toMatch(/fetch failed/);
+  });
+
   it("reports connected, checks, workflows and the last release, and writes the history", async () => {
     github.facts = { ...HEALTHY, releaseWorkflows: ["Release"], immutableReleases: true };
     const view = await door.inspect("o/r");

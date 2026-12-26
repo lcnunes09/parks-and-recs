@@ -1,9 +1,11 @@
-import { explainNetworkError } from "./network-reason.ts";
+import { errorTrace, explainNetworkError } from "./network-reason.ts";
 import { type ApprovalLedger, type ReleaseDetails } from "./approval.ts";
 import { missingStep, runChecks, type CheckResult, type ReleaseAsk } from "./checks.ts";
 import {
   GitHubRefusal,
   REPO_NAME,
+  ReleaseReadError,
+  RosaSetupError,
   type GitHubPort,
   type PullSummary,
   type ReleaseFacts,
@@ -38,6 +40,8 @@ export interface ReleaseDoorDeps {
   readonly history: ReleaseHistory;
   /** The projects the owner connected to Rosa, as "owner/name". Nothing else is ever touched. */
   readonly allowList: readonly string[];
+  /** Where a read that failed is told to the owner's terminal (the card and History carry the plain reason). */
+  readonly log?: (line: string) => void;
 }
 
 /**
@@ -50,6 +54,15 @@ export class ReleaseDoor {
 
   constructor(deps: ReleaseDoorDeps) {
     this.#deps = deps;
+  }
+
+  /** Tells the owner's terminal. A broken log can never break a release. */
+  #say(line: string): void {
+    try {
+      this.#deps.log?.(line);
+    } catch {
+      /* the terminal is not worth stopping for */
+    }
   }
 
   #allowed(repo: string): boolean {
@@ -73,8 +86,17 @@ export class ReleaseDoor {
       immutableReleases: false,
     };
     if (!this.#allowed(repo)) return { ...empty, missing: "This project is not connected to Rosa." };
+    let facts: ReleaseFacts;
     try {
-      const facts = await github.inspect(repo);
+      facts = await github.inspect(repo);
+    } catch (error) {
+      history.add({ action: "inspect", repo, result: "stopped", reason: message(error) });
+      this.#say(`Rosa could not read ${repo}: ${message(error)} (${errorTrace(error)}).`);
+      // Say the real reason (already plain and free of tokens or addresses), so Check again never hides it.
+      return { ...empty, missing: `${message(error)}.` };
+    }
+    // From here GitHub has answered. A failure now is Rosa's own (the notes, the checks), and must not blame GitHub.
+    try {
       const missing = missingStep(facts);
       const asked = typeof ask === "function" ? await ask(facts) : ask;
       history.add({ action: "inspect", repo, result: "ok" });
@@ -96,8 +118,19 @@ export class ReleaseDoor {
             }),
       };
     } catch (error) {
-      history.add({ action: "inspect", repo, result: "stopped", reason: message(error) });
-      return { ...empty, missing: "GitHub did not answer." };
+      // The card stays plain; the error's kind goes to History and the terminal. Its text never does (it could quote a path).
+      const trace = errorTrace(error);
+      history.add({
+        action: "inspect",
+        repo,
+        result: "stopped",
+        reason: `Rosa read GitHub but could not prepare the card (${trace})`,
+      });
+      this.#say(`Rosa could not prepare the card for ${repo} (${trace}).`);
+      return {
+        ...empty,
+        missing: "Rosa read GitHub but could not prepare the card. The details are in the office terminal.",
+      };
     }
   }
 
@@ -179,4 +212,6 @@ export class ReleaseDoor {
 }
 
 const message = (error: unknown): string =>
-  error instanceof GitHubRefusal ? error.message : explainNetworkError(error);
+  error instanceof GitHubRefusal || error instanceof RosaSetupError || error instanceof ReleaseReadError
+    ? error.message
+    : explainNetworkError(error);
