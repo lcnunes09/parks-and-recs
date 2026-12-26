@@ -2,16 +2,16 @@
 
 ## 1. The rules, pure and tested (test first)
 
-- [ ] 1.1 Failing table tests for `ReleaseCardTidy` with a fixed clock: replace on open, publishing entry spared,
+- [x] 1.1 Failing table tests for `ReleaseCardTidy` with a fixed clock: replace on open, publishing entry spared,
       supersede on publish, older stopped closes, newer stopped stays, uncomparable stays, expiry at three days,
       ready never expires, touch restarts the count
-- [ ] 1.2 Write `ReleaseCardTidy`; tests pass
+- [x] 1.2 Write `ReleaseCardTidy`; tests pass
 
 ## 2. History says why (test first)
 
-- [ ] 2.1 Failing tests: one History row per closing with `replaced`, `superseded` or `expired`, the version it points
+- [x] 2.1 Failing tests: one History row per closing with `replaced`, `superseded` or `expired`, the version it points
       to, and the old stop reason kept; an older database gains the new column
-- [ ] 2.2 Add the column and the words to the history writer; tests pass
+- [x] 2.2 Add the column and the words to the history writer; tests pass
 
 ## 3. The desk applies it (test first)
 
