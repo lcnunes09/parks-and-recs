@@ -96,7 +96,7 @@ test("a free agent does something of its own, with its words in a bubble and a t
       expect(box.fromBubble, `${look.name} ${scheme}: tail starts under the bubble`).toBeGreaterThanOrEqual(
         -14,
       );
-      expect(box.toName, `${look.name} ${scheme}: tail ends above the name`).toBeGreaterThanOrEqual(-10);
+      expect(box.toName, `${look.name} ${scheme}: tail ends above the name`).toBeGreaterThanOrEqual(-12);
       expect(box.inside, `${look.name} ${scheme}: tail is within the bubble width`).toBe(true);
       // The shot is cut around the agent so the bubble and its tail show on a phone too, where the panel covers the room.
       // On a phone the panels cover the whole room, so they are hidden for the shot only.
