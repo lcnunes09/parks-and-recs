@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CEO_LOOK } from "../office-model/index.ts";
+import { CEO_LOOK, NO_FREE_TIME } from "../office-model/index.ts";
 import { ALERTS_ON, type ChatLine } from "@parks-and-recs/core";
 import { createOfficeStore, rowsOf } from "./office-store.ts";
 
@@ -266,6 +266,7 @@ describe("office store", () => {
       on: true,
       mode: "backup" as const,
       choices: false,
+      countRequests: false,
       chip: "ready" as const,
       today: 1,
       cap: 300,
@@ -284,7 +285,7 @@ describe("office store", () => {
 
   it("keeps the Free-time log as the office says it, and an empty one before an office that knows it", () => {
     const store = createOfficeStore();
-    expect(store.getState().freeTime).toEqual({ log: [], notShownToday: 0 });
+    expect(store.getState().freeTime).toEqual(NO_FREE_TIME);
     const row = {
       agent: "sam",
       label: "Stretching",
@@ -292,14 +293,17 @@ describe("office store", () => {
       place: "on the floor",
       at: 5,
     };
-    store
-      .getState()
-      .apply({ type: "snapshot", team, agents: [], freeTime: { log: [row], notShownToday: 1 } });
+    store.getState().apply({
+      type: "snapshot",
+      team,
+      agents: [],
+      freeTime: { ...NO_FREE_TIME, log: [row], notShownToday: 1 },
+    });
     expect(store.getState().freeTime.log).toEqual([row]);
-    store.getState().apply({ type: "free_time", freeTime: { log: [], notShownToday: 4 } });
-    expect(store.getState().freeTime).toEqual({ log: [], notShownToday: 4 });
+    store.getState().apply({ type: "free_time", freeTime: { ...NO_FREE_TIME, notShownToday: 4 } });
+    expect(store.getState().freeTime).toEqual({ ...NO_FREE_TIME, notShownToday: 4 });
     store.getState().apply({ type: "snapshot", team, agents: [] }); // an older office knows nothing of it
-    expect(store.getState().freeTime).toEqual({ log: [], notShownToday: 0 });
+    expect(store.getState().freeTime).toEqual(NO_FREE_TIME);
   });
 
   it("marks the star, each wallet and the latest thought on the rows while the fun budget is on", () => {

@@ -148,7 +148,8 @@ describe("FreeTime.view for the screens", () => {
     }
     const wants = free.view().wants.filter((w) => w.agent === "sam");
     expect(wants.length).toBeLessThanOrEqual(3);
-    expect(wants[0]).toEqual({ agent: "sam", text: wants[0]?.text, at: wants[0]?.at });
+    expect(wants.length).toBeGreaterThan(0);
+    expect(Object.keys(wants[0] ?? {}).sort()).toEqual(["agent", "at", "text"]);
     free.clearDiary("sam");
     expect(free.view().wants).toEqual([]);
   });

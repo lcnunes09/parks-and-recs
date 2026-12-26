@@ -1,6 +1,11 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { FreeTimeLogRow, FreeTimeView, LocalFunView } from "../office-model/index.ts";
+import {
+  NO_FREE_TIME,
+  type FreeTimeLogRow,
+  type FreeTimeView,
+  type LocalFunView,
+} from "../office-model/index.ts";
 import { LocalFunCard } from "./LocalFunCard.tsx";
 import { ControlTowerTab } from "./ControlTowerTab.tsx";
 
@@ -9,6 +14,7 @@ const OFF: LocalFunView = {
   on: false,
   mode: "backup",
   choices: false,
+  countRequests: false,
   chip: "off",
   today: 0,
   cap: 300,
@@ -268,8 +274,13 @@ describe("the Free-time log on the Local fun card", () => {
     ...over,
   });
   const names = (id: string) => (id === "sam" ? "Sam" : id === "iris" ? "Iris" : id);
-  const show = (freeTime: FreeTimeView, view: LocalFunView = { ...READY, choices: true }) =>
-    render(<LocalFunCard view={view} now={NOW} freeTime={freeTime} agentName={names} />);
+  const show = (
+    freeTime: Pick<FreeTimeView, "log" | "notShownToday">,
+    view: LocalFunView = { ...READY, choices: true },
+  ) =>
+    render(
+      <LocalFunCard view={view} now={NOW} freeTime={{ ...NO_FREE_TIME, ...freeTime }} agentName={names} />,
+    );
   const log = () => screen.getByRole("list", { name: "Free-time log" });
 
   it("says so in one line when nothing has happened yet", () => {

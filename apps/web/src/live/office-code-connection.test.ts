@@ -101,6 +101,9 @@ describe("the Free-time log in the connection", () => {
   const freeTime = {
     log: [{ agent: "sam", label: "Stretching", treatment: "as_written", place: "on the floor", at: 5 }],
     notShownToday: 1,
+    requests: [],
+    wants: [],
+    diary: [],
   };
 
   it("reads the log in a snapshot and a change, and drops one with the wrong shape", () => {
@@ -123,6 +126,7 @@ describe("Local fun in the connection", () => {
     on: true,
     mode: "backup",
     choices: false,
+    countRequests: false,
     chip: "ready",
     today: 3,
     cap: 300,

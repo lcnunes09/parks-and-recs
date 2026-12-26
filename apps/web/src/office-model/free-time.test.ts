@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { NO_FREE_TIME, notShownWords, parseFreeTimeView, treatmentWords } from "./free-time.ts";
+import {
+  NO_FREE_TIME,
+  chatIsPaused,
+  countedRequests,
+  diaryOf,
+  expiresWords,
+  notShownWords,
+  parseFreeTimeView,
+  requestAgeWords,
+  requestAnswerWords,
+  requestsShown,
+  treatmentWords,
+  wantsOf,
+  type RequestRow,
+} from "./free-time.ts";
 
 const row = {
   agent: "sam",
@@ -11,7 +25,11 @@ const row = {
 
 describe("parseFreeTimeView", () => {
   it("reads what the office says: the log, newest first, and how many wishes were not shown today", () => {
-    expect(parseFreeTimeView({ log: [row], notShownToday: 2 })).toEqual({ log: [row], notShownToday: 2 });
+    expect(parseFreeTimeView({ log: [row], notShownToday: 2 })).toEqual({
+      ...NO_FREE_TIME,
+      log: [row],
+      notShownToday: 2,
+    });
   });
 
   it("keeps the request a wish was filed as", () => {
@@ -53,6 +71,148 @@ describe("the words", () => {
   });
 
   it("starts empty", () => {
-    expect(NO_FREE_TIME).toEqual({ log: [], notShownToday: 0 });
+    expect(NO_FREE_TIME).toEqual({ log: [], notShownToday: 0, requests: [], wants: [], diary: [] });
+  });
+});
+
+const HOUR = 3_600_000;
+const NOON = new Date(2026, 11, 26, 12, 0, 0).getTime();
+const request = (over: Partial<RequestRow> = {}): RequestRow => ({
+  id: "r1",
+  agent: "leo",
+  text: "Could someone teach me to juggle?",
+  state: "open",
+  at: NOON - 2 * HOUR,
+  openedAt: NOON - 2 * HOUR,
+  ...over,
+});
+
+describe("parseFreeTimeView, the screens", () => {
+  it("reads requests, wants, the diary and when the chat pause ends", () => {
+    const view = parseFreeTimeView({
+      log: [],
+      notShownToday: 0,
+      requests: [request()],
+      wants: [{ agent: "leo", text: "A walk by the lake", at: 5 }],
+      diary: [{ agent: "leo", label: "Coffee", count: 2, lastAt: 9, favourite: true }],
+      chatPausedUntil: 77,
+    });
+    expect(view?.requests).toEqual([request()]);
+    expect(view?.wants).toEqual([{ agent: "leo", text: "A walk by the lake", at: 5 }]);
+    expect(view?.diary[0]).toMatchObject({ label: "Coffee", favourite: true });
+    expect(view?.chatPausedUntil).toBe(77);
+  });
+
+  it("is quiet about what an older office does not send, and drops what does not fit", () => {
+    const old = parseFreeTimeView({ log: [], notShownToday: 0 });
+    expect(old).toEqual({ ...NO_FREE_TIME });
+    const odd = parseFreeTimeView({
+      log: [],
+      notShownToday: 0,
+      requests: [request({ state: "obeyed" as never }), { ...request(), id: 7 }, request({ id: "ok" })],
+      wants: [{ agent: "leo", text: 5, at: 1 }],
+      diary: [{ agent: "leo", label: "x", count: "many", lastAt: 1, favourite: false }],
+      chatPausedUntil: "later",
+    });
+    expect(odd?.requests.map((r) => r.id)).toEqual(["ok"]);
+    expect(odd?.wants).toEqual([]);
+    expect(odd?.diary).toEqual([]);
+    expect(odd?.chatPausedUntil).toBeUndefined();
+  });
+
+  it("keeps at most three wants per agent and twenty diary rows per agent", () => {
+    const wants = Array.from({ length: 5 }, (_, i) => ({ agent: "leo", text: `want ${String(i)}`, at: i }));
+    const diary = Array.from({ length: 25 }, (_, i) => ({
+      agent: "leo",
+      label: `did ${String(i)}`,
+      count: 1,
+      lastAt: i,
+      favourite: false,
+    }));
+    const view = parseFreeTimeView({ log: [], notShownToday: 0, wants, diary });
+    expect(wantsOf(view ?? NO_FREE_TIME, "leo")).toHaveLength(3);
+    expect(diaryOf(view ?? NO_FREE_TIME, "leo")).toHaveLength(20);
+  });
+});
+
+describe("requestsShown", () => {
+  it("shows open ones, newest first, then the ones answered today, and drops older answers", () => {
+    const rows = [
+      request({ id: "old", at: NOON - 30 * HOUR, openedAt: NOON - 30 * HOUR }),
+      request({ id: "new" }),
+      request({ id: "done", state: "accepted", answeredAt: NOON - HOUR }),
+      request({ id: "yesterday", state: "declined", answeredAt: NOON - 20 * HOUR }),
+      request({ id: "snoozed", state: "snoozed", answeredAt: NOON - 3 * HOUR }),
+    ];
+    expect(requestsShown(rows, NOON).map((r) => r.id)).toEqual(["new", "old", "done", "snoozed"]);
+  });
+
+  it("an expired request stays for the day it expired", () => {
+    const week = 7 * 24 * HOUR;
+    const expired = request({
+      id: "x",
+      state: "expired",
+      at: NOON - week - HOUR,
+      openedAt: NOON - week - HOUR,
+    });
+    expect(requestsShown([expired], NOON).map((r) => r.id)).toEqual(["x"]);
+    expect(requestsShown([expired], NOON + 24 * HOUR)).toEqual([]);
+  });
+
+  it("is empty, so the group is not drawn, when nothing is open or answered today", () => {
+    expect(requestsShown([], NOON)).toEqual([]);
+    expect(requestsShown([request({ state: "declined", answeredAt: NOON - 40 * HOUR })], NOON)).toEqual([]);
+  });
+});
+
+describe("request words", () => {
+  it("says how old it is and when it expires, in plain words", () => {
+    expect(requestAgeWords(NOON - 30_000, NOON)).toBe("just now");
+    expect(requestAgeWords(NOON - 5 * 60_000, NOON)).toBe("5 min ago");
+    expect(requestAgeWords(NOON - 2 * HOUR, NOON)).toBe("2 h ago");
+    expect(requestAgeWords(NOON - 26 * HOUR, NOON)).toBe("1 day ago");
+    expect(requestAgeWords(NOON - 5 * 24 * HOUR, NOON)).toBe("5 days ago");
+    expect(expiresWords(request({ openedAt: NOON }), NOON)).toBe("Expires in 7 days");
+    expect(expiresWords(request({ openedAt: NOON - 5 * 24 * HOUR - 2 * HOUR }), NOON)).toBe(
+      "Expires in 1 day",
+    );
+    expect(expiresWords(request({ openedAt: NOON - 7 * 24 * HOUR + HOUR }), NOON)).toBe("Expires today");
+  });
+
+  it("names the answer in words, so colour never carries it", () => {
+    expect(requestAnswerWords("accepted", "Leo")).toBe("Accepted. Only your answer was recorded.");
+    expect(requestAnswerWords("declined", "Leo")).toBe("Declined. Leo was told, nothing else changes.");
+    expect(requestAnswerWords("snoozed", "Leo")).toBe("Snoozed, back tomorrow.");
+    expect(requestAnswerWords("expired", "Leo")).toBe("Expired after 7 days with no answer.");
+    expect(requestAnswerWords("open", "Leo")).toBeUndefined();
+  });
+});
+
+describe("counting requests in Needs you", () => {
+  const view = {
+    ...NO_FREE_TIME,
+    requests: [
+      request(),
+      request({ id: "r2", agent: "kenji" }),
+      request({ id: "r3", agent: "leo", text: "A kite?" }),
+      request({ id: "r4", state: "declined", answeredAt: NOON }),
+    ],
+  };
+
+  it("counts nothing by default, however many are open", () => {
+    expect(countedRequests(view, false)).toEqual([]);
+  });
+
+  it("counts every open request, and only those, when the owner turned it on", () => {
+    expect(countedRequests(view, true).map((r) => r.id)).toEqual(["r1", "r2", "r3"]);
+  });
+});
+
+describe("chatIsPaused", () => {
+  it("is true until the hour turns, then clears by itself", () => {
+    const view = { ...NO_FREE_TIME, chatPausedUntil: NOON + HOUR };
+    expect(chatIsPaused(view, NOON)).toBe(true);
+    expect(chatIsPaused(view, NOON + HOUR)).toBe(false);
+    expect(chatIsPaused(NO_FREE_TIME, NOON)).toBe(false);
   });
 });
