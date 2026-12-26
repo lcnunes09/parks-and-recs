@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { guideBlock } from "./block.ts";
+import { rulesToPaste } from "../connections/rows.ts";
 import { MAX_STANDING_RULES } from "./lean-habits.ts";
 import { STANDING_RULES } from "./rules.ts";
 import { GUIDE_CHANGES, GUIDE_VERSION } from "./version.ts";
@@ -15,7 +16,7 @@ const guide = read("docs/working-with-parks-and-recs.md");
 const flat = (text: string): string => text.replace(/\s+/g, " ");
 
 const POINTER =
-  "Follow the Technical standards section of the Parks & Recs guide: Conventional Commits for commit messages and pull request titles, plus the other standards listed there. If your project already has its own conventions, tell the owner about each difference instead of overwriting; never change them silently.";
+  "Follow the Technical standards section of the Parks & Recs guide: Conventional Commits for commit messages and pull request titles, branches named `<type>/<topic>` (for example `feat/...`, `fix/...`, `docs/...`), plus the other standards listed there. A session running on the owner's own computer is local even when the app names a branch for it, so it creates its own `<type>/<topic>` branch instead of reusing the app's name; only a cloud thread keeps the name the app gave it. If your project already has its own conventions, tell the owner about each difference instead of overwriting; never change them silently.";
 const JOINED_GREEN =
   "Report to the owner only once checks have passed on the current head and the pull request merges cleanly. If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status, and never ask the owner to check whether checks are green.";
 
@@ -59,7 +60,48 @@ describe("every copy matches", () => {
   });
 });
 
+describe("the branch rule", () => {
+  it("the pointer line holds the local definition and the cloud exception", () => {
+    expect(POINTER).toMatch(/local even when the app names a branch for it/);
+    expect(POINTER).toMatch(/only a cloud thread keeps the name the app gave it/);
+  });
+
+  it("the computer's block, the Connections text, the guide's copy block and the guide all hold the line", () => {
+    expect(rulesToPaste().split("\n")).toContain(POINTER);
+    expect(guideBlock().split("\n")).toContain(POINTER);
+    expect(guide.split("\n")).toContain(POINTER);
+  });
+
+  it("the guide's Starting a thread section states the branch rule once, with the local definition", () => {
+    const text = flat(sectionOf("Starting a thread"));
+    const statements = text.split(/(?<=\.)\s+|\s+- /).filter((part) => /branch/i.test(part));
+    expect(text).toMatch(/Name branches `<type>\/<topic>`/);
+    expect(text).toMatch(
+      /running on the owner's own computer.*local even when the app names a branch for it/i,
+    );
+    expect(text).toMatch(/only a cloud thread keeps the name the app gave it/i);
+    expect(text.match(/Name branches/g)).toHaveLength(1);
+    expect(text).not.toMatch(/Local sessions follow the `<type>\/<topic>` rule above/);
+    expect(statements.length).toBeGreaterThan(0);
+  });
+
+  it("the Technical standards list still points to the one rule, not a second wording", () => {
+    const line = technical()
+      .split("\n")
+      .find((l) => l.startsWith("- ") && /branch/i.test(l));
+    expect(line).toContain("(#starting-a-thread)");
+    expect(technical()).not.toMatch(/local even when the app names a branch/i);
+  });
+});
+
 describe("the version", () => {
+  it("the change list for version 9 names the branch rule for local sessions", () => {
+    const entry = GUIDE_CHANGES.find((change) => change.version === 9);
+    expect(entry?.summary).toMatch(/local sessions/i);
+    expect(entry?.summary).toMatch(/<type>\/<topic>/);
+    expect(entry?.projectDoes).toMatch(/replace the rules/i);
+  });
+
   it("the change list for version 3 names the Technical standards section", () => {
     const entry = GUIDE_CHANGES.find((change) => change.version === 3);
     expect(entry?.summary).toMatch(/Technical standards/);
