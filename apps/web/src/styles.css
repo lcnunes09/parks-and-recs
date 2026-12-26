@@ -338,6 +338,23 @@ h3,
   box-shadow: 0 2px 6px rgb(0 0 0 / 15%);
 }
 
+/* The bubble's tail: a small diamond tucked under the bubble, its point towards the name tag and the agent. */
+.tag .bubble-tail {
+  width: 12px;
+  height: 12px;
+  margin-top: -11px;
+  background: #ffffff;
+  box-shadow: 2px 2px 3px rgb(0 0 0 / 10%);
+  transform: rotate(45deg) translate(-1px, -1px);
+  pointer-events: none;
+}
+
+.tag-waiting .bubble-tail {
+  background: #fff1e3;
+  border-right: 2px solid #f08a24;
+  border-bottom: 2px solid #f08a24;
+}
+
 .tag-waiting .bubble {
   background: #fff1e3;
   border: 2px solid #f08a24;
@@ -4174,8 +4191,13 @@ a.thread-link {
   font-size: 11px;
 }
 
+/* Paid fun lines: a yellow pill with the words, the pair of the blue local mark, with a gap after the name. */
 .chat .msg .entry .fun-mark {
-  color: var(--muted);
+  margin-left: 5px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--local-warn-fill);
+  color: var(--local-warn-ink);
   font-size: 11px;
 }
 
@@ -7116,28 +7138,51 @@ li.merged .ready-meta {
 .free-time-log h4 {
   margin: 0 0 0.3rem;
 }
+.log-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.log-toggle {
+  border-radius: 999px;
+  padding: 0.15rem 0.8rem;
+  font-size: 0.78rem;
+}
 .log-rows {
   list-style: none;
-  margin: 0;
+  margin: 0.4rem 0 0;
   padding: 0;
   display: grid;
-  gap: 0.35rem;
+  gap: 0.4rem;
 }
+/* One entry, three lines (as drawn): name with its chip, mark and time; the words in quotes; the place. */
 .log-row {
+  display: grid;
+  gap: 0.1rem;
+  font-size: 0.8rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.log-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.15rem 0.5rem;
-  font-size: 0.8rem;
-  padding: 0.3rem 0;
-  border-bottom: 1px dashed var(--line);
+  align-items: center;
+  gap: 0.2rem 0.45rem;
 }
 .log-who {
   font-weight: 700;
 }
+.log-head .log-when {
+  margin-left: auto;
+}
 .log-what {
-  flex: 1 1 10rem;
+  margin: 0;
   overflow-wrap: anywhere;
+}
+.log-where {
+  margin: 0;
 }
 .log-treatment {
   display: inline-flex;
@@ -7176,7 +7221,8 @@ li.merged .ready-meta {
 .log-quiet {
   margin: 0.4rem 0 0;
 }
-.free-time-log.phone .log-more {
+.free-time-log.phone .log-more,
+.free-time-log.phone .log-toggle {
   min-height: 44px;
   width: 100%;
 }

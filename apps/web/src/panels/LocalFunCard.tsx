@@ -345,15 +345,31 @@ function FreeTimeLog({
   readonly phone: boolean;
 }) {
   const [all, setAll] = useState(false);
+  const [shown, setShown] = useState(false);
   const rows = all ? freeTime.log : freeTime.log.slice(0, LOG_FIRST);
   const more = freeTime.log.length > LOG_FIRST;
   const quiet = notShownWords(freeTime.notShownToday);
   return (
     <div className={`free-time-log${greyed ? " greyed" : ""}${phone ? " phone" : ""}`}>
-      <h4>Free-time log</h4>
-      {rows.length === 0 ? (
+      <div className="log-top">
+        <h4>Free-time log</h4>
+        {freeTime.log.length > 0 && (
+          <button
+            type="button"
+            className="log-toggle"
+            aria-expanded={shown}
+            onClick={() => {
+              setShown(!shown);
+            }}
+          >
+            {shown ? "Hide log" : "Show log"}
+          </button>
+        )}
+      </div>
+      {freeTime.log.length === 0 && (
         <p className="hint">Nothing yet. When free agents choose what to do, it shows here.</p>
-      ) : (
+      )}
+      {shown && freeTime.log.length > 0 && (
         <ul className="log-rows" aria-label="Free-time log">
           {rows.map((row) => (
             <LogRow
@@ -364,7 +380,7 @@ function FreeTimeLog({
           ))}
         </ul>
       )}
-      {more && (
+      {shown && more && (
         <button
           type="button"
           className="log-more"
@@ -384,17 +400,19 @@ function FreeTimeLog({
 function LogRow({ row, name }: { readonly row: FreeTimeLogRow; readonly name: string }) {
   return (
     <li className="log-row">
-      <span className="log-who">{name}</span>
-      <span className="log-what">{row.label}</span>
-      <span className="log-treatment" data-treatment={row.treatment}>
-        <i aria-hidden="true">{SHOWN_SHAPE[row.treatment]}</i>
-        {treatmentWords(row.treatment)}
-      </span>
-      <span className="log-where">{row.place}</span>
-      <time className="log-when" dateTime={new Date(row.at).toISOString()}>
-        {clock(row.at)}
-      </time>
-      <span className="local-mark">local</span>
+      <div className="log-head">
+        <span className="log-who">{name}</span>
+        <span className="log-treatment" data-treatment={row.treatment}>
+          <i aria-hidden="true">{SHOWN_SHAPE[row.treatment]}</i>
+          {treatmentWords(row.treatment)}
+        </span>
+        <span className="local-mark">local</span>
+        <time className="log-when" dateTime={new Date(row.at).toISOString()}>
+          {clock(row.at)}
+        </time>
+      </div>
+      <p className="log-what">{`\u201C${row.label}\u201D`}</p>
+      <p className="log-where">{row.place}</p>
     </li>
   );
 }

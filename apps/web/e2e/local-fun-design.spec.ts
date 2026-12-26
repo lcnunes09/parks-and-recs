@@ -124,14 +124,14 @@ for (const view of VIEWS) {
 const NOW = Date.now();
 const LOG = [
   {
-    agent: "rosa",
+    agent: "Rosa",
     label: "Counting the ceiling tiles",
     treatment: "as_written",
     place: "on the floor",
     at: NOW,
   },
   {
-    agent: "sam",
+    agent: "Sam",
     label: "I would like the printer fixed",
     treatment: "filed_as_request",
     place: "outside the office",
@@ -139,14 +139,14 @@ const LOG = [
     requestId: "r1",
   },
   {
-    agent: "iris",
+    agent: "Iris",
     label: "Something that was not shown",
     treatment: "not_shown",
     place: "the lakeside park",
     at: NOW - 120_000,
   },
   ...[3, 4, 5, 6].map((i) => ({
-    agent: "leo",
+    agent: "Leo",
     label: `<b>Plain</b> text only ${String(i)}`,
     treatment: "as_written",
     place: "at the desk",
@@ -174,6 +174,8 @@ for (const view of VIEWS) {
       await page.setViewportSize({ width: view.width, height: view.height });
       await page.emulateMedia({ colorScheme: scheme });
       const card = await openCard(page);
+      await expect(card.getByRole("list", { name: "Free-time log" })).toHaveCount(0); // closed until asked for
+      await card.getByRole("button", { name: "Show log" }).click();
       const log = card.getByRole("list", { name: "Free-time log" });
       await expect(log.getByRole("listitem")).toHaveCount(5);
       await expect(card.getByText("2 wishes were not shown today.")).toBeVisible();
@@ -246,11 +248,27 @@ for (const view of VIEWS) {
           log.append(li);
         }
         const style = getComputedStyle(log.querySelector(".local-mark") as Element);
-        return { fill: style.backgroundColor, text: style.color };
+        const fun = log.querySelector(".fun-mark") as Element;
+        const funStyle = getComputedStyle(fun);
+        const nameBox = (fun.previousElementSibling as Element).getBoundingClientRect();
+        return {
+          fill: style.backgroundColor,
+          text: style.color,
+          funFill: funStyle.backgroundColor,
+          funText: funStyle.color,
+          funGap: fun.getBoundingClientRect().left - nameBox.right,
+        };
       });
       await expect(chat.locator(".local-mark")).toHaveText("local");
       const [hi = 0, lo = 0] = [lightness(colours.fill), lightness(colours.text)].sort((a, b) => b - a);
       expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThan(4.5);
+      // The older "fun tokens" mark is a yellow pill with a gap after the name, a pair with the blue local one.
+      expect(colours.funFill).not.toBe("rgba(0, 0, 0, 0)");
+      expect(colours.funGap).toBeGreaterThanOrEqual(4);
+      const [funHi = 0, funLo = 0] = [lightness(colours.funFill), lightness(colours.funText)].sort(
+        (a, b) => b - a,
+      );
+      expect((funHi + 0.05) / (funLo + 0.05)).toBeGreaterThan(4.5);
       await chat.scrollIntoViewIfNeeded();
       await chat.screenshot({ path: `${SHOTS}/local-mark-${view.name}-${scheme}.png` });
     });
