@@ -98,4 +98,47 @@ describe("release history (spec: every action is written to a history)", () => {
     });
     expect(history.published()).toEqual([{ repo: "o/r", version: "v4", at: 5, link: "l", thread: "t" }]);
   });
+
+  it("keeps one line for a card that left: the word, the version it points to, and the old stop reason", () => {
+    const history = ReleaseHistory.open(new Database(":memory:"), () => 1);
+    history.add({
+      action: "publish",
+      repo: "o/r",
+      version: "v0.23.1",
+      result: "replaced",
+      byVersion: "v0.23.2",
+      reason: "Checks failed",
+    });
+    history.add({
+      action: "publish",
+      repo: "o/r",
+      version: "v0.23.0",
+      result: "superseded",
+      byVersion: "v0.23.2",
+    });
+    history.add({ action: "publish", repo: "o/r", version: "v0.24.0", result: "expired" });
+    const [expired, superseded, replaced] = history.list();
+    expect(replaced).toMatchObject({ result: "replaced", byVersion: "v0.23.2", reason: "Checks failed" });
+    expect(superseded).toMatchObject({ result: "superseded", byVersion: "v0.23.2" });
+    expect(expired).toMatchObject({ result: "expired", version: "v0.24.0" });
+    expect(expired?.byVersion).toBeUndefined();
+  });
+
+  it("never counts a closed card as a release that went out", () => {
+    const history = ReleaseHistory.open(new Database(":memory:"), () => 1);
+    history.add({ action: "publish", repo: "o/r", version: "v1", result: "replaced", byVersion: "v2" });
+    history.add({ action: "publish", repo: "o/r", version: "v1", result: "superseded", byVersion: "v2" });
+    history.add({ action: "publish", repo: "o/r", version: "v1", result: "expired" });
+    expect(history.published()).toEqual([]);
+  });
+
+  it("opens a history made before the byVersion column existed", () => {
+    const db = new Database(":memory:");
+    db.exec(`CREATE TABLE release_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, action TEXT NOT NULL, repo TEXT NOT NULL,
+      version TEXT, sha TEXT, approval TEXT, result TEXT NOT NULL, reason TEXT, link TEXT, askedAt INTEGER, thread TEXT)`);
+    const history = ReleaseHistory.open(db, () => 2);
+    history.add({ action: "publish", repo: "o/r", version: "v1", result: "superseded", byVersion: "v2" });
+    expect(history.list()[0]).toMatchObject({ byVersion: "v2" });
+  });
 });

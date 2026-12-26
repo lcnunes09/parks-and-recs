@@ -8,9 +8,9 @@
 
 ## 2. Say which piece is missing (test first)
 
-- [ ] 2.1 Failing tests: `connectionPieces` for every combination (not listed, not installed, no rule, rule skippable,
+- [x] 2.1 Failing tests: `connectionPieces` for every combination (not listed, not installed, no rule, rule skippable,
       all ok); off the list the other two read as unknown
-- [ ] 2.2 `missingStep`, the ask refusal and the relay status use it; refusal carries a code and the plain sentence;
+- [x] 2.2 `missingStep`, the ask refusal and the relay status use it; refusal carries a code and the plain sentence;
       no key or token text reaches the status
 - [ ] 2.3 Connections line for a refused project, same words
 

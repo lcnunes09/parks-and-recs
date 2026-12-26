@@ -40,6 +40,9 @@ export class SqlShelf implements Shelf {
     sql.exec(
       "CREATE TABLE IF NOT EXISTS reporter_note (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT NOT NULL)",
     );
+    sql.exec(
+      "CREATE TABLE IF NOT EXISTS rules_note (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT NOT NULL)",
+    );
     // The hired list (new-agents-join-office): a few rows, read only by id, by change number or by status.
     sql.exec(
       "CREATE TABLE IF NOT EXISTS hires (agent_id TEXT PRIMARY KEY, status TEXT NOT NULL, json TEXT NOT NULL, updated_seq INTEGER NOT NULL)",
@@ -106,6 +109,15 @@ export class SqlShelf implements Shelf {
 
   keepCurrentNote(body: string): void {
     this.sql.exec("INSERT OR REPLACE INTO reporter_note (id, body) VALUES (1, ?)", body);
+  }
+
+  currentRules(): string | undefined {
+    const row = this.sql.exec("SELECT body FROM rules_note WHERE id = 1").toArray()[0];
+    return row === undefined ? undefined : String(row.body);
+  }
+
+  keepCurrentRules(body: string): void {
+    this.sql.exec("INSERT OR REPLACE INTO rules_note (id, body) VALUES (1, ?)", body);
   }
 
   libraryAgent(slug: string): LibraryRow | undefined {

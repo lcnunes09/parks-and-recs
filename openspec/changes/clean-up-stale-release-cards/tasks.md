@@ -2,33 +2,33 @@
 
 ## 1. The rules, pure and tested (test first)
 
-- [ ] 1.1 Failing table tests for `ReleaseCardTidy` with a fixed clock: replace on open, publishing entry spared,
+- [x] 1.1 Failing table tests for `ReleaseCardTidy` with a fixed clock: replace on open, publishing entry spared,
       supersede on publish, older stopped closes, newer stopped stays, uncomparable stays, expiry at three days,
       ready never expires, touch restarts the count
-- [ ] 1.2 Write `ReleaseCardTidy`; tests pass
+- [x] 1.2 Write `ReleaseCardTidy`; tests pass
 
 ## 2. History says why (test first)
 
-- [ ] 2.1 Failing tests: one History row per closing with `replaced`, `superseded` or `expired`, the version it points
+- [x] 2.1 Failing tests: one History row per closing with `replaced`, `superseded` or `expired`, the version it points
       to, and the old stop reason kept; an older database gains the new column
-- [ ] 2.2 Add the column and the words to the history writer; tests pass
+- [x] 2.2 Add the column and the words to the history writer; tests pass
 
 ## 3. The desk applies it (test first)
 
-- [ ] 3.1 Failing tests at the four moments: new entry opens, publish recorded (card and seen from GitHub), view built,
+- [x] 3.1 Failing tests at the four moments: new entry opens, publish recorded (card and seen from GitHub), view built,
       office start; a throwing GitHub port is never called
-- [ ] 3.2 Wire the desk; add `touchedAt` set on open, Check again, edit and resend; tests pass
+- [x] 3.2 Wire the desk; add `touchedAt` set on open, Check again, edit and resend; tests pass
 
 ## 4. Resend reuses the card (test first)
 
-- [ ] 4.1 Failing tests: same version asked twice gives one card; stopped card re-reads checks; different version
+- [x] 4.1 Failing tests: same version asked twice gives one card; stopped card re-reads checks; different version
       replaces; no version refreshes
-- [ ] 4.2 Change the ask path; tests pass
+- [x] 4.2 Change the ask path; tests pass
 
 ## 5. Relay words (test first)
 
-- [ ] 5.1 Failing tests: asker reads `replaced`, `superseded` with the public link, `expired`; nothing private is sent
-- [ ] 5.2 Add `superseded` to the status words; tests pass
+- [x] 5.1 Failing tests: asker reads `replaced`, `superseded` with the public link, `expired`; nothing private is sent
+- [x] 5.2 Add `superseded` to the status words; tests pass
 
 ## 6. What the owner sees (UX designer first, then test first)
 

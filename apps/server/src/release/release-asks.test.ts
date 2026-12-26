@@ -1,3 +1,4 @@
+import { refusalWords } from "./connection-pieces.ts";
 import Database from "better-sqlite3";
 import { beforeEach, describe, expect, it } from "vitest";
 import { SqliteAskBook } from "./ask-book.ts";
@@ -40,7 +41,7 @@ interface Setup {
   asks: ReleaseAsks;
   book: SqliteAskBook;
   opened: { repo: string; version?: string; askedBy: AskedBy }[];
-  answers: { id: string; status: string; extra: { reason?: string; link?: string } }[];
+  answers: { id: string; status: string; extra: { reason?: string; link?: string; missing?: string } }[];
   said: string[];
   history: HistoryEntry[];
   state: {
@@ -194,7 +195,11 @@ describe("picking up requests", () => {
     await s.asks.take([row("a")]);
     expect(s.opened).toEqual([]);
     expect(s.answers).toEqual([
-      { id: "a", status: "refused", extra: { reason: "this project is not connected" } },
+      {
+        id: "a",
+        status: "refused",
+        extra: { reason: refusalWords("not-connected"), missing: "not-connected" },
+      },
     ]);
   });
 

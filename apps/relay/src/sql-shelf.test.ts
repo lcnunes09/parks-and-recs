@@ -299,3 +299,23 @@ describe("SqlShelf library (shared-agent-library)", () => {
     expect(second.libraryAgent("none")).toBeUndefined();
   });
 });
+
+describe("SqlShelf, the signed rules", () => {
+  it("keeps the newest rules as text, and survives a restart", () => {
+    const sql = nodeSql();
+    expect(new SqlShelf(sql).currentRules()).toBeUndefined();
+    new SqlShelf(sql).keepCurrentRules("first");
+    new SqlShelf(sql).keepCurrentRules("second");
+    expect(new SqlShelf(sql).currentRules()).toBe("second");
+  });
+
+  it("reads one row to answer, so it costs next to nothing against the daily limit", () => {
+    const { sql, wholeTableScans, clear } = watchedSql();
+    const shelf = new SqlShelf(sql);
+    shelf.keepCurrentRules("x");
+    clear();
+    shelf.currentRules();
+    shelf.keepCurrentRules("y");
+    expect(wholeTableScans()).toEqual([]);
+  });
+});
