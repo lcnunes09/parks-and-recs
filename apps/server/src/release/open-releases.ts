@@ -3,7 +3,10 @@ import { existsSync, readFileSync } from "node:fs";
 import Database from "better-sqlite3";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
+import { AddedProjects, releaseList } from "./added-projects.ts";
 import { ApprovalLedger } from "./approval.ts";
+import { ConnectFlow } from "./connect-flow.ts";
+import { createMainLineRule } from "./main-line-rule.ts";
 import { GitHubApi } from "./github-api.ts";
 import { GitHubRefusal } from "./github-port.ts";
 import { InstallWatch } from "./install-watch.ts";
@@ -30,6 +33,10 @@ export function openReleases(
   computerName?: string,
   /** Where a failed read is told to the terminal. */
   log?: (line: string) => void,
+  /** The projects the office added to the list by itself. Left out, they are kept in memory only. */
+  added: AddedProjects = new AddedProjects(undefined),
+  /** Makes the main-line rule with the owner's own sign-in. Tests pass a pretend one. */
+  makeRule: (repo: string) => ReturnType<typeof createMainLineRule> = (repo) => createMainLineRule(repo),
 ): Releases | undefined {
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's own office.env
   if (!existsSync(rosa.keyFile)) return undefined;
@@ -41,18 +48,21 @@ export function openReleases(
   const ledger = new ApprovalLedger(now);
   const history = ReleaseHistory.open(new Database(dbPath), now);
   const github = new GitHubApi({ appId: rosa.appId, privateKeyPem, fetch: fetchFn, now });
+  // The settings line plus the projects the office added: read at each look, so no restart is needed.
+  const list = releaseList(rosa.repos, added);
+  const connect = new ConnectFlow({ github, added, list, makeRule, now });
   const door = new ReleaseDoor({
     github,
     ledger,
     history,
-    allowList: rosa.repos,
+    allowList: list,
     ...(logWithOffice === undefined ? {} : { log: logWithOffice }),
   });
   const desk = new ReleaseDesk({ door, ledger, newId: () => randomBytes(8).toString("hex"), now });
   // The install status only ever reads, and only the projects on Rosa's list.
   const installs = new InstallWatch({
     read: (repo, tag) =>
-      rosa.repos.includes(repo)
+      list.includes(repo)
         ? github.readInstallFiles(repo, tag)
         : Promise.reject(new GitHubRefusal("This project is not connected to Rosa.")),
     now,
@@ -65,7 +75,8 @@ export function openReleases(
     desk,
     history,
     bus,
-    projects: rosa.repos,
+    projects: list,
+    connect,
     installs,
     now,
     ...(computerName === undefined ? {} : { computerName }),

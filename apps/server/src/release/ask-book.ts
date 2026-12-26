@@ -158,6 +158,15 @@ export class SqliteAskBook {
     ).map(toSeen);
   }
 
+  /** Requests refused because the project is not connected yet: they wait for the connection, oldest first. */
+  connecting(): SeenAsk[] {
+    return (
+      this.#db
+        .prepare("SELECT * FROM release_ask_seen WHERE outcome = 'connecting' ORDER BY at")
+        .all() as SeenRow[]
+    ).map(toSeen);
+  }
+
   held(): HeldAsk[] {
     return this.#heldRows("SELECT * FROM release_ask_held ORDER BY n");
   }

@@ -10,6 +10,7 @@ import {
   type ReleaseFacts,
 } from "./github-port.ts";
 import { VERSION_STYLE } from "./checks.ts";
+import type { ProjectReads } from "./connection-pieces.ts";
 import type { InstallRead } from "./install-watch.ts";
 import { releaseTitle } from "./release-title.ts";
 import { lagTolerantTimeout } from "./lag-tolerant-timeout.ts";
@@ -229,6 +230,29 @@ export class GitHubApi implements GitHubPort {
       "the main line",
     );
     return head.sha;
+  }
+
+  /**
+   * The three facts that decide whether a project is connected, and nothing more (rosa-connect-new-repos). Read
+   * only, and cheap: a project the App is not on costs one call. Unlike `inspect` it is fine for a project that is
+   * not on Rosa's list yet, because it never reads releases, tags or checks.
+   */
+  async readConnection(repo: string): Promise<ProjectReads> {
+    if (!REPO_NAME.test(repo)) throw new Error("not a plain owner/name");
+    const access = await this.#installationToken(repo);
+    if (access === undefined) return { installed: false, requiresPullRequest: false, appCanBypass: false };
+    const token = access;
+    const info = await this.#must<{ default_branch: string }>(`/repos/${repo}`, token, "the project");
+    const rules = await this.#stage("the main-line rules", () =>
+      this.#get<{ type: string }[]>(`/repos/${repo}/rules/branches/${info.default_branch}`, token),
+    );
+    const appCanBypass = await this.#stage("the rulesets", () => this.#appCanBypass(repo, token));
+    return {
+      installed: true,
+      requiresPullRequest: rules?.some((r) => r.type === "pull_request") ?? false,
+      appCanBypass,
+      otherRule: (rules?.length ?? 0) > 0 && !(rules?.some((r) => r.type === "pull_request") ?? false),
+    };
   }
 
   async inspect(repo: string): Promise<ReleaseFacts> {

@@ -38,11 +38,13 @@ export interface ReleaseAsksRunning extends Repeating {
  */
 export function startReleaseAsks(deps: StartReleaseAsksDeps): ReleaseAsksRunning {
   const { releases, relay, computerKey } = deps;
+  const connect = releases.connectFlow();
   const book = SqliteAskBook.open(deps.db);
   const asks = new ReleaseAsks({
     book,
     now: deps.now,
-    connected: (repo) => releases.view().projects.includes(repo),
+    connected: (repo) => releases.listed(repo),
+    ...(connect === undefined ? {} : { connect }),
     thread: deps.threadFacts,
     openCard: (repo) => releases.openCardFor(repo),
     openCardVersion: (repo) => releases.openVersionFor(repo),
@@ -74,6 +76,8 @@ export function startReleaseAsks(deps: StartReleaseAsksDeps): ReleaseAsksRunning
       await asks.recover();
     }
     const wait = await sync.pollOnce();
+    // Projects waiting for their connection are read again (at most once a minute each) and sent on when done.
+    await asks.recheckConnecting().catch(() => 0);
     // Old held requests leave the list, and the windows hear of anything the pass changed.
     await releases.expireHeldAsks();
     return wait;

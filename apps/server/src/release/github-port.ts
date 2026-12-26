@@ -1,3 +1,5 @@
+import type { ProjectReads } from "./connection-pieces.ts";
+
 /** What Rosa's door may ask GitHub. Two verbs only: look (read-only) and create a release. */
 
 export interface PullSummary {
@@ -47,6 +49,8 @@ export interface GitHubPort {
   inspect(repo: string): Promise<ReleaseFacts>;
   /** Only the commit the main line points at now, for the last look before publishing. */
   headOf(repo: string): Promise<string>;
+  /** Only the three facts that decide whether a project is connected (read only; fine for an unlisted project). */
+  readConnection(repo: string): Promise<ProjectReads>;
   createRelease(call: PublishCall): Promise<{ readonly url: string }>;
 }
 

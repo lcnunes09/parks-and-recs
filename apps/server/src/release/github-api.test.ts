@@ -554,6 +554,58 @@ describe("GitHubApi", () => {
   });
 });
 
+describe("GitHubApi.readConnection (rosa-connect-new-repos: the three facts, read only)", () => {
+  it("reads installed, rule and bypass for a project, and nothing else", async () => {
+    const { github, calls } = api(healthyRoutes());
+    expect(await github.readConnection("o/r")).toEqual({
+      installed: true,
+      requiresPullRequest: true,
+      appCanBypass: false,
+      otherRule: false,
+    });
+    expect(calls.every((c) => c.method === "GET" || c.path.startsWith("/app/installations/"))).toBe(true);
+    // None of the heavier reads a release needs (tags, checks, pull requests).
+    expect(calls.some((c) => c.path.includes("/tags") || c.path.includes("/check-runs"))).toBe(false);
+  });
+
+  it("says not installed, without reading anything else, when the App is not on the project", async () => {
+    const { github, calls } = api({ "GET /repos/o/new/installation": { status: 404, body: {} } });
+    expect(await github.readConnection("o/new")).toEqual({
+      installed: false,
+      requiresPullRequest: false,
+      appCanBypass: false,
+    });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("sees a project with no rule, and a rule the App can skip", async () => {
+    const none = api(healthyRoutes({ "GET /repos/o/r/rules/branches/main": [] }));
+    expect(await none.github.readConnection("o/r")).toMatchObject({
+      installed: true,
+      requiresPullRequest: false,
+    });
+    const skip = api(
+      healthyRoutes({
+        "GET /repos/o/r/rulesets/5": { bypass_actors: [{ actor_type: "Integration", actor_id: 123 }] },
+      }),
+    );
+    expect(await skip.github.readConnection("o/r")).toMatchObject({ appCanBypass: true });
+  });
+
+  it("sees a main-line rule that does not need a pull request as another rule, to be left alone", async () => {
+    const { github } = api(
+      healthyRoutes({ "GET /repos/o/r/rules/branches/main": [{ type: "non_fast_forward" }] }),
+    );
+    expect(await github.readConnection("o/r")).toMatchObject({ requiresPullRequest: false, otherRule: true });
+  });
+
+  it("refuses an odd name before any call", async () => {
+    const { github, calls } = api(healthyRoutes());
+    await expect(github.readConnection("../etc")).rejects.toThrow();
+    expect(calls).toHaveLength(0);
+  });
+});
+
 describe("GitHubApi.readInstallFiles (release-install-status)", () => {
   const tagRoute = "GET /repos/o/r/releases/tags/v1.2.0";
   const files = {

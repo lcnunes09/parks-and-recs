@@ -1,6 +1,8 @@
 import { isSettled, latestPublished } from "@parks-and-recs/core";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
+import type { ReleaseList } from "./added-projects.ts";
+import type { ConnectFlow } from "./connect-flow.ts";
 import { REPO_NAME } from "./github-port.ts";
 import type { InstallView, InstallWatch } from "./install-watch.ts";
 import type { HistoryEntry, HistoryRow, PublishedRelease, ReleaseHistory } from "./history.ts";
@@ -116,7 +118,8 @@ export class Releases {
   readonly #desk: ReleaseDesk;
   readonly #history: ReleaseHistory;
   readonly #bus: EventBus<OfficeMessage>;
-  readonly #projects: readonly string[];
+  readonly #projects: ReleaseList;
+  readonly #connect: ConnectFlow | undefined;
   readonly #installs: InstallWatch | undefined;
   readonly #now: () => number;
   readonly #computerName: string | undefined;
@@ -130,7 +133,9 @@ export class Releases {
     desk: ReleaseDesk;
     history: ReleaseHistory;
     bus: EventBus<OfficeMessage>;
-    projects: readonly string[];
+    projects: ReleaseList | readonly string[];
+    /** Adds a project that asked for a release and installed the App to the list, and finishes its setup. */
+    connect?: ConnectFlow;
     /** Keeps the quiet "ready to install" status (release-install-status). Without it nothing is looked at. */
     installs?: InstallWatch;
     now?: () => number;
@@ -139,7 +144,13 @@ export class Releases {
     this.#computerName = deps.computerName;
     this.#installs = deps.installs;
     this.#now = deps.now ?? Date.now;
-    this.#projects = deps.projects;
+    this.#projects = Array.isArray(deps.projects)
+      ? {
+          all: () => deps.projects as readonly string[],
+          includes: (repo) => (deps.projects as readonly string[]).includes(repo),
+        }
+      : (deps.projects as ReleaseList);
+    this.#connect = deps.connect;
     this.#desk = deps.desk;
     this.#history = deps.history;
     this.#bus = deps.bus;
@@ -158,6 +169,16 @@ export class Releases {
   /** The requests a thread made that are still on the desk, so a newer one brings a finished row home. */
   asks(): { thread: string; at: number }[] {
     return this.#desk.asks();
+  }
+
+  /** Whether a project is on Rosa's list right now (the settings line plus the projects the office added). */
+  listed(repo: string): boolean {
+    return this.#projects.includes(repo);
+  }
+
+  /** The steps the office does by itself for a project that asked for a release (rosa-connect-new-repos). */
+  connectFlow(): ConnectFlow | undefined {
+    return this.#connect;
   }
 
   /** The id of the card open for a project, if any. */
@@ -299,7 +320,7 @@ export class Releases {
       installs: byRepo,
       ...(this.#computerName === undefined ? {} : { computerName: this.#computerName }),
       history: this.#history.list(50),
-      projects: this.#projects,
+      projects: this.#projects.all(),
       asked: (this.#asks?.held() ?? []).filter(
         (row) => row.version === undefined || !outThere(row.repo, row.version),
       ),

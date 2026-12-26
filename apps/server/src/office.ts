@@ -28,6 +28,7 @@ import { GATHER_MS } from "./relay/connect-relay.ts";
 import { ensureInstallId, ensureToken, type OfficeConfig } from "./config.ts";
 import { SqliteEventLog } from "./event-log/sqlite-event-log.ts";
 import Database from "better-sqlite3";
+import { AddedProjects } from "./release/added-projects.ts";
 import { openReleases } from "./release/open-releases.ts";
 import { watchBusyPauses } from "./release/office-network-note.ts";
 import { BusyJobs } from "./busy-jobs.ts";
@@ -553,6 +554,8 @@ export async function startOffice({
             return chosen !== undefined && isDeviceName(chosen) ? chosen : undefined;
           })(),
           say,
+          // Projects the office adds to Rosa's list by itself live beside the database, never in office.env.
+          new AddedProjects(join(dirname(config.dbPath), "rosa-added-projects.json")),
         );
   releasesNow.current = releases;
   if (releases !== undefined) say("Rosa's release door is on.");
