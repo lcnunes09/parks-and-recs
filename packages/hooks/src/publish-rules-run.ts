@@ -26,6 +26,7 @@ const setting = (env: string, name: string): string | undefined =>
 const ADDRESS_WORD = /^[0-9a-f]{32}$/;
 const TIMEOUT_MS = 5_000;
 
+/** The address, or undefined when it could not be read (never "none": the relay always has one to give). */
 async function libraryAddress(url: string, key: string, doFetch: typeof fetch): Promise<string | undefined> {
   try {
     const response = await doFetch(`${url}/library/address`, {

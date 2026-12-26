@@ -61,7 +61,31 @@ describe("publishing the rules from this computer's office", () => {
     expect(await again()).toBe("Rules are already up to date on the office relay.");
   });
 
-  it("still publishes, with no library address, when the address cannot be read", async () => {
+  it("keeps the address already online when the address cannot be read, so one flaky read never wipes it", async () => {
+    const good = fakeRelay();
+    const keyFolder = mkdtempSync(join(tmpdir(), "publish-rules-run-"));
+    const go = (relay: ReturnType<typeof fakeRelay>) =>
+      runPublishRules({
+        officeEnv: ENV,
+        keyFolder,
+        doFetch: relay.doFetch,
+        now: () => new Date("2026-12-26T18:30:00.000Z"),
+      });
+    await go(good);
+    expect(good.kept()).toContain(`/l/${ID}`);
+    // The same relay now fails the address read: nothing new goes out and the address stays online.
+    const flaky = {
+      ...good,
+      doFetch: ((url: string, init?: RequestInit) =>
+        url.endsWith("/library/address")
+          ? Promise.resolve(new Response("", { status: 500 }))
+          : good.doFetch(url, init)) as typeof fetch,
+    };
+    expect(await go(flaky)).toBe("Rules are already up to date on the office relay.");
+    expect(good.kept()).toContain(`/l/${ID}`);
+  });
+
+  it("publishes without an address on a first run when the address cannot be read", async () => {
     const relay = fakeRelay({ address: 500 });
     expect(await run(relay)).toBe("Rules published to the office relay.");
     expect(relay.kept()).not.toContain("/l/");

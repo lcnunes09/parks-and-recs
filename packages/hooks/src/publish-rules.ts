@@ -35,7 +35,8 @@ export interface PublishRulesInput {
   readonly relay: RulesRelay;
   readonly rules: readonly string[];
   readonly guide: number;
-  readonly library: string | null;
+  /** The address, or null for "there is none", or undefined for "unknown right now": keep the one online. */
+  readonly library: string | null | undefined;
   readonly now: () => Date;
 }
 
@@ -78,10 +79,12 @@ const sameText = (a: readonly string[], b: readonly string[]): boolean =>
 
 export async function publishRules(input: PublishRulesInput): Promise<PublishedRules> {
   const online = await onlineDocument(input);
+  // An address that could not be read is never read as "none": the one already online stays.
+  const library = input.library === undefined ? (online?.library ?? null) : input.library;
   if (
     online !== undefined &&
     online.guide === input.guide &&
-    online.library === input.library &&
+    online.library === library &&
     sameText(online.rules, input.rules)
   ) {
     return { ok: true, n: online.n, unchanged: true };
@@ -92,7 +95,7 @@ export async function publishRules(input: PublishRulesInput): Promise<PublishedR
     guide: input.guide,
     signedAt: input.now().toISOString(),
     rules: input.rules,
-    library: input.library,
+    library,
   });
   if (!signed.ok) return signed;
   const status = await input.relay.put(PATH, JSON.stringify(signed.note), input.computerKey);

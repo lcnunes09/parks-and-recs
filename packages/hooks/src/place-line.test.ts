@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BOOTSTRAP_END, BOOTSTRAP_START, bootstrapSection } from "@parks-and-recs/core";
@@ -50,14 +50,32 @@ describe("placing the permanent line in the cloud computer's own instructions", 
     expect(placeLine(dir)).toBe("not placed");
   });
 
-  it("does not touch a file it cannot read as text safely: a read-only file stays as it was", () => {
-    if (process.platform === "win32") return;
+  it("is not fooled by a start marker alone: a file with only one marker is left exactly as it was and reported", () => {
     const dir = home();
     mkdirSync(join(dir, ".claude"));
-    writeFileSync(fileOf(dir), "mine\n");
-    chmodSync(fileOf(dir), 0o444);
-    const result = placeLine(dir);
-    expect(["not placed", "placed"]).toContain(result);
-    if (result === "not placed") expect(readFileSync(fileOf(dir), "utf8")).toBe("mine\n");
+    const half = `# mine\n${BOOTSTRAP_START}\nhalf a line\n`;
+    writeFileSync(fileOf(dir), half);
+    expect(placeLine(dir)).toBe("not placed");
+    expect(readFileSync(fileOf(dir), "utf8")).toBe(half);
+    const onlyEnd = `x\n${BOOTSTRAP_END}\n`;
+    writeFileSync(fileOf(dir), onlyEnd);
+    expect(placeLine(dir)).toBe("not placed");
+    expect(readFileSync(fileOf(dir), "utf8")).toBe(onlyEnd);
+  });
+
+  it("does not take two markers in the wrong order for a placed line", () => {
+    const dir = home();
+    mkdirSync(join(dir, ".claude"));
+    const swapped = `${BOOTSTRAP_END}\nx\n${BOOTSTRAP_START}\n`;
+    writeFileSync(fileOf(dir), swapped);
+    expect(placeLine(dir)).toBe("not placed");
+    expect(readFileSync(fileOf(dir), "utf8")).toBe(swapped);
+  });
+
+  it("leaves a file alone when its folder cannot be made (a plain file where the folder should be), even as root", () => {
+    const dir = home();
+    writeFileSync(join(dir, ".claude"), "i am a file, not a folder");
+    expect(placeLine(dir)).toBe("not placed");
+    expect(readFileSync(join(dir, ".claude"), "utf8")).toBe("i am a file, not a folder");
   });
 });

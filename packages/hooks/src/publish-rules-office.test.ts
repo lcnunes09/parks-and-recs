@@ -82,12 +82,27 @@ describe("the office's rules publisher", () => {
     expect(await publisher.publish(`${URL_}/l/ffffffffffffffffffffffffffffffff`)).toBe("published");
   });
 
-  it("publishes with no library address when the office does not know one", async () => {
+  it("publishes with no library address when told there is none (null)", async () => {
     const relay = fakeRelay();
-    await make(relay).publish(undefined);
+    await make(relay).publish(null);
     expect(
       readRulesDocument((JSON.parse(relay.kept() ?? "{}") as { manifest: string }).manifest)?.library,
     ).toBeNull();
+  });
+
+  it("keeps the address online when it is asked to publish with the address unknown (undefined)", async () => {
+    const relay = fakeRelay();
+    const publisher = make(relay);
+    await publisher.publish(ADDRESS);
+    expect(await publisher.publish(undefined)).toBe("unchanged");
+  });
+
+  it("carries the branch-naming rule and the current guide version, as the fetched text (branch-naming task 3.2)", async () => {
+    const relay = fakeRelay();
+    await make(relay).publish(ADDRESS);
+    const document = readRulesDocument((JSON.parse(relay.kept() ?? "{}") as { manifest: string }).manifest);
+    expect(document?.rules.join("\n")).toContain("branches named `<type>/<topic>`");
+    expect(document?.guide).toBe(GUIDE_VERSION);
   });
 
   it("never throws and says why in a fixed word when the relay is down or refuses", async () => {

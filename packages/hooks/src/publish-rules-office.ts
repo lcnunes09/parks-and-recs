@@ -53,10 +53,10 @@ export interface RulesPublisherDeps {
 }
 
 export function createRulesPublisher(deps: RulesPublisherDeps): {
-  publish(libraryAddress: string | undefined): Promise<RulesPublishOutcome>;
+  publish(libraryAddress: string | null | undefined): Promise<RulesPublishOutcome>;
 } {
   let chain: Promise<unknown> = Promise.resolve();
-  const once = async (libraryAddress: string | undefined): Promise<RulesPublishOutcome> => {
+  const once = async (libraryAddress: string | null | undefined): Promise<RulesPublishOutcome> => {
     try {
       const result = await publishRules({
         keyFolder: deps.keyFolder,
@@ -64,7 +64,7 @@ export function createRulesPublisher(deps: RulesPublisherDeps): {
         relay: deps.calls,
         rules: STANDING_RULES,
         guide: GUIDE_VERSION,
-        library: libraryAddress ?? null,
+        library: libraryAddress,
         now: deps.now,
       });
       if (!result.ok) return "refused";

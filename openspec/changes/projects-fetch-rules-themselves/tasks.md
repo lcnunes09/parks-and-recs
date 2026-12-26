@@ -41,4 +41,6 @@
 ## 6. Close
 
 - [x] 6.1 Docs: working guide, cloud project setup (the one line, the pull request request), windows notes
+- [ ] 6.3 Release notes say: publish the reporter and run a new cloud setup before relying on rules longer than 600
+      characters (older reporters refuse them and use the fixed rules)
 - [ ] 6.2 `npm test`, `npm run typecheck`, `npm run spec:validate` pass; real read recorded from one cloud project

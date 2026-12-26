@@ -92,6 +92,18 @@
 - The publisher keeps the last number it published and never goes below it; an unreadable relay is reported as
   unreachable, never as "nothing published".
 
+## Review fixes, second round (2026-12-26)
+
+- An address that cannot be read is never read as "none": the publisher keeps the address already online (and a
+  rules change still goes out carrying it). Only a first publish with an unreadable address goes out without one.
+- The line placer checks both markers, in order. One marker alone, or two in the wrong order, is the owner's own
+  editing: the file is left exactly as it is and the setup says the line could not be placed.
+- **Older cloud reporters and the 1,200-character cap.** A reporter installed before this change caps a rule at 600
+  characters, so it refuses a longer rule and falls back to the fixed rules (it fails closed). Today's longest rule is
+  866 characters, so a cloud environment must pick up the new reporter (publish the reporter, then a new cloud setup
+  run) before the rules are published with that rule. The release notes must say so, and a rule longer than 600
+  characters must not be added until every environment has the new reporter.
+
 ## Alternatives considered
 
 - **Public rules, no signature.** Simpler, but anyone able to change the relay or the route could change every

@@ -39,7 +39,7 @@ const input = (relay: RulesRelay, change: Partial<Parameters<typeof publishRules
   relay,
   rules: ["Never merge.", "No secrets."],
   guide: 9,
-  library: LIBRARY as string | null,
+  library: LIBRARY as string | null | undefined,
   now: () => new Date("2026-12-26T18:30:00.000Z"),
   ...change,
 });
@@ -131,6 +131,34 @@ describe("publishing the signed rules", () => {
     await expect(publishRules(input(refusing.relay))).rejects.toThrow();
     const good = fakeRelay();
     expect(await publishRules(input(good.relay))).toMatchObject({ n: 1 });
+  });
+
+  it("keeps the address already online when the new address is unknown (undefined), never wiping it", async () => {
+    const { relay, state } = fakeRelay();
+    await publishRules(input(relay));
+    const same = await publishRules(input(relay, { library: undefined }));
+    expect(same).toEqual({ ok: true, n: 1, unchanged: true });
+    expect(state.puts).toHaveLength(1);
+    // A rules change still goes out, carrying the address that was online.
+    const changed = await publishRules(input(relay, { library: undefined, rules: ["New rule."] }));
+    expect(changed).toEqual({ ok: true, n: 2, unchanged: false });
+    expect(
+      readRulesDocument((JSON.parse(state.puts[1]?.body ?? "{}") as { manifest: string }).manifest)?.library,
+    ).toBe(LIBRARY);
+  });
+
+  it("publishes with no address when nothing is online yet and the address is unknown", async () => {
+    const { relay, state } = fakeRelay();
+    await publishRules(input(relay, { library: undefined }));
+    expect(
+      readRulesDocument((JSON.parse(state.puts[0]?.body ?? "{}") as { manifest: string }).manifest)?.library,
+    ).toBeNull();
+  });
+
+  it("an address of null means there is none, and does replace the one online", async () => {
+    const { relay } = fakeRelay();
+    await publishRules(input(relay));
+    expect(await publishRules(input(relay, { library: null }))).toEqual({ ok: true, n: 2, unchanged: false });
   });
 
   it("never sends the signing key or the computer key inside the document", async () => {
