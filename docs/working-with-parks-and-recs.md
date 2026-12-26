@@ -1,6 +1,6 @@
 # Working with Parks & Recs
 
-Guide version: 8
+Guide version: 9
 
 Parks & Recs is a small 3D office on your computer where your AI agents show up working and relaxing. This guide is
 for any project that wants its agents to work well with it: a code project, a writing project or a project of
@@ -15,7 +15,7 @@ The owner approves this block once and it goes into the project's own instructio
 office keeps for every computer, plus the version of this guide the project follows.
 
 ```text
-Parks & Recs guide, version 8  (https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md)
+Parks & Recs guide, version 9  (https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md)
 Start every thread with its role. Begin its title with the role and a colon (`Spec writer`, `UX designer`, `Builder`, `Quick fix`, `Reviewer`, `QA tester`, `Release keeper` or `Generalist`, which is the answer when no other fits), for example `Builder: Fix export`, and put the three lines `Role: <role>`, `Feature: <topic or none>` and `Project: <project name>` at the very top of the instructions you write for it, and also put the line `Thread title: "<the title>"` beside them. The project name is the project's own name as the owner knows it, written once in your instructions, never an abbreviation, a command line tool's name or a repository nickname. A thread started straight from the owner's message has no instructions to write, so its title must carry the role and end with the same name in square brackets, for example `Builder: Fix export [Next game]`.
 After you open a pull request, subscribe to its check and review activity and wait for the event instead of polling.
 Report to the owner only once checks have passed on the current head and the pull request merges cleanly. If the owner says a pull request is already green, re-check at once and answer; never rely on an earlier status, and never ask the owner to check whether checks are green.
@@ -25,7 +25,7 @@ When merged work is worth shipping, tell the owner a release is needed and ask t
 When the project has its own command line tool, add every new command to its help, with an example, in the same change.
 Follow the Parks & Recs guide version recorded in your instructions. At the start of a thread, if you can read the guide and its version is newer, tell the owner what changed and propose the update; never apply it silently.
 If the owner named an agent, or your role is not one of the eight, read the agent library at the address in your instructions (its index lists agents for your project), follow the matching agent's rules, and add the top line `Agent: <name>@<version>`. If you cannot read it, carry on as the plain role and say so. Never copy that address into pull requests, commits, specs or chat.
-Follow the Technical standards section of the Parks & Recs guide: Conventional Commits for commit messages and pull request titles, plus the other standards listed there. If your project already has its own conventions, tell the owner about each difference instead of overwriting; never change them silently.
+Follow the Technical standards section of the Parks & Recs guide: Conventional Commits for commit messages and pull request titles, branches named `<type>/<topic>` (for example `feat/...`, `fix/...`, `docs/...`), plus the other standards listed there. A session running on the owner's own computer is local even when the app names a branch for it, so it creates its own `<type>/<topic>` branch instead of reusing the app's name; only a cloud thread keeps the name the app gave it. If your project already has its own conventions, tell the owner about each difference instead of overwriting; never change them silently.
 Never merge, delete data or add a dependency without the owner's sign-off.
 Write pull requests, commits, code and specs in neutral product language: describe what changed and why, and never copy the owner's own words into them.
 Never include keys, tokens or other secrets in any message, file, commit or pull request.
@@ -100,8 +100,7 @@ owner answers.
   `Feature: none` says the work has no feature. Use a short topic name of letters, numbers and dashes.
 
 - Choose the role from the table. When the work does not clearly belong to one role, or mixes several, use `Generalist`.
-- Name branches `<type>/<topic>`, for example `feat/export-button`.
-- A cloud thread keeps the branch name the app gives it (`claude/project-thread-…`); do not rename it. Local sessions follow the `<type>/<topic>` rule above. The pull request title carries the type instead (`feat: …`), as Conventional Commits.
+- Name branches `<type>/<topic>`, for example `feat/export-button`. A session running on the owner's own computer, in a folder there, is local even when the app names a branch for it (`claude/project-thread-…`), so it creates its own `<type>/<topic>` branch instead of reusing the app's name. Only a cloud thread keeps the name the app gave it; that is one running in a cloud environment. The pull request title carries the type (`feat: …`), as Conventional Commits.
 - To keep merged branches tidy, turn on GitHub's "Automatically delete head branches" (repository Settings, General, Pull Requests).
 
 | Role             | When to use it                                                                                          | Phase it covers                     |
@@ -301,6 +300,12 @@ If the introduction step is not available yet, tell the owner the agent exists a
 - Comparing instructions happens inside the project. Your instructions are never sent anywhere.
 
 ## Changelog
+
+### Version 9
+
+Local sessions now name their own branch. The one pointer line in the shared rules also says branches are named `<type>/<topic>`, that a session running on the owner's own computer is local even when the app names a branch for it and so creates its own `<type>/<topic>` branch instead of reusing the app's name, and that only a cloud thread keeps the name the app gave it. The guide's Starting a thread section says the same once, in place of two separate bullets. The block stays at 18 lines.
+
+What a project does: Replace the rules in the project's instructions with the new block, once the owner agrees, keep the Default model line and the Agent library line.
 
 ### Version 8
 

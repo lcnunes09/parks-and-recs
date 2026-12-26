@@ -9,7 +9,7 @@ export const GUIDE_URL =
   "https://github.com/lcnunes09/parks-and-recs/blob/main/docs/working-with-parks-and-recs.md";
 
 /** One whole number. Raise it by one whenever the guide's rules change. */
-export const GUIDE_VERSION = 8;
+export const GUIDE_VERSION = 9;
 
 export interface GuideChange {
   readonly version: number;
@@ -75,6 +75,13 @@ export const GUIDE_CHANGES: readonly GuideChange[] = [
       "The first shared rule says the project name in the Project line, and in the square brackets at the end of a title, is the project's own name as the owner knows it, written once in the project's instructions, and never an abbreviation, a command line tool's name or a repository nickname. This stops a second, unknown project from appearing in the office for the same work.",
     projectDoes:
       "Replace the rules in the project's instructions with the new block, once the owner agrees, write the project's own name once in the instructions, keep the Default model line and the Agent library line.",
+  },
+  {
+    version: 9,
+    summary:
+      "Local sessions now name their own branch. The one pointer line in the shared rules also says branches are named `<type>/<topic>`, that a session running on the owner's own computer is local even when the app names a branch for it and so creates its own `<type>/<topic>` branch instead of reusing the app's name, and that only a cloud thread keeps the name the app gave it. The guide's Starting a thread section says the same once, in place of two separate bullets. The block stays at 18 lines.",
+    projectDoes:
+      "Replace the rules in the project's instructions with the new block, once the owner agrees, keep the Default model line and the Agent library line.",
   },
 ];
 
