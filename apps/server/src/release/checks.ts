@@ -1,4 +1,5 @@
 import { looksLikeSecret } from "@parks-and-recs/core";
+import { connectionPieces } from "./connection-pieces.ts";
 import type { ReleaseFacts } from "./github-port.ts";
 
 /** What the owner (or Rosa's proposal) asks to release. */
@@ -26,10 +27,17 @@ export const VERSION_STYLE = /^v\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 
 /** Tells which connection step is missing; empty when the project is connected. */
 export function missingStep(facts: ReleaseFacts): string {
-  if (!facts.installed) return "Grant Rosa's GitHub App access to this project.";
-  if (!facts.requiresPullRequest) return "Set a rule on the main line that needs a pull request.";
-  if (facts.appCanBypass) return "Rosa's App must not be allowed to skip the main-line rule.";
-  return "";
+  // The same function the refusal and the Connections line use, so the three always agree on what is missing.
+  switch (connectionPieces(true, facts).missing) {
+    case "not-installed":
+      return "Grant Rosa's GitHub App access to this project.";
+    case "no-rule":
+      return "Set a rule on the main line that needs a pull request.";
+    case "rule-skippable":
+      return "Rosa's App must not be allowed to skip the main-line rule.";
+    default:
+      return "";
+  }
 }
 
 /** Each check is its own small function, so a new rule is added to the list without editing the others. */

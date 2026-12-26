@@ -9,6 +9,7 @@ import {
   type ReleaseRequestStatus,
 } from "@parks-and-recs/core";
 import type { SeenAsk, SqliteAskBook } from "./ask-book.ts";
+import type { MissingPiece } from "./connection-pieces.ts";
 import { type AskOutcome, decideAsk, type HeldReason, type KnownThread } from "./ask-checks.ts";
 import type { HistoryEntry } from "./history.ts";
 import type { AskedBy, ReleaseEntry } from "./release-desk.ts";
@@ -55,7 +56,7 @@ export interface ReleaseAsksDeps {
   readonly answer: (
     id: string,
     status: ReleaseRequestStatus,
-    extra: { reason?: string; link?: string },
+    extra: { reason?: string; link?: string; missing?: MissingPiece },
   ) => Promise<void>;
   /** Whether a version is already out in a project. Left out, nothing is (and nothing closes by itself). */
   readonly settled?: (repo: string, version: string) => boolean;
@@ -265,7 +266,10 @@ export class ReleaseAsks {
     if (outcome.kind === "refused" || outcome.kind === "not-now") {
       book.markSeen({ id: row.id, outcome: outcome.kind, request, at: row.at });
       if (outcome.kind === "refused") book.addRefused(now());
-      return this.#tell(row.id, outcome.kind, { reason: outcome.reason });
+      return this.#tell(row.id, outcome.kind, {
+        reason: outcome.reason,
+        ...(outcome.kind === "refused" && outcome.missing !== undefined ? { missing: outcome.missing } : {}),
+      });
     }
     if (outcome.kind === "held") {
       book.markSeen({ id: row.id, outcome: "held", request, at: row.at });
@@ -376,7 +380,7 @@ export class ReleaseAsks {
   async #tell(
     id: string,
     status: ReleaseRequestStatus,
-    extra: { reason?: string; link?: string },
+    extra: { reason?: string; link?: string; missing?: MissingPiece },
   ): Promise<void> {
     try {
       await this.#deps.answer(id, status, extra);

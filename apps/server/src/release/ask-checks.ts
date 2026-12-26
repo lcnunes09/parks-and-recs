@@ -1,4 +1,5 @@
 import { RELEASE_REQUEST_LIMITS, ROLE_TAGS, type ReleaseRequest } from "@parks-and-recs/core";
+import { refusalWords, type MissingPiece } from "./connection-pieces.ts";
 
 /** What the office has heard from a thread (never what it said): enough to compare with a request's claim. */
 export interface KnownThread {
@@ -18,6 +19,11 @@ export interface AskFacts {
   readonly now: number;
   /** Whether Rosa may release this project. */
   readonly connected: (repo: string) => boolean;
+  /**
+   * The first piece of the connection that is missing, when the office looked (connection-pieces). Left out, an
+   * unlisted project reads as "not connected yet" and a listed one as connected.
+   */
+  readonly missingPiece?: (repo: string) => MissingPiece | undefined;
   /** What the office heard from the thread named in the request, or nothing. */
   readonly thread: (sessionId: string) => KnownThread | undefined;
   /** Whether the owner said Not now to this version of this project in the last day. */
@@ -40,7 +46,7 @@ export type HeldReason =
 export type AskOutcome =
   | { readonly kind: "open" }
   | { readonly kind: "expired" }
-  | { readonly kind: "refused"; readonly reason: string }
+  | { readonly kind: "refused"; readonly reason: string; readonly missing?: MissingPiece }
   | { readonly kind: "held"; readonly reason: HeldReason }
   | { readonly kind: "not-now"; readonly reason: string }
   | { readonly kind: "already-open"; readonly entryId: string }
@@ -76,8 +82,9 @@ function expiry({ askedAt, now }: AskFacts): AskOutcome | undefined {
   return now - askedAt > RELEASE_REQUEST_LIMITS.lapseMs ? { kind: "expired" } : undefined;
 }
 
-function connectedProject({ request, connected }: AskFacts): AskOutcome | undefined {
-  return connected(request.repo) ? undefined : { kind: "refused", reason: "this project is not connected" };
+function connectedProject({ request, connected, missingPiece }: AskFacts): AskOutcome | undefined {
+  const missing = missingPiece?.(request.repo) ?? (connected(request.repo) ? undefined : "not-connected");
+  return missing === undefined ? undefined : { kind: "refused", missing, reason: refusalWords(missing) };
 }
 
 function alreadyPublished({ request, settled }: AskFacts): AskOutcome | undefined {
