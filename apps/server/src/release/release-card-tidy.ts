@@ -65,13 +65,15 @@ export function tidyCards(input: TidyInput): Closing[] {
   }
 
   for (const card of cards) {
-    if (card.state !== "stopped" || card.publishing === true) continue;
+    if (!isLive(card) || card.publishing === true) continue;
     const latest = latestPublished(published, card.repo);
     const alreadyOut = published.some((row) => row.repo === card.repo && row.version === card.version);
     // A card for a version that is itself out is left to the "already published" rule.
-    if (latest !== undefined && !alreadyOut && isSettled(published, card.repo, card.version))
+    if (alreadyOut) continue;
+    if (latest !== undefined && isSettled(published, card.repo, card.version))
       close({ id: card.id, reason: "superseded", byVersion: latest });
-    else if (!alreadyOut && now - card.touchedAt >= STOPPED_CARD_LIFE_MS)
+    // Only a stopped card runs out of time: a ready card is waiting for the owner and stays.
+    else if (card.state === "stopped" && now - card.touchedAt >= STOPPED_CARD_LIFE_MS)
       close({ id: card.id, reason: "expired" });
   }
   return [...closings.values()];

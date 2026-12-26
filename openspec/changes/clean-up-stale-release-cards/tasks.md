@@ -15,20 +15,20 @@
 
 ## 3. The desk applies it (test first)
 
-- [ ] 3.1 Failing tests at the four moments: new entry opens, publish recorded (card and seen from GitHub), view built,
+- [x] 3.1 Failing tests at the four moments: new entry opens, publish recorded (card and seen from GitHub), view built,
       office start; a throwing GitHub port is never called
-- [ ] 3.2 Wire the desk; add `touchedAt` set on open, Check again, edit and resend; tests pass
+- [x] 3.2 Wire the desk; add `touchedAt` set on open, Check again, edit and resend; tests pass
 
 ## 4. Resend reuses the card (test first)
 
-- [ ] 4.1 Failing tests: same version asked twice gives one card; stopped card re-reads checks; different version
+- [x] 4.1 Failing tests: same version asked twice gives one card; stopped card re-reads checks; different version
       replaces; no version refreshes
-- [ ] 4.2 Change the ask path; tests pass
+- [x] 4.2 Change the ask path; tests pass
 
 ## 5. Relay words (test first)
 
-- [ ] 5.1 Failing tests: asker reads `replaced`, `superseded` with the public link, `expired`; nothing private is sent
-- [ ] 5.2 Add `superseded` to the status words; tests pass
+- [x] 5.1 Failing tests: asker reads `replaced`, `superseded` with the public link, `expired`; nothing private is sent
+- [x] 5.2 Add `superseded` to the status words; tests pass
 
 ## 6. What the owner sees (UX designer first, then test first)
 

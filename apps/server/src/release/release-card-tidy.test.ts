@@ -84,12 +84,15 @@ describe("a look at the desk", () => {
     ]);
   });
 
-  it("keeps a newer stopped card, a version it cannot compare, and a ready card that is older", () => {
-    const cards = [
-      card({ id: "newer", version: "v0.24.0" }),
-      card({ id: "odd", version: "nightly" }),
-      card({ id: "ready", version: "v0.23.1", state: "ready" }),
-    ];
+  it("closes a ready card that is older than the latest release too (published another way)", () => {
+    const cards = [card({ id: "ready", version: "v0.23.1", state: "ready" })];
+    expect(tidyCards({ cards, published, now: NOW })).toEqual([
+      { id: "ready", reason: "superseded", byVersion: "v0.23.2" },
+    ]);
+  });
+
+  it("keeps a newer stopped card and a version it cannot compare", () => {
+    const cards = [card({ id: "newer", version: "v0.24.0" }), card({ id: "odd", version: "nightly" })];
     expect(tidyCards({ cards, published, now: NOW })).toEqual([]);
   });
 

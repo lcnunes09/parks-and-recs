@@ -24,6 +24,8 @@ export interface AskFacts {
   readonly notNow: (repo: string, version: string) => boolean;
   /** The id of the card already open for the project, if any. */
   readonly openCard: (repo: string) => string | undefined;
+  /** The version on that open card. Left out, any open card answers the request. */
+  readonly openCardVersion?: (repo: string) => string | undefined;
   /** Whether this version is already out in this project (release-board-cleanup). Left out, nothing is. */
   readonly settled?: (repo: string, version: string) => boolean;
 }
@@ -103,7 +105,16 @@ function declinedVersion({ request, notNow }: AskFacts): AskOutcome | undefined 
   return { kind: "not-now", reason: "the owner said not now to this version" };
 }
 
-function existingCard({ request, openCard }: AskFacts): AskOutcome | undefined {
+function existingCard({ request, openCard, openCardVersion }: AskFacts): AskOutcome | undefined {
   const entryId = openCard(request.repo);
+  // A different version is not a resend: it opens a new card, which replaces the older one.
+  const open = openCardVersion?.(request.repo);
+  if (
+    entryId !== undefined &&
+    request.version !== undefined &&
+    open !== undefined &&
+    open !== request.version
+  )
+    return undefined;
   return entryId === undefined ? undefined : { kind: "already-open", entryId };
 }
