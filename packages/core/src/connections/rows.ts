@@ -93,6 +93,11 @@ export interface Connections {
   readonly notConnectedCount: number;
   readonly everythingConnected: boolean;
   readonly footnote: string;
+  /**
+   * Only while this computer's own look has not answered: "checking" until the first answer, "unreadable" when every
+   * look so far failed. Absent once a look has answered, so "everything is connected" is never said before then.
+   */
+  readonly thisComputer?: "checking" | "unreadable";
 }
 
 const DAY = 86_400_000;

@@ -220,6 +220,55 @@ describe("the Connections the office keeps (connect-every-project)", () => {
       expect(calls).toBe(2);
     });
 
+    it("says it is still checking this computer until the first look has answered, never 'all connected'", async () => {
+      const { settings } = setup([], () => Promise.resolve(scan));
+      expect(settings.view().thisComputer).toBe("checking");
+      await settle();
+      expect(settings.view().thisComputer).toBeUndefined();
+    });
+
+    it("says this computer could not be checked when looks keep failing and none ever answered", async () => {
+      const { settings } = setup([], () => Promise.reject(new Error("disk")));
+      expect(settings.view().thisComputer).toBe("checking");
+      await settle();
+      expect(settings.view().thisComputer).toBe("unreadable");
+    });
+
+    it("never says anything about this computer when the office has no scan to run (tests, no disk)", () => {
+      const { settings } = setup([]);
+      expect(settings.view().thisComputer).toBeUndefined();
+    });
+
+    it("waits half a minute after a slow look fails before trying again, so a hung disk does not run back to back", async () => {
+      let calls = 0;
+      let now = NOW;
+      let failNow: (() => void) | undefined;
+      const { settings } = setup(
+        [],
+        () => {
+          calls += 1;
+          return new Promise<ComputerScan>((_resolve, reject) => {
+            failNow = () => {
+              reject(new Error("took too long"));
+            };
+          });
+        },
+        { now: () => new Date(now) },
+      );
+      settings.view();
+      expect(calls).toBe(1);
+      now += 120_000; // the look hung for two minutes before it was given up on
+      failNow?.();
+      await settle();
+      expect(calls).toBe(1); // the failure itself must not start the next look
+      now += 10_000;
+      settings.view();
+      expect(calls).toBe(1);
+      now += 25_000;
+      settings.view();
+      expect(calls).toBe(2);
+    });
+
     it("still answers when the scan fails, keeps what it knew, and tries again later", async () => {
       let fail = false;
       let now = NOW;

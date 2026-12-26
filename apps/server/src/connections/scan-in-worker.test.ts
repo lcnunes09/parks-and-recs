@@ -24,16 +24,56 @@ describe("scanInWorker", () => {
     expect(await scanInWorker(input)).toEqual(inPlace);
   });
 
-  it("hands the thread only the environment names a scan reads", async () => {
-    const home = homeWithOneProject();
-    // A key in the environment must not be copied to the thread; the scan still answers.
-    const scan = await scanInWorker({
-      home,
-      env: { CLAUDE_CONFIG_DIR: join(home, ".claude"), OFFICE_TOKEN: "SECRET" },
-      now: Date.now(),
-      reportedProjects: [],
-    });
-    expect(JSON.stringify(scan)).not.toContain("SECRET");
+  it("hands the thread only the environment names a scan reads (no token is visible inside it)", async () => {
+    process.env.OFFICE_TOKEN = "SECRET-TOKEN";
+    try {
+      const keys = (await scanInWorker(
+        {
+          home: "/",
+          env: { CLAUDE_CONFIG_DIR: "/x", WSL_DISTRO_NAME: "Ubuntu", OFFICE_TOKEN: "SECRET-TOKEN" },
+          now: 0,
+          reportedProjects: [],
+        },
+        5_000,
+        new URL("./env-keys-worker.fixture.ts", import.meta.url),
+      )) as unknown as { keys: string[] };
+      expect(keys.keys).not.toContain("OFFICE_TOKEN");
+      expect(keys.keys.sort()).toEqual(["CLAUDE_CONFIG_DIR", "WSL_DISTRO_NAME"]);
+    } finally {
+      delete process.env.OFFICE_TOKEN;
+    }
+  });
+
+  it("fails when the thread throws", async () => {
+    await expect(
+      scanInWorker(
+        { home: "/", env: {}, now: 0, reportedProjects: [] },
+        5_000,
+        new URL("./throwing-scan-worker.fixture.ts", import.meta.url),
+      ),
+    ).rejects.toThrow(/worker broke/);
+  });
+
+  it("fails when the thread ends without an answer", async () => {
+    await expect(
+      scanInWorker(
+        { home: "/", env: {}, now: 0, reportedProjects: [] },
+        5_000,
+        new URL("./silent-scan-worker.fixture.ts", import.meta.url),
+      ),
+    ).rejects.toThrow(/without an answer/);
+  });
+
+  it("stops the thread when the office stops", async () => {
+    const stop = new AbortController();
+    const running = scanInWorker(
+      { home: "/", env: {}, now: 0, reportedProjects: [] },
+      60_000,
+      new URL("./hung-scan-worker.fixture.ts", import.meta.url),
+      stop.signal,
+    );
+    stop.abort();
+    await expect(running).rejects.toThrow(/office stopped/);
   });
 
   it("gives up on a thread that never answers", async () => {

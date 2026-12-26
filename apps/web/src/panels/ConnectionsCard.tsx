@@ -181,7 +181,14 @@ export function ConnectionsCard({
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
 
-  const { rows, notConnectedCount, everythingConnected, rulesBehind } = connections;
+  const { rows, notConnectedCount, everythingConnected, rulesBehind, thisComputer } = connections;
+  // Until this computer's own look has answered, nothing is claimed about it (no green line).
+  const computerLine =
+    thisComputer === "checking"
+      ? "Checking this computer…"
+      : thisComputer === "unreadable"
+        ? "This computer could not be checked just now"
+        : undefined;
   const keyOf = (row: ConnectionRow): string => `${row.kind}:${row.label}`;
   const copy = (row: ConnectionRow) => {
     const text = row.fix?.text;
@@ -212,6 +219,8 @@ export function ConnectionsCard({
       </span>
     ) : waitingCount > 0 ? (
       <span className="conn-sum">{waitingCount} waiting for your list</span>
+    ) : computerLine !== undefined ? (
+      <span className="conn-sum">{computerLine}</span>
     ) : (
       <span className="conn-sum ok">Everything is connected</span>
     );
@@ -233,7 +242,7 @@ export function ConnectionsCard({
       <section className={`connections-card${phone ? " phone" : ""}`} aria-label="Connections">
         {head}
         <p className="conn-calm">
-          <b>Everything is connected</b>
+          <b>{computerLine ?? "Everything is connected"}</b>
         </p>
         {rows.length > 0 && (
           <button

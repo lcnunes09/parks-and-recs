@@ -31,6 +31,18 @@ describe("the Connections card", () => {
     expect(screen.queryByText("Claude Code in Ubuntu")).toBeNull();
   });
 
+  it("says it is checking this computer, not 'everything is connected', until the first look has answered", () => {
+    render(<ConnectionsCard connections={{ ...view(), thisComputer: "checking" }} now={NOW} />);
+    expect(screen.getAllByText("Checking this computer…").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Everything is connected")).toBeNull();
+  });
+
+  it("says this computer could not be checked when looks keep failing", () => {
+    render(<ConnectionsCard connections={{ ...view(), thisComputer: "unreadable" }} now={NOW} />);
+    expect(screen.getAllByText("This computer could not be checked just now").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Everything is connected")).toBeNull();
+  });
+
   it("has nothing to open when nothing is listed yet: one calm line, no empty list", () => {
     render(<ConnectionsCard connections={view({ computerApps: [] })} now={NOW} />);
     expect(screen.getAllByText("Everything is connected").length).toBeGreaterThan(0);

@@ -117,5 +117,8 @@ export function parseConnections(value: unknown): Connections | undefined {
     everythingConnected,
     footnote,
     ...(hearing === undefined ? {} : { hearing }),
+    ...(value.thisComputer === "checking" || value.thisComputer === "unreadable"
+      ? { thisComputer: value.thisComputer }
+      : {}),
   };
 }

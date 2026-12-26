@@ -50,6 +50,9 @@ export class ConnectionSettings {
   private expected: readonly string[];
   private told = "";
   private scanning = false;
+  /** Whether any look has ever answered, and whether the latest one failed. */
+  private answered = false;
+  private lastFailed = false;
   private scanned: { readonly at: number; readonly result: ComputerScan } | undefined;
 
   constructor(deps: ConnectionSettingsDeps) {
@@ -85,9 +88,14 @@ export class ConnectionSettings {
         .then(
           (result) => {
             this.scanned = { at: this.deps.clock.now().getTime(), result };
+            this.answered = true;
+            this.lastFailed = false;
           },
           () => {
-            // The disk could not be read: say nothing new about this computer rather than guess.
+            // The disk could not be read: say nothing new about this computer rather than guess. The next look waits
+            // half a minute from now (not from when this one started), so a hung disk is not tried back to back.
+            this.scanned = { at: this.deps.clock.now().getTime(), result: this.scanned?.result ?? NO_SCAN };
+            this.lastFailed = true;
           },
         )
         .then(() => {
@@ -99,6 +107,12 @@ export class ConnectionSettings {
         });
     }
     return this.scanned?.result ?? NO_SCAN;
+  }
+
+  /** Says so while this computer's own look has not answered, so the card never claims everything is connected early. */
+  private thisComputerState(): { thisComputer?: "checking" | "unreadable" } {
+    if (this.deps.scan === undefined || this.answered) return {};
+    return { thisComputer: this.lastFailed ? "unreadable" : "checking" };
   }
 
   view(): Connections {
@@ -124,7 +138,11 @@ export class ConnectionSettings {
       ...(libraryAddress === undefined ? {} : { libraryAddress }),
     });
     // Counts of what cloud threads were heard in the last hour, so a thread that is missing can be told from one that never came.
-    return { ...connections, hearing: cloudHearing(this.deps.sessions(), now) };
+    return {
+      ...connections,
+      hearing: cloudHearing(this.deps.sessions(), now),
+      ...this.thisComputerState(),
+    };
   }
 
   addEnvironment(input: string): AddEnvironmentResult {

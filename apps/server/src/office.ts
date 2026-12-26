@@ -541,6 +541,7 @@ export async function startOffice({
   // The library address as last told by the relay: the copy for a cloud project ends with its line.
   let knownLibraryAddress: string | undefined;
   // The cloud environments you named, and the Connections card built from what the office has heard.
+  const scansEnd = new AbortController();
   const connections = new ConnectionSettings({
     libraryAddress: () => knownLibraryAddress,
     book: SqliteEnvironmentBook.open(config.dbPath),
@@ -550,12 +551,17 @@ export async function startOffice({
     // This computer's own checks (apps wired, session folders, hooks switched off): names and times only.
     // Run in a thread of its own: on a slow drive the walk takes seconds and the office must keep answering.
     scan: (reportedProjects) =>
-      scanInWorker({
-        home: homedir(),
-        env: process.env,
-        now: clock.now().getTime(),
-        reportedProjects,
-      }),
+      scanInWorker(
+        {
+          home: homedir(),
+          env: process.env,
+          now: clock.now().getTime(),
+          reportedProjects,
+        },
+        undefined,
+        undefined,
+        scansEnd.signal,
+      ),
   });
 
   // With sharing on, every computer plays the day from the relay's seed; otherwise (or if the relay cannot say) from
@@ -708,6 +714,7 @@ export async function startOffice({
   return {
     address: { host, port },
     async stop() {
+      scansEnd.abort();
       pullRequestPolling.stop();
       checks?.stop();
       relay?.stop();
