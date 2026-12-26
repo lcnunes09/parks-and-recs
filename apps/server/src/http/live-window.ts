@@ -36,6 +36,12 @@ import { tokenMatches } from "./token-check.ts";
 
 /** WebSocket close code for "policy violation": used for every refusal, with the same reason. */
 export const NOT_ALLOWED_CLOSE_CODE = 1008;
+/**
+ * Close code for "no key arrived in time" (the 4000s are free for an application's own use). It is kept apart from
+ * 1008 on purpose: a slow page can send its key late, and the page forgets its key only when told the key is wrong.
+ * The window is still closed and told nothing, so it fails closed as before.
+ */
+export const KEY_TOO_SLOW_CLOSE_CODE = 4008;
 const OPEN = 1;
 
 /**
@@ -397,7 +403,9 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
   const refuse = (): void => {
     socket.close(NOT_ALLOWED_CLOSE_CODE, "not allowed");
   };
-  const timer = setTimeout(refuse, deps.authTimeoutMs);
+  const timer = setTimeout(() => {
+    socket.close(KEY_TOO_SLOW_CLOSE_CODE, "key too slow");
+  }, deps.authTimeoutMs);
   socket.on("close", () => {
     clearTimeout(timer);
   });
