@@ -1,22 +1,5 @@
 ## MODIFIED Requirements
 
-### Requirement: The Cloud crew
-Cloud work SHALL show as the roster team at their own desks: a cloud thread's main session as the Generalist,
-a roster helper as itself. No character SHALL exist only for cloud work. A cloud session quiet for 30 minutes
-SHALL stop counting toward its teammate's status.
-
-#### Scenario: A thread on your phone
-- **WHEN** you ask a cloud thread for something from the Claude app on your phone and it starts working
-- **THEN** Sam goes to his desk and shows it thinking, then using tools, then Replied
-
-#### Scenario: A helper in the cloud
-- **WHEN** a cloud thread hands work to the Reviewer
-- **THEN** Priya goes to her desk and works there
-
-#### Scenario: Gone quiet
-- **WHEN** a cloud session has sent nothing for 30 minutes
-- **THEN** it no longer keeps its teammate busy
-
 ### Requirement: The cloud session card
 A teammate's card SHALL show where its deciding session runs ("Claude's cloud · <environment>" or a
 computer's name) and "Started from" for cloud work. When it has more than one busy session, in the cloud or on

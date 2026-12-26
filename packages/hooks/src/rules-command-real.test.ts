@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GUIDE_VERSION } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
-import { realRulesPorts } from "./rules-command-real.ts";
+import { readRulesVersion, realRulesPorts } from "./rules-command-real.ts";
 
 const folder = () => mkdtempSync(join(tmpdir(), "rules-real-"));
 const fetchOf = (response: () => Promise<Response>) => (() => response()) as unknown as typeof fetch;
@@ -128,5 +128,18 @@ describe("the real rules ports", () => {
     const dir = folder();
     expect(ports(dir).localTime("2026-12-26T18:30:00.000Z")).toMatch(/2026/);
     expect(ports(dir).localTime("garbage")).toBe("an unknown time");
+  });
+
+  it("remembers the rules version it read, for the notes to carry, and says none when nothing was read or the file is damaged", async () => {
+    const dir = folder();
+    expect(readRulesVersion(dir)).toBeUndefined();
+    await ports(dir).reportRead(10);
+    expect(readRulesVersion(dir)).toBe(10);
+    await ports(dir).reportRead(11);
+    expect(readRulesVersion(dir)).toBe(11);
+    writeFileSync(join(dir, "rules-version.json"), "not json");
+    expect(readRulesVersion(dir)).toBeUndefined();
+    writeFileSync(join(dir, "rules-version.json"), JSON.stringify({ version: "10; drop" }));
+    expect(readRulesVersion(dir)).toBeUndefined();
   });
 });

@@ -16,8 +16,9 @@ function fixture(options: {
   note?: unknown;
   files?: Record<string, Uint8Array>;
   unreachable?: boolean;
+  placeFails?: boolean;
 }) {
-  const log = { written: [] as Uint8Array[], trust: [] as Trust[], asked: [] as string[] };
+  const log = { written: [] as Uint8Array[], trust: [] as Trust[], asked: [] as string[], placed: 0 };
   const ports: RefreshPorts = {
     readTrust: () => ("trust" in options ? options.trust : { publicKey: key.publicKey, relay: RELAY, n: 2 }),
     writeTrust: (value) => log.trust.push(value),
@@ -32,6 +33,10 @@ function fixture(options: {
     },
     sha256: sha,
     replaceReporter: (bytes) => log.written.push(bytes),
+    placeRules: () => {
+      log.placed += 1;
+      if (options.placeFails === true) throw new Error("read-only");
+    },
   };
   return { ports, log };
 }
@@ -127,5 +132,27 @@ describe("the remembered trust", () => {
     JSON.stringify({ publicKey: key.publicKey, relay: RELAY }),
   ])("refuses %s", (value) => {
     expect(parseTrust(value)).toBeUndefined();
+  });
+
+  it("places or updates the permanent rules line at every session start, whatever happened to the reporter", async () => {
+    const switched = fixture({ note: signed(3), files: { [sha(newBundle)]: newBundle } });
+    await refreshReporter(switched.ports);
+    const notNewer = fixture({ note: signed(2) });
+    await refreshReporter(notNewer.ports);
+    const down = fixture({ unreachable: true });
+    await refreshReporter(down.ports);
+    const noTrust = fixture({ trust: undefined });
+    await refreshReporter(noTrust.ports);
+    expect([switched, notNewer, down, noTrust].map((f) => f.log.placed)).toEqual([1, 1, 1, 1]);
+  });
+
+  it("never lets a failure to place the line hold the session up or undo a switch", async () => {
+    const { ports, log } = fixture({
+      note: signed(3),
+      files: { [sha(newBundle)]: newBundle },
+      placeFails: true,
+    });
+    expect(await refreshReporter(ports)).toBe("switched");
+    expect(log.trust).toEqual([{ publicKey: key.publicKey, relay: RELAY, n: 3 }]);
   });
 });

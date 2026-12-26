@@ -153,6 +153,14 @@ describe("ChatSection", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
   });
 
+  it("A line written on this computer shows a local mark, and no fun tokens mark", () => {
+    const local: ChatLine = { at: AT, from: "qa", text: "Tea?", kind: "social", local: true };
+    render(<ChatSection rows={rows} chat={[local]} open onToggle={vi.fn()} />);
+    const item = screen.getByText("Tea?").closest("li");
+    expect(item?.querySelector(".local-mark")?.textContent).toBe("local");
+    expect(item?.textContent).not.toContain("fun tokens");
+  });
+
   it("A log of office life: a life line shows under Social as a quiet log line, never as speech", () => {
     const went: ChatLine = { at: AT, from: "qa", text: "Priya went to the café", kind: "life" };
     render(<ChatSection rows={rows} chat={[...chat, went]} open onToggle={vi.fn()} />);

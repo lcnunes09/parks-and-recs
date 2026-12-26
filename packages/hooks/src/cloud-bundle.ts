@@ -11,7 +11,7 @@ import { sendNote, sendToRelay } from "./send.ts";
 import { realSessionLog } from "./session-log-role.ts";
 import { runReleaseCommand } from "./release-ask.ts";
 import { runRulesCommand } from "./rules-command.ts";
-import { realRulesPorts } from "./rules-command-real.ts";
+import { readRulesVersion, realRulesPorts } from "./rules-command-real.ts";
 import { realSessionMemory } from "./session-memory.ts";
 import { readStdin } from "./stdin.ts";
 import { readUsage } from "./usage/read-usage.ts";
@@ -95,6 +95,7 @@ if (process.argv[2] === "rules") {
     readUsage: (target) => readUsage(target, realUsageOptions(process.env, officeHome)),
     cloudOnly: true,
     reporterBuild: readBuild,
+    rulesRead: () => readRulesVersion(installedFolder),
     // A later note names the thread's role from its log when the first prompt could not (find-thread-role-reliably).
     sessionLog: realSessionLog(installedFolder),
     rememberSession: (session) => {

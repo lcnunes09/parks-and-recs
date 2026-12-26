@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { TRUST_FILE } from "./cloud-install.ts";
+import { placeLine } from "./place-line.ts";
 import { parseTrust, type RefreshPorts } from "./reporter-refresh.ts";
 
 /* eslint-disable security/detect-non-literal-fs-filename --
@@ -11,7 +13,7 @@ import { parseTrust, type RefreshPorts } from "./reporter-refresh.ts";
 export const REFRESH_TIMEOUT_MS = 3_000;
 
 /** The real ports of the refresh, for the installed reporter in `folder` (`~/.claude/parks-and-recs`). */
-export function realRefreshPorts(folder: string): RefreshPorts {
+export function realRefreshPorts(folder: string, home: string = homedir()): RefreshPorts {
   const installed = join(folder, "reporter.mjs");
   const trustFile = join(folder, TRUST_FILE);
   return {
@@ -37,6 +39,9 @@ export function realRefreshPorts(folder: string): RefreshPorts {
       // Write beside, then rename: a session starting at the same moment sees the old file or the new, never half.
       writeFileSync(`${installed}.tmp`, bytes);
       renameSync(`${installed}.tmp`, installed);
+    },
+    placeRules: () => {
+      placeLine(home);
     },
   };
 }
