@@ -103,7 +103,14 @@ describe("the allow-list of GitHub calls (spec: The limit holds even if Rosa mis
     expect(callAllowed("POST", "/repos/o/r/releases")).toBe(true);
     // The one read added for the install status: one release by its version tag, GET only.
     expect(callAllowed("GET", "/repos/o/r/releases/tags/v1.2.0")).toBe(true);
+    // The one read added for the connect card: the App's own page address, GET only.
+    expect(callAllowed("GET", "/app")).toBe(true);
     for (const [method, path] of [
+      ["POST", "/app"],
+      ["PATCH", "/app"],
+      ["GET", "/app/installations"],
+      ["POST", "/repos/o/r/rulesets"],
+      ["DELETE", "/repos/o/r/rulesets/5"],
       ["PUT", "/repos/o/r/pulls/7/merge"],
       ["DELETE", "/repos/o/r/git/refs/heads/main"],
       ["POST", "/repos/o/r/git/refs"],
@@ -551,6 +558,74 @@ describe("GitHubApi", () => {
     const { github, calls } = api(healthyRoutes());
     await expect(github.inspect("o/r/../../x")).rejects.toThrow();
     expect(calls).toEqual([]);
+  });
+});
+
+describe("GitHubApi.appPage (the address of Rosa's App on GitHub)", () => {
+  it("reads it with the App's own sign-in and returns only the address", async () => {
+    const { github, calls } = api({
+      "GET /app": { html_url: "https://github.com/apps/rosa", slug: "rosa", id: 1 },
+    });
+    expect(await github.appPage()).toBe("https://github.com/apps/rosa");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.auth).toMatch(/^Bearer ey/);
+  });
+
+  it("is an error when GitHub does not answer with an address", async () => {
+    const { github } = api({ "GET /app": { status: 401, body: {} } });
+    await expect(github.appPage()).rejects.toThrow();
+  });
+});
+
+describe("GitHubApi.readConnection (rosa-connect-new-repos: the three facts, read only)", () => {
+  it("reads installed, rule and bypass for a project, and nothing else", async () => {
+    const { github, calls } = api(healthyRoutes());
+    expect(await github.readConnection("o/r")).toEqual({
+      installed: true,
+      requiresPullRequest: true,
+      appCanBypass: false,
+      otherRule: false,
+    });
+    expect(calls.every((c) => c.method === "GET" || c.path.startsWith("/app/installations/"))).toBe(true);
+    // None of the heavier reads a release needs (tags, checks, pull requests).
+    expect(calls.some((c) => c.path.includes("/tags") || c.path.includes("/check-runs"))).toBe(false);
+  });
+
+  it("says not installed, without reading anything else, when the App is not on the project", async () => {
+    const { github, calls } = api({ "GET /repos/o/new/installation": { status: 404, body: {} } });
+    expect(await github.readConnection("o/new")).toEqual({
+      installed: false,
+      requiresPullRequest: false,
+      appCanBypass: false,
+    });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("sees a project with no rule, and a rule the App can skip", async () => {
+    const none = api(healthyRoutes({ "GET /repos/o/r/rules/branches/main": [] }));
+    expect(await none.github.readConnection("o/r")).toMatchObject({
+      installed: true,
+      requiresPullRequest: false,
+    });
+    const skip = api(
+      healthyRoutes({
+        "GET /repos/o/r/rulesets/5": { bypass_actors: [{ actor_type: "Integration", actor_id: 123 }] },
+      }),
+    );
+    expect(await skip.github.readConnection("o/r")).toMatchObject({ appCanBypass: true });
+  });
+
+  it("sees a main-line rule that does not need a pull request as another rule, to be left alone", async () => {
+    const { github } = api(
+      healthyRoutes({ "GET /repos/o/r/rules/branches/main": [{ type: "non_fast_forward" }] }),
+    );
+    expect(await github.readConnection("o/r")).toMatchObject({ requiresPullRequest: false, otherRule: true });
+  });
+
+  it("refuses an odd name before any call", async () => {
+    const { github, calls } = api(healthyRoutes());
+    await expect(github.readConnection("../etc")).rejects.toThrow();
+    expect(calls).toHaveLength(0);
   });
 });
 

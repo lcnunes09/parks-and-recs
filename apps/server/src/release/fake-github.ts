@@ -1,3 +1,4 @@
+import type { ProjectReads } from "./connection-pieces.ts";
 import type { GitHubPort, PublishCall, ReleaseFacts } from "./github-port.ts";
 
 /** Facts for a healthy, connected project: tests change one field at a time. */
@@ -35,6 +36,18 @@ export class FakeGitHub implements GitHubPort {
   refuse = false;
   /** A server hiccup (not a refusal) for the next calls: the first `failCreates` creates fail. */
   failCreates = 0;
+
+  /** What `readConnection` answers; tests change it to play a project through its install and rule. */
+  connection: ProjectReads = { installed: true, requiresPullRequest: true, appCanBypass: false };
+  connectionReads = 0;
+  failConnection = false;
+
+  readConnection(): Promise<ProjectReads> {
+    this.connectionReads += 1;
+    return this.failConnection
+      ? Promise.reject(new Error("GitHub did not answer"))
+      : Promise.resolve(this.connection);
+  }
 
   headOf(): Promise<string> {
     this.headReads += 1;

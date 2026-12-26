@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { InProcessEventBus } from "../bus/in-process-event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
+import { AddedProjects } from "./added-projects.ts";
 import { openReleases } from "./open-releases.ts";
 
 describe("opening Rosa's door", () => {
@@ -30,8 +31,32 @@ describe("opening Rosa's door", () => {
       askedDropped: 0,
       refusedToday: 0,
       installs: {},
+      connecting: [],
       latest: {},
     });
+  });
+
+  it("counts a project the office added by itself at once, with no restart, and shows it on the list", () => {
+    const folder = mkdtempSync(join(tmpdir(), "rosa-"));
+    const keyFile = join(folder, "rosa.pem");
+    writeFileSync(keyFile, "not a real key", { mode: 0o600 });
+    const added = new AddedProjects(join(folder, "added.json"));
+    const releases = openReleases(
+      { appId: "1", keyFile, repos: ["o/r"] },
+      ":memory:",
+      bus,
+      () => 1,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      added,
+    );
+    expect(releases?.listed("o/new")).toBe(false);
+    added.add("o/new");
+    expect(releases?.listed("o/new")).toBe(true);
+    expect(releases?.view().projects).toEqual(["o/r", "o/new"]);
+    expect(releases?.connectFlow()).toBeDefined();
   });
 
   function open(

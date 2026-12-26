@@ -16,9 +16,14 @@ describe("Rosa's settings in office.env (spec: A project is connected before any
     });
   });
 
-  it("is off unless all three are there", () => {
+  it("is off unless the App number and the key file are there", () => {
     expect(rosaSettings("ROSA_GITHUB_APP_ID=1")).toBeUndefined();
-    expect(rosaSettings(env.replace("ROSA_RELEASE_REPOS=o/r, o/second", ""))).toBeUndefined();
+    expect(rosaSettings("ROSA_GITHUB_APP_KEY_FILE=/k.pem")).toBeUndefined();
+  });
+
+  it("opens with an empty list when no projects are named, because the office adds them itself", () => {
+    expect(rosaSettings(env.replace("ROSA_RELEASE_REPOS=o/r, o/second", ""))?.repos).toEqual([]);
+    expect(rosaSettings(env.replace("o/r, o/second", "../etc"))?.repos).toEqual([]);
   });
 
   it("drops names that are not plain owner/name and refuses a bad App number", () => {

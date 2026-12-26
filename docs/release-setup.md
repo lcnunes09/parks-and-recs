@@ -36,22 +36,44 @@ code. So the limit is built in three layers (the third is the one that matters m
    Press **Create GitHub App**. On the page that opens, note the **App ID**, then under "Private keys" press
    **Generate a private key**. GitHub downloads a `.pem` file: that is the key for step 3.
 
-2. **Install the App** on each project you want her to release, and only those.
+2. **Install the App** on each project you want her to release, and only those ("Only select repositories"). For a
+   project that is not connected yet, this is the one step that stays yours: see
+   [A new project connects itself](#a-new-project-connects-itself).
 3. **Save the key** as `~/.parks-and-recs/rosa.pem` on the computer where the office runs (`chmod 600`). That
    folder is the office's own settings folder in your home folder, outside the repository clone, so git never sees the
    key. As a safety net, the repository also ignores every `*.pem` file. Never paste the key in a chat, copy it into the
    clone or put it in a cloud environment.
-4. **Set the main-line rule** in each project (Settings, Rules, Rulesets): target the default branch, turn on
-   **Require a pull request before merging**, and leave Rosa's App **off the bypass list**.
-5. **Tell the office** by adding three lines to `~/.parks-and-recs/office.env`, then `npm run office:restart`:
+4. **Tell the office** by adding two lines to `~/.parks-and-recs/office.env`, then `npm run office:restart`:
 
    ```
    ROSA_GITHUB_APP_ID=<the App ID>
    ROSA_GITHUB_APP_KEY_FILE=/home/<you>/.parks-and-recs/rosa.pem
-   ROSA_RELEASE_REPOS=<owner>/<project>,<owner>/<other-project>
    ```
 
-Without all three lines the office has no release door at all.
+   Without these two lines the office has no release door at all. A third line,
+   `ROSA_RELEASE_REPOS=<owner>/<project>`, is optional: it names projects that are on Rosa's list from the start.
+   The office adds every other project to the list itself (next section).
+
+## A new project connects itself
+
+For a project that is not on Rosa's list yet, install the App on it (step 2) and let a thread in that project ask for a
+release. The office then does the rest by itself, with no file to edit and no restart:
+
+1. It sees the App on the project and adds the project to Rosa's list. The list it adds to is its own file,
+   `rosa-added-projects.json`, next to the office's database (never `office.env`, which holds your settings).
+2. It makes the main-line rule: a pull request is required and nobody is on the skip list. It uses your own GitHub
+   sign-in on this computer (the `gh` command, signed in with `gh auth login`), only for this, and never Rosa's App,
+   which keeps read-only access to Administration. It never edits a rule that exists: if the main line has a rule that
+   does not need a pull request, or one Rosa's App can skip, the card says so and links it.
+3. It reads again to confirm, then sends the waiting request on. The asking thread reads `accepted`.
+
+While this happens, a **Connect** card (on the release board, and as a line in the Control tower's Connections card)
+shows the three pieces and ticks them as they come in place. It never counts as Needs you. **Not now** holds it for a
+day. If your GitHub sign-in cannot make the rule (not signed in, not allowed, or a private project on the free plan),
+the card says so and links the page to add the rule by hand. To undo the rule later, use the card's "Undo the rule in
+GitHub" link: the office never deletes a rule.
+
+Releasing itself is unchanged: only your own press of **Release** in an office window publishes.
 
 ## Asking for a release from a cloud thread
 
@@ -68,9 +90,9 @@ node ~/.claude/parks-and-recs/reporter.mjs status <request id>
 
 The first command prints `waiting <id>` or `not sent: <the reason>`. The second prints one word: `waiting`,
 `card-open`, `released` (with the public release link), `not-now`, `held`, `dismissed`, `stopped` (with the reason),
-`expired`, `refused` or `replaced`. Both always end without an error, so a thread is never held up.
+`expired`, `refused`, `replaced` or `accepted` (a project that was not connected finished connecting and its request went on to a card). Both always end without an error, so a thread is never held up.
 
-What the office checks, in order: the request is not older than a day; the project is on `ROSA_RELEASE_REPOS`; the
+What the office checks, in order: the request is not older than a day; the project is on Rosa's list (the settings line plus the projects the office added); the
 thread is one the office has heard from in the last day, in this project, reporting as the Release keeper (anything
 else is held in the "Asked, not recognised" list); the same version was not answered Not now in the last day; no card is
 already open for the project. Then the usual release checks run when the card opens, and again when you press.

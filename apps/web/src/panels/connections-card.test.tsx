@@ -368,3 +368,21 @@ describe("the Connections card", () => {
     });
   });
 });
+
+describe("the release group in the Connections card (rosa-connect-new-repos)", () => {
+  const lines = [
+    { repo: "o/next-game", text: "Release: install Rosa's App on this project", look: "look", opens: true },
+  ] as const;
+
+  it("shows the release lines even when everything else is connected, and opens a project's card on a tap", () => {
+    const onOpen = vi.fn();
+    render(<ConnectionsCard connections={view()} now={NOW} release={{ lines, onOpen }} />);
+    fireEvent.click(screen.getByRole("button", { name: /next-game: Release: install/ }));
+    expect(onOpen).toHaveBeenCalledWith("o/next-game");
+  });
+
+  it("shows no release group when there are no lines", () => {
+    render(<ConnectionsCard connections={view()} now={NOW} release={{ lines: [] }} />);
+    expect(screen.queryByText("Projects: release")).toBeNull();
+  });
+});

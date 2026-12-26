@@ -15,6 +15,7 @@ import {
   type ReleasesView,
   type RequestLine,
 } from "../office-model/index.ts";
+import { connectionLine } from "../office-model/release-connect.ts";
 import { ProjectChip } from "./Avatar.tsx";
 import { installLineWords } from "../office-model/release-install.ts";
 import { Icon } from "./InstallStatus.tsx";
@@ -32,6 +33,8 @@ export interface ReleaseBoardProps {
    * buttons are shown but cannot send.
    */
   readonly onAskedPress?: (press: AskedPress) => void;
+  /** Opens a project's connect card from the board's "Connecting" list. */
+  readonly onOpenConnect?: (repo: string) => void;
   /** The time now. Left out, the clock. */
   readonly now?: number;
 }
@@ -183,7 +186,15 @@ function requestLineWords(line: RequestLine, now: number): string {
  * Rosa's release board: what waits for you, what you said Not now to, and a history of every release she made.
  * It holds no notes and no tokens; the card is where you read and decide.
  */
-export function ReleaseBoard({ view, onReview, onRelease, onClose, onAskedPress, now }: ReleaseBoardProps) {
+export function ReleaseBoard({
+  view,
+  onReview,
+  onRelease,
+  onClose,
+  onAskedPress,
+  onOpenConnect,
+  now,
+}: ReleaseBoardProps) {
   const { shown: recent, older } = shortHistory(view);
   const [showOlder, setShowOlder] = useState(false);
   const history = showOlder ? [...recent, ...older] : recent;
@@ -259,6 +270,31 @@ export function ReleaseBoard({ view, onReview, onRelease, onClose, onAskedPress,
           </ul>
         )}
       </section>
+
+      {view.connecting.some((card) => card.kind === "waiting") && (
+        <section aria-label="Connecting">
+          <h3>Connecting</h3>
+          <ul className="board-list">
+            {view.connecting
+              .filter((card) => card.kind === "waiting")
+              .map((card) => (
+                <li key={card.repo}>
+                  <Project repo={card.repo} />
+                  <span className="connect-line">{connectionLine(card)}</span>
+                  <button
+                    type="button"
+                    disabled={onOpenConnect === undefined}
+                    onClick={() => {
+                      onOpenConnect?.(card.repo);
+                    }}
+                  >
+                    Open
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </section>
+      )}
 
       <LatestRelease view={view} />
 
