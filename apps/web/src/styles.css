@@ -7129,3 +7129,46 @@ li.merged .ready-meta {
 .local-fun.phone .local-switch[aria-checked="true"]::after {
   left: 23px;
 }
+
+/* Release History lines (clean-up-stale-release-cards, section 34): the word always shows, only Published is green. */
+.board-list.history li .history-text {
+  flex: 1 1 12em;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+}
+
+.board-list.history li .history-text .why {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.release-reason {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.release-reason.good {
+  background: var(--install-green-soft, rgba(46, 160, 100, 0.14));
+  color: var(--green-ink);
+}
+
+.release-reason.quiet {
+  background: var(--slate-soft);
+  color: var(--slate);
+}
+
+.board-list.history li.closed-line a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
