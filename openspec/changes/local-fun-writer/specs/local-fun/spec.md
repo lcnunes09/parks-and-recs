@@ -11,8 +11,14 @@ until the owner turns it on, SHALL be remembered on that computer, and SHALL app
 - **THEN** Local fun is off and the office behaves exactly as before
 
 #### Scenario: Turning it on
-- **WHEN** the owner turns Local fun on
-- **THEN** the office says in plain words what it will do and what it never will, and remembers the choice on this computer
+- **WHEN** the owner presses the switch while Local fun is off
+- **THEN** a short panel inside the card says in plain words what Local fun will do and what it never will, and nothing
+  is on yet; only when the owner presses "Turn on" does the switch turn on, and the office remembers the choice on this
+  computer
+
+#### Scenario: Not now
+- **WHEN** the owner closes the panel with "Not now"
+- **THEN** Local fun stays off and nothing changes
 
 #### Scenario: Turning it off
 - **WHEN** the owner turns Local fun off
@@ -59,8 +65,9 @@ are written locally, so the computer stays quiet and the chat does not flood.
 - **THEN** the office writes no more often than it does with the paid model today, and never more than one line request at a time
 
 ### Requirement: Local fun always shows its state
-The office SHALL show a "Local fun" chip with one of four states: off, ready, writing, or not available. It SHALL show
-how many lines were written locally today and SHALL mark each locally written line.
+The office SHALL show a "Local fun" chip with one of four states: off, ready, writing, or not available. Each state
+SHALL be told by a word and a shape as well as a colour, and a change of state SHALL be announced politely to screen
+readers. The office SHALL show how many lines were written locally today and SHALL mark each locally written line.
 
 #### Scenario: Off
 - **WHEN** the switch is off
@@ -72,11 +79,49 @@ how many lines were written locally today and SHALL mark each locally written li
 
 #### Scenario: Not available
 - **WHEN** the switch is on but the local service is not running, not ready or too slow
-- **THEN** the chip says Not available with one short reason and the one thing to do, and the office carries on with its fallback
+- **THEN** the chip says Not available, in amber and never red, with one short plain reason and the one thing to do, and
+  the office carries on with its fallback
+
+#### Scenario: The reasons are a short fixed list
+- **WHEN** the chip says Not available
+- **THEN** the reason is one of: the service is not running, the model is not downloaded yet, it is too slow right now,
+  it is not on this computer, or its answers were not usable, and each comes with its own next step
+
+#### Scenario: Quiet when not available
+- **WHEN** the chip says Not available
+- **THEN** nothing is added to Needs you, no alert or sound is raised, and only the chip changes
 
 #### Scenario: Local mark
 - **WHEN** a line is written by the local model
 - **THEN** the chat shows it with a small "local" mark, not the "fun tokens" mark
+
+### Requirement: One settings card on the Control tower
+The office SHALL show Local fun as one settings card on the Control tower of the computer that runs it. The card SHALL
+hold a title row (the name, the state chip and the switch), one calm sentence about what Local fun is, the choice of
+mode, a facts line (the model's name, the lines written locally today, the time of the last check), and the buttons
+"Check" and "Setup guide". It SHALL work in the light and dark looks and on a phone.
+
+#### Scenario: Reading the card
+- **WHEN** the owner opens the Control tower
+- **THEN** the Local fun card shows its chip, switch, mode choice, facts line and its two buttons
+
+#### Scenario: Switched off
+- **WHEN** the switch is off
+- **THEN** the mode choice and the facts line stay on the card but are greyed, with text that is still easy to read
+
+#### Scenario: On a phone
+- **WHEN** the card is opened on a phone
+- **THEN** it shows one column with the chip under the title, buttons across the full width, and every control at least
+  44 pixels high
+
+### Requirement: The firm rules are always on the card
+The card SHALL always show, as plain facts and without any control beside them, that the service has no internet, no
+access to the owner's folders and answers only to this computer, that what the agents say only plays out in the office,
+and that requests are only ever answers and nothing is done on its own.
+
+#### Scenario: Nothing to switch
+- **WHEN** the owner looks at the firm rules on the card
+- **THEN** they are shown in a fixed note that has no switch or setting
 
 ### Requirement: An easy way off
 Turning Local fun off SHALL need one action in the office, and the setup guide SHALL give one command that stops the service.

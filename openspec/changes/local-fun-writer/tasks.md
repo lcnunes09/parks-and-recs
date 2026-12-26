@@ -25,7 +25,8 @@
 ## 5. Page (test first)
 
 - [ ] 5.1 Failing tests: Control tower card (switch, mode, chip, lines today, check button, plain on/off wording), "local" mark on chat lines, fallback shows only the chip
-- [ ] 5.2 Build the card and mark from the approved prototype; design check screenshots (light, dark, phone)
+- [ ] 5.2 Failing tests: first-time panel opens before anything turns on, Turn on and Not now, the fixed Not available reasons with amber chip and no Needs you entry, greyed rows while off, the fixed firm-rules note with no control, phone layout
+- [ ] 5.3 Build the card and mark from the approved prototype; design check screenshots, desktop and phone, light and dark (off, first-time panel, ready, writing, not available)
 
 ## 6. Guide and owner check
 

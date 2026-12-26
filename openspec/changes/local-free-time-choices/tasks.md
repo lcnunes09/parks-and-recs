@@ -35,7 +35,9 @@ Starts after `local-fun-writer` is built and released.
 ## 6. Page: switch, card line, bubble, diary, Free-time log (test first)
 
 - [ ] 6.1 Failing tests: switch greyed with Local fun off and turns off with it; card line and open wants; bubble shows plain text only; Free-time log rows; diary read and clear; Request entry in For you with Accept, Decline and Snooze; chat lines marked local
-- [ ] 6.2 Build from the approved prototype (Section 33 as updated by the UX designer); design check screenshots (light, dark, phone)
+- [ ] 6.2 Build from the approved prototype (Section 33 as updated by the UX designer)
+- [ ] 6.3 Failing tests: the first-time panel wording, the "Needs Local fun on" and "Agents are back to their usual routine." lines, log chips (As written, Filed as request, Not shown) with last five and See more to fifty, the "N not shown today" line, empty log and empty diary, Clear diary confirm, snooze returns next day, the fixed request line, the "chat paused for this hour" line, nothing added to Needs you when not available
+- [ ] 6.4 Design check screenshots, desktop and phone, light and dark: off, first-time panel, ready, writing, not available, free time on with log, empty log, bubble pose, agent card with diary, requests in each state, chat paused
 
 ## 7. Owner check
 
