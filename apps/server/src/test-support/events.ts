@@ -16,6 +16,15 @@ export function manualClock(startMs = T0): Clock & { advance(ms: number): void }
   };
 }
 
+/**
+ * A clock five minutes after local midnight on the same day as `T0`. Starting the office replays the day's life one
+ * second at a time from midnight, so a late-in-the-day clock makes every start replay hours of seconds (about half a
+ * second here, several times that on a busy CI machine). Tests that start the office use this one instead.
+ */
+export function earlyMorningClock(): Clock & { advance(ms: number): void } {
+  return manualClock(new Date(T0).setHours(0, 5, 0, 0));
+}
+
 export const testRoster: Roster = {
   agents: () => [
     { id: "builder", scheduled: false },

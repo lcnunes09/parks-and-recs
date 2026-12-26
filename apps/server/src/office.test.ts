@@ -8,7 +8,7 @@ import { freePort } from "./test-support/net.ts";
 import { loadConfig } from "./config.ts";
 import { answersSwitchedOn, lifeSeedFrom, startOffice, WEB_ROOT, type RunningOffice } from "./office.ts";
 import { SqliteSeatBook } from "./seats/sqlite-seat-book.ts";
-import { manualClock, testRoster } from "./test-support/events.ts";
+import { earlyMorningClock, testRoster } from "./test-support/events.ts";
 import type { Writer } from "./budget/fun-desk.ts";
 
 const running: RunningOffice[] = [];
@@ -30,7 +30,7 @@ async function start(
   const said: string[] = [];
   const office = await startOffice({
     config,
-    clock: manualClock(),
+    clock: earlyMorningClock(),
     roster: testRoster,
     writeLog: () => undefined,
     say: (message) => said.push(message),
@@ -78,7 +78,12 @@ describe("startOffice", () => {
     unlinkSync(config.dashboardTokenPath);
 
     running.push(
-      await startOffice({ config, clock: manualClock(), roster: testRoster, writeLog: () => undefined }),
+      await startOffice({
+        config,
+        clock: earlyMorningClock(),
+        roster: testRoster,
+        writeLog: () => undefined,
+      }),
     );
 
     expect(readFileSync(config.dashboardTokenPath, "utf8")).not.toBe(oldDashboardKey);
@@ -92,7 +97,7 @@ describe("startOffice", () => {
     chmodSync(config.dashboardTokenPath, 0o644);
 
     await expect(
-      startOffice({ config, clock: manualClock(), roster: testRoster, writeLog: () => undefined }),
+      startOffice({ config, clock: earlyMorningClock(), roster: testRoster, writeLog: () => undefined }),
     ).rejects.toThrow(/chmod 600/);
   });
 
@@ -416,7 +421,7 @@ describe("startOffice and agents that join (new-agents-join-office)", () => {
     running.splice(running.indexOf(office), 1);
     const again = await startOffice({
       config,
-      clock: manualClock(),
+      clock: earlyMorningClock(),
       roster: testRoster,
       writeLog: () => undefined,
     });
