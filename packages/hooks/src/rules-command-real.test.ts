@@ -1,0 +1,90 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { realRulesPorts } from "./rules-command-real.ts";
+
+const folder = () => mkdtempSync(join(tmpdir(), "rules-real-"));
+const fetchOf = (response: () => Promise<Response>) => (() => response()) as unknown as typeof fetch;
+const ports = (
+  dir: string,
+  cwd = dir,
+  doFetch: typeof fetch = fetchOf(() => Promise.resolve(new Response("{}"))),
+) => realRulesPorts({ folder: dir, cwd, doFetch });
+
+describe("the real rules ports", () => {
+  it("remembers the highest number read, and starts from 0 on a new computer", () => {
+    const dir = folder();
+    expect(ports(dir).readHighest()).toBe(0);
+    ports(dir).writeHighest(7);
+    expect(ports(dir).readHighest()).toBe(7);
+  });
+
+  it("starts from 0 when the memory file is damaged", () => {
+    const dir = folder();
+    writeFileSync(join(dir, "rules-read.json"), "not json");
+    expect(ports(dir).readHighest()).toBe(0);
+  });
+
+  it("reads the trust file the setup wrote, and nothing when it is missing or not plain", () => {
+    const dir = folder();
+    expect(ports(dir).readTrust()).toBeUndefined();
+    writeFileSync(
+      join(dir, "trust.json"),
+      JSON.stringify({ publicKey: "A".repeat(60), relay: "https://relay.example", n: 2 }),
+    );
+    expect(ports(dir).readTrust()?.relay).toBe("https://relay.example");
+  });
+
+  it("answers the status and the JSON, and status 0 when the relay cannot be reached", async () => {
+    const dir = folder();
+    const good = ports(
+      dir,
+      dir,
+      fetchOf(() => Promise.resolve(Response.json({ a: 1 }))),
+    );
+    expect(await good.fetchRules("https://relay.example/rules/current")).toEqual({
+      status: 200,
+      body: { a: 1 },
+    });
+    const refused = ports(
+      dir,
+      dir,
+      fetchOf(() => Promise.resolve(new Response("no", { status: 401 }))),
+    );
+    expect(await refused.fetchRules("https://r.example/x")).toEqual({ status: 401 });
+    const down = ports(
+      dir,
+      dir,
+      fetchOf(() => Promise.reject(new Error("offline"))),
+    );
+    expect(await down.fetchRules("https://r.example/x")).toEqual({ status: 0 });
+    const notJson = ports(
+      dir,
+      dir,
+      fetchOf(() => Promise.resolve(new Response("<html>"))),
+    );
+    expect(await notJson.fetchRules("https://r.example/x")).toEqual({ status: 200, body: undefined });
+  });
+
+  it("finds the repository above the working folder and reads its CLAUDE.md", () => {
+    const repo = folder();
+    mkdirSync(join(repo, ".git"));
+    mkdirSync(join(repo, "sub", "deep"), { recursive: true });
+    writeFileSync(join(repo, "CLAUDE.md"), "hello");
+    expect(ports(folder(), join(repo, "sub", "deep")).readRepo()).toEqual({ inRepo: true, text: "hello" });
+  });
+
+  it("says a repository has no file when it has none, and not a repository when there is no .git", () => {
+    const repo = folder();
+    mkdirSync(join(repo, ".git"));
+    expect(ports(folder(), repo).readRepo()).toEqual({ inRepo: true });
+    expect(ports(folder(), folder()).readRepo()).toEqual({ inRepo: false });
+  });
+
+  it("shows a time in words and never throws for a bad time", () => {
+    const dir = folder();
+    expect(ports(dir).localTime("2026-12-26T18:30:00.000Z")).toMatch(/2026/);
+    expect(ports(dir).localTime("garbage")).toBe("an unknown time");
+  });
+});
