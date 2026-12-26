@@ -107,3 +107,24 @@ anyone approves, a row choice makes the owner say the same thing twice, and it a
 7. **Role change on a running thread.** Recommended: label only; new behaviour means a new thread.
 8. **A ready-made iOS builder.** Recommended: ship it as a first library entry the owner can edit, and let the
    owner mark which projects it is recommended for. Alternative: ship nothing and let the owner write it.
+
+## Decisions recorded (2026-12-26)
+
+The owner asked for the work to continue without waiting, so each sign-off point above is recorded with its
+recommended answer. Any of them can still be changed in review of this pull request; none has code that depends on
+the alternative.
+
+| # | Point | Recorded answer |
+|---|---|---|
+| 1 | Hire press | Kept only for agents introduced from outside the office. Agents the owner creates need no approval; threads cannot create agents. |
+| 2 | Public or private | Unlisted read-only address; rules hold no private detail and secret-looking text is refused. |
+| 3 | One source for words | The definition is the only place. The description edited on Details is part of it and versioned. A newer shipped default is offered, never applied silently. |
+| 4 | Retrospective suggestions | A proposed new version in the library, accepted in the office. |
+| 5 | Where edits live | In the owner's library, not as pull requests. |
+| 6 | Last rules line | Spent on the pointer, by joining the two "checks are green" lines. |
+| 7 | Role change on a running thread | Label only; new behaviour means a new thread. |
+| 8 | Ready-made iOS builder | Shipped as a first entry the owner can edit, with a per-project "recommended for" mark. |
+
+The "Ask for a specific teammate" card (earlier drawing, section 28) is retired by this change, so it has no build
+tasks. What remains to build is listed in `tasks.md` sections 3.2, 6.2, 6.4 and 7.
+
