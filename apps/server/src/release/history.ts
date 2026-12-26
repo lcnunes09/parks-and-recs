@@ -6,13 +6,24 @@ export interface HistoryEntry {
   readonly version?: string;
   readonly sha?: string;
   readonly approval?: "card" | "thread";
-  readonly result: "ok" | "published" | "drafted" | "stopped" | "refused" | "expired" | "dismissed";
+  readonly result:
+    | "ok"
+    | "published"
+    | "drafted"
+    | "stopped"
+    | "refused"
+    | "expired"
+    | "dismissed"
+    | "replaced"
+    | "superseded";
   readonly reason?: string;
   readonly link?: string;
   /** For a request line: when the thread asked, in milliseconds since the epoch. */
   readonly askedAt?: number;
   /** For a publish: the session id of the thread whose request opened the card. An id only, never what it said. */
   readonly thread?: string;
+  /** For a card that left as replaced or superseded: the version that took its place. */
+  readonly byVersion?: string;
 }
 
 /** One release that really went out: the door writes it only after GitHub accepted it. */
@@ -55,14 +66,17 @@ export class ReleaseHistory {
     // A history made before a release row could finish has no thread column; its rows read as having no thread.
     if (!columns.some((column) => column.name === "thread"))
       db.exec("ALTER TABLE release_history ADD COLUMN thread TEXT");
+    // A history made before cards could be replaced or superseded has no byVersion column.
+    if (!columns.some((column) => column.name === "byVersion"))
+      db.exec("ALTER TABLE release_history ADD COLUMN byVersion TEXT");
     return new ReleaseHistory(db, now);
   }
 
   add(entry: HistoryEntry): void {
     this.#db
       .prepare(
-        `INSERT INTO release_history (at, action, repo, version, sha, approval, result, reason, link, askedAt, thread)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO release_history (at, action, repo, version, sha, approval, result, reason, link, askedAt, thread, byVersion)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         this.#now(),
@@ -76,6 +90,7 @@ export class ReleaseHistory {
         entry.link ?? null,
         entry.askedAt ?? null,
         entry.thread?.slice(0, 140) ?? null,
+        entry.byVersion?.slice(0, 40) ?? null,
       );
   }
 
