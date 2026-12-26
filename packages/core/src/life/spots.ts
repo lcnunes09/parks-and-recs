@@ -6,7 +6,8 @@ import type { NeedId } from "./needs.ts";
  * `places.ts` (x left to right, z back to front).
  */
 export type SpotId = "cafe" | "sofa" | "games" | "park" | "lunch";
-export type PlaceId = SpotId | "desk" | "door";
+/** "doing" is an activity of an agent's own choosing on the floor (free-time choices), not one of the spots. */
+export type PlaceId = SpotId | "desk" | "door" | "doing";
 export type SpotPose = "sit" | "stand" | "play";
 
 export interface Seat {
@@ -128,6 +129,7 @@ export function hasRoom(spot: Spot, occupants: number): boolean {
 
 /** "At the café", "Walking to the lakeside park", "At the desk", "Walking to the front door". */
 export function placeWords(place: PlaceId, walking: boolean): string {
+  if (place === "doing") return walking ? "Walking over" : "Doing something";
   const name = place === "desk" ? "the desk" : place === "door" ? "the front door" : spotById(place).words;
   return `${walking ? "Walking to" : "At"} ${name}`;
 }
