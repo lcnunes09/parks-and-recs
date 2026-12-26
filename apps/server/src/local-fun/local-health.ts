@@ -26,6 +26,11 @@ export class LocalHealth {
     this.#options = options;
   }
 
+  /** When the last check ran (milliseconds), or undefined before any. */
+  checkedAt(): number | undefined {
+    return this.#last === undefined ? undefined : this.#at;
+  }
+
   /** What the last check found, or undefined before any. */
   current(): Probe | undefined {
     return this.#last;

@@ -18,9 +18,11 @@ async function office() {
       current: () => ({ state: "ready" }),
       check: () => Promise.resolve({ state: "ready" }),
       refreshIfStale: () => Promise.resolve(),
+      checkedAt: () => undefined,
     },
     calls: new MemoryLocalCalls(),
     dailyCap: 10,
+    model: "m",
     now: () => new Date(2026, 11, 26, 10).getTime(),
     changed: () => undefined,
   });

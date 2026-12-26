@@ -56,6 +56,7 @@ export function startLocalFun(deps: StartLocalFunDeps): StartedLocalFun {
     health: new LocalHealth({ fetch, url, model, now: deps.now }),
     calls,
     dailyCap,
+    model,
     now: deps.now,
     // Windows learn of a change the same way they learn of spending.
     changed: () => {

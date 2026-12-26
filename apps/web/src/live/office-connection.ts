@@ -54,8 +54,11 @@ import {
   type PlanView,
   type WorkView,
   parseCodeResult,
+  parseLocalFunView,
   parseOfficeCodeView,
   parseReleasesView,
+  type LocalFunChange,
+  type LocalFunView,
   type ReleasesView,
   type CodeResult,
   type OfficeCodeView,
@@ -114,6 +117,8 @@ export type ConnectionEvent =
       readonly projectAliases?: ProjectAliases;
       /** The Office code card and the requests to join (join-with-office-code). Never the code itself. */
       readonly officeCode?: OfficeCodeView;
+      /** Local fun: the owner's switches and the chip (local-fun-writer). Left out by an older office. */
+      readonly localFun?: LocalFunView;
       /** Rosa's releases: cards waiting for you, held notes and done (rosa-releases-any-project). */
       readonly releases?: ReleasesView;
       /** What is and is not connected (connect-every-project). Left out by an older office. */
@@ -125,6 +130,10 @@ export type ConnectionEvent =
     }
   /** The card or the requests changed (a request came, was answered, a switch moved, the code changed). */
   | { readonly type: "office_code"; readonly officeCode: OfficeCodeView }
+  /** Local fun changed: a switch moved, the chip changed, a line was written. */
+  | { readonly type: "local_fun"; readonly localFun: LocalFunView }
+  /** A Local fun switch could not be saved on this computer. Nothing changed. */
+  | { readonly type: "local_fun_failed" }
   /** A release card opened, changed or closed. */
   | { readonly type: "releases"; readonly releases: ReleasesView }
   /** The library changed: its cards again. */
@@ -412,6 +421,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     const threads = threadBoardOf(message.threads);
     const pullRequests = pullRequestReadingOf(message.pullRequests);
     const officeCode = parseOfficeCodeView(message.officeCode);
+    const localFun = parseLocalFunView(message.localFun);
     const releases = parseReleasesView(message.releases);
     const connections = parseConnections(message.connections);
     const library = parseLibraryCards(message.library);
@@ -440,6 +450,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(projectNames !== undefined ? { projectNames } : {}),
       ...(projectAliases !== undefined ? { projectAliases } : {}),
       ...(officeCode !== undefined ? { officeCode } : {}),
+      ...(localFun !== undefined ? { localFun } : {}),
       ...(releases !== undefined ? { releases } : {}),
       ...(connections !== undefined ? { connections } : {}),
       ...(library !== undefined ? { library } : {}),
@@ -486,6 +497,11 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
   if (message.type === "office_code") {
     const officeCode = parseOfficeCodeView(message.officeCode);
     return officeCode === undefined ? undefined : { type: "office_code", officeCode };
+  }
+  if (message.type === "local_fun_failed") return { type: "local_fun_failed" };
+  if (message.type === "local_fun") {
+    const localFun = parseLocalFunView(message.localFun);
+    return localFun === undefined ? undefined : { type: "local_fun", localFun };
   }
   if (message.type === "code_result") {
     const result = parseCodeResult(message);
@@ -816,6 +832,20 @@ export class OfficeConnection {
   setJoinApproval(on: boolean): boolean {
     if (!this.live || this.socket === undefined) return false;
     this.socket.send(JSON.stringify({ type: "join_approval", on }));
+    return true;
+  }
+
+  /** Moves one of the Local fun switches (on, mode, free-time choices). Only on a live connection. */
+  changeLocalFun(change: LocalFunChange): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "local_fun_change", change }));
+    return true;
+  }
+
+  /** The Check button: the office asks the local service whether it answers and has the model. */
+  checkLocalFun(): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "local_fun_check" }));
     return true;
   }
 

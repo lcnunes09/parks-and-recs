@@ -259,6 +259,29 @@ describe("office store", () => {
     expect(store.getState().budget).toEqual({ on: true });
   });
 
+  it("keeps Local fun as the office says it, and none before an office that knows it", () => {
+    const store = createOfficeStore();
+    expect(store.getState().localFun).toBeUndefined();
+    const view = {
+      on: true,
+      mode: "backup" as const,
+      choices: false,
+      chip: "ready" as const,
+      today: 1,
+      cap: 300,
+      model: "m",
+    };
+    store.getState().apply({ type: "snapshot", team, agents: [], localFun: view });
+    expect(store.getState().localFun).toEqual(view);
+    store.getState().apply({ type: "local_fun", localFun: { ...view, chip: "writing" } });
+    expect(store.getState().localFun?.chip).toBe("writing");
+    expect(store.getState().localFunFailed).toBe(false);
+    store.getState().apply({ type: "local_fun_failed" });
+    expect(store.getState().localFunFailed).toBe(true);
+    store.getState().apply({ type: "local_fun", localFun: view }); // the next good picture clears it
+    expect(store.getState().localFunFailed).toBe(false);
+  });
+
   it("marks the star, each wallet and the latest thought on the rows while the fun budget is on", () => {
     const budget = {
       on: true,

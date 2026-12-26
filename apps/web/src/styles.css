@@ -6900,3 +6900,232 @@ li.merged .ready-meta {
 .projects .show-under p {
   margin: 0.1rem 0;
 }
+
+/*
+ * The Local fun card (local-fun-writer, section 33). It reuses the Office code card's frame. "Not available" is amber
+ * and never red; every state also has a word and a shape. Light and dark use the same amber and blue pairs, which
+ * read at 4.5:1 or better on both cards.
+ */
+:root {
+  --local-warn-fill: #f7dc7a;
+  --local-warn-ink: #2b2100;
+  --local-write-fill: #d8e8fb;
+  --local-write-ink: #1c4f8a;
+  --local-ready-fill: #dcf0e2;
+  --local-ready-ink: #1d6b3a;
+  --local-switch-on: #2eaa68;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --local-warn-fill: #5a4a14;
+    --local-warn-ink: #fbe9a6;
+    --local-write-fill: #243d5c;
+    --local-write-ink: #a9cdf6;
+    --local-ready-fill: #2c4b39;
+    --local-ready-ink: #8fe0ae;
+  }
+}
+.local-fun .local-top {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.local-fun .local-top h3,
+.local-fun .local-top h4 {
+  flex: 1;
+  margin: 0;
+}
+.local-fun .local-top h4 {
+  font-size: 0.9rem;
+}
+.local-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 99px;
+  padding: 0.1rem 0.65rem 0.1rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--card-track);
+  color: var(--muted);
+}
+.local-chip i {
+  font-style: normal;
+  width: 0.9rem;
+  text-align: center;
+}
+.local-chip[data-state="ready"] {
+  background: var(--local-ready-fill);
+  color: var(--local-ready-ink);
+}
+.local-chip[data-state="writing"] {
+  background: var(--local-write-fill);
+  color: var(--local-write-ink);
+}
+.local-chip[data-state="unavailable"] {
+  background: var(--local-warn-fill);
+  color: var(--local-warn-ink);
+}
+.local-switch {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: #7d8a82;
+  cursor: pointer;
+}
+.local-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 0.2s;
+}
+.local-switch[aria-checked="true"] {
+  background: var(--local-switch-on);
+}
+.local-switch[aria-checked="true"]::after {
+  left: 21px;
+}
+.local-switch:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.local-switch:focus-visible {
+  outline: 3px solid #3a7bd5;
+  outline-offset: 2px;
+}
+.local-lock {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin: 0.6rem 0 0;
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
+  background: var(--card-track);
+  font-size: 0.8rem;
+}
+.local-lock ul,
+.local-pop ul {
+  margin: 0.2rem 0 0.3rem;
+  padding-left: 1.1rem;
+}
+.local-pop {
+  margin: 0.7rem 0 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--local-switch-on);
+  border-radius: 12px;
+}
+.local-pop h4 {
+  margin: 0 0 0.2rem;
+  font-size: 0.9rem;
+}
+.local-modes {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.7rem 0 0;
+  padding: 0;
+  border: 0;
+}
+.local-modes legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.local-mode {
+  display: flex;
+  gap: 0.55rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.local-mode.selected {
+  border-color: var(--local-switch-on);
+  box-shadow: 0 0 0 1px var(--local-switch-on) inset;
+}
+.local-mode b,
+.local-mode .hint {
+  display: block;
+}
+.local-fun .greyed {
+  opacity: 0.6; /* still readable: the ink stays at 4.5:1 or better on the card */
+}
+.local-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.15rem 0.8rem;
+  margin: 0.7rem 0 0;
+  font-size: 0.8rem;
+}
+.local-facts dt {
+  color: var(--muted);
+}
+.local-facts dd {
+  margin: 0;
+}
+.local-why {
+  margin: 0.6rem 0 0;
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid var(--local-warn-fill);
+  background: var(--local-warn-fill);
+  color: var(--local-warn-ink);
+  font-size: 0.8rem;
+}
+.local-calm {
+  margin: 0.6rem 0 0;
+  padding: 0.4rem 0.65rem;
+  border-radius: 10px;
+  background: var(--local-ready-fill);
+  color: var(--local-ready-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.local-rule {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 0.8rem 0 0.6rem;
+}
+/* A phone: one column, the chip under the title, buttons across the width, every control 44 px tall. */
+.local-fun.phone .local-top {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.4rem 0.6rem;
+}
+.local-fun.phone .local-chip {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: start;
+}
+.local-fun.phone .local-top.second {
+  grid-template-columns: 1fr auto;
+}
+.local-fun.phone .code-actions button,
+.local-fun.phone .local-mode {
+  min-height: 44px;
+}
+.local-fun.phone .code-actions button {
+  flex: 1;
+}
+.local-fun.phone .local-switch {
+  height: 28px;
+  width: 48px;
+}
+.local-fun.phone .local-switch::after {
+  width: 22px;
+  height: 22px;
+}
+.local-fun.phone .local-switch[aria-checked="true"]::after {
+  left: 23px;
+}

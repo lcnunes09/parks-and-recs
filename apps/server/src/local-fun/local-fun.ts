@@ -9,11 +9,16 @@ import { localDay } from "@parks-and-recs/core";
 import type { LocalCalls } from "./local-calls.ts";
 import type { LocalSettings } from "./local-settings.ts";
 
+/** Check pressed again sooner than this gives the earlier answer, so a held button cannot hammer the service. */
+const CHECK_EVERY_MS = 2_000;
+
 /** The part of `LocalHealth` the service uses. */
 export interface HealthPort {
   current(): Probe | undefined;
   check(): Promise<Probe>;
   refreshIfStale(): Promise<void>;
+  /** When the last check ran, if any has. */
+  checkedAt(): number | undefined;
 }
 
 export interface LocalFunDeps {
@@ -22,6 +27,8 @@ export interface LocalFunDeps {
   readonly calls: LocalCalls;
   /** Most local lines per day, for the whole office. */
   readonly dailyCap: number;
+  /** The chosen model's name, shown on the card (not a secret). */
+  readonly model: string;
   readonly now: () => number;
   /** Tells every window something changed. */
   readonly changed: () => void;
@@ -38,6 +45,10 @@ export interface LocalFunView {
   /** Lines the local model wrote today. */
   readonly today: number;
   readonly cap: number;
+  /** The chosen model's name. */
+  readonly model: string;
+  /** When the service was last checked (milliseconds), once it has been. */
+  readonly checkedAt?: number | undefined;
 }
 
 /**
@@ -48,6 +59,7 @@ export interface LocalFunView {
 export class LocalFun {
   readonly #deps: LocalFunDeps;
   #writing = false;
+  #lastCheckAt: number | undefined;
   /** The switches, read from the file once: office life asks every simulated second, which must not touch the disk. */
   #settings: LocalFunSettings | undefined;
 
@@ -100,8 +112,13 @@ export class LocalFun {
     this.#deps.changed();
   }
 
-  /** The Check button. */
+  /** The Check button. Pressed again within two seconds, it gives the answer it already has. */
   async check(): Promise<Probe> {
+    const now = this.#deps.now();
+    const recent = this.#lastCheckAt !== undefined && now - this.#lastCheckAt < CHECK_EVERY_MS;
+    const known = this.#deps.health.current();
+    if (recent && known !== undefined) return known;
+    this.#lastCheckAt = now;
     const probe = await this.#deps.health.check();
     this.#deps.changed();
     return probe;
@@ -117,6 +134,8 @@ export class LocalFun {
       ...(chip === "unavailable" ? { reason: probe?.state } : {}),
       today: this.#deps.calls.countOn(this.#today()),
       cap: this.#deps.dailyCap,
+      model: this.#deps.model,
+      ...(this.#deps.health.checkedAt() !== undefined ? { checkedAt: this.#deps.health.checkedAt() } : {}),
     };
   }
 }

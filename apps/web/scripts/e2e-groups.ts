@@ -54,6 +54,7 @@ export const E2E_FILE_SECONDS: Readonly<Record<string, number>> = {
   "release-board.spec.ts": 31,
   "answers.spec.ts": 28,
   "connections-design.spec.ts": 26,
+  "local-fun-design.spec.ts": 40,
   "compact-chat-entries.spec.ts": 26,
   "office.spec.ts": 24,
   "filter-popup.spec.ts": 23,

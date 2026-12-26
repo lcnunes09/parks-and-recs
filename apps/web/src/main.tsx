@@ -146,6 +146,14 @@ const show = (iconSvg?: string) => {
         onReleasePress={(press) => {
           connection.pressRelease(press);
         }}
+        localFunActions={{
+          change: (change) => {
+            connection.changeLocalFun(change);
+          },
+          check: () => {
+            connection.checkLocalFun();
+          },
+        }}
         officeCodeActions={{
           reveal: async () => connection.revealCode(),
           setApproval: (on) => {

@@ -6,6 +6,7 @@ import {
   planLineWords,
   towerRow,
   type CodeResult,
+  type LocalFunView,
   type HiddenByChoice,
   type ModelRules,
   type OfficeCodeView,
@@ -21,6 +22,7 @@ import { OfficeCodeCard, type OfficeCodeActions } from "./OfficeCodeCard.tsx";
 import { ReleasesTable } from "./ReleasesTable.tsx";
 import { GithubReadCard } from "./GithubReadCard.tsx";
 import { ConnectionsCard } from "./ConnectionsCard.tsx";
+import { LocalFunCard, type LocalFunActions } from "./LocalFunCard.tsx";
 import { HearingLine } from "./HearingLine.tsx";
 import { ModelChip, ModelRulesPanel, type ModelAction } from "./ModelRule.tsx";
 
@@ -38,6 +40,11 @@ export interface ControlTowerTabProps {
   readonly officeCode?: OfficeCodeView;
   readonly officeCodeActions?: OfficeCodeActions;
   readonly codeResult?: CodeResult | undefined;
+  /** Local fun on this computer (local-fun-writer). Left out by an older office, there is no card. */
+  readonly localFun?: LocalFunView | undefined;
+  readonly localFunActions?: LocalFunActions;
+  /** The last Local fun switch could not be saved. */
+  readonly localFunFailed?: boolean;
   /** A phone shows the card without Show or Copy. */
   readonly phone?: boolean;
   /** Rosa's releases: the Releases table shows each project she may release. Left out, there is no table. */
@@ -71,6 +78,9 @@ export function ControlTowerTab({
   officeCode,
   officeCodeActions,
   codeResult,
+  localFun,
+  localFunActions,
+  localFunFailed = false,
   phone = false,
   releases,
   onCheckInstall,
@@ -92,6 +102,15 @@ export function ControlTowerTab({
           result={codeResult}
           phone={phone}
           {...(officeCodeActions ? { actions: officeCodeActions } : {})}
+        />
+      )}
+      {localFun !== undefined && (
+        <LocalFunCard
+          view={localFun}
+          now={now}
+          phone={phone}
+          failed={localFunFailed}
+          {...(localFunActions ? { actions: localFunActions } : {})}
         />
       )}
       {githubReading !== undefined && <GithubReadCard reading={githubReading} />}
