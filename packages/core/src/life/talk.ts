@@ -14,6 +14,8 @@ export interface Said {
   readonly speaker: string;
   readonly text: string;
   readonly fun?: true;
+  /** Written by the model on this computer: free of charge, so the chat marks it "local" and never "fun tokens". */
+  readonly source?: "local";
 }
 
 /** A meeting that just started: the page may ask the office for lines for it. */
@@ -170,8 +172,10 @@ export function withLines(chats: Chats, spot: SpotId, lines: readonly Said[]): C
   const now = chats.running.get(spot);
   if (now === undefined || now.lines.length > 0 || lines.length === 0) return chats;
   if (!lines.every((line) => now.speakers.includes(line.speaker))) return chats;
-  const fun = lines.map(({ speaker, text }) => ({ speaker, text, fun: true as const }));
-  const running = new Map(chats.running).set(spot, { ...now, lines: fun, index: -1, left: 0 });
+  const marked = lines.map(({ speaker, text, source }) =>
+    source === "local" ? { speaker, text, source } : { speaker, text, fun: true as const },
+  );
+  const running = new Map(chats.running).set(spot, { ...now, lines: marked, index: -1, left: 0 });
   return { ...chats, running };
 }
 

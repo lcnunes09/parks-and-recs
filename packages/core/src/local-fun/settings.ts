@@ -30,6 +30,9 @@ export type Probe =
   | { readonly state: "model_missing"; readonly model: string }
   | { readonly state: "refused" };
 
+/** Why a service that answers still cannot be used for now: calls ran out of time, or answers were no use. */
+export type Trouble = "slow" | "unusable";
+
 export type ChipState = "off" | "ready" | "writing" | "unavailable";
 
 /** The chip's one word. Pure, so the page and the tests agree on it. */
@@ -37,8 +40,9 @@ export function chipState(facts: {
   readonly on: boolean;
   readonly probe: Probe | undefined;
   readonly writing: boolean;
+  readonly trouble?: Trouble | undefined;
 }): ChipState {
   if (!facts.on) return "off";
-  if (facts.probe?.state !== "ready") return "unavailable";
+  if (facts.probe?.state !== "ready" || facts.trouble !== undefined) return "unavailable";
   return facts.writing ? "writing" : "ready";
 }

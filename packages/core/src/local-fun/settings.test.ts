@@ -25,6 +25,15 @@ describe("parseLocalFun", () => {
   });
 });
 
+describe("chipState with trouble", () => {
+  it("says Not available when the service answers but was too slow or gave nothing usable", () => {
+    const ready: Probe = { state: "ready" };
+    expect(chipState({ on: true, probe: ready, writing: false, trouble: "slow" })).toBe("unavailable");
+    expect(chipState({ on: true, probe: ready, writing: true, trouble: "unusable" })).toBe("unavailable");
+    expect(chipState({ on: false, probe: ready, writing: false, trouble: "slow" })).toBe("off");
+  });
+});
+
 describe("chipState", () => {
   const ready: Probe = { state: "ready" };
   it("is Off when the switch is off, whatever the probe says", () => {

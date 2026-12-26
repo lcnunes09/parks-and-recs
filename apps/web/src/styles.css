@@ -4179,6 +4179,16 @@ a.thread-link {
   font-size: 11px;
 }
 
+/* Local fun: a line the model on this computer wrote. Blue (as the Writing chip), always with the word. */
+.chat .msg .entry .local-mark {
+  margin-left: 5px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--local-write-fill);
+  color: var(--local-write-ink);
+  font-size: 11px;
+}
+
 /* The cloud: a small icon right after the name; "In the cloud" is its hover and screen-reader name. */
 .chat .msg .chat-cloud {
   display: inline-block;
