@@ -375,6 +375,10 @@ export async function startOffice({
       });
     },
   });
+  // Once as the office starts, so a snooze that ended while it was closed returns the first time it opens.
+  jobs.run("free time check", () => {
+    freeTime.tick();
+  });
   const freeTimeTimer = setInterval(() => {
     jobs.run("free time check", () => {
       freeTime.tick();

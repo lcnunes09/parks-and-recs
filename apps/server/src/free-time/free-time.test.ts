@@ -402,6 +402,26 @@ describe("requests", () => {
     expect(free.requests()[0]?.state).toBe("expired");
   });
 
+  it("a snooze that ended while the office was closed returns the first time it opens again", async () => {
+    const { free, id, clock, store } = await withRequest();
+    free.act(id, "snooze");
+    clock.now += 3 * 24 * 3_600_000; // the office was off for three days
+    const again = new FreeTime({
+      gate: new FakeGate(),
+      asker: new FakeAsker(),
+      store,
+      persona: () => undefined,
+      now: () => clock.now,
+      newId: () => "x",
+      random: seededRandom(1),
+      changed: () => undefined,
+    });
+    expect(again.requests()[0]?.state).toBe("snoozed");
+    again.tick(); // what the office does once as it starts
+    expect(again.requests()[0]?.state).toBe("open");
+    expect(again.view().requests.map((r) => r.state)).toEqual(["open"]);
+  });
+
   it("the three-a-day limit holds", async () => {
     const { free, asker, clock } = setup();
     for (const text of ["see a real beach", "read a file about birds", "buy a plant", "open a website"]) {
