@@ -42,6 +42,7 @@ import type { AgentRow } from "../store/office-store.ts";
 import { BadgeIcon, OutsideToolChip, ToolIcon } from "../panels/HarnessIcons.tsx";
 import { TokenPill } from "../panels/TokenPill.tsx";
 import { Building } from "./Building.tsx";
+import { Growth } from "./Growth.tsx";
 import { Character } from "./Character.tsx";
 import { Desk } from "./Desk.tsx";
 import { ReleaseBoardProp } from "./ReleaseBoardProp.tsx";
@@ -427,9 +428,12 @@ export interface OfficeSceneProps {
   readonly onOpenReleaseBoard?: () => void;
   /** The queue counter, wall screen and lamps, and whether she is glancing at the screen (office-siren). */
   readonly queue?: Omit<QueueCounterProps, "reducedMotion"> & { readonly glancing: boolean };
+  /** The places the office has built so far, in the order they were first needed (`hires:0`, `street:builder`, …). */
+  readonly built?: readonly string[];
 }
 
 const NOTHING_SEEN: ReadonlySet<string> = new Set();
+const NOTHING_BUILT: readonly string[] = [];
 
 /** The 3D office. Reads only what it is given and draws it; all decisions live in the office model. */
 export default function OfficeScene({
@@ -444,6 +448,7 @@ export default function OfficeScene({
   releases,
   onOpenReleaseBoard,
   queue,
+  built = NOTHING_BUILT,
 }: OfficeSceneProps) {
   const controls = useRef<Controls | null>(null);
   const roomRef = useRef<HTMLElement>(null);
@@ -493,7 +498,8 @@ export default function OfficeScene({
           <orthographicCamera attach="shadow-camera" args={[-40, 40, 30, -30, 1, 100]} />
         </directionalLight>
         <Lot />
-        <Building wings={wings} />
+        <Building wings={wings} hall={built.some((id) => id.startsWith("hires:"))} />
+        <Growth built={built} />
         {rows.map((row) => (
           <Agent
             key={row.agentId}

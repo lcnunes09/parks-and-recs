@@ -39,7 +39,7 @@ Do these before anything else. They need no drawing, and today's 8-desk wings al
 ## 4. Scene (after the prototype is approved)
 
 - [x] 4.1 The 3D prototype update (growth path, eight role streets and their pods, park items, the crowd level, the map with a dot for every seat and its bar form, Fit all, the phone view, the calm "N people at work" line, no standing desks, and a scripted 200-person scene) is drawn in section 31 of the Team Area Threads design and approved; 4.2 onward builds to it
-- [ ] 4.2 Failing test (layout snapshot): the home office rooms keep their positions with and without wings
+- [x] 4.2 Failing test (layout snapshot): the home office rooms keep their positions with and without wings
 - [ ] 4.3 Build the hires wing and pods on first need; instanced desks, stools and rings; floor signs for room names
 - [ ] 4.4 Fit all (frames the built places) and the key F (ignored while typing), the glide for the hall's first opening and for each new street only, camera limits from the built places with a closest zoom that lets one pod fill the screen, reduced motion jump
 - [ ] 4.5 The map, shown only when a wing or pod exists, using the layout, with a dot for every seat (filled when taken), a filled bar when a dot would be under 3 pixels, and no colour of its own (see 4.11)
@@ -50,6 +50,18 @@ Do these before anything else. They need no drawing, and today's 8-desk wings al
 - [ ] 4.10 Chips for a whole street and the whole hall when a pod is under about 100 pixels on screen (splitting again on zoom), pod floor signs giving way to chips at the ring and crowd levels, and hover or tap naming a figure at every level
 - [ ] 4.11 The map's outline of the current view, the tab at a street's left that goes to the whole street, and the bar form
 - [ ] 4.12 Fit all by built places, the glide only for the hall's first opening and for a new street, and the raised maximum zoom (140 in the prototype)
+
+## 4a. Connect the layout to the live office (core, server, web; before the scene shows real people)
+
+Found while building the scene: the layout, seat order and label levels are pure code, and the live office still
+uses whole-number desks and the old 8-desk wings. These tasks connect them, in this order, each its own pull request.
+
+- [x] 4a.1 Failing tests: `deskSpot(desk, layout)` gives the spot of any seat id (home desks exactly where the old numbers put them, hires and pod desks from the built places), and 200 people all get a distinct, drawable desk
+- [ ] 4a.2 Failing tests (server): the seat book stores text desk ids, migrates the old whole-number book once (`migrateSeatBook`, real fixture), and stores the ordered built list with its stamps; two computers converge (`mergeBuilt`)
+- [ ] 4a.3 Failing tests (server): the team is seated by `seatPeople` (hires and extras included), the built list grows from its demand (`growBuilt`) and is kept once built, and the projection carries each member's desk id and the built list (this finishes 1.1 and 1.2 and the count in 0.4)
+- [ ] 4a.4 Failing tests (web store): rows carry the desk id and the scene reads the built list; the old wing count is no longer used for drawing
+- [ ] 4a.5 Failing tests (core life): walking and pathfinding know the hall, the walk, the avenue and the streets, so people at far desks can walk to the café and back, and nobody walks through a wall; until then people at grown desks stay seated
+- [ ] 4a.6 Failing tests (web scene): desks, stools and chairs of built places are instanced, and a person sits at their own desk id in the hall and the pods
 
 ## 5. Checks
 
