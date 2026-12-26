@@ -39,7 +39,7 @@ Do these before anything else. They need no drawing, and today's 8-desk wings al
 ## 4. Scene (after the prototype is approved)
 
 - [x] 4.1 The 3D prototype update (growth path, eight role streets and their pods, park items, the crowd level, the map with a dot for every seat and its bar form, Fit all, the phone view, the calm "N people at work" line, no standing desks, and a scripted 200-person scene) is drawn in section 31 of the Team Area Threads design and approved; 4.2 onward builds to it
-- [ ] 4.2 Failing test (layout snapshot): the home office rooms keep their positions with and without wings
+- [x] 4.2 Failing test (layout snapshot): the home office rooms keep their positions with and without wings
 - [ ] 4.3 Build the hires wing and pods on first need; instanced desks, stools and rings; floor signs for room names
 - [ ] 4.4 Fit all (frames the built places) and the key F (ignored while typing), the glide for the hall's first opening and for each new street only, camera limits from the built places with a closest zoom that lets one pod fill the screen, reduced motion jump
 - [ ] 4.5 The map, shown only when a wing or pod exists, using the layout, with a dot for every seat (filled when taken), a filled bar when a dot would be under 3 pixels, and no colour of its own (see 4.11)
