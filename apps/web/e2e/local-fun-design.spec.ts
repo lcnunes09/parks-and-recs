@@ -90,7 +90,10 @@ for (const view of VIEWS) {
       await shot("ready");
 
       // Free time on, in Replace mode.
-      await card.getByRole("radio", { name: /Replace the paid model/ }).check();
+      // The card changes only once the office confirms the choice, so click, then wait for it to show as selected.
+      const replace = card.getByRole("radio", { name: /Replace the paid model/ });
+      await replace.click();
+      await expect(replace).toBeChecked();
       await free.click();
       await expect(free).toHaveAttribute("aria-checked", "true");
       await shot("free-time");
