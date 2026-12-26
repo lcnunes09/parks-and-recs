@@ -39,5 +39,5 @@
 
 ## 7. Close
 
-- [ ] 7.1 `npm test`, `npm run typecheck`, `npm run spec:validate` pass; docs/release-setup.md shortened to the one
+- [x] 7.1 `npm test`, `npm run typecheck`, `npm run spec:validate` pass; docs/release-setup.md shortened to the one
       remaining click
