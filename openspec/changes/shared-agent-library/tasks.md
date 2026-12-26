@@ -33,14 +33,14 @@
 - [x] 5.3 Implement
 
 ## 6. Office view
-- [ ] 6.1 Design check against the approved drawing: screenshots, light and dark, desktop and phone, of Details with
+- [x] 6.1 Design check against the approved drawing: screenshots, light and dark, desktop and phone, of Details with
       the library strip, the reading pop-up, New agent, the editor, a refusal, history with Compare and Restore,
       share and recommended, the thread row line, the Connections copy and the suggestion card
 - [ ] 6.2 Real check on one cloud project: can a thread read the address? Record the result
-- [ ] 6.3 Failing tests then the Details editor, history/restore, the New agent flow (no Hire press), the pop-up
+- [x] 6.3 Failing tests then the Details editor, history/restore, the New agent flow (no Hire press), the pop-up
 - [ ] 6.4 Retrospective hook: proposed version with before/after (when that change is built)
 
 ## 7. Local helpers and close out
 - [ ] 7.1 `parks-update` regenerates local helper files from the library; test with a fake library
-- [ ] 7.2 Delete the retired change `suggest-specific-agent-when-none-fits` (done in the spec PR)
+- [x] 7.2 Delete the retired change `suggest-specific-agent-when-none-fits` (done in the spec PR)
 - [ ] 7.3 Release, republish the reporter, `parks-update`; paste guide v7 once per cloud project
