@@ -10,6 +10,8 @@ import { realRefreshPorts } from "./reporter-refresh-real.ts";
 import { sendNote, sendToRelay } from "./send.ts";
 import { realSessionLog } from "./session-log-role.ts";
 import { runReleaseCommand } from "./release-ask.ts";
+import { runRulesCommand } from "./rules-command.ts";
+import { realRulesPorts } from "./rules-command-real.ts";
 import { realSessionMemory } from "./session-memory.ts";
 import { readStdin } from "./stdin.ts";
 import { readUsage } from "./usage/read-usage.ts";
@@ -47,7 +49,12 @@ const releaseSaid = await runReleaseCommand(process.argv.slice(2), {
   doFetch: fetch,
 });
 
-if (releaseSaid !== undefined) {
+if (process.argv[2] === "rules") {
+  // `rules` (projects-fetch-rules-themselves): the owner's signed rules, checked, or one fixed sentence. Exit 0 always.
+  console.log(
+    await runRulesCommand(realRulesPorts({ folder: installedFolder, cwd: process.cwd(), doFetch: fetch })),
+  );
+} else if (releaseSaid !== undefined) {
   console.log(releaseSaid);
 } else if (process.argv[2] === "install") {
   try {

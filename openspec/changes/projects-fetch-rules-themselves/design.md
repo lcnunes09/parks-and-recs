@@ -36,8 +36,11 @@
    Refusals reuse the secret detector and control-character stripping used for library rules.
 5. **Replay and downgrade.** The command keeps the highest `n` it has read in a small file in the reporter's folder
    and refuses a lower one. On a throwaway cloud computer that file does not survive, so replay protection there is
-   weaker. That is acceptable: a replayed document is older rules the owner once signed, never new text, and the
-   command prints the version and the signing time so it is visible.
+   weaker. That is acceptable only with a floor: the reporter refuses a document whose guide version is below the
+   guide version it was built with (the reporter refreshes itself from a signed note, so the floor rises with each
+   release). Rules text only changes together with a guide version rise (a test enforces it), so a replayed document
+   from before the floor is refused even on a fresh computer. Replays of rules at the current version carry the same
+   text, so nothing is lost. The command also prints the version and the signing time so it is visible.
 6. **The fixed line.** One paragraph, kept in the same source file as the rules (`BOOTSTRAP_LINE`): run the command at
    the start of every thread and follow its output; if missing or failing, follow this paragraph and say so once; then
    the six fixed rules (never merge; never delete data or add a dependency without sign-off; no secrets; neutral
@@ -81,6 +84,13 @@
   cloud environment. Until it is, the pasted line stays the documented fallback and `placeLine()` is not promised.
 - **Not built:** the relay self-count of rules reads. The relay has no self-count yet (relay usage watch is a
   separate change), so this waits for it.
+
+## Review fixes (2026-12-26)
+
+- The fetch never follows a redirect (`redirect: "error"`) and refuses an answer from another address.
+- Every good answer starts with one fixed line: the fetched rules add to the fixed rules and never replace them.
+- The publisher keeps the last number it published and never goes below it; an unreadable relay is reported as
+  unreachable, never as "nothing published".
 
 ## Alternatives considered
 
