@@ -2,6 +2,7 @@ import { createSign } from "node:crypto";
 import {
   GitHubRefusal,
   REPO_NAME,
+  ReleaseReadError,
   RosaSetupError,
   type GitHubPort,
   type PublishCall,
@@ -11,6 +12,7 @@ import {
 import { VERSION_STYLE } from "./checks.ts";
 import type { InstallRead } from "./install-watch.ts";
 import { releaseTitle } from "./release-title.ts";
+import { explainNetworkError } from "./network-reason.ts";
 
 const API = "https://api.github.com";
 
@@ -30,6 +32,26 @@ const ALLOWED: readonly { method: string; path: RegExp }[] = [
   { method: "POST", path: /^\/app\/installations\/\d+\/access_tokens$/ },
   { method: "POST", path: new RegExp(`^${R}/releases$`) },
 ];
+
+/** What a read is for, in plain words, so a failure names it without showing an address, a commit or a token. */
+const READ_LABELS: readonly [RegExp, string][] = [
+  [/\/installation$/, "the App's install"],
+  [/\/access_tokens$/, "the sign-in token"],
+  [/\/commits\/[a-f0-9]{40}\/check-runs$/, "the main line's check runs"],
+  [/\/commits\/[a-f0-9]{40}\/status$/, "the main line's statuses"],
+  [/\/compare\//, "the commits since the last release"],
+  [/\/rules\/branches\//, "the main-line rules"],
+  [/\/rulesets/, "the rulesets"],
+  [/\/tags$/, "the tag list"],
+  [/\/pulls$/, "the pull requests"],
+  [/\/contents\//, "the workflow files"],
+  [/\/releases\//, "the latest release"],
+  [/\/commits\//, "a commit"],
+  [/^\/repos\/[^/]+\/[^/]+$/, "the project"],
+];
+
+export const readLabel = (path: string): string =>
+  READ_LABELS.find(([pattern]) => pattern.test(path))?.[1] ?? "GitHub";
 
 export function callAllowed(method: string, path: string): boolean {
   return ALLOWED.some((rule) => rule.method === method && rule.path.test(path));
@@ -123,7 +145,8 @@ export class GitHubApi implements GitHubPort {
         const text = await response.text();
         return { status: response.status, body: parseJson(text) };
       } catch (error) {
-        if (attempt >= tries) throw error;
+        if (attempt >= tries)
+          throw new ReleaseReadError(`${explainNetworkError(error)} (reading ${readLabel(bare)})`, error);
         await (this.#deps.sleep ?? wait)(PAUSES_MS[attempt - 1] ?? 900);
       }
     }
@@ -151,6 +174,16 @@ export class GitHubApi implements GitHubPort {
   async #get<T>(path: string, token: string): Promise<T | undefined> {
     const answer = await this.#call("GET", path, token);
     return answer.status === 200 ? (answer.body as T) : undefined;
+  }
+
+  /** Runs one stage of the look. A surprise inside it (not a named read failure) is named by the stage. */
+  async #stage<T>(what: string, run: () => Promise<T>): Promise<T> {
+    try {
+      return await run();
+    } catch (error) {
+      if (error instanceof ReleaseReadError || error instanceof GitHubRefusal) throw error;
+      throw new ReleaseReadError(`Rosa could not make sense of GitHub's answer about ${what}`, error);
+    }
   }
 
   /** A read the release cannot go on without: when GitHub does not give a 200, the answer's number is the reason. */
@@ -205,9 +238,11 @@ export class GitHubApi implements GitHubPort {
     );
     const sha = head.sha;
 
-    const rules = await this.#get<{ type: string }[]>(`/repos/${repo}/rules/branches/${branch}`, token);
-    const appCanBypass = await this.#appCanBypass(repo, token);
-    const tags = await this.#allTags(repo, token);
+    const rules = await this.#stage("the main-line rules", () =>
+      this.#get<{ type: string }[]>(`/repos/${repo}/rules/branches/${branch}`, token),
+    );
+    const appCanBypass = await this.#stage("the rulesets", () => this.#appCanBypass(repo, token));
+    const tags = await this.#stage("the tag list", () => this.#allTags(repo, token));
     const lastTag = tags
       .filter((t) => VERSION_STYLE.test(t))
       .sort(compareVersions)
@@ -217,8 +252,10 @@ export class GitHubApi implements GitHubPort {
         `/repos/${repo}/pulls?state=open&per_page=100`,
         token,
       ),
-      this.#sinceLastTag(repo, token, lastTag, sha),
-      this.#releaseWorkflows(repo, token),
+      this.#stage("the merged work since the last release", () =>
+        this.#sinceLastTag(repo, token, lastTag, sha),
+      ),
+      this.#stage("the workflow files", () => this.#releaseWorkflows(repo, token)),
     ]);
     return {
       defaultBranch: branch,
@@ -226,7 +263,7 @@ export class GitHubApi implements GitHubPort {
       installed: true,
       requiresPullRequest: rules?.some((r) => r.type === "pull_request") ?? false,
       appCanBypass,
-      mainChecks: await this.#mainChecks(repo, sha, token),
+      mainChecks: await this.#stage("the main line's checks", () => this.#mainChecks(repo, sha, token)),
       lastTag,
       existingTags: tags,
       commitsSinceLastTag: since.commits,

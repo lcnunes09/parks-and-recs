@@ -4,6 +4,7 @@ import { missingStep, runChecks, type CheckResult, type ReleaseAsk } from "./che
 import {
   GitHubRefusal,
   REPO_NAME,
+  ReleaseReadError,
   RosaSetupError,
   type GitHubPort,
   type PullSummary,
@@ -184,6 +185,6 @@ export class ReleaseDoor {
 }
 
 const message = (error: unknown): string =>
-  error instanceof GitHubRefusal || error instanceof RosaSetupError
+  error instanceof GitHubRefusal || error instanceof RosaSetupError || error instanceof ReleaseReadError
     ? error.message
     : explainNetworkError(error);

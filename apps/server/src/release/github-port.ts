@@ -51,6 +51,14 @@ export interface GitHubPort {
 }
 
 /** GitHub said no. This is final: the office never tries another way. */
+/** One read that failed, named in plain words ("the tag list"), with the real cause kept for the terminal. */
+export class ReleaseReadError extends Error {
+  constructor(message: string, cause: unknown) {
+    super(message, { cause });
+    this.name = "ReleaseReadError";
+  }
+}
+
 /** A problem with Rosa's own setup on this computer (key file, App sign-in). Its words are plain and safe to show. */
 export class RosaSetupError extends Error {
   constructor(message: string) {
