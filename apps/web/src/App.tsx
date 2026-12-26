@@ -802,6 +802,9 @@ export function App({
           titleOf={titleOf}
           modelRules={modelRules}
           {...(onNameFeature ? { onNameFeature } : {})}
+          freeTime={freeTime}
+          freeTimeOn={localFun?.on === true && localFun.choices}
+          {...(freeTimeActions ? { onClearDiary: freeTimeActions.clearDiary } : {})}
         />
       )}
       {youOpen && (
