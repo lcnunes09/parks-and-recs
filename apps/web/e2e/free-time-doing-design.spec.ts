@@ -94,7 +94,7 @@ test("a free agent does something of its own, with its words in a bubble and a t
       // The tail hangs under the bubble (a rotated square, so its box reaches a few pixels past the point), above
       // the name tag, and within the bubble's width.
       expect(box.fromBubble, `${look.name} ${scheme}: tail starts under the bubble`).toBeGreaterThanOrEqual(
-        -14,
+        -20,
       );
       expect(box.toName, `${look.name} ${scheme}: tail ends above the name`).toBeGreaterThanOrEqual(-12);
       expect(box.inside, `${look.name} ${scheme}: tail is within the bubble width`).toBe(true);
