@@ -13,6 +13,10 @@ describe("explainNetworkError (spec: A stop says the real reason)", () => {
     ["EAI_AGAIN", "this computer could not find github.com"],
     ["ECONNRESET", "the connection was reset"],
     ["ENETUNREACH", "this computer has no route to GitHub"],
+    ["UND_ERR_SOCKET", "the connection closed before GitHub finished answering"],
+    ["EPIPE", "the connection closed before GitHub finished answering"],
+    ["UND_ERR_BODY_TIMEOUT", "GitHub did not answer in time"],
+    ["ECONNREFUSED", "this computer could not open a connection to GitHub"],
   ])("%s reads in plain words", (code, words) => {
     expect(explainNetworkError(fetchFailed(code))).toBe(words);
   });

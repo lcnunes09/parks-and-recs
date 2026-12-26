@@ -318,6 +318,72 @@ describe("GitHubApi", () => {
     expect((error as Error).message).not.toMatch(/o\/r|ghs_install/);
   });
 
+  it("asks for a fresh connection on every read, so a socket that died while the office was busy is never reused", async () => {
+    const seen: (string | null)[] = [];
+    const { fetchFn } = fakeFetch(healthyRoutes());
+    const watching = ((input: string, init?: RequestInit) => {
+      seen.push(new Headers(init?.headers).get("connection"));
+      return fetchFn(input, init);
+    }) as unknown as typeof fetch;
+    const github = new GitHubApi({
+      appId: "123",
+      privateKeyPem: PEM,
+      fetch: watching,
+      now: () => 1_700_000_000_000,
+      sleep: () => Promise.resolve(),
+    });
+    await github.inspect("o/r");
+    expect(seen.length).toBeGreaterThan(5);
+    expect(seen.every((value) => value === "close")).toBe(true);
+  });
+
+  it("reads the pull requests again when the socket is closed on the first three tries", async () => {
+    const { fetchFn } = fakeFetch(healthyRoutes());
+    let dead = 3;
+    const closing = ((input: string, init?: RequestInit) => {
+      if (input.includes("/pulls?state=closed") && dead > 0) {
+        dead -= 1;
+        return Promise.reject(
+          Object.assign(new TypeError("terminated"), {
+            cause: Object.assign(new Error("x"), { code: "UND_ERR_SOCKET" }),
+          }),
+        );
+      }
+      return fetchFn(input, init);
+    }) as unknown as typeof fetch;
+    const github = new GitHubApi({
+      appId: "123",
+      privateKeyPem: PEM,
+      fetch: closing,
+      now: () => 1_700_000_000_000,
+      sleep: () => Promise.resolve(),
+    });
+    await expect(github.inspect("o/r")).resolves.toMatchObject({ installed: true });
+  });
+
+  it("says a closed socket in plain words and names what was being read", async () => {
+    const { fetchFn } = fakeFetch(healthyRoutes());
+    const closing = ((input: string, init?: RequestInit) =>
+      input.includes("/pulls?state=closed")
+        ? Promise.reject(
+            Object.assign(new TypeError("terminated"), {
+              cause: Object.assign(new Error("x"), { code: "UND_ERR_SOCKET" }),
+            }),
+          )
+        : fetchFn(input, init)) as unknown as typeof fetch;
+    const github = new GitHubApi({
+      appId: "123",
+      privateKeyPem: PEM,
+      fetch: closing,
+      now: () => 1_700_000_000_000,
+      sleep: () => Promise.resolve(),
+    });
+    const error = await github.inspect("o/r").catch((e: unknown) => e);
+    expect((error as Error).message).toBe(
+      "the connection closed before GitHub finished answering (reading the pull requests)",
+    );
+  });
+
   it("names the step when GitHub's answer has an unexpected shape", async () => {
     const routes = healthyRoutes({ "GET /repos/o/r/commits/v1.0.0": { commit: null } });
     const error = await api(routes)
@@ -571,7 +637,7 @@ describe("GitHub reads survive a short hiccup (spec: A short connection problem 
     expect(waits).toHaveLength(1);
   });
 
-  it("a read that fails every time gives up after three tries and says why", async () => {
+  it("a read that fails every time gives up after four tries and says why", async () => {
     let tries = 0;
     const { fetchFn } = fakeFetch(healthyRoutes());
     const { github } = make((input, init) => {
@@ -582,7 +648,7 @@ describe("GitHub reads survive a short hiccup (spec: A short connection problem 
       return (fetchFn as unknown as (i: string, n: RequestInit) => Promise<Response>)(input, init);
     });
     await expect(github.headOf("o/r")).rejects.toThrow();
-    expect(tries).toBe(3);
+    expect(tries).toBe(4);
   });
 
   it("retries a busy GitHub (502, 503, 504) but never a real answer like 404", async () => {
