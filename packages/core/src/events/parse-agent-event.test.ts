@@ -505,3 +505,29 @@ describe("the followed library agent (shared-agent-library)", () => {
     expect(read({ agentVersion: 3 })).not.toHaveProperty("agentVersion");
   });
 });
+
+describe("the rules version a computer read", () => {
+  const base = {
+    eventId: "e1",
+    agentId: "generalist",
+    sessionId: "s1",
+    project: "unknown",
+    type: "prompt_received",
+    occurredAt: "2026-12-26T10:00:00-07:00",
+    source: "claude_code_hook",
+  };
+  const read = (extra: Record<string, unknown>) => {
+    const result = parseAgentEvent({ ...base, ...extra });
+    return result.ok ? result.event : undefined;
+  };
+
+  it("keeps a whole number", () => {
+    expect(read({ rulesVersion: 10 })).toMatchObject({ rulesVersion: 10 });
+  });
+
+  it.each([0, -1, 1.5, "10", 100_001, null])("drops %j and keeps the rest of the note", (rulesVersion) => {
+    const event = read({ rulesVersion });
+    expect(event).toBeDefined();
+    expect(event).not.toHaveProperty("rulesVersion");
+  });
+});

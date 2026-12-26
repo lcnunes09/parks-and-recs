@@ -50,10 +50,11 @@
 7. **Printed form.** The output starts with "Parks & Recs rules v9, signed <local time>" then the rules, then
    "Agent library: <address>" or "No agent library". The fixed line says the output is the owner's own rules and that
    a thread follows it only where it does not conflict with the fixed rules above it.
-8. **Reporting the read.** The command sends one allow-listed event kind (`rules_read`) carrying `project` and
-   `rulesVersion` through the existing report path (no new route on the office). The server stores the latest per
-   project; the Connections model compares it with `GUIDE_VERSION`. Rows get the same value through the existing
-   thread projection. A thread's claim, not proof (spec wording).
+8. **Reporting the read.** The command remembers the guide version it read (`rules-version.json`, one whole number)
+   and the cloud reporter adds `rulesVersion` to every note it sends afterwards, through the existing report path (no new
+   event kind, no new route). It is an allow-listed soft fact: a whole number or dropped. The session keeps the newest
+   value; the project's newest comes from its sessions; the Connections model compares it with `GUIDE_VERSION`. A
+   thread's claim, not proof (spec wording).
 9. **Connections rows.** A pure function `rulesStatus(read, current)` returns `current | behind(n) | unread`; the web
    model maps it to the words in the spec. The repository request is a text constant rendered by the same copy
    button as the rules copy. It names the section heading, the line, and the rules "add a section, never overwrite, report

@@ -492,6 +492,25 @@ describe("runReporter", () => {
       }
     });
 
+    it("says which rules version this computer read, as a number and nothing more", async () => {
+      const { d, sendToRelay } = cloud({ rulesRead: () => 10 });
+      await runReporter(d);
+      expect(sendToRelay.mock.calls[0]?.[0]).toMatchObject({ rulesVersion: 10 });
+    });
+
+    it("leaves the rules version out when none was read, and when reading it fails", async () => {
+      for (const rulesRead of [
+        () => undefined,
+        () => {
+          throw new Error("no file");
+        },
+      ]) {
+        const { d, sendToRelay } = cloud({ rulesRead });
+        await runReporter(d);
+        expect(sendToRelay.mock.calls[0]?.[0]).not.toHaveProperty("rulesVersion");
+      }
+    });
+
     it("says which environment it runs in and how it started (where a cloud request came from)", async () => {
       const env = { ...cloudEnv, OFFICE_ENVIRONMENT: "Default", CLAUDE_CODE_ENTRYPOINT: "remote_projects" };
       const { d, sendToRelay } = cloud({ env });

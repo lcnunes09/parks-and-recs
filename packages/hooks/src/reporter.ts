@@ -67,6 +67,8 @@ export interface ReporterDeps {
   readonly readBranch?: (cwd: string) => string | undefined;
   /** The number of the signed note this cloud reporter came from (automatic-updates); left out, notes carry none. */
   readonly reporterBuild?: () => number | undefined;
+  /** The rules version this computer last read with the `rules` command, when any (projects-fetch-rules-themselves). */
+  readonly rulesRead?: () => number | undefined;
   /**
    * The session's own log, for a cloud thread's role (find-thread-role-reliably): the first prompt can reach an older
    * reporter, which cannot name the role, so a later note reads the first message from the log once and names it.
@@ -150,6 +152,15 @@ function branchFrom(deps: ReporterDeps, payload: unknown): string | undefined {
 function buildOf(deps: ReporterDeps): number | undefined {
   try {
     return deps.reporterBuild?.();
+  } catch {
+    return undefined;
+  }
+}
+
+/** The rules version this computer last read; nothing when none was read. Never throws. */
+function rulesReadOf(deps: ReporterDeps): number | undefined {
+  try {
+    return deps.rulesRead?.();
   } catch {
     return undefined;
   }
@@ -360,8 +371,14 @@ async function reportFromTheCloud(deps: ReporterDeps, payload: unknown): Promise
     // Never in the way: the note is sent whether or not the memory could be kept.
   }
   const build = buildOf(deps);
+  const rules = rulesReadOf(deps);
   await deps.sendToRelay(
-    { ...event, ...cloudOriginFrom(deps.env), ...(build !== undefined ? { reporterBuild: build } : {}) },
+    {
+      ...event,
+      ...cloudOriginFrom(deps.env),
+      ...(build !== undefined ? { reporterBuild: build } : {}),
+      ...(rules !== undefined ? { rulesVersion: rules } : {}),
+    },
     target,
   );
 }

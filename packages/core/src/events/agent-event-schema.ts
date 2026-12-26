@@ -129,6 +129,8 @@ export type WorkUsage = z.infer<typeof usage>;
 
 /** A reporter build is a counter, not a date or a hash: far below this for the life of the project. */
 const MAX_REPORTER_BUILD = 1_000_000;
+/** A rules version is the guide version, a small counter. */
+const MAX_RULES_VERSION = 100_000;
 
 /**
  * The allow-list of fields. `z.object` strips any key not named here, so new or
@@ -168,6 +170,8 @@ export const agentEventSchema = z.object(
     // The library agent a thread says it followed, and the version: a plain name and a whole number (shared-agent-library).
     agentName: z.string().regex(REPORTED_AGENT_NAME).optional().catch(undefined),
     agentVersion: z.number().int().min(1).max(MAX_REPORTED_AGENT_VERSION).optional().catch(undefined),
+    // The rules version the computer read with the `rules` command: a whole number, nothing else (projects-fetch-rules-themselves).
+    rulesVersion: z.number().int().min(1).max(MAX_RULES_VERSION).optional().catch(undefined),
     topic: plainLine(MAX_TOPIC_LENGTH).optional().catch(undefined),
     // Which of your computers a shared note came from, and that office's random install id (one-office).
     device: z.string().refine(isDeviceName).optional().catch(undefined),
@@ -203,6 +207,7 @@ export const SOFT_FACTS = [
   "projectName",
   "agentName",
   "agentVersion",
+  "rulesVersion",
   "topic",
   "device",
   "installId",
@@ -243,6 +248,8 @@ export type AgentEvent = Omit<ParsedEvent, (typeof SOFT_FACTS)[number]> & {
   readonly agentName?: string;
   /** The version of that agent the thread says it followed. */
   readonly agentVersion?: number;
+  /** The rules version the thread's computer last read (a whole number); a claim from the computer, never checked. */
+  readonly rulesVersion?: number;
   /** The first words of your prompt; only when you switched the topic setting on. */
   readonly topic?: string;
   /** Which of your computers the note came from, such as "Home-PC"; only on notes shared through the relay. */
