@@ -48,13 +48,16 @@ export interface LocalFunView {
 export class LocalFun {
   readonly #deps: LocalFunDeps;
   #writing = false;
+  /** The switches, read from the file once: office life asks every simulated second, which must not touch the disk. */
+  #settings: LocalFunSettings | undefined;
 
   constructor(deps: LocalFunDeps) {
     this.#deps = deps;
   }
 
   settings(): LocalFunSettings {
-    return this.#deps.settings.read();
+    this.#settings ??= this.#deps.settings.read();
+    return this.#settings;
   }
 
   #today(): string {
@@ -92,6 +95,7 @@ export class LocalFun {
   async change(patch: Partial<LocalFunSettings>): Promise<void> {
     const next = { ...this.settings(), ...patch };
     this.#deps.settings.write(next);
+    this.#settings = this.#deps.settings.read();
     if (patch.on === true) await this.#deps.health.check();
     this.#deps.changed();
   }

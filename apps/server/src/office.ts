@@ -327,6 +327,9 @@ export async function startOffice({
     ...(funWriter !== undefined ? { writer: funWriter } : {}),
     chooseWriter: localFun.chooseWriter,
   });
+  // Whether anything is able to write fun lines right now: a paid key, or Local fun switched on. Without either the
+  // office does nothing fun at all (no meetings, no star, no thoughts), exactly as before Local fun existed.
+  const funActive = () => funKey !== undefined || localFun.local.settings().on;
   if (funKey !== undefined) say("The fun budget is on.");
 
   // Work tokens per agent, from the counts on notes (show-work-tokens): rebuilt from the history, no table of its own.
@@ -364,7 +367,7 @@ export async function startOffice({
     projection.refresh();
     connections.refresh();
     work.tick();
-    void fun.tick();
+    if (funActive()) void fun.tick();
   });
 
   // Every note goes through here (yours and the relay's): remember when the office was last busy, and which cloud
@@ -597,7 +600,7 @@ export async function startOffice({
     officeSeed,
     // Only the office asks the fun desk, for its own meetings; no page can (continuous-office).
     fun: fun.desk,
-    canTalk: () => funKey !== undefined || localFun.local.settings().on,
+    canTalk: funActive,
     pixelAlert: alerts.view().pixel,
   });
 

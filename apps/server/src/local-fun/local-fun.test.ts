@@ -60,6 +60,24 @@ describe("LocalFun", () => {
     expect(local.view().choices).toBe(false);
   });
 
+  it("reads the stored switches once, not on every look (office life asks every second)", () => {
+    const read = vi.fn(() => ({ on: true, mode: "backup" as const, choices: false }));
+    const local = new LocalFun({
+      settings: { read, write: () => undefined },
+      health: {
+        current: () => undefined,
+        check: () => Promise.resolve({ state: "down" }),
+        refreshIfStale: () => Promise.resolve(),
+      },
+      calls: new MemoryLocalCalls(),
+      dailyCap: 1,
+      now: () => NOW,
+      changed: () => undefined,
+    });
+    for (let i = 0; i < 100; i += 1) local.settings();
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it("is available only when on, the service answers, under the daily cap and not busy", async () => {
     const { local, calls } = make({ settings: ON, probe: { state: "ready" }, cap: 2 });
     expect(local.available()).toBe(true);
