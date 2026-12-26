@@ -36,7 +36,7 @@ Starts after `local-fun-writer` is built and released.
 > messages. Still to do before the screens are useful: a `wish` input kind in the life host (`day-run.ts`) so a
 > plan reaches `step` on every computer, and plans of kind teammate and floor (only spot plans are used by `step`
 > today), and reporting the "chat paused for this hour" state to the window (`FreeTime.chatPaused()` is the
-> source; it has no caller until the screens). The switch, card line, bubble, diary, log and request screens are section 6.
+> source; it has no caller until the screens). The Free-time log on the Local fun card is built (with the office sending it in the snapshot and on every budget change; the window no longer asks for wishes, the life host does). The card line, diary and request screens are still section 6.
 
 ## 6. Page: switch, card line, bubble, diary, Free-time log (test first)
 

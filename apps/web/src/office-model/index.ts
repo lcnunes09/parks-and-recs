@@ -222,6 +222,15 @@ export {
   type LocalMode,
   type LocalReason,
 } from "./local-fun.ts";
+export {
+  NO_FREE_TIME,
+  notShownWords,
+  parseFreeTimeView,
+  treatmentWords,
+  type FreeTimeLogRow,
+  type FreeTimeView,
+  type Treatment,
+} from "./free-time.ts";
 export { hearingWords, type HiddenByChoice } from "./hearing-words.ts";
 export {
   archivedSets,

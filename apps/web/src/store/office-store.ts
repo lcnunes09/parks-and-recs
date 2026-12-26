@@ -33,6 +33,8 @@ import {
   NO_OFFICE_CODE,
   type CodeResult,
   type LocalFunView,
+  NO_FREE_TIME,
+  type FreeTimeView,
   type OfficeCodeView,
   NO_RELEASES,
   type ReleasesView,
@@ -117,6 +119,8 @@ export interface OfficeState {
   readonly localFun: LocalFunView | undefined;
   /** The last Local fun switch could not be saved; cleared by the next picture from the office. */
   readonly localFunFailed: boolean;
+  /** The Free-time log (local-free-time-choices); empty before an office that knows it. */
+  readonly freeTime: FreeTimeView;
   /** Rosa's releases, as the office keeps them (rosa-releases-any-project). */
   readonly releases: ReleasesView;
   /** What is and is not connected, for the Connections card. Nothing until an office that knows sends it. */
@@ -224,6 +228,7 @@ export function createOfficeStore({
     officeCode: NO_OFFICE_CODE,
     localFun: undefined,
     localFunFailed: false,
+    freeTime: NO_FREE_TIME,
     releases: NO_RELEASES,
     connections: undefined,
     library: [],
@@ -273,6 +278,7 @@ export function createOfficeStore({
             officeCode: event.officeCode ?? NO_OFFICE_CODE,
             localFun: event.localFun,
             localFunFailed: false,
+            freeTime: event.freeTime ?? NO_FREE_TIME,
             releases: event.releases ?? NO_RELEASES,
             connections: event.connections,
             library: event.library ?? [],
@@ -315,6 +321,9 @@ export function createOfficeStore({
           return;
         case "local_fun_failed":
           set({ localFunFailed: true });
+          return;
+        case "free_time":
+          set({ freeTime: event.freeTime });
           return;
         case "code_result":
           set({

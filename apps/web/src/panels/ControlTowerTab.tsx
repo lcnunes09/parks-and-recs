@@ -1,6 +1,7 @@
 import type { Connections, PullRequestReading } from "@parks-and-recs/core";
 import {
   nameOf,
+  type FreeTimeView,
   NO_MODEL_RULES,
   NO_PLAN,
   planLineWords,
@@ -45,6 +46,8 @@ export interface ControlTowerTabProps {
   readonly localFunActions?: LocalFunActions;
   /** The last Local fun switch could not be saved. */
   readonly localFunFailed?: boolean;
+  /** What free agents chose lately (the Free-time log under the Local fun card). */
+  readonly freeTime?: FreeTimeView;
   /** A phone shows the card without Show or Copy. */
   readonly phone?: boolean;
   /** Rosa's releases: the Releases table shows each project she may release. Left out, there is no table. */
@@ -81,6 +84,7 @@ export function ControlTowerTab({
   localFun,
   localFunActions,
   localFunFailed = false,
+  freeTime,
   phone = false,
   releases,
   onCheckInstall,
@@ -110,6 +114,11 @@ export function ControlTowerTab({
           now={now}
           phone={phone}
           failed={localFunFailed}
+          agentName={(id) => {
+            const row = rows.find((r) => r.agentId === id);
+            return row === undefined ? id : nameOf(row);
+          }}
+          {...(freeTime ? { freeTime } : {})}
           {...(localFunActions ? { actions: localFunActions } : {})}
         />
       )}
