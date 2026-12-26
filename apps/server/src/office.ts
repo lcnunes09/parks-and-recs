@@ -35,6 +35,7 @@ import { rosaSettings } from "./release/rosa-setup.ts";
 import { funKeyFrom } from "./budget/anthropic-writer.ts";
 import type { Writer } from "./budget/fun-desk.ts";
 import { startFunOffice } from "./budget/fun-office.ts";
+import { startLocalFun } from "./local-fun/start-local-fun.ts";
 import { buildOfficeApp, type AnswerLogLine, type RequestLogLine } from "./http/office-app.ts";
 import { startOfficeChat } from "./chat/office-chat.ts";
 import { SqliteChatBook } from "./chat/sqlite-chat-book.ts";
@@ -306,21 +307,27 @@ export async function startOffice({
       `office.env sets ${name} on more than one line. The office uses the last one, as your shell does; delete the others so there is only one.`,
     );
 
-  // The fun budget: only with a fun key in office.env. Without it the office never calls a model.
+  // The fun budget: a paid key in office.env, and/or Local fun (off until the owner turns it on). With neither
+  // available the office never calls a model.
   const funKey = funKeyFrom(officeEnv);
-  const fun =
-    funKey === undefined
-      ? undefined
-      : startFunOffice({
-          key: funKey,
-          dbPath: config.dbPath,
-          team,
-          log,
-          bus,
-          now: () => clock.now().getTime(),
-          ...(funWriter !== undefined ? { writer: funWriter } : {}),
-        });
-  if (fun !== undefined) say("The fun budget is on.");
+  const localFun = startLocalFun({
+    home: config.home,
+    dbPath: config.dbPath,
+    officeEnv,
+    bus,
+    now: () => clock.now().getTime(),
+  });
+  const fun = startFunOffice({
+    ...(funKey !== undefined ? { key: funKey } : {}),
+    dbPath: config.dbPath,
+    team,
+    log,
+    bus,
+    now: () => clock.now().getTime(),
+    ...(funWriter !== undefined ? { writer: funWriter } : {}),
+    chooseWriter: localFun.chooseWriter,
+  });
+  if (funKey !== undefined) say("The fun budget is on.");
 
   // Work tokens per agent, from the counts on notes (show-work-tokens): rebuilt from the history, no table of its own.
   const work = new WorkTokens({
@@ -357,7 +364,7 @@ export async function startOffice({
     projection.refresh();
     connections.refresh();
     work.tick();
-    void fun?.tick();
+    void fun.tick();
   });
 
   // Every note goes through here (yours and the relay's): remember when the office was last busy, and which cloud
@@ -588,7 +595,8 @@ export async function startOffice({
     },
     officeSeed,
     // Only the office asks the fun desk, for its own meetings; no page can (continuous-office).
-    ...(fun !== undefined ? { fun: fun.desk } : {}),
+    fun: fun.desk,
+    canTalk: () => funKey !== undefined || localFun.local.settings().on,
     pixelAlert: alerts.view().pixel,
   });
 
@@ -659,7 +667,9 @@ export async function startOffice({
     ...(relay?.device !== undefined ? { device: relay.device } : {}),
     ...(questions !== undefined ? { questions } : {}),
     ...(writeAnswer !== undefined ? { writeAnswer } : {}),
-    ...(fun !== undefined ? { budget: fun.report } : {}),
+    // The Tokens tab is only for the paid budget: without a paid key the office shows none of it, as before.
+    ...(funKey !== undefined ? { budget: fun.report } : {}),
+    localFun: localFun.local,
     work: () => work.view(),
     plan,
     updates: {
@@ -727,7 +737,8 @@ export async function startOffice({
       planBook.close();
       modelRules.stop();
       approvals.close();
-      fun?.stop();
+      fun.stop();
+      localFun.stop();
       chatBook.close();
       alertBook.close();
       featureBook.close();

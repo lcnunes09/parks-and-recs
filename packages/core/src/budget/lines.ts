@@ -1,4 +1,5 @@
 import { looksLikeSecret } from "../events/secret-detector.ts";
+import { looksUnsafe } from "../local-fun/unsafe.ts";
 import { BANTER_CHARS, type SaidLine } from "./prompt.ts";
 
 export interface LineLimits {
@@ -33,7 +34,7 @@ export function checkLines(
       return undefined;
     const trimmed = text.trim();
     if (trimmed === "" || trimmed.length > limits.chars || /[\r\n]/.test(trimmed)) return undefined;
-    if (looksLikeSecret(trimmed)) return undefined;
+    if (looksLikeSecret(trimmed) || looksUnsafe(trimmed)) return undefined;
     lines.push({ speaker, text: trimmed });
   }
   return lines;

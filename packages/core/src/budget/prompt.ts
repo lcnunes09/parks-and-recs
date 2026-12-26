@@ -37,6 +37,8 @@ const PART_WORDS: Readonly<Record<DayPart, string>> = {
 export interface SaidLine {
   readonly speaker: string;
   readonly text: string;
+  /** Who wrote it: set to "local" for the model on this computer, so the chat can mark it. Absent means as before. */
+  readonly source?: "local";
 }
 
 export interface BanterFacts {

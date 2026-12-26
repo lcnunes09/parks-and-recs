@@ -19,6 +19,8 @@ import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { AppendResult, EventLog } from "../event-log/event-log.ts";
 import { registerAgentLibraryRoutes } from "./agent-library-routes.ts";
+import { registerLocalFunRoutes } from "./local-fun-routes.ts";
+import type { LocalFun } from "../local-fun/local-fun.ts";
 import type { AgentLibrary } from "../agent-library/agent-library.ts";
 import { applyHireAction, type HiresPort } from "../hires/hire-action.ts";
 import type { ModelRules } from "../models/model-rules.ts";
@@ -113,6 +115,8 @@ export interface OfficeAppDeps {
   readonly hires?: HiresPort;
   /** The owner's agent library (shared-agent-library). Left out, the office has no library routes. */
   readonly agentLibrary?: AgentLibrary;
+  /** Local fun's switches on this computer (local-fun-writer). Left out, the office has no Local fun routes. */
+  readonly localFun?: LocalFun;
   /** The shared library address, for the strip on Details. */
   readonly libraryAddress?: LiveWindowDeps["libraryAddress"];
   /** What the live windows learn of the library's versions (rows say "vN is newer"). */
@@ -302,6 +306,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
   }
 
   if (deps.agentLibrary !== undefined) registerAgentLibraryRoutes(app, withKey, deps.agentLibrary);
+  if (deps.localFun !== undefined) registerLocalFunRoutes(app, withKey, deps.localFun);
 
   const { releases } = deps;
   if (releases !== undefined) {

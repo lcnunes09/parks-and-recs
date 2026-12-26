@@ -50,3 +50,15 @@ describe("checkLines", () => {
     ).toEqual([{ speaker: "Leo", text: "Good night." }]);
   });
 });
+
+describe("checkLines refuses unsafe text for every writer", () => {
+  it("drops the whole answer when a line carries a link", () => {
+    expect(
+      checkLines([{ speaker: "Leo", text: "Look at https://example.com" }], ["Leo"], {
+        min: 1,
+        max: 1,
+        chars: 100,
+      }),
+    ).toBeUndefined();
+  });
+});

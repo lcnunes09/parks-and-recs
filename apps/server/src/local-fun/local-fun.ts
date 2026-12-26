@@ -1,0 +1,118 @@
+import {
+  chipState,
+  type ChipState,
+  type LocalFunSettings,
+  type LocalMode,
+  type Probe,
+} from "@parks-and-recs/core";
+import { localDay } from "@parks-and-recs/core";
+import type { LocalCalls } from "./local-calls.ts";
+import type { LocalSettings } from "./local-settings.ts";
+
+/** The part of `LocalHealth` the service uses. */
+export interface HealthPort {
+  current(): Probe | undefined;
+  check(): Promise<Probe>;
+  refreshIfStale(): Promise<void>;
+}
+
+export interface LocalFunDeps {
+  readonly settings: LocalSettings;
+  readonly health: HealthPort;
+  readonly calls: LocalCalls;
+  /** Most local lines per day, for the whole office. */
+  readonly dailyCap: number;
+  readonly now: () => number;
+  /** Tells every window something changed. */
+  readonly changed: () => void;
+}
+
+/** What the Control tower card shows. Words and numbers only. */
+export interface LocalFunView {
+  readonly on: boolean;
+  readonly mode: LocalMode;
+  readonly choices: boolean;
+  readonly chip: ChipState;
+  /** Why the chip says Not available, when it does. */
+  readonly reason?: Probe["state"] | undefined;
+  /** Lines the local model wrote today. */
+  readonly today: number;
+  readonly cap: number;
+}
+
+/**
+ * Everything the office knows about Local fun on this computer: the owner's switches, what the last check found,
+ * today's count and the one-slot rule. The writers ask it `available()` before every call and wrap the call in
+ * `run()`, so there is never more than one local request at a time, and never more than the daily cap.
+ */
+export class LocalFun {
+  readonly #deps: LocalFunDeps;
+  #writing = false;
+
+  constructor(deps: LocalFunDeps) {
+    this.#deps = deps;
+  }
+
+  settings(): LocalFunSettings {
+    return this.#deps.settings.read();
+  }
+
+  #today(): string {
+    return localDay(new Date(this.#deps.now()));
+  }
+
+  available(): boolean {
+    const { on } = this.settings();
+    if (!on || this.#writing) return false;
+    if (this.#deps.health.current()?.state !== "ready") return false;
+    return this.#deps.calls.countOn(this.#today()) < this.#deps.dailyCap;
+  }
+
+  /** Refreshes what the last check found when it is old (at most every 30 s); never throws. */
+  refresh(): void {
+    if (!this.settings().on) return;
+    void this.#deps.health.refreshIfStale().then(this.#deps.changed, () => undefined);
+  }
+
+  /** Runs one local request in the one slot; a call that returns is counted, one that fails is not. */
+  async run<T>(call: () => Promise<T>): Promise<T> {
+    this.#writing = true;
+    this.#deps.changed();
+    try {
+      const result = await call();
+      this.#deps.calls.record(this.#today(), "line");
+      return result;
+    } finally {
+      this.#writing = false;
+      this.#deps.changed();
+    }
+  }
+
+  /** The owner's switches. Turning on looks at the service straight away; turning off needs nothing. */
+  async change(patch: Partial<LocalFunSettings>): Promise<void> {
+    const next = { ...this.settings(), ...patch };
+    this.#deps.settings.write(next);
+    if (patch.on === true) await this.#deps.health.check();
+    this.#deps.changed();
+  }
+
+  /** The Check button. */
+  async check(): Promise<Probe> {
+    const probe = await this.#deps.health.check();
+    this.#deps.changed();
+    return probe;
+  }
+
+  view(): LocalFunView {
+    const settings = this.settings();
+    const probe = this.#deps.health.current();
+    const chip = chipState({ on: settings.on, probe, writing: this.#writing });
+    return {
+      ...settings,
+      chip,
+      ...(chip === "unavailable" ? { reason: probe?.state } : {}),
+      today: this.#deps.calls.countOn(this.#today()),
+      cap: this.#deps.dailyCap,
+    };
+  }
+}

@@ -9,7 +9,8 @@ import { budgetReport, contestView, type BudgetReport } from "./report.ts";
 import { SqliteSpendLedger } from "./sqlite-spend-ledger.ts";
 
 export interface FunOfficeDeps {
-  readonly key: string;
+  /** The paid key; left out when only Local fun is available. */
+  readonly key?: string;
   readonly dbPath: string;
   readonly team: readonly SeatedMember[];
   readonly log: EventLog;
@@ -17,6 +18,8 @@ export interface FunOfficeDeps {
   readonly now: () => number;
   /** The model writer; left out, the real one is built from the key. */
   readonly writer?: Writer;
+  /** Writes locally as well (local-fun-writer): given the paid writer, returns the one the desk should use. */
+  readonly chooseWriter?: (paid: Writer | undefined) => Writer;
 }
 
 export interface FunOffice {
@@ -27,8 +30,17 @@ export interface FunOffice {
   stop(): void;
 }
 
-/** Wires the fun budget together once a key is set. Without a key the office never builds any of it. */
+/** The paid writer (or none without a key), wrapped by the chooser when Local fun is part of the office. */
+function writerFor(deps: FunOfficeDeps): Writer {
+  const paid = deps.writer ?? (deps.key === undefined ? undefined : anthropicWriter(deps.key));
+  if (deps.chooseWriter !== undefined) return deps.chooseWriter(paid);
+  if (paid === undefined) throw new Error("The fun budget needs a key or Local fun.");
+  return paid;
+}
+
+/** Wires the fun budget together: with a paid key, with Local fun, or both. */
 export function startFunOffice(deps: FunOfficeDeps): FunOffice {
+  const writer = writerFor(deps);
   const ledger = SqliteSpendLedger.open(deps.dbPath);
   const personas = new Map<string, Persona>(
     deps.team.map((m) => [m.agentId, { name: m.name ?? m.title, title: m.title, role: m.role }]),
@@ -39,7 +51,7 @@ export function startFunOffice(deps: FunOfficeDeps): FunOffice {
   };
   const star = () => currentStar(ledger, deps.now());
   const desk = new FunDesk({
-    writer: deps.writer ?? anthropicWriter(deps.key),
+    writer,
     ledger,
     persona: (id) => personas.get(id),
     now: deps.now,

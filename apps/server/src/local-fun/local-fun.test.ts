@@ -1,0 +1,95 @@
+import type { LocalFunSettings, Probe } from "@parks-and-recs/core";
+import { describe, expect, it, vi } from "vitest";
+import { LocalFun } from "./local-fun.ts";
+import { MemoryLocalCalls } from "./local-calls.ts";
+import { MemoryLocalSettings } from "./local-settings.ts";
+
+const NOW = new Date(2026, 11, 26, 10, 0).getTime();
+
+function make(options: { probe?: Probe; cap?: number; settings?: LocalFunSettings } = {}) {
+  const settings = new MemoryLocalSettings();
+  if (options.settings !== undefined) settings.write(options.settings);
+  let probe: Probe | undefined = options.probe;
+  const changed = vi.fn();
+  const check = vi.fn(() => {
+    probe = options.probe ?? { state: "ready" };
+    return Promise.resolve(probe);
+  });
+  const calls = new MemoryLocalCalls();
+  const local = new LocalFun({
+    settings,
+    health: { current: () => probe, check, refreshIfStale: () => Promise.resolve() },
+    calls,
+    dailyCap: options.cap ?? 3,
+    now: () => NOW,
+    changed,
+  });
+  return { local, settings, calls, changed, check };
+}
+const ON: LocalFunSettings = { on: true, mode: "backup", choices: false };
+
+describe("LocalFun", () => {
+  it("is off by default, and says so", () => {
+    const { local } = make();
+    expect(local.view()).toMatchObject({ chip: "off", on: false, mode: "backup", choices: false, today: 0 });
+    expect(local.available()).toBe(false);
+  });
+
+  it("turning it on checks the service at once and tells the windows", async () => {
+    const { local, check, changed, settings } = make();
+    await local.change({ on: true });
+    expect(settings.read().on).toBe(true);
+    expect(check).toHaveBeenCalledTimes(1);
+    expect(changed).toHaveBeenCalled();
+    expect(local.view().chip).toBe("ready");
+  });
+
+  it("turning it off needs no check and turns free-time choices off too", async () => {
+    const { local, check } = make({
+      settings: { on: true, mode: "replace", choices: true },
+      probe: { state: "ready" },
+    });
+    await local.change({ on: false });
+    expect(local.view()).toMatchObject({ chip: "off", on: false, choices: false, mode: "replace" });
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it("free-time choices cannot be turned on while Local fun is off", async () => {
+    const { local } = make();
+    await local.change({ choices: true });
+    expect(local.view().choices).toBe(false);
+  });
+
+  it("is available only when on, the service answers, under the daily cap and not busy", async () => {
+    const { local, calls } = make({ settings: ON, probe: { state: "ready" }, cap: 2 });
+    expect(local.available()).toBe(true);
+    const run = local.run(() => {
+      expect(local.available()).toBe(false);
+      expect(local.view().chip).toBe("writing");
+      return Promise.resolve("done");
+    });
+    await run;
+    expect(calls.countOn("2026-12-26")).toBe(1);
+    await local.run(() => Promise.resolve(1));
+    expect(local.available()).toBe(false);
+    expect(local.view().today).toBe(2);
+  });
+
+  it("is not available when the service is down, and the chip says so", () => {
+    const { local } = make({ settings: ON, probe: { state: "down" } });
+    expect(local.available()).toBe(false);
+    expect(local.view().chip).toBe("unavailable");
+  });
+
+  it("a failed call is not counted and frees the slot", async () => {
+    const { local, calls } = make({ settings: ON, probe: { state: "ready" } });
+    await expect(local.run(() => Promise.reject(new Error("x")))).rejects.toThrow();
+    expect(calls.countOn("2026-12-26")).toBe(0);
+    expect(local.available()).toBe(true);
+  });
+
+  it("a check pressed by the owner asks the service and reports", async () => {
+    const { local } = make({ settings: ON, probe: { state: "model_missing", model: "m" } });
+    expect(await local.check()).toEqual({ state: "model_missing", model: "m" });
+  });
+});
