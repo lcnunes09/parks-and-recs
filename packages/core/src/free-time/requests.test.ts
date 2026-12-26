@@ -102,3 +102,16 @@ describe("requestLine", () => {
     expect(requestLine("open")).toBeUndefined();
   });
 });
+
+describe("expiry after a snooze", () => {
+  it("a returned snooze gets a fresh seven days, so it is seen before it expires", () => {
+    let list = fileRequest([], { agent: "sam", text: "I want to see a real beach" }, DAY0, id).requests;
+    list = actOnRequest(list, idOf(list), "snooze", DAY0 + h(24 * 6.5));
+    list = tickRequests(list, DAY0 + h(24 * 7.6));
+    expect(list[0]?.state).toBe("open");
+    list = tickRequests(list, DAY0 + h(24 * 7.7));
+    expect(list[0]?.state).toBe("open");
+    list = tickRequests(list, DAY0 + h(24 * 7.6) + FREE_TIME.requestExpiryMs + 1);
+    expect(list[0]?.state).toBe("expired");
+  });
+});

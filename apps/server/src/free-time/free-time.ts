@@ -5,7 +5,7 @@ import {
   addWant,
   categoryOf,
   chatPaused,
-  chatRoom,
+  chatLeft,
   checkChatLine,
   clearDiary,
   closeAllWants,
@@ -165,7 +165,12 @@ export class FreeTime {
     this.#lastAskedAt.set(request.agent, at);
     this.#askedToday.set(request.agent, { day, count: count + 1 });
 
-    const names = new Map(request.free.map((mate) => [mate.id, mate.name] as const));
+    // Names come from the roster, never from the window: an id the roster does not know is dropped.
+    const free = request.free.flatMap((mate) => {
+      const known = this.#deps.persona(mate.id);
+      return known === undefined ? [] : [{ id: mate.id, name: known.name }];
+    });
+    const names = new Map(free.map((mate) => [mate.id, mate.name] as const));
     const recent = this.#recentLabels.get(request.agent) ?? [];
     const prompt = wishPrompt({
       persona,
@@ -196,7 +201,7 @@ export class FreeTime {
         at: request.at,
         occupants: request.occupants,
         floorTaken: request.floorTaken,
-        freeTeammates: request.free.filter((mate) => mate.id !== request.agent),
+        freeTeammates: free.filter((mate) => mate.id !== request.agent),
         diary: this.diaryOf(request.agent),
       },
       this.#deps.random,
@@ -318,9 +323,9 @@ export class FreeTime {
 
   // --- chat between free agents -----------------------------------------------------------------------------
 
-  /** Whether a local line between these two may be written now (12 an hour overall, 3 per pair). */
-  chatRoom(a: string, b: string): boolean {
-    return chatRoom(this.#state.chat, a, b, this.#deps.now());
+  /** How many more local lines these two may say now (12 an hour overall, 3 per pair). */
+  chatLeft(a: string, b: string): number {
+    return chatLeft(this.#state.chat, a, b, this.#deps.now());
   }
 
   /** True when the hour's lines are used up: the chat shows one quiet "paused" line. */

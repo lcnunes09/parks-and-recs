@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FREE_TIME } from "./config.ts";
-import { checkChatLine, chatPaused, chatRoom, recordChat, type ChatLog } from "./chat.ts";
+import { checkChatLine, chatLeft, chatPaused, chatRoom, recordChat, type ChatLog } from "./chat.ts";
 
 const HOUR = 3_600_000;
 
@@ -50,5 +50,19 @@ describe("chat limits", () => {
     expect(chatRoom(entries, "x", "y", HOUR + 100)).toBe(true);
     expect(chatPaused(entries, HOUR + 100)).toBe(false);
     expect(log(recordChat(entries, "x", "y", HOUR + 100))).toHaveLength(1);
+  });
+});
+
+describe("chatLeft", () => {
+  it("is the smaller of what the pair and the hour still allow", () => {
+    let entries: ChatLog = [];
+    expect(chatLeft(entries, "sam", "iris", 0)).toBe(FREE_TIME.chatPerPair);
+    entries = recordChat(recordChat(entries, "sam", "iris", 1), "iris", "sam", 2);
+    expect(chatLeft(entries, "sam", "iris", 3)).toBe(1);
+    for (let i = 0; i < 9; i += 1) entries = recordChat(entries, `a${String(i)}`, `b${String(i)}`, 4);
+    // 11 of 12 used overall: one left for another pair, none beyond that.
+    expect(chatLeft(entries, "x", "y", 5)).toBe(1);
+    entries = recordChat(entries, "x", "y", 6);
+    expect(chatLeft(entries, "p", "q", 7)).toBe(0);
   });
 });

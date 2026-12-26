@@ -35,7 +35,8 @@ Starts after `local-fun-writer` is built and released.
 > Built so far (no screens): sections 1 to 5, plus the chat limits guard and the request, diary and clear-diary
 > messages. Still to do before the screens are useful: a `wish` input kind in the life host (`day-run.ts`) so a
 > plan reaches `step` on every computer, and plans of kind teammate and floor (only spot plans are used by `step`
-> today). The switch, card line, bubble, diary, log and request screens are section 6.
+> today), and reporting the "chat paused for this hour" state to the window (`FreeTime.chatPaused()` is the
+> source; it has no caller until the screens). The switch, card line, bubble, diary, log and request screens are section 6.
 
 ## 6. Page: switch, card line, bubble, diary, Free-time log (test first)
 

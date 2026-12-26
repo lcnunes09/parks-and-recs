@@ -8,7 +8,8 @@ export interface BanterSource {
 export interface ChatGuard {
   /** Whether free choice is on (both switches). Off, the guard does nothing. */
   on(): boolean;
-  chatRoom(a: string, b: string): boolean;
+  /** How many more local lines this pair may say now (pair and hour limits together). */
+  chatLeft(a: string, b: string): number;
   chatSaid(a: string, b: string): void;
   chatLine(text: string): string | undefined;
 }
@@ -24,7 +25,8 @@ export function guardedBanter(source: BanterSource, guard: ChatGuard): BanterSou
       const [first, second] = request.speakers;
       const pair = first !== undefined && second !== undefined ? ([first, second] as const) : undefined;
       if (!guard.on() || pair === undefined) return source.banter(request);
-      if (!guard.chatRoom(...pair)) return undefined;
+      let room = guard.chatLeft(...pair);
+      if (room <= 0) return undefined;
       const lines = await source.banter(request);
       if (lines === undefined) return undefined;
       const kept: SaidLine[] = [];
@@ -33,8 +35,10 @@ export function guardedBanter(source: BanterSource, guard: ChatGuard): BanterSou
           kept.push(line);
           continue;
         }
+        if (room <= 0) continue;
         const text = guard.chatLine(line.text);
         if (text === undefined) continue;
+        room -= 1;
         guard.chatSaid(...pair);
         kept.push({ ...line, text });
       }

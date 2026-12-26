@@ -634,7 +634,7 @@ export async function startOffice({
     // Only the office asks the fun desk, for its own meetings; no page can (continuous-office).
     fun: guardedBanter(fun.desk, {
       on: () => localFun.local.settings().on && localFun.local.settings().choices,
-      chatRoom: (a, b) => freeTime.chatRoom(a, b),
+      chatLeft: (a, b) => freeTime.chatLeft(a, b),
       chatSaid: (a, b) => {
         freeTime.chatSaid(a, b);
       },

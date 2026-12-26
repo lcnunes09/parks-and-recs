@@ -15,6 +15,8 @@ const UNSAFE_PATTERNS: readonly RegExp[] = [
   /(^|\s)~\//,
   /(^|\s)\/[A-Za-z0-9._-]+\/[A-Za-z0-9._/-]*/,
   /\b[A-Za-z]:\\/,
+  /(^|\s)\/(etc|home|usr|var|bin|sbin|root|tmp|mnt|opt|proc|sys|dev|users|windows|library|system)\b/i,
+  /\\\\[A-Za-z0-9._-]+\\/,
   /\b[0-9a-f]{24,}\b/i,
   /[A-Za-z0-9+/=]{32,}/,
 ];

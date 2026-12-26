@@ -19,6 +19,8 @@ export interface Request {
   readonly answeredAt?: number;
   /** Set while snoozed: when it returns, once. */
   readonly snoozedUntil?: number;
+  /** When it last became open (a returned snooze starts a fresh seven days). */
+  readonly openedAt?: number;
   readonly wasSnoozed?: true;
 }
 
@@ -87,9 +89,9 @@ export function tickRequests(requests: readonly Request[], now: number): readonl
   return requests.map((r) => {
     if (r.state === "snoozed" && r.snoozedUntil !== undefined && now >= r.snoozedUntil) {
       const { snoozedUntil: _gone, ...rest } = r;
-      return { ...rest, state: "open" };
+      return { ...rest, state: "open", openedAt: now };
     }
-    if (r.state === "open" && now - r.createdAt > FREE_TIME.requestExpiryMs)
+    if (r.state === "open" && now - (r.openedAt ?? r.createdAt) > FREE_TIME.requestExpiryMs)
       return { ...r, state: "expired" };
     return r;
   });

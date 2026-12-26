@@ -31,6 +31,13 @@ export const recordChat = (log: ChatLog, a: string, b: string, now: number): Cha
   { pair: pairOf(a, b), at: now },
 ];
 
+/** How many more lines this pair may say now: the smaller of what the pair and the hour still allow. */
+export function chatLeft(log: ChatLog, a: string, b: string, now: number): number {
+  const recent = lastHour(log, now);
+  const pair = recent.filter((entry) => entry.pair === pairOf(a, b)).length;
+  return Math.max(0, Math.min(FREE_TIME.chatPerHour - recent.length, FREE_TIME.chatPerPair - pair));
+}
+
 /** The overall limit is used up: the chat shows one quiet "paused for this hour" line. */
 export const chatPaused = (log: ChatLog, now: number): boolean =>
   lastHour(log, now).length >= FREE_TIME.chatPerHour;
