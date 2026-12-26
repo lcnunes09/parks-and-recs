@@ -15,3 +15,8 @@ usable reading, nothing can ever settle the pull request, so such a row stays at
 ## Out of scope
 
 - A new end signal, or any change to rows whose pull request is read and open.
+
+## Archive order
+
+This change edits a requirement that the clear-between-step-rows change adds, so archive clear-between-step-rows first.
+The delta carries the full requirement with all its scenarios.
