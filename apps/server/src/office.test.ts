@@ -143,7 +143,8 @@ describe("startOffice", () => {
     await start(`${TOKEN}${RELAY}`, undefined, { rulesPublishing });
     await start(undefined, undefined, { rulesPublishing });
     expect(runs).toEqual(["run"]);
-  });
+    // Starts the office three times (about 2 s here); on a busy CI machine that went past the 5 s default.
+  }, 20_000);
 
   it("One key, one day: when sharing, asks the relay for the shared seed and says nothing more", async () => {
     const asked: string[] = [];
