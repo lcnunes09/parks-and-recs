@@ -1,0 +1,94 @@
+# Design: projects fetch the rules by themselves
+
+## Context (read from the repository and the investigation of 2026-12-26)
+
+- The rules are one list, `STANDING_RULES` (`packages/core/src/guide/rules.ts`), 18 lines, guide version 8
+  (`version.ts`). The Connections card copies it for each cloud project and appends an `Agent library:` line.
+- The cloud setup line installs `~/.claude/parks-and-recs/reporter.mjs` after verifying an Ed25519 signed note against
+  a public key pinned in the line (`stable-setup-line.ts`, `reporter-signing.ts`, `publish-signed.ts`).
+  `PARKS_TRUST_KEY`, `PARKS_TRUST_RELAY` and `PARKS_TRUST_BUILD` are handed to the installer, so the reporter can
+  already know the relay and the key.
+- The relay already serves the shared library by an unguessable id (`/l/<id>/...`) and the reporter note at
+  `/reporter/current`; writes need the computer key, reads the read key.
+- A cloud thread loads the repository's `CLAUDE.md` into every thread. Nothing lets a thread edit its project's own
+  instructions box.
+
+## Decisions
+
+1. **New reporter command `rules`** (`packages/hooks/src/rules-command.ts`, wired in the reporter's command table next
+   to `release-request` and `status`). Pure steps, each tested alone: `fetchRules(relay)` -> `verifyRules(note, key)`
+   -> `renderRules(verdict)`. The command never throws and always exits 0 (the existing "never gets in the way" rule).
+2. **The signed document.** One JSON text signed whole, the same shape as the reporter note:
+   `{ v: 1, n, guide, signedAt, rules: string[], library: string | null }` plus `signature` (base64 Ed25519 over the
+   exact text sent). `n` rises by one on every change of text, so it is also the downgrade counter. The command
+   verifies with the key it already holds (`PARKS_TRUST_KEY`); if the key is absent it prints the "not connected"
+   sentence. Bounds: `rules` at most 24 lines of 600 characters, total under 8 KB, `library` a plain https address
+   under 200 characters; anything else is a failed check.
+3. **Relay routes.** `PUT /rules/current` (computer key) stores the document; `GET /rules/current` (read key) returns
+   it. Same pattern, caps and self-count as `/reporter/current` and the library routes. The route is behind the read
+   key, not public, because it carries the library address (sign-off point 2). Whether a cloud reporter can send the
+   read key is **not yet verified**: task 1.1 settles it from a real cloud project before anything else is built, and
+   the design changes to "public text, address by a second keyed call" if it cannot.
+4. **Who signs and when.** `RulesPublisher` in the server builds the document from `STANDING_RULES`,
+   `GUIDE_VERSION` and the library id, signs with the existing signing key, and publishes on start, on guide version
+   change and from `parks-update` (the step that already publishes the reporter). It is the only writer, and it takes
+   its text from no note, chat or thread (Open/Closed: a new rule is a change to the list, never to the publisher).
+   Refusals reuse the secret detector and control-character stripping used for library rules.
+5. **Replay and downgrade.** The command keeps the highest `n` it has read in a small file in the reporter's folder
+   and refuses a lower one. On a throwaway cloud computer that file does not survive, so replay protection there is
+   weaker. That is acceptable: a replayed document is older rules the owner once signed, never new text, and the
+   command prints the version and the signing time so it is visible.
+6. **The fixed line.** One paragraph, kept in the same source file as the rules (`BOOTSTRAP_LINE`): run the command at
+   the start of every thread and follow its output; if missing or failing, follow this paragraph and say so once; then
+   the six fixed rules (never merge; never delete data or add a dependency without sign-off; no secrets; neutral
+   product language; approval gates fail closed; the library address is never copied anywhere). A test fails if the
+   line holds an `https://`, a long base64 string or the word key followed by a value. The guide, the Connections
+   copy and the public docs all render this one constant.
+7. **Printed form.** The output starts with "Parks & Recs rules v9, signed <local time>" then the rules, then
+   "Agent library: <address>" or "No agent library". The fixed line says the output is the owner's own rules and that
+   a thread follows it only where it does not conflict with the fixed rules above it.
+8. **Reporting the read.** The command sends one allow-listed event kind (`rules_read`) carrying `project` and
+   `rulesVersion` through the existing report path (no new route on the office). The server stores the latest per
+   project; the Connections model compares it with `GUIDE_VERSION`. Rows get the same value through the existing
+   thread projection. A thread's claim, not proof (spec wording).
+9. **Connections rows.** A pure function `rulesStatus(read, current)` returns `current | behind(n) | unread`; the web
+   model maps it to the words in the spec. The repository request is a text constant rendered by the same copy
+   button as the rules copy. It names the section heading, the line, and the rules "add a section, never overwrite, report
+   differences, never merge". Which project has a repository comes from the repository name the reporter already
+   reports.
+10. **Guide version 9.** `GUIDE_CHANGES` gains the entry; the 18-line test now applies to the fetched list; a new
+    test proves the guide document, the Connections copy and the command output all render from the same constants.
+11. **Local computers.** `parks-update` and the setup command keep writing the full rules block into the personal
+    instructions from the same list (sign-off point 1). No fetch is needed there.
+
+## Alternatives considered
+
+- **Public rules, no signature.** Simpler, but anyone able to change the relay or the route could change every
+  project's rules. Rejected: signing reuses a key and code that already exist.
+- **Rules in a repository file per project.** Safe, but every rules change would need a pull request in every
+  repository. Kept only for the one-time line, where the owner's merge is wanted.
+- **Push into the thread.** Impossible on the platform; the thread must choose to run the command.
+
+## How this follows SOLID
+
+`fetchRules`, `verifyRules`, `renderRules`, `RulesPublisher` and `rulesStatus` each do one job and can be tested
+without the others. The reporter depends on a small `RulesSource` interface, so a fake relay serves the tests
+(Dependency Inversion). Adding a rule changes only the list.
+
+## Security
+
+- **Forged rules** cannot be printed: signature checked first, fixed sentence otherwise, no partial text.
+- **Injection.** The text is written only from the office's own list and the owner's library address, never from
+  input, and size and character limits apply. Because a model can still be talked out of following output, the
+  never-merge, no-secrets and approval rules live in the pasted line, not only here.
+- **The library address** is a capability. It is never in the line, the public guide or a pull request, only in the
+  checked output behind the reporter's access. Existing rotation still works; rotating needs no re-pasting.
+- **Privacy.** The only things sent are project name and a whole number. No rule text, prompt or file is sent.
+- **No new secret** is stored or printed; the command uses the key material the reporter already holds.
+- **A refused repository** is never widened: the request tells the thread to add a section only and never to merge.
+
+## Risks and what is not verified
+
+- Not verified: a cloud thread in another project reaching the relay's read routes (task 1.1).
+- Not verified: environments with no setup line have no reporter; they stay on the pasted block.
+- A thread can still skip the command. The row for such a project reads "Not read yet", which is how the owner finds out.
