@@ -75,7 +75,7 @@ Answer shape becomes `{ "wish": "<sentence>", "want": "<optional sentence>", "ou
    and broadcasts `request_changed`. Actions (`accept`, `decline`, `snooze`) come only from the office page on this
    computer and change state only; there is no code path from a request to any tool, file, network call or session.
    The agent is told by a fixed written line (not a model call). Limits: 3 per agent per day, none while the same
-   normalised text is open, expiry 7 days, snooze 1 day and once only. Requests show in For you with a "Request" kind
+   normalised text is open, expiry 7 days, snooze 1 day and once only. Requests show in a Requests group at the top of the Threads panel, under Join requests, with a "Request" kind
    and the agent's words, and the existing "Show me" opens the agent's card.
 3. **Chat (server + page).** Agent-to-agent lines use the existing free-chat writer path and `SaidLine` with
    `source: "local"`. Limits in the same config object: 12 lines per hour overall, 3 per pair, 100 characters, one

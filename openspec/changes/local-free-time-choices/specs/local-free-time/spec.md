@@ -128,12 +128,12 @@ visible to the owner on the agent's card.
 
 ### Requirement: What the office cannot do becomes a request for the owner
 When an agent wants something not possible inside the office, the office SHALL file it as a request for the owner,
-shown with the other things waiting for her, in the agent's own words. The owner SHALL be able to accept, decline
+shown as an entry in a Requests group at the top of the Threads panel, under Join requests, in the agent's own words. The owner SHALL be able to accept, decline
 or snooze it. A request SHALL NEVER be carried out by the model or the office.
 
 #### Scenario: A request appears
 - **WHEN** an agent wants something outside the office, such as to see a real place or to be given a new tool
-- **THEN** a request from that agent appears in "For you", labelled "Request", with the agent's name, its words and how
+- **THEN** a request from that agent appears as a Request entry in the Requests group at the top of the Threads panel, under Join requests, labelled "Request", with the agent's name, its words and how
   old it is, and with the buttons Accept, Decline and Snooze that name the agent for screen readers
 
 #### Scenario: The fixed line
@@ -142,7 +142,11 @@ or snooze it. A request SHALL NEVER be carried out by the model or the office.
 
 #### Scenario: Answered requests
 - **WHEN** a request has been accepted, declined, snoozed or has expired
-- **THEN** it shows which of the four it is, fades, has no buttons, and the change is announced to screen readers
+- **THEN** it shows which of the four it is, fades, has no buttons, stays for the rest of the day, and the change is announced to screen readers; a snoozed entry reads "Snoozed, back tomorrow", and the group is not drawn when nothing is open or answered today
+
+#### Scenario: Requests never count
+- **WHEN** requests are open or answered
+- **THEN** they are NOT part of the Needs you count, the lantern, the N key or the tab count and make no sound, unless the owner has turned on "Count requests in Needs you" on the Local fun card (a per-computer switch, off by default, under the free-time switch, greyed with its reason while free time is off, and off again whenever free time turns off)
 
 #### Scenario: Accept
 - **WHEN** the owner accepts a request
@@ -283,7 +287,7 @@ place of any earlier list of last choices, and SHALL mark each entry as made by 
 
 #### Scenario: Filed entries
 - **WHEN** a wish was filed as a request
-- **THEN** its entry says "Filed as request" and links to that request in "For you"
+- **THEN** its entry says "Filed as request" and links to that request in the Requests group, moves focus to it and rings it; if it has left the list the row says "Request closed"
 
 #### Scenario: Refused wishes are only counted
 - **WHEN** the office refused wishes today
@@ -326,7 +330,7 @@ When the local model is not available, the office SHALL change only the Local fu
 - **THEN** the chip says Not available, speech bubbles from choices clear, agents follow the dice, and nothing red appears
 
 ### Requirement: The new screens work on a phone and are easy to use
-The Free-time log, the agent card with its open wants and diary, the requests in "For you" and the agent chat SHALL work
+The Free-time log, the agent card with its open wants and diary, the requests in the Requests group and the agent chat SHALL work
 on a phone in one column, with buttons across the full width and every control at least 44 pixels high, and SHALL keep
 their text easy to read in the light and dark looks.
 
