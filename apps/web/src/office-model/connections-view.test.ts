@@ -83,4 +83,16 @@ describe("reading the connections the office sends", () => {
     expect(withFixOf(MAX_FIX_TEXT_LENGTH + 1)).not.toEqual(accepted);
     expect(withFixOf(MAX_FIX_TEXT_LENGTH + 1)?.rows[0]?.fix).toBeUndefined();
   });
+
+  it("keeps the 'checking' and 'could not be checked' states, and drops anything else", () => {
+    expect(
+      parseConnections(JSON.parse(JSON.stringify({ ...real, thisComputer: "checking" })))?.thisComputer,
+    ).toBe("checking");
+    expect(
+      parseConnections(JSON.parse(JSON.stringify({ ...real, thisComputer: "unreadable" })))?.thisComputer,
+    ).toBe("unreadable");
+    expect(
+      parseConnections(JSON.parse(JSON.stringify({ ...real, thisComputer: "<b>x</b>" })))?.thisComputer,
+    ).toBeUndefined();
+  });
 });

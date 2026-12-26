@@ -31,6 +31,39 @@ describe("the Connections card", () => {
     expect(screen.queryByText("Claude Code in Ubuntu")).toBeNull();
   });
 
+  it("says it is checking this computer, not 'everything is connected', until the first look has answered", () => {
+    render(<ConnectionsCard connections={{ ...view(), thisComputer: "checking" }} now={NOW} />);
+    expect(screen.getByText("Checking…")).toBeTruthy(); // the short pill
+    expect(screen.getByText("Checking this computer…")).toBeTruthy(); // the full line, once
+    expect(screen.queryByText("Everything is connected")).toBeNull();
+  });
+
+  it("says this computer was not checked, and that it will try again, in a short pill and one full line", () => {
+    render(<ConnectionsCard connections={{ ...view(), thisComputer: "unreadable" }} now={NOW} />);
+    expect(screen.getByText("Not checked")).toBeTruthy();
+    expect(screen.getByText("Could not check this computer just now. Trying again soon.")).toBeTruthy();
+    expect(screen.queryByText("Everything is connected")).toBeNull();
+  });
+
+  it("does not offer the list of rows until the first look has answered", () => {
+    render(<ConnectionsCard connections={{ ...view(), thisComputer: "checking" }} now={NOW} />);
+    expect(screen.queryByRole("button", { name: /Show all/ })).toBeNull();
+  });
+
+  it("keeps a quiet note about this computer when another row is not connected", () => {
+    render(
+      <ConnectionsCard
+        connections={{
+          ...view({ computerApps: [{ name: "Windows app", connected: false, settingsFolderFound: true }] }),
+          thisComputer: "unreadable",
+        }}
+        now={NOW}
+      />,
+    );
+    expect(screen.getByText("1 not connected")).toBeTruthy();
+    expect(screen.getByText("Could not check this computer just now. Trying again soon.")).toBeTruthy();
+  });
+
   it("has nothing to open when nothing is listed yet: one calm line, no empty list", () => {
     render(<ConnectionsCard connections={view({ computerApps: [] })} now={NOW} />);
     expect(screen.getAllByText("Everything is connected").length).toBeGreaterThan(0);
