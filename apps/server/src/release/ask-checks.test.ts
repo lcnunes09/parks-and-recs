@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decideAsk, type AskFacts } from "./ask-checks.ts";
+import { refusalWords } from "./connection-pieces.ts";
 
 const NOW = Date.parse("2026-12-20T12:00:00Z");
 const HOUR = 60 * 60 * 1_000;
@@ -33,8 +34,23 @@ describe("decideAsk (the checks, in order)", () => {
   it("refuses a project that is not connected", () => {
     expect(decideAsk(facts({ connected: () => false }))).toEqual({
       kind: "refused",
-      reason: "this project is not connected",
+      missing: "not-listed",
+      reason: refusalWords("not-listed"),
     });
+  });
+
+  it("refuses with the piece that is missing, in plain words, when the office read one", () => {
+    const outcome = decideAsk(facts({ connected: () => false, missingPiece: () => "not-installed" }));
+    expect(outcome).toEqual({
+      kind: "refused",
+      missing: "not-installed",
+      reason: refusalWords("not-installed"),
+    });
+  });
+
+  it("refuses a listed project whose main-line rule is missing", () => {
+    const outcome = decideAsk(facts({ connected: () => true, missingPiece: () => "no-rule" }));
+    expect(outcome).toMatchObject({ kind: "refused", missing: "no-rule" });
   });
 
   it("holds a request from a thread the office never heard from (reason: never heard)", () => {
