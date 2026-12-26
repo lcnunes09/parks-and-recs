@@ -36,7 +36,7 @@ import {
   type Want,
   type WishPlan,
 } from "@parks-and-recs/core";
-import { EMPTY_STATE, type FreeChoice, type FreeTimeState, type FreeTimeStore } from "./free-time-store.ts";
+import { type FreeChoice, type FreeTimeState, type FreeTimeStore } from "./free-time-store.ts";
 
 /** What the local model is asked for. It only ever returns JSON text; nothing here runs, opens or sends it. */
 export interface WishAsker {
@@ -316,12 +316,6 @@ export class FreeTime {
     if (changed) this.#save({ ...this.#state, requests, wants });
   }
 
-  /** Both switches off (or the service gone): nothing from free choice stays on screen; the diaries stay. */
-  discard(): void {
-    this.#recentLabels.clear();
-    this.#lastAskedAt.clear();
-  }
-
   // --- chat between free agents -----------------------------------------------------------------------------
 
   /** Whether a local line between these two may be written now (12 an hour overall, 3 per pair). */
@@ -342,9 +336,5 @@ export class FreeTime {
   /** A local chat line, or undefined when it must be dropped (too long, unsuitable, a link, a command, a path). */
   chatLine(text: string): string | undefined {
     return checkChatLine(text);
-  }
-
-  reset(): void {
-    this.#save(EMPTY_STATE);
   }
 }

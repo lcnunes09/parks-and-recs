@@ -122,3 +122,21 @@ describe("LocalWriter.ask", () => {
     await expect(writer.ask(prompt, 5)).rejects.toThrow(/this computer/);
   });
 });
+
+describe("LocalWriter with sparse answers", () => {
+  const fetchOf = (body: unknown) => () =>
+    Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+  const make = (body: unknown) =>
+    new LocalWriter({ fetch: fetchOf(body), url: "http://127.0.0.1:11435", model: "m", timeoutMs: 1000 });
+
+  it("an answer with no choices, content or usage is empty and counts zero", async () => {
+    const out = await make({}).write(PROMPT, 10);
+    expect(out.usage).toEqual({ input_tokens: 0, output_tokens: 0 });
+    expect(out.complete).toBe(false);
+  });
+
+  it("ask with no content is undefined", async () => {
+    expect(await make({ choices: [{ finish_reason: "stop" }] }).ask(PROMPT, 10)).toBeUndefined();
+    expect(await make({}).ask(PROMPT, 10)).toBeUndefined();
+  });
+});

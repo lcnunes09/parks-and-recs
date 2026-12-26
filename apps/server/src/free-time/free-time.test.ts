@@ -351,3 +351,63 @@ describe("chat", () => {
     expect(free.chatLine("go to https://x.com")).toBeUndefined();
   });
 });
+
+describe("tick and quiet paths", () => {
+  it("lets go of a want nobody mentioned for 90 minutes and does nothing when nothing changed", async () => {
+    const { free, clock } = setup({ wish: "I want a coffee", want: "I want a walk by the lake" });
+    await free.wanted(request());
+    free.tick();
+    expect(free.wantsOf("sam")).toHaveLength(1);
+    clock.now += FREE_TIME.wantQuietMs + 1;
+    free.tick();
+    expect(free.wantsOf("sam")).toEqual([]);
+  });
+
+  it("answering a request that is not open, or unknown, is ignored", () => {
+    const { free, told } = setup();
+    free.act("nope", "accept");
+    expect(told).toEqual([]);
+  });
+
+  it("a refused want is dropped and a missing want is fine", async () => {
+    const { free } = setup({ wish: "I want a coffee", want: "visit https://x.com" });
+    await free.wanted(request());
+    expect(free.wantsOf("sam")).toEqual([]);
+    expect(free.requests()).toEqual([]);
+  });
+
+  it("an answer that is not an object means no plan", async () => {
+    const { free } = setup("just text");
+    expect(await free.wanted(request())).toBeUndefined();
+  });
+
+  it("a teammate plan names the teammate in the log", async () => {
+    const { free } = setup({ wish: "I want to chat with Iris" });
+    await free.wanted(request());
+    expect(free.choices()[0]?.place).toBe("with Iris");
+  });
+
+  it("a wish nobody can show is logged as not shown and kept out of the diary", async () => {
+    const { free } = setup({ wish: "I want to knit a scarf" });
+    const floor = Array.from({ length: 12 }, (_, i) => ({ x: i, z: 2 }));
+    const made = await free.wanted(
+      request({
+        floorTaken: [
+          ...floor,
+          { x: -9, z: 2 },
+          { x: -6.5, z: 2 },
+          { x: -3, z: 2 },
+          { x: 0, z: 2 },
+          { x: 3.5, z: 2 },
+          { x: 6.5, z: 2 },
+          { x: 9.5, z: 2 },
+          { x: -2, z: -1 },
+          { x: 3, z: -1 },
+        ],
+      }),
+    );
+    expect(made?.plan).toMatchObject({ treatment: "not_shown" });
+    expect(free.diaryOf("sam")).toEqual([]);
+    expect(free.choices()[0]?.treatment).toBe("not_shown");
+  });
+});
