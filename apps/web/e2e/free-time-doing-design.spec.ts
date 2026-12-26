@@ -79,17 +79,48 @@ test("a free agent does something of its own, with its words in a bubble and a t
       await expect(tag.locator(".bubble")).toBeVisible();
       const tail = tag.locator(".bubble-tail");
       await expect(tail).toBeVisible();
-      const bubbleBox = await tag.locator(".bubble").boundingBox();
-      const tailBox = await tail.boundingBox();
-      const nameBox = await tag.locator("button").boundingBox();
-      // The tail hangs under the bubble, between it and the name tag, and sits within the bubble's width.
-      expect(tailBox?.y).toBeGreaterThanOrEqual((bubbleBox?.y ?? 0) + (bubbleBox?.height ?? 0) - 10);
-      expect((tailBox?.y ?? 0) + (tailBox?.height ?? 0)).toBeLessThanOrEqual((nameBox?.y ?? 0) + 6);
-      expect(tailBox?.x).toBeGreaterThanOrEqual(bubbleBox?.x ?? 0);
-      await page.screenshot({ path: `${SHOTS}/free-time-doing-${look.name}-${scheme}.png` });
+      // All three boxes are read in one go: the agent may be walking, so separate reads could differ.
+      const box = await tag.evaluate((el) => {
+        const rect = (selector: string) => (el.querySelector(selector) as Element).getBoundingClientRect();
+        const bubble = rect(".bubble");
+        const tail = rect(".bubble-tail");
+        const name = rect("button");
+        return {
+          fromBubble: tail.top - bubble.bottom,
+          toName: name.top - tail.bottom,
+          inside: tail.left >= bubble.left && tail.right <= bubble.right,
+        };
+      });
+      // The tail hangs under the bubble (a rotated square, so its box reaches a few pixels past the point), above
+      // the name tag, and within the bubble's width.
+      expect(box.fromBubble, `${look.name} ${scheme}: tail starts under the bubble`).toBeGreaterThanOrEqual(
+        -14,
+      );
+      expect(box.toName, `${look.name} ${scheme}: tail ends above the name`).toBeGreaterThanOrEqual(-10);
+      expect(box.inside, `${look.name} ${scheme}: tail is within the bubble width`).toBe(true);
+      // The shot is cut around the agent so the bubble and its tail show on a phone too, where the panel covers the room.
+      // On a phone the panels cover the whole room, so they are hidden for the shot only.
+      await page.evaluate((hide) => {
+        for (const el of document.querySelectorAll<HTMLElement>(".floating .side, .floating .tabs-bar"))
+          el.style.setProperty("visibility", hide ? "hidden" : "visible");
+      }, look.name === "phone");
+      const at = await tag.boundingBox();
+      await page.screenshot({
+        path: `${SHOTS}/free-time-doing-${look.name}-${scheme}.png`,
+        clip: {
+          x: Math.max(0, (at?.x ?? 0) - 120),
+          y: Math.max(0, (at?.y ?? 0) - 60),
+          width: Math.min(look.width, 400),
+          height: 260,
+        },
+      });
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll<HTMLElement>(".floating .side, .floating .tabs-bar"))
+      el.style.removeProperty("visibility");
+  });
 
   // Back to off, so the next run starts the way a real office does.
   await page.getByRole("tab", { name: /^(Control tower|Tower)/ }).click();

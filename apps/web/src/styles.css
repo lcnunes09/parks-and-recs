@@ -7221,8 +7221,11 @@ li.merged .ready-meta {
 .log-quiet {
   margin: 0.4rem 0 0;
 }
-.free-time-log.phone .log-more,
 .free-time-log.phone .log-toggle {
+  min-height: 44px;
+  padding: 0 1rem;
+}
+.free-time-log.phone .log-more {
   min-height: 44px;
   width: 100%;
 }
