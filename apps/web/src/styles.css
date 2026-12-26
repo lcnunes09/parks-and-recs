@@ -19,6 +19,10 @@
   --green-ink: #1f7a4f;
   /* Orange for words and for the fill behind white words, both at 4.5:1 or better (polish-office-ux). */
   --orange-ink: #c2410c;
+  /* A request from a free agent (local-free-time-choices): violet, so orange stays for what waits on you. */
+  --request-ink: #4b2a7a;
+  --request-fill: #e9dcf7;
+  --request-line: #9b7cc9;
   --need-fill: #c2410c;
   --low-ink: #b3322e;
   --teal: #14a3a3;
@@ -66,6 +70,9 @@
     --orange-soft: #3a2a1a;
     --ask-tint: #4a2e1f;
     --orange-ink: #ffb27a;
+    --request-ink: #d9c3f5;
+    --request-fill: #443060;
+    --request-line: #7d62a8;
     --low-ink: #ff8f8a;
     --teal-soft: #15302f;
     --cloud-soft: #1b2b3b;
@@ -4179,6 +4186,16 @@ a.thread-link {
   font-size: 11px;
 }
 
+/* Local fun: a line the model on this computer wrote. Blue (as the Writing chip), always with the word. */
+.chat .msg .entry .local-mark {
+  margin-left: 5px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--local-write-fill);
+  color: var(--local-write-ink);
+  font-size: 11px;
+}
+
 /* The cloud: a small icon right after the name; "In the cloud" is its hover and screen-reader name. */
 .chat .msg .chat-cloud {
   display: inline-block;
@@ -7097,6 +7114,79 @@ li.merged .ready-meta {
   border-top: 1px solid var(--line);
   margin: 0.8rem 0 0.6rem;
 }
+/* The Free-time log (local-free-time-choices): one row per choice, words plus a shape, nothing red. */
+.free-time-log {
+  margin-top: 0.8rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.6rem;
+}
+.free-time-log h4 {
+  margin: 0 0 0.3rem;
+}
+.log-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.log-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.5rem;
+  font-size: 0.8rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px dashed var(--line);
+}
+.log-who {
+  font-weight: 700;
+}
+.log-what {
+  flex: 1 1 10rem;
+  overflow-wrap: anywhere;
+}
+.log-treatment {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 0.72rem;
+}
+.log-treatment[data-treatment="filed_as_request"] {
+  background: var(--local-ready-fill);
+  color: var(--local-ready-ink);
+}
+.log-treatment[data-treatment="not_shown"] {
+  color: var(--muted);
+}
+.log-treatment i {
+  font-style: normal;
+}
+.log-where,
+.log-when {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.free-time-log .local-mark {
+  font-size: 0.68rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--local-write-fill);
+  color: var(--local-write-ink);
+}
+.log-more {
+  margin-top: 0.4rem;
+}
+.log-quiet {
+  margin: 0.4rem 0 0;
+}
+.free-time-log.phone .log-more {
+  min-height: 44px;
+  width: 100%;
+}
 /* A phone: one column, the chip under the title, buttons across the width, every control 44 px tall. */
 .local-fun.phone .local-top {
   display: grid;
@@ -7128,4 +7218,303 @@ li.merged .ready-meta {
 }
 .local-fun.phone .local-switch[aria-checked="true"]::after {
   left: 23px;
+}
+
+/*
+ * Requests (local-free-time-choices, section 37): a quiet group at the top of the Threads panel, under Join requests.
+ * Violet with the word "Request" and a speech shape; orange only when the owner chose to count them in Needs you.
+ */
+.requests {
+  margin: 0.5rem 0;
+  padding: 0.4rem 0.6rem 0.5rem;
+  border: 1px solid var(--request-line);
+  border-radius: 12px;
+  background: var(--panel);
+  font-size: 0.8rem;
+}
+.requests.counted {
+  border-color: var(--orange);
+}
+.requests h4 {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0 0 0.3rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.requests .pill {
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  letter-spacing: 0;
+  text-transform: none;
+  background: var(--request-fill);
+  color: var(--request-ink);
+}
+.requests .pill.counting {
+  background: var(--ask-tint);
+  color: var(--orange-ink);
+}
+.requests ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  /* On a short window the list scrolls inside the group, so the fixed line below it stays in view. */
+  max-height: min(18rem, 24vh);
+  overflow-y: auto;
+}
+.request {
+  padding: 0.45rem 0 0.25rem;
+  border-top: 1px solid var(--line);
+  border-radius: 8px;
+}
+.request:first-child {
+  border-top: 0;
+}
+.request:focus-visible,
+.request.ring {
+  outline: 2px solid var(--request-line);
+  outline-offset: 2px;
+}
+.request.done {
+  opacity: 0.8;
+}
+.request-head {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.request-head .avatar {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.request-head b {
+  flex: 1;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.request-head small {
+  color: var(--muted);
+}
+.request-kind {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  padding: 0 0.4rem;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: var(--request-fill);
+  color: var(--request-ink);
+}
+.request q {
+  display: block;
+  margin: 0.25rem 0 0.1rem 2rem;
+  overflow-wrap: anywhere;
+}
+.request-meta,
+.request-answer {
+  margin-left: 2rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.request-answer {
+  font-size: 0.78rem;
+}
+.request-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.4rem 0 0.1rem 2rem;
+}
+.request-buttons button {
+  min-height: 32px;
+  padding: 0.15rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+}
+.request-buttons button.primary {
+  background: var(--local-switch-on, #2eaa68);
+  border-color: var(--local-switch-on, #2eaa68);
+  color: #04210f;
+}
+.request-fixed {
+  /* Sticks to the foot of the scrolling panel, so a short window still shows it. */
+  position: sticky;
+  bottom: 0;
+  background: var(--panel);
+  margin: 0.4rem 0 0;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.side.narrow .request-buttons,
+.phone .request-buttons {
+  margin-left: 0;
+}
+.side.narrow .request-buttons button,
+.phone .request-buttons button {
+  flex: 1;
+  min-height: 44px;
+}
+@media (max-width: 640px) {
+  .request-buttons {
+    margin-left: 0;
+  }
+  .request-buttons button {
+    flex: 1;
+    min-height: 44px;
+  }
+}
+/* "See request" and "Request closed" end a Free-time log row. */
+.log-see {
+  min-height: 24px;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+}
+.log-closed {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.free-time-log.phone .log-see {
+  min-height: 44px;
+  width: 100%;
+}
+
+/* The agent card's Wants and Diary (local-free-time-choices). */
+.agent-card .wants {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.agent-card .wants li {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 4px 8px;
+  font-size: 0.8rem;
+}
+.agent-card .wants .when {
+  display: block;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.agent-card .not-in-use {
+  margin-left: 0.4rem;
+  font-size: 0.72rem;
+}
+.diary {
+  margin: 0.5rem 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.diary-head {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+.diary-head b {
+  flex: 1;
+}
+.diary ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.diary li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  padding: 0.3rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.8rem;
+}
+.diary li:last-child {
+  border-bottom: 0;
+}
+.diary .star {
+  width: 14px;
+  flex: none;
+  color: var(--orange-ink);
+}
+.diary .what {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.diary .n,
+.diary time {
+  color: var(--muted);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+.diary .empty {
+  margin: 0;
+  padding: 0.8rem;
+  text-align: center;
+}
+.diary-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.35rem 0.6rem;
+  border-top: 1px solid var(--line);
+}
+.diary-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link, var(--request-ink));
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* A calm amber box, not the orange of what waits on you. */
+.diary-confirm {
+  margin: 0.5rem 0.6rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid #c9822b88;
+  border-radius: 10px;
+  background: #f7dc7a22;
+  font-size: 0.8rem;
+}
+.diary-confirm p {
+  margin: 0 0 0.4rem;
+}
+.diary-confirm-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.diary button,
+.diary-confirm button {
+  min-height: 32px;
+}
+@media (max-width: 640px) {
+  .diary button,
+  .diary-confirm button {
+    min-height: 44px;
+  }
+  .diary-confirm-buttons button {
+    flex: 1;
+  }
+}
+
+/* The quiet line that closes the Chat list while the hour's agent chat is used up. */
+.chat-paused:not(:empty) {
+  margin: 0.4rem 0 0;
+  padding: 0.4rem 0.6rem;
+  border-radius: 10px;
+  background: var(--card-track);
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
 }

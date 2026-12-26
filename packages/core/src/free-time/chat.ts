@@ -41,3 +41,10 @@ export function chatLeft(log: ChatLog, a: string, b: string, now: number): numbe
 /** The overall limit is used up: the chat shows one quiet "paused for this hour" line. */
 export const chatPaused = (log: ChatLog, now: number): boolean =>
   lastHour(log, now).length >= FREE_TIME.chatPerHour;
+
+/** When the pause ends (the oldest counted line is an hour old), or nothing while chat is not paused. */
+export function chatPausedUntil(log: ChatLog, now: number): number | undefined {
+  if (!chatPaused(log, now)) return undefined;
+  const oldest = Math.min(...lastHour(log, now).map((entry) => entry.at));
+  return oldest + HOUR;
+}

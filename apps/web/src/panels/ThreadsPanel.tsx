@@ -22,6 +22,7 @@ import {
   type PanelRow,
   type ProjectGroup,
   type Question,
+  type RequestRow,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
 import { Avatar } from "./Avatar.tsx";
@@ -36,6 +37,7 @@ import { HealthIcon, PullRequestLine } from "./PullRequestLine.tsx";
 import { PullRequestLinesView } from "./PullRequestLines.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
 import { JoinRequests } from "./JoinRequests.tsx";
+import { RequestsGroup, type RequestChoice, type SeeRequest } from "./RequestsGroup.tsx";
 import { ReleaseRows } from "./ReleaseRows.tsx";
 import { ArchiveLink } from "./ArchiveLink.tsx";
 import { ModelChip, ModelNeeds, ModelNotes, type AnswerQuestion } from "./ModelRule.tsx";
@@ -69,6 +71,13 @@ export interface ThreadsPanelProps {
   readonly releases?: readonly ReleaseEntry[];
   readonly onReviewRelease?: (id: string) => void;
   readonly onJoinAnswer?: (id: string, answer: "approve" | "refuse") => void;
+  /** Wishes free agents filed for you (local-free-time-choices), shown quietly under Join requests. */
+  readonly requests?: readonly RequestRow[];
+  /** The owner chose to count open requests in Needs you. */
+  readonly requestsCounted?: boolean;
+  readonly onRequestAnswer?: (id: string, choice: RequestChoice) => void;
+  /** Move to one request and ring it ("See request" in the Free-time log). */
+  readonly seeRequest?: SeeRequest | undefined;
   /** The projects the filter shows, kept by the page so Chat follows the same choice. Left out, the panel keeps its own. */
   readonly chosen?: readonly string[];
   readonly onChoose?: (next: string[]) => void;
@@ -565,6 +574,14 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
             onReview={props.onReviewRelease ?? (() => undefined)}
           />
           <JoinRequests waiting={joinRequests} now={now} onAnswer={props.onJoinAnswer} />
+          <RequestsGroup
+            requests={props.requests ?? []}
+            rows={rows}
+            now={now}
+            counted={props.requestsCounted ?? false}
+            onAnswer={props.onRequestAnswer}
+            see={props.seeRequest}
+          />
           <ModelNeeds
             rows={rows}
             questions={

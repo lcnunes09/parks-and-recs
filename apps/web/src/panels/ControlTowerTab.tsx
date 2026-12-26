@@ -1,6 +1,7 @@
 import type { Connections, PullRequestReading } from "@parks-and-recs/core";
 import {
   nameOf,
+  type FreeTimeView,
   NO_MODEL_RULES,
   NO_PLAN,
   planLineWords,
@@ -43,8 +44,12 @@ export interface ControlTowerTabProps {
   /** Local fun on this computer (local-fun-writer). Left out by an older office, there is no card. */
   readonly localFun?: LocalFunView | undefined;
   readonly localFunActions?: LocalFunActions;
+  /** "See request" in the Free-time log. */
+  readonly onSeeRequest?: (id: string) => void;
   /** The last Local fun switch could not be saved. */
   readonly localFunFailed?: boolean;
+  /** What free agents chose lately (the Free-time log under the Local fun card). */
+  readonly freeTime?: FreeTimeView;
   /** A phone shows the card without Show or Copy. */
   readonly phone?: boolean;
   /** Rosa's releases: the Releases table shows each project she may release. Left out, there is no table. */
@@ -80,7 +85,9 @@ export function ControlTowerTab({
   codeResult,
   localFun,
   localFunActions,
+  onSeeRequest,
   localFunFailed = false,
+  freeTime,
   phone = false,
   releases,
   onCheckInstall,
@@ -110,7 +117,13 @@ export function ControlTowerTab({
           now={now}
           phone={phone}
           failed={localFunFailed}
+          agentName={(id) => {
+            const row = rows.find((r) => r.agentId === id);
+            return row === undefined ? id : nameOf(row);
+          }}
+          {...(freeTime ? { freeTime } : {})}
           {...(localFunActions ? { actions: localFunActions } : {})}
+          {...(onSeeRequest ? { onSeeRequest } : {})}
         />
       )}
       {githubReading !== undefined && <GithubReadCard reading={githubReading} />}

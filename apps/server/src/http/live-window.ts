@@ -37,8 +37,8 @@ import type { Behavior, QuestionDesk } from "../questions/question-desk.ts";
 import type { MakeWhat, OfficeCodeCard } from "../join/office-code-card.ts";
 import type { LocalFun } from "../local-fun/local-fun.ts";
 import { tokenMatches } from "./token-check.ts";
-import type { WishMade, WishRequest } from "../free-time/free-time.ts";
-import { parseDiaryClear, parseRequestAction, parseWishWanted } from "./free-time-messages.ts";
+import type { FreeTimeView } from "../free-time/free-time.ts";
+import { parseDiaryClear, parseRequestAction } from "./free-time-messages.ts";
 
 /** WebSocket close code for "policy violation": used for every refusal, with the same reason. */
 export const NOT_ALLOWED_CLOSE_CODE = 1008;
@@ -63,9 +63,12 @@ export interface LiveSocket {
   on(event: "close", listener: () => void): unknown;
 }
 
-/** What a window may ask of free-time choices: a plan for a break, an answer to a request, a cleared diary. */
+/**
+ * What a window may do with free-time choices: read the log, answer a request, clear a diary. It cannot ask the
+ * model for anything: the office asks for itself, a little before a break (see `office-life.ts`).
+ */
 export interface FreeTimePort {
-  wanted(request: WishRequest): Promise<WishMade | undefined>;
+  view(): FreeTimeView;
   act(id: string, action: RequestAction): void;
   clearDiary(agent: string): void;
 }
@@ -133,7 +136,7 @@ export interface LiveWindowDeps {
 }
 
 /**
- * The owner's Local fun switches: on, mode and free-time choices, nothing else. The service address and model are
+ * The owner's Local fun switches: on, mode, free-time choices and counting requests, nothing else. The service address and model are
  * never set from a window (they live in office.env), so an unknown key voids the whole message.
  */
 export function parseLocalFunChange(text: string): Partial<LocalFunSettings> | undefined {
@@ -141,9 +144,9 @@ export function parseLocalFunChange(text: string): Partial<LocalFunSettings> | u
   if (message?.type !== "local_fun_change") return undefined;
   const change = message.change;
   if (typeof change !== "object" || change === null || Array.isArray(change)) return undefined;
-  const { on, mode, choices, ...rest } = change as Record<string, unknown>;
+  const { on, mode, choices, countRequests, ...rest } = change as Record<string, unknown>;
   if (Object.keys(rest).length > 0) return undefined;
-  const out: { on?: boolean; mode?: LocalMode; choices?: boolean } = {};
+  const out: { on?: boolean; mode?: LocalMode; choices?: boolean; countRequests?: boolean } = {};
   if (on !== undefined) {
     if (typeof on !== "boolean") return undefined;
     out.on = on;
@@ -151,6 +154,10 @@ export function parseLocalFunChange(text: string): Partial<LocalFunSettings> | u
   if (choices !== undefined) {
     if (typeof choices !== "boolean") return undefined;
     out.choices = choices;
+  }
+  if (countRequests !== undefined) {
+    if (typeof countRequests !== "boolean") return undefined;
+    out.countRequests = countRequests;
   }
   if (mode !== undefined) {
     if (mode !== "backup" && mode !== "replace") return undefined;
@@ -250,20 +257,10 @@ export function parseModelAction(text: string): ModelAction | undefined {
 }
 
 /**
- * The three free-time messages from a window. A plan goes back to the window that asked (and only that one); the
- * rest only change the office's own notes. Returns true when the message was one of them.
+ * The two free-time messages from a window: the owner's answer to a request and a confirmed "Clear diary". They only
+ * change the office's own notes. Returns true when the message was one of them.
  */
-function handleFreeTime(freeTime: FreeTimePort, text: string, send: (message: object) => void): boolean {
-  const wish = parseWishWanted(text);
-  if (wish !== undefined) {
-    void freeTime.wanted(wish).then(
-      (made) => {
-        if (made !== undefined) send({ type: "wish_made", agent: made.agent, plan: made.plan });
-      },
-      () => undefined,
-    );
-    return true;
-  }
+function handleFreeTime(freeTime: FreeTimePort, text: string): boolean {
   const action = parseRequestAction(text);
   if (action !== undefined) {
     freeTime.act(action.id, action.action);
@@ -521,6 +518,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       ...(deps.plan !== undefined ? { plan: deps.plan() } : {}),
       ...(deps.officeCode !== undefined ? { officeCode: deps.officeCode.view() } : {}),
       ...(deps.localFun !== undefined ? { localFun: deps.localFun.view() } : {}),
+      ...(deps.freeTime !== undefined ? { freeTime: deps.freeTime.view() } : {}),
       ...(deps.connections !== undefined ? { connections: deps.connections.view() } : {}),
       ...(deps.library !== undefined ? { library: deps.library.cards() } : {}),
       ...(deps.agentVersions !== undefined ? { agentVersions: deps.agentVersions() } : {}),
@@ -531,6 +529,8 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (message.kind === "budget_changed") send({ type: "budget", budget: deps.budget?.() ?? OFF });
       if (message.kind === "budget_changed" && deps.localFun !== undefined)
         send({ type: "local_fun", localFun: deps.localFun.view() });
+      if (message.kind === "budget_changed" && deps.freeTime !== undefined)
+        send({ type: "free_time", freeTime: deps.freeTime.view() });
       if (message.kind === "cloud_crew_changed") send({ type: "cloud_crew", cloudCrew: cloudCrewFlag(deps) });
       if (message.kind === "life_lived") send({ type: "life", life: message.life });
       if (message.kind === "chat_said") send({ type: "chat", line: message.line });
@@ -612,7 +612,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
         else deps.modelRules.remove(modelAction.scope, modelAction.key, modelAction.model);
         return;
       }
-      if (deps.freeTime !== undefined && handleFreeTime(deps.freeTime, text, send)) return;
+      if (deps.freeTime !== undefined && handleFreeTime(deps.freeTime, text)) return;
       const alerts = deps.alerts === undefined ? undefined : parseAlertsMessage(text);
       if (alerts !== undefined) {
         // Saved and told to every window (this one too) through the bus.

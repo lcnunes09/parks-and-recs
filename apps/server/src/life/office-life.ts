@@ -1,9 +1,13 @@
 import {
+  aboutToChoose,
   lifeView,
   moodOf,
   QUIET_LOOK_MS,
+  roomFacts,
   spotWords,
+  STATUS,
   statusInputs,
+  wishFromPlan,
   workAt,
   type AgentEvent,
   type EngineState,
@@ -20,6 +24,7 @@ import type { BanterRequest } from "../budget/fun-desk.ts";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { EventLog } from "../event-log/event-log.ts";
+import type { WishMade, WishRequest } from "../free-time/free-time.ts";
 import { LifeHost } from "./life-host.ts";
 
 /** Where you asked to walk: a point on the floor, or one of your places (checked by the live window). */
@@ -53,6 +58,14 @@ export interface OfficeLifeDeps {
   readonly canTalk?: () => boolean;
   /** "Pixel comes to tell you" at start (needs-you-alert); later changes come on the bus. On if left out. */
   readonly pixelAlert?: boolean;
+  /**
+   * Free-time choices (local-free-time-choices), only when both switches are on. A little before a free agent
+   * chooses its break the office asks, and what comes back reaches life as a timestamped input, like a walk.
+   */
+  readonly wishes?: {
+    on(): boolean;
+    wanted(request: WishRequest): Promise<WishMade | undefined>;
+  };
 }
 
 export interface OfficeLife {
@@ -108,19 +121,20 @@ export function startOfficeLife(deps: OfficeLifeDeps): OfficeLife {
     host.setStatus(statusesAt(to));
   };
 
+  const daySettings = {
+    // Shared and changed in place when the team changes, so a hire sits at its desk with no restart.
+    seats: deps.seats ?? new Map(deps.team.map((member) => [member.agentId, member.seat])),
+    // Meetings need the fun budget: without it nobody meets to talk.
+    get canTalk() {
+      return deps.fun !== undefined && (deps.canTalk?.() ?? true);
+    },
+    pixelAlert: deps.pixelAlert ?? true,
+  };
   const host: LifeHost = new LifeHost({
     now: deps.now,
     later: deps.later,
     officeSeed: deps.officeSeed,
-    settings: {
-      // Shared and changed in place when the team changes, so a hire sits at its desk with no restart.
-      seats: deps.seats ?? new Map(deps.team.map((member) => [member.agentId, member.seat])),
-      // Meetings need the fun budget: without it nobody meets to talk.
-      get canTalk() {
-        return deps.fun !== undefined && (deps.canTalk?.() ?? true);
-      },
-      pixelAlert: deps.pixelAlert ?? true,
-    },
+    settings: daySettings,
     history: statusesAt(now),
     beforeSecond: () => {
       bringNewsIn();
@@ -134,8 +148,63 @@ export function startOfficeLife(deps: OfficeLifeDeps): OfficeLife {
         said: lived.said,
       });
       askForLines(lived);
+      askForWishes(lived.frame);
     },
   });
+
+  // Who has been asked about the break they are about to choose; cleared once they have chosen.
+  const asked = new Set<string>();
+  let wasOn = false;
+  /**
+   * A little before a free agent chooses its next break, ask free-time choices what it feels like doing. The answer
+   * is an offer: it comes back as an input a few seconds later, and life uses it only if the agent is still free and
+   * still waiting; otherwise it is dropped.
+   */
+  const askForWishes = (frame: LifeFrame) => {
+    const wishes = deps.wishes;
+    if (wishes === undefined || !wishes.on()) {
+      asked.clear();
+      if (wasOn) {
+        // Switched off: offers are forgotten and anyone doing something of their own stops, at this second.
+        wasOn = false;
+        const at = deps.now();
+        host.add({ at, id: id("wishes_off", at), kind: "wishes_off" });
+      }
+      return;
+    }
+    wasOn = true;
+    for (const agent of frame.world.agents.values()) {
+      const state = frame.states.get(agent.id) ?? "idle";
+      // eslint-disable-next-line security/detect-object-injection -- state is a typed WorkState, a fixed list
+      const close = aboutToChoose(agent, STATUS[state].group);
+      if (!close) {
+        asked.delete(agent.id);
+        continue;
+      }
+      if (asked.has(agent.id)) continue;
+      asked.add(agent.id);
+      const facts = roomFacts(frame, agent.id, daySettings);
+      if (facts === undefined) continue;
+      const request: WishRequest = {
+        agent: agent.id,
+        needs: facts.needs,
+        mood: moodOf(state, agent),
+        at: facts.at,
+        occupants: facts.occupants,
+        floorTaken: facts.floorTaken,
+        free: facts.free.map(({ id: mate }) => ({ id: mate, name: mate })),
+      };
+      void wishes.wanted(request).then(
+        (made) => {
+          const wish = made === undefined ? undefined : wishFromPlan(made.plan);
+          if (made === undefined || wish === undefined) return;
+          const at = deps.now();
+          host.add({ at, id: id("wish", at), kind: "wish", agent: made.agent, wish });
+        },
+        () => undefined,
+      );
+    }
+  };
 
   /**
    * The office, and only the office, asks the fun desk: for a meeting that just started, and for an invite. The
@@ -171,7 +240,15 @@ export function startOfficeLife(deps: OfficeLifeDeps): OfficeLife {
         host.add({ at, id: id("invite", at), kind: "invite", speaker: move.agent, text: line.text });
         deps.bus.publish({
           kind: "invite_said",
-          line: { at, from: move.agent, to: move.with, text: line.text, kind: "social", fun: true },
+          line: {
+            at,
+            from: move.agent,
+            to: move.with,
+            text: line.text,
+            kind: "social",
+            // The model on this computer costs nothing, so its lines carry "local" and never "fun tokens".
+            ...(line.source === "local" ? { local: true as const } : { fun: true as const }),
+          },
         });
       });
     }

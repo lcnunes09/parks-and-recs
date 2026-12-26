@@ -6,7 +6,9 @@ import { MemoryLocalSettings } from "./local-settings.ts";
 
 const NOW = new Date(2026, 11, 26, 10, 0).getTime();
 
-function make(options: { probe?: Probe; cap?: number; settings?: LocalFunSettings } = {}) {
+function make(
+  options: { probe?: Probe; cap?: number; settings?: LocalFunSettings; clock?: () => number } = {},
+) {
   const settings = new MemoryLocalSettings();
   if (options.settings !== undefined) settings.write(options.settings);
   let probe: Probe | undefined = options.probe;
@@ -27,12 +29,12 @@ function make(options: { probe?: Probe; cap?: number; settings?: LocalFunSetting
     model: "qwen3:14b",
     calls,
     dailyCap: options.cap ?? 3,
-    now: () => NOW,
+    now: options.clock ?? (() => NOW),
     changed,
   });
   return { local, settings, calls, changed, check };
 }
-const ON: LocalFunSettings = { on: true, mode: "backup", choices: false };
+const ON: LocalFunSettings = { on: true, mode: "backup", choices: false, countRequests: false };
 
 describe("LocalFun", () => {
   it("does not look again when Check is pressed twice within a couple of seconds", async () => {
@@ -67,7 +69,7 @@ describe("LocalFun", () => {
 
   it("turning it off needs no check and turns free-time choices off too", async () => {
     const { local, check } = make({
-      settings: { on: true, mode: "replace", choices: true },
+      settings: { on: true, mode: "replace", choices: true, countRequests: false },
       probe: { state: "ready" },
     });
     await local.change({ on: false });
@@ -82,7 +84,7 @@ describe("LocalFun", () => {
   });
 
   it("reads the stored switches once, not on every look (office life asks every second)", () => {
-    const read = vi.fn(() => ({ on: true, mode: "backup" as const, choices: false }));
+    const read = vi.fn(() => ({ on: true, mode: "backup" as const, choices: false, countRequests: false }));
     const local = new LocalFun({
       settings: { read, write: () => undefined },
       health: {
@@ -127,6 +129,37 @@ describe("LocalFun", () => {
     await expect(local.run(() => Promise.reject(new Error("x")))).rejects.toThrow();
     expect(calls.countOn("2026-12-26")).toBe(0);
     expect(local.available()).toBe(true);
+  });
+
+  it("a call that runs out of time says too slow, and the office leaves it alone for a while", async () => {
+    let now = NOW;
+    const { local } = make({ settings: ON, probe: { state: "ready" }, clock: () => now });
+    const timeout = new DOMException("The operation timed out.", "TimeoutError");
+    await expect(local.run(() => Promise.reject(timeout))).rejects.toBe(timeout);
+    expect(local.view()).toMatchObject({ chip: "unavailable", reason: "slow" });
+    expect(local.available()).toBe(false);
+    now += 5 * 60_000 + 1;
+    expect(local.available()).toBe(true);
+  });
+
+  it("an answer that was no use says answers not usable; a good answer clears it", async () => {
+    const { local } = make({ settings: ON, probe: { state: "ready" }, cap: 9 });
+    const nothing = (): Promise<string | undefined> => Promise.resolve(undefined);
+    await local.run(nothing, (answer) => answer !== undefined);
+    expect(local.view()).toMatchObject({ chip: "unavailable", reason: "unusable" });
+    expect(local.available()).toBe(false);
+    await local.check();
+    expect(local.view().chip).toBe("ready");
+    const fine = (): Promise<string | undefined> => Promise.resolve("fine");
+    await local.run(fine, (answer) => answer !== undefined);
+    expect(local.view().chip).toBe("ready");
+  });
+
+  it("an ordinary failure, such as the service going down, is the check's business, not a reason of its own", async () => {
+    const { local } = make({ settings: ON, probe: { state: "ready" } });
+    await expect(local.run(() => Promise.reject(new Error("refused")))).rejects.toThrow();
+    expect(local.view()).toMatchObject({ chip: "ready" });
+    expect(local.view().reason).toBeUndefined();
   });
 
   it("a check pressed by the owner asks the service and reports", async () => {

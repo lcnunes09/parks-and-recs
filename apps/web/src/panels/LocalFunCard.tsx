@@ -3,6 +3,11 @@ import { agoWords } from "@parks-and-recs/core";
 import {
   chipWords,
   notAvailableWords,
+  notShownWords,
+  requestsShown,
+  treatmentWords,
+  type FreeTimeLogRow,
+  type FreeTimeView,
   type LocalChip,
   type LocalFunChange,
   type LocalFunView,
@@ -24,7 +29,18 @@ export interface LocalFunCardProps {
   readonly phone?: boolean;
   /** The last switch could not be saved by the office. */
   readonly failed?: boolean;
+  /** What free agents chose lately. Left out by an older office, and then the log is simply not drawn. */
+  readonly freeTime?: FreeTimeView;
+  /** Turns an agent id into the name people know; an id nobody knows is shown as it is. */
+  readonly agentName?: (id: string) => string;
+  /** "See request" in the log: move to that entry in the Requests group and ring it. */
+  readonly onSeeRequest?: (id: string) => void;
 }
+
+/** The log shows this many rows first, and "See more" opens the rest (the office keeps fifty). */
+const LOG_FIRST = 5;
+const SAME = (id: string): string => id;
+const SHOWN_SHAPE = { as_written: "✓", filed_as_request: "✉", not_shown: "–" } as const;
 
 /** One small shape per state, so the chip reads without colour. The word carries the meaning. */
 const SHAPE: Record<LocalChip, string> = { off: "○", ready: "●", writing: "✎", unavailable: "!" };
@@ -60,7 +76,16 @@ function Switch({
  * works with the paid model, the facts, Check and the setup guide, and the second switch for free-time choices.
  * Everything is off until the owner turns it on, and nothing here is ever red: a stopped service is amber.
  */
-export function LocalFunCard({ view, now, actions, phone = false, failed = false }: LocalFunCardProps) {
+export function LocalFunCard({
+  view,
+  now,
+  actions,
+  phone = false,
+  failed = false,
+  freeTime,
+  agentName = SAME,
+  onSeeRequest,
+}: LocalFunCardProps) {
   const [asking, setAsking] = useState(false);
   const [routine, setRoutine] = useState(false);
   const [guide, setGuide] = useState(false);
@@ -264,6 +289,34 @@ export function LocalFunCard({ view, now, actions, phone = false, failed = false
           ? "They say what they want; the office shows it as well as it can. Nothing leaves the office."
           : "Needs Local fun on."}
       </p>
+      <div className={`local-top second${view.choices ? "" : " greyed"}`}>
+        <h4>Count requests in Needs you</h4>
+        <Switch
+          label="Count requests in Needs you"
+          on={view.countRequests}
+          disabled={!view.choices}
+          onPress={() => {
+            change({ countRequests: !view.countRequests });
+          }}
+        />
+      </div>
+      <p className={`hint${view.choices ? "" : " greyed"}`}>
+        {!view.choices
+          ? "Needs free time on."
+          : view.countRequests
+            ? "Open requests count in Needs you, light the lantern and show in the tab count. Turn off to make them quiet again."
+            : "Off: requests stay quiet. They never count, light the lantern or make a sound."}
+      </p>
+      {freeTime !== undefined && (
+        <FreeTimeLog
+          freeTime={freeTime}
+          agentName={agentName}
+          greyed={!view.on}
+          phone={phone}
+          now={now}
+          onSeeRequest={onSeeRequest}
+        />
+      )}
     </section>
   );
 }
@@ -298,5 +351,110 @@ function ModeCard({
         <span className="hint">{children}</span>
       </span>
     </label>
+  );
+}
+
+const clock = (at: number): string =>
+  new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+/**
+ * The Free-time log: what free agents chose lately, newest first. Every word is shown as plain text (never as a
+ * link or markup), the way the office showed it is a word plus a shape, and wishes the office did not show are
+ * only counted, never listed.
+ */
+function FreeTimeLog({
+  freeTime,
+  agentName,
+  greyed,
+  phone,
+  now,
+  onSeeRequest,
+}: {
+  readonly now: number;
+  readonly onSeeRequest: ((id: string) => void) | undefined;
+  readonly freeTime: FreeTimeView;
+  readonly agentName: (id: string) => string;
+  readonly greyed: boolean;
+  readonly phone: boolean;
+}) {
+  const [all, setAll] = useState(false);
+  const rows = all ? freeTime.log : freeTime.log.slice(0, LOG_FIRST);
+  const more = freeTime.log.length > LOG_FIRST;
+  const quiet = notShownWords(freeTime.notShownToday);
+  return (
+    <div className={`free-time-log${greyed ? " greyed" : ""}${phone ? " phone" : ""}`}>
+      <h4>Free-time log</h4>
+      {rows.length === 0 ? (
+        <p className="hint">Nothing yet. When free agents choose what to do, it shows here.</p>
+      ) : (
+        <ul className="log-rows" aria-label="Free-time log">
+          {rows.map((row) => (
+            <LogRow
+              key={`${row.agent}-${String(row.at)}-${row.label}`}
+              row={row}
+              name={agentName(row.agent)}
+              listed={requestsShown(freeTime.requests, now).some((r) => r.id === row.requestId)}
+              onSeeRequest={onSeeRequest}
+            />
+          ))}
+        </ul>
+      )}
+      {more && (
+        <button
+          type="button"
+          className="log-more"
+          aria-expanded={all}
+          onClick={() => {
+            setAll(!all);
+          }}
+        >
+          {all ? "Show fewer" : "See more"}
+        </button>
+      )}
+      {quiet !== undefined && <p className="hint log-quiet">{quiet}</p>}
+    </div>
+  );
+}
+
+function LogRow({
+  row,
+  name,
+  listed,
+  onSeeRequest,
+}: {
+  readonly row: FreeTimeLogRow;
+  readonly name: string;
+  readonly listed: boolean;
+  readonly onSeeRequest: ((id: string) => void) | undefined;
+}) {
+  return (
+    <li className="log-row">
+      <span className="log-who">{name}</span>
+      <span className="log-what">{row.label}</span>
+      <span className="log-treatment" data-treatment={row.treatment}>
+        <i aria-hidden="true">{SHOWN_SHAPE[row.treatment]}</i>
+        {treatmentWords(row.treatment)}
+      </span>
+      <span className="log-where">{row.place}</span>
+      <time className="log-when" dateTime={new Date(row.at).toISOString()}>
+        {clock(row.at)}
+      </time>
+      <span className="local-mark">local</span>
+      {row.requestId !== undefined &&
+        (listed ? (
+          <button
+            type="button"
+            className="log-see"
+            aria-label={`See ${name}'s request`}
+            onClick={() => {
+              onSeeRequest?.(row.requestId ?? "");
+            }}
+          >
+            See request
+          </button>
+        ) : (
+          <span className="log-closed">Request closed</span>
+        ))}
+    </li>
   );
 }

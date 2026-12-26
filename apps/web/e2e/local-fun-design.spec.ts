@@ -115,3 +115,144 @@ for (const view of VIEWS) {
     });
   }
 }
+
+/**
+ * The Free-time log (local-free-time-choices): the office's own snapshot is patched with a few rows, so the log can
+ * be drawn full, light and dark, desktop and phone. It checks that every row has its words and a shape, that the
+ * words stay plain text, and that nothing leaves the card sideways on a phone.
+ */
+const NOW = Date.now();
+const LOG = [
+  {
+    agent: "rosa",
+    label: "Counting the ceiling tiles",
+    treatment: "as_written",
+    place: "on the floor",
+    at: NOW,
+  },
+  {
+    agent: "sam",
+    label: "I would like the printer fixed",
+    treatment: "filed_as_request",
+    place: "outside the office",
+    at: NOW - 60_000,
+    requestId: "r1",
+  },
+  {
+    agent: "iris",
+    label: "Something that was not shown",
+    treatment: "not_shown",
+    place: "the lakeside park",
+    at: NOW - 120_000,
+  },
+  ...[3, 4, 5, 6].map((i) => ({
+    agent: "leo",
+    label: `<b>Plain</b> text only ${String(i)}`,
+    treatment: "as_written",
+    place: "at the desk",
+    at: NOW - i * 60_000,
+  })),
+];
+
+for (const view of VIEWS) {
+  for (const scheme of SCHEMES) {
+    test(`free-time log, ${view.name} ${scheme}`, async ({ page }) => {
+      answering = true;
+      await page.routeWebSocket(/\/live$/, (ws) => {
+        const server = ws.connectToServer();
+        ws.onMessage((message) => {
+          server.send(String(message));
+        });
+        server.onMessage((message) => {
+          const parsed = JSON.parse(String(message)) as Record<string, unknown>;
+          if (parsed.type === "snapshot") {
+            parsed.freeTime = { log: LOG, notShownToday: 2 };
+            ws.send(JSON.stringify(parsed));
+          } else ws.send(String(message));
+        });
+      });
+      await page.setViewportSize({ width: view.width, height: view.height });
+      await page.emulateMedia({ colorScheme: scheme });
+      const card = await openCard(page);
+      const log = card.getByRole("list", { name: "Free-time log" });
+      await expect(log.getByRole("listitem")).toHaveCount(5);
+      await expect(card.getByText("2 wishes were not shown today.")).toBeVisible();
+      for (const word of ["As written", "Filed as request", "Not shown"]) {
+        await expect(log.getByText(word).first()).toBeVisible();
+      }
+      await card.getByRole("button", { name: "See more" }).click();
+      await expect(log.getByRole("listitem")).toHaveCount(7);
+      await expect(log.getByText("<b>Plain</b> text only 3")).toBeVisible(); // markup is shown as text, never run
+      const box = await card.boundingBox();
+      const scroll = await card.evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(scroll).toBeLessThanOrEqual(1); // nothing pushes the card sideways, even on a phone
+      expect(box?.width).toBeGreaterThan(0);
+      await page.locator(".tabs-bar").evaluate((el) => {
+        el.style.setProperty("visibility", "hidden");
+      });
+      await card.locator(".free-time-log").scrollIntoViewIfNeeded();
+      await card
+        .locator(".free-time-log")
+        .screenshot({ path: `${SHOTS}/free-time-log-${view.name}-${scheme}.png` });
+    });
+  }
+}
+
+/**
+ * The "local" mark on a chat line (section 33): blue, always with the word, readable in both looks. The office writes
+ * local lines only in a meeting, so one is put into the log; the stylesheet is what is measured.
+ */
+function channels(colour: string): number[] {
+  return (/\(([^)]+)\)/.exec(colour)?.[1] ?? "").split(/[ ,/]+/).map(Number);
+}
+function lightness(colour: string): number {
+  const [r = 0, g = 0, b = 0] = channels(colour).map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+for (const view of VIEWS) {
+  for (const scheme of SCHEMES) {
+    test(`local mark in chat, ${view.name} ${scheme}`, async ({ page }) => {
+      await page.setViewportSize({ width: view.width, height: view.height });
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto(`${office.address}#key=${office.key}`);
+      await expect(page.getByRole("status").first()).toBeVisible();
+      const chat = page.getByRole("region", { name: "Office chat" });
+      const colours = await chat.locator("ol.log").evaluate((log) => {
+        for (const [mark, words] of [
+          ["local-mark", "local"],
+          ["fun-mark", "fun tokens"],
+        ] as const) {
+          const li = document.createElement("li");
+          li.className = "msg social";
+          const entry = document.createElement("div");
+          entry.className = "entry";
+          const name = document.createElement("b");
+          name.textContent = "Priya";
+          const tag = document.createElement("span");
+          tag.className = mark;
+          tag.textContent = words;
+          const bubble = document.createElement("span");
+          bubble.className = "bubble";
+          bubble.textContent = "Tea, then back to it?";
+          entry.append(name, tag, document.createTextNode(" "), bubble);
+          const avatar = document.createElement("span");
+          avatar.className = "avatar";
+          avatar.setAttribute("aria-hidden", "true");
+          li.append(avatar, entry);
+          log.append(li);
+        }
+        const style = getComputedStyle(log.querySelector(".local-mark") as Element);
+        return { fill: style.backgroundColor, text: style.color };
+      });
+      await expect(chat.locator(".local-mark")).toHaveText("local");
+      const [hi = 0, lo = 0] = [lightness(colours.fill), lightness(colours.text)].sort((a, b) => b - a);
+      expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThan(4.5);
+      await chat.scrollIntoViewIfNeeded();
+      await chat.screenshot({ path: `${SHOTS}/local-mark-${view.name}-${scheme}.png` });
+    });
+  }
+}

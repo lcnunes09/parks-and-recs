@@ -154,6 +154,14 @@ const show = (iconSvg?: string) => {
             connection.checkLocalFun();
           },
         }}
+        freeTimeActions={{
+          answerRequest: (id, choice) => {
+            connection.answerRequest(id, choice);
+          },
+          clearDiary: (agent) => {
+            connection.clearDiary(agent);
+          },
+        }}
         officeCodeActions={{
           reveal: async () => connection.revealCode(),
           setApproval: (on) => {

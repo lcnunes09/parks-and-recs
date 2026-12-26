@@ -5,13 +5,15 @@
 export type LocalChip = "off" | "ready" | "writing" | "unavailable";
 export type LocalMode = "backup" | "replace";
 /** Why the chip says Not available, as far as the office can tell. */
-export type LocalReason = "down" | "model_missing" | "refused";
+export type LocalReason = "down" | "model_missing" | "refused" | "slow" | "unusable";
 
 export interface LocalFunView {
   readonly on: boolean;
   readonly mode: LocalMode;
   /** The second switch: free-time choices (local-free-time-choices). */
   readonly choices: boolean;
+  /** Whether open requests count in Needs you on this computer (off unless she turns it on). */
+  readonly countRequests: boolean;
   readonly chip: LocalChip;
   readonly reason?: LocalReason | undefined;
   /** Lines written locally today. */
@@ -23,10 +25,10 @@ export interface LocalFunView {
 }
 
 /** What the window may change: the three switches, nothing else. */
-export type LocalFunChange = Partial<Pick<LocalFunView, "on" | "mode" | "choices">>;
+export type LocalFunChange = Partial<Pick<LocalFunView, "on" | "mode" | "choices" | "countRequests">>;
 
 const CHIPS: ReadonlySet<unknown> = new Set(["off", "ready", "writing", "unavailable"]);
-const REASONS: ReadonlySet<unknown> = new Set(["down", "model_missing", "refused"]);
+const REASONS: ReadonlySet<unknown> = new Set(["down", "model_missing", "refused", "slow", "unusable"]);
 const MODEL_MAX = 80;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -34,7 +36,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 /** Reads the office's view with a strict shape check; anything else is dropped, never trusted. */
 export function parseLocalFunView(value: unknown): LocalFunView | undefined {
   if (!isObject(value)) return undefined;
-  const { on, mode, choices, chip, reason, today, cap, model, checkedAt } = value;
+  const { on, mode, choices, countRequests, chip, reason, today, cap, model, checkedAt } = value;
   if (typeof on !== "boolean" || typeof choices !== "boolean") return undefined;
   if (mode !== "backup" && mode !== "replace") return undefined;
   if (!CHIPS.has(chip)) return undefined;
@@ -51,6 +53,7 @@ export function parseLocalFunView(value: unknown): LocalFunView | undefined {
     on,
     mode,
     choices,
+    countRequests: choices && countRequests === true,
     chip: chip as LocalChip,
     ...(REASONS.has(reason) ? { reason: reason as LocalReason } : {}),
     today,
@@ -79,6 +82,18 @@ export function notAvailableWords(
     return {
       reason: `The model ${model} is not downloaded yet.`,
       step: "Download it with the command in the setup guide, then press Check.",
+    };
+  }
+  if (reason === "slow") {
+    return {
+      reason: "It is too slow right now.",
+      step: "Wait a few minutes or pick a smaller model, then press Check. The speed test in the setup guide shows how fast it is.",
+    };
+  }
+  if (reason === "unusable") {
+    return {
+      reason: "Its answers were not usable.",
+      step: "Press Check to try again. If it keeps happening, pick another model in the setup guide.",
     };
   }
   if (reason === "refused") {
