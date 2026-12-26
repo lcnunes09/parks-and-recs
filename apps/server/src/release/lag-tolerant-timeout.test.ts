@@ -5,6 +5,7 @@ import { lagTolerantTimeout } from "./lag-tolerant-timeout.ts";
 function manual() {
   let clock = 1_000_000;
   const pending: { run: () => void; id: number }[] = [];
+  const deferred: (() => void)[] = [];
   let next = 1;
   return {
     now: () => clock,
@@ -20,7 +21,20 @@ function manual() {
       const at = pending.findIndex((p) => p.id === (handle as unknown as number));
       if (at >= 0) pending.splice(at, 1);
     },
-    fire: () => pending.shift()?.run(),
+    fire: () => {
+      pending.shift()?.run();
+      // The deferred step runs when the office has had one turn: here, right after the timer.
+      const steps = deferred.splice(0);
+      for (const step of steps) step();
+    },
+    /** Fires the timer but holds the deferred step, to look at what happens in between. */
+    fireOnly: () => pending.shift()?.run(),
+    runDeferred: () => {
+      for (const step of deferred.splice(0)) step();
+    },
+    defer: (run: () => void) => {
+      deferred.push(run);
+    },
     count: () => pending.length,
   };
 }
@@ -45,6 +59,25 @@ describe("lagTolerantTimeout", () => {
     t.advance(10_000);
     t.fire();
     expect(signal.aborted).toBe(true);
+  });
+
+  it("forgives a freeze that ended only half a second after the limit was due", () => {
+    const t = manual();
+    const { signal } = lagTolerantTimeout({ limitMs: 10_000, ...t });
+    t.advance(10_500);
+    t.fire();
+    expect(signal.aborted).toBe(false);
+  });
+
+  it("lets a waiting reply be read once before an on-time limit is called a timeout", () => {
+    const t = manual();
+    const { signal, done } = lagTolerantTimeout({ limitMs: 10_000, ...t });
+    t.advance(10_000);
+    t.fireOnly();
+    expect(signal.aborted).toBe(false); // the limit is up, but the office has not yet had its turn
+    done(); // the waiting reply was read in that turn
+    t.runDeferred();
+    expect(signal.aborted).toBe(false);
   });
 
   it("forgives a freeze only a few times, so a reply that never comes still ends", () => {
