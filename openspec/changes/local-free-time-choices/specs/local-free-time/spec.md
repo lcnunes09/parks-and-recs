@@ -96,11 +96,9 @@ visible to the owner on the agent's card.
 - **THEN** it lists the agent's open wants, in the agent's words
 
 ### Requirement: What the office cannot do becomes a request for the owner
-When an agent wants something that is not possible inside the office, the office SHALL file it as a request for the
-owner, shown in the same place as other things waiting for the owner, marked as a request from that agent in its own
-words. The owner SHALL be able to accept it, decline it or snooze it. A request SHALL NEVER be carried out by the
-model or by the office; accepting only records the owner's answer and tells the agent, and anything the owner
-decides to do about it, the owner does outside the office.
+When an agent wants something not possible inside the office, the office SHALL file it as a request for the owner,
+shown with the other things waiting for her, in the agent's own words. The owner SHALL be able to accept, decline
+or snooze it. A request SHALL NEVER be carried out by the model or the office.
 
 #### Scenario: A request appears
 - **WHEN** an agent wants something outside the office, such as to see a real place or to be given a new tool
@@ -108,7 +106,8 @@ decides to do about it, the owner does outside the office.
 
 #### Scenario: Accept
 - **WHEN** the owner accepts a request
-- **THEN** the request is marked accepted, the agent is told in a short line and is pleased, and nothing else happens
+- **THEN** the request is marked accepted, the agent is told in a short line and is pleased, and nothing else
+  happens: acting on it is the owner's own step outside the office
 
 #### Scenario: Decline
 - **WHEN** the owner declines a request
