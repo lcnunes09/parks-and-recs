@@ -31,6 +31,8 @@ export interface OfficeProjectionDeps {
   readonly bus: EventBus<OfficeMessage>;
   readonly clock: Clock;
   readonly roster: Roster;
+  /** Plans everyone's desk after each picture of the office, extras included (bigger-office). Left out, nobody is planned. */
+  readonly desks?: { refresh(agents: readonly AgentDisplayState[]): void };
   /** The owner's feature approvals and thread names (work-pipeline). Left out, there are none. */
   readonly featureNotes?: {
     approvals(): readonly FeatureApproval[];
@@ -89,6 +91,7 @@ export class OfficeProjection {
     this.agents = agentStatesFrom(engine, this.deps.clock, this.deps.roster);
     this.heard = projectsHeard(engine, this.deps.clock.now().getTime(), this.deps.roster);
     this.told = minuteKey(this.heard);
+    this.deps.desks?.refresh(this.agents);
     this.unsubscribe = this.deps.bus.subscribe((message) => {
       if (message.kind !== "event_recorded") return;
       this.engine = applyEvent(this.engine, message.event);
@@ -308,6 +311,7 @@ export class OfficeProjection {
         this.deps.bus.publish({ kind: "agent_changed", agent });
       }
     }
+    this.deps.desks?.refresh(this.agents);
     // An extra teammate whose thread is over leaves: windows are told they are free, with no extra left on them.
     const now = new Set(this.agents.map((agent) => agent.agentId));
     for (const agentId of before.keys()) {
