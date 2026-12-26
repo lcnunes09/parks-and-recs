@@ -32,15 +32,13 @@ SHALL show nothing when the project is current or has not read the rules.
 - **THEN** the row shows nothing extra
 
 ### Requirement: The card names the one step left, and only that
-Beside a project that is not reading the rules, the Connections card SHALL name the one step left: for a project with
-no repository, adding the cloud setup line to its environment (with a Copy button for that line), or, only when the
-placed line is not read, pasting the permanent line once (with a Copy button). It SHALL NOT offer a step for a
-project with a repository beyond "a pull request is waiting for you" when one exists, and SHALL NOT claim a project
-is set up until a thread has read the rules.
+Beside a project that is not reading the rules, the Connections card SHALL name the one step left and offer Copy for
+it. It SHALL NOT claim a project is set up until a thread has read the rules.
 
 #### Scenario: Repo-less project
 - **WHEN** a project with no repository has not read the rules
-- **THEN** its row names the one step and offers Copy for it
+- **THEN** its row names the one step: add the cloud setup line to its environment, or, only where the placed line is not read, paste the permanent line once
+- **AND** it offers Copy for that line
 
 #### Scenario: Repository project
 - **WHEN** a repository project has not read the rules and its pull request is open
