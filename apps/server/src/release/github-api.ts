@@ -147,9 +147,17 @@ export class GitHubApi implements GitHubPort {
           await (this.#deps.sleep ?? wait)(PAUSES_MS[attempt - 1] ?? 900);
           continue;
         }
+        // Still busy on the last try of a repeatable read: that is not an answer about the project. Saying so
+        // keeps a busy GitHub from being read as "App not installed", "no rules" or "no tags".
+        if (BUSY.has(response.status) && repeatable)
+          throw new ReleaseReadError(
+            `GitHub was busy, try again in a minute (reading ${readLabel(bare)})`,
+            new Error(`GitHub answered ${String(response.status)}`),
+          );
         const text = await response.text();
         return { status: response.status, body: parseJson(text) };
       } catch (error) {
+        if (error instanceof ReleaseReadError) throw error;
         if (attempt >= tries)
           throw new ReleaseReadError(`${explainNetworkError(error)} (reading ${readLabel(bare)})`, error);
         await (this.#deps.sleep ?? wait)(PAUSES_MS[attempt - 1] ?? 900);
