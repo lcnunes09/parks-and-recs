@@ -1,0 +1,84 @@
+import type { Prompt } from "@parks-and-recs/core";
+import { describe, expect, it, vi } from "vitest";
+import { LocalWriter, type FetchLike } from "./local-writer.ts";
+
+const PROMPT: Prompt = { system: "You are the office.", user: "Leo and Priya meet at the café." };
+const reply = (body: unknown, ok = true): Response =>
+  ({ ok, status: ok ? 200 : 500, json: () => Promise.resolve(body) }) as Response;
+const good = {
+  choices: [
+    {
+      finish_reason: "stop",
+      message: { content: JSON.stringify({ lines: [{ speaker: "Leo", text: "Morning!" }] }) },
+    },
+  ],
+  usage: { prompt_tokens: 40, completion_tokens: 9 },
+};
+const writer = (fetch: FetchLike, timeoutMs = 20_000) =>
+  new LocalWriter({ fetch, url: "http://127.0.0.1:11434", model: "m", timeoutMs });
+
+describe("LocalWriter", () => {
+  it("parses a good answer into lines and usage", async () => {
+    const answer = await writer(() => Promise.resolve(reply(good))).write(PROMPT, 120);
+    expect(answer).toEqual({
+      lines: [{ speaker: "Leo", text: "Morning!" }],
+      usage: { input_tokens: 40, output_tokens: 9 },
+      complete: true,
+      free: true,
+    });
+  });
+
+  it("refuses to follow a redirect, which could lead off this computer", async () => {
+    const fetch = vi.fn<FetchLike>(() => Promise.resolve(reply(good)));
+    await writer(fetch).write(PROMPT, 120);
+    expect((fetch.mock.calls[0] as [string, RequestInit])[1].redirect).toBe("error");
+  });
+
+  it("sends only the shared prompt text, to this computer, without streaming", async () => {
+    const fetch = vi.fn<FetchLike>(() => Promise.resolve(reply(good)));
+    await writer(fetch).write(PROMPT, 120);
+    const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("http://127.0.0.1:11434/v1/chat/completions");
+    const body = JSON.parse(init.body as string) as Record<string, unknown>;
+    expect(body.messages).toEqual([
+      { role: "system", content: PROMPT.system },
+      { role: "user", content: PROMPT.user },
+    ]);
+    expect(body).toMatchObject({ model: "m", max_tokens: 120, stream: false });
+    expect(Object.keys(body).sort()).toEqual(
+      ["max_tokens", "messages", "model", "response_format", "stream", "temperature"].sort(),
+    );
+  });
+
+  it("treats a length stop as incomplete", async () => {
+    const cut = { ...good, choices: [{ ...good.choices[0], finish_reason: "length" }] };
+    expect((await writer(() => Promise.resolve(reply(cut))).write(PROMPT, 5)).complete).toBe(false);
+  });
+
+  it("treats bad JSON as lines it cannot read", async () => {
+    const bad = { ...good, choices: [{ finish_reason: "stop", message: { content: "not json" } }] };
+    const answer = await writer(() => Promise.resolve(reply(bad))).write(PROMPT, 120);
+    expect(answer.lines).toBeUndefined();
+  });
+
+  it("throws when the service answers with an error", async () => {
+    await expect(writer(() => Promise.resolve(reply({}, false))).write(PROMPT, 120)).rejects.toThrow();
+  });
+
+  it("gives up after the timeout", async () => {
+    const slow: FetchLike = (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          reject(new Error("aborted"));
+        });
+      });
+    await expect(writer(slow, 20).write(PROMPT, 120)).rejects.toThrow();
+  });
+
+  it("refuses an address that is not on this computer, and sends nothing", async () => {
+    const fetch = vi.fn<FetchLike>(() => Promise.resolve(reply(good)));
+    const remote = new LocalWriter({ fetch, url: "http://192.168.1.9:11434", model: "m", timeoutMs: 1000 });
+    await expect(remote.write(PROMPT, 120)).rejects.toThrow(/this computer/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});

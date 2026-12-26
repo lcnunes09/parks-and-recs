@@ -46,6 +46,11 @@ export interface OfficeLifeDeps {
   readonly shiftMs?: number;
   /** The fun desk, when the fun budget is on. Without it nobody meets to talk and nothing is ever asked. */
   readonly fun?: { banter(request: BanterRequest): Promise<readonly SaidLine[] | undefined> };
+  /**
+   * Whether anything is able to write lines right now: a paid key, or Local fun switched on. Asked every second, so
+   * turning Local fun on or off needs no restart. Left out, a fun desk means yes.
+   */
+  readonly canTalk?: () => boolean;
   /** "Pixel comes to tell you" at start (needs-you-alert); later changes come on the bus. On if left out. */
   readonly pixelAlert?: boolean;
 }
@@ -111,7 +116,9 @@ export function startOfficeLife(deps: OfficeLifeDeps): OfficeLife {
       // Shared and changed in place when the team changes, so a hire sits at its desk with no restart.
       seats: deps.seats ?? new Map(deps.team.map((member) => [member.agentId, member.seat])),
       // Meetings need the fun budget: without it nobody meets to talk.
-      canTalk: deps.fun !== undefined,
+      get canTalk() {
+        return deps.fun !== undefined && (deps.canTalk?.() ?? true);
+      },
       pixelAlert: deps.pixelAlert ?? true,
     },
     history: statusesAt(now),
@@ -136,7 +143,7 @@ export function startOfficeLife(deps: OfficeLifeDeps): OfficeLife {
    */
   const askForLines = (lived: Lived) => {
     const fun = deps.fun;
-    if (fun === undefined) return;
+    if (fun === undefined || deps.canTalk?.() === false) return;
     const moodsOf = (speakers: readonly string[]) =>
       speakers.map((speaker) =>
         moodOf(lived.frame.states.get(speaker) ?? "idle", lived.frame.world.agents.get(speaker)),

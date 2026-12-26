@@ -229,3 +229,60 @@ describe("FunDesk reflections and the speech", () => {
     expect(ledger.spentOn("2026-12-05", "2026-11-30").growth).toBe(68);
   });
 });
+
+describe("FunDesk with a writer that chooses (local fun)", () => {
+  const choosing = (route: "paid" | "local" | "none", free: boolean) => {
+    const plan = vi.fn((_paidRoom: boolean) => route);
+    const write = vi.fn(() => Promise.resolve({ ...answer(THREE), ...(free ? { free: true } : {}) }));
+    const ledger = new MemorySpendLedger();
+    const fun = new FunDesk({
+      writer: { write, plan },
+      ledger,
+      persona: (id) => PERSONAS.get(id),
+      now: () => NOW,
+      star: () => undefined,
+    });
+    return { fun, write, plan, ledger };
+  };
+
+  it("a free answer is marked local and moves no purse", async () => {
+    const { fun, ledger } = choosing("local", true);
+    const lines = await fun.banter(cafe());
+    expect(lines?.map((l) => l.source)).toEqual(["local", "local", "local"]);
+    expect(ledger.spentOn("2026-12-05", "2026-11-30")).toEqual({
+      fun: new Map(),
+      growth: 0,
+      bonus: new Map(),
+    });
+  });
+
+  it("writes locally even when every purse is used up", async () => {
+    const { fun, ledger, write, plan } = choosing("local", true);
+    ledger.record(
+      ["builder", "reviewer"].map((agent) => ({
+        at: "2026-12-05T08:00:00.000Z",
+        day: "2026-12-05",
+        purse: "fun" as const,
+        agent,
+        activity: "banter" as const,
+        tokens: 10_000,
+      })),
+    );
+    expect(await fun.banter(cafe())).toHaveLength(3);
+    expect(plan).toHaveBeenCalledWith(false);
+    expect(write).toHaveBeenCalledWith(expect.anything(), 120, { paidRoom: false });
+  });
+
+  it("route none means nobody speaks and no call is made", async () => {
+    const { fun, write } = choosing("none", false);
+    expect(await fun.banter(cafe())).toBeUndefined();
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("a paid answer through a choosing writer is charged as always and not marked", async () => {
+    const { fun, ledger } = choosing("paid", false);
+    const lines = await fun.banter(cafe());
+    expect(lines?.every((l) => l.source === undefined)).toBe(true);
+    expect(ledger.spentOn("2026-12-05", "2026-11-30").fun.get("builder")).toBe(75);
+  });
+});

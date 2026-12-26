@@ -33,6 +33,7 @@ function officeAt(
   events = [makeEvent("session_started", { at: start - 60_000 })],
   banter?: Banter,
   officeSeed = "office",
+  canTalk?: () => boolean,
 ) {
   const log = SqliteEventLog.open(":memory:");
   for (const event of events) log.append(event, new Date(start));
@@ -58,6 +59,7 @@ function officeAt(
     officeSeed,
     computer: "Ahsoka",
     ...(banter !== undefined ? { fun: { banter } } : {}),
+    ...(canTalk !== undefined ? { canTalk } : {}),
   });
   running.push(life);
   /** A new work note, recorded the way the office records one (from this computer, or another through the relay). */
@@ -183,6 +185,15 @@ describe("the office asks the fun desk itself", () => {
 
     expect(banter).toHaveBeenCalled();
     expect(said).toEqual([]);
+  }, 60_000);
+
+  it("with a fun desk but nothing able to write (no paid key, Local fun off), nobody meets to talk", async () => {
+    const banter = vi.fn(() => Promise.resolve(undefined));
+    const { time } = officeAt(T0, undefined, banter, "office", () => false);
+
+    await live(time, T0, 3_600);
+
+    expect(banter).not.toHaveBeenCalled();
   }, 60_000);
 
   it("without the fun budget, nobody meets to talk and nothing is asked", async () => {

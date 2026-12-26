@@ -2,25 +2,25 @@
 
 ## 1. Writers and the composite (test first)
 
-- [ ] 1.1 Failing tests: `LocalWriter` parses a good answer, treats bad JSON and a length stop as failed/incomplete, honours the timeout, sends only the shared prompt text
-- [ ] 1.2 Implement `LocalWriter`; tests pass
-- [ ] 1.3 Failing tests for `ChooseWriter`: off = paid only; backup uses local when paid throws, has no key, or is out of room; replace uses local first and paid second; nothing available = written lines
-- [ ] 1.4 Implement `ChooseWriter`; `fun-office` builds the budget when only Local fun is available; tests pass
+- [x] 1.1 Failing tests: `LocalWriter` parses a good answer, treats bad JSON and a length stop as failed/incomplete, honours the timeout, sends only the shared prompt text
+- [x] 1.2 Implement `LocalWriter`; tests pass
+- [x] 1.3 Failing tests for `ChooseWriter`: off = paid only; backup uses local when paid throws, has no key, or is out of room; replace uses local first and paid second; nothing available = written lines
+- [x] 1.4 Implement `ChooseWriter`; `fun-office` builds the budget when only Local fun is available; tests pass
 
 ## 2. Free of charge and limits (test first)
 
-- [ ] 2.1 Failing tests: a local call changes no purse; calls are counted per day; one request at a time; cadence and daily cap hold
-- [ ] 2.2 Implement the free charge flag, call counting and the one-slot queue; tests pass
+- [x] 2.1 Failing tests: a local call changes no purse; calls are counted per day; one request at a time; cadence and daily cap hold
+- [x] 2.2 Implement the free charge flag, call counting and the one-slot queue; tests pass
 
 ## 3. Safety (test first)
 
-- [ ] 3.1 Failing tests: loopback-only address check (127.x, `::1`, `localhost` ok; a LAN or public address refused); banned-pattern filter for every writer; local request body equals the paid prompt text
-- [ ] 3.2 Implement the address check and the filter in core; tests pass
+- [x] 3.1 Failing tests: loopback-only address check (127.x, `::1`, `localhost` ok; a LAN or public address refused); banned-pattern filter for every writer; local request body equals the paid prompt text
+- [x] 3.2 Implement the address check and the filter in core; tests pass
 
 ## 4. Health and settings (test first)
 
-- [ ] 4.1 Failing tests: probe states (ready, model missing, down), probe rate, chip state derivation, switch and mode stored per computer, off by default, change broadcast
-- [ ] 4.2 Implement the probe, settings store and endpoints (local-only check like other settings); tests pass
+- [x] 4.1 Failing tests: probe states (ready, model missing, down), probe rate, chip state derivation, switch and mode stored per computer, off by default, change broadcast
+- [x] 4.2 Implement the probe, settings store and endpoints (local-only check like other settings); tests pass
 
 ## 5. Page (test first)
 
@@ -30,5 +30,5 @@
 
 ## 6. Guide and owner check
 
-- [ ] 6.1 Write `docs/local-fun.md` (setup, check, speed test, stop, remove) and link it from the card
+- [x] 6.1 Write `docs/local-fun.md` (setup, check, speed test, stop, remove) and link it from the card
 - [ ] 6.2 Owner check on her computer: speed test number shared, daily cap defaults confirmed, switch on and off, Docker stopped = calm fallback

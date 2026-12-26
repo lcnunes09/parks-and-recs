@@ -72,3 +72,56 @@ describe("startFunOffice", () => {
     expect(office.report().thoughts).toEqual([{ agentId: "builder", text: "Hello from Leo." }]);
   });
 });
+
+describe("startFunOffice with Local fun and no paid key", () => {
+  it("builds the desk, writes locally and moves no purse", async () => {
+    const log = SqliteEventLog.open(":memory:");
+    const bus = new InProcessEventBus<OfficeMessage>();
+    const local: Writer = {
+      plan: () => "local",
+      write: () =>
+        Promise.resolve({
+          lines: [
+            { speaker: "Leo", text: "Hello from Leo." },
+            { speaker: "Reviewer", text: "Hello from Reviewer." },
+          ],
+          usage: { input_tokens: 0, output_tokens: 0 },
+          complete: true,
+          free: true,
+        }),
+    };
+    const office = startFunOffice({
+      dbPath: ":memory:",
+      team,
+      log,
+      bus,
+      now: () => new Date(2026, 11, 5, 19, 0).getTime(),
+      chooseWriter: (paid) => {
+        expect(paid).toBeUndefined();
+        return local;
+      },
+    });
+    offices.push(office);
+
+    const said = await office.desk.banter({
+      speakers: ["builder", "reviewer"],
+      moods: ["happy", "happy"],
+      place: "café",
+    });
+
+    expect(said?.map((l) => l.source)).toEqual(["local", "local"]);
+    expect(office.report()).toMatchObject({ today: { fun: 0, growth: 0, bonus: 0 } });
+  });
+
+  it("refuses to build with neither a key nor Local fun", () => {
+    expect(() =>
+      startFunOffice({
+        dbPath: ":memory:",
+        team,
+        log: SqliteEventLog.open(":memory:"),
+        bus: new InProcessEventBus<OfficeMessage>(),
+        now: () => 0,
+      }),
+    ).toThrow(/key or Local fun/);
+  });
+});

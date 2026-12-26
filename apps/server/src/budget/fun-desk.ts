@@ -32,11 +32,26 @@ export interface WriterAnswer {
   readonly usage: Usage;
   /** False when the answer was cut off or refused; it is charged but never said. */
   readonly complete: boolean;
+  /** True when the answer came from the model on this computer: it costs nothing and moves no purse. */
+  readonly free?: boolean;
 }
 
-/** The one thing that talks to the model (see `anthropic-writer.ts`). Throws when the call fails. */
+/** Who writes the next line: the paid model, the model on this computer, or nobody (written lines). */
+export type Route = "paid" | "local" | "none";
+
+export interface WriteOptions {
+  /** Whether the paid purses have room for this call. A writer must not use the paid model without it. */
+  readonly paidRoom: boolean;
+}
+
+/**
+ * The one thing that talks to the model (see `anthropic-writer.ts`). Throws when the call fails. A writer that
+ * chooses between models also has `plan`, which says who would write given the paid room; a plain writer has none
+ * and is used exactly when the paid purses have room, as before.
+ */
 export interface Writer {
-  write(prompt: Prompt, maxTokens: number): Promise<WriterAnswer>;
+  write(prompt: Prompt, maxTokens: number, options?: WriteOptions): Promise<WriterAnswer>;
+  plan?(paidRoom: boolean): Route;
 }
 
 export interface BanterRequest {
@@ -69,6 +84,9 @@ export interface FunDeskDeps {
   /** Called after spending was recorded, so windows can show the new numbers. */
   readonly onSpent?: () => void;
 }
+
+/** Nothing to hold: a line written on this computer costs no purse anything. */
+const NO_CHARGE: Charge = { fun: new Map(), growth: 0, bonus: new Map() };
 
 const BANTER_TOKENS = 120;
 const LONG_TOKENS = 200;
@@ -131,15 +149,18 @@ export class FunDesk {
         });
     // An invite is the inviter's own choice, so only the inviter pays for it.
     const payers = invite ? request.speakers.slice(0, 1) : request.speakers;
-    const charge = funCharge(
-      this.#spent(),
-      split(estimate(prompt) + BANTER_TOKENS, payers),
-      LIMITS,
-      this.#deps.star()?.agent,
+    const routed = this.#route(
+      funCharge(
+        this.#spent(),
+        split(estimate(prompt) + BANTER_TOKENS, payers),
+        LIMITS,
+        this.#deps.star()?.agent,
+      ),
     );
-    if (charge === undefined) return undefined;
+    if (routed === undefined) return undefined;
+    const { charge, paidRoom } = routed;
     this.#lastBanter = this.#deps.now();
-    const lines = await this.#call(prompt, BANTER_TOKENS, charge, "banter", (tokens) =>
+    const called = await this.#call(prompt, BANTER_TOKENS, charge, paidRoom, "banter", (tokens) =>
       [...split(tokens, payers)].map(([agent, share]) => ({
         purse: charge.bonus.has(agent) ? ("bonus" as const) : ("fun" as const),
         agent,
@@ -148,10 +169,11 @@ export class FunDesk {
     );
     const names = invite ? known.slice(0, 1).map((p) => p.name) : known.map((p) => p.name);
     const checked =
-      lines === undefined ? undefined : checkLines(lines, names, invite ? INVITE_LINE : BANTER_LINES);
+      called === undefined ? undefined : checkLines(called.lines, names, invite ? INVITE_LINE : BANTER_LINES);
     return checked?.map((line) => ({
       speaker: request.speakers.at(names.indexOf(line.speaker)) ?? "",
       text: line.text,
+      ...(called?.free === true ? { source: "local" as const } : {}),
     }));
   }
 
@@ -180,30 +202,54 @@ export class FunDesk {
     prompt: Prompt,
     activity: SpendRow["activity"],
   ): Promise<string | undefined> {
-    const charge: Charge = { fun: new Map(), growth: estimate(prompt) + LONG_TOKENS, bonus: new Map() };
-    if (!room(this.#spent(), charge)) return undefined;
-    const lines = await this.#call(prompt, LONG_TOKENS, charge, activity, (tokens) => [
-      { purse: "growth", agent: agentId, tokens },
-    ]);
-    return lines === undefined ? undefined : checkLines(lines, [name], ONE_LINE)?.at(0)?.text;
+    const wanted: Charge = { fun: new Map(), growth: estimate(prompt) + LONG_TOKENS, bonus: new Map() };
+    const routed = this.#route(room(this.#spent(), wanted) ? wanted : undefined);
+    if (routed === undefined) return undefined;
+    const called = await this.#call(
+      prompt,
+      LONG_TOKENS,
+      routed.charge,
+      routed.paidRoom,
+      activity,
+      (tokens) => [{ purse: "growth", agent: agentId, tokens }],
+    );
+    return called === undefined ? undefined : checkLines(called.lines, [name], ONE_LINE)?.at(0)?.text;
   }
 
-  /** Holds the charge, calls the model, records the reported use. Undefined when the call failed or was cut off. */
+  /**
+   * Decides whether a call goes ahead and what to hold for it. A plain writer needs the paid room (`charge`). A
+   * writer that chooses (`plan`) may also write for free on this computer when the paid purses are used up: then
+   * nothing is held. No route, no call: written lines.
+   */
+  #route(charge: Charge | undefined): { charge: Charge; paidRoom: boolean } | undefined {
+    const plan = this.#deps.writer.plan?.(charge !== undefined);
+    if (plan === undefined) return charge === undefined ? undefined : { charge, paidRoom: true };
+    if (plan === "none") return undefined;
+    return { charge: charge ?? NO_CHARGE, paidRoom: charge !== undefined };
+  }
+
+  /**
+   * Holds the charge, calls the model, records the reported use. Undefined when the call failed or was cut off.
+   * An answer from the model on this computer is free: it is never recorded against any purse.
+   */
   async #call(
     prompt: Prompt,
     maxTokens: number,
     charge: Charge,
+    paidRoom: boolean,
     activity: SpendRow["activity"],
     rows: (tokens: number) => Pick<SpendRow, "purse" | "agent" | "tokens">[],
-  ): Promise<unknown> {
+  ): Promise<{ lines: unknown; free: boolean } | undefined> {
     this.#held.add(charge);
     try {
-      const answer = await this.#deps.writer.write(prompt, maxTokens);
-      const at = new Date(this.#deps.now());
-      const base = { at: at.toISOString(), day: localDay(at), activity };
-      this.#deps.ledger.record(rows(usedTokens(answer.usage)).map((row) => ({ ...base, ...row })));
-      this.#deps.onSpent?.();
-      return answer.complete ? answer.lines : undefined;
+      const answer = await this.#deps.writer.write(prompt, maxTokens, { paidRoom });
+      if (answer.free !== true) {
+        const at = new Date(this.#deps.now());
+        const base = { at: at.toISOString(), day: localDay(at), activity };
+        this.#deps.ledger.record(rows(usedTokens(answer.usage)).map((row) => ({ ...base, ...row })));
+        this.#deps.onSpent?.();
+      }
+      return answer.complete ? { lines: answer.lines, free: answer.free === true } : undefined;
     } catch {
       // A failed call is not charged by the API, so nothing is recorded; the page keeps its written lines.
       return undefined;

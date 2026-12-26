@@ -14,7 +14,7 @@ export interface MessagesClient {
 }
 
 /** The answer's shape, enforced by the API's structured outputs, so it is parsed rather than guessed. */
-const LINES_SCHEMA = {
+export const LINES_SCHEMA = {
   type: "object",
   properties: {
     lines: {
@@ -31,7 +31,7 @@ const LINES_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-function linesOf(text: string): unknown {
+export function linesOf(text: string): unknown {
   try {
     const parsed: unknown = JSON.parse(text);
     return typeof parsed === "object" && parsed !== null ? (parsed as { lines?: unknown }).lines : undefined;
