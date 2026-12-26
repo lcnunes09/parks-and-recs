@@ -26,6 +26,16 @@ There is no fixed menu of activities.
 - **Agents remember.** An activity the office could not show before, or that an agent chooses again and again, is
   written in that agent's diary. The diary shapes later choices, so agents build habits and favourites. The owner
   can read it and clear it.
+- **Agents have their own needs and share them.** Besides coffee, food and rest, an agent can have wants of its
+  own ("I would like company for a walk"). It says them in its own words, the office keeps them as its open wants
+  and tells free teammates about them, so agents can join, help or talk about it. The owner can read each agent's
+  open wants on its card.
+- **What the office cannot do becomes a request for the owner.** If a want is outside the office (see a real place,
+  get a new tool, send something), the office files it as a request in the place where things wait for the owner.
+  She can accept, decline or snooze it. Nothing is ever carried out: accepting only records her answer and tells the
+  agent. The model never acts on a request.
+- **The chat shows what they talk about.** When free agents meet and talk, the office chat shows short lines of what
+  they said, marked as local, under tight limits so the chat stays calm.
 - **Safety stays fixed.** What the model writes only plays out inside the office, as movement and a short line of
   text. It never reaches files, the internet, tools, other projects or the owner's computer. The local service has
   no internet and no folders. The office may soften or refuse anything it cannot show or should not show.
@@ -52,6 +62,8 @@ There is no fixed menu of activities.
 2. There is no fixed activity list. Safety is the fixed part: nothing leaves the office, and the office may refuse
    or soften what the model says.
 3. What the office does with sentences it cannot show well (see open questions).
+4. Requests are answers only: accept, decline or snooze never makes the office or any agent do anything. Doing
+   something about a request is always the owner's own step.
 
 ## Open questions
 
@@ -63,4 +75,7 @@ There is no fixed menu of activities.
    bubble. Alternative: only a generic "doing something" bubble with no words.
 4. **Diary across computers.** Proposed: the diary lives on the computer that runs the local model, because the
    choices are made there. Sharing it across the owner's computers can be a later proposal.
-5. **Later: actions outside the office.** Not part of this change. Needs its own proposal, approval and safety design.
+5. **Request lifetime.** Proposed: a request expires after 7 days unanswered, a snooze returns it once after a day,
+   at most 3 requests per agent per day.
+6. **Chat volume.** Proposed: at most 12 agent-to-agent lines per hour overall and 3 per pair, 100 characters each.
+7. **Later: actions outside the office.** Not part of this change. Needs its own proposal, approval and safety design.

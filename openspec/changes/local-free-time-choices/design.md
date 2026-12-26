@@ -23,12 +23,12 @@ poses are `sit`, `stand` and `play` (`SpotPose`); spots are the table in `spots.
 3. **The office resolves it (core, pure, no model).** `resolveWish(wish, state, rng)` returns a `Plan`:
    `{ kind: "spot" | "teammate" | "floor", spot?, pose, bubble, label, treatment, isNew }`.
    - `screenWish(wish)` runs first with the output filter from `local-fun-writer` (links, backticks, shell-like
-     fragments, path-like strings, long hex/base64) plus a small deny table. Result is `ok`, `soften` or `refuse`:
+     fragments, path-like strings, long hex/base64) plus a small deny table. Result is `ok`, `outside` or `refuse`:
      - `refuse`: abusive, sexual, violent, self-harm or real-person content. The dice decide, nothing is shown or
        stored beyond a counter.
-     - `soften`: wishes that reach outside the office (message someone, read a file, open a page, run something,
-       buy something). The agent is shown daydreaming, a generic pose with the bubble "Daydreaming a bit", and the
-       words are not shown.
+     - `outside`: wishes that reach outside the office (message someone, read a file, open a page, run something,
+       buy something, see a real place). They become a request for the owner (see below); the agent carries on with
+       the dice for this break and the words are not shown in a bubble.
      - `ok`: continue.
    - `categoryOf(wish)` matches a keyword table (data, not code: row = category, words, spot, pose). Categories map
      to the existing spots: food/drink → cafe or lunch, rest/nap/read/relax → sofa, play/game → games,
@@ -60,6 +60,30 @@ poses are `sit`, `stand` and `play` (`SpotPose`); spots are the table in `spots.
    in-flight answer, clears bubbles from choices, and the agents' current walks finish under the dice.
 9. **Chat variety.** Meetings between free agents use the same writer; nothing new beyond Local fun's limits.
 
+## Wants, requests and talk
+
+Answer shape becomes `{ "wish": "<sentence>", "want": "<optional sentence>", "outside": <optional boolean> }`; the
+`outside` flag is only a hint, the office decides with `screenWish` anyway.
+
+1. **Wants (core).** `Want { id, agent, text, createdAt, closedAt? }`, at most 3 open per agent, text ≤ 80 chars,
+   screened like a wish. A want closes when the agent's later wish resolves to the same category, after 90 minutes
+   without a mention, or when the owner clears the diary. Open wants of free agents go into the prompt of other
+   free agents as "teammates' wants" (names from the roster and want text only, at most 3). A teammate may answer
+   with a wish that names the teammate, which `resolveWish` already handles; no new channel between agents exists.
+2. **Requests (server).** `screenWish` returns `outside` for wishes that reach beyond the office. The server stores
+   `Request { id, agent, text, createdAt, state: open | accepted | declined | snoozed | expired, snoozedUntil? }`
+   and broadcasts `request_changed`. Actions (`accept`, `decline`, `snooze`) come only from the office page on this
+   computer and change state only; there is no code path from a request to any tool, file, network call or session.
+   The agent is told by a fixed written line (not a model call). Limits: 3 per agent per day, none while the same
+   normalised text is open, expiry 7 days, snooze 1 day and once only. Requests show in For you with a "Request" kind
+   and the agent's words, and the existing "Show me" opens the agent's card.
+3. **Chat (server + page).** Agent-to-agent lines use the existing free-chat writer path and `SaidLine` with
+   `source: "local"`. Limits in the same config object: 12 lines per hour overall, 3 per pair, 100 characters, one
+   line at a time, none while the chat is hidden or both agents are no longer free. Lines pass the same output filter
+   and are dropped, not shown, when they fail.
+4. **Cost.** All of this is local calls under the shared daily cap; no purse is touched. A new test asserts the paid
+   writer is never called on any of these paths.
+
 ## Trade-offs in plain language
 
 - A suggestion, not a command: the page keeps living on its own and the model can be late or odd without anything
@@ -68,6 +92,10 @@ poses are `sit`, `stand` and `play` (`SpotPose`); spots are the table in `spots.
   model cannot confuse the office, and every case is testable with a fake model and a seeded random generator.
 - Keyword table instead of a second model call: free, instant and predictable; unknown words fall to the generic
   pose, which is the honest behaviour, and the table grows by adding rows.
+- Requests as state only: accepting cannot cause anything to happen, so the worst case of a bad model answer is a
+  silly line in the owner's list that she can decline.
+- Sharing wants through the prompt, not a message bus: agents influence each other only by what the next prompt
+  contains, which is easy to cap, log and test.
 - Words in the bubble: gives the "own words" feel; filtered, short and plain text. Turning them off is one constant.
 
 ## SOLID notes

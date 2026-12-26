@@ -17,6 +17,11 @@ Starts after `local-fun-writer` is built and released.
 - [ ] 3.1 Failing tests: entries merge by normalised label, count and times update, at most 20 kept, refused wishes add nothing, clearing empties it, the prompt summary lists the last five and up to three favourites
 - [ ] 3.2 Implement the diary; tests pass
 
+## 3b. Wants, requests and talk (test first)
+
+- [ ] 3b.1 Failing tests: a want is kept, capped at 3 open, closed when met or after 90 minutes quiet; free teammates' wants reach the next prompt (names and text only, max 3); outside wishes become requests; requests are limited (3 per agent per day, no duplicates); accept, decline and snooze change only the request's state and the agent's line; expiry after 7 days; no path from a request to any tool, file, network or session; chat lines limited (12 per hour, 3 per pair, 100 characters), filtered and dropped when unsuitable; paid writer never called
+- [ ] 3b.2 Implement wants, the request store and its three actions, and the chat lines; tests pass
+
 ## 4. Choosing in the page (test first)
 
 - [ ] 4.1 Failing tests: a valid plan is used; no reply uses dice; an urgent need overrides; work or a call to work clears the bubble and sends the agent to its desk; a late plan for a busy agent is dropped; the dice override chance and repeated labels are handled
@@ -29,9 +34,9 @@ Starts after `local-fun-writer` is built and released.
 
 ## 6. Page: switch, card line, bubble, diary, Free-time log (test first)
 
-- [ ] 6.1 Failing tests: switch greyed with Local fun off and turns off with it; card line; bubble shows plain text only; Free-time log rows; diary read and clear
+- [ ] 6.1 Failing tests: switch greyed with Local fun off and turns off with it; card line and open wants; bubble shows plain text only; Free-time log rows; diary read and clear; Request entry in For you with Accept, Decline and Snooze; chat lines marked local
 - [ ] 6.2 Build from the approved prototype (Section 33 as updated by the UX designer); design check screenshots (light, dark, phone)
 
 ## 7. Owner check
 
-- [ ] 7.1 On her computer: turn both on, watch a morning of free time, read the log and a diary, call an agent to work mid-activity, stop the service and see the dice take over
+- [ ] 7.1 On her computer: turn both on, watch a morning of free time, read the log, a diary and the chat, answer a request three ways, call an agent to work mid-activity, stop the service and see the dice take over
