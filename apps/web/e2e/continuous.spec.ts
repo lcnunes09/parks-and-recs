@@ -122,6 +122,10 @@ test("A refresh: someone out at a spot is shown there again after a reload, and 
       { timeout: 60_000 },
     )
     .not.toBe("");
+  // A folded chat shows only its newest line, and life may have added one since the reload (a game started), so open
+  // the log before looking for the line that was there before the reload.
+  const chatRowAfter = chat.getByRole("button", { name: /^Chat/ });
+  if ((await chatRowAfter.getAttribute("aria-expanded")) === "false") await chatRowAfter.click();
   await expect(chat).toContainText("Started");
 });
 
