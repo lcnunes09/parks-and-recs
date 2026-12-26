@@ -25,6 +25,8 @@ export class FakeGitHub implements GitHubPort {
   facts: ReleaseFacts = HEALTHY;
   readonly published: PublishCall[] = [];
   failInspect = false;
+  /** What a failing inspect throws, when it should be something other than the bare default. */
+  inspectError: Error | undefined;
   /** The next head reads fail (with `headError` when set). */
   failHead = false;
   headError: Error | undefined;
@@ -44,7 +46,7 @@ export class FakeGitHub implements GitHubPort {
   inspect(): Promise<ReleaseFacts> {
     this.inspected += 1;
     return this.failInspect
-      ? Promise.reject(new Error("GitHub did not answer"))
+      ? Promise.reject(this.inspectError ?? new Error("GitHub did not answer"))
       : Promise.resolve(this.facts);
   }
 

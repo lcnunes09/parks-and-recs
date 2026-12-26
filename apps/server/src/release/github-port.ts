@@ -51,6 +51,14 @@ export interface GitHubPort {
 }
 
 /** GitHub said no. This is final: the office never tries another way. */
+/** A problem with Rosa's own setup on this computer (key file, App sign-in). Its words are plain and safe to show. */
+export class RosaSetupError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RosaSetupError";
+  }
+}
+
 export class GitHubRefusal extends Error {
   constructor(message: string) {
     super(message);

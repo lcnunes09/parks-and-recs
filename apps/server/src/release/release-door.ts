@@ -1,9 +1,10 @@
-import { explainNetworkError } from "./network-reason.ts";
+import { errorTrace, explainNetworkError } from "./network-reason.ts";
 import { type ApprovalLedger, type ReleaseDetails } from "./approval.ts";
 import { missingStep, runChecks, type CheckResult, type ReleaseAsk } from "./checks.ts";
 import {
   GitHubRefusal,
   REPO_NAME,
+  RosaSetupError,
   type GitHubPort,
   type PullSummary,
   type ReleaseFacts,
@@ -38,6 +39,8 @@ export interface ReleaseDoorDeps {
   readonly history: ReleaseHistory;
   /** The projects the owner connected to Rosa, as "owner/name". Nothing else is ever touched. */
   readonly allowList: readonly string[];
+  /** Where a read that failed is told to the owner's terminal (the card and History carry the plain reason). */
+  readonly log?: (line: string) => void;
 }
 
 /**
@@ -97,7 +100,9 @@ export class ReleaseDoor {
       };
     } catch (error) {
       history.add({ action: "inspect", repo, result: "stopped", reason: message(error) });
-      return { ...empty, missing: "GitHub did not answer." };
+      this.#deps.log?.(`Rosa could not read ${repo}: ${message(error)} (${errorTrace(error)}).`);
+      // Say the real reason (already plain and free of tokens or addresses), so Check again never hides it.
+      return { ...empty, missing: `${message(error)}.` };
     }
   }
 
@@ -179,4 +184,6 @@ export class ReleaseDoor {
 }
 
 const message = (error: unknown): string =>
-  error instanceof GitHubRefusal ? error.message : explainNetworkError(error);
+  error instanceof GitHubRefusal || error instanceof RosaSetupError
+    ? error.message
+    : explainNetworkError(error);

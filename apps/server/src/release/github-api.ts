@@ -2,6 +2,7 @@ import { createSign } from "node:crypto";
 import {
   GitHubRefusal,
   REPO_NAME,
+  RosaSetupError,
   type GitHubPort,
   type PublishCall,
   type PullSummary,
@@ -74,8 +75,15 @@ export class GitHubApi implements GitHubPort {
     const claims = b64url(
       JSON.stringify({ iat: nowSeconds - 30, exp: nowSeconds + 9 * 60, iss: this.#deps.appId }),
     );
-    const signature = createSign("RSA-SHA256").update(`${head}.${claims}`).sign(this.#deps.privateKeyPem);
-    return `${head}.${claims}.${b64url(signature)}`;
+    try {
+      const signature = createSign("RSA-SHA256").update(`${head}.${claims}`).sign(this.#deps.privateKeyPem);
+      return `${head}.${claims}.${b64url(signature)}`;
+    } catch {
+      // The crypto error can quote the key's own text, so it is never passed on.
+      throw new RosaSetupError(
+        "Rosa's App key file could not be used to sign in (is it the full .pem file?)",
+      );
+    }
   }
 
   /**
@@ -127,6 +135,10 @@ export class GitHubApi implements GitHubPort {
     if (cached !== undefined && cached.until > this.#deps.now()) return cached.token;
     const jwt = this.#appJwt();
     const found = await this.#call("GET", `/repos/${repo}/installation`, jwt);
+    if (found.status === 401)
+      throw new RosaSetupError(
+        "GitHub refused Rosa's App sign-in (check that the App ID and key file belong together, and the computer's clock)",
+      );
     const id = (found.body as { id?: unknown }).id;
     if (found.status !== 200 || typeof id !== "number") return undefined;
     const minted = await this.#call("POST", `/app/installations/${String(id)}/access_tokens`, jwt, {}, true);
@@ -139,6 +151,14 @@ export class GitHubApi implements GitHubPort {
   async #get<T>(path: string, token: string): Promise<T | undefined> {
     const answer = await this.#call("GET", path, token);
     return answer.status === 200 ? (answer.body as T) : undefined;
+  }
+
+  /** A read the release cannot go on without: when GitHub does not give a 200, the answer's number is the reason. */
+  async #must<T>(path: string, token: string, what: string): Promise<T> {
+    const answer = await this.#call("GET", path, token);
+    if (answer.status !== 200)
+      throw new Error(`GitHub answered ${String(answer.status)} when Rosa read ${what}`);
+    return answer.body as T;
   }
 
   /** Every tag name, a hundred a page (at most 20 pages), so an old version is never missed by the new-version check. */
@@ -162,10 +182,12 @@ export class GitHubApi implements GitHubPort {
     const access = await this.#installationToken(repo);
     if (access === undefined) throw new GitHubRefusal("Rosa's App is not installed on this project");
     const token = access;
-    const info = await this.#get<{ default_branch: string }>(`/repos/${repo}`, token);
-    if (info === undefined) throw new Error("GitHub did not answer about the project");
-    const head = await this.#get<{ sha: string }>(`/repos/${repo}/commits/${info.default_branch}`, token);
-    if (head === undefined) throw new Error("GitHub did not answer about the main line");
+    const info = await this.#must<{ default_branch: string }>(`/repos/${repo}`, token, "the project");
+    const head = await this.#must<{ sha: string }>(
+      `/repos/${repo}/commits/${info.default_branch}`,
+      token,
+      "the main line",
+    );
     return head.sha;
   }
 
@@ -174,11 +196,13 @@ export class GitHubApi implements GitHubPort {
     const access = await this.#installationToken(repo);
     if (access === undefined) return { ...EMPTY, installed: false };
     const token = access;
-    const info = await this.#get<{ default_branch: string }>(`/repos/${repo}`, token);
-    if (info === undefined) throw new Error("GitHub did not answer about the project");
+    const info = await this.#must<{ default_branch: string }>(`/repos/${repo}`, token, "the project");
     const branch = info.default_branch;
-    const head = await this.#get<{ sha: string }>(`/repos/${repo}/commits/${branch}`, token);
-    if (head === undefined) throw new Error("GitHub did not answer about the main line");
+    const head = await this.#must<{ sha: string }>(
+      `/repos/${repo}/commits/${branch}`,
+      token,
+      "the main line",
+    );
     const sha = head.sha;
 
     const rules = await this.#get<{ type: string }[]>(`/repos/${repo}/rules/branches/${branch}`, token);

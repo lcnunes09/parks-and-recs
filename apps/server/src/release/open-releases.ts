@@ -27,6 +27,8 @@ export function openReleases(
   installedVersion: () => string | null = () => null,
   /** This computer's own name, when the owner set one. */
   computerName?: string,
+  /** Where a failed read is told to the terminal. */
+  log?: (line: string) => void,
 ): Releases | undefined {
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- path from the owner's own office.env
   if (!existsSync(rosa.keyFile)) return undefined;
@@ -35,7 +37,13 @@ export function openReleases(
   const ledger = new ApprovalLedger(now);
   const history = ReleaseHistory.open(new Database(dbPath), now);
   const github = new GitHubApi({ appId: rosa.appId, privateKeyPem, fetch: fetchFn, now });
-  const door = new ReleaseDoor({ github, ledger, history, allowList: rosa.repos });
+  const door = new ReleaseDoor({
+    github,
+    ledger,
+    history,
+    allowList: rosa.repos,
+    ...(log === undefined ? {} : { log }),
+  });
   const desk = new ReleaseDesk({ door, ledger, newId: () => randomBytes(8).toString("hex"), now });
   // The install status only ever reads, and only the projects on Rosa's list.
   const installs = new InstallWatch({

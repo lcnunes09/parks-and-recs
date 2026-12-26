@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { GitHubRefusal } from "./github-port.ts";
+import { GitHubRefusal, RosaSetupError } from "./github-port.ts";
 import { callAllowed, GitHubApi } from "./github-api.ts";
 
 const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -257,14 +257,46 @@ describe("GitHubApi", () => {
     expect(error).not.toBeInstanceOf(GitHubRefusal);
   });
 
-  it("says GitHub did not answer when the project or its main line cannot be read", async () => {
+  it("says which answer it got when the project or its main line cannot be read", async () => {
     let noInfo = healthyRoutes();
     noInfo = without(noInfo, "GET /repos/o/r");
-    await expect(api(noInfo).github.inspect("o/r")).rejects.toThrow(/did not answer/);
+    await expect(api(noInfo).github.inspect("o/r")).rejects.toThrow(
+      /answered 404 when Rosa read the project/,
+    );
     let noHead = healthyRoutes();
     noHead = without(noHead, "GET /repos/o/main");
     noHead = without(noHead, "GET /repos/o/r/commits/main");
-    await expect(api(noHead).github.inspect("o/r")).rejects.toThrow(/did not answer/);
+    await expect(api(noHead).github.inspect("o/r")).rejects.toThrow(
+      /answered 404 when Rosa read the main line/,
+    );
+    await expect(api(noHead).github.headOf("o/r")).rejects.toThrow(
+      /answered 404 when Rosa read the main line/,
+    );
+  });
+
+  it("says the sign-in was refused, not that the App is missing, when GitHub answers 401", async () => {
+    const routes = healthyRoutes({
+      "GET /repos/o/r/installation": { status: 401, body: { message: "bad" } },
+    });
+    const error = await api(routes)
+      .github.inspect("o/r")
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RosaSetupError);
+    expect((error as Error).message).toMatch(/refused Rosa's App sign-in.*App ID.*clock/);
+  });
+
+  it("says the key file is not a usable key, without printing any of it", async () => {
+    const { fetchFn } = fakeFetch(healthyRoutes());
+    const broken = new GitHubApi({
+      appId: "123",
+      privateKeyPem: "-----BEGIN PRIVATE KEY-----\nSECRETTEXT\n-----END PRIVATE KEY-----",
+      fetch: fetchFn,
+      now: () => 1_700_000_000_000,
+    });
+    const error = await broken.inspect("o/r").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RosaSetupError);
+    expect((error as Error).message).toMatch(/key file could not be used to sign in/);
+    expect((error as Error).message).not.toMatch(/SECRETTEXT/);
   });
 
   it("an unreadable rule counts as 'can bypass' too", async () => {
