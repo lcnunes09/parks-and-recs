@@ -85,6 +85,25 @@
 - **Not built:** the relay self-count of rules reads. The relay has no self-count yet (relay usage watch is a
   separate change), so this waits for it.
 
+## Real cloud check (2026-12-26, from a cloud thread in this project's own environment)
+
+- **Proven.** The installed reporter's `rules` command read the signed rules from the live relay with the cloud key:
+  it checked the signature, printed "rules v10", printed the fixed "adds to, never replaces" line first, exited 0,
+  and wrote the highest number read (1) into its memory file. The relay's rules route answered 200 with the cloud key
+  and no read key, as decision 3's fallback says.
+- **Proven in a throwaway home folder.** Running the bundled reporter's `install` there placed the permanent line
+  between the two markers, with the fixed rules and no address or key.
+- **Not proven (task 1.0).** The real home folder of this cloud computer held no placed file: its setup ran an older
+  installed reporter, and the session-start refresh only swaps the reporter, it does not place the line. Because the
+  line was absent, and this session had already started, no thread here can show whether a cloud thread loads that
+  file. It needs one new thread started after a fresh cloud setup run (the same environment, a new thread, asked to
+  repeat the first fixed rule). Until then the pasted line stays the documented fallback.
+- **Gap found.** A computer that already has a reporter never gets the line until its setup runs `install` again.
+  Either the refresh should call the line placer too, or the release notes must say a new cloud setup run is needed.
+- **Still open.** The relay self-count of rules reads (waits for the relay usage watch change), and the office
+  display of which rules version each project read (tasks 4.2 report, 5.1, 5.2: the reporter does not yet send the
+  version; the Connections words need the UX designer's drawing first).
+
 ## Review fixes (2026-12-26)
 
 - The fetch never follows a redirect (`redirect: "error"`) and refuses an answer from another address.
