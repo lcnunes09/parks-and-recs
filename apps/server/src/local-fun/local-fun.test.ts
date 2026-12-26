@@ -35,6 +35,13 @@ function make(options: { probe?: Probe; cap?: number; settings?: LocalFunSetting
 const ON: LocalFunSettings = { on: true, mode: "backup", choices: false };
 
 describe("LocalFun", () => {
+  it("does not look again when Check is pressed twice within a couple of seconds", async () => {
+    const { local, check } = make({ settings: ON });
+    await local.check();
+    await local.check();
+    expect(check).toHaveBeenCalledTimes(1);
+  });
+
   it("names the model and the time of the last check, for the card's facts line", async () => {
     const { local } = make();
     expect(local.view()).toMatchObject({ model: "qwen3:14b" });

@@ -9,6 +9,9 @@ import { localDay } from "@parks-and-recs/core";
 import type { LocalCalls } from "./local-calls.ts";
 import type { LocalSettings } from "./local-settings.ts";
 
+/** Check pressed again sooner than this gives the earlier answer, so a held button cannot hammer the service. */
+const CHECK_EVERY_MS = 2_000;
+
 /** The part of `LocalHealth` the service uses. */
 export interface HealthPort {
   current(): Probe | undefined;
@@ -56,6 +59,7 @@ export interface LocalFunView {
 export class LocalFun {
   readonly #deps: LocalFunDeps;
   #writing = false;
+  #lastCheckAt: number | undefined;
   /** The switches, read from the file once: office life asks every simulated second, which must not touch the disk. */
   #settings: LocalFunSettings | undefined;
 
@@ -108,8 +112,13 @@ export class LocalFun {
     this.#deps.changed();
   }
 
-  /** The Check button. */
+  /** The Check button. Pressed again within two seconds, it gives the answer it already has. */
   async check(): Promise<Probe> {
+    const now = this.#deps.now();
+    const recent = this.#lastCheckAt !== undefined && now - this.#lastCheckAt < CHECK_EVERY_MS;
+    const known = this.#deps.health.current();
+    if (recent && known !== undefined) return known;
+    this.#lastCheckAt = now;
     const probe = await this.#deps.health.check();
     this.#deps.changed();
     return probe;

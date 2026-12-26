@@ -43,6 +43,8 @@ export interface ControlTowerTabProps {
   /** Local fun on this computer (local-fun-writer). Left out by an older office, there is no card. */
   readonly localFun?: LocalFunView | undefined;
   readonly localFunActions?: LocalFunActions;
+  /** The last Local fun switch could not be saved. */
+  readonly localFunFailed?: boolean;
   /** A phone shows the card without Show or Copy. */
   readonly phone?: boolean;
   /** Rosa's releases: the Releases table shows each project she may release. Left out, there is no table. */
@@ -78,6 +80,7 @@ export function ControlTowerTab({
   codeResult,
   localFun,
   localFunActions,
+  localFunFailed = false,
   phone = false,
   releases,
   onCheckInstall,
@@ -106,6 +109,7 @@ export function ControlTowerTab({
           view={localFun}
           now={now}
           phone={phone}
+          failed={localFunFailed}
           {...(localFunActions ? { actions: localFunActions } : {})}
         />
       )}

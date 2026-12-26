@@ -117,6 +117,7 @@ describe("Local fun in the connection", () => {
       localFun: view,
     });
     expect(parseMessage(JSON.stringify({ type: "local_fun", localFun: { chip: "red" } }))).toBeUndefined();
+    expect(parseMessage(JSON.stringify({ type: "local_fun_failed" }))).toEqual({ type: "local_fun_failed" });
   });
 
   it("sends the switches and Check as the office expects them, only on a live connection", () => {

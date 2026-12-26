@@ -275,6 +275,11 @@ describe("office store", () => {
     expect(store.getState().localFun).toEqual(view);
     store.getState().apply({ type: "local_fun", localFun: { ...view, chip: "writing" } });
     expect(store.getState().localFun?.chip).toBe("writing");
+    expect(store.getState().localFunFailed).toBe(false);
+    store.getState().apply({ type: "local_fun_failed" });
+    expect(store.getState().localFunFailed).toBe(true);
+    store.getState().apply({ type: "local_fun", localFun: view }); // the next good picture clears it
+    expect(store.getState().localFunFailed).toBe(false);
   });
 
   it("marks the star, each wallet and the latest thought on the rows while the fun budget is on", () => {

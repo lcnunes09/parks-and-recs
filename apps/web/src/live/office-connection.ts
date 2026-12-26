@@ -132,6 +132,8 @@ export type ConnectionEvent =
   | { readonly type: "office_code"; readonly officeCode: OfficeCodeView }
   /** Local fun changed: a switch moved, the chip changed, a line was written. */
   | { readonly type: "local_fun"; readonly localFun: LocalFunView }
+  /** A Local fun switch could not be saved on this computer. Nothing changed. */
+  | { readonly type: "local_fun_failed" }
   /** A release card opened, changed or closed. */
   | { readonly type: "releases"; readonly releases: ReleasesView }
   /** The library changed: its cards again. */
@@ -496,6 +498,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     const officeCode = parseOfficeCodeView(message.officeCode);
     return officeCode === undefined ? undefined : { type: "office_code", officeCode };
   }
+  if (message.type === "local_fun_failed") return { type: "local_fun_failed" };
   if (message.type === "local_fun") {
     const localFun = parseLocalFunView(message.localFun);
     return localFun === undefined ? undefined : { type: "local_fun", localFun };

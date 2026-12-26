@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { agoWords } from "@parks-and-recs/core";
 import {
   chipWords,
@@ -22,6 +22,8 @@ export interface LocalFunCardProps {
   readonly actions?: LocalFunActions;
   /** A phone shows one column with the chip under the title and tall controls. */
   readonly phone?: boolean;
+  /** The last switch could not be saved by the office. */
+  readonly failed?: boolean;
 }
 
 /** One small shape per state, so the chip reads without colour. The word carries the meaning. */
@@ -58,10 +60,15 @@ function Switch({
  * works with the paid model, the facts, Check and the setup guide, and the second switch for free-time choices.
  * Everything is off until the owner turns it on, and nothing here is ever red: a stopped service is amber.
  */
-export function LocalFunCard({ view, now, actions, phone = false }: LocalFunCardProps) {
+export function LocalFunCard({ view, now, actions, phone = false, failed = false }: LocalFunCardProps) {
   const [asking, setAsking] = useState(false);
   const [routine, setRoutine] = useState(false);
   const [guide, setGuide] = useState(false);
+  // One quiet announcement per settled state; the short Writing flicker is never read out.
+  const [announced, setAnnounced] = useState<LocalChip>(view.chip);
+  useEffect(() => {
+    if (view.chip !== "writing") setAnnounced(view.chip);
+  }, [view.chip]);
   const change = (patch: LocalFunChange) => {
     actions?.change(patch);
   };
@@ -84,11 +91,13 @@ export function LocalFunCard({ view, now, actions, phone = false }: LocalFunCard
         <span
           className="local-chip"
           data-state={view.chip}
-          aria-live="polite"
           data-label={`Local fun state: ${chipWords(view.chip)}`}
         >
           <i aria-hidden="true">{SHAPE[view.chip]}</i>
           {chipWords(view.chip)}
+        </span>
+        <span className="sr-only" aria-live="polite" data-testid="local-fun-announce">
+          {`Local fun: ${chipWords(announced)}`}
         </span>
         <Switch
           label="Local fun"
@@ -111,7 +120,10 @@ export function LocalFunCard({ view, now, actions, phone = false }: LocalFunCard
         <div>
           <b>Closed off, always.</b>
           <ul>
-            <li>No internet, no access to your folders, answers only to this computer.</li>
+            <li>
+              Only talks to a service on this computer. The setup guide gives it no internet and no access to
+              your folders.
+            </li>
             <li>What they say only plays out in the office.</li>
             <li>Requests are only ever answers; nothing is done on its own.</li>
           </ul>
@@ -230,6 +242,11 @@ export function LocalFunCard({ view, now, actions, phone = false }: LocalFunCard
         <p className="hint">
           The steps to set up, test and stop the local service are in <code>docs/local-fun.md</code> in the
           office folder. The office never installs or starts anything by itself.
+        </p>
+      )}
+      {failed && (
+        <p className="local-why" aria-live="polite">
+          That choice could not be saved. Nothing was changed.
         </p>
       )}
       {routine && (

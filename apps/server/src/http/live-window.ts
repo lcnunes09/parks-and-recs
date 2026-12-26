@@ -707,11 +707,16 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (localFun !== undefined) {
         const change = parseLocalFunChange(text);
         if (change !== undefined) {
-          void localFun.change(change);
+          // A switch that could not be saved must never stop the office: say so in plain words to this window.
+          localFun.change(change).catch(() => {
+            send({ type: "local_fun_failed" });
+          });
           return;
         }
         if (parseJson(text)?.type === "local_fun_check") {
-          void localFun.check();
+          localFun.check().catch(() => {
+            send({ type: "local_fun_failed" });
+          });
           return;
         }
       }

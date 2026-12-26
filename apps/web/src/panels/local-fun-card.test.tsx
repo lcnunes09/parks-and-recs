@@ -35,7 +35,25 @@ describe("the Local fun card: its chip and switch", () => {
     const chip = within(card).getByText("Off").closest("[data-state]") as HTMLElement;
     expect(chip.textContent).toContain("Off");
     expect(chip.querySelector("[aria-hidden='true']")).not.toBeNull(); // the shape; the word carries the meaning
-    expect(chip.getAttribute("aria-live")).toBe("polite");
+    expect(chip.getAttribute("aria-live")).toBeNull(); // the chip is not itself announced; one quiet region is
+  });
+
+  it("announces a change of state politely, but not each short Writing flicker", () => {
+    const { rerender } = render(<LocalFunCard view={READY} now={NOW} />);
+    const said = () => screen.getByTestId("local-fun-announce");
+    expect(said().getAttribute("aria-live")).toBe("polite");
+    expect(said().textContent).toBe("Local fun: Ready");
+    rerender(<LocalFunCard view={{ ...READY, chip: "writing" }} now={NOW} />);
+    expect(said().textContent).toBe("Local fun: Ready");
+    rerender(<LocalFunCard view={{ ...READY, chip: "unavailable", reason: "down" }} now={NOW} />);
+    expect(said().textContent).toBe("Local fun: Not available");
+  });
+
+  it("says plainly when a choice could not be saved, and nothing changed", () => {
+    const { rerender } = render(<LocalFunCard view={READY} now={NOW} />);
+    expect(screen.queryByText(/could not be saved/)).toBeNull();
+    rerender(<LocalFunCard view={READY} now={NOW} failed />);
+    expect(screen.getByText("That choice could not be saved. Nothing was changed.")).toBeTruthy();
   });
 
   it("says Ready and Writing in words, and Not available in amber, never red", () => {
@@ -95,7 +113,8 @@ describe("the Local fun card: the firm rules", () => {
   it("always shows the fixed note, with no switch or button beside it", () => {
     setup(OFF);
     const note = screen.getByRole("note", { name: "Closed off, always" });
-    expect(note.textContent).toMatch(/No internet, no access to your folders, answers only to this computer/);
+    expect(note.textContent).toMatch(/Only talks to a service on this computer/);
+    expect(note.textContent).toMatch(/The setup guide gives it no internet and no access to your folders/);
     expect(note.textContent).toMatch(/What they say only plays out in the office/);
     expect(note.textContent).toMatch(/Requests are only ever answers; nothing is done on its own/);
     expect(note.textContent).toMatch(/No setting changes this/);

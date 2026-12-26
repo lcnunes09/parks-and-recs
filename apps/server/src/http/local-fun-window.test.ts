@@ -27,7 +27,7 @@ const VIEW: LocalFunView = {
   model: "qwen3:14b",
 };
 
-async function setup() {
+async function setup(options: { failing?: boolean } = {}) {
   const port = await freePort();
   const log = SqliteEventLog.open(":memory:");
   const bus = new InProcessEventBus<OfficeMessage>();
@@ -36,10 +36,12 @@ async function setup() {
   projection.start();
   const calls: string[] = [];
   let view = VIEW;
+  const failing = options.failing === true;
   const localFun = {
     view: () => view,
     change: (patch: Record<string, unknown>) => {
       calls.push(`change ${JSON.stringify(patch)}`);
+      if (failing) return Promise.reject(new Error("disk full"));
       view = { ...view, ...patch };
       bus.publish({ kind: "budget_changed" });
       return Promise.resolve();
@@ -147,6 +149,28 @@ describe("Local fun in a window", () => {
     socket.send(JSON.stringify({ type: "local_fun_check" }));
     await eventually(() => {
       expect(calls).toEqual(["check"]);
+    });
+  });
+
+  it("says so in plain words, to that window only, when a switch could not be saved, and keeps running", async () => {
+    const { port } = await setup({ failing: true });
+    const asking = await openWindow(port);
+    const other = await openWindow(port);
+    await eventually(() => {
+      expect(asking.received).toHaveLength(1);
+      expect(other.received).toHaveLength(1);
+    });
+
+    asking.socket.send(JSON.stringify({ type: "local_fun_change", change: { on: true } }));
+
+    await eventually(() => {
+      expect(asking.received.some((m) => m.type === "local_fun_failed")).toBe(true);
+    });
+    expect(other.received.some((m) => m.type === "local_fun_failed")).toBe(false);
+    // The office is still up and answers the next message.
+    asking.socket.send(JSON.stringify({ type: "local_fun_check" }));
+    await eventually(() => {
+      expect(asking.received.length).toBeGreaterThan(1);
     });
   });
 });

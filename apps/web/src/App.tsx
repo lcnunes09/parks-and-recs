@@ -224,6 +224,7 @@ export function App({
   const alerts = useStore(store, (s) => s.alerts);
   const officeCode = useStore(store, (s) => s.officeCode);
   const localFun = useStore(store, (s) => s.localFun);
+  const localFunFailed = useStore(store, (s) => s.localFunFailed);
   const pullRequests = useStore(store, (s) => s.pullRequests);
   // What GitHub says about each pull request, so merged or closed work moves to the Archive (and is never counted).
   const pullRequestFacts = useMemo(() => pullRequestFactsOf(pullRequests.records), [pullRequests.records]);
@@ -698,6 +699,7 @@ export function App({
                 plan={plan}
                 officeCode={officeCode}
                 localFun={localFun}
+                localFunFailed={localFunFailed}
                 {...(localFunActions ? { localFunActions } : {})}
                 codeResult={codeResult}
                 phone={narrow}

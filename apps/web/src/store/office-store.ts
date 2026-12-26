@@ -115,6 +115,8 @@ export interface OfficeState {
   readonly officeCode: OfficeCodeView;
   /** Local fun on this computer, as the office keeps it. Nothing until an office that knows it sends it. */
   readonly localFun: LocalFunView | undefined;
+  /** The last Local fun switch could not be saved; cleared by the next picture from the office. */
+  readonly localFunFailed: boolean;
   /** Rosa's releases, as the office keeps them (rosa-releases-any-project). */
   readonly releases: ReleasesView;
   /** What is and is not connected, for the Connections card. Nothing until an office that knows sends it. */
@@ -221,6 +223,7 @@ export function createOfficeStore({
     showUnderRefused: undefined,
     officeCode: NO_OFFICE_CODE,
     localFun: undefined,
+    localFunFailed: false,
     releases: NO_RELEASES,
     connections: undefined,
     library: [],
@@ -269,6 +272,7 @@ export function createOfficeStore({
             projectAliases: event.projectAliases ?? {},
             officeCode: event.officeCode ?? NO_OFFICE_CODE,
             localFun: event.localFun,
+            localFunFailed: false,
             releases: event.releases ?? NO_RELEASES,
             connections: event.connections,
             library: event.library ?? [],
@@ -307,7 +311,10 @@ export function createOfficeStore({
           set({ officeCode: event.officeCode });
           return;
         case "local_fun":
-          set({ localFun: event.localFun });
+          set({ localFun: event.localFun, localFunFailed: false });
+          return;
+        case "local_fun_failed":
+          set({ localFunFailed: true });
           return;
         case "code_result":
           set({
