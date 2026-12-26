@@ -3,6 +3,10 @@ import { agoWords } from "@parks-and-recs/core";
 import {
   chipWords,
   notAvailableWords,
+  notShownWords,
+  treatmentWords,
+  type FreeTimeLogRow,
+  type FreeTimeView,
   type LocalChip,
   type LocalFunChange,
   type LocalFunView,
@@ -24,7 +28,16 @@ export interface LocalFunCardProps {
   readonly phone?: boolean;
   /** The last switch could not be saved by the office. */
   readonly failed?: boolean;
+  /** What free agents chose lately. Left out by an older office, and then the log is simply not drawn. */
+  readonly freeTime?: FreeTimeView;
+  /** Turns an agent id into the name people know; an id nobody knows is shown as it is. */
+  readonly agentName?: (id: string) => string;
 }
+
+/** The log shows this many rows first, and "See more" opens the rest (the office keeps fifty). */
+const LOG_FIRST = 5;
+const SAME = (id: string): string => id;
+const SHOWN_SHAPE = { as_written: "✓", filed_as_request: "✉", not_shown: "–" } as const;
 
 /** One small shape per state, so the chip reads without colour. The word carries the meaning. */
 const SHAPE: Record<LocalChip, string> = { off: "○", ready: "●", writing: "✎", unavailable: "!" };
@@ -60,7 +73,15 @@ function Switch({
  * works with the paid model, the facts, Check and the setup guide, and the second switch for free-time choices.
  * Everything is off until the owner turns it on, and nothing here is ever red: a stopped service is amber.
  */
-export function LocalFunCard({ view, now, actions, phone = false, failed = false }: LocalFunCardProps) {
+export function LocalFunCard({
+  view,
+  now,
+  actions,
+  phone = false,
+  failed = false,
+  freeTime,
+  agentName = SAME,
+}: LocalFunCardProps) {
   const [asking, setAsking] = useState(false);
   const [routine, setRoutine] = useState(false);
   const [guide, setGuide] = useState(false);
@@ -264,6 +285,9 @@ export function LocalFunCard({ view, now, actions, phone = false, failed = false
           ? "They say what they want; the office shows it as well as it can. Nothing leaves the office."
           : "Needs Local fun on."}
       </p>
+      {freeTime !== undefined && (
+        <FreeTimeLog freeTime={freeTime} agentName={agentName} greyed={!view.on} phone={phone} />
+      )}
     </section>
   );
 }
@@ -298,5 +322,97 @@ function ModeCard({
         <span className="hint">{children}</span>
       </span>
     </label>
+  );
+}
+
+const clock = (at: number): string =>
+  new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+/**
+ * The Free-time log: what free agents chose lately, newest first. Every word is shown as plain text (never as a
+ * link or markup), the way the office showed it is a word plus a shape, and wishes the office did not show are
+ * only counted, never listed.
+ */
+function FreeTimeLog({
+  freeTime,
+  agentName,
+  greyed,
+  phone,
+}: {
+  readonly freeTime: FreeTimeView;
+  readonly agentName: (id: string) => string;
+  readonly greyed: boolean;
+  readonly phone: boolean;
+}) {
+  const [all, setAll] = useState(false);
+  const [shown, setShown] = useState(false);
+  const rows = all ? freeTime.log : freeTime.log.slice(0, LOG_FIRST);
+  const more = freeTime.log.length > LOG_FIRST;
+  const quiet = notShownWords(freeTime.notShownToday);
+  return (
+    <div className={`free-time-log${greyed ? " greyed" : ""}${phone ? " phone" : ""}`}>
+      <div className="log-top">
+        <h4>Free-time log</h4>
+        {freeTime.log.length > 0 && (
+          <button
+            type="button"
+            className="log-toggle"
+            aria-expanded={shown}
+            onClick={() => {
+              setShown(!shown);
+            }}
+          >
+            {shown ? "Hide log" : "Show log"}
+          </button>
+        )}
+      </div>
+      {freeTime.log.length === 0 && (
+        <p className="hint">Nothing yet. When free agents choose what to do, it shows here.</p>
+      )}
+      {shown && freeTime.log.length > 0 && (
+        <ul className="log-rows" aria-label="Free-time log">
+          {rows.map((row) => (
+            <LogRow
+              key={`${row.agent}-${String(row.at)}-${row.label}`}
+              row={row}
+              name={agentName(row.agent)}
+            />
+          ))}
+        </ul>
+      )}
+      {shown && more && (
+        <button
+          type="button"
+          className="log-more"
+          aria-expanded={all}
+          onClick={() => {
+            setAll(!all);
+          }}
+        >
+          {all ? "Show fewer" : "See more"}
+        </button>
+      )}
+      {quiet !== undefined && <p className="hint log-quiet">{quiet}</p>}
+    </div>
+  );
+}
+
+function LogRow({ row, name }: { readonly row: FreeTimeLogRow; readonly name: string }) {
+  return (
+    <li className="log-row">
+      <div className="log-head">
+        <span className="log-who">{name}</span>
+        <span className="log-treatment" data-treatment={row.treatment}>
+          <i aria-hidden="true">{SHOWN_SHAPE[row.treatment]}</i>
+          {treatmentWords(row.treatment)}
+        </span>
+        <span className="local-mark">local</span>
+        <time className="log-when" dateTime={new Date(row.at).toISOString()}>
+          {clock(row.at)}
+        </time>
+      </div>
+      <p className="log-what">{`\u201C${row.label}\u201D`}</p>
+      <p className="log-where">{row.place}</p>
+    </li>
   );
 }

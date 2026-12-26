@@ -16,7 +16,7 @@
  */
 
 /** How many CI machines run the browser tests at once. When a group goes over budget, raise this and the CI matrix. */
-export const GROUP_COUNT = 6;
+export const GROUP_COUNT = 7;
 
 /** The names CI passes as E2E_GROUP, in the same order as the matrix in .github/workflows/ci.yml. */
 export const GROUP_NAMES: readonly string[] = Array.from({ length: GROUP_COUNT }, (_, i) => `group-${i + 1}`);
@@ -55,6 +55,7 @@ export const E2E_FILE_SECONDS: Readonly<Record<string, number>> = {
   "answers.spec.ts": 28,
   "connections-design.spec.ts": 26,
   "local-fun-design.spec.ts": 40,
+  "free-time-doing-design.spec.ts": 105,
   "compact-chat-entries.spec.ts": 26,
   "office.spec.ts": 24,
   "filter-popup.spec.ts": 23,

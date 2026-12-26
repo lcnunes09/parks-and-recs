@@ -338,6 +338,23 @@ h3,
   box-shadow: 0 2px 6px rgb(0 0 0 / 15%);
 }
 
+/* The bubble's tail: a small diamond tucked under the bubble, its point towards the name tag and the agent. */
+.tag .bubble-tail {
+  width: 12px;
+  height: 12px;
+  margin-top: -11px;
+  background: #ffffff;
+  box-shadow: 2px 2px 3px rgb(0 0 0 / 10%);
+  transform: rotate(45deg) translate(-1px, -1px);
+  pointer-events: none;
+}
+
+.tag-waiting .bubble-tail {
+  background: #fff1e3;
+  border-right: 2px solid #f08a24;
+  border-bottom: 2px solid #f08a24;
+}
+
 .tag-waiting .bubble {
   background: #fff1e3;
   border: 2px solid #f08a24;
@@ -4174,8 +4191,23 @@ a.thread-link {
   font-size: 11px;
 }
 
+/* Paid fun lines: a yellow pill with the words, the pair of the blue local mark, with a gap after the name. */
 .chat .msg .entry .fun-mark {
-  color: var(--muted);
+  margin-left: 5px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--local-warn-fill);
+  color: var(--local-warn-ink);
+  font-size: 11px;
+}
+
+/* Local fun: a line the model on this computer wrote. Blue (as the Writing chip), always with the word. */
+.chat .msg .entry .local-mark {
+  margin-left: 5px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--local-write-fill);
+  color: var(--local-write-ink);
   font-size: 11px;
 }
 
@@ -7096,6 +7128,106 @@ li.merged .ready-meta {
   border: 0;
   border-top: 1px solid var(--line);
   margin: 0.8rem 0 0.6rem;
+}
+/* The Free-time log (local-free-time-choices): one row per choice, words plus a shape, nothing red. */
+.free-time-log {
+  margin-top: 0.8rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.6rem;
+}
+.free-time-log h4 {
+  margin: 0 0 0.3rem;
+}
+.log-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.log-toggle {
+  border-radius: 999px;
+  padding: 0.15rem 0.8rem;
+  font-size: 0.78rem;
+}
+.log-rows {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+/* One entry, three lines (as drawn): name with its chip, mark and time; the words in quotes; the place. */
+.log-row {
+  display: grid;
+  gap: 0.1rem;
+  font-size: 0.8rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.log-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.45rem;
+}
+.log-who {
+  font-weight: 700;
+}
+.log-head .log-when {
+  margin-left: auto;
+}
+.log-what {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.log-where {
+  margin: 0;
+}
+.log-treatment {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 0.72rem;
+}
+.log-treatment[data-treatment="filed_as_request"] {
+  background: var(--local-ready-fill);
+  color: var(--local-ready-ink);
+}
+.log-treatment[data-treatment="not_shown"] {
+  color: var(--muted);
+}
+.log-treatment i {
+  font-style: normal;
+}
+.log-where,
+.log-when {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+.free-time-log .local-mark {
+  font-size: 0.68rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--local-write-fill);
+  color: var(--local-write-ink);
+}
+.log-more {
+  margin-top: 0.4rem;
+}
+.log-quiet {
+  margin: 0.4rem 0 0;
+}
+.free-time-log.phone .log-toggle {
+  min-height: 44px;
+  padding: 0 1rem;
+}
+.free-time-log.phone .log-more {
+  min-height: 44px;
+  width: 100%;
 }
 /* A phone: one column, the chip under the title, buttons across the width, every control 44 px tall. */
 .local-fun.phone .local-top {

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { LocalFunView } from "../office-model/index.ts";
+import type { FreeTimeLogRow, FreeTimeView, LocalFunView } from "../office-model/index.ts";
 import { LocalFunCard } from "./LocalFunCard.tsx";
 import { ControlTowerTab } from "./ControlTowerTab.tsx";
 
@@ -255,5 +255,134 @@ describe("the Local fun card on the Control tower and on a phone", () => {
   it("marks itself for the phone layout so the page can stack it and make every control tall enough", () => {
     setup(READY, { phone: true });
     expect(screen.getByRole("region", { name: "Local fun" }).className).toContain("phone");
+  });
+});
+
+describe("the Free-time log on the Local fun card", () => {
+  const row = (i: number, over: Partial<FreeTimeLogRow> = {}): FreeTimeLogRow => ({
+    agent: i % 2 === 0 ? "sam" : "iris",
+    label: `Thing number ${String(i)}`,
+    treatment: "as_written",
+    place: "on the floor",
+    at: NOW - i * 60_000,
+    ...over,
+  });
+  const names = (id: string) => (id === "sam" ? "Sam" : id === "iris" ? "Iris" : id);
+  const show = (freeTime: FreeTimeView, view: LocalFunView = { ...READY, choices: true }) =>
+    render(<LocalFunCard view={view} now={NOW} freeTime={freeTime} agentName={names} />);
+  const log = () => screen.getByRole("list", { name: "Free-time log" });
+  /** The log starts closed behind a "Show log" button, as drawn; most checks open it first. */
+  const open = () => fireEvent.click(screen.getByRole("button", { name: "Show log" }));
+
+  it("says so in one line when nothing has happened yet", () => {
+    show({ log: [], notShownToday: 0 });
+    expect(screen.getByRole("heading", { name: "Free-time log" })).toBeTruthy();
+    expect(screen.getByText("Nothing yet. When free agents choose what to do, it shows here.")).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Free-time log" })).toBeNull();
+  });
+
+  it("starts closed behind a Show log button, and Hide log closes it again", () => {
+    show({ log: [row(0)], notShownToday: 0 });
+    expect(screen.queryByRole("list", { name: "Free-time log" })).toBeNull();
+    const button = screen.getByRole("button", { name: "Show log" });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(button);
+    expect(log()).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hide log" }).getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Hide log" }));
+    expect(screen.queryByRole("list", { name: "Free-time log" })).toBeNull();
+  });
+
+  it("draws each entry as three lines: name with its chip, the words in quotes, then the place", () => {
+    show({ log: [row(0)], notShownToday: 0 });
+    open();
+    const item = within(log()).getAllByRole("listitem")[0] as HTMLElement;
+    const head = item.querySelector(".log-head");
+    expect(head?.textContent).toContain("Sam");
+    expect(head?.querySelector("[data-treatment]")).not.toBeNull(); // the chip sits next to the name
+    expect(head?.querySelector(".local-mark")).not.toBeNull();
+    expect(head?.querySelector("time")).not.toBeNull();
+    expect(item.querySelector(".log-what")?.textContent).toBe("\u201CThing number 0\u201D");
+    expect(item.querySelector(".log-where")?.textContent).toBe("on the floor");
+  });
+
+  it("lists the last five: who, what they said, how the office showed it, where, when, and the local mark", () => {
+    show({ log: [0, 1, 2, 3, 4, 5, 6].map((i) => row(i)), notShownToday: 0 });
+    open();
+    const items = within(log()).getAllByRole("listitem");
+    expect(items).toHaveLength(5);
+    const first = items[0] as HTMLElement;
+    expect(first.textContent).toContain("Sam");
+    expect(first.textContent).toContain("Thing number 0");
+    expect(within(first).getByText("As written")).toBeTruthy();
+    expect(first.textContent).toContain("on the floor");
+    expect(first.querySelector("time")?.textContent).toMatch(/\d/);
+    expect(within(first).getByText("local")).toBeTruthy();
+    expect(screen.queryByText("Thing number 5")).toBeNull();
+  });
+
+  it("See more opens the rest, up to fifty, and Show fewer closes it again", () => {
+    show({ log: Array.from({ length: 50 }, (_, i) => row(i)), notShownToday: 0 });
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "See more" }));
+    expect(within(log()).getAllByRole("listitem")).toHaveLength(50);
+    fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+    expect(within(log()).getAllByRole("listitem")).toHaveLength(5);
+  });
+
+  it("has no See more when there is nothing more to see", () => {
+    show({ log: [row(0), row(1)], notShownToday: 0 });
+    open();
+    expect(screen.queryByRole("button", { name: "See more" })).toBeNull();
+  });
+
+  it("names the three ways in words, with a shape, so colour never carries it", () => {
+    show({
+      log: [
+        row(0),
+        row(1, { treatment: "filed_as_request", requestId: "r1", place: "outside the office" }),
+        row(2, { treatment: "not_shown" }),
+      ],
+      notShownToday: 0,
+    });
+    open();
+    const chips = ["As written", "Filed as request", "Not shown"].map((word) => screen.getByText(word));
+    for (const chip of chips)
+      expect(chip.closest("[data-treatment]")?.querySelector("[aria-hidden='true']")).not.toBeNull();
+  });
+
+  it("shows words as plain text, never as a link or markup", () => {
+    show({ log: [row(0, { label: "<b>bold</b> https://example.com" })], notShownToday: 0 });
+    open();
+    const item = within(log()).getAllByRole("listitem")[0] as HTMLElement;
+    expect(item.querySelector("b")).toBeNull();
+    expect(item.querySelector("a")).toBeNull();
+    expect(item.textContent).toContain("<b>bold</b> https://example.com");
+  });
+
+  it("counts the wishes that were not shown today, quietly, and lists none of them", () => {
+    show({ log: [row(0)], notShownToday: 3 });
+    expect(screen.getByText("3 wishes were not shown today.")).toBeTruthy();
+    show({ log: [row(0)], notShownToday: 0 });
+    expect(screen.getAllByText(/not shown today/)).toHaveLength(1);
+  });
+
+  it("falls back to the id for someone who has left the roster", () => {
+    show({ log: [row(0, { agent: "ghost" })], notShownToday: 0 });
+    open();
+    expect(within(log()).getAllByRole("listitem")[0]?.textContent).toContain("ghost");
+  });
+
+  it("is greyed but still readable while Local fun is off", () => {
+    show({ log: [row(0)], notShownToday: 0 }, OFF);
+    open();
+    const section = screen.getByRole("heading", { name: "Free-time log" }).closest(".free-time-log");
+    expect(section?.className).toContain("greyed");
+    expect(screen.getByText("\u201CThing number 0\u201D")).toBeTruthy();
+  });
+
+  it("is left out by an older office that does not send it", () => {
+    render(<LocalFunCard view={READY} now={NOW} />);
+    expect(screen.queryByRole("heading", { name: "Free-time log" })).toBeNull();
   });
 });

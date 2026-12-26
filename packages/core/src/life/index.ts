@@ -43,8 +43,10 @@ export {
   type Food,
   type LifeRow,
   type Plan,
+  type Wish,
   type World,
 } from "./step.ts";
+export { aboutToChoose, ASK_AHEAD_SECONDS, roomFacts, type RoomFacts } from "./wish-request.ts";
 export { isClick, lifeClock } from "./input.ts";
 export { PLANTERS, PLANTS, wingPlants } from "./obstacles.ts";
 export { MOODS, moodOf, moodWord, type Mood } from "./mood.ts";

@@ -47,7 +47,7 @@ export interface WishAsker {
 export interface Gate {
   settings(): LocalFunSettings;
   available(): boolean;
-  run<T>(call: () => Promise<T>): Promise<T>;
+  run<T>(call: () => Promise<T>, usable?: (result: T) => boolean): Promise<T>;
 }
 
 export interface FreeTimeDeps {
@@ -76,6 +76,25 @@ export interface WishRequest {
   readonly floorTaken: readonly Point[];
   /** Free teammates (not working), by roster id and name. */
   readonly free: readonly { readonly id: string; readonly name: string }[];
+}
+
+/** One row of the Free-time log, as a window shows it: words and a time, never a prompt or a model answer. */
+export interface FreeTimeLogRow {
+  readonly agent: string;
+  readonly label: string;
+  readonly treatment: FreeChoice["treatment"];
+  readonly place: string;
+  readonly at: number;
+  /** Set when the wish was filed as a request, so the log can point to it. */
+  readonly requestId?: string;
+}
+
+/** What a window is told about free-time choices. */
+export interface FreeTimeView {
+  /** The last fifty choices, newest first. */
+  readonly log: readonly FreeTimeLogRow[];
+  /** Wishes the office did not show today (refused): only a count, never the words. */
+  readonly notShownToday: number;
 }
 
 export interface WishMade {
@@ -111,6 +130,11 @@ export class FreeTime {
     return settings.on && settings.choices;
   }
 
+  /** Whether free-time choices are switched on, so office life knows whether to ask at all. */
+  on(): boolean {
+    return this.#choicesOn();
+  }
+
   #save(next: FreeTimeState): void {
     this.#state = next;
     this.#deps.store.write(next);
@@ -139,6 +163,21 @@ export class FreeTime {
 
   choices(): readonly FreeChoice[] {
     return this.#state.choices;
+  }
+
+  /** The Free-time log and its quiet count, for the windows. */
+  view(): FreeTimeView {
+    const log = [...this.#state.choices]
+      .reverse()
+      .map(({ agent, label, treatment, place, at, requestId }): FreeTimeLogRow => ({
+        agent,
+        label,
+        treatment,
+        place,
+        at,
+        ...(requestId === undefined ? {} : { requestId }),
+      }));
+    return { log, notShownToday: this.refusedToday() };
   }
 
   /** How many wishes the office refused today, a count only. */
@@ -184,7 +223,10 @@ export class FreeTime {
 
     let answer: unknown;
     try {
-      answer = await gate.run(() => this.#deps.asker.ask(prompt, WISH_TOKENS));
+      answer = await gate.run(
+        () => this.#deps.asker.ask(prompt, WISH_TOKENS),
+        (made) => made !== undefined,
+      );
     } catch {
       return undefined;
     }
