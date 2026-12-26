@@ -149,7 +149,8 @@ function Message({
         {who.role !== undefined && <span className="chat-role">{who.role}</span>}
         {who.toName !== undefined && <span className="to">{` → ${who.toName}`}</span>}
         {line.cloud === true && <CloudIcon />}
-        {line.fun === true && <span className="fun-mark">fun tokens</span>}{" "}
+        {line.fun === true && <span className="fun-mark">fun tokens</span>}
+        {line.local === true && <span className="local-mark">local</span>}{" "}
         <span className={line.kind === "social" ? "bubble" : line.kind}>
           <Words line={line} />
         </span>

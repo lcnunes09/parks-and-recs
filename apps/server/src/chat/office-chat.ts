@@ -96,7 +96,7 @@ export function startOfficeChat(deps: OfficeChatDeps): OfficeChat {
           if (text !== undefined) add({ at: message.at, from: move.agent, text, kind: "life" });
         }
         // Lines said at a meeting: kept together by their conversation, with where it was.
-        for (const { speaker, text, fun, spot, conversation } of message.said) {
+        for (const { speaker, text, fun, source, spot, conversation } of message.said) {
           const place = spotWords(spot);
           add({
             at: message.at,
@@ -106,6 +106,7 @@ export function startOfficeChat(deps: OfficeChatDeps): OfficeChat {
             conversation,
             place,
             ...(fun ? { fun } : {}),
+            ...(source === "local" ? { local: true as const } : {}),
           });
         }
         return;

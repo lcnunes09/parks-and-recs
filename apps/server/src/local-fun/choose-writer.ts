@@ -5,7 +5,7 @@ import type { Route, Writer, WriterAnswer, WriteOptions } from "../budget/fun-de
 export interface LocalGate {
   settings(): LocalFunSettings;
   available(): boolean;
-  run<T>(call: () => Promise<T>): Promise<T>;
+  run<T>(call: () => Promise<T>, usable?: (result: T) => boolean): Promise<T>;
   refresh(): void;
 }
 
@@ -15,6 +15,10 @@ export interface ChooseWriterDeps {
   readonly local: Writer;
   readonly gate: LocalGate;
 }
+
+/** A local answer the office can use: it ran to its end and holds at least one line. */
+const usableAnswer = (answer: WriterAnswer): boolean =>
+  answer.complete && Array.isArray(answer.lines) && answer.lines.length > 0;
 
 /**
  * Picks the writer for each line from the owner's mode, so `FunDesk` keeps one job and each writer one job:
@@ -47,7 +51,7 @@ export class ChooseWriter implements Writer {
     const { paid, local, gate } = this.#deps;
     const route = this.plan(options.paidRoom);
     if (route === "none") throw new Error("No writer is available.");
-    const viaLocal = () => gate.run(() => local.write(prompt, maxTokens));
+    const viaLocal = () => gate.run(() => local.write(prompt, maxTokens), usableAnswer);
     const viaPaid = () => (paid as Writer).write(prompt, maxTokens);
     if (route === "local") {
       try {

@@ -240,7 +240,15 @@ export function startOfficeLife(deps: OfficeLifeDeps): OfficeLife {
         host.add({ at, id: id("invite", at), kind: "invite", speaker: move.agent, text: line.text });
         deps.bus.publish({
           kind: "invite_said",
-          line: { at, from: move.agent, to: move.with, text: line.text, kind: "social", fun: true },
+          line: {
+            at,
+            from: move.agent,
+            to: move.with,
+            text: line.text,
+            kind: "social",
+            // The model on this computer costs nothing, so its lines carry "local" and never "fun tokens".
+            ...(line.source === "local" ? { local: true as const } : { fun: true as const }),
+          },
         });
       });
     }

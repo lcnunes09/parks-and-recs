@@ -57,6 +57,32 @@ describe("the words for Local fun", () => {
     });
   });
 
+  it("has its own reason and next step for too slow and for answers that were no use", () => {
+    expect(notAvailableWords("slow", "qwen3:14b")).toEqual({
+      reason: "It is too slow right now.",
+      step: "Wait a few minutes or pick a smaller model, then press Check. The speed test in the setup guide shows how fast it is.",
+    });
+    expect(notAvailableWords("unusable", "qwen3:14b")).toEqual({
+      reason: "Its answers were not usable.",
+      step: "Press Check to try again. If it keeps happening, pick another model in the setup guide.",
+    });
+  });
+
+  it("reads the two new reasons from the office, and drops a reason it does not know", () => {
+    const base = {
+      on: true,
+      mode: "backup",
+      choices: false,
+      chip: "unavailable",
+      today: 0,
+      cap: 5,
+      model: "m",
+    };
+    expect(parseLocalFunView({ ...base, reason: "slow" })?.reason).toBe("slow");
+    expect(parseLocalFunView({ ...base, reason: "unusable" })?.reason).toBe("unusable");
+    expect(parseLocalFunView({ ...base, reason: "sad" })?.reason).toBeUndefined();
+  });
+
   it("says the service is not running when the reason is not known yet", () => {
     expect(notAvailableWords(undefined, "m").reason).toBe("The service is not running.");
   });

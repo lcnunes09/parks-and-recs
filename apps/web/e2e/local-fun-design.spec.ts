@@ -197,3 +197,62 @@ for (const view of VIEWS) {
     });
   }
 }
+
+/**
+ * The "local" mark on a chat line (section 33): blue, always with the word, readable in both looks. The office writes
+ * local lines only in a meeting, so one is put into the log; the stylesheet is what is measured.
+ */
+function channels(colour: string): number[] {
+  return (/\(([^)]+)\)/.exec(colour)?.[1] ?? "").split(/[ ,/]+/).map(Number);
+}
+function lightness(colour: string): number {
+  const [r = 0, g = 0, b = 0] = channels(colour).map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+for (const view of VIEWS) {
+  for (const scheme of SCHEMES) {
+    test(`local mark in chat, ${view.name} ${scheme}`, async ({ page }) => {
+      await page.setViewportSize({ width: view.width, height: view.height });
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto(`${office.address}#key=${office.key}`);
+      await expect(page.getByRole("status").first()).toBeVisible();
+      const chat = page.getByRole("region", { name: "Office chat" });
+      const colours = await chat.locator("ol.log").evaluate((log) => {
+        for (const [mark, words] of [
+          ["local-mark", "local"],
+          ["fun-mark", "fun tokens"],
+        ] as const) {
+          const li = document.createElement("li");
+          li.className = "msg social";
+          const entry = document.createElement("div");
+          entry.className = "entry";
+          const name = document.createElement("b");
+          name.textContent = "Priya";
+          const tag = document.createElement("span");
+          tag.className = mark;
+          tag.textContent = words;
+          const bubble = document.createElement("span");
+          bubble.className = "bubble";
+          bubble.textContent = "Tea, then back to it?";
+          entry.append(name, tag, document.createTextNode(" "), bubble);
+          const avatar = document.createElement("span");
+          avatar.className = "avatar";
+          avatar.setAttribute("aria-hidden", "true");
+          li.append(avatar, entry);
+          log.append(li);
+        }
+        const style = getComputedStyle(log.querySelector(".local-mark") as Element);
+        return { fill: style.backgroundColor, text: style.color };
+      });
+      await expect(chat.locator(".local-mark")).toHaveText("local");
+      const [hi = 0, lo = 0] = [lightness(colours.fill), lightness(colours.text)].sort((a, b) => b - a);
+      expect((hi + 0.05) / (lo + 0.05)).toBeGreaterThan(4.5);
+      await chat.scrollIntoViewIfNeeded();
+      await chat.screenshot({ path: `${SHOTS}/local-mark-${view.name}-${scheme}.png` });
+    });
+  }
+}
