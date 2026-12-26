@@ -100,4 +100,38 @@ describe("DeskPlanner", () => {
     planner.plan(regulars);
     expect(writes).toBe(1);
   });
+
+  it("holds the desk of a hire who is missing, so a newcomer never takes it", () => {
+    const planner = new DeskPlanner(SqliteDeskBook.open(":memory:"), () => 1);
+    const first = planner.plan([...regulars, hire("hire-a"), hire("hire-b")]);
+    // hire-a is missing (the relay has not answered) and a new hire arrives.
+    const during = planner.plan([...regulars, hire("hire-b"), hire("hire-c")]);
+    expect(during.desks.get("hire-c")).not.toBe(first.desks.get("hire-a"));
+    const back = planner.plan([...regulars, hire("hire-a"), hire("hire-b"), hire("hire-c")]);
+    expect(back.desks.get("hire-a")).toBe(first.desks.get("hire-a"));
+    expect(back.desks.get("hire-c")).toBe(during.desks.get("hire-c"));
+  });
+
+  it("keeps the built order after a restart when places are added in the same millisecond or the clock goes back", () => {
+    const book = SqliteDeskBook.open(":memory:");
+    let now = 5000;
+    const planner = new DeskPlanner(book, () => now);
+    planner.plan([...regulars, hire("a")]);
+    planner.plan([...regulars, hire("a"), extra("n1"), extra("n2"), extra("n3")]);
+    now = 100; // the clock moved back
+    const planned = planner.plan([
+      ...regulars,
+      hire("a"),
+      extra("n1"),
+      extra("n2"),
+      extra("n3"),
+      extra("r1", "reviewer"),
+      extra("r2", "reviewer"),
+      extra("r3", "reviewer"),
+    ]);
+    const reloaded = new DeskPlanner(book, () => 9999).plan(regulars);
+    expect(reloaded.built).toEqual(planned.built);
+    const stamps = book.loadBuilt().map((entry) => entry.stamp);
+    expect(new Set(stamps).size).toBe(stamps.length);
+  });
 });

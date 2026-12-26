@@ -33,13 +33,17 @@ export class DeskPlanner {
 
   plan(people: readonly SeatPerson[]): DeskPlan {
     const remembered = this.load();
-    const { seats, demand } = seatPeople(people, remembered);
-
-    // A person missing for a moment (the relay has not answered yet) keeps a desk of their own; extras do not.
-    const next = new Map(seats);
-    for (const [id, desk] of remembered) {
-      if (!next.has(id) && !desk.startsWith("pod:") && ![...next.values()].includes(desk)) next.set(id, desk);
-    }
+    // A person missing for a moment (the relay has not answered yet) still holds their desk while everyone is
+    // planned, so a newcomer never takes it; extras do not hold one.
+    const here = new Set(people.map((person) => person.id));
+    const absent: SeatPerson[] = [...remembered]
+      .filter(([id, desk]) => !here.has(id) && !desk.startsWith("pod:"))
+      .map(([id]) => ({ id, role: "generalist", kind: "hire", needsYou: false, lastActive: 0 }));
+    const planned = seatPeople([...people, ...absent], remembered);
+    const absentIds = new Set(absent.map((person) => person.id));
+    const seats = new Map([...planned.seats].filter(([id]) => !absentIds.has(id)));
+    const demand = planned.demand;
+    const next = new Map(planned.seats);
     if (!sameMap(next, remembered)) {
       this.book.saveDesks(next);
       this.remembered = next;
@@ -52,7 +56,9 @@ export class DeskPlanner {
     );
     if (grown.length !== built.length) {
       // One stamp per place, rising in the order they were added, so the stored order is the planned order.
-      const base = this.now() * 1000;
+      // Always above the highest stamp stored, so a tied millisecond or a clock that went back never reorders them.
+      const highest = built.reduce((top, entry) => Math.max(top, entry.stamp), -1);
+      const base = Math.max(this.now() * 1000, highest + 1);
       const known = new Set(built.map((entry) => entry.id));
       const added = grown.filter((id) => !known.has(id)).map((id, index) => ({ id, stamp: base + index }));
       this.built = [...built, ...added];
