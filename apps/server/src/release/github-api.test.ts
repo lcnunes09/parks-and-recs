@@ -329,9 +329,11 @@ describe("GitHubApi", () => {
 
   it("does not call a reply a timeout when the office itself was frozen while waiting", async () => {
     const { fetchFn } = fakeFetch(healthyRoutes());
+    let installationTries = 0;
     let freeze = 0;
     let first = true;
     const slowFirst = ((input: string, init?: RequestInit) => {
+      if (input.endsWith("/installation")) installationTries += 1;
       if (!first) return fetchFn(input, init);
       first = false;
       // GitHub's reply is ready at 45 ms; the 30 ms limit fires "late" because the office was frozen meanwhile.
@@ -357,6 +359,8 @@ describe("GitHubApi", () => {
       sleep: () => Promise.resolve(),
     });
     await expect(github.headOf("o/r")).resolves.toBe(SHA);
+    // The first try was waited for: a retry would have hidden the problem this test is about.
+    expect(installationTries).toBe(1);
   });
 
   it("an unreadable rule counts as 'can bypass' too", async () => {
