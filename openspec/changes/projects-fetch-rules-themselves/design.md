@@ -70,6 +70,18 @@
 13. **Local computers.** `parks-update` and the setup command keep writing the full rules block into the personal
     instructions from the same list (sign-off point 1). No fetch is needed there.
 
+## Check results (recorded by the Builder, 2026-12-26)
+
+- **1.1 relay reach, from a cloud environment.** The signed reporter note route answers with no key. The cloud
+  environment holds no read key: the network proxy adds only the cloud (write) key. Read-key routes (`/notes`,
+  `/seed`, `/library`) answer 401 from there. So decision 3's "behind the read key" cannot work for a cloud reporter.
+  Fallback taken: `GET /rules/current` accepts the cloud key as well as the read key (and the computer key). It is
+  still behind a key, adds no new secret, and the library address is not public. `PUT` stays computer key only.
+- **1.0 a cloud thread loads a placed `~/.claude/CLAUDE.md`.** Not verified: it needs a new thread in a throwaway
+  cloud environment. Until it is, the pasted line stays the documented fallback and `placeLine()` is not promised.
+- **Not built:** the relay self-count of rules reads. The relay has no self-count yet (relay usage watch is a
+  separate change), so this waits for it.
+
 ## Alternatives considered
 
 - **Public rules, no signature.** Simpler, but anyone able to change the relay or the route could change every

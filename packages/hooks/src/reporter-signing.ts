@@ -87,7 +87,7 @@ export function readManifest(text: string): { n: number; sha256: string } | unde
 }
 
 /** Whether `signature` (base64) is genuine for exactly `text` under `publicKey`; false, never an error, on any doubt. */
-function signatureMatches(publicKey: string, text: string, signature: string): boolean {
+export function signatureMatches(publicKey: string, text: string, signature: string): boolean {
   try {
     const key = createPublicKey({ key: Buffer.from(publicKey, "base64"), format: "der", type: "spki" });
     return verify(null, Buffer.from(text), key, Buffer.from(signature, "base64"));

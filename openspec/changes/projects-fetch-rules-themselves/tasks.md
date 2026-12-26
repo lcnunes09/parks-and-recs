@@ -4,13 +4,13 @@
 
 - [ ] 1.0 In a throwaway cloud environment, put a marker sentence in the cloud computer's own `~/.claude/CLAUDE.md`
       and ask a new thread in a repository-less project to repeat it; record whether it was loaded (decides step 3.5)
-- [ ] 1.1 From a real cloud project in another environment (next-game), read the relay's current-note route with the
+- [x] 1.1 From a real cloud project in another environment (next-game), read the relay's current-note route with the
       access the reporter has, and the library route; record the result in this design. If it fails, stop and ask
       the owner (allow the host once, or fall back to the pasted block)
 
 ## 2. One source for the line and rules (test first)
 
-- [ ] 2.1 Failing tests: the fixed line holds no address, key or long encoded string; it holds the six fixed rules and
+- [x] 2.1 Failing tests: the fixed line holds no address, key or long encoded string; it holds the six fixed rules and
       the run-the-command sentence; the guide, the Connections copy and the command render the same constants
 - [ ] 2.2 Add the line constant and the guide version 9 entry; the 18-line test applies to the fetched list
 
