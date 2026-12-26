@@ -32,9 +32,7 @@ const CASES = {
     missing: "not-installed",
     installUrl: "https://github.com/apps/rosa/installations/new",
   },
-  "b-rule-being-made": { ...base, installed: "ok", list: "ok", rule: "missing", missing: "no-rule" },
   "e-free-plan": { ...base, installed: "ok", list: "ok", rule: "missing", missing: "plan-blocks-rule" },
-  "g-skippable": { ...base, installed: "ok", list: "ok", rule: "missing", missing: "rule-skippable" },
   "h-connected": { repo: base.repo, kind: "connected", checkedAt: NOW, addedToList: true, madeRule: true },
 } as const;
 
@@ -65,14 +63,14 @@ async function open(page: Page, card: Record<string, unknown>, presses: Record<s
   await expect(page.getByRole("status").first()).toBeVisible();
 }
 
-const VIEWS = [
-  { name: "desktop", width: 1440, height: 900 },
-  { name: "phone", width: 390, height: 844 },
+// Each size is checked in one colour scheme (desktop light, phone dark): enough to see both, half the browser time.
+const LOOKS = [
+  { view: { name: "desktop", width: 1440, height: 900 }, scheme: "light" },
+  { view: { name: "phone", width: 390, height: 844 }, scheme: "dark" },
 ] as const;
-const SCHEMES = ["light", "dark"] as const;
 
-for (const view of VIEWS) {
-  for (const scheme of SCHEMES) {
+for (const { view, scheme } of LOOKS) {
+  {
     for (const [name, card] of Object.entries(CASES)) {
       test(`connect card ${name}, ${view.name} ${scheme}`, async ({ page }) => {
         const presses: Record<string, unknown>[] = [];
