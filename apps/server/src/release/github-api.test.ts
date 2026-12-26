@@ -669,6 +669,44 @@ describe("GitHub reads survive a short hiccup (spec: A short connection problem 
     expect(missing).toBe(1);
   });
 
+  it("says GitHub was busy, not that the App is missing, when the install look-up gets 503 every time", async () => {
+    let tries = 0;
+    const { github } = make((input) => {
+      if (input.endsWith("/installation")) {
+        tries += 1;
+        return Promise.resolve(ok({ message: "busy" }, 503));
+      }
+      return Promise.resolve(ok({}));
+    });
+    const error = await github.inspect("o/r").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ReleaseReadError);
+    expect(error).not.toBeInstanceOf(GitHubRefusal);
+    expect((error as Error).message).toMatch(/GitHub was busy.*try again.*the App's install/);
+    expect(tries).toBe(4);
+    await expect(github.headOf("o/r")).rejects.toBeInstanceOf(ReleaseReadError);
+  });
+
+  it("still says the App is not installed when GitHub really answers 404", async () => {
+    const { github } = make(() => Promise.resolve(ok({ message: "Not Found" }, 404)));
+    await expect(github.headOf("o/r")).rejects.toBeInstanceOf(GitHubRefusal);
+    await expect(github.inspect("o/r")).resolves.toMatchObject({ installed: false });
+  });
+
+  it("does not read a busy GitHub as an empty answer in any later read step", async () => {
+    for (const status of [502, 503, 504]) {
+      const { github } = make((input) => {
+        if (input.endsWith("/installation")) return Promise.resolve(ok({ id: 99 }));
+        if (input.endsWith("/access_tokens")) return Promise.resolve(ok({ token: "t" }));
+        if (input.endsWith("/repos/o/r")) return Promise.resolve(ok({ default_branch: "main" }));
+        if (input.includes("/commits/main")) return Promise.resolve(ok({ sha: SHA }));
+        return Promise.resolve(ok({}, status));
+      });
+      const error = await github.inspect("o/r").catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ReleaseReadError);
+      expect((error as Error).message).toMatch(/GitHub was busy/);
+    }
+  });
+
   it("never repeats the step that creates a release", async () => {
     let posts = 0;
     const { github } = make((input, init) => {
