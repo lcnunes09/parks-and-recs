@@ -36,9 +36,7 @@ Starts after `local-fun-writer` is built and released.
 > now the life side: a `wish` input in the life day (`day-run.ts`) that a free agent holds for its next break, plans
 > of kind spot, floor and teammate in `step` (a floor or teammate wish walks over and does it standing, with the
 > words in a bubble, at most two minutes), the question asked about 25 seconds before a break (`office-life.ts`),
-> and a design check that shows the agent and its bubble. Still to do: the screens in section 6 (switch line, log,
-> agent card, requests) and reporting the "chat paused for this hour" state to the window (`FreeTime.chatPaused()`
-> has no caller until then). The Free-time log on the Local fun card is built (the office sends it in the snapshot and on every budget change). The Requests group, the count switch, the agent card rows (open wants and the diary, with its in-card clear), the "See request" links and the paused chat line are built too (section 6).
+> and a design check that shows the agent and its bubble. The Free-time log on the Local fun card is built (the office sends it in the snapshot and on every budget change). The Requests group, the count switch, the agent card rows (open wants and the diary, with its in-card clear), the "See request" links and the paused chat line are built too (section 6).
 
 ## 6. Page: switch, card line, bubble, diary, Free-time log (test first)
 
