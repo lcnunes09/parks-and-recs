@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { readRulesDocument } from "@parks-and-recs/core";
 import { loadOrCreateSigningKey } from "./reporter-signing.ts";
 import { signRules } from "./rules-signing.ts";
@@ -6,12 +8,23 @@ import { signRules } from "./rules-signing.ts";
  * Putting the owner's signed rules online (change `projects-fetch-rules-themselves`, decision 4). The text comes only
  * from the list the caller passes (the office's single list of standing rules, the guide number and the library
  * address), never from a note, chat or thread. The number rises by one only when the text changed, so a reader never
- * fetches for nothing. Relay calls come in through a small interface so this is tested without a network.
+ * fetches for nothing, and it never goes backwards: this computer keeps the last number it published, so an emptied
+ * relay cannot make it start again at 1 (readers that hold a higher number would refuse such rules for good).
+ * Relay calls come in through a small interface so this is tested without a network.
  */
 
+/* eslint-disable security/detect-non-literal-fs-filename --
+   The kept number lives in the owner's own office folder, a path the caller passes in, never outside input. */
+
+export interface RelayRead {
+  /** The HTTP status, or 0 when the relay could not be reached. 404 means "nothing published yet". */
+  readonly status: number;
+  readonly body?: string;
+}
+
 export interface RulesRelay {
-  /** Reads text with a key; undefined when there is nothing (404) or the relay cannot be reached. */
-  get(path: string, key: string): Promise<string | undefined>;
+  /** Reads text with a key. */
+  get(path: string, key: string): Promise<RelayRead>;
   /** Puts text with the owner's computer key; answers the status. */
   put(path: string, body: string, key: string): Promise<number>;
 }
@@ -31,16 +44,32 @@ export type PublishedRules =
   | { readonly ok: false; readonly reason: string };
 
 const PATH = "/rules/current";
+const KEPT_FILE = "rules-published.json";
 
-/** The document online now, or undefined when there is none or it cannot be read. */
+/** The document online now: undefined when nothing is published (404); throws when the answer cannot be read. */
 async function onlineDocument(input: PublishRulesInput) {
-  const body = await input.relay.get(PATH, input.computerKey);
-  if (body === undefined) return undefined;
+  const answer = await input.relay.get(PATH, input.computerKey);
+  if (answer.status === 404) return undefined;
+  if (answer.status !== 200 || answer.body === undefined) {
+    throw new Error(`The relay could not be reached (it answered ${String(answer.status)}).`);
+  }
   try {
-    const { manifest } = JSON.parse(body) as { manifest?: unknown };
+    const { manifest } = JSON.parse(answer.body) as { manifest?: unknown };
     return typeof manifest === "string" ? readRulesDocument(manifest) : undefined;
   } catch {
     return undefined;
+  }
+}
+
+/** The last number this computer published, or 0. */
+function keptNumber(folder: string): number {
+  try {
+    const file = join(folder, KEPT_FILE);
+    if (!existsSync(file)) return 0;
+    const { n } = JSON.parse(readFileSync(file, "utf8")) as { n?: unknown };
+    return typeof n === "number" && Number.isInteger(n) && n >= 0 ? n : 0;
+  } catch {
+    return 0;
   }
 }
 
@@ -57,7 +86,7 @@ export async function publishRules(input: PublishRulesInput): Promise<PublishedR
   ) {
     return { ok: true, n: online.n, unchanged: true };
   }
-  const n = (online?.n ?? 0) + 1;
+  const n = Math.max(online?.n ?? 0, keptNumber(input.keyFolder)) + 1;
   const signed = signRules(loadOrCreateSigningKey(input.keyFolder), {
     n,
     guide: input.guide,
@@ -68,5 +97,6 @@ export async function publishRules(input: PublishRulesInput): Promise<PublishedR
   if (!signed.ok) return signed;
   const status = await input.relay.put(PATH, JSON.stringify(signed.note), input.computerKey);
   if (status !== 201) throw new Error(`The relay did not take the rules (it answered ${String(status)}).`);
+  writeFileSync(join(input.keyFolder, KEPT_FILE), JSON.stringify({ n }));
   return { ok: true, n, unchanged: false };
 }

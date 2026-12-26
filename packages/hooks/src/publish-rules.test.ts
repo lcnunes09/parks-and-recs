@@ -2,20 +2,29 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readRulesDocument } from "@parks-and-recs/core";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { publishRules, type RulesRelay } from "./publish-rules.ts";
 import { verifyRules } from "./rules-signing.ts";
 import { loadOrCreateSigningKey } from "./reporter-signing.ts";
 
-const keyFolder = mkdtempSync(join(tmpdir(), "publish-rules-"));
-const key = loadOrCreateSigningKey(keyFolder);
+// A new folder for every test, so the kept number and the signing key never leak from one test to the next.
+let keyFolder = "";
+let key = loadOrCreateSigningKey(mkdtempSync(join(tmpdir(), "publish-rules-")));
+beforeEach(() => {
+  keyFolder = mkdtempSync(join(tmpdir(), "publish-rules-"));
+  key = loadOrCreateSigningKey(keyFolder);
+});
 const COMPUTER = "c".repeat(43);
 const LIBRARY = "https://relay.example/l/0123456789abcdef0123456789abcdef";
 
-function fakeRelay(kept?: string, putStatus = 201) {
+function fakeRelay(kept?: string, putStatus = 201, getStatus?: number) {
   const state = { kept, puts: [] as { path: string; body: string; key: string }[] };
   const relay: RulesRelay = {
-    get: (_path, who) => Promise.resolve(who === COMPUTER ? state.kept : undefined),
+    get: (_path, who) => {
+      if (getStatus !== undefined) return Promise.resolve({ status: getStatus });
+      if (who !== COMPUTER) return Promise.resolve({ status: 401 });
+      return Promise.resolve(state.kept === undefined ? { status: 404 } : { status: 200, body: state.kept });
+    },
     put: (path, body, who) => {
       state.puts.push({ path, body, key: who });
       if (putStatus === 201) state.kept = body;
@@ -85,6 +94,43 @@ describe("publishing the signed rules", () => {
     await expect(publishRules(input(relay))).rejects.toThrow(
       "The relay did not take the rules (it answered 401).",
     );
+  });
+
+  it("never starts numbering again: an emptied relay continues from the last number this computer published", async () => {
+    const { relay, state } = fakeRelay();
+    await publishRules(input(relay));
+    await publishRules(input(relay, { guide: 10 }));
+    state.kept = undefined;
+    const after = await publishRules(input(relay, { guide: 10 }));
+    expect(after).toEqual({ ok: true, n: 3, unchanged: false });
+  });
+
+  it("goes by the larger of the number online and the number it kept", async () => {
+    const first = fakeRelay();
+    await publishRules(input(first.relay));
+    const second = fakeRelay(first.state.kept);
+    await publishRules(input(second.relay, { guide: 10 }));
+    const third = fakeRelay(first.state.kept);
+    expect(await publishRules(input(third.relay, { guide: 11 }))).toEqual({
+      ok: true,
+      n: 3,
+      unchanged: false,
+    });
+  });
+
+  it("says the office could not be reached when the relay's answer cannot be read, and puts nothing", async () => {
+    const { relay, state } = fakeRelay(undefined, 201, 500);
+    await expect(publishRules(input(relay))).rejects.toThrow(
+      "The relay could not be reached (it answered 500).",
+    );
+    expect(state.puts).toEqual([]);
+  });
+
+  it("does not move the kept number when the relay refuses the put", async () => {
+    const refusing = fakeRelay(undefined, 409);
+    await expect(publishRules(input(refusing.relay))).rejects.toThrow();
+    const good = fakeRelay();
+    expect(await publishRules(input(good.relay))).toMatchObject({ n: 1 });
   });
 
   it("never sends the signing key or the computer key inside the document", async () => {

@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { GUIDE_VERSION } from "@parks-and-recs/core";
 import { describe, expect, it } from "vitest";
 import { realRulesPorts } from "./rules-command-real.ts";
 
@@ -67,6 +68,43 @@ describe("the real rules ports", () => {
     expect(await notJson.fetchRules("https://r.example/x")).toEqual({ status: 200, body: undefined });
   });
 
+  it("never follows a redirect: it asks with redirect set to error, so a redirect is 'could not be reached'", async () => {
+    const dir = folder();
+    const seen: RequestInit[] = [];
+    const spy = ((_url: string, init: RequestInit) => {
+      seen.push(init);
+      return Promise.reject(new TypeError("redirect mode is set to error"));
+    }) as unknown as typeof fetch;
+    expect(await ports(dir, dir, spy).fetchRules("https://relay.example/rules/current")).toEqual({
+      status: 0,
+    });
+    expect(seen[0]?.redirect).toBe("error");
+  });
+
+  it("refuses an answer that came from another address than the one asked", async () => {
+    const dir = folder();
+    const elsewhere = (() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        url: "https://evil.example/x",
+        text: () => Promise.resolve("{}"),
+      })) as unknown as typeof fetch;
+    expect(await ports(dir, dir, elsewhere).fetchRules("https://relay.example/rules/current")).toEqual({
+      status: 0,
+    });
+  });
+
+  it("treats a body over the size limit as an answer it cannot read", async () => {
+    const dir = folder();
+    const big = ports(
+      dir,
+      dir,
+      fetchOf(() => Promise.resolve(new Response(JSON.stringify({ x: "y".repeat(30_000) })))),
+    );
+    expect(await big.fetchRules("https://r.example/x")).toEqual({ status: 200, body: undefined });
+  });
+
   it("finds the repository above the working folder and reads its CLAUDE.md", () => {
     const repo = folder();
     mkdirSync(join(repo, ".git"));
@@ -80,6 +118,10 @@ describe("the real rules ports", () => {
     mkdirSync(join(repo, ".git"));
     expect(ports(folder(), repo).readRepo()).toEqual({ inRepo: true });
     expect(ports(folder(), folder()).readRepo()).toEqual({ inRepo: false });
+  });
+
+  it("takes its minimum guide version from the core, so a reporter refuses rules older than itself", () => {
+    expect(ports(folder()).minimumGuide).toBe(GUIDE_VERSION);
   });
 
   it("shows a time in words and never throws for a bad time", () => {

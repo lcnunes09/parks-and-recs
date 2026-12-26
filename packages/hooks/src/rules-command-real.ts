@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { GUIDE_VERSION } from "@parks-and-recs/core";
 import { dirname, join, resolve } from "node:path";
 import { TRUST_FILE } from "./cloud-install.ts";
 import { parseTrust } from "./reporter-refresh.ts";
@@ -34,6 +35,7 @@ function repositoryAbove(start: string): string | undefined {
 export function realRulesPorts({ folder, cwd, doFetch }: RealRulesOptions): RulesPorts {
   const highestFile = join(folder, HIGHEST_FILE);
   return {
+    minimumGuide: GUIDE_VERSION,
     readTrust: () => {
       try {
         return parseTrust(readFileSync(join(folder, TRUST_FILE), "utf8"));
@@ -55,7 +57,12 @@ export function realRulesPorts({ folder, cwd, doFetch }: RealRulesOptions): Rule
     },
     fetchRules: async (url): Promise<RulesAnswer> => {
       try {
-        const response = await doFetch(url, { signal: AbortSignal.timeout(RULES_TIMEOUT_MS) });
+        // A redirect could send the cloud network's key to another host: refuse it, and refuse an answer from elsewhere.
+        const response = await doFetch(url, {
+          signal: AbortSignal.timeout(RULES_TIMEOUT_MS),
+          redirect: "error",
+        });
+        if (response.url !== "" && response.url !== url) return { status: 0 };
         if (!response.ok) return { status: response.status };
         const text = (await response.text()).slice(0, MAX_BODY_CHARS);
         try {

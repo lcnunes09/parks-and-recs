@@ -29,7 +29,11 @@ export function signRules(key: SigningKey, fields: RulesFields): SignedRules {
 /** Accepts a note only when the signature is genuine for the text as sent, the text is well formed, and n is newer. */
 export function verifyRules(
   note: unknown,
-  { publicKey, haveNumber }: { publicKey: string; haveNumber: number },
+  {
+    publicKey,
+    haveNumber,
+    minimumGuide = 0,
+  }: { publicKey: string; haveNumber: number; minimumGuide?: number },
 ): RulesVerdict {
   if (typeof note !== "object" || note === null) return { ok: false, reason: "missing" };
   const { manifest, signature } = note as Record<string, unknown>;
@@ -39,6 +43,7 @@ export function verifyRules(
   if (!signatureMatches(publicKey, manifest, signature)) return { ok: false, reason: "signature" };
   const document = readRulesDocument(manifest);
   if (document === undefined) return { ok: false, reason: "manifest" };
-  if (document.n <= haveNumber) return { ok: false, reason: "old" };
+  // Older rules the owner signed once are refused even on a fresh computer that remembers no number.
+  if (document.n <= haveNumber || document.guide < minimumGuide) return { ok: false, reason: "old" };
   return { ok: true, document };
 }

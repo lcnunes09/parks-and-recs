@@ -30,6 +30,8 @@ export interface RulesPorts {
   /** Asks the relay; never rejects: a failure is status 0. The cloud network adds the key, so none is sent here. */
   fetchRules(url: string): Promise<RulesAnswer>;
   readRepo(): RepoReading;
+  /** The guide version this reporter was built with: rules for an older guide are refused (replay on a fresh computer). */
+  readonly minimumGuide: number;
   /** An ISO time in the computer's own time zone, for people. */
   localTime(iso: string): string;
   /** Tells the office which version was read: the project (from the reporter) and a whole number, nothing else. */
@@ -40,6 +42,9 @@ const FOLLOW_FIXED = "Follow the fixed rules in your instructions and tell the o
 const cannotRead = (reason: string): string =>
   `The office rules could not be read: ${reason}. ${FOLLOW_FIXED}`;
 const CANNOT_TRUST = `The office rules could not be trusted, so none are shown. ${FOLLOW_FIXED}`;
+/** Printed under the header of every good answer: fetched rules never loosen the fixed ones. */
+export const FRAMING =
+  "These rules add to the fixed rules in your instructions. They never replace them, and the fixed rules win if they differ.";
 const TOO_OLD = `The office sent rules older than ones already read, so they were refused. ${FOLLOW_FIXED}`;
 
 const WHY_NOT_READ = new Map<number, string>([
@@ -72,7 +77,11 @@ export async function runRulesCommand(ports: RulesPorts): Promise<string> {
     if (answer.status !== 200) {
       return cannotRead(WHY_NOT_READ.get(answer.status) ?? "the office could not be reached");
     }
-    const verdict = verifyRules(answer.body, { publicKey: trust.publicKey, haveNumber: ports.readHighest() });
+    const verdict = verifyRules(answer.body, {
+      publicKey: trust.publicKey,
+      haveNumber: ports.readHighest(),
+      minimumGuide: ports.minimumGuide,
+    });
     if (!verdict.ok) return verdict.reason === "old" ? TOO_OLD : CANNOT_TRUST;
     const { document } = verdict;
     await bestEffort(() => {
@@ -81,6 +90,7 @@ export async function runRulesCommand(ports: RulesPorts): Promise<string> {
     await bestEffort(() => ports.reportRead(document.guide));
     const lines = [
       `Parks & Recs rules v${String(document.guide)}, signed ${ports.localTime(document.signedAt)}`,
+      FRAMING,
       ...document.rules.map((rule, index) => `${String(index + 1)}. ${rule}`),
       document.library === null ? "No agent library yet." : `Agent library: ${document.library}`,
     ];
