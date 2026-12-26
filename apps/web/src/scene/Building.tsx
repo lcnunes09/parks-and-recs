@@ -63,7 +63,7 @@ function Rug({ area }: { readonly area: Area }) {
   );
 }
 
-function useFloorTexture(repeatX: number) {
+export function useFloorTexture(repeatX: number) {
   return usePaintedTexture(
     [256, 256],
     (g, w, h) => {
@@ -87,7 +87,7 @@ function useFloorTexture(repeatX: number) {
   );
 }
 
-function useLeafTexture() {
+export function useLeafTexture() {
   return usePaintedTexture([256, 64], (g, w, h) => {
     g.fillStyle = "#3f7a3f";
     g.fillRect(0, 0, w, h);
@@ -255,7 +255,14 @@ function CeoOffice() {
 }
 
 /** The main room: floor, walls, green wall, bookshelf, café, game corner, lounge, plants and the areas. */
-export function Building({ wings }: { readonly wings: number }) {
+export function Building({
+  wings,
+  hall = false,
+}: {
+  readonly wings: number;
+  /** The first hires block stands: the east wall opens a doorway onto it (the hall draws itself, see Growth.tsx). */
+  readonly hall?: boolean;
+}) {
   const floor = useFloorTexture(7);
   const leaves = useLeafTexture();
   const leafMap = leaves ? { map: leaves } : {};
@@ -273,7 +280,13 @@ export function Building({ wings }: { readonly wings: number }) {
       <Box size={[0.3, 3.2, D]} at={[-W / 2, 1.6, 0]} color="#f1ece2" />
       <GlassWall length={12.5} x={-7.75} z={D / 2} />
       <GlassWall length={10} x={9} z={D / 2} />
-      {wings === 0 && <GlassWall length={D} x={W / 2} z={0} turn={Math.PI / 2} />}
+      {wings === 0 && !hall && <GlassWall length={D} x={W / 2} z={0} turn={Math.PI / 2} />}
+      {wings === 0 && hall && (
+        <>
+          <GlassWall length={D / 2 - 1.6} x={W / 2} z={-(D / 4 + 0.8)} turn={Math.PI / 2} />
+          <GlassWall length={D / 2 - 1.6} x={W / 2} z={D / 4 + 0.8} turn={Math.PI / 2} />
+        </>
+      )}
       <Box size={[0.15, 2.4, 0.15]} at={[1.6, 1.3, D / 2]} color="#9aa0a6" />
       <Box size={[0.15, 2.4, 0.15]} at={[4.4, 1.3, D / 2]} color="#9aa0a6" />
       <Box size={[2.95, 0.15, 0.15]} at={[3, 2.5, D / 2]} color="#9aa0a6" />

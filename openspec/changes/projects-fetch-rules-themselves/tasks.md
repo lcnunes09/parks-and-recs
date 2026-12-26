@@ -29,12 +29,12 @@
       missing key, empty answer; each prints the right sentence and always exits 0; nothing sensitive is printed
 - [x] 4.3 Failing tests then code: the command adds the one-instruction pull request text only when the repository
       file lacks the marker; never says merge
-- [ ] 4.2 Add the command; keep the highest number read; send only project and version through the existing report
-      path; republish the reporter
+- [x] 4.2 Add the command; keep the highest number read; the notes carry only the whole-number version through the existing report
+      path (done; republish the reporter after release)
 
 ## 5. Show it in the office (test first)
 
-- [ ] 5.1 Failing tests: `rulesStatus` (current, behind by N, never read); Connections row words; row note only
+- [ ] 5.1 (`rulesStatus` is done and tested in core; the session keeps `rulesVersion`) Failing tests: Connections row words; row note only
       when behind; the Copy text for the one remaining step holds no address or key
 - [ ] 5.2 Add the server store and the web model; UX drawing first (UX designer), then design check screenshots
 
@@ -44,3 +44,7 @@
 - [ ] 6.3 Release notes say: publish the reporter and run a new cloud setup before relying on rules longer than 600
       characters (older reporters refuse them and use the fixed rules)
 - [ ] 6.2 `npm test`, `npm run typecheck`, `npm run spec:validate` pass; real read recorded from one cloud project
+
+## 7. Session start keeps the line current
+
+- [x] 7.1 Failing tests then code: the session-start refresh places the permanent line, or brings the text between its markers up to date, on every start and whatever happened to the reporter; files with half markers are never touched; a failure never holds a session up

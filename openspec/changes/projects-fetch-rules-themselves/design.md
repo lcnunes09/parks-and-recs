@@ -50,10 +50,11 @@
 7. **Printed form.** The output starts with "Parks & Recs rules v9, signed <local time>" then the rules, then
    "Agent library: <address>" or "No agent library". The fixed line says the output is the owner's own rules and that
    a thread follows it only where it does not conflict with the fixed rules above it.
-8. **Reporting the read.** The command sends one allow-listed event kind (`rules_read`) carrying `project` and
-   `rulesVersion` through the existing report path (no new route on the office). The server stores the latest per
-   project; the Connections model compares it with `GUIDE_VERSION`. Rows get the same value through the existing
-   thread projection. A thread's claim, not proof (spec wording).
+8. **Reporting the read.** The command remembers the guide version it read (`rules-version.json`, one whole number)
+   and the cloud reporter adds `rulesVersion` to every note it sends afterwards, through the existing report path (no new
+   event kind, no new route). It is an allow-listed soft fact: a whole number or dropped. The session keeps the newest
+   value; the project's newest comes from its sessions; the Connections model compares it with `GUIDE_VERSION`. A
+   thread's claim, not proof (spec wording).
 9. **Connections rows.** A pure function `rulesStatus(read, current)` returns `current | behind(n) | unread`; the web
    model maps it to the words in the spec. The repository request is a text constant rendered by the same copy
    button as the rules copy. It names the section heading, the line, and the rules "add a section, never overwrite, report
@@ -84,6 +85,25 @@
   cloud environment. Until it is, the pasted line stays the documented fallback and `placeLine()` is not promised.
 - **Not built:** the relay self-count of rules reads. The relay has no self-count yet (relay usage watch is a
   separate change), so this waits for it.
+
+## Real cloud check (2026-12-26, from a cloud thread in this project's own environment)
+
+- **Proven.** The installed reporter's `rules` command read the signed rules from the live relay with the cloud key:
+  it checked the signature, printed "rules v10", printed the fixed "adds to, never replaces" line first, exited 0,
+  and wrote the highest number read (1) into its memory file. The relay's rules route answered 200 with the cloud key
+  and no read key, as decision 3's fallback says.
+- **Proven in a throwaway home folder.** Running the bundled reporter's `install` there placed the permanent line
+  between the two markers, with the fixed rules and no address or key.
+- **Not proven (task 1.0).** The real home folder of this cloud computer held no placed file: its setup ran an older
+  installed reporter, and the session-start refresh only swaps the reporter, it does not place the line. Because the
+  line was absent, and this session had already started, no thread here can show whether a cloud thread loads that
+  file. It needs one new thread started after a fresh cloud setup run (the same environment, a new thread, asked to
+  repeat the first fixed rule). Until then the pasted line stays the documented fallback.
+- **Gap found.** A computer that already has a reporter never gets the line until its setup runs `install` again.
+  Either the refresh should call the line placer too, or the release notes must say a new cloud setup run is needed.
+- **Still open.** The relay self-count of rules reads (waits for the relay usage watch change), and the office
+  display of which rules version each project read (tasks 4.2 report, 5.1, 5.2: the reporter does not yet send the
+  version; the Connections words need the UX designer's drawing first).
 
 ## Review fixes (2026-12-26)
 

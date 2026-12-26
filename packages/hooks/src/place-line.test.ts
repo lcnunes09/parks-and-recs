@@ -78,4 +78,13 @@ describe("placing the permanent line in the cloud computer's own instructions", 
     expect(placeLine(dir)).toBe("not placed");
     expect(readFileSync(join(dir, ".claude"), "utf8")).toBe("i am a file, not a folder");
   });
+
+  it("brings an outdated line between its markers up to date and leaves every other word untouched", () => {
+    const dir = home();
+    mkdirSync(join(dir, ".claude"));
+    writeFileSync(fileOf(dir), `# mine\n${BOOTSTRAP_START}\nan older line\n${BOOTSTRAP_END}\nafter\n`);
+    expect(placeLine(dir)).toBe("updated");
+    expect(readFileSync(fileOf(dir), "utf8")).toBe(`# mine\n${bootstrapSection()}\nafter\n`);
+    expect(placeLine(dir)).toBe("already there");
+  });
 });

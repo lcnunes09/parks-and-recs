@@ -92,3 +92,9 @@ no such risk, so it frees its seat at once.
 
 - The seat-holding time of a cloud thread, the "turn ended with nothing open" rule, and the line.
 - No new data leaves any computer. Only the kinds of notes the office already receives are used.
+
+## Note on the "The Cloud crew" requirement
+
+This change carries the final wording of "The Cloud crew" (roster desks from the cloud-work-at-desks change plus the
+finish rules here). The cloud-work-at-desks change no longer edits that requirement, so the two can be archived in
+any order.
