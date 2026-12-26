@@ -176,6 +176,16 @@ describe("inspect: read-only look at a project", () => {
     expect(lines[0]).not.toMatch(/SECRETTEXT/);
   });
 
+  it("does not blame GitHub when the card could not be prepared after a good read", async () => {
+    const lines: string[] = [];
+    door = new ReleaseDoor({ github, ledger, history, allowList: ["o/r"], log: (line) => lines.push(line) });
+    const view = await door.inspect("o/r", () => Promise.reject(new TypeError("title is undefined")));
+    expect(view.missing).toMatch(/could not prepare/i);
+    expect(view.missing).toMatch(/TypeError/);
+    expect(view.missing).not.toMatch(/did not answer|could not be reached/);
+    expect(lines.join("\n")).toMatch(/title is undefined/);
+  });
+
   it("names a network reason in the same plain words on a Check again", async () => {
     github.failInspect = true;
     github.inspectError = Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } });

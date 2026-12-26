@@ -77,8 +77,17 @@ export class ReleaseDoor {
       immutableReleases: false,
     };
     if (!this.#allowed(repo)) return { ...empty, missing: "This project is not connected to Rosa." };
+    let facts: ReleaseFacts;
     try {
-      const facts = await github.inspect(repo);
+      facts = await github.inspect(repo);
+    } catch (error) {
+      history.add({ action: "inspect", repo, result: "stopped", reason: message(error) });
+      this.#deps.log?.(`Rosa could not read ${repo}: ${message(error)} (${errorTrace(error)}).`);
+      // Say the real reason (already plain and free of tokens or addresses), so Check again never hides it.
+      return { ...empty, missing: `${message(error)}.` };
+    }
+    // From here GitHub has answered. A failure now is Rosa's own (the notes, the checks), and must not blame GitHub.
+    try {
       const missing = missingStep(facts);
       const asked = typeof ask === "function" ? await ask(facts) : ask;
       history.add({ action: "inspect", repo, result: "ok" });
@@ -100,10 +109,12 @@ export class ReleaseDoor {
             }),
       };
     } catch (error) {
-      history.add({ action: "inspect", repo, result: "stopped", reason: message(error) });
-      this.#deps.log?.(`Rosa could not read ${repo}: ${message(error)} (${errorTrace(error)}).`);
-      // Say the real reason (already plain and free of tokens or addresses), so Check again never hides it.
-      return { ...empty, missing: `${message(error)}.` };
+      const reason = `Rosa read GitHub but could not prepare the card (${errorTrace(error)})`;
+      history.add({ action: "inspect", repo, result: "stopped", reason });
+      // Our own error text, for the owner's terminal only (cut short).
+      const detail = error instanceof Error ? error.message.slice(0, 160) : "";
+      this.#deps.log?.(`Rosa could not prepare the card for ${repo}: ${reason}. ${detail}`.trim());
+      return { ...empty, missing: `${reason}.` };
     }
   }
 
