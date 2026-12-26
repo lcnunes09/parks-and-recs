@@ -60,3 +60,8 @@ request, otherwise the conversation itself.
 - The pull request is learned from the session itself when it opens one. The owner confirms this is acceptable
   as the one new fact the hooks send (it is checked against a strict shape, like the thread id).
 - When neither a pull request nor a thread is known, "Show me" falls back to showing the teammate in the office.
+
+## Note on the "Where the answer is" requirement
+
+The earlier panel-tidying change no longer carries this requirement; this change owns its final wording, so the two
+changes can be archived in any order.

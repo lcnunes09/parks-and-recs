@@ -16,6 +16,7 @@ import fastifyStatic from "@fastify/static";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import type { EventBus } from "../bus/event-bus.ts";
+import type { DesksView } from "../seats/office-desks.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { AppendResult, EventLog } from "../event-log/event-log.ts";
 import { registerAgentLibraryRoutes } from "./agent-library-routes.ts";
@@ -59,6 +60,8 @@ export interface OfficeAppDeps {
   readonly writeLog: (line: RequestLogLine) => void;
   /** Who is on the team, in roster order, with each agent's desk, for the office window. */
   readonly team: readonly SeatedMember[];
+  /** Everyone's desk and the built places (bigger-office). Left out, windows are told none. */
+  readonly desks?: { view(): DesksView };
   /** How long a new window has to send the key. Tests shorten it. */
   readonly liveAuthTimeoutMs?: number;
   /** Which release this office is (see `officeVersion`). Left out, it is "dev". */
@@ -387,6 +390,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         token: deps.token,
         projection: deps.projection,
         team: deps.team,
+        ...(deps.desks !== undefined ? { desks: deps.desks } : {}),
         bus: deps.bus,
         authTimeoutMs: deps.liveAuthTimeoutMs ?? LIVE_AUTH_TIMEOUT_MS,
         version: deps.version ?? "dev",

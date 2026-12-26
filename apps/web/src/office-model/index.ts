@@ -290,3 +290,4 @@ export {
   type ReleasesView,
 } from "./releases.ts";
 export { isPageStale } from "./page-version.ts";
+export * from "./release-history-words.ts";

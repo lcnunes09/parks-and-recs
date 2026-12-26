@@ -11,6 +11,8 @@ import type { RepoReading, RulesAnswer, RulesPorts } from "./rules-command.ts";
 /** A read must never hold a session up: one request, this long, no retry. */
 export const RULES_TIMEOUT_MS = 3_000;
 const HIGHEST_FILE = "rules-read.json";
+/** The guide version of the rules last read: the one number the reporter adds to its notes. */
+const VERSION_FILE = "rules-version.json";
 const MAX_BODY_CHARS = 20_000;
 const MAX_INSTRUCTIONS_BYTES = 200_000;
 
@@ -29,6 +31,16 @@ function repositoryAbove(start: string): string | undefined {
     const up = dirname(here);
     if (up === here) return undefined;
     here = up;
+  }
+}
+
+/** The rules version this computer last read, or nothing (never read, or the file is not a plain whole number). */
+export function readRulesVersion(folder: string): number | undefined {
+  try {
+    const { version } = JSON.parse(readFileSync(join(folder, VERSION_FILE), "utf8")) as { version?: unknown };
+    return typeof version === "number" && Number.isInteger(version) && version >= 1 ? version : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -89,7 +101,12 @@ export function realRulesPorts({ folder, cwd, doFetch }: RealRulesOptions): Rule
       const at = new Date(iso);
       return Number.isNaN(at.getTime()) ? "an unknown time" : at.toLocaleString();
     },
-    // The report that a project read the rules is wired in with the office's display of it.
-    reportRead: () => Promise.resolve(),
+    // The version is remembered here; every later note from this computer carries it (the reporter adds it, nothing else).
+    reportRead: (version) => {
+      const file = join(folder, VERSION_FILE);
+      writeFileSync(`${file}.tmp`, JSON.stringify({ version }));
+      renameSync(`${file}.tmp`, file);
+      return Promise.resolve();
+    },
   };
 }
