@@ -7517,6 +7517,7 @@ li.merged .ready-meta {
   color: var(--muted);
   font-size: 0.8rem;
   text-align: center;
+}
 
 /* Release History lines (clean-up-stale-release-cards, section 34): the word always shows, only Published is green. */
 .board-list.history li .history-text {
