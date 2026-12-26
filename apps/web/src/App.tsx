@@ -55,6 +55,7 @@ import { useQueueSiren } from "./alert/use-queue-siren.ts";
 import { useTabAlert } from "./alert/use-tab-alert.ts";
 import {
   ceoWords,
+  chatIsPaused,
   countedRequests,
   featureAsks,
   nameOf,
@@ -593,6 +594,7 @@ export function App({
           chat={chat}
           projects={projectsShown}
           projectWords={projectFilterWords(projectsShown, panelGroups)}
+          paused={chatIsPaused(freeTime, now)}
           open={turn === "chat"}
           onToggle={() => {
             takeTurn(turn === "chat" ? "free" : "chat");

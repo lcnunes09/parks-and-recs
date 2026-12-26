@@ -28,7 +28,11 @@ export interface ChatSectionProps {
   readonly projects?: readonly string[];
   /** What the panel's project filter says ("All projects", a name, "N projects"); Chat's note says the same. */
   readonly projectWords?: string;
+  /** The hour's agent-to-agent lines are used up (local-free-time-choices): one quiet line closes the list. */
+  readonly paused?: boolean;
 }
+
+const PAUSED_WORDS = "Agents are chatting less this hour. Chat is paused until the next hour.";
 
 /** "10:42", in this computer's own time zone. */
 function clock(at: number): string {
@@ -178,6 +182,7 @@ export function ChatSection({
   onToggle,
   projects = [],
   projectWords = "All projects",
+  paused = false,
 }: ChatSectionProps) {
   const [filter, setFilter] = useState<Filter>("all");
   // A project the panel hides stops talking; a line with no project (café talk, clock in) always shows.
@@ -297,6 +302,10 @@ export function ChatSection({
             )}
           </ol>
         )}
+        {/* Always there, so a screen reader hears the line appear; it is about agents chatting, not work. */}
+        <div className="chat-paused" role="status" aria-live="polite" data-testid="chat-paused">
+          {paused && filter !== "work" ? PAUSED_WORDS : ""}
+        </div>
         {unread > 0 && (
           <button type="button" className="jump" onClick={jump}>
             ↓ {unread} new

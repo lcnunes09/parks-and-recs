@@ -532,3 +532,42 @@ describe("ChatSection", () => {
     });
   });
 });
+
+describe("ChatSection: the paused line (local-free-time-choices)", () => {
+  const WORDS = "Agents are chatting less this hour. Chat is paused until the next hour.";
+
+  it("closes the list with one quiet status line while the hour's lines are used up", () => {
+    render(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} paused />);
+    const line = screen.getByText(WORDS);
+    expect(line.closest("[role='status']")).not.toBeNull();
+    expect(line.closest("ol")).toBeNull(); // it is a status, not one more entry
+    const region = screen.getByTestId("chat-paused");
+    expect(region.getAttribute("aria-live")).toBe("polite");
+    expect(
+      region.compareDocumentPosition(screen.getByRole("list")) & Node.DOCUMENT_POSITION_PRECEDING,
+    ).toBeTruthy();
+  });
+
+  it("is not there when chat is not paused, and the region stays so a screen reader hears it appear", () => {
+    const { rerender } = render(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} />);
+    expect(screen.queryByText(WORDS)).toBeNull();
+    expect(screen.getByTestId("chat-paused").textContent).toBe("");
+    rerender(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} paused />);
+    expect(screen.getByTestId("chat-paused").textContent).toBe(WORDS);
+    rerender(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} />);
+    expect(screen.queryByText(WORDS)).toBeNull();
+  });
+
+  it("is about agents chatting, so the Work filter does not show it", () => {
+    render(<ChatSection rows={rows} chat={chat} open onToggle={vi.fn()} paused />);
+    fireEvent.click(screen.getByRole("button", { name: "Work" }));
+    expect(screen.queryByText(WORDS)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Social" }));
+    expect(screen.getByText(WORDS)).toBeTruthy();
+  });
+
+  it("shows even when nothing else was said yet", () => {
+    render(<ChatSection rows={rows} chat={[]} open onToggle={vi.fn()} paused />);
+    expect(screen.getByText(WORDS)).toBeTruthy();
+  });
+});
