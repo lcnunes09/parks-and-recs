@@ -24,6 +24,7 @@ import {
 } from "@parks-and-recs/core";
 import { OFF, type BudgetReport } from "../budget/report.ts";
 import type { EventBus } from "../bus/event-bus.ts";
+import type { DesksView } from "../seats/office-desks.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { AlertSettings } from "../alerts/alert-settings.ts";
 import type { FeatureDesk } from "../work/feature-desk.ts";
@@ -74,6 +75,8 @@ export interface LiveWindowDeps {
   readonly token: string;
   readonly projection: OfficeProjection;
   readonly team: readonly SeatedMember[];
+  /** Everyone's desk and the built places (bigger-office). Left out, windows are told none. */
+  readonly desks?: { view(): DesksView };
   readonly bus: EventBus<OfficeMessage>;
   readonly authTimeoutMs: number;
   /** Which release this office is, such as "v0.7.0" ("dev" when run from a clone), shown beside the office name. */
@@ -503,6 +506,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       agents: deps.projection.snapshot(),
       projects: deps.projection.projects(),
       team: deps.team,
+      ...(deps.desks !== undefined ? { desks: deps.desks.view() } : {}),
       ...(deps.questions !== undefined ? { questions: deps.questions.questions() } : {}),
       ...(deps.releases !== undefined ? { releases: deps.releases.view() } : {}),
       budget: deps.budget?.() ?? OFF,
@@ -542,6 +546,8 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
         send({ type: "model_rules", ...deps.modelRules.view() });
       }
       if (message.kind === "team_changed") send({ type: "team", team: deps.team });
+      if (message.kind === "desks_changed")
+        send({ type: "desks", desks: message.desks, built: message.built });
       if (message.kind === "threads_changed") send({ type: "threads", threads: message.threads });
       if (message.kind === "pull_requests_changed" && deps.pullRequests !== undefined)
         send({ type: "pull_requests", pullRequests: deps.pullRequests() });

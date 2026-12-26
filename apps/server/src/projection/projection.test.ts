@@ -454,3 +454,27 @@ describe("OfficeProjection batch", () => {
     expect(stateOf(projection.snapshot(), "builder")?.state).toBe("thinking");
   });
 });
+
+describe("OfficeProjection desks (bigger-office)", () => {
+  it("hands its picture to the desk planner when it starts and after every change", () => {
+    const seen: number[] = [];
+    const log = SqliteEventLog.open(":memory:");
+    const bus = new InProcessEventBus<OfficeMessage>();
+    const clock = manualClock();
+    const record = recordActivity({ log, bus, clock });
+    const projection = new OfficeProjection({
+      log,
+      bus,
+      clock,
+      roster: testRoster,
+      desks: { refresh: (agents) => seen.push(agents.length) },
+    });
+    projection.start();
+    expect(seen).toHaveLength(1);
+
+    record(makeEvent("prompt_received"));
+
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen.at(-1)).toBeGreaterThan(0);
+  });
+});
