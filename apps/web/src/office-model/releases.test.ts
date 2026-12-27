@@ -36,6 +36,7 @@ describe("reading the releases the office sends", () => {
       askedDropped: 0,
       refusedToday: 0,
       latest: {},
+      connecting: [],
     };
     expect(parseReleasesView(view)).toEqual(view);
   });
@@ -75,6 +76,7 @@ describe("reading the releases the office sends", () => {
       askedDropped: 0,
       refusedToday: 0,
       latest: {},
+      connecting: [],
     });
   });
 });
@@ -110,8 +112,24 @@ describe("which releases need you", () => {
       askedDropped: 0,
       refusedToday: 0,
       latest: {},
+      connecting: [],
     };
     expect(releaseNeedsYou(view).map((e) => e.id)).toEqual(["r1", "r2"]);
+  });
+});
+
+describe("the connect cards in the view (rosa-connect-new-repos)", () => {
+  it("reads them from the office's view and drops anything odd", () => {
+    const base = { open: [], held: [], done: [] };
+    const view = parseReleasesView({
+      ...base,
+      connecting: [
+        { repo: "o/new", kind: "waiting", checkedAt: 5, missing: "not-installed", installed: "missing" },
+        { repo: "../x", kind: "waiting", checkedAt: 5 },
+      ],
+    });
+    expect(view?.connecting.map((c) => c.repo)).toEqual(["o/new"]);
+    expect(parseReleasesView(base)?.connecting).toEqual([]);
   });
 });
 

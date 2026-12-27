@@ -35,6 +35,8 @@ export const RELEASE_REQUEST_STATUSES = [
   "replaced",
   "superseded",
   "already-published",
+  /** A project that was not connected finished connecting, and its request went on to a card. */
+  "accepted",
 ] as const;
 export type ReleaseRequestStatus = (typeof RELEASE_REQUEST_STATUSES)[number];
 

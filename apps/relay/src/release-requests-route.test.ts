@@ -224,6 +224,16 @@ describe("PUT /release-requests/<id> (the office answers)", () => {
     expect((await put(4, { status: "superseded", link: "http://evil.example/x" })).status).toBe(400);
   });
 
+  it("lets a refused request be answered again as accepted once its project finished connecting", async () => {
+    const r = relay();
+    await r.call("/release-requests", send("POST", ask("owner/a"), WRITE));
+    const put = (body: unknown) => r.call(`/release-requests/${ID(1)}`, send("PUT", body, COMPUTER));
+    expect((await put({ status: "refused", reason: "the owner needs to install Rosa's App" })).status).toBe(
+      200,
+    );
+    expect((await put({ status: "accepted" })).status).toBe(200);
+  });
+
   it("is a 404 for an unknown request, and a 409 once it expired or was replaced", async () => {
     const r = relay();
     expect(

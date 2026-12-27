@@ -22,6 +22,7 @@ import { OfficeCodeCard, type OfficeCodeActions } from "./OfficeCodeCard.tsx";
 import { ReleasesTable } from "./ReleasesTable.tsx";
 import { GithubReadCard } from "./GithubReadCard.tsx";
 import { ConnectionsCard } from "./ConnectionsCard.tsx";
+import { releaseLines } from "../office-model/release-connect.ts";
 import { LocalFunCard, type LocalFunActions } from "./LocalFunCard.tsx";
 import { HearingLine } from "./HearingLine.tsx";
 import { ModelChip, ModelRulesPanel, type ModelAction } from "./ModelRule.tsx";
@@ -52,6 +53,8 @@ export interface ControlTowerTabProps {
   /** Check again on a project's install status (a quiet press; it publishes nothing). */
   readonly onCheckInstall?: (repo: string) => void;
   readonly onOpenReleaseBoard?: () => void;
+  /** Opens a project's connect card from its line in the Connections card. */
+  readonly onOpenConnect?: (repo: string) => void;
   /** Which repositories the office reads pull requests from. Left out, there is no card. */
   readonly githubReading?: PullRequestReading;
   /** What is and is not connected (connect-every-project). Left out, there is no card. */
@@ -85,6 +88,7 @@ export function ControlTowerTab({
   releases,
   onCheckInstall,
   onOpenReleaseBoard,
+  onOpenConnect,
   githubReading,
   connections,
   onAddEnvironment,
@@ -128,6 +132,14 @@ export function ControlTowerTab({
           now={now}
           phone={phone}
           {...(onAddEnvironment ? { onAddEnvironment } : {})}
+          {...(releases === undefined
+            ? {}
+            : {
+                release: {
+                  lines: releaseLines(releases.connecting, releases.projects),
+                  ...(onOpenConnect === undefined ? {} : { onOpen: onOpenConnect }),
+                },
+              })}
         />
       )}
       <ModelRulesPanel rows={rows} rules={modelRules} onModelAction={onModelAction} />
