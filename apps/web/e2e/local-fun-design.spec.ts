@@ -139,7 +139,15 @@ for (const view of VIEWS) {
       await page.goto(`${office.address}#key=${office.key}`);
       await expect(page.getByRole("status").first()).toBeVisible();
       const chat = page.getByRole("region", { name: "Office chat" });
-      const colours = await chat.locator("ol.log").evaluate((log) => {
+      // A quiet office has said nothing yet, so the list may not exist: make one, the same way the lines are made below.
+      const colours = await chat.evaluate((region) => {
+        let log = region.querySelector("ol.log");
+        if (!log) {
+          region.querySelector("p.note")?.remove();
+          log = document.createElement("ol");
+          log.className = "log";
+          region.append(log);
+        }
         for (const [mark, words] of [
           ["local-mark", "local"],
           ["fun-mark", "fun tokens"],
