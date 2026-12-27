@@ -282,6 +282,26 @@ describe("office store", () => {
     expect(store.getState().localFunFailed).toBe(false);
   });
 
+  it("keeps the Free-time log as the office says it, and an empty one before an office that knows it", () => {
+    const store = createOfficeStore();
+    expect(store.getState().freeTime).toEqual({ log: [], notShownToday: 0 });
+    const row = {
+      agent: "sam",
+      label: "Stretching",
+      treatment: "as_written" as const,
+      place: "on the floor",
+      at: 5,
+    };
+    store
+      .getState()
+      .apply({ type: "snapshot", team, agents: [], freeTime: { log: [row], notShownToday: 1 } });
+    expect(store.getState().freeTime.log).toEqual([row]);
+    store.getState().apply({ type: "free_time", freeTime: { log: [], notShownToday: 4 } });
+    expect(store.getState().freeTime).toEqual({ log: [], notShownToday: 4 });
+    store.getState().apply({ type: "snapshot", team, agents: [] }); // an older office knows nothing of it
+    expect(store.getState().freeTime).toEqual({ log: [], notShownToday: 0 });
+  });
+
   it("marks the star, each wallet and the latest thought on the rows while the fun budget is on", () => {
     const budget = {
       on: true,

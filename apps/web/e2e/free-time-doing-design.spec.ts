@@ -54,23 +54,80 @@ async function switchOn(page: Page) {
   return card;
 }
 
-// One look is enough to check the pose and the bubble; the bubble itself is the same as the chat bubble in both.
-for (const scheme of ["light"] as const) {
-  test(`a free agent does something of its own, with its words in a bubble, ${scheme}`, async ({ page }) => {
-    test.setTimeout(240_000);
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.emulateMedia({ colorScheme: scheme });
-    const card = await switchOn(page);
+// One break is waited for (about 96 s); every look is then taken from the same moment, so the CI group budget does
+// not grow: light and dark, desktop and phone. The bubble must have its tail, pointing down at the name tag.
+const LOOKS = [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "phone", width: 390, height: 844 },
+] as const;
 
-    // A break comes within a minute or two; the question goes out a little before it. Watch from the room.
-    await page.getByRole("tab", { name: "Office", exact: true }).click();
-    const bubble = page.locator(".tag .bubble", { hasText: WISH });
-    await expect(bubble.first()).toBeVisible({ timeout: 200_000 });
-    await page.screenshot({ path: `${SHOTS}/free-time-doing-desktop-${scheme}.png` });
+test("a free agent does something of its own, with its words in a bubble and a tail", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: "light" });
+  const card = await switchOn(page);
 
-    // Back to off, so the next run starts the way a real office does.
-    await page.getByRole("tab", { name: /^(Control tower|Tower)/ }).click();
-    await card.getByRole("switch", { name: "Local fun", exact: true }).click();
-    await expect(card.getByText("Agents are back to their usual routine.")).toBeVisible();
+  // A break comes within a minute or two; the question goes out a little before it. Watch from the room.
+  await page.getByRole("tab", { name: "Office", exact: true }).click();
+  const tag = page.locator(".tag", { has: page.locator(".bubble", { hasText: WISH }) }).first();
+  await expect(tag.locator(".bubble")).toBeVisible({ timeout: 200_000 });
+
+  for (const look of LOOKS) {
+    for (const scheme of ["light", "dark"] as const) {
+      await page.setViewportSize({ width: look.width, height: look.height });
+      await page.emulateMedia({ colorScheme: scheme });
+      await expect(tag.locator(".bubble")).toBeVisible();
+      const tail = tag.locator(".bubble-tail");
+      await expect(tail).toBeVisible();
+      // All three boxes are read in one go: the agent may be walking, so separate reads could differ.
+      const box = await tag.evaluate((el) => {
+        const rect = (selector: string) => (el.querySelector(selector) as Element).getBoundingClientRect();
+        const bubble = rect(".bubble");
+        const tail = rect(".bubble-tail");
+        const name = rect("button");
+        return {
+          fromBubble: tail.top - bubble.bottom,
+          toName: name.top - tail.bottom,
+          inside: tail.left >= bubble.left && tail.right <= bubble.right,
+        };
+      });
+      // The tail hangs under the bubble (a rotated square, so its box reaches a few pixels past the point), above
+      // the name tag, and within the bubble's width.
+      expect(box.fromBubble, `${look.name} ${scheme}: tail starts under the bubble`).toBeGreaterThanOrEqual(
+        -20,
+      );
+      expect(box.toName, `${look.name} ${scheme}: tail ends above the name`).toBeGreaterThanOrEqual(-12);
+      expect(box.inside, `${look.name} ${scheme}: tail is within the bubble width`).toBe(true);
+      // The shot is cut around the agent so the bubble and its tail show on a phone too, where the panel covers the room.
+      // On a phone the panels cover the whole room, so they are hidden for the shot only.
+      await page.evaluate((hide) => {
+        for (const el of document.querySelectorAll<HTMLElement>(".floating .side, .floating .tabs-bar"))
+          el.style.setProperty("visibility", hide ? "hidden" : "visible");
+      }, look.name === "phone");
+      const at = await tag.boundingBox();
+      // The cut is kept inside the window: the agent may be walking near an edge, and a cut that reaches outside the
+      // picture is refused by the browser.
+      const width = Math.min(look.width, 400);
+      const height = Math.min(look.height, 260);
+      await page.screenshot({
+        path: `${SHOTS}/free-time-doing-${look.name}-${scheme}.png`,
+        clip: {
+          x: Math.min(Math.max(0, (at?.x ?? 0) - 120), look.width - width),
+          y: Math.min(Math.max(0, (at?.y ?? 0) - 60), look.height - height),
+          width,
+          height,
+        },
+      });
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll<HTMLElement>(".floating .side, .floating .tabs-bar"))
+      el.style.removeProperty("visibility");
   });
-}
+
+  // Back to off, so the next run starts the way a real office does.
+  await page.getByRole("tab", { name: /^(Control tower|Tower)/ }).click();
+  await card.getByRole("switch", { name: "Local fun", exact: true }).click();
+  await expect(card.getByText("Agents are back to their usual routine.")).toBeVisible();
+});

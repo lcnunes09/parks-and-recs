@@ -137,6 +137,7 @@ function Tag({
         data-agent={row.agentId}
       >
         {bubble !== undefined && <div className={chatting ? "bubble said" : "bubble"}>{bubble}</div>}
+        {bubble !== undefined && <span className="bubble-tail" aria-hidden="true" />}
         <button
           type="button"
           onClick={() => {
