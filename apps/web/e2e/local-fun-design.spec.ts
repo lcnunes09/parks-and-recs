@@ -223,7 +223,16 @@ for (const view of VIEWS) {
       await page.goto(`${office.address}#key=${office.key}`);
       await expect(page.getByRole("status").first()).toBeVisible();
       const chat = page.getByRole("region", { name: "Office chat" });
-      const colours = await chat.locator("ol.log").evaluate((log) => {
+      // A fresh office may have said nothing yet, so the chat shows "Nothing said yet." and no list: make the list.
+      const colours = await chat.evaluate((region) => {
+        let log = region.querySelector("ol.log");
+        if (log === null) {
+          log = document.createElement("ol");
+          log.className = "log";
+          const note = region.querySelector("p.note");
+          if (note === null) region.append(log);
+          else note.replaceWith(log);
+        }
         for (const [mark, words] of [
           ["local-mark", "local"],
           ["fun-mark", "fun tokens"],
