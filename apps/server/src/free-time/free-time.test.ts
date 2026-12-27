@@ -85,6 +85,17 @@ const request = (over: Partial<WishRequest> = {}): WishRequest => ({
   ...over,
 });
 
+describe("FreeTime.on", () => {
+  it("is true only while Local fun and free-time choices are both on", () => {
+    const { free, gate } = setup();
+    expect(free.on()).toBe(true);
+    gate.settings_ = { on: true, mode: "backup", choices: false };
+    expect(free.on()).toBe(false);
+    gate.settings_ = { on: false, mode: "backup", choices: true };
+    expect(free.on()).toBe(false);
+  });
+});
+
 describe("FreeTime.wanted", () => {
   it("returns a plan for a good wish and records the choice and the diary", async () => {
     const { free } = setup();

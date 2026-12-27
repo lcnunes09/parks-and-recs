@@ -29,6 +29,8 @@ export function drawnAgent(state: WorkState, life: AgentLife | undefined, deskFa
   }
   if (plan.kind === "away") return { pose: POSES.clocked_out, facing: deskFacing, atDesk: true };
   if (plan.kind === "walk") return { pose: LIFE_POSES.walking, facing: undefined, atDesk: false };
+  // Doing something of its own: the plain standing pose, its words come over its head as a bubble.
+  if (plan.kind === "doing") return { pose: LIFE_POSES.standing, facing: undefined, atDesk: false };
   const spot = spotById(plan.spot);
   const facing = spot.seats.at(plan.seat)?.facing;
   if (spot.pose === "sit") return { pose: LIFE_POSES.sitting, facing, atDesk: false };

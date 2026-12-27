@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { placeForSeat } from "../view/places.ts";
 import { seededRandom } from "../view/random.ts";
 import { FULL, type Needs } from "./needs.ts";
+import { FREE_TIME } from "../free-time/config.ts";
 import { DOOR } from "./paths.ts";
 import { spotById, type SpotId } from "./spots.ts";
 import {
@@ -402,14 +403,121 @@ describe("step: lunch", () => {
   });
 });
 
-describe("a wished-for spot (free-time choices)", () => {
-  it("is used for the next break when it has room and nothing is urgent", () => {
-    const rows = [{ id: "sam", desk: { x: 0, z: 0 }, group: "free" as const }];
+describe("a wish from free-time choices", () => {
+  const free = [{ id: "sam", desk: { x: 0, z: 0 }, group: "free" as const }];
+  const SPOT_WISH = { kind: "spot", spot: "games" } as const;
+  const FLOOR_WISH = { kind: "floor", at: { x: 3.5, z: 2 }, bubble: "Stretching my legs" } as const;
+
+  /** Sam waits at the desk with a wish and nothing urgent; time passes until Sam sets off. */
+  function setOff(wish: AgentLife["wish"], needs: Needs = FULL, rows: readonly LifeRow[] = free) {
     let world = step(EMPTY_WORLD, rows, 0, () => 0.99);
-    for (let i = 0; i < 40 && world.agents.get("sam")?.plan.kind !== "walk"; i += 1) {
-      world = step(world, rows, 5, () => 0.99, 10 * 60, [], new Map([["sam", "games" as const]]));
+    const sam = agent(world, "sam");
+    world = {
+      ...world,
+      agents: new Map(world.agents).set("sam", { ...sam, needs, ...(wish === undefined ? {} : { wish }) }),
+    };
+    for (let i = 0; i < 200 && agent(world, "sam").plan.kind !== "walk"; i += 1) {
+      world = step(world, rows, 1, () => 0.99, 10 * 60, []);
     }
-    const plan = world.agents.get("sam")?.plan;
-    expect(plan?.kind === "walk" && plan.target.place).toBe("games");
+    return world;
+  }
+
+  it("a wished-for spot is used for the next break when it has room and nothing is urgent", () => {
+    const plan = agent(setOff(SPOT_WISH), "sam").plan;
+    expect(plan.kind === "walk" && plan.target.place).toBe("games");
+  });
+
+  it("is used once: the wish is gone after the agent sets off", () => {
+    expect(agent(setOff(SPOT_WISH), "sam").wish).toBeUndefined();
+  });
+
+  it("an activity with no place walks to a free spot on the floor, and then does it with its words", () => {
+    let world = setOff(FLOOR_WISH);
+    const walking = agent(world, "sam").plan;
+    expect(walking.kind === "walk" && walking.target).toEqual({
+      place: "doing",
+      bubble: "Stretching my legs",
+    });
+    expect(where(agent(world, "sam"))).toEqual({ place: "doing", walking: true });
+    for (let i = 0; i < 60 && agent(world, "sam").plan.kind === "walk"; i += 1) {
+      world = step(world, free, 1, () => 0.99);
+    }
+    const doing = agent(world, "sam");
+    expect(doing.plan).toMatchObject({ kind: "doing", bubble: "Stretching my legs" });
+    expect(doing.at).toEqual({ x: 3.5, z: 2 });
+    expect(where(doing)).toEqual({ place: "doing", walking: false });
+  });
+
+  it("an activity lasts at most two minutes, then the agent goes on as usual", () => {
+    let world = setOff(FLOOR_WISH);
+    for (let i = 0; i < 60 && agent(world, "sam").plan.kind === "walk"; i += 1) {
+      world = step(world, free, 1, () => 0.99);
+    }
+    let seconds = 0;
+    while (agent(world, "sam").plan.kind === "doing" && seconds < 400) {
+      world = step(world, free, 1, () => 0.99);
+      seconds += 1;
+    }
+    expect(seconds).toBeLessThanOrEqual(FREE_TIME.floorStaySeconds + 1);
+    expect(agent(world, "sam").plan.kind).not.toBe("doing");
+  });
+
+  it("an urgent need hands over to the dice, and the wish is let go", () => {
+    const starving: Needs = { ...FULL, hunger: 0.05 };
+    const world = setOff(FLOOR_WISH, starving);
+    const plan = agent(world, "sam").plan;
+    expect(plan.kind === "walk" && plan.target.place).not.toBe("doing");
+    expect(agent(world, "sam").wish).toBeUndefined();
+  });
+
+  it("a wish to be with a free teammate walks to stand beside them", () => {
+    const rows = [
+      { id: "sam", desk: { x: 0, z: 0 }, group: "free" as const },
+      { id: "iris", desk: { x: 8, z: 0 }, group: "free" as const },
+    ];
+    let world = step(EMPTY_WORLD, rows, 0, () => 0.99);
+    const sam = agent(world, "sam");
+    const wish = { kind: "teammate", teammate: "iris", bubble: "Asking Iris about lunch" } as const;
+    world = { ...world, agents: new Map(world.agents).set("sam", { ...sam, wish }) };
+    // Iris stays at her desk: a long rest, so only Sam sets off.
+    for (let i = 0; i < 200 && agent(world, "sam").plan.kind !== "walk"; i += 1) {
+      world = step(world, rows, 1, () => 0.99);
+    }
+    const plan = agent(world, "sam").plan;
+    expect(plan.kind === "walk" && plan.target).toEqual({
+      place: "doing",
+      bubble: "Asking Iris about lunch",
+    });
+    const end = plan.kind === "walk" ? plan.route.at(-1) : undefined;
+    expect(Math.hypot((end?.x ?? 99) - 8, (end?.z ?? 99) - 0)).toBeLessThan(2.5);
+  });
+
+  it("a wish for a teammate who is not around is let go", () => {
+    const wish = { kind: "teammate", teammate: "nobody", bubble: "Hello" } as const;
+    const world = setOff(wish);
+    expect(agent(world, "sam").wish).toBeUndefined();
+    const plan = agent(world, "sam").plan;
+    expect(plan.kind === "walk" && plan.target.place).not.toBe("doing");
+  });
+
+  it("work wins: a call to work clears the activity and the words, and the wish with it", () => {
+    let world = setOff(FLOOR_WISH);
+    for (let i = 0; i < 60 && agent(world, "sam").plan.kind === "walk"; i += 1) {
+      world = step(world, free, 1, () => 0.99);
+    }
+    expect(agent(world, "sam").plan.kind).toBe("doing");
+    const busy = [{ id: "sam", desk: { x: 0, z: 0 }, group: "working" as const }];
+    world = step(world, busy, 1, () => 0.99);
+    const plan = agent(world, "sam").plan;
+    expect(plan.kind === "walk" && plan.target.place).toBe("desk");
+  });
+
+  it("a wish held by an agent who is called to work is dropped", () => {
+    let world = step(EMPTY_WORLD, free, 0, () => 0.99);
+    const sam = agent(world, "sam");
+    world = { ...world, agents: new Map(world.agents).set("sam", { ...sam, wish: SPOT_WISH }) };
+    const busy = [{ id: "sam", desk: { x: 0, z: 0 }, group: "working" as const }];
+    world = step(world, busy, 1, () => 0.99);
+    expect(agent(world, "sam").wish).toBeUndefined();
   });
 });

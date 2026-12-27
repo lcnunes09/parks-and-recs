@@ -24,8 +24,17 @@ export function lifeView(frame: LifeFrame): LifeView {
     agents: [...frame.world.agents.values()],
     pets: frame.pets,
     ceo: frame.ceo,
-    speaking: [...speaking(frame.chats)].map(([speaker, text]) => ({ speaker, text })),
+    speaking: [...bubbles(frame)].map(([speaker, text]) => ({ speaker, text })),
   };
+}
+
+/** Who is saying what: chat lines first, then the words of whoever is doing something of their own. */
+function bubbles(frame: LifeFrame): ReadonlyMap<string, string> {
+  const now = new Map(speaking(frame.chats));
+  for (const agent of frame.world.agents.values()) {
+    if (agent.plan.kind === "doing" && !now.has(agent.id)) now.set(agent.id, agent.plan.bubble);
+  }
+  return now;
 }
 
 type Shape = Record<string, unknown>;
