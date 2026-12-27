@@ -54,9 +54,11 @@ import {
   type PlanView,
   type WorkView,
   parseCodeResult,
+  parseFreeTimeView,
   parseLocalFunView,
   parseOfficeCodeView,
   parseReleasesView,
+  type FreeTimeView,
   type LocalFunChange,
   type LocalFunView,
   type ReleasesView,
@@ -119,6 +121,8 @@ export type ConnectionEvent =
       readonly officeCode?: OfficeCodeView;
       /** Local fun: the owner's switches and the chip (local-fun-writer). Left out by an older office. */
       readonly localFun?: LocalFunView;
+      /** The Free-time log (local-free-time-choices). Left out by an older office. */
+      readonly freeTime?: FreeTimeView;
       /** Rosa's releases: cards waiting for you, held notes and done (rosa-releases-any-project). */
       readonly releases?: ReleasesView;
       /** What is and is not connected (connect-every-project). Left out by an older office. */
@@ -132,6 +136,7 @@ export type ConnectionEvent =
   | { readonly type: "office_code"; readonly officeCode: OfficeCodeView }
   /** Local fun changed: a switch moved, the chip changed, a line was written. */
   | { readonly type: "local_fun"; readonly localFun: LocalFunView }
+  | { readonly type: "free_time"; readonly freeTime: FreeTimeView }
   /** A Local fun switch could not be saved on this computer. Nothing changed. */
   | { readonly type: "local_fun_failed" }
   /** A release card opened, changed or closed. */
@@ -422,6 +427,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     const pullRequests = pullRequestReadingOf(message.pullRequests);
     const officeCode = parseOfficeCodeView(message.officeCode);
     const localFun = parseLocalFunView(message.localFun);
+    const freeTime = parseFreeTimeView(message.freeTime);
     const releases = parseReleasesView(message.releases);
     const connections = parseConnections(message.connections);
     const library = parseLibraryCards(message.library);
@@ -451,6 +457,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(projectAliases !== undefined ? { projectAliases } : {}),
       ...(officeCode !== undefined ? { officeCode } : {}),
       ...(localFun !== undefined ? { localFun } : {}),
+      ...(freeTime !== undefined ? { freeTime } : {}),
       ...(releases !== undefined ? { releases } : {}),
       ...(connections !== undefined ? { connections } : {}),
       ...(library !== undefined ? { library } : {}),
@@ -499,6 +506,10 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     return officeCode === undefined ? undefined : { type: "office_code", officeCode };
   }
   if (message.type === "local_fun_failed") return { type: "local_fun_failed" };
+  if (message.type === "free_time") {
+    const freeTime = parseFreeTimeView(message.freeTime);
+    return freeTime === undefined ? undefined : { type: "free_time", freeTime };
+  }
   if (message.type === "local_fun") {
     const localFun = parseLocalFunView(message.localFun);
     return localFun === undefined ? undefined : { type: "local_fun", localFun };
