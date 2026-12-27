@@ -546,3 +546,93 @@ computer, using names only. When the office is not running it SHALL say so and c
 #### Scenario: The office is not running
 - **WHEN** the office cannot be reached
 - **THEN** the command says repositories heard from notes are not listed and still checks the saved ones
+
+### Requirement: A row between steps counts quiet time from its own news
+A row between two steps (finished one step, nobody holds it, waiting for the next teammate) SHALL count its quiet
+time from the last news of its own thread only, never from another thread of the same teammate.
+
+#### Scenario: Another thread of the same teammate keeps talking
+- **WHEN** a row is waiting for a Reviewer, its own thread was last heard 5 hours ago, and another thread of the
+  teammate who finished it sent news 10 minutes ago
+- **THEN** the row counts 5 hours of quiet
+
+#### Scenario: A row with no news of its own
+- **WHEN** a row between steps has never had news of its own thread
+- **THEN** it counts quiet time from when it was first seen, and never from a teammate's news
+
+### Requirement: A row between steps whose pull request cannot be read leaves after 4 hours
+A row between steps that has a pull request the office cannot read ("Checks not read" because the token cannot see
+the repository, cannot read checks, the reading failed, or the office is not reading GitHub on this computer) SHALL
+move to the Archive after 4 hours with no news. A pull request that is merely not read yet SHALL NOT start this. A
+row whose pull request is read and open SHALL stay until that pull request ends, whatever the quiet time.
+
+#### Scenario: Unreadable pull request, closed thread
+- **WHEN** a row is waiting for a Reviewer, its pull request shows "Checks not read" because the token cannot see
+  the repository, and 4 hours pass with no news
+- **THEN** the row moves to the Archive with the reason "No news for 4 hours"
+
+#### Scenario: The office is not reading GitHub
+- **WHEN** a row is waiting for a Reviewer, its pull request shows "Checks not read" because the office is not
+  reading GitHub, and 4 hours pass with no news
+- **THEN** the row moves to the Archive with the reason "No news for 4 hours"
+
+#### Scenario: Not read yet
+- **WHEN** a row's pull request shows "Checks not read" with the reason "not read yet" and 5 hours pass with no news
+- **THEN** the row stays, and is judged again once the pull request is read
+
+#### Scenario: A readable open pull request
+- **WHEN** a row waiting for a Reviewer has an open pull request whose status is read, and 8 hours pass with no news
+- **THEN** the row stays at home until that pull request merges or closes
+
+#### Scenario: A draft pull request
+- **WHEN** a row is waiting for a Reviewer, its only pull request is a draft, and 8 hours pass with no news
+- **THEN** the row stays, because a draft is read and its author may still finish it
+
+#### Scenario: The pull request ends first
+- **WHEN** an unreadable pull request is later read and found merged
+- **THEN** the row moves to the Archive as "Pull request merged", as for any ended pull request
+
+### Requirement: An archived row between steps comes home when its next step starts
+An archived row between steps SHALL come home when a thread of its next step starts or its own thread sends news,
+as for any archived row.
+
+#### Scenario: A Reviewer starts
+- **WHEN** a row was archived after 4 quiet hours and a Reviewer thread for the same work then starts
+- **THEN** the row is home again, held by that Reviewer
+
+#### Scenario: Its own thread speaks again
+- **WHEN** an archived row's own thread sends news
+- **THEN** the row is home again
+
+### Requirement: The line only shows threads that are really waiting
+A row SHALL show "Waiting ... for a <role>" only while the thread is actually waiting for a seat: no teammate with
+its role is free, and no extra seat is open. A row that has been seated, or a thread that has finished, SHALL NOT
+show as waiting. The count on the "N waiting" badge and in the Control tower SHALL follow the same facts.
+
+#### Scenario: Rows leave the line
+- **WHEN** four threads finish and four threads were waiting for builders
+- **THEN** within the next refresh none of the four rows says "Waiting", and the "waiting · extras full" badge
+  clears
+
+#### Scenario: The line closes up
+- **WHEN** the first thread in line is seated and two threads still wait
+- **THEN** the next row now says "first in line" and the last one "2nd in line", with the waiting time each had
+
+#### Scenario: Nobody flickers
+- **WHEN** a seat frees and a thread takes it
+- **THEN** no row appears in the line for a moment, disappears and appears again
+
+#### Scenario: A finished row stays home
+- **WHEN** a thread's seat frees after its plain report
+- **THEN** its row stays in the Threads panel with the same words, is not archived because of that, and shows no
+  teammate desk
+
+#### Scenario: Nobody visibly working
+- **WHEN** a new thread needs a Builder and every Builder seat is held only by archived rows or by threads left on
+  a prompt for 4 hours
+- **THEN** the new thread is seated at once and no "Waiting for a Builder" row appears
+
+#### Scenario: Archive rules are unchanged
+- **WHEN** a row whose seat was freed is quiet for 4 hours, or its pull request merges
+- **THEN** it goes to the Archive exactly as before (now also freeing its seat), and a row that comes home from the Archive takes a seat like
+  any thread that speaks again
