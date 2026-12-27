@@ -85,4 +85,26 @@ describe("updateEverything (one-step-update)", () => {
     await updateEverything(withoutRepair);
     expect(order).toEqual(["update", "cloud", "restart"]);
   });
+
+  it("Refreshes the helper files after the connection repair and before the cloud steps", async () => {
+    const { order, steps } = fakes({ status: "up_to_date" });
+    await updateEverything({
+      ...steps,
+      refreshHelpers: () => {
+        order.push("helpers");
+        return Promise.resolve();
+      },
+    });
+    expect(order).toEqual(["update", "repair", "helpers", "cloud", "restart"]);
+  });
+
+  it("A helper refresh that throws is one plain line and the cloud steps and restart still run", async () => {
+    const { order, logs, steps } = fakes({ status: "up_to_date" });
+    await updateEverything({
+      ...steps,
+      refreshHelpers: () => Promise.reject(new Error("secret path /home/me")),
+    });
+    expect(order).toEqual(["update", "repair", "cloud", "restart"]);
+    expect(logs).toEqual(["Could not refresh the helper files. Run parks-update again later."]);
+  });
 });
