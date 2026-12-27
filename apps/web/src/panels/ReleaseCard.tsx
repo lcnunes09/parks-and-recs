@@ -30,6 +30,9 @@ export type InstallPress = { readonly action: "check-install"; readonly id: stri
 /** What a press can be, from the card or from the board's held list. Only the owner's own press counts. */
 export type AskedPress = { readonly action: "open-anyway" | "dismiss"; readonly id: string };
 
+/** Not now on a connect card: holds it for a day. The id is the project's own name ("owner/name"). */
+export type ConnectPress = { readonly action: "connect-not-now"; readonly id: string };
+
 export interface ReleaseCardProps {
   readonly entry: ReleaseEntry;
   /** Rosa's row, for her portrait and role; the card still works without it. */

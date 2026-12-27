@@ -28,6 +28,27 @@ afterEach(() => {
 });
 
 type Banter = (request: BanterRequest) => Promise<readonly SaidLine[] | undefined>;
+type WishPort = NonNullable<Parameters<typeof startOfficeLife>[0]["wishes"]>;
+
+/** A stand-in for free-time choices whose answer is always the same floor activity. */
+function floorWishes(on = true) {
+  const wanted = vi.fn<WishPort["wanted"]>((request) =>
+    Promise.resolve({
+      agent: request.agent,
+      plan: {
+        kind: "floor" as const,
+        at: { x: 3.5, z: 2 },
+        pose: "stand" as const,
+        bubble: "Stretching my legs",
+        label: "Stretching my legs",
+        category: "other" as const,
+        treatment: "as_written" as const,
+        isNew: true,
+      },
+    }),
+  );
+  return { port: { on: () => on, wanted } satisfies WishPort, wanted };
+}
 
 function officeAt(
   start: number,
@@ -35,6 +56,7 @@ function officeAt(
   banter?: Banter,
   officeSeed = "office",
   canTalk?: () => boolean,
+  wishes?: WishPort,
 ) {
   const log = SqliteEventLog.open(":memory:");
   for (const event of events) log.append(event, new Date(start));
@@ -61,6 +83,7 @@ function officeAt(
     computer: "Ahsoka",
     ...(banter !== undefined ? { fun: { banter } } : {}),
     ...(canTalk !== undefined ? { canTalk } : {}),
+    ...(wishes !== undefined ? { wishes } : {}),
   });
   running.push(life);
   /** A new work note, recorded the way the office records one (from this computer, or another through the relay). */
@@ -161,6 +184,77 @@ describe("the office asks the fun desk itself", () => {
     expect(request?.place).not.toMatch(/^the /);
     expect(said).toContain("Line 1");
     expect(said).toContain("Line 2");
+  }, 60_000);
+
+  it("asks free-time choices shortly before a break, with the facts of the room, and shows what comes back", async () => {
+    const { port, wanted } = floorWishes();
+    const { time, heard } = officeAt(T0, undefined, undefined, "office", undefined, port);
+
+    await live(time, T0, 15 * 60);
+
+    const first = wanted.mock.calls.at(0)?.at(0);
+    expect(first).toMatchObject({ agent: expect.stringMatching(/builder|reviewer/) as string });
+    expect(first?.free.map((mate) => mate.id)).toHaveLength(1);
+    expect(first?.at).toEqual(expect.objectContaining({ x: expect.any(Number) as number }));
+    const doing = heard.find((view) => view.agents.some((agent) => agent.plan.kind === "doing"));
+    expect(doing?.speaking).toContainEqual({
+      speaker: expect.any(String) as string,
+      text: "Stretching my legs",
+    });
+  }, 60_000);
+
+  it("asks once for each break, not every second", async () => {
+    const { port, wanted } = floorWishes();
+    const { time } = officeAt(T0, undefined, undefined, "office", undefined, port);
+
+    await live(time, T0, 120);
+
+    // Two agents, each close to choosing a break a few times in two minutes at most.
+    expect(wanted.mock.calls.length).toBeGreaterThan(0);
+    expect(wanted.mock.calls.length).toBeLessThanOrEqual(8);
+  }, 60_000);
+
+  it("asks nothing while free-time choices are off", async () => {
+    const { port, wanted } = floorWishes(false);
+    const { time } = officeAt(T0, undefined, undefined, "office", undefined, port);
+
+    await live(time, T0, 15 * 60);
+
+    expect(wanted).not.toHaveBeenCalled();
+  }, 60_000);
+
+  it("when free-time choices go off, tells life so every bubble clears at once", async () => {
+    let on = true;
+    const { port } = floorWishes();
+    const { time, heard } = officeAt(T0, undefined, undefined, "office", undefined, {
+      on: () => on,
+      wanted: port.wanted,
+    });
+
+    await live(time, T0, 15 * 60);
+    expect(heard.some((view) => view.speaking.some((s) => s.text === "Stretching my legs"))).toBe(true);
+    on = false;
+    heard.length = 0;
+    await live(time, T0 + 15 * 60_000, 3);
+
+    expect(heard.at(-1)?.speaking.some((s) => s.text === "Stretching my legs")).toBe(false);
+    expect(heard.at(-1)?.agents.some((agent) => agent.plan.kind === "doing")).toBe(false);
+  }, 120_000);
+
+  it("never asks about someone who is working", async () => {
+    const { port, wanted } = floorWishes();
+    const { time } = officeAt(
+      T0,
+      [makeEvent("tool_started", { at: T0 - 600_000 })],
+      undefined,
+      "office",
+      undefined,
+      port,
+    );
+
+    await live(time, T0, 15 * 60);
+
+    expect(wanted.mock.calls.every(([request]) => request.agent !== "builder")).toBe(true);
   }, 60_000);
 
   it("an invite: asks for the inviter's one line, shows it, and tells the chat", async () => {

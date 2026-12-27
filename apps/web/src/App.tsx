@@ -20,7 +20,14 @@ import { BoardTab } from "./panels/BoardTab.tsx";
 import type { OfficeCodeActions } from "./panels/OfficeCodeCard.tsx";
 import type { LocalFunActions } from "./panels/LocalFunCard.tsx";
 import { ReleaseBoard } from "./panels/ReleaseBoard.tsx";
-import { ReleaseCard, type AskedPress, type InstallPress, type ReleasePress } from "./panels/ReleaseCard.tsx";
+import {
+  ReleaseCard,
+  type AskedPress,
+  type ConnectPress,
+  type InstallPress,
+  type ReleasePress,
+} from "./panels/ReleaseCard.tsx";
+import { ConnectCardHost } from "./panels/ConnectCard.tsx";
 import { ControlTowerTab } from "./panels/ControlTowerTab.tsx";
 import { KeyHelp } from "./panels/KeyHelp.tsx";
 import { OfflineBanner } from "./panels/OfflineBanner.tsx";
@@ -158,7 +165,7 @@ export interface AppProps {
   /** Puts a cloud environment on your list (connect-every-project). */
   readonly onAddEnvironment?: (name: string) => void;
   /** Sends your press on a Release card (Release, Not now, Check again, edit). Left out (as in tests), the card only reads. */
-  readonly onReleasePress?: (press: ReleasePress | AskedPress | InstallPress) => void;
+  readonly onReleasePress?: (press: ReleasePress | AskedPress | InstallPress | ConnectPress) => void;
   /** The office icon's own drawing, for the tab's waiting badge. Left out, only the tab title counts. */
   readonly iconSvg?: string;
   /** The projects the Threads panel showed last time (empty means every project), so a reload keeps your choice. */
@@ -247,6 +254,7 @@ export function App({
   const agentVersions = useStore(store, (s) => s.agentVersions);
   const [releaseOpen, setReleaseOpen] = useState<string | undefined>();
   const [boardOpen, setBoardOpen] = useState(false);
+  const [connectOpen, setConnectOpen] = useState<string | undefined>();
   const codeResult = useStore(store, (s) => s.codeResult);
   const work = useStore(store, (s) => s.work);
   const plan = useStore(store, (s) => s.plan);
@@ -719,6 +727,7 @@ export function App({
                 onOpenReleaseBoard={() => {
                   setBoardOpen(true);
                 }}
+                onOpenConnect={setConnectOpen}
                 {...(officeCodeActions ? { officeCodeActions } : {})}
                 {...(onModelAction ? { onModelAction } : {})}
               />
@@ -750,7 +759,30 @@ export function App({
           onClose={() => {
             setBoardOpen(false);
           }}
+          onOpenConnect={(repo) => {
+            setBoardOpen(false);
+            setConnectOpen(repo);
+          }}
           {...(onReleasePress === undefined ? {} : { onAskedPress: onReleasePress })}
+        />
+      )}
+      {connectOpen !== undefined && (
+        // The card follows the office: it ticks as pieces come in place, and closes when its project is gone.
+        <ConnectCardHost
+          cards={releases.connecting}
+          repo={connectOpen}
+          rosa={rows.find((r) => r.agentId === "release-keeper")}
+          now={now}
+          {...(onReleasePress === undefined
+            ? {}
+            : {
+                onNotNow: (repo: string) => {
+                  onReleasePress({ action: "connect-not-now", id: repo });
+                },
+              })}
+          onClose={() => {
+            setConnectOpen(undefined);
+          }}
         />
       )}
       {releaseCard !== undefined && (

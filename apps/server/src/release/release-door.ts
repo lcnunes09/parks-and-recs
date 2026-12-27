@@ -39,7 +39,7 @@ export interface ReleaseDoorDeps {
   readonly ledger: ApprovalLedger;
   readonly history: ReleaseHistory;
   /** The projects the owner connected to Rosa, as "owner/name". Nothing else is ever touched. */
-  readonly allowList: readonly string[];
+  readonly allowList: { includes(repo: string): boolean };
   /** Where a read that failed is told to the owner's terminal (the card and History carry the plain reason). */
   readonly log?: (line: string) => void;
 }

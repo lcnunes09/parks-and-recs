@@ -811,7 +811,8 @@ export class OfficeConnection {
             | "check-install"
             | "open-anyway"
             | "dismiss"
-            | "close-settled";
+            | "close-settled"
+            | "connect-not-now";
           readonly id: string;
         }
       | { readonly action: "edit"; readonly id: string; readonly version?: string; readonly notes?: string },

@@ -18,6 +18,14 @@ describe("drawnAgent", () => {
     expect(drawnAgent("thinking", undefined, DESK_FACING).pose).toBe(POSES.thinking);
   });
 
+  it("stands, in the plain standing pose, while doing something of its own", () => {
+    expect(drawnAgent("idle", life({ kind: "doing", left: 60, bubble: "Stretching" }), DESK_FACING)).toEqual({
+      pose: LIFE_POSES.standing,
+      facing: undefined,
+      atDesk: false,
+    });
+  });
+
   it("leaves the chair empty while off shift", () => {
     expect(drawnAgent("clocked_out", life({ kind: "away" }), DESK_FACING)).toMatchObject({
       pose: { present: false },

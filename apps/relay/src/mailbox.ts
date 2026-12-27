@@ -366,6 +366,7 @@ export const OFFICE_RELEASE_STATUSES: readonly ReleaseRequestStatus[] = [
   "stopped",
   "refused",
   "already-published",
+  "accepted",
   // What became of a card (clean-up-stale-release-cards). A request the relay already closed cannot be answered.
   "replaced",
   "superseded",

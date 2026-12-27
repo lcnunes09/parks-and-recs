@@ -15,8 +15,9 @@ export type Move =
 
 const spotOf = (agent: AgentLife | undefined): SpotId | undefined => {
   if (agent?.plan.kind === "spot") return agent.plan.spot;
-  if (agent?.plan.kind === "walk" && agent.plan.target.place !== "desk" && agent.plan.target.place !== "door")
-    return agent.plan.target.place;
+  if (agent?.plan.kind !== "walk") return undefined;
+  const { place } = agent.plan.target;
+  if (place !== "desk" && place !== "door" && place !== "doing") return place;
   return undefined;
 };
 const sittingAt = (agent: AgentLife | undefined, spot: SpotId) =>

@@ -102,7 +102,7 @@ jobs:
       # Let the other groups finish, so one red group still shows what the rest did.
       fail-fast: false
       matrix:
-        group: [group-1, group-2, group-3, group-4, group-5, group-6]
+        group: [group-1, group-2, group-3, group-4, group-5, group-6, group-7]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

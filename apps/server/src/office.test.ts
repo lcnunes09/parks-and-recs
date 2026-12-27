@@ -8,7 +8,7 @@ import { freePort } from "./test-support/net.ts";
 import { loadConfig } from "./config.ts";
 import { answersSwitchedOn, lifeSeedFrom, startOffice, WEB_ROOT, type RunningOffice } from "./office.ts";
 import { SqliteSeatBook } from "./seats/sqlite-seat-book.ts";
-import { manualClock, testRoster } from "./test-support/events.ts";
+import { earlyMorningClock, testRoster } from "./test-support/events.ts";
 import type { Writer } from "./budget/fun-desk.ts";
 
 const running: RunningOffice[] = [];
@@ -30,7 +30,7 @@ async function start(
   const said: string[] = [];
   const office = await startOffice({
     config,
-    clock: manualClock(),
+    clock: earlyMorningClock(),
     roster: testRoster,
     writeLog: () => undefined,
     say: (message) => said.push(message),
@@ -78,7 +78,12 @@ describe("startOffice", () => {
     unlinkSync(config.dashboardTokenPath);
 
     running.push(
-      await startOffice({ config, clock: manualClock(), roster: testRoster, writeLog: () => undefined }),
+      await startOffice({
+        config,
+        clock: earlyMorningClock(),
+        roster: testRoster,
+        writeLog: () => undefined,
+      }),
     );
 
     expect(readFileSync(config.dashboardTokenPath, "utf8")).not.toBe(oldDashboardKey);
@@ -92,7 +97,7 @@ describe("startOffice", () => {
     chmodSync(config.dashboardTokenPath, 0o644);
 
     await expect(
-      startOffice({ config, clock: manualClock(), roster: testRoster, writeLog: () => undefined }),
+      startOffice({ config, clock: earlyMorningClock(), roster: testRoster, writeLog: () => undefined }),
     ).rejects.toThrow(/chmod 600/);
   });
 
@@ -128,23 +133,41 @@ describe("startOffice", () => {
     ]);
   });
 
-  it("puts the signed rules on the relay at start, but only with a relay and a computer key", async () => {
-    const runs: string[] = [];
-    const rulesPublishing = {
-      run: () => {
-        runs.push("run");
-        return Promise.resolve();
-      },
+  describe("puts the signed rules on the relay at start, but only with a relay and a computer key", () => {
+    // One office per test, so a slow runner has the whole time limit for each start.
+    const publisher = () => {
+      const runs: string[] = [];
+      return {
+        runs,
+        rulesPublishing: {
+          run: () => {
+            runs.push("run");
+            return Promise.resolve();
+          },
+        },
+      };
     };
-    await start(`${TOKEN}${RELAY}OFFICE_RELAY_COMPUTER_KEY=${"c".repeat(43)}\n`, undefined, {
-      rulesPublishing,
+
+    it("with a relay and a computer key", async () => {
+      const { runs, rulesPublishing } = publisher();
+      await start(`${TOKEN}${RELAY}OFFICE_RELAY_COMPUTER_KEY=${"c".repeat(43)}\n`, undefined, {
+        rulesPublishing,
+      });
+      expect(runs).toEqual(["run"]);
     });
-    expect(runs).toEqual(["run"]);
-    await start(`${TOKEN}${RELAY}`, undefined, { rulesPublishing });
-    await start(undefined, undefined, { rulesPublishing });
-    expect(runs).toEqual(["run"]);
-    // Starts the office three times (about 2 s here); on a busy CI machine that went past the 5 s default.
-  }, 20_000);
+
+    it("not with a relay but no computer key", async () => {
+      const { runs, rulesPublishing } = publisher();
+      await start(`${TOKEN}${RELAY}`, undefined, { rulesPublishing });
+      expect(runs).toEqual([]);
+    });
+
+    it("not without a relay", async () => {
+      const { runs, rulesPublishing } = publisher();
+      await start(undefined, undefined, { rulesPublishing });
+      expect(runs).toEqual([]);
+    });
+  });
 
   it("One key, one day: when sharing, asks the relay for the shared seed and says nothing more", async () => {
     const asked: string[] = [];
@@ -417,7 +440,7 @@ describe("startOffice and agents that join (new-agents-join-office)", () => {
     running.splice(running.indexOf(office), 1);
     const again = await startOffice({
       config,
-      clock: manualClock(),
+      clock: earlyMorningClock(),
       roster: testRoster,
       writeLog: () => undefined,
     });
