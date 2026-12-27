@@ -5,7 +5,7 @@ export interface RosaSettings {
   readonly appId: string;
   /** Where the App's private key file is, on this computer only. The key itself is never in office.env. */
   readonly keyFile: string;
-  /** The projects the owner connected to Rosa. */
+  /** The projects the owner named in the settings line (the office adds more by itself). */
   readonly repos: readonly string[];
 }
 
@@ -13,12 +13,12 @@ export interface RosaSettings {
 export function rosaSettings(officeEnv: string): RosaSettings | undefined {
   const appId = settingOf(officeEnv, "ROSA_GITHUB_APP_ID");
   const keyFile = settingOf(officeEnv, "ROSA_GITHUB_APP_KEY_FILE");
-  const list = settingOf(officeEnv, "ROSA_RELEASE_REPOS");
-  if (appId === undefined || !/^\d{1,12}$/.test(appId) || keyFile === undefined || list === undefined)
-    return undefined;
+  // The projects line is optional: the office adds a project to the list itself once Rosa's App is seen on it.
+  const list = settingOf(officeEnv, "ROSA_RELEASE_REPOS") ?? "";
+  if (appId === undefined || !/^\d{1,12}$/.test(appId) || keyFile === undefined) return undefined;
   const repos = list
     .split(",")
     .map((name) => name.trim())
     .filter((name) => REPO_NAME.test(name));
-  return repos.length === 0 ? undefined : { appId, keyFile, repos };
+  return { appId, keyFile, repos };
 }

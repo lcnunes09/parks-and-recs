@@ -24,7 +24,7 @@ export const GROUP_NAMES: readonly string[] = Array.from({ length: GROUP_COUNT }
 /**
  * The most test time one group may hold, in seconds. Runner speed varies a lot: the same file took up to 1.7 times
  * longer on a slow machine, and a slow machine slows every file in its group. CI cuts a job off at 12 minutes (720 s),
- * so 360 s of estimated test time (about 10 minutes on the slowest machine seen, about 6 on a normal one; the groups hold about 320 s today, which leaves room for one more untimed file) keeps a
+ * so 360 s of estimated test time (about 10 minutes on the slowest machine seen, about 6 on a normal one; the groups hold about 310 s today, which leaves room for one more untimed file) keeps a
  * slow day from being cancelled.
  */
 export const GROUP_BUDGET_SECONDS = 360;
@@ -44,6 +44,7 @@ export const E2E_FILE_SECONDS: Readonly<Record<string, number>> = {
   "release-board-cleanup-design.spec.ts": 139,
   "release-history-lines-design.spec.ts": 25,
   "release-card.spec.ts": 85,
+  "connect-card-design.spec.ts": 40,
   "model-notes-design.spec.ts": 66,
   "life.spec.ts": 61,
   "no-desk-design.spec.ts": 57,

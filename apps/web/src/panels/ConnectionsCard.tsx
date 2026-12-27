@@ -1,5 +1,6 @@
 import { useState, type SyntheticEvent } from "react";
 import type { ConnectionRow, ConnectionState, Connections } from "@parks-and-recs/core";
+import { ReleaseLines, type ReleaseLinesProps } from "./ReleaseLines.tsx";
 import { reportedWords, silentWords, STATE_WORDS, usedWords } from "../office-model/connection-words.ts";
 
 export interface ConnectionsCardProps {
@@ -11,6 +12,8 @@ export interface ConnectionsCardProps {
   readonly phone?: boolean;
   /** The clipboard, so tests can watch it. */
   readonly clipboard?: Pick<Clipboard, "writeText">;
+  /** The release group: one line per project that asked for a release (rosa-connect-new-repos). */
+  readonly release?: ReleaseLinesProps;
 }
 
 const GROUPS: readonly {
@@ -173,6 +176,7 @@ export function ConnectionsCard({
   onAddEnvironment,
   phone = false,
   clipboard,
+  release,
 }: ConnectionsCardProps) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState<{ readonly key: string; readonly blocked: boolean } | undefined>(
@@ -250,6 +254,7 @@ export function ConnectionsCard({
         <p className="conn-calm">
           <b>{computerLine ?? "Everything is connected"}</b>
         </p>
+        {release !== undefined && <ReleaseLines {...release} />}
         {rows.length > 0 && thisComputer === undefined && (
           <button
             type="button"
@@ -408,6 +413,7 @@ export function ConnectionsCard({
           </div>
         );
       })}
+      {release !== undefined && <ReleaseLines {...release} />}
       <p className="conn-foot">
         {connections.footnote}{" "}
         {onAddEnvironment !== undefined && (

@@ -1,12 +1,17 @@
 import { isSettled, latestPublished } from "@parks-and-recs/core";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
+import type { ReleaseList } from "./added-projects.ts";
+import type { ConnectFlow } from "./connect-flow.ts";
+import type { MissingPiece, PieceState } from "./connection-pieces.ts";
 import { REPO_NAME } from "./github-port.ts";
 import type { InstallView, InstallWatch } from "./install-watch.ts";
 import type { HistoryEntry, HistoryRow, PublishedRelease, ReleaseHistory } from "./history.ts";
 import type { ReleaseAsks, HeldView } from "./release-asks.ts";
 import { tidyCards, type TidyInput } from "./release-card-tidy.ts";
 import type { AskedBy, ReleaseDesk, ReleaseEntry, SettledInfo } from "./release-desk.ts";
+
+const INSTALLED_APPS_PAGE = "https://github.com/settings/installations";
 
 /** One project's latest published release, with the install line for this computer (release-board-cleanup). */
 export interface LatestRelease {
@@ -35,6 +40,8 @@ export interface ReleasesView {
   readonly latest: Readonly<Record<string, LatestRelease>>;
   /** The install status of each project's latest release (release-install-status): the table's cell. */
   readonly installs: Readonly<Record<string, InstallView>>;
+  /** Projects waiting to be connected, and ones that finished lately (rosa-connect-new-repos). */
+  readonly connecting: readonly ConnectCardView[];
   /** This computer's own name, for "Installed on {name}". Left out when none is set. */
   readonly computerName?: string;
 }
@@ -44,7 +51,32 @@ export type AskDesk = Pick<
   ReleaseAsks,
   "held" | "heldDropped" | "refusedToday" | "expireHeld" | "openAnyway" | "dismiss" | "entryChanged"
 > &
-  Partial<Pick<ReleaseAsks, "closeSettled" | "recheckHeld" | "entryClosed">>;
+  Partial<
+    Pick<
+      ReleaseAsks,
+      "closeSettled" | "recheckHeld" | "entryClosed" | "connecting" | "connected" | "notNowConnect"
+    >
+  >;
+
+/**
+ * One connect card as a window draws it (rosa-connect-new-repos): the three pieces by name and state, the first one
+ * missing as a code, and the address of the one button. Names, codes and numbers only: nothing a thread wrote.
+ */
+export interface ConnectCardView {
+  readonly repo: string;
+  /** "waiting": pieces still missing. "connected": all done lately; shows what the office did. */
+  readonly kind: "waiting" | "connected";
+  readonly checkedAt: number;
+  readonly asks?: number;
+  readonly since?: number;
+  readonly installed?: PieceState;
+  readonly list?: PieceState;
+  readonly rule?: PieceState;
+  readonly missing?: MissingPiece;
+  readonly installUrl?: string;
+  readonly addedToList?: boolean;
+  readonly madeRule?: boolean;
+}
 
 /** What Rosa may ask: a project, and optionally a version and the pull requests that must go in first. */
 export interface ReleaseRequestBody {
@@ -57,7 +89,14 @@ export interface ReleaseRequestBody {
 export type ReleasePress =
   | {
       readonly action:
-        "release" | "not-now" | "check-again" | "check-install" | "open-anyway" | "dismiss" | "close-settled";
+        | "release"
+        | "not-now"
+        | "check-again"
+        | "check-install"
+        | "open-anyway"
+        | "dismiss"
+        | "close-settled"
+        | "connect-not-now";
       readonly id: string;
     }
   | { readonly action: "edit"; readonly id: string; readonly version?: string; readonly notes?: string };
@@ -100,6 +139,8 @@ export function parseReleasePress(message: Record<string, unknown>): ReleasePres
     action === "close-settled"
   )
     return { action, id };
+  // The id of a connect card is its project's own name, so only a plain owner/name is read.
+  if (action === "connect-not-now") return REPO_NAME.test(id) ? { action, id } : undefined;
   if (action !== "edit") return undefined;
   if (version !== undefined && (typeof version !== "string" || version.length > 40)) return undefined;
   if (notes !== undefined && (typeof notes !== "string" || notes.length > MAX_NOTES)) return undefined;
@@ -116,7 +157,8 @@ export class Releases {
   readonly #desk: ReleaseDesk;
   readonly #history: ReleaseHistory;
   readonly #bus: EventBus<OfficeMessage>;
-  readonly #projects: readonly string[];
+  readonly #projects: ReleaseList;
+  readonly #connect: ConnectFlow | undefined;
   readonly #installs: InstallWatch | undefined;
   readonly #now: () => number;
   readonly #computerName: string | undefined;
@@ -130,7 +172,9 @@ export class Releases {
     desk: ReleaseDesk;
     history: ReleaseHistory;
     bus: EventBus<OfficeMessage>;
-    projects: readonly string[];
+    projects: ReleaseList | readonly string[];
+    /** Adds a project that asked for a release and installed the App to the list, and finishes its setup. */
+    connect?: ConnectFlow;
     /** Keeps the quiet "ready to install" status (release-install-status). Without it nothing is looked at. */
     installs?: InstallWatch;
     now?: () => number;
@@ -139,7 +183,13 @@ export class Releases {
     this.#computerName = deps.computerName;
     this.#installs = deps.installs;
     this.#now = deps.now ?? Date.now;
-    this.#projects = deps.projects;
+    this.#projects = Array.isArray(deps.projects)
+      ? {
+          all: () => deps.projects as readonly string[],
+          includes: (repo) => (deps.projects as readonly string[]).includes(repo),
+        }
+      : (deps.projects as ReleaseList);
+    this.#connect = deps.connect;
     this.#desk = deps.desk;
     this.#history = deps.history;
     this.#bus = deps.bus;
@@ -158,6 +208,16 @@ export class Releases {
   /** The requests a thread made that are still on the desk, so a newer one brings a finished row home. */
   asks(): { thread: string; at: number }[] {
     return this.#desk.asks();
+  }
+
+  /** Whether a project is on Rosa's list right now (the settings line plus the projects the office added). */
+  listed(repo: string): boolean {
+    return this.#projects.includes(repo);
+  }
+
+  /** The steps the office does by itself for a project that asked for a release (rosa-connect-new-repos). */
+  connectFlow(): ConnectFlow | undefined {
+    return this.#connect;
   }
 
   /** The id of the card open for a project, if any. */
@@ -297,15 +357,48 @@ export class Releases {
         return install?.tag === entry.version ? { ...entry, install } : entry;
       }),
       installs: byRepo,
+      connecting: this.#connectCards(),
       ...(this.#computerName === undefined ? {} : { computerName: this.#computerName }),
       history: this.#history.list(50),
-      projects: this.#projects,
+      projects: this.#projects.all(),
       asked: (this.#asks?.held() ?? []).filter(
         (row) => row.version === undefined || !outThere(row.repo, row.version),
       ),
       askedDropped: this.#asks?.heldDropped() ?? 0,
       refusedToday: this.#asks?.refusedToday() ?? 0,
     };
+  }
+
+  /** The connect cards: projects waiting for their connection, then the ones that finished lately. */
+  #connectCards(): ConnectCardView[] {
+    const waiting = (this.#asks?.connecting?.() ?? []).map((one): ConnectCardView => {
+      const { pieces } = one.state;
+      return {
+        repo: one.repo,
+        kind: "waiting",
+        asks: one.asks,
+        since: one.since,
+        checkedAt: one.state.checkedAt,
+        installed: pieces.installed,
+        list: pieces.list,
+        rule: pieces.rule,
+        ...(pieces.missing === undefined ? {} : { missing: pieces.missing }),
+        ...(pieces.missing === "not-installed" || pieces.missing === "not-connected"
+          ? { installUrl: this.#connect?.knownInstallUrl() ?? INSTALLED_APPS_PAGE }
+          : {}),
+      };
+    });
+    const waitingRepos = new Set(waiting.map((one) => one.repo));
+    const connected = (this.#asks?.connected?.() ?? [])
+      .filter((one) => !waitingRepos.has(one.repo))
+      .map((one): ConnectCardView => ({
+        repo: one.repo,
+        kind: "connected",
+        checkedAt: one.at,
+        addedToList: one.addedToList,
+        madeRule: one.madeRule,
+      }));
+    return [...waiting, ...connected];
   }
 
   /** Takes a settled card off the desk, once. A card that is not settled stays. */
@@ -319,11 +412,13 @@ export class Releases {
 
   /** Tells every window when the held list or the refused count differs from what it was last told. */
   askListsChanged(): void {
-    const { asked, askedDropped, refusedToday } = this.view();
+    const { asked, askedDropped, refusedToday, connecting } = this.view();
     const signature = JSON.stringify([
       asked.map((row) => row.id),
       askedDropped,
       refusedToday,
+      // A connect card changes when a piece is ticked, not only when its first missing piece does.
+      connecting.map((card) => [card.repo, card.kind, card.installed, card.list, card.rule, card.missing]),
       this.#history.list(1)[0],
     ]);
     if (signature === this.#askSignature) return;
@@ -383,6 +478,11 @@ export class Releases {
       // Opening a card is not an approval: the card still waits for the owner's own press of Release.
       if (press.action === "open-anyway") await this.#asks?.openAnyway(press.id);
       else await this.#asks?.dismiss(press.id);
+      this.#bus.publish({ kind: "releases_changed" });
+      return;
+    }
+    if (press.action === "connect-not-now") {
+      await this.#asks?.notNowConnect?.(press.id);
       this.#bus.publish({ kind: "releases_changed" });
       return;
     }
