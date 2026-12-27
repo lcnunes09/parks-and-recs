@@ -27,6 +27,9 @@ const VIEW: FreeTimeView = {
     },
   ],
   notShownToday: 2,
+  requests: [],
+  wants: [],
+  diary: [],
 };
 
 async function setup() {

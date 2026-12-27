@@ -20,6 +20,9 @@ import {
   sessionModelLine,
   shiftLines,
   NO_MODEL_RULES,
+  diaryOf,
+  wantsOf,
+  type FreeTimeView,
   type ModelRules,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
@@ -31,6 +34,7 @@ import { Star } from "./Star.tsx";
 import { NeedBars } from "./NeedBars.tsx";
 import { TokensSection } from "./TokensSection.tsx";
 import { StatusDot } from "./StatusDot.tsx";
+import { DiaryPanel, WantsRows } from "./AgentFreeTime.tsx";
 
 export interface AgentCardProps {
   readonly row: AgentRow;
@@ -46,6 +50,12 @@ export interface AgentCardProps {
   readonly titleOf?: (agentId: string) => string;
   /** Names the feature of the thread this card is about, when its branch gave none (work-pipeline). */
   readonly onNameFeature?: (agentId: string, name: string) => void;
+  /** What free agents want and did (local-free-time-choices). Left out by an older office: no Wants or Diary rows. */
+  readonly freeTime?: FreeTimeView;
+  /** Free-time choices are on. Off, the rows stay readable and say "not in use". */
+  readonly freeTimeOn?: boolean;
+  /** Sends a confirmed "Clear diary". Left out, the diary can only be read. */
+  readonly onClearDiary?: (agentId: string) => void;
 }
 
 const asIs = (agentId: string) => agentId;
@@ -92,7 +102,11 @@ export function AgentCard({
   titleOf = asIs,
   modelRules = NO_MODEL_RULES,
   onNameFeature,
+  freeTime,
+  freeTimeOn = true,
+  onClearDiary,
 }: AgentCardProps) {
+  const [diaryOpen, setDiaryOpen] = useState(false);
   const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeButton.current?.focus();
@@ -136,6 +150,19 @@ export function AgentCard({
         <dd>{moodWord(moodOf(row.state, life))}</dd>
         <dt>Doing now</dt>
         <dd>{doingNow(row)}</dd>
+        {freeTime !== undefined && (
+          <WantsRows
+            name={nameOf(row)}
+            wants={wantsOf(freeTime, row.agentId)}
+            freeTime={freeTime}
+            now={now}
+            off={!freeTimeOn}
+            diaryOpen={diaryOpen}
+            onToggleDiary={() => {
+              setDiaryOpen(!diaryOpen);
+            }}
+          />
+        )}
         <dt>Project</dt>
         <dd>
           {row.project === undefined ? (
@@ -230,6 +257,21 @@ export function AgentCard({
           </>
         )}
       </dl>
+      {freeTime !== undefined && diaryOpen && (
+        <DiaryPanel
+          name={nameOf(row)}
+          rows={diaryOf(freeTime, row.agentId)}
+          now={now}
+          off={!freeTimeOn}
+          onClear={
+            onClearDiary === undefined
+              ? undefined
+              : () => {
+                  onClearDiary(row.agentId);
+                }
+          }
+        />
+      )}
       {life && life.plan.kind !== "away" && <NeedBars needs={life.needs} />}
       <TokensSection row={row} rules={modelRules} />
       <HowItRuns

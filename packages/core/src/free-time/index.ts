@@ -41,5 +41,13 @@ export {
   type RequestAction,
   type RequestState,
 } from "./requests.ts";
-export { checkChatLine, chatLeft, chatPaused, chatRoom, recordChat, type ChatLog } from "./chat.ts";
+export {
+  checkChatLine,
+  chatLeft,
+  chatPaused,
+  chatPausedUntil,
+  chatRoom,
+  recordChat,
+  type ChatLog,
+} from "./chat.ts";
 export { WISH_SCHEMA, wishPrompt, type WishFacts } from "./prompt.ts";

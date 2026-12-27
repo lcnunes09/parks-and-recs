@@ -34,7 +34,7 @@ function make(
   });
   return { local, settings, calls, changed, check };
 }
-const ON: LocalFunSettings = { on: true, mode: "backup", choices: false };
+const ON: LocalFunSettings = { on: true, mode: "backup", choices: false, countRequests: false };
 
 describe("LocalFun", () => {
   it("does not look again when Check is pressed twice within a couple of seconds", async () => {
@@ -69,7 +69,7 @@ describe("LocalFun", () => {
 
   it("turning it off needs no check and turns free-time choices off too", async () => {
     const { local, check } = make({
-      settings: { on: true, mode: "replace", choices: true },
+      settings: { on: true, mode: "replace", choices: true, countRequests: false },
       probe: { state: "ready" },
     });
     await local.change({ on: false });
@@ -84,7 +84,7 @@ describe("LocalFun", () => {
   });
 
   it("reads the stored switches once, not on every look (office life asks every second)", () => {
-    const read = vi.fn(() => ({ on: true, mode: "backup" as const, choices: false }));
+    const read = vi.fn(() => ({ on: true, mode: "backup" as const, choices: false, countRequests: false }));
     const local = new LocalFun({
       settings: { read, write: () => undefined },
       health: {

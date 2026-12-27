@@ -22,13 +22,20 @@ export function needsYouQueue(
   modelQuestions: readonly { readonly agentId: string }[],
   /** Stages that wait for your approval (work-pipeline): each counts, and "Show me" opens who did it. */
   featureAsks: readonly { readonly agentId?: string }[] = [],
+  /** Open requests from free agents, only when the owner chose to count them (local-free-time-choices). */
+  requestAsks: readonly { readonly agentId: string }[] = [],
 ): NeedsYouQueue {
   const asks: Ask[] = needsYou(team);
   const featureAgents = featureAsks.flatMap((ask) => (ask.agentId === undefined ? [] : [ask.agentId]));
-  const order = [...asks, ...modelQuestions].map((ask) => ask.agentId).concat(featureAgents);
+  const order = [...asks, ...modelQuestions]
+    .map((ask) => ask.agentId)
+    .concat(
+      featureAgents,
+      requestAsks.map((ask) => ask.agentId),
+    );
   return {
     agents: [...new Set(order)],
-    count: asks.length + modelQuestions.length + featureAsks.length,
+    count: asks.length + modelQuestions.length + featureAsks.length + requestAsks.length,
   };
 }
 

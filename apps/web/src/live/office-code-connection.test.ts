@@ -101,6 +101,9 @@ describe("the Free-time log in the connection", () => {
   const freeTime = {
     log: [{ agent: "sam", label: "Stretching", treatment: "as_written", place: "on the floor", at: 5 }],
     notShownToday: 1,
+    requests: [],
+    wants: [],
+    diary: [],
   };
 
   it("reads the log in a snapshot and a change, and drops one with the wrong shape", () => {
@@ -123,6 +126,7 @@ describe("Local fun in the connection", () => {
     on: true,
     mode: "backup",
     choices: false,
+    countRequests: false,
     chip: "ready",
     today: 3,
     cap: 300,
@@ -153,6 +157,22 @@ describe("Local fun in the connection", () => {
       { type: "local_fun_change", change: { on: true } },
       { type: "local_fun_change", change: { mode: "replace" } },
       { type: "local_fun_check" },
+    ]);
+  });
+});
+
+describe("answering requests and clearing a diary", () => {
+  it("sends the owner's answer and the confirmed clear as the office expects them, only on a live connection", () => {
+    const { connection, sent, say, open } = live();
+    expect(connection.answerRequest("r1", "accept")).toBe(false);
+    expect(connection.clearDiary("leo")).toBe(false);
+    open();
+    say(SNAPSHOT);
+    expect(connection.answerRequest("r1", "snooze")).toBe(true);
+    expect(connection.clearDiary("leo")).toBe(true);
+    expect(sent.slice(1).map((m) => JSON.parse(m) as unknown)).toEqual([
+      { type: "request_action", id: "r1", action: "snooze" },
+      { type: "diary_clear", agent: "leo" },
     ]);
   });
 });

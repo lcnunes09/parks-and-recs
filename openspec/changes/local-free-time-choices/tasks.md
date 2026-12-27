@@ -36,17 +36,14 @@ Starts after `local-fun-writer` is built and released.
 > the life side: a `wish` input in the life day (`day-run.ts`) that a free agent holds for its next break, plans
 > of kind spot, floor and teammate in `step` (a floor or teammate wish walks over and does it standing, with the
 > words in a bubble, at most two minutes), the question asked about 25 seconds before a break (`office-life.ts`),
-> and a design check that shows the agent and its bubble. The Free-time log on the Local fun card is built (the
-> office sends it in the snapshot and on every budget change; the window no longer asks for wishes, the life host
-> does). Still to do: the card line, diary and request screens in section 6, and reporting the "chat paused for this
-> hour" state to the window (`FreeTime.chatPaused()` has no caller until then).
+> and a design check that shows the agent and its bubble. The Free-time log on the Local fun card is built (the office sends it in the snapshot and on every budget change). The Requests group, the count switch, the agent card rows (open wants and the diary, with its in-card clear), the "See request" links and the paused chat line are built too (section 6).
 
 ## 6. Page: switch, card line, bubble, diary, Free-time log (test first)
 
-- [ ] 6.1 Failing tests: switch greyed with Local fun off and turns off with it; card line and open wants; bubble shows plain text only; Free-time log rows; diary read and clear; Request entry in For you with Accept, Decline and Snooze; chat lines marked local
-- [ ] 6.2 Build from the approved prototype (Section 33 as updated by the UX designer)
-- [ ] 6.3 Failing tests: the first-time panel wording, the "Needs Local fun on" and "Agents are back to their usual routine." lines, log chips (As written, Filed as request, Not shown) with last five and See more to fifty, the "N not shown today" line, empty log and empty diary, Clear diary confirm, snooze returns next day, the fixed request line, the "chat paused for this hour" line, nothing added to Needs you when not available
-- [ ] 6.4 Design check screenshots, desktop and phone, light and dark: off, first-time panel, ready, writing, not available, free time on with log, empty log, bubble pose, agent card with diary, requests in each state, chat paused
+- [x] 6.1 Failing tests: switch greyed with Local fun off and turns off with it; card line and open wants; bubble shows plain text only; Free-time log rows; diary read and clear; Request entry in the Requests group of the Threads panel with Accept, Decline and Snooze; open requests leave the Needs you count, lantern, N key and tab count unchanged (and change them when "Count requests in Needs you" is on); chat lines marked local
+- [x] 6.2 Build from the approved prototype (Section 33 as updated by the UX designer)
+- [x] 6.3 Failing tests: the first-time panel wording, the "Needs Local fun on" and "Agents are back to their usual routine." lines, log chips (As written, Filed as request, Not shown) with last five and See more to fifty, the "N not shown today" line, empty log and empty diary, Clear diary confirm, snooze returns next day (the first time the office is open on that day), answered entries leave at day's end, the fixed request line, the "chat paused for this hour" line, nothing added to Needs you when not available
+- [x] 6.4 Design check screenshots, desktop and phone, light and dark: off, first-time panel, ready, writing, not available, free time on with log, empty log, bubble pose, agent card with diary (open, confirm, empty, not in use), requests (open, answered, counted), chat paused
 
 ## 7. Owner check
 

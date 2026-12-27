@@ -7,6 +7,7 @@ const changeSchema = z
     on: z.boolean().optional(),
     mode: z.enum(["backup", "replace"]).optional(),
     choices: z.boolean().optional(),
+    countRequests: z.boolean().optional(),
   })
   .strict();
 
@@ -27,11 +28,12 @@ export function registerLocalFunRoutes(
   app.post("/local-fun", withKey, async (request, reply) => {
     const parsed = changeSchema.safeParse(request.body);
     if (!parsed.success) return reply.code(400).send({ error: "not a Local fun setting" });
-    const { on, mode, choices } = parsed.data;
+    const { on, mode, choices, countRequests } = parsed.data;
     await localFun.change({
       ...(on !== undefined ? { on } : {}),
       ...(mode !== undefined ? { mode } : {}),
       ...(choices !== undefined ? { choices } : {}),
+      ...(countRequests !== undefined ? { countRequests } : {}),
     });
     return localFun.view();
   });

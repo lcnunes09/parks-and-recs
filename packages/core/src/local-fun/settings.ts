@@ -7,19 +7,28 @@ export interface LocalFunSettings {
   readonly mode: LocalMode;
   /** Free-time choices (local-free-time-choices): only meaningful while `on`. */
   readonly choices: boolean;
+  /** Whether open requests count in Needs you on this computer. Off by default; only meaningful while `choices`. */
+  readonly countRequests: boolean;
 }
 
-export const DEFAULT_LOCAL_FUN: LocalFunSettings = { on: false, mode: "backup", choices: false };
+export const DEFAULT_LOCAL_FUN: LocalFunSettings = {
+  on: false,
+  mode: "backup",
+  choices: false,
+  countRequests: false,
+};
 
 /** Reads stored settings; anything unexpected falls back to the safe value (off). */
 export function parseLocalFun(stored: unknown): LocalFunSettings {
   if (typeof stored !== "object" || stored === null) return DEFAULT_LOCAL_FUN;
   const value = stored as Record<string, unknown>;
   const on = value.on === true;
+  const choices = on && value.choices === true;
   return {
     on,
     mode: value.mode === "replace" ? "replace" : "backup",
-    choices: on && value.choices === true,
+    choices,
+    countRequests: choices && value.countRequests === true,
   };
 }
 

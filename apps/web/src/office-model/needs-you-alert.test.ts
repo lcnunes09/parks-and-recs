@@ -28,6 +28,19 @@ describe("needsYouQueue: one order of who waits", () => {
     expect(needsYouQueue([{ agentId: "qa", state: "idle" as const }], [{ agentId: "iris" }]).count).toBe(1);
   });
 
+  it("counts the requests the owner chose to count, one each, and lists their agents once for the N key", () => {
+    const idle = [{ agentId: "qa", state: "idle" as const }];
+    const counted = [{ agentId: "leo" }, { agentId: "leo" }, { agentId: "kenji" }];
+    const queue = needsYouQueue([waiting("builder", 100), ...idle], [], [], counted);
+    expect(queue.count).toBe(4);
+    expect(queue.agents).toEqual(["builder", "leo", "kenji"]);
+    // Nothing passed (the default: requests are not counted) changes nothing.
+    expect(needsYouQueue([waiting("builder", 100), ...idle], [], [], [])).toEqual({
+      agents: ["builder"],
+      count: 1,
+    });
+  });
+
   it("is empty when nothing waits", () => {
     expect(needsYouQueue([{ agentId: "qa", state: "idle" as const }], [])).toEqual({
       agents: [],

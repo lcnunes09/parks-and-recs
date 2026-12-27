@@ -45,6 +45,8 @@ export interface ControlTowerTabProps {
   /** Local fun on this computer (local-fun-writer). Left out by an older office, there is no card. */
   readonly localFun?: LocalFunView | undefined;
   readonly localFunActions?: LocalFunActions;
+  /** "See request" in the Free-time log. */
+  readonly onSeeRequest?: (id: string) => void;
   /** The last Local fun switch could not be saved. */
   readonly localFunFailed?: boolean;
   /** What free agents chose lately (the Free-time log under the Local fun card). */
@@ -86,6 +88,7 @@ export function ControlTowerTab({
   codeResult,
   localFun,
   localFunActions,
+  onSeeRequest,
   localFunFailed = false,
   freeTime,
   phone = false,
@@ -124,6 +127,7 @@ export function ControlTowerTab({
           }}
           {...(freeTime ? { freeTime } : {})}
           {...(localFunActions ? { actions: localFunActions } : {})}
+          {...(onSeeRequest ? { onSeeRequest } : {})}
         />
       )}
       {githubReading !== undefined && <GithubReadCard reading={githubReading} />}
