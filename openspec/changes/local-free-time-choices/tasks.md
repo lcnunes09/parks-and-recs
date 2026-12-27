@@ -33,7 +33,7 @@ Starts after `local-fun-writer` is built and released.
 - [x] 5.2 Implement `wish_wanted` / `wish_made` and the `free_choice` record; tests pass (the record is kept in the office's own `free-time.json`, not the hook event log, which only holds hook notes)
 
 > Built so far: sections 1 to 5, plus the chat limits guard and the request, diary and clear-diary messages, and
-> now the life side: a `wish` input in the life day (`day-run.ts`) that a free agent holds for its next break, plans
+> the life side: a `wish` input in the life day (`day-run.ts`) that a free agent holds for its next break, plans
 > of kind spot, floor and teammate in `step` (a floor or teammate wish walks over and does it standing, with the
 > words in a bubble, at most two minutes), the question asked about 25 seconds before a break (`office-life.ts`),
 > and a design check that shows the agent and its bubble. The Free-time log on the Local fun card is built (the office sends it in the snapshot and on every budget change). The Requests group, the count switch, the agent card rows (open wants and the diary, with its in-card clear), the "See request" links and the paused chat line are built too (section 6).

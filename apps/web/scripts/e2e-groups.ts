@@ -57,7 +57,7 @@ export const E2E_FILE_SECONDS: Readonly<Record<string, number>> = {
   "answers.spec.ts": 28,
   "connections-design.spec.ts": 26,
   "local-fun-design.spec.ts": 40,
-  "free-time-doing-design.spec.ts": 90,
+  "free-time-doing-design.spec.ts": 105,
   "compact-chat-entries.spec.ts": 26,
   "office.spec.ts": 24,
   "free-time-requests-design.spec.ts": 150,
