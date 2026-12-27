@@ -105,13 +105,17 @@ test("a free agent does something of its own, with its words in a bubble and a t
           el.style.setProperty("visibility", hide ? "hidden" : "visible");
       }, look.name === "phone");
       const at = await tag.boundingBox();
+      // The cut is kept inside the window: the agent may be walking near an edge, and a cut that reaches outside the
+      // picture is refused by the browser.
+      const width = Math.min(look.width, 400);
+      const height = Math.min(look.height, 260);
       await page.screenshot({
         path: `${SHOTS}/free-time-doing-${look.name}-${scheme}.png`,
         clip: {
-          x: Math.max(0, (at?.x ?? 0) - 120),
-          y: Math.max(0, (at?.y ?? 0) - 60),
-          width: Math.min(look.width, 400),
-          height: 260,
+          x: Math.min(Math.max(0, (at?.x ?? 0) - 120), look.width - width),
+          y: Math.min(Math.max(0, (at?.y ?? 0) - 60), look.height - height),
+          width,
+          height,
         },
       });
     }
