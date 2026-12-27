@@ -465,6 +465,8 @@ describe("the Free-time log points to its request", () => {
         onSeeRequest={onSeeRequest}
       />,
     );
+    // The log is folded until it is asked for.
+    fireEvent.click(screen.getByRole("button", { name: "Show log" }));
     return onSeeRequest;
   };
 
