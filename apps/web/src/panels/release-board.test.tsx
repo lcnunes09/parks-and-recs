@@ -143,3 +143,48 @@ describe("the Releases table in the Control tower", () => {
     expect(container.firstChild).toBeNull();
   });
 });
+
+describe("the board's Connecting list (rosa-connect-new-repos)", () => {
+  const waitingCard = {
+    repo: "o/next-game",
+    kind: "waiting" as const,
+    checkedAt: 1,
+    installed: "missing" as const,
+    missing: "not-installed" as const,
+  };
+
+  it("lists a project that is not connected in the refusal's words and opens its card", () => {
+    const onOpenConnect = vi.fn();
+    render(
+      <ReleaseBoard
+        view={view({ connecting: [waitingCard] })}
+        onReview={vi.fn()}
+        onRelease={vi.fn()}
+        onClose={vi.fn()}
+        onOpenConnect={onOpenConnect}
+      />,
+    );
+    const section = screen.getByRole("region", { name: "Connecting" });
+    expect(within(section).getByText("Release: install Rosa's App on this project")).toBeTruthy();
+    fireEvent.click(within(section).getByRole("button", { name: "Open" }));
+    expect(onOpenConnect).toHaveBeenCalledWith("o/next-game");
+  });
+
+  it("does not count a connecting project as waiting for you, and hides the list when none waits", () => {
+    render(
+      <ReleaseBoard
+        view={view({ connecting: [waitingCard] })}
+        onReview={vi.fn()}
+        onRelease={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Nothing waiting for you.")).toBeTruthy();
+    expect(screen.queryByText(/waiting for you$/)).toBeNull();
+  });
+
+  it("has no Connecting list when nothing is waiting to connect", () => {
+    render(<ReleaseBoard view={view()} onReview={vi.fn()} onRelease={vi.fn()} onClose={vi.fn()} />);
+    expect(screen.queryByRole("region", { name: "Connecting" })).toBeNull();
+  });
+});

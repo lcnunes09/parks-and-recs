@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { connectionPieces, refusalWords, type ProjectReads } from "./connection-pieces.ts";
+import { connectionPieces, refusalWords, type MissingPiece, type ProjectReads } from "./connection-pieces.ts";
+
+const ALL_CODES: readonly MissingPiece[] = [
+  "not-connected",
+  "not-listed",
+  "not-installed",
+  "no-rule",
+  "rule-skippable",
+  "no-sign-in",
+  "plan-blocks-rule",
+  "other-rule",
+];
 
 const GOOD: ProjectReads = { installed: true, requiresPullRequest: true, appCanBypass: false };
 
@@ -63,6 +74,24 @@ describe("connectionPieces (the three pieces of a Rosa connection)", () => {
   });
 });
 
+describe("stops the office cannot finish by itself (rosa-connect-new-repos)", () => {
+  it("names a rule that exists but does not need a pull request, and leaves it alone", () => {
+    const pieces = connectionPieces(true, { ...GOOD, requiresPullRequest: false, otherRule: true });
+    expect(pieces.missing).toBe("other-rule");
+    expect(pieces.rule).toBe("missing");
+  });
+
+  it("names why the rule could not be made when the last try said so", () => {
+    const reads = { ...GOOD, requiresPullRequest: false };
+    expect(connectionPieces(true, reads, "no-sign-in").missing).toBe("no-sign-in");
+    expect(connectionPieces(true, reads, "plan-blocks-rule").missing).toBe("plan-blocks-rule");
+  });
+
+  it("ignores a stale stop once the rule is in place", () => {
+    expect(connectionPieces(true, GOOD, "no-sign-in").missing).toBeUndefined();
+  });
+});
+
 describe("refusalWords (what the asking thread reads)", () => {
   it("says the owner needs to install Rosa's App and the office does the rest", () => {
     expect(refusalWords("not-installed")).toMatch(/install Rosa's App/);
@@ -87,8 +116,13 @@ describe("refusalWords (what the asking thread reads)", () => {
     expect(refusalWords("not-listed")).toMatch(/release list/);
   });
 
+  it("says why the rule could not be made, in three more fixed sentences", () => {
+    expect(refusalWords("no-sign-in")).toMatch(/GitHub sign-in/);
+    expect(refusalWords("plan-blocks-rule")).toMatch(/free plan/);
+    expect(refusalWords("other-rule")).toMatch(/never edits/);
+  });
+
   it("never carries a key, token or path", () => {
-    for (const code of ["not-connected", "not-listed", "not-installed", "no-rule", "rule-skippable"] as const)
-      expect(refusalWords(code)).not.toMatch(/token|key|\/|secret/i);
+    for (const code of ALL_CODES) expect(refusalWords(code)).not.toMatch(/token|key|\/|secret/i);
   });
 });

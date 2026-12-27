@@ -80,6 +80,14 @@ export function decideAsk(facts: AskFacts): AskOutcome {
   return { kind: "open" };
 }
 
+/**
+ * Whether the thread that asked is one the office knows, in the right project and role. The connect step (which adds a
+ * project to the list and makes its rule) runs only for such a request, so noise from an unknown thread changes nothing.
+ */
+export function recognisedAsker(facts: Pick<AskFacts, "request" | "thread" | "now">): boolean {
+  return knownThread(facts) === undefined;
+}
+
 function expiry({ askedAt, now }: AskFacts): AskOutcome | undefined {
   return now - askedAt > RELEASE_REQUEST_LIMITS.lapseMs ? { kind: "expired" } : undefined;
 }
@@ -95,7 +103,11 @@ function alreadyPublished({ request, settled }: AskFacts): AskOutcome | undefine
   return { kind: "already-published" };
 }
 
-function knownThread({ request, thread, now }: AskFacts): AskOutcome | undefined {
+function knownThread({
+  request,
+  thread,
+  now,
+}: Pick<AskFacts, "request" | "thread" | "now">): AskOutcome | undefined {
   const seen = thread(request.sessionId);
   if (seen === undefined || now - seen.lastEventAt > RELEASE_REQUEST_LIMITS.lapseMs)
     return heldBecause({ code: "never-heard" });
