@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.22.0",
+    "@anthropic-ai/sdk": "1.25.0",
     "@fastify/static": "11.0.0",
     "@fastify/websocket": "11.3.8",
     "@parks-and-recs/core": "0.0.0",
