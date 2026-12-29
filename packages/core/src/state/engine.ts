@@ -1,6 +1,6 @@
 import { ASKED_LINE } from "./asked-line.ts";
 import { seatEnd } from "./seat-end.ts";
-import type { AgentEvent, PermissionMode, RunsIn, WorkKind } from "../events/index.ts";
+import type { AgentEvent, EventSource, PermissionMode, RunsIn, WorkKind } from "../events/index.ts";
 import { roleOfKey, roleOfTitle, type ThreadRole } from "../work/thread-role.ts";
 import { rememberPullRequest } from "../work/pull-request-lines.ts";
 import { isAskingTool } from "./asking-tools.ts";
@@ -12,6 +12,8 @@ export interface SessionState {
   readonly agentId: string;
   readonly sessionId: string;
   readonly project: string;
+  /** Which tool sent this session's latest note (add-antigravity-agent). */
+  readonly source?: EventSource;
   /** The first project name the thread stated (report-project-name-for-every-thread); `project` already uses it. */
   readonly statedProject?: string;
   readonly state: WorkState;
@@ -261,6 +263,7 @@ export function applyEvent(current: EngineState, event: AgentEvent): EngineState
     agentId: event.agentId,
     sessionId: event.sessionId,
     project: projectOfSession(event.project, statedProject),
+    source: event.source,
     ...(statedProject !== undefined ? { statedProject } : {}),
     state,
     lastEventAt: occurredAt,

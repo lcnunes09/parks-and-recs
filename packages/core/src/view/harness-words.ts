@@ -22,6 +22,8 @@ export interface HarnessRow {
   readonly permissionMode?: PermissionMode | undefined;
   /** The model the session itself reported, when Claude Code sent it. */
   readonly model?: string | undefined;
+  /** The outside tool the active session runs in, when not Claude Code (add-antigravity-agent). */
+  readonly outsideTool?: string | undefined;
   readonly member: { readonly harness?: Harness | undefined };
 }
 
@@ -88,12 +90,17 @@ const TOOL_KINDS: ReadonlyMap<string, ToolKind> = new Map([
   ["Read", "reading"],
   ["Grep", "reading"],
   ["Glob", "reading"],
+  ["read_file", "reading"],
   ["Edit", "editing"],
   ["Write", "editing"],
   ["NotebookEdit", "editing"],
+  ["edit_file", "editing"],
+  ["write_file", "editing"],
   ["Bash", "command"],
+  ["run_command", "command"],
   ["WebFetch", "web"],
   ["WebSearch", "web"],
+  ["search_web", "web"],
 ]);
 
 /** The kind of a tool, from its name only (never its input). Anything not in the table is "other". */
@@ -175,10 +182,11 @@ export interface PermissionChip {
 }
 
 /** The card's chips: green "Can use", amber "Needs your OK", red "Can't use", each with words. */
-export function permissionChips(harness: Harness | undefined): PermissionChip[] {
-  if (harness === undefined) return [];
+export function permissionChips(harness: Harness | undefined, outsideTool?: string): PermissionChip[] {
+  const activeTool = outsideTool ?? harness?.outsideTool;
   // An outside tool keeps its own tool list; the office was not told it, so it never guesses "All tools".
-  if (harness.outsideTool !== undefined) return [{ level: "can", words: setIn(harness.outsideTool) }];
+  if (activeTool !== undefined) return [{ level: "can", words: setIn(activeTool) }];
+  if (harness === undefined) return [];
   const can: PermissionChip[] =
     harness.tools === "all"
       ? [{ level: "can", words: "All tools (no list set)" }]
@@ -201,7 +209,14 @@ export function permissionChips(harness: Harness | undefined): PermissionChip[] 
 const setIn = (tool: string): string => `Set in ${tool} (not reported)`;
 
 /** The chip's short text for each outside tool (one row per tool); a tool missing here shows its full name. */
-const TOOL_CHIP_TEXT: ReadonlyMap<string, string> = new Map([["OpenAI Codex", "Codex"]]);
+const TOOL_CHIP_TEXT: ReadonlyMap<string, string> = new Map([
+  ["OpenAI Codex", "Codex"],
+  ["Antigravity", "Antigravity"],
+]);
+
+/** The active outside tool for a row: session-level first, falling back to the roster entry's static kind. */
+const activeOutsideTool = (row: Pick<HarnessRow, "outsideTool" | "member">): string | undefined =>
+  row.outsideTool ?? row.member.harness?.outsideTool;
 
 export interface ToolChip {
   /** What the chip shows, such as "Codex". */
@@ -211,8 +226,8 @@ export interface ToolChip {
 }
 
 /** The name tag's chip for an agent that works through another tool than Claude Code; none for Claude Code. */
-export function outsideToolChip(row: Pick<HarnessRow, "member">): ToolChip | undefined {
-  const tool = row.member.harness?.outsideTool;
+export function outsideToolChip(row: Pick<HarnessRow, "outsideTool" | "member">): ToolChip | undefined {
+  const tool = activeOutsideTool(row);
   if (tool === undefined) return undefined;
   return { text: TOOL_CHIP_TEXT.get(tool) ?? tool, words: `Runs in ${tool}` };
 }
@@ -245,7 +260,7 @@ export function howItRuns(
       : harness.definition === undefined
         ? THE_PROJECT_INSTRUCTIONS
         : `${harness.definition} and ${PROJECT_INSTRUCTIONS}`;
-  const tool = harness?.outsideTool;
+  const tool = activeOutsideTool(row);
   // An outside tool reports its own model and set-up; Claude Code's default would be wrong for it.
   const model =
     row.model ??
@@ -314,15 +329,16 @@ export function towerRow(row: HarnessRow, titleOf: (agentId: string) => string, 
   const { harness } = row.member;
   const age = row.lastHeardAt === undefined ? undefined : now - row.lastHeardAt;
   const quietFor = age !== undefined && age > QUIET_AFTER_MS ? age : undefined;
+  const tool = activeOutsideTool(row);
   return {
     runsOn: facts.get("Runs on") ?? UNKNOWN,
     model: facts.get("Model") ?? UNKNOWN,
     mode: facts.get("Permission mode") ?? UNKNOWN,
     canUse:
-      harness === undefined
-        ? UNKNOWN
-        : harness.outsideTool !== undefined
-          ? setIn(harness.outsideTool)
+      tool !== undefined
+        ? setIn(tool)
+        : harness === undefined
+          ? UNKNOWN
           : harness.tools === "all"
             ? "All tools"
             : harness.tools.map(toolName).join(", "),
@@ -334,7 +350,7 @@ export function towerRow(row: HarnessRow, titleOf: (agentId: string) => string, 
           : harness.signOff.map(signOffWords).join(", "),
     asks: harness === undefined ? [] : harness.signOff.map(signOffWords),
     tools:
-      harness === undefined || harness.outsideTool !== undefined || harness.tools === "all"
+      harness === undefined || tool !== undefined || harness.tools === "all"
         ? []
         : harness.tools.map(toolName),
     lastHeard:

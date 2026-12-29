@@ -13,6 +13,7 @@ interface Reported {
   sessionId?: string;
   project?: string;
   runsIn?: "cloud" | "terminal";
+  outsideTool?: string;
 }
 
 function setup(reported: Reported[] = [], live?: Set<string>) {
@@ -197,6 +198,13 @@ describe("ModelRules", () => {
     expect(rules.isApproved(builder, "claude-sonnet-5-5")).toBe(true);
     expect(rules.isApproved(builder, "claude-haiku-5-5")).toBe(true);
     expect(rules.isApproved(builder, OPUS)).toBe(false);
+  });
+
+  it("raises no alert for a shared teammate whose active session runs in an outside tool", () => {
+    const { rules } = setup([
+      { agentId: "generalist", model: "gemini-pro", sessionId: "ag-1", outsideTool: "Antigravity" },
+    ]);
+    expect(rules.view().alerts).toEqual([]);
   });
 });
 

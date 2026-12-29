@@ -3,7 +3,7 @@ import { projectBase } from "./project-label.ts";
 import { CLOUD_QUIET_MS, isCloudCrew, mainAgentOf } from "./cloud-crew.ts";
 import { applyEvent, emptyEngineState, sessionKey, type EngineState, type SessionState } from "./engine.ts";
 import { SEAT_QUIET_MS, seatEnd } from "./seat-end.ts";
-import { outsideToolOf } from "../team/outside-tools.ts";
+import { outsideToolOf, outsideToolOfSource } from "../team/outside-tools.ts";
 import { seatThreads, type ExtraTeammate, type Seat, type SeatingInput } from "./thread-seating.ts";
 import type { Clock, Roster, RosterAgent } from "./ports.ts";
 import {
@@ -25,10 +25,11 @@ export interface AgentDisplayState {
   readonly since?: number;
   /** The agent's own one-line status, when its latest notes in this state carried one. */
   readonly statusLine?: string;
-  /** When the deciding session began. Absent when the agent has no sessions. */
-  readonly sessionSince?: number;
   /** The deciding session's facts, when Claude Code reported them (For you). */
+  readonly sessionSince?: number;
   readonly model?: string;
+  /** The outside tool the deciding session runs in (add-antigravity-agent), such as "Antigravity". */
+  readonly outsideTool?: string;
   readonly runsIn?: RunsIn;
   readonly sessionName?: string;
   /** The feature (branch topic) the deciding session works on (work-pipeline). */
@@ -176,6 +177,7 @@ function displayFor(
       ...(agent.newHire === true ? { newHire: true as const } : {}),
     };
   const places = placesOf(byPriority);
+  const outsideTool = outsideToolOfSource(winner.source);
   return {
     ...facts,
     agentId: agent.id,
@@ -186,6 +188,7 @@ function displayFor(
     ...(winner.statusLine !== undefined ? { statusLine: winner.statusLine } : {}),
     sessionSince: winner.sessionSince,
     ...(winner.model !== undefined ? { model: winner.model } : {}),
+    ...(outsideTool !== undefined ? { outsideTool } : {}),
     ...(winner.runsIn !== undefined ? { runsIn: winner.runsIn } : {}),
     ...(winner.sessionName !== undefined ? { sessionName: winner.sessionName } : {}),
     ...(winner.feature !== undefined ? { feature: winner.feature } : {}),

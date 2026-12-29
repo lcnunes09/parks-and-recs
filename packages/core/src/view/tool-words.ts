@@ -22,6 +22,17 @@ const TOOL_PHRASES: ReadonlyMap<string, string> = new Map([
   ["AskUserQuestion", "Asking you a question"],
   ["ExitPlanMode", "Finishing a plan"],
   ["ToolSearch", "Getting its tools ready"],
+  ["read_file", "Reading files"],
+  ["edit_file", "Editing a file"],
+  ["write_file", "Writing a new file"],
+  ["run_command", "Running a command"],
+  ["search_web", "Looking things up"],
+  ["ask_question", "Asking you a question"],
+  ["invoke_subagent", "Handing work to a helper"],
+  ["send_message", "Sending a message"],
+  ["exit_plan_mode", "Finishing a plan"],
+  ["update_steps", "Updating its to-do list"],
+  ["update_focus", "Updating its status"],
 ]);
 
 /** Connector (MCP server) names people know, in their usual spelling. Keys are lower case. */

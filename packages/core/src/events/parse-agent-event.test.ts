@@ -56,6 +56,11 @@ describe("parseAgentEvent: types and sources", () => {
     expect(result).toEqual({ ok: true, event: validRawEvent({ source: "codex_hook" }) });
   });
 
+  it("accepts a note from an Antigravity session on your computer (add-antigravity-agent)", () => {
+    const result = parseAgentEvent(validRawEvent({ source: "antigravity_hook" }));
+    expect(result).toEqual({ ok: true, event: validRawEvent({ source: "antigravity_hook" }) });
+  });
+
   it("refuses Gemini CLI, which is not a sender yet, and names the source field", () => {
     expect(rejectionReasons(validRawEvent({ source: "gemini_hook" }))).toMatch(/^source:/);
   });

@@ -148,6 +148,7 @@ export class OfficeProjection {
     readonly sessionId?: string;
     readonly project?: string;
     readonly runsIn?: RunsIn;
+    readonly outsideTool?: string;
   }[] {
     const deciders = deciderSessions(this.seated(), this.deps.clock, this.deps.roster);
     return this.agents.map((agent) => {
@@ -158,6 +159,7 @@ export class OfficeProjection {
         ...(sessionId === undefined ? {} : { sessionId }),
         ...(agent.project === undefined ? {} : { project: agent.project }),
         ...(agent.runsIn === undefined ? {} : { runsIn: agent.runsIn }),
+        ...(agent.outsideTool === undefined ? {} : { outsideTool: agent.outsideTool }),
       };
     });
   }

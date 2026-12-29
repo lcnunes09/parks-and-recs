@@ -22,6 +22,22 @@ describe("toolWords: what a tool step means, in plain words", () => {
   });
 
   it.each([
+    ["read_file", "Reading files"],
+    ["edit_file", "Editing a file"],
+    ["write_file", "Writing a new file"],
+    ["run_command", "Running a command"],
+    ["search_web", "Looking things up"],
+    ["ask_question", "Asking you a question"],
+    ["invoke_subagent", "Handing work to a helper"],
+    ["send_message", "Sending a message"],
+    ["exit_plan_mode", "Finishing a plan"],
+    ["update_steps", "Updating its to-do list"],
+    ["update_focus", "Updating its status"],
+  ])("Antigravity %s → %s", (tool, words) => {
+    expect(toolWords(tool)).toBe(words);
+  });
+
+  it.each([
     ["mcp__github__search_code", "Using GitHub"],
     ["mcp__Gmail__search_threads", "Using Gmail"],
     ["mcp__Google_Calendar__list_events", "Using Google Calendar"],

@@ -12,6 +12,8 @@ export interface AgentView {
   /** Facts about the session that decided the status (For you), when Claude Code reported them. */
   readonly sessionSince?: number;
   readonly model?: string;
+  /** The outside tool the deciding session runs in (add-antigravity-agent), such as "Antigravity". */
+  readonly outsideTool?: string;
   readonly runsIn?: RunsIn;
   readonly sessionName?: string;
   /** The feature (branch topic) the session works on (work-pipeline). */

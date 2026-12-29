@@ -37,6 +37,7 @@ export interface ModelRulesDeps {
     readonly sessionId?: string | undefined;
     readonly project?: string | undefined;
     readonly runsIn?: RunsIn | undefined;
+    readonly outsideTool?: string | undefined;
   }[];
   /**
    * The threads still running. A thread approval ends with its thread: once its session is not in this set, the
