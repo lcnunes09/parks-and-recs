@@ -53,10 +53,10 @@ jobs:
       # Fails if line, branch, function or statement coverage drops below 90%.
       - run: npm run test:coverage
 
-  # Decides whether the slow browser tests are worth running. A pull request that only touches
-  # documentation (docs/, openspec/, or any .md file) cannot change what the browser shows, so it skips them.
-  # Everything else, and every push to main, still runs them. The other jobs always run: they stay
-  # quick, and spec validation and formatting do look at docs.
+  # Decides whether the slow browser jobs are worth running. Pull requests that only touch docs, OpenSpec,
+  # markdown files, osv-scanner.toml, or non-CI workflows (security.yml, pr-title.yml) cannot change what the
+  # browser shows, so they skip building and running browser shards. Runtime deps (package.json / lockfile)
+  # and ci.yml itself still run every browser shard (fail safe).
   changes:
     name: Detect docs-only changes
     runs-on: ubuntu-latest
@@ -80,46 +80,108 @@ jobs:
           fi
           changed=$(git diff --name-only HEAD^1 HEAD)
           echo "Changed files:"; echo "$changed"
-          # Any file outside the documentation locations counts as code. An empty diff also runs the tests (fail safe).
-          if [ -z "$changed" ] || echo "$changed" | grep -qvE '^(docs/|openspec/)|\.md$'; then
+          # Any file outside the non-runtime locations counts as code. An empty diff also runs the tests (fail safe).
+          if [ -z "$changed" ] || echo "$changed" | grep -qvE '^(docs/|openspec/)|\.md$|^osv-scanner\.toml$|^\.github/workflows/(security|pr-title)\.yml$'; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
-            echo "Docs-only pull request: skipping the browser tests."
+            echo "Non-runtime pull request: skipping browser build and tests."
           fi
 
-  browser:
-    name: Browser smoke test (${{ matrix.group }})
+  # Builds apps/web/dist once and shares it with every smoke and design-shot shard.
+  web-build:
+    name: Build office web bundle
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # The 3D room is drawn in software on CI, so the browser tests are slow, and some wait in real time. They run
-    # in six groups on six machines at once (see apps/web/scripts/e2e-groups.ts), split by each file's measured
-    # time. The slowest group should take about 6 minutes on a normal runner, so 12 leaves room to grow without a slow run being cut
-    # off and shown as failing. A test fails before any group could pass its time budget.
-    timeout-minutes: 12
-    strategy:
-      # Let the other groups finish, so one red group still shows what the rest did.
-      fail-fast: false
-      matrix:
-        group: [group-1, group-2, group-3, group-4, group-5, group-6, group-7]
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      # Chromium only, at the version pinned by @playwright/test in package-lock.json. No "--with-deps": the
-      # runner already has every library the browser needs, and that flag spent about 4 minutes downloading
-      # fonts for languages the office never shows.
-      - run: npx playwright install chromium
       - run: npm run build
-      # Starts a real office with a throwaway home folder, opens the private link, posts notes,
-      # and checks the summary, order, agent card, "no key", "wrong key" and "offline then back".
-      # The same run also takes the design-check screenshots (e2e/design.spec.ts).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-dist
+          path: apps/web/dist/
+          retention-days: 1
+          if-no-files-found: error
+
+  # Fast functional browser tests split across 4 balanced machines (see apps/web/scripts/e2e-groups.ts).
+  smoke:
+    name: Browser smoke test (${{ matrix.group }})
+    needs: [changes, web-build]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [smoke-1, smoke-2, smoke-3, smoke-4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: web-dist
+          path: apps/web/dist
+      - id: pw
+        run: echo "version=$(node -p 'require("./apps/web/package.json").devDependencies["@playwright/test"]')" >> "$GITHUB_OUTPUT"
+      - id: pw-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      # Chromium only, at the version pinned by @playwright/test in package-lock.json. No "--with-deps": the
+      # runner already has every library the browser needs.
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
       - run: npm run e2e -w @parks-and-recs/web
         env:
           E2E_GROUP: ${{ matrix.group }}
-      # Attaches them to this run as "design-shots-<group>" (the design and life groups), to compare with docs/design/prototype-v5/.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: design-shots-${{ matrix.group }}
+          path: apps/web/design-shots/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # Heavy 3D screenshot-based design checks split across 5 balanced machines (see apps/web/scripts/e2e-groups.ts).
+  design-shots:
+    name: Design screenshot test (${{ matrix.group }})
+    needs: [changes, web-build]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [design-1, design-2, design-3, design-4, design-5]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: web-dist
+          path: apps/web/dist
+      - id: pw
+        run: echo "version=$(node -p 'require("./apps/web/package.json").devDependencies["@playwright/test"]')" >> "$GITHUB_OUTPUT"
+      - id: pw-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
+      - run: npm run e2e -w @parks-and-recs/web
+        env:
+          E2E_GROUP: ${{ matrix.group }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -127,3 +189,34 @@ jobs:
           path: apps/web/design-shots/
           retention-days: 14
           if-no-files-found: warn
+
+  # Single stable required check for GitHub branch protection, so shard counts can change freely.
+  gate:
+    name: All checks passed
+    needs: [specs, lint, core, changes, web-build, smoke, design-shots]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify required CI jobs succeeded
+        env:
+          SPECS: ${{ needs.specs.result }}
+          LINT: ${{ needs.lint.result }}
+          CORE: ${{ needs.core.result }}
+          CHANGES: ${{ needs.changes.result }}
+          WEB_BUILD: ${{ needs.web-build.result }}
+          SMOKE: ${{ needs.smoke.result }}
+          DESIGN_SHOTS: ${{ needs.design-shots.result }}
+        run: |
+          echo "specs=$SPECS lint=$LINT core=$CORE changes=$CHANGES web-build=$WEB_BUILD smoke=$SMOKE design-shots=$DESIGN_SHOTS"
+          failed=0
+          for result in "$SPECS" "$LINT" "$CORE" "$CHANGES"; do
+            if [ "$result" != "success" ]; then failed=1; fi
+          done
+          for result in "$WEB_BUILD" "$SMOKE" "$DESIGN_SHOTS"; do
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then failed=1; fi
+          done
+          if [ "$failed" -ne 0 ]; then
+            echo "One or more required CI jobs failed or were cancelled." >&2
+            exit 1
+          fi

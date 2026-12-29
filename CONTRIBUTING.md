@@ -133,10 +133,7 @@ GitHub. Agents can't do it for you: their access can't change repository setting
      Leave required approvals at 0: you are the only reviewer, and GitHub doesn't let you approve your own PR.
    - **Require status checks to pass**. Tick **Require branches to be up to date before merging**, then
      **Add checks** and add each of these, exactly as written:
-     - `Validate OpenSpec specs and changes`
-     - `Lint and format`
-     - `Typecheck and test`
-     - `Browser smoke test`
+     - `All checks passed` (covers specs, lint/format, typecheck/tests, web build, and every browser smoke and design-shot shard — so shard counts can change without editing the ruleset)
      - `PR title follows Conventional Commits`
      - `Secret scan`
      - `Dependency vulnerability scan`
