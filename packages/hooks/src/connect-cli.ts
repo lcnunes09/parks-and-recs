@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -14,6 +15,11 @@ import { clearApproval, recordApproval, repairConnection } from "./repair.ts";
 import { linkTeam, planTeamLinks, unlinkTeam } from "./team-links.ts";
 import { withoutPlanLine } from "./plan-line-settings.ts";
 import { answerCommand, gateCommand, planConnect, planDisconnect, reporterCommand } from "./settings.ts";
+import {
+  CLAUDE_WINDOWS_TARGET,
+  claudeWindowsCommand,
+  locateWindowsClaudeSettings,
+} from "./windows-claude.ts";
 
 /* eslint-disable security/detect-non-literal-fs-filename --
    Paths are the owner's own ~/.claude/settings.json and office folder, never outside input. */
@@ -82,6 +88,77 @@ function status(): number {
   return currentPlan().added.length === 0 ? 0 : 1;
 }
 
+/** Asks Windows from Ubuntu; anything that fails (no Windows, a slow Windows) means "don't know". */
+function runWindows(command: string, args: readonly string[]): string | undefined {
+  try {
+    return execFileSync(command, args, {
+      encoding: "utf8",
+      timeout: 5000,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+  } catch {
+    return undefined;
+  }
+}
+
+interface WindowsClaudePlace {
+  readonly settingsPath: string;
+  readonly backupPath: string;
+  readonly command: (hook: string) => string;
+  readonly answer: string;
+  readonly gate: string;
+}
+
+function windowsClaudePlace(): WindowsClaudePlace | undefined {
+  const winSettingsPath = locateWindowsClaudeSettings(process.env, runWindows);
+  const distro = process.env.WSL_DISTRO_NAME;
+  if (winSettingsPath === undefined || distro === undefined) return undefined;
+  return {
+    settingsPath: winSettingsPath,
+    backupPath: `${winSettingsPath}.parks-and-recs-backup`,
+    command: (hook) => claudeWindowsCommand(distro, process.execPath, officeCurrent, "report.ts", hook),
+    answer: claudeWindowsCommand(distro, process.execPath, officeCurrent, "answer.ts", "PermissionRequest"),
+    gate: claudeWindowsCommand(distro, process.execPath, officeCurrent, "model-gate-cli.ts", "PreToolUse"),
+  };
+}
+
+/** Offers to connect the Windows Claude Desktop app's settings file when running inside WSL; asks first. */
+async function offerWindowsClaude(answering: boolean): Promise<void> {
+  const win = windowsClaudePlace();
+  if (win === undefined) return;
+  const original = read(win.settingsPath);
+  const plan = planConnect(
+    original,
+    win.command,
+    answering ? win.answer : undefined,
+    win.gate,
+    CLAUDE_WINDOWS_TARGET,
+  );
+  if (plan.added.length === 0) {
+    console.log("\nWindows Claude Desktop app is already connected to the office. Nothing to change.");
+    return;
+  }
+  console.log(
+    `\nFor the Windows Claude Desktop app, this adds ${String(plan.added.length)} background hooks to ${win.settingsPath}:\n`,
+  );
+  for (const { hook, command: line } of plan.added) console.log(`  ${hook}: ${line}`);
+  console.log("\nThey send only: the moment, the tool's name, the project folder's name and the session id.");
+  if (answering) {
+    console.log(
+      "OFFICE_ANSWERS=on: the PermissionRequest waiting hook also sends the command or file an agent asks about, so\n" +
+        "you can Approve or Deny it from Needs you. The office keeps it in memory only, while the question is open.",
+    );
+  }
+  console.log(`Your current Windows settings are backed up to ${win.backupPath} first.\n`);
+  if (!(await ask("Connect Windows Claude Desktop app? [y/N] "))) {
+    console.log("Windows Claude Desktop app was not changed.");
+    return;
+  }
+  writeBackup(win.backupPath, original);
+  writeAtomically(win.settingsPath, plan.newText);
+  console.log("Connected Windows Claude Desktop app. New desktop sessions will show up in the office.");
+}
+
 async function connect(): Promise<number> {
   if (!existsSync(join(officeCurrent, "packages", "hooks", "src", "report.ts"))) {
     console.log("The office is not installed yet. Run `npm run office:update` first, then try again.");
@@ -93,6 +170,7 @@ async function connect(): Promise<number> {
   if (plan.added.length === 0) {
     recordApproval(officeHome);
     console.log("Claude Code is already connected to the office. Nothing to change.");
+    await offerWindowsClaude(answering);
     await offerTeam();
     await offerNote();
     return 0;
@@ -115,6 +193,7 @@ async function connect(): Promise<number> {
   writeAtomically(settingsPath, plan.newText);
   recordApproval(officeHome);
   console.log("Connected. New Claude Code sessions will show up in the office.");
+  await offerWindowsClaude(answering);
   await offerTeam();
   await offerNote();
   return 0;
@@ -160,12 +239,28 @@ function disconnect(): number {
   const current = read(settingsPath);
   if (current === undefined) {
     console.log("There is no Claude Code settings file, so nothing to disconnect.");
-    return 0;
+  } else {
+    // The office's status line goes too (show-work-tokens); a status line of your own stays.
+    const withoutHooks = planDisconnect(current, read(backupPath), command, answer, gate);
+    writeAtomically(settingsPath, withoutPlanLine(withoutHooks));
+    console.log("Disconnected. Your own hooks, status line and settings are kept.");
   }
-  // The office's status line goes too (show-work-tokens); a status line of your own stays.
-  const withoutHooks = planDisconnect(current, read(backupPath), command, answer, gate);
-  writeAtomically(settingsPath, withoutPlanLine(withoutHooks));
-  console.log("Disconnected. Your own hooks, status line and settings are kept.");
+  const win = windowsClaudePlace();
+  if (win !== undefined) {
+    const winCurrent = read(win.settingsPath);
+    if (winCurrent !== undefined) {
+      const winWithoutHooks = planDisconnect(
+        winCurrent,
+        read(win.backupPath),
+        win.command,
+        win.answer,
+        win.gate,
+        CLAUDE_WINDOWS_TARGET,
+      );
+      writeAtomically(win.settingsPath, withoutPlanLine(winWithoutHooks));
+      console.log("Disconnected Windows Claude Desktop app. Its own hooks and settings are kept.");
+    }
+  }
   return 0;
 }
 

@@ -198,7 +198,9 @@ const isOurs = (handler: Handler): boolean =>
 
 /** Which of our scripts a handler runs, so the reporter and the waiting hook are told apart. */
 const runs = (handler: Handler, script: string): boolean =>
-  isOurs(handler) && typeof handler.command === "string" && handler.command.includes(`/${script}" `);
+  isOurs(handler) &&
+  typeof handler.command === "string" &&
+  (handler.command.includes(`/${script}" `) || handler.command.includes(`/${script} `));
 
 export function parseSettings(text: string | undefined, fileName = CLAUDE_CODE_TARGET.fileName): Json {
   if (text === undefined || text.trim() === "") return {};
