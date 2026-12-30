@@ -78,11 +78,16 @@ describe("buildAntigravityPluginFiles", () => {
 });
 
 describe("Windows WSL helpers", () => {
-  it("quotes the WSL command and rejects unsafe distro names", () => {
+  it("avoids unnecessary quotes in cmd.exe WSL commands and rejects unsafe distro names", () => {
     expect(
       antigravityWindowsCommand("Ubuntu", "/usr/bin/node", "/home/me/.parks-and-recs/current", "Stop"),
     ).toBe(
-      'wsl.exe -d "Ubuntu" -e "/usr/bin/node" "/home/me/.parks-and-recs/current/packages/hooks/src/antigravity-report.ts" Stop parks-and-recs-reporter windows-app',
+      "wsl.exe -d Ubuntu -e /usr/bin/node /home/me/.parks-and-recs/current/packages/hooks/src/antigravity-report.ts Stop parks-and-recs-reporter windows-app",
+    );
+    expect(
+      antigravityWindowsCommand("Ubuntu", "/usr/bin/node", "/home/my user/.parks-and-recs/current", "Stop"),
+    ).toBe(
+      'wsl.exe -d Ubuntu -e /usr/bin/node "/home/my user/.parks-and-recs/current/packages/hooks/src/antigravity-report.ts" Stop parks-and-recs-reporter windows-app',
     );
     expect(() => antigravityWindowsCommand('Ubuntu" & calc', "/usr/bin/node", "/a", "Stop")).toThrow(
       /Ubuntu/,
