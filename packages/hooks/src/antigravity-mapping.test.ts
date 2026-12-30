@@ -92,17 +92,24 @@ describe("antigravityToEvent (add-antigravity-agent)", () => {
     expect(JSON.stringify(event)).not.toContain("Please fix");
   });
 
-  it("emits a roster hand-off for invoke_subagent without leaking Prompt or args", () => {
+  it("emits a roster hand-off with short Role title for invoke_subagent without leaking Prompt or args", () => {
     const event = antigravityToEvent(
       "PreToolUse",
       {
         conversationId: "conv-parent",
         cwd: "/home/me/parks-and-recs",
-        toolCall: { name: "invoke_subagent", args: { TypeName: "reviewer", Prompt: "TOP SECRET PROMPT" } },
+        toolCall: {
+          name: "invoke_subagent",
+          args: { TypeName: "reviewer", Role: "Security Reviewer", Prompt: "TOP SECRET PROMPT" },
+        },
       },
       ctx(),
     );
-    expect(event).toMatchObject({ type: "subagent_started", helper: "reviewer" });
+    expect(event).toMatchObject({
+      type: "subagent_started",
+      helper: "reviewer",
+      sessionName: "Security Reviewer",
+    });
     expect(JSON.stringify(event)).not.toContain("TOP SECRET");
   });
 

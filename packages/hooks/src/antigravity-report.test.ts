@@ -94,34 +94,49 @@ describe("runAntigravityReporter", () => {
     }
   });
 
-  it("hands the parent invoke_subagent TypeName to the next child SessionStart in the same project", async () => {
-    const queue: { project: string; role: string; at: number }[] = [];
+  it("hands the parent invoke_subagent TypeName and Role title to the next child SessionStart in the same project", async () => {
+    const queue: { project: string; role: string; title?: string; at: number }[] = [];
     const handoff = {
-      record: (project: string, role: string, at: number) => {
-        queue.push({ project, role, at });
+      record: (project: string, role: string, at: number, title?: string) => {
+        queue.push({ project, role, ...(title !== undefined ? { title } : {}), at });
       },
       claim: (project: string) => {
         const idx = queue.findIndex((e) => e.project === project);
-        return idx === -1 ? undefined : queue.splice(idx, 1)[0]?.role;
+        if (idx === -1) return undefined;
+        const found = queue.splice(idx, 1)[0];
+        return found === undefined
+          ? undefined
+          : { role: found.role, ...(found.title !== undefined ? { title: found.title } : {}) };
       },
     };
     const parent = harness(
       JSON.stringify({
         conversationId: "parent-1",
         cwd: "/repo/parks-and-recs",
-        toolCall: { name: "invoke_subagent", args: { TypeName: "builder", Prompt: "secret" } },
+        toolCall: {
+          name: "invoke_subagent",
+          args: { TypeName: "builder", Role: "Hire Cards Builder", Prompt: "secret" },
+        },
       }),
       { hookName: "PreToolUse", handoff },
     );
     await parent.run();
-    expect(parent.sent[0]).toMatchObject({ type: "subagent_started", helper: "builder" });
+    expect(parent.sent[0]).toMatchObject({
+      type: "subagent_started",
+      helper: "builder",
+      sessionName: "Hire Cards Builder",
+    });
 
     const child = harness(JSON.stringify({ conversationId: "child-1", cwd: "/repo/parks-and-recs" }), {
       hookName: "SessionStart",
       handoff,
     });
     await child.run();
-    expect(child.sent[0]).toMatchObject({ type: "session_started", role: "builder" });
+    expect(child.sent[0]).toMatchObject({
+      type: "session_started",
+      role: "builder",
+      sessionName: "Hire Cards Builder",
+    });
   });
 });
 
@@ -133,9 +148,12 @@ describe("fileHandoffStore", () => {
       const store = fileHandoffStore(path);
       expect(store.claim("parks-and-recs", 1_000)).toBeUndefined();
 
-      store.record("parks-and-recs", "spec writer", 1_000);
+      store.record("parks-and-recs", "spec writer", 1_000, "Hire Cards Spec");
       store.record("other-project", "builder", 1_000);
-      expect(store.claim("parks-and-recs", 2_000)).toBe("spec writer");
+      expect(store.claim("parks-and-recs", 2_000)).toEqual({
+        role: "spec writer",
+        title: "Hire Cards Spec",
+      });
       expect(store.claim("parks-and-recs", 2_500)).toBeUndefined();
       // Expired after 15 seconds.
       expect(store.claim("other-project", 20_000)).toBeUndefined();
