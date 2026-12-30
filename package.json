@@ -42,7 +42,9 @@
     "office:connect-claude": "node packages/hooks/src/connect-cli.ts connect",
     "office:disconnect-claude": "node packages/hooks/src/connect-cli.ts disconnect",
     "office:connect-codex": "node packages/hooks/src/codex-connect-cli.ts connect",
-    "office:disconnect-codex": "node packages/hooks/src/codex-connect-cli.ts disconnect"
+    "office:disconnect-codex": "node packages/hooks/src/codex-connect-cli.ts disconnect",
+    "office:connect-antigravity": "node packages/hooks/src/antigravity-connect-cli.ts connect",
+    "office:disconnect-antigravity": "node packages/hooks/src/antigravity-connect-cli.ts disconnect"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
