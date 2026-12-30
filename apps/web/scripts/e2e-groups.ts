@@ -15,11 +15,34 @@
  * budget, when the split is lopsided, or when the CI matrix does not list the same groups as this file.
  */
 
-/** How many CI machines run the browser tests at once. When a group goes over budget, raise this and the CI matrix. */
-export const GROUP_COUNT = 7;
+/** How many CI machines run the functional browser smoke tests at once. */
+export const SMOKE_GROUP_COUNT = 4;
 
-/** The names CI passes as E2E_GROUP, in the same order as the matrix in .github/workflows/ci.yml. */
-export const GROUP_NAMES: readonly string[] = Array.from({ length: GROUP_COUNT }, (_, i) => `group-${i + 1}`);
+/** How many CI machines run the design screenshot tests at once. */
+export const DESIGN_GROUP_COUNT = 5;
+
+/** The smoke test group names CI passes as E2E_GROUP, matching the `smoke` matrix in .github/workflows/ci.yml. */
+export const SMOKE_GROUP_NAMES: readonly string[] = Array.from(
+  { length: SMOKE_GROUP_COUNT },
+  (_, i) => `smoke-${i + 1}`,
+);
+
+/** The design-shot group names CI passes as E2E_GROUP, matching the `design-shots` matrix in .github/workflows/ci.yml. */
+export const DESIGN_GROUP_NAMES: readonly string[] = Array.from(
+  { length: DESIGN_GROUP_COUNT },
+  (_, i) => `design-${i + 1}`,
+);
+
+/** Every browser-test group across both suites. */
+export const GROUP_NAMES: readonly string[] = [...SMOKE_GROUP_NAMES, ...DESIGN_GROUP_NAMES];
+
+/** Total number of CI browser shards across both suites. */
+export const GROUP_COUNT = GROUP_NAMES.length;
+
+/** True for screenshot-heavy design check specs, which run separately from fast functional smoke tests. */
+export function isDesignSpec(file: string): boolean {
+  return file === "design.spec.ts" || file.endsWith("-design.spec.ts");
+}
 
 /**
  * The most test time one group may hold, in seconds. Runner speed varies a lot: the same file took up to 1.7 times
@@ -96,19 +119,29 @@ export function groupLoad(files: readonly string[]): number {
   return files.reduce((sum, file) => sum + fileSeconds(file), 0);
 }
 
-/**
- * Deals `files` into the groups: slowest first, each to the lightest group so far. Ties break by name, so the answer
- * does not depend on the order the files were listed in, and every CI machine works out the same split.
- */
-export function assignGroups(files: readonly string[]): Record<string, string[]> {
-  const bins = GROUP_NAMES.map((name) => ({ name, files: [] as string[], load: 0 }));
+function packSuite(files: readonly string[], groupNames: readonly string[]): [string, string[]][] {
+  const bins = groupNames.map((name) => ({ name, files: [] as string[], load: 0 }));
   const ordered = [...files].sort((a, b) => fileSeconds(b) - fileSeconds(a) || a.localeCompare(b));
   for (const file of ordered) {
     const lightest = bins.reduce((best, bin) => (bin.load < best.load ? bin : best));
     lightest.files.push(file);
     lightest.load += fileSeconds(file);
   }
-  return Object.fromEntries(bins.map((bin) => [bin.name, bin.files]));
+  return bins.map((bin) => [bin.name, bin.files]);
+}
+
+/**
+ * Deals `files` into the smoke and design suites separately: slowest first inside each suite, each to the lightest
+ * group so far. Ties break by name, so the answer does not depend on the order the files were listed in, and every
+ * CI machine works out the same split.
+ */
+export function assignGroups(files: readonly string[]): Record<string, string[]> {
+  const smoke = files.filter((file) => !isDesignSpec(file));
+  const design = files.filter(isDesignSpec);
+  return Object.fromEntries([
+    ...packSuite(smoke, SMOKE_GROUP_NAMES),
+    ...packSuite(design, DESIGN_GROUP_NAMES),
+  ]);
 }
 
 /**

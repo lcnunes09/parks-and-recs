@@ -3,12 +3,15 @@ import { describe, expect, it } from "vitest";
 import {
   assignGroups,
   DEFAULT_FILE_SECONDS,
+  DESIGN_GROUP_NAMES,
   E2E_FILE_SECONDS,
   GROUP_BUDGET_SECONDS,
   GROUP_COUNT,
   GROUP_NAMES,
   groupLoad,
+  isDesignSpec,
   runsInGroup,
+  SMOKE_GROUP_NAMES,
 } from "./e2e-groups.ts";
 
 const specFiles = readdirSync("e2e").filter((name) => name.endsWith(".spec.ts"));
@@ -57,32 +60,55 @@ describe("browser test groups", () => {
     }
   });
 
-  it("balances the groups by time, not by file count", () => {
-    const loads = Object.values(assignGroups(specFiles)).map(groupLoad);
-    const average = loads.reduce((sum, load) => sum + load, 0) / loads.length;
-    // The slowest group may be at most a quarter above the average, and the quickest at most a quarter below it.
-    expect(Math.max(...loads)).toBeLessThanOrEqual(average * 1.25);
-    expect(Math.min(...loads)).toBeGreaterThanOrEqual(average * 0.75);
+  it("balances each suite's groups by time, not by file count", () => {
+    const groups = new Map(Object.entries(assignGroups(specFiles)));
+    for (const suite of [SMOKE_GROUP_NAMES, DESIGN_GROUP_NAMES]) {
+      const loads = suite.map((name) => groupLoad(groups.get(name) ?? []));
+      const average = loads.reduce((sum, load) => sum + load, 0) / loads.length;
+      // The slowest group may be at most a quarter above the average, and the quickest at most a quarter below it.
+      expect(Math.max(...loads)).toBeLessThanOrEqual(average * 1.25);
+      expect(Math.min(...loads)).toBeGreaterThanOrEqual(average * 0.75);
+    }
   });
 
-  it("splits a pile of equal files evenly and puts the slowest file first on a machine of its own", () => {
-    const files = Array.from({ length: GROUP_COUNT + 1 }, (_, i) => `untimed-${i}.spec.ts`);
-    const groups = assignGroups(files);
-    // Nobody is timed, so every file counts the default: each group holds one file and the extra file doubles up.
-    const sizes = Object.values(groups).map((list) => list.length);
+  it("routes design screenshot specs to design groups and functional specs to smoke groups", () => {
+    expect(isDesignSpec("design.spec.ts")).toBe(true);
+    expect(isDesignSpec("install-status-design.spec.ts")).toBe(true);
+    expect(isDesignSpec("life.spec.ts")).toBe(false);
+    expect(isDesignSpec("release-requests.spec.ts")).toBe(false);
+
+    const groups = new Map(Object.entries(assignGroups(specFiles)));
+    for (const name of SMOKE_GROUP_NAMES) {
+      for (const file of groups.get(name) ?? []) expect(isDesignSpec(file), `${name}: ${file}`).toBe(false);
+    }
+    for (const name of DESIGN_GROUP_NAMES) {
+      for (const file of groups.get(name) ?? []) expect(isDesignSpec(file), `${name}: ${file}`).toBe(true);
+    }
+  });
+
+  it("splits a pile of equal smoke files evenly and puts the slowest file first in its suite", () => {
+    const files = Array.from({ length: SMOKE_GROUP_NAMES.length + 1 }, (_, i) => `untimed-${i}.spec.ts`);
+    const smokeGroups = new Map(Object.entries(assignGroups(files)));
+    // Nobody is timed, so every file counts the default: each smoke group holds one file and the extra doubles up.
+    const sizes = SMOKE_GROUP_NAMES.map((name) => (smokeGroups.get(name) ?? []).length);
     expect(Math.max(...sizes)).toBe(2);
     expect(groupLoad(["untimed-0.spec.ts"])).toBe(DEFAULT_FILE_SECONDS);
-    const [slowest] = Object.entries(E2E_FILE_SECONDS).sort((a, b) => b[1] - a[1])[0] ?? [];
-    const home = Object.values(assignGroups(specFiles)).find((list) => list.includes(slowest ?? ""));
-    expect(home?.[0]).toBe(slowest);
+
+    const full = new Map(Object.entries(assignGroups(specFiles)));
+    const [slowestDesign] =
+      Object.entries(E2E_FILE_SECONDS)
+        .filter(([file]) => isDesignSpec(file))
+        .sort((a, b) => b[1] - a[1])[0] ?? [];
+    expect(full.get(DESIGN_GROUP_NAMES[0] ?? "")?.[0]).toBe(slowestDesign);
+    expect(GROUP_COUNT).toBe(SMOKE_GROUP_NAMES.length + DESIGN_GROUP_NAMES.length);
   });
 
-  it("lists the same groups in the CI matrix as the code, so a group can never be left out of CI", () => {
+  it("lists the same smoke and design groups in the CI matrices as the code", () => {
     const workflow = readFileSync("../../.github/workflows/ci.yml", "utf8");
-    const listed = /group:\s*\[([^\]]*)\]/.exec(workflow)?.[1];
-    expect(listed, "the browser job needs a group matrix").toBeDefined();
-    const inCi = (listed ?? "").split(",").map((name) => name.trim());
-    expect(inCi).toEqual([...GROUP_NAMES]);
+    const matches = [...workflow.matchAll(/group:\s*\[([^\]]*)\]/g)].map((m) =>
+      (m[1] ?? "").split(",").map((name) => name.trim()),
+    );
+    expect(matches).toEqual([[...SMOKE_GROUP_NAMES], [...DESIGN_GROUP_NAMES]]);
   });
 
   it("runs everything when no group is chosen", () => {
