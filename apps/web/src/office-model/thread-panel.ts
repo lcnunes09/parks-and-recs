@@ -313,13 +313,14 @@ function candidatesOf(
   const idle = new Set(panelRows.filter((r) => r.state === "quiet").map((r) => r.key));
   // Rows that only have an answer or sit quiet ask the owner nothing, so with no pull request they leave sooner than
   // a question, an approval or a permission prompt (clear-stale-rows). A row in line or unsure keeps the long period.
-  const calm = (key: string): { readonly needsOwner?: false } =>
-    panelRows.some(
-      (r) =>
-        r.key === key && (r.state === "quiet" || (r.state !== "needs" && r.stateWords === ANSWERED_WORDS)),
-    )
-      ? { needsOwner: false }
-      : {};
+  const calm = (key: string): { readonly needsOwner?: false; readonly answered?: true } => {
+    const isAnswered = panelRows.some(
+      (r) => r.key === key && r.state !== "needs" && r.stateWords === ANSWERED_WORDS,
+    );
+    const isQuiet = panelRows.some((r) => r.key === key && r.state === "quiet");
+    if (!isQuiet && !isAnswered) return {};
+    return { needsOwner: false, ...(isAnswered ? { answered: true as const } : {}) };
+  };
   const out = new Map<string, OpenCandidate>();
   for (const f of features) {
     const base = featureCandidate(f);

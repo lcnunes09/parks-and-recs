@@ -778,9 +778,9 @@ describe("the Archive (clear-stale-approvals)", () => {
       waiting: [],
     });
 
-    it("archives a plain thread with an answer at 45 minutes and says how long", () => {
-      expect(run(quietThread(44)).archived).toHaveLength(0);
-      expect(run(quietThread(45)).archived[0]).toMatchObject({ reason: "quiet", after: 45 * MIN });
+    it("archives a plain thread with an answer at 2 minutes and says how long", () => {
+      expect(run(quietThread(1)).archived).toHaveLength(0);
+      expect(run(quietThread(2)).archived[0]).toMatchObject({ reason: "quiet", after: 2 * MIN });
     });
 
     it("keeps a thread that asks a question for 4 hours", () => {
@@ -956,10 +956,10 @@ describe("the Archive (clear-stale-approvals)", () => {
       expect(result.archived).toHaveLength(0);
     });
 
-    it("archives an answer nobody has opened for 45 minutes, with no pull request at all", () => {
+    it("archives an answer nobody has opened for 2 minutes, with no pull request at all", () => {
       expect(build(answered(NOW - 5 * HOUR_MS)).archived[0]).toMatchObject({ reason: "quiet" });
-      expect(build(answered(NOW - 45 * MIN)).archived[0]).toMatchObject({ reason: "quiet", after: 45 * MIN });
-      expect(build(answered(NOW - 44 * MIN)).archived).toHaveLength(0);
+      expect(build(answered(NOW - 2 * MIN)).archived[0]).toMatchObject({ reason: "quiet", after: 2 * MIN });
+      expect(build(answered(NOW - 1 * MIN)).archived).toHaveLength(0);
     });
 
     it("keeps an answer that has an open pull request at home for as long as it is open", () => {
@@ -1172,8 +1172,8 @@ describe("a row finished by a published release (finish-release-row-when-publish
   it("news an hour later brings it home, as ordinary work", () => {
     const f = rosaRow({
       published: { version: "v0.17.0", at: NOW - 3 * 60 * MIN },
-      live: { state: "replied", lastEventAt: NOW - 20 * MIN },
-      lastSeenAt: NOW - 20 * MIN,
+      live: { state: "replied", lastEventAt: NOW - 1 * MIN },
+      lastSeenAt: NOW - 1 * MIN,
     });
     const result = build(f);
     expect(result.archived).toHaveLength(0);
@@ -1746,8 +1746,8 @@ describe("a quiet work row counts only its own news (clear-quiet-leftover-rows)"
 
   it("leaves a row with notes of its own unchanged: its own news is what counts", () => {
     const own = quietWork(5 * 60, { live: { state: "replied", lastEventAt: NOW - 5 * 60 * MIN } });
-    expect(run(own).archived[0]).toMatchObject({ reason: "quiet", after: 45 * MIN });
-    const fresh = quietWork(5 * 60, { live: { state: "replied", lastEventAt: NOW - 30 * MIN } });
+    expect(run(own).archived[0]).toMatchObject({ reason: "quiet", after: 2 * MIN });
+    const fresh = quietWork(5 * 60, { live: { state: "replied", lastEventAt: NOW - 1 * MIN } });
     expect(run(fresh).archived).toHaveLength(0);
   });
 

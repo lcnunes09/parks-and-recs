@@ -4,7 +4,7 @@ import { TestOffice } from "./office.ts";
 let office: TestOffice;
 const HOUR = 3_600_000;
 
-// A fresh office for each case: a thread that answered and then went quiet leaves for the Archive after 45 minutes,
+// A fresh office for each case: a thread that answered and then went quiet leaves for the Archive after REPLY_GRACE_MS (2 minutes),
 // so the first case's threads would otherwise age into the second case's Archive (clear-stale-rows).
 test.beforeEach(async () => {
   office = new TestOffice();
