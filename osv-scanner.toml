@@ -2,7 +2,7 @@
 # Every entry needs a reason and an expiry date; when it expires the scan fails again,
 # so an exception can never be forgotten.
 #
-# The root package.json forces tar 8.2.1 (an npm override), which contains the tar fixes.
+# The root package.json forces tar 8.2.3 (an npm override), which contains the tar fixes.
 #
 # minimatch 11.0.10 (GHSA-p9q2-3w37-w9wr, Medium 5.9, compile-time CPU DoS on crafted
 # untrusted glob patterns). OSV cites fixed version 11.0.25, which is not yet published
