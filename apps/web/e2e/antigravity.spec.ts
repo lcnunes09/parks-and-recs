@@ -45,9 +45,9 @@ test("two parallel Antigravity Builders show the Antigravity badge, ask_question
     leoCard.getByRole("region", { name: "How it runs" }).getByText("Antigravity", { exact: true }),
   ).toBeVisible();
 
-  // ask_question moves Leo into Needs you.
+  // ask_question shows Leo as asking you a question.
   await antigravity("tool_started", "ag-build-1", { tool: "ask_question" });
-  await expect(leoCard).toContainText(/Needs you/i);
+  await expect(leoCard).toContainText(/Asking you a question/i);
   await page.keyboard.press("Escape");
 
   // Ending the Antigravity session and starting a Claude Code session on Leo clears the Antigravity badge.
