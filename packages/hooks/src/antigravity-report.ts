@@ -25,7 +25,7 @@ export interface SubagentHandoffStore {
 }
 
 /** Tiny role-only FIFO store so a child subagent's SessionStart inherits the parent's invoke_subagent TypeName. */
-function fileHandoffStore(path: string): SubagentHandoffStore {
+export function fileHandoffStore(path: string): SubagentHandoffStore {
   const load = (nowMs: number): HandoffEntry[] => {
     try {
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed file in owner's office folder

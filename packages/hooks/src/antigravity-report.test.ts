@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { runAntigravityReporter } from "./antigravity-report.ts";
+import { fileHandoffStore, runAntigravityReporter } from "./antigravity-report.ts";
 
 const ROSTER =
   "agents:\n  - id: generalist\n    kind: main-session\n  - id: builder\n    kind: claude-code-subagent\n";
@@ -122,5 +122,32 @@ describe("runAntigravityReporter", () => {
     });
     await child.run();
     expect(child.sent[0]).toMatchObject({ type: "session_started", role: "builder" });
+  });
+});
+
+describe("fileHandoffStore", () => {
+  it("records, claims once per project, expires stale entries, and ignores invalid files", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ag-handoff-"));
+    try {
+      const path = join(dir, "handoff.json");
+      const store = fileHandoffStore(path);
+      expect(store.claim("parks-and-recs", 1_000)).toBeUndefined();
+
+      store.record("parks-and-recs", "spec writer", 1_000);
+      store.record("other-project", "builder", 1_000);
+      expect(store.claim("parks-and-recs", 2_000)).toBe("spec writer");
+      expect(store.claim("parks-and-recs", 2_500)).toBeUndefined();
+      // Expired after 15 seconds.
+      expect(store.claim("other-project", 20_000)).toBeUndefined();
+
+      writeFileSync(path, "{bad json", "utf8");
+      expect(store.claim("parks-and-recs", 25_000)).toBeUndefined();
+      writeFileSync(path, JSON.stringify({ not: "an array" }), "utf8");
+      expect(store.claim("parks-and-recs", 25_000)).toBeUndefined();
+      writeFileSync(path, JSON.stringify([{ project: 1, role: "builder", at: 25_000 }]), "utf8");
+      expect(store.claim("parks-and-recs", 25_000)).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
