@@ -51,7 +51,7 @@ test("two parallel Antigravity Builders show the Antigravity badge, ask_question
   await page.keyboard.press("Escape");
 
   // Ending the Antigravity session and starting a Claude Code session on Leo clears the Antigravity badge.
-  await antigravity("session_ended", "ag-build-1");
+  await antigravity("session_finished", "ag-build-1");
   await office.post("prompt_received", "generalist", {
     sessionId: "cc-build-1",
     sessionName: "Builder: Back to Claude",
