@@ -10,7 +10,15 @@ export {
 export type { AgentLook, Clock, ModelChoice, Roster, RosterAgent, Shift } from "./ports.ts";
 export { withChosenRoles } from "./chosen-roles.ts";
 export { withSeatClosures } from "./seat-closures.ts";
-export { applyEvent, ASKED_LINE, emptyEngineState, type EngineState, type SessionState } from "./engine.ts";
+export {
+  applyEvent,
+  applyEventInPlace,
+  applyEvents,
+  ASKED_LINE,
+  emptyEngineState,
+  type EngineState,
+  type SessionState,
+} from "./engine.ts";
 export {
   agentStatesFrom,
   chatSessionsFrom,

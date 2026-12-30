@@ -1,9 +1,8 @@
 import {
   agentStatesFrom,
-  applyEvent,
+  applyEventInPlace,
   deciderSessions,
   type RunsIn,
-  emptyEngineState,
   featuresFrom,
   type NewerAsk,
   type PublishRecord,
@@ -21,6 +20,7 @@ import {
   type EngineState,
   type PullRequestRecord,
   type Roster,
+  type SessionState,
 } from "@parks-and-recs/core";
 import type { EventBus } from "../bus/event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
@@ -65,7 +65,9 @@ export interface ThreadFacts {
 
 export class OfficeProjection {
   private readonly deps: OfficeProjectionDeps;
-  private engine: EngineState = emptyEngineState();
+  private readonly sessions = new Map<string, SessionState>();
+  private readonly seenEventIds = new Set<string>();
+  private readonly engine: EngineState = { sessions: this.sessions, seenEventIds: this.seenEventIds };
   private agents: readonly AgentDisplayState[] = [];
   private featureBoard: readonly FeatureView[] = [];
   private threadBoard: ThreadBoard = { lone: [], waiting: [] };
@@ -82,19 +84,21 @@ export class OfficeProjection {
   }
 
   start(): void {
-    let engine = emptyEngineState();
-    for (const event of this.deps.log.replay()) engine = applyEvent(engine, event);
-    this.engine = engine;
+    this.sessions.clear();
+    this.seenEventIds.clear();
+    for (const event of this.deps.log.replay()) {
+      applyEventInPlace(this.sessions, this.seenEventIds, event);
+    }
     this.agents = this.agentStates();
     this.featureBoard = this.featuresNow();
     this.threadBoard = this.threadsNow();
-    this.agents = agentStatesFrom(engine, this.deps.clock, this.deps.roster);
-    this.heard = projectsHeard(engine, this.deps.clock.now().getTime(), this.deps.roster);
+    this.agents = agentStatesFrom(this.engine, this.deps.clock, this.deps.roster);
+    this.heard = projectsHeard(this.engine, this.deps.clock.now().getTime(), this.deps.roster);
     this.told = minuteKey(this.heard);
     this.deps.desks?.refresh(this.agents);
     this.unsubscribe = this.deps.bus.subscribe((message) => {
       if (message.kind !== "event_recorded") return;
-      this.engine = applyEvent(this.engine, message.event);
+      applyEventInPlace(this.sessions, this.seenEventIds, message.event);
       if (this.batching > 0) this.refreshWanted = true;
       else this.refresh();
     });
