@@ -31,6 +31,9 @@ const SCHEMES = ["light", "dark"] as const;
 
 const HOUR = 3_600_000;
 const NOW = Date.now();
+const DAY_START = new Date(NOW).setHours(0, 0, 0, 0);
+/** Keeps answered sample requests on today's date even right after midnight. */
+const sameDayAgo = (hours: number) => Math.max(DAY_START + 60_000, NOW - hours * HOUR);
 const asked = (
   id: string,
   agent: string,
@@ -51,11 +54,11 @@ const REQUESTS = [
   asked("r2", "qa-tester", "A visit to the real lake on Sunday?", 3),
   asked("r3", "reviewer", "May I borrow the big whiteboard on Friday?", 5, {
     state: "accepted",
-    answeredAt: NOW - HOUR,
+    answeredAt: sameDayAgo(1),
   }),
   asked("r4", "release-keeper", "Can we get a ping-pong table?", 6, {
     state: "snoozed",
-    answeredAt: NOW - 2 * HOUR,
+    answeredAt: sameDayAgo(2),
   }),
 ];
 const WANTS = [
