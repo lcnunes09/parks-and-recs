@@ -43,6 +43,7 @@ import {
   ALERTS_ON,
   FIRST_HIRE_SEAT,
   harnessFor,
+  outsideToolOf,
   projectLabel,
   type ChatLine,
   type FeatureView,
@@ -493,9 +494,14 @@ function extraRows(
     const member: SeatedMember = {
       agentId: agent.agentId,
       name: extra.name,
-      title: extra.kind === undefined ? "Extra teammate" : "Codex",
+      title:
+        extra.kind === undefined
+          ? (agent.outsideTool ?? "Extra teammate")
+          : extra.kind === "codex-session"
+            ? "Codex"
+            : (outsideToolOf(extra.kind) ?? "Extra teammate"),
       kind: extra.kind ?? "extra",
-      // The same words as for any teammate: where it runs and, for Codex, the tool's chip.
+      // The same words as for any teammate: where it runs and, for outside tools, the tool's chip.
       harness: harnessFor({ kind: extra.kind ?? "claude-code-subagent", signOff: [] }, undefined),
       desk: extra.desk,
       look: extra.look,

@@ -230,6 +230,34 @@ separately, so you can have either or both.
 - **Plain ChatGPT chats** (desktop or phone) can't show in the office: OpenAI sends no signal when you chat.
 - **Helpers.** Helpers that Codex starts show on Remy, because they are not on the roster.
 
+### Connect Google Antigravity (optional)
+
+If you use Google Antigravity, your Antigravity sessions can share the existing team roster by role (with extra
+teammates hired automatically when multiple Antigravity sessions use the same role in parallel) and show an
+**Antigravity** badge:
+
+```bash
+npm run office:connect-antigravity      # installs the parks-and-recs plugin into ~/.gemini/config/plugins/parks-and-recs/
+npm run office:disconnect-antigravity   # removes the plugin cleanly
+```
+
+On Windows with WSL, `office:connect-antigravity` also finds the Windows plugin folder
+(`%USERPROFILE%\.gemini\config\plugins\parks-and-recs\`) and asks separately before writing it. Its hooks pass
+events through `wsl.exe` to the same local reporter in Ubuntu.
+
+After connecting, open Antigravity **Customizations / Plugins** and toggle the `parks-and-recs` plugin on if
+it is disabled. The CLI never edits your personal `~/.gemini/config/config.json`.
+
+- **Same privacy rules.** Only the moment, tool name, model name, project folder name, session id, and (when a
+  prompt starts with `Role:` / `Feature:` / `Project:` / `Agent:`) that matched tag are sent. Your prompts,
+  replies, code, commands, file paths, and tool arguments never leave Antigravity.
+- **The model rule.** The "everyone on Sonnet 5.5" rule is for the Claude team. While a teammate's active
+  session runs in Antigravity, its card shows **Runs in: Antigravity** and its reported model as a plain fact,
+  never in Needs you.
+- **Known hook gaps.** Antigravity does not currently fire permission-dialog (`PermissionRequest`) or
+  session-end (`SessionEnd`) hooks, so `ask_question` moves a teammate into Needs you while normal approval
+  popups and abrupt window closes rely on the office's normal idle/turn timeouts.
+
 ### Answer approvals from the office (off by default)
 
 Normally an agent that needs your OK waits in Claude Code, and the office only points there. To press

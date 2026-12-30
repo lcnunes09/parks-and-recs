@@ -94,6 +94,25 @@ describe("office store", () => {
     expect(extra?.member).toMatchObject({ name: "Juno", title: "Codex", kind: "codex-session" });
   });
 
+  it("titles an extra Antigravity teammate by its session outside tool instead of Codex", () => {
+    const store = createOfficeStore();
+    store.getState().apply({
+      type: "snapshot",
+      team,
+      agents: [
+        {
+          agentId: "extra:milo",
+          state: "thinking",
+          outsideTool: "Antigravity",
+          extra: { name: "Milo", look: {}, desk: [], skill: "builder" },
+        },
+      ],
+    });
+    const [, , extra] = rowsOf(store.getState());
+    expect(extra?.title).toBe("Antigravity");
+    expect(extra?.outsideTool).toBe("Antigravity");
+  });
+
   it("keeps the office's alert switches, all on until the office says otherwise", () => {
     const store = createOfficeStore();
     expect(store.getState().alerts).toEqual(ALERTS_ON);

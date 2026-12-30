@@ -43,6 +43,11 @@ describe("Codex badge (add-codex-agent)", () => {
     const { container } = render(<OutsideToolChip row={{ member: { harness: builder } }} />);
     expect(container.textContent).toBe("");
   });
+
+  it("shows the Antigravity chip when a shared teammate runs an active Antigravity session", () => {
+    render(<OutsideToolChip row={{ outsideTool: "Antigravity", member: { harness: builder } }} />);
+    expect(screen.getByRole("img", { name: "Runs in Antigravity" }).textContent).toBe("Antigravity");
+  });
 });
 
 describe("How it runs", () => {
@@ -56,5 +61,21 @@ describe("How it runs", () => {
     expect(group("cannot")).toBe("Can't useWeb searchWeb pages");
     expect(within(section).getByText("Default (set in Claude Code)")).toBeDefined();
     expect(within(section).getByText("Never")).toBeDefined();
+  });
+
+  it("shows Antigravity in 'Runs in' and uses Antigravity permissions when the session runs there", () => {
+    render(
+      <HowItRuns
+        row={{ outsideTool: "Antigravity", member: { harness: builder } }}
+        titleOf={(id) => id}
+        now={NOW}
+      />,
+    );
+
+    const section = screen.getByRole("region", { name: "How it runs" });
+    expect(within(section).getByText("Antigravity")).toBeDefined();
+    expect(section.querySelector(".chips-can")?.textContent).toBe(
+      "Can useSet in Antigravity (not reported)",
+    );
   });
 });

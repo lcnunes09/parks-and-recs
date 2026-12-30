@@ -22,8 +22,8 @@ project's own rules, how threads and pull requests are followed, and how to ask 
 ## What you need
 
 - A computer with Ubuntu (on Windows, through WSL) or a Mac, Node.js and a GitHub account.
-- The Claude apps or Claude Code you already use. Nothing is sent anywhere except short status facts to your own
-  office; message text never leaves your computer.
+- The Claude apps or Claude Code you already use (and optionally OpenAI Codex or Google Antigravity). Nothing is
+  sent anywhere except short status facts to your own office; message text never leaves your computer.
 
 The full concept and roadmap: [Agent Office proposal](https://claude.ai/artifact/GXwSBCJdGBdCv5mAJFxiWB).
 
