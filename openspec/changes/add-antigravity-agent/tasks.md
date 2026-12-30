@@ -11,10 +11,10 @@
 
 ## 3. Hooks and Antigravity plugin
 
-- [ ] 3.1 Hooks (`packages/hooks/src/antigravity-mapping.ts` + fixtures): camelCase payload adapter, `PreInvocation` gating on `invocationNum === 0`, local `firstLinesOf()` extraction for `Role:`/`Feature:`/`Project:`/`Agent:`, `invoke_subagent` roster hand-off matching on `TypeName` only, and privacy tests proving `lastUserInput` and `toolCall.args` never leak, test first
-- [ ] 3.2 Hooks (`packages/hooks/src/antigravity-report.ts`): entry point emitting `{}` to stdout, exiting `0` on all outcomes, enforcing the 500 ms timeout, and using the delivery path selected in Task 1.1, test first
-- [ ] 3.3 Hooks (`packages/hooks/src/antigravity-plugin.ts`): pure plugin generator translating `team/agents/*.md` frontmatter (Claude tools to Antigravity native tools, dropping Claude `model`) into `agents/*.md`, plus `plugin.json`, `hooks.json` (`"parks-and-recs-reporter"` block), and `rules/AGENTS.md`, test first
-- [ ] 3.4 Hooks (`packages/hooks/src/antigravity-connect-cli.ts`, `package.json`): add `office:connect-antigravity` / `office:disconnect-antigravity` / `status` covering macOS/Linux (`~/.gemini/config/plugins/parks-and-recs/`) and Windows from WSL (`%USERPROFILE%\.gemini\config\plugins\parks-and-recs\`), with preview, confirmation, backup, and clean removal, test first
+- [x] 3.1 Hooks (`packages/hooks/src/antigravity-mapping.ts` + fixtures): camelCase payload adapter, `PreInvocation` gating on `invocationNum === 0`, local `firstLinesOf()` extraction for `Role:`/`Feature:`/`Project:`/`Agent:`, `invoke_subagent` roster hand-off matching on `TypeName` only, and privacy tests proving `lastUserInput` and `toolCall.args` never leak, test first
+- [x] 3.2 Hooks (`packages/hooks/src/antigravity-report.ts`): entry point emitting `{}` to stdout, exiting `0` on all outcomes, enforcing the 500 ms timeout, and using the delivery path selected in Task 1.1, test first
+- [x] 3.3 Hooks (`packages/hooks/src/antigravity-plugin.ts`): pure plugin generator translating `team/agents/*.md` frontmatter (Claude tools to Antigravity native tools, dropping Claude `model`) into `agents/*.md`, plus `plugin.json`, `hooks.json` (`"parks-and-recs-reporter"` block), and `rules/AGENTS.md`, test first
+- [x] 3.4 Hooks (`packages/hooks/src/antigravity-connect-cli.ts`, `package.json`): add `office:connect-antigravity` / `office:disconnect-antigravity` / `status` covering macOS/Linux (`~/.gemini/config/plugins/parks-and-recs/`) and Windows from WSL (`%USERPROFILE%\.gemini\config\plugins\parks-and-recs\`), with preview, confirmation, backup, and clean removal, test first
 
 ## 4. Web and Docs
 
