@@ -21,7 +21,21 @@ export type AntigravityHookName = keyof typeof ANTIGRAVITY_HOOK_TO_EVENT;
 export const ANTIGRAVITY_HOOK_NAMES = Object.keys(ANTIGRAVITY_HOOK_TO_EVENT) as AntigravityHookName[];
 
 const MAX_MODEL_LENGTH = 64;
+const MAX_ROLE_TITLE_LENGTH = 48;
 const MODEL_OK = /^[a-z0-9][a-z0-9.-]{0,63}$/;
+
+/** Sanitizes the short `Role` label passed to `invoke_subagent` into a safe one-line thread title. */
+function subagentTitleOf(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  const clean = raw
+    // eslint-disable-next-line no-control-regex -- strip control chars from subagent label
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_ROLE_TITLE_LENGTH)
+    .trim();
+  return clean.length > 0 ? clean : undefined;
+}
 
 /** Turns Antigravity's `modelName` into a safe lowercase slug matching `MODEL_PATTERN`, or undefined. */
 export function normalizeModelName(raw: string | undefined): string | undefined {
@@ -89,6 +103,7 @@ export function antigravityToEvent(
 
   let type: EventType = baseType;
   let helper: string | undefined;
+  let subagentTitle: string | undefined;
   if (tool === "invoke_subagent" && (hookName === "PreToolUse" || hookName === "PostToolUse")) {
     const args = asRecord(toolCall?.args);
     const typeName = args === undefined ? undefined : textField(args, "TypeName");
@@ -97,12 +112,13 @@ export function antigravityToEvent(
       if (hookName === "PostToolUse") return null;
       type = "subagent_started";
       helper = typeName;
+      subagentTitle = subagentTitleOf(args === undefined ? undefined : textField(args, "Role"));
     }
   }
 
   const prompt = hookName === "PreInvocation" ? textField(fields, "lastUserInput") : undefined;
   const lines = prompt === undefined ? {} : firstLinesOf(prompt);
-  const sessionName = prompt === undefined ? undefined : threadTitleOf(prompt);
+  const sessionName = subagentTitle ?? (prompt === undefined ? undefined : threadTitleOf(prompt));
   const model = normalizeModelName(textField(fields, "modelName"));
   const topic = context.shareTopic === true && prompt !== undefined ? topicOf(prompt) : undefined;
 
