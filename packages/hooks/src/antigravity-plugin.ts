@@ -111,6 +111,7 @@ const SHARED_RULES = `# Parks & Recs team rules
 
 - Start every work thread with its role in the title (for example \`Builder: ...\`, \`Reviewer: ...\`, \`Spec writer: ...\`, \`UX designer: ...\`, \`QA tester: ...\`, \`Release keeper: ...\`, \`Quick fix: ...\`, or \`Generalist: ...\`).
 - Put \`Role: <role>\` and \`Feature: <topic or none>\` at the very top of thread instructions so the office seats the session on the right teammate.
+- Always delegate work to the matching Parks & Recs role subagent via \`invoke_subagent\` (\`spec-writer\`, \`ux-designer\`, \`builder\`, \`quick-fix\`, \`reviewer\`, \`qa-tester\`, \`release-keeper\`, or \`generalist\`) so the task runs under that role's profile and lights up the right teammate's desk in the office.
 - Work spec-first: read the project's \`AGENTS.md\`, \`CLAUDE.md\`, or \`CONTRIBUTING.md\` before editing code, and wait for owner approval on proposals before building.
 - Test first: write the failing test, make it pass, then refactor.
 - Never merge a pull request, delete data, or add a dependency without the owner's sign-off.
