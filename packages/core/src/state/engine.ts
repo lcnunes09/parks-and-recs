@@ -222,23 +222,10 @@ export function sessionKey(event: Pick<AgentEvent, "agentId" | "sessionId">): st
   return JSON.stringify([event.agentId, event.sessionId]);
 }
 
-/**
- * Applies one validated event and returns a new state; the input is never modified (pure).
- * - A duplicate event id returns the very same state object (nothing changed).
- * - An event older than the session's latest event is remembered but does not rewind it.
- * - A note from the middle of a turn with the very same moment as an end (Replied, done) does not undo the end.
- */
-export function applyEvent(current: EngineState, event: AgentEvent): EngineState {
-  if (current.seenEventIds.has(event.eventId)) return current;
-
-  const seenEventIds = new Set(current.seenEventIds).add(event.eventId);
-  const key = sessionKey(event);
-  const previous = current.sessions.get(key);
+/** Computes the updated session state for one event, or returns undefined if the event is stale/overtaken. */
+function nextSessionFor(previous: SessionState | undefined, event: AgentEvent): SessionState | undefined {
   const occurredAt = Date.parse(event.occurredAt);
-
-  if (previous && occurredAt < previous.lastEventAt) {
-    return { sessions: current.sessions, seenEventIds };
-  }
+  if (previous && occurredAt < previous.lastEventAt) return undefined;
   // Notes sent together at the end of a turn can arrive in either order: the end keeps its place.
   if (
     previous &&
@@ -250,7 +237,7 @@ export function applyEvent(current: EngineState, event: AgentEvent): EngineState
       occurredAt,
     )
   ) {
-    return { sessions: current.sessions, seenEventIds };
+    return undefined;
   }
 
   const statedProject = previous?.statedProject ?? event.projectName;
@@ -277,6 +264,51 @@ export function applyEvent(current: EngineState, event: AgentEvent): EngineState
   // A note after the seat was let go starts a new stay: the thread takes a seat again, or joins the back of the line.
   const seatSince =
     previous !== undefined && seatEnd(previous) < occurredAt ? occurredAt : previous?.seatSince;
-  const withSeat = seatSince === undefined ? next : { ...next, seatSince };
+  return seatSince === undefined ? next : { ...next, seatSince };
+}
+
+/**
+ * Applies one event directly into the caller's own mutable collections in O(1) time.
+ * Use this for server-side replay and live ingestion so `seenEventIds` is never cloned per event.
+ * Returns `true` when a session changed, `false` when the event was duplicate or stale.
+ */
+export function applyEventInPlace(
+  sessions: Map<string, SessionState>,
+  seenEventIds: Set<string>,
+  event: AgentEvent,
+): boolean {
+  if (seenEventIds.has(event.eventId)) return false;
+  seenEventIds.add(event.eventId);
+  const key = sessionKey(event);
+  const withSeat = nextSessionFor(sessions.get(key), event);
+  if (withSeat === undefined) return false;
+  sessions.set(key, withSeat);
+  return true;
+}
+
+/**
+ * Applies many validated events in O(N) time while keeping `current` immutable: clones the session map and
+ * seen-id set once, applies the batch in place, and returns the new state.
+ */
+export function applyEvents(current: EngineState, events: Iterable<AgentEvent>): EngineState {
+  const sessions = new Map(current.sessions);
+  const seenEventIds = new Set(current.seenEventIds);
+  for (const event of events) applyEventInPlace(sessions, seenEventIds, event);
+  return { sessions, seenEventIds };
+}
+
+/**
+ * Applies one validated event and returns a new state; the input is never modified (pure).
+ * - A duplicate event id returns the very same state object (nothing changed).
+ * - An event older than the session's latest event is remembered but does not rewind it.
+ * - A note from the middle of a turn with the very same moment as an end (Replied, done) does not undo the end.
+ */
+export function applyEvent(current: EngineState, event: AgentEvent): EngineState {
+  if (current.seenEventIds.has(event.eventId)) return current;
+
+  const seenEventIds = new Set(current.seenEventIds).add(event.eventId);
+  const key = sessionKey(event);
+  const withSeat = nextSessionFor(current.sessions.get(key), event);
+  if (withSeat === undefined) return { sessions: current.sessions, seenEventIds };
   return { sessions: new Map(current.sessions).set(key, withSeat), seenEventIds };
 }
