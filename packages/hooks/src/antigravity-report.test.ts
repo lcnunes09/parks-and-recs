@@ -1,3 +1,8 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { runAntigravityReporter } from "./antigravity-report.ts";
 
@@ -72,5 +77,20 @@ describe("runAntigravityReporter", () => {
     });
     await expect(down.run()).resolves.toBeUndefined();
     expect(down.stdout).toEqual(["{}\n"]);
+  });
+
+  it("runs and prints {} when invoked through a symlink (like ~/.parks-and-recs/current)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ag-symlink-"));
+    try {
+      const link = join(dir, "antigravity-report.ts");
+      symlinkSync(fileURLToPath(new URL("./antigravity-report.ts", import.meta.url)), link);
+      const out = execFileSync(process.execPath, [link, "SessionStart", "parks-and-recs-reporter"], {
+        input: "{}",
+        encoding: "utf8",
+      });
+      expect(out).toBe("{}\n");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
