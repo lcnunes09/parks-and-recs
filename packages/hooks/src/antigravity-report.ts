@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { parseOfficeToken, parseRoster, type RunsIn } from "@parks-and-recs/core";
 import { antigravityToEvent } from "./antigravity-mapping.ts";
 import { DEFAULT_AGENT } from "./default-agent.ts";
@@ -64,11 +65,21 @@ export async function runAntigravityReporter(deps: AntigravityReporterDeps): Pro
   }
 }
 
+function isMainModule(): boolean {
+  const entry = process.argv[1];
+  if (entry === undefined) return false;
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- resolve argv[1] when run via ~/.parks-and-recs/current symlink
+    return import.meta.url === pathToFileURL(realpathSync(entry)).href;
+  } catch {
+    return false;
+  }
+}
+
 /*
  * Entry point Antigravity runs for each hook: `node antigravity-report.ts <HookName> parks-and-recs-reporter`.
  */
-const isMain = import.meta.url === `file://${process.argv[1] ?? ""}`;
-if (isMain) {
+if (isMainModule()) {
   const officeHome = process.env.OFFICE_HOME ?? join(homedir(), ".parks-and-recs");
   await runAntigravityReporter({
     hookName: process.argv[2] ?? "",
