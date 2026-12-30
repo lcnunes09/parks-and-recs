@@ -92,6 +92,9 @@ export function antigravityCommand(nodePath: string, officeCurrent: string, hook
   return `${quoted(nodePath)} ${reporter} ${hook} ${REPORTER_TAG}`;
 }
 
+/** Quote a Windows `cmd /c` argument only when needed (quoting simple names like `Ubuntu` breaks `wsl.exe -d`). */
+const cmdArg = (value: string): string => (/^[A-Za-z0-9._/-]+$/.test(value) ? value : quoted(value));
+
 /** Command Antigravity on Windows runs through `wsl.exe` to call the Ubuntu reporter. */
 export function antigravityWindowsCommand(
   distro: string,
@@ -100,8 +103,8 @@ export function antigravityWindowsCommand(
   hook: string,
 ): string {
   if (!/^[\w.-]+$/.test(distro)) throw new Error(`The Ubuntu (WSL) name is not a plain name: ${distro}`);
-  const reporter = quoted(`${officeCurrent}/packages/hooks/src/antigravity-report.ts`);
-  return `wsl.exe -d ${quoted(distro)} -e ${quoted(nodePath)} ${reporter} ${hook} ${REPORTER_TAG} windows-app`;
+  const reporter = cmdArg(`${officeCurrent}/packages/hooks/src/antigravity-report.ts`);
+  return `wsl.exe -d ${cmdArg(distro)} -e ${cmdArg(nodePath)} ${reporter} ${hook} ${REPORTER_TAG} windows-app`;
 }
 
 const SHARED_RULES = `# Parks & Recs team rules
