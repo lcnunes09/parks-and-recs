@@ -1,15 +1,74 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync, realpathSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseOfficeToken, parseRoster, type RunsIn } from "@parks-and-recs/core";
+import { parseOfficeToken, parseRoster, roleKeyOfTag, type RunsIn } from "@parks-and-recs/core";
 import { antigravityToEvent } from "./antigravity-mapping.ts";
 import { DEFAULT_AGENT } from "./default-agent.ts";
 import { projectNameFor } from "./project-name.ts";
 import { portFrom, sharesTopic } from "./reporter.ts";
 import { sendNote, type OfficeAddress, type SendOutcome } from "./send.ts";
 import { readStdin } from "./stdin.ts";
+
+const HANDOFF_TTL_MS = 15_000;
+
+interface HandoffEntry {
+  readonly project: string;
+  readonly role: string;
+  readonly at: number;
+}
+
+export interface SubagentHandoffStore {
+  readonly record: (project: string, role: string, at: number) => void;
+  readonly claim: (project: string, at: number) => string | undefined;
+}
+
+/** Tiny role-only FIFO store so a child subagent's SessionStart inherits the parent's invoke_subagent TypeName. */
+export function fileHandoffStore(path: string): SubagentHandoffStore {
+  const load = (nowMs: number): HandoffEntry[] => {
+    try {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed file in owner's office folder
+      const raw = JSON.parse(readFileSync(path, "utf8")) as unknown;
+      if (!Array.isArray(raw)) return [];
+      return raw.filter((entry: unknown): entry is HandoffEntry => {
+        if (typeof entry !== "object" || entry === null) return false;
+        const row = entry as Record<string, unknown>;
+        return (
+          typeof row.project === "string" &&
+          typeof row.role === "string" &&
+          typeof row.at === "number" &&
+          nowMs - row.at <= HANDOFF_TTL_MS
+        );
+      });
+    } catch {
+      return [];
+    }
+  };
+  const save = (entries: HandoffEntry[]): void => {
+    try {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixed file in owner's office folder
+      writeFileSync(path, JSON.stringify(entries), { mode: 0o600 });
+    } catch {
+      // Never block Antigravity on hand-off persistence errors.
+    }
+  };
+  return {
+    record(project, role, at) {
+      const entries = load(at);
+      entries.push({ project, role, at });
+      save(entries);
+    },
+    claim(project, at) {
+      const entries = load(at);
+      const index = entries.findIndex((entry) => entry.project === project);
+      if (index === -1) return undefined;
+      const [found] = entries.splice(index, 1);
+      save(entries);
+      return found?.role;
+    },
+  };
+}
 
 export interface AntigravityReporterDeps {
   readonly hookName: string;
@@ -23,6 +82,7 @@ export interface AntigravityReporterDeps {
   readonly projectFor: (cwd: string) => string;
   readonly send: (note: object, address: OfficeAddress) => Promise<SendOutcome>;
   readonly writeStdout: (text: string) => void;
+  readonly handoff?: SubagentHandoffStore;
 }
 
 /**
@@ -47,16 +107,24 @@ export async function runAntigravityReporter(deps: AntigravityReporterDeps): Pro
     const key = parseOfficeToken(officeEnv);
     if (key === undefined) return;
 
-    const event = antigravityToEvent(deps.hookName, payload, {
+    const now = deps.now();
+    let event = antigravityToEvent(deps.hookName, payload, {
       defaultAgent: DEFAULT_AGENT,
       rosterIds: new Set(parseRoster(deps.readRoster()).map((agent) => agent.id)),
-      now: deps.now(),
+      now,
       newId: deps.newId ?? randomUUID,
       projectFor: deps.projectFor,
       runsIn: deps.runsIn,
       shareTopic: sharesTopic(officeEnv),
     });
     if (event === null) return;
+    if (event.type === "subagent_started" && event.helper !== undefined) {
+      const roleKey = roleKeyOfTag(event.helper);
+      if (roleKey !== undefined) deps.handoff?.record(event.project, roleKey, now.getTime());
+    } else if (event.type === "session_started" && event.role === undefined) {
+      const claimed = deps.handoff?.claim(event.project, now.getTime());
+      if (claimed !== undefined) event = { ...event, role: claimed };
+    }
     await deps.send(event, { port: portFrom(deps.env), token: key });
   } catch {
     // Deliberately silent and fail-open: never block or confuse Antigravity.
@@ -96,6 +164,7 @@ if (isMainModule()) {
     writeStdout: (text) => {
       process.stdout.write(text);
     },
+    handoff: fileHandoffStore(join(officeHome, ".ag-handoff.json")),
   });
   process.exitCode = 0;
 }

@@ -93,7 +93,9 @@ export function antigravityToEvent(
     const args = asRecord(toolCall?.args);
     const typeName = args === undefined ? undefined : textField(args, "TypeName");
     if (typeName !== undefined && context.rosterIds.has(typeName)) {
-      type = hookName === "PreToolUse" ? "subagent_started" : "subagent_finished";
+      // invoke_subagent launches the child asynchronously and returns right away; PostToolUse is NOT completion.
+      if (hookName === "PostToolUse") return null;
+      type = "subagent_started";
       helper = typeName;
     }
   }
