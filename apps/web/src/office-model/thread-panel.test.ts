@@ -1736,12 +1736,12 @@ describe("a quiet work row counts only its own news (clear-quiet-leftover-rows)"
       pullRequestFacts: new Map(),
     });
 
-  it("archives it at 2 minutes although a teammate's other thread spoke a minute ago", () => {
-    expect(run(quietWork(5 * 60)).archived[0]).toMatchObject({ reason: "quiet", after: 2 * MIN });
+  it("archives it at 45 minutes although a teammate's other thread spoke a minute ago", () => {
+    expect(run(quietWork(5 * 60)).archived[0]).toMatchObject({ reason: "quiet", after: 45 * MIN });
   });
 
-  it("keeps it at home at 1 minute", () => {
-    expect(run(quietWork(1)).archived).toHaveLength(0);
+  it("keeps it at home at 30 minutes", () => {
+    expect(run(quietWork(30)).archived).toHaveLength(0);
   });
 
   it("leaves a row with notes of its own unchanged: its own news is what counts", () => {

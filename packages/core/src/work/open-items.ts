@@ -1,4 +1,4 @@
-import { STALE_ANSWER_MS, WAIT_FOR_OWNER_MS } from "../state/work-states.ts";
+import { REPLY_GRACE_MS, STALE_ANSWER_MS, WAIT_FOR_OWNER_MS } from "../state/work-states.ts";
 import type { FeatureView, LoneRow } from "./features.ts";
 import { RELEASE_GRACE_MS } from "./release-publish.ts";
 
@@ -53,6 +53,8 @@ export interface OpenCandidate {
    * never rushed (clear-stale-rows).
    */
   readonly needsOwner?: boolean;
+  /** True when the row holds a plain finished reply (no question, no open PR): uses `REPLY_GRACE_MS` (2 min). */
+  readonly answered?: boolean;
   /** When its thread last sent news, in milliseconds since the epoch; absent when never heard. */
   readonly lastNewsAt?: number;
   /** The pull request it opened ("owner/repo#12"). */
@@ -114,7 +116,12 @@ export function archiveReasonOf(
   // request alone. A row with none and nothing to ask the owner leaves sooner (clear-stale-rows).
   const hasPullRequest = (item.pullRequests?.length ?? 0) > 0 || item.pullRequest !== undefined;
   if (!item.waiting && (item.idle !== true || hasPullRequest)) return undefined;
-  const period = !hasPullRequest && item.needsOwner === false ? STALE_ANSWER_MS : ARCHIVE_AFTER_MS;
+  const period =
+    !hasPullRequest && item.needsOwner === false
+      ? item.answered === true
+        ? REPLY_GRACE_MS
+        : STALE_ANSWER_MS
+      : ARCHIVE_AFTER_MS;
   if (item.lastNewsAt !== undefined && now - item.lastNewsAt >= period) {
     return { reason: "quiet", at: item.lastNewsAt + period, after: period };
   }

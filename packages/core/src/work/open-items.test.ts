@@ -297,12 +297,12 @@ describe("a row settles only when every pull request has ended (show-one-line-pe
 describe("answered and quiet rows with no pull request leave sooner (clear-stale-rows)", () => {
   const MIN = 60_000;
   const answered = (extra: Partial<OpenCandidate> = {}): OpenCandidate =>
-    ask({ needsOwner: false, ...extra });
+    ask({ needsOwner: false, answered: true, ...extra });
   const quiet = (extra: Partial<OpenCandidate> = {}): OpenCandidate =>
     ask({ waiting: false, idle: true, needsOwner: false, ...extra });
 
-  it("keeps the shorter period aligned with REPLY_GRACE_MS (2 minutes)", () => {
-    expect(STALE_ANSWER_MS).toBe(2 * MIN);
+  it("keeps quiet work at 45 minutes while answered rows use REPLY_GRACE_MS (2 minutes)", () => {
+    expect(STALE_ANSWER_MS).toBe(45 * MIN);
   });
 
   it("archives an answered row with no pull request at 2 minutes, not at 1", () => {
@@ -310,13 +310,13 @@ describe("answered and quiet rows with no pull request leave sooner (clear-stale
     expect(archiveReasonOf(answered({ lastNewsAt: NOW - 2 * MIN }), NOW, noFacts)).toEqual({
       reason: "quiet",
       at: NOW,
-      after: STALE_ANSWER_MS,
+      after: 2 * MIN,
     });
   });
 
-  it("archives a quiet row with no pull request at 2 minutes, not at 1", () => {
-    expect(archiveReasonOf(quiet({ lastNewsAt: NOW - 1 * MIN }), NOW, noFacts)).toBeUndefined();
-    expect(archiveReasonOf(quiet({ lastNewsAt: NOW - 2 * MIN }), NOW, noFacts)?.reason).toBe("quiet");
+  it("archives a quiet row with no pull request at 45 minutes, not at 44", () => {
+    expect(archiveReasonOf(quiet({ lastNewsAt: NOW - 44 * MIN }), NOW, noFacts)).toBeUndefined();
+    expect(archiveReasonOf(quiet({ lastNewsAt: NOW - 45 * MIN }), NOW, noFacts)?.reason).toBe("quiet");
   });
 
   it("keeps 4 hours for a question, an approval or a permission prompt", () => {
