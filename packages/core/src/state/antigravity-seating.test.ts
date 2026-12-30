@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { AgentEvent, EventType } from "../events/index.ts";
 import { ASKED_LINE } from "./asked-line.ts";
-import { deriveAgentStates, type Clock, type Roster, type RosterAgent } from "./index.ts";
+import { deriveAgentStates, type Clock, type Roster, type RosterAgent, type SessionState } from "./index.ts";
+import { seatEnd } from "./seat-end.ts";
+import { REPLY_GRACE_MS, WAIT_FOR_OWNER_MS } from "./work-states.ts";
 
 const T0 = Date.parse("2026-12-29T10:00:00-07:00");
 const MINUTE = 60_000;
@@ -138,5 +140,20 @@ describe("Antigravity sessions on the shared team (add-antigravity-agent)", () =
       roster,
     );
     expect(states.find((a) => a.agentId === "builder")?.state).toBe("replied");
+  });
+
+  it("releases an Antigravity teammate seat after REPLY_GRACE_MS on a plain reply, not on a question", () => {
+    const base: SessionState = {
+      agentId: "generalist",
+      sessionId: "ag-grace",
+      project: "parks-and-recs",
+      source: "antigravity_hook",
+      state: "replied",
+      lastEventAt: T0,
+      stateSince: T0,
+      sessionSince: T0,
+    };
+    expect(seatEnd(base)).toBe(T0 + REPLY_GRACE_MS);
+    expect(seatEnd({ ...base, statusLine: ASKED_LINE, state: "blocked" })).toBe(T0 + WAIT_FOR_OWNER_MS);
   });
 });

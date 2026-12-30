@@ -11,7 +11,8 @@ export const SEAT_QUIET_MS = CLOUD_QUIET_MS;
  *  - Its session ended: at its last note.
  *  - Its work is over (pull request merged or closed, told by the work layer): at that moment, never later.
  *  - Waiting for the owner: 30 quiet minutes in the cloud, 4 hours on the owner's own computer (the Archive's time).
- *  - A cloud thread that gave a plain report, with no question and no helper: after a short grace.
+ *  - A cloud or Antigravity thread (no SessionEnd hook) that gave a plain report, with no question and no helper:
+ *    after a short grace.
  *  - Anything else, including a thread that never said it was done: 30 quiet minutes after its last note.
  */
 export function seatEnd(session: SessionState): number {
@@ -25,8 +26,9 @@ function endByState(session: SessionState, quiet: number): number {
   if (session.state === "blocked") {
     return session.runsIn === "cloud" ? quiet : session.lastEventAt + WAIT_FOR_OWNER_MS;
   }
+  const noSessionEnd = session.runsIn === "cloud" || session.source === "antigravity_hook";
   const plainReport =
-    session.runsIn === "cloud" &&
+    noSessionEnd &&
     session.state === "replied" &&
     session.statusLine !== ASKED_LINE &&
     (session.helpers ?? []).length === 0;
