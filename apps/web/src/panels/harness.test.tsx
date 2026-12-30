@@ -74,8 +74,6 @@ describe("How it runs", () => {
 
     const section = screen.getByRole("region", { name: "How it runs" });
     expect(within(section).getByText("Antigravity")).toBeDefined();
-    expect(section.querySelector(".chips-can")?.textContent).toBe(
-      "Can useSet in Antigravity (not reported)",
-    );
+    expect(section.querySelector(".chips-can")?.textContent).toBe("Can useSet in Antigravity (not reported)");
   });
 });

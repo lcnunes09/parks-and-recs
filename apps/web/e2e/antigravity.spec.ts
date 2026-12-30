@@ -41,7 +41,9 @@ test("two parallel Antigravity Builders show the Antigravity badge, ask_question
   const leoCard = page.getByRole("dialog", { name: "Leo" });
   await expect(leoCard).toBeVisible();
   await expect(leoCard.getByRole("img", { name: "Runs in Antigravity" })).toBeVisible();
-  await expect(leoCard.getByText("Antigravity")).toBeVisible();
+  await expect(
+    leoCard.getByRole("region", { name: "How it runs" }).getByText("Antigravity", { exact: true }),
+  ).toBeVisible();
 
   // ask_question moves Leo into Needs you.
   await antigravity("tool_started", "ag-build-1", { tool: "ask_question" });
