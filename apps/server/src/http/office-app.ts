@@ -1,5 +1,6 @@
 import type { Socket } from "node:net";
 import {
+  MAX_INTRODUCTION_BYTES,
   MODEL_NAME,
   parseAgentEvent,
   parseIntroduction,
@@ -300,7 +301,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
     app.get("/hires", withKey, async (_request, reply) => reply.code(200).send(hires.view()));
     // Local projects introduce a waiting request here. Owner decisions (hire, decline, rename, let-go)
     // live only on the authenticated live window socket, so a local caller holding OFFICE_TOKEN can never self-approve.
-    app.post("/hires", withKey, async (request, reply) => {
+    app.post("/hires", { ...withKey, bodyLimit: MAX_INTRODUCTION_BYTES }, async (request, reply) => {
       const parsed = parseIntroduction(request.body);
       if (!parsed.ok) return reply.code(400).send({ errors: parsed.errors.map((error) => error.reason) });
       const outcome = hires.introduce(parsed.introduction);

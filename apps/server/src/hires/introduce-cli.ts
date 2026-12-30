@@ -65,6 +65,13 @@ function readTokenFromEnvFile(path: string, readFile: (p: string) => string): st
   return stored;
 }
 
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+
+/** Only loopback addresses may receive OFFICE_TOKEN over plain HTTP. */
+function isLoopbackHost(host: string): boolean {
+  return LOOPBACK_HOSTS.has(host.toLowerCase());
+}
+
 /**
  * Introduces a proposed agent directly to the local office (`POST http://127.0.0.1:<port>/hires`)
  * using only `OFFICE_TOKEN` from `office.env`. Never reads relay settings and never logs the token.
@@ -104,7 +111,12 @@ export async function runIntroduce(args: readonly string[], deps: IntroduceDeps)
   }
 
   const host = deps.env.OFFICE_HOST ?? "127.0.0.1";
-  const url = `http://${host}:${String(config.port)}/hires`;
+  if (!isLoopbackHost(host)) {
+    deps.stderr("OFFICE_HOST must be a loopback address (127.0.0.1, localhost, or ::1).");
+    return 1;
+  }
+  const urlHost = host === "::1" ? "[::1]" : host;
+  const url = `http://${urlHost}:${String(config.port)}/hires`;
   let response: Response;
   try {
     response = await deps.fetch(url, {

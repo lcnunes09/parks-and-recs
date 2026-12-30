@@ -129,7 +129,22 @@ describe("GET /hires and POST /hires (local introductions)", () => {
     expect(badMarkup.body).not.toContain("hidden-words");
     expect(secret.statusCode).toBe(400);
     expect(secret.body).not.toContain("sk-ant-api03");
-    expect(tooBig.statusCode).toBe(400);
+    expect(tooBig.statusCode).toBe(413);
+    expect(calls).toEqual([]);
+  });
+
+  it("enforces MAX_INTRODUCTION_BYTES body limit including whitespace-padded payloads", async () => {
+    const { app, calls } = setup();
+    const padded = `${JSON.stringify(introPayload())}${" ".repeat(2100)}`;
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/hires",
+      headers: { ...HEADERS, "content-type": "application/json" },
+      payload: padded,
+    });
+
+    expect(response.statusCode).toBe(413);
     expect(calls).toEqual([]);
   });
 

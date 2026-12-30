@@ -148,6 +148,30 @@ describe("HireCard", () => {
 
     expect(screen.getByRole("alert").textContent).toBe("That name is already taken. Pick another name.");
   });
+
+  it("focuses the rename input on open and shows a status note when not-found arrives", () => {
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <HireCard record={makeRecord()} hiredCount={2} onAction={() => true} onClose={onClose} />,
+    );
+
+    expect(document.activeElement).toBe(screen.getByLabelText("Name in your office"));
+
+    rerender(
+      <HireCard
+        record={makeRecord()}
+        hiredCount={2}
+        lastResult={{ agentId: "playtester", outcome: "not-found" }}
+        onAction={() => true}
+        onClose={onClose}
+      />,
+    );
+
+    expect(screen.getByRole("status").textContent).toBe(
+      "That request was already handled in another window.",
+    );
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });
 
 describe("New mark and Let go confirmation", () => {
@@ -190,7 +214,9 @@ describe("New mark and Let go confirmation", () => {
     expect(screen.queryByRole("button", { name: "Let go" })).toBeNull();
     unmount();
 
-    render(<AgentCard row={makeAgentRow()} now={Date.now()} onClose={onClose} onLetGo={onLetGo} />);
+    const { rerender } = render(
+      <AgentCard row={makeAgentRow()} now={Date.now()} onClose={onClose} onLetGo={onLetGo} />,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Let go" }));
     expect(screen.getByRole("alertdialog")).toBeTruthy();
     expect(screen.getByText("Let go of Playtester?")).toBeTruthy();
@@ -202,6 +228,17 @@ describe("New mark and Let go confirmation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Let go" }));
     fireEvent.click(screen.getByRole("button", { name: "Yes, let go" }));
     expect(onLetGo).toHaveBeenCalledWith("playtester");
+    expect(onClose).not.toHaveBeenCalled();
+
+    rerender(
+      <AgentCard
+        row={makeAgentRow()}
+        now={Date.now()}
+        onClose={onClose}
+        onLetGo={onLetGo}
+        letGoResult={{ agentId: "playtester", outcome: "ok" }}
+      />,
+    );
     expect(onClose).toHaveBeenCalled();
   });
 });

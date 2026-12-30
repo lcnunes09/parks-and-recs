@@ -12,7 +12,7 @@ export interface AgentView {
   /** Facts about the session that decided the status (For you), when Claude Code reported them. */
   readonly sessionSince?: number;
   readonly model?: string;
-  /** Which release this agent is on, or true when newly hired and has not reported yet. */
+  /** True when this hired teammate has not yet sent its first real activity note. */
   readonly newHire?: true;
   /** The outside tool the deciding session runs in (add-antigravity-agent), such as "Antigravity". */
   readonly outsideTool?: string;

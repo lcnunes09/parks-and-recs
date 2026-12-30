@@ -101,6 +101,25 @@ describe("runIntroduce", () => {
     expect(err).toEqual([]);
   });
 
+  it("refuses non-loopback OFFICE_HOST without calling fetch or logging OFFICE_TOKEN", async () => {
+    const err: string[] = [];
+    const fetchMock = vi.fn<typeof fetch>();
+
+    const code = await runIntroduce(validArgs, {
+      env: { OFFICE_HOST: "evil.example" },
+      homeDir: "/home/owner",
+      readFile: () => `OFFICE_TOKEN=${TOKEN}\n`,
+      fetch: fetchMock,
+      stdout: () => undefined,
+      stderr: (line) => err.push(line),
+    });
+
+    expect(code).toBe(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(err.join("\n")).toContain("loopback");
+    expect(err.join("\n")).not.toContain(TOKEN);
+  });
+
   it("uses OFFICE_PORT and rejects invalid payloads before calling fetch", async () => {
     const err: string[] = [];
     const fetchMock = vi.fn<typeof fetch>();

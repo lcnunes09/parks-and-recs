@@ -25,6 +25,7 @@ export interface HireCardProps {
 export function HireCard({ record, hiredCount, lastResult, onAction, onClose }: HireCardProps) {
   const [name, setName] = useState(record.name);
   const [error, setError] = useState<string | undefined>(undefined);
+  const [statusMessage, setStatusMessage] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState<"hiring" | "declining" | undefined>(undefined);
   const [pendingHireAfterRename, setPendingHireAfterRename] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -39,8 +40,10 @@ export function HireCard({ record, hiredCount, lastResult, onAction, onClose }: 
   useEffect(() => {
     setName(record.name);
     setError(undefined);
+    setStatusMessage(undefined);
     setBusy(undefined);
     setPendingHireAfterRename(false);
+    inputRef.current?.focus();
   }, [record.agentId]);
 
   useEffect(() => {
@@ -71,7 +74,7 @@ export function HireCard({ record, hiredCount, lastResult, onAction, onClose }: 
     if (lastResult.outcome === "not-found") {
       setBusy(undefined);
       setPendingHireAfterRename(false);
-      onClose();
+      setStatusMessage("That request was already handled in another window.");
       return;
     }
     if (pendingHireAfterRename) {
@@ -159,6 +162,11 @@ export function HireCard({ record, hiredCount, lastResult, onAction, onClose }: 
           onClose={onClose}
           footer={
             <div className="hire-card-foot">
+              {statusMessage !== undefined && (
+                <p className="hire-card-helper" role="status">
+                  {statusMessage}
+                </p>
+              )}
               {hireHelper !== undefined && <p className="hire-card-helper">{hireHelper}</p>}
               <div className="hire-card-actions">
                 <button

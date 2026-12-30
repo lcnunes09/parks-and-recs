@@ -1,10 +1,10 @@
 import {
+  admit,
   deskFor,
   freeName,
   hiredRosterAgents,
   lookFor,
   MAX_HIRED,
-  MAX_WAITING,
   seatTeam,
   tierOf,
   StrangerHold,
@@ -145,21 +145,11 @@ export class HireDesk<Note extends GateNote = GateNote> {
   /** Takes an introduction from a project on this computer and queues it as pending (never hires). */
   introduce(introduction: Introduction): LocalIntroduceResult {
     if (this.deps.fileAgents().some((a) => a.id === introduction.agentId)) return "already-known";
-    const existing = this.records.get(introduction.agentId);
-    if (existing !== undefined && (existing.status === "hired" || existing.status === "retired"))
-      return "already-known";
-    if (existing?.status !== "pending" && this.count("pending") >= MAX_WAITING) return "too-many-waiting";
-    const { name } = freeName(introduction.name, this.namesExcept(introduction.agentId));
-    const record: HireRecord = {
-      agentId: introduction.agentId,
-      status: "pending",
-      name,
-      introduction,
-      funBudget: false,
-    };
-    this.records.set(record.agentId, record);
-    this.deps.book.save(record);
-    this.deps.publish?.(record, true);
+    const result = admit([...this.records.values()], introduction, this.namesExcept(introduction.agentId));
+    if (!result.ok) return result.reason;
+    this.records.set(result.record.agentId, result.record);
+    this.deps.book.save(result.record);
+    this.deps.publish?.(result.record, true);
     this.deps.bus.publish({ kind: "hires_changed" });
     return "taken";
   }

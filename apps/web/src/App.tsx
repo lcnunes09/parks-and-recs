@@ -871,7 +871,13 @@ export function App({
           freeTimeOn={localFun?.on === true && localFun.choices}
           {...(freeTimeActions ? { onClearDiary: freeTimeActions.clearDiary } : {})}
           {...(onHireAction
-            ? { onLetGo: (agentId: string) => onHireAction(agentId, { action: "let-go" }) }
+            ? {
+                onLetGo: (agentId: string) => {
+                  clearHireActionResult();
+                  return onHireAction(agentId, { action: "let-go" });
+                },
+                letGoResult: hireActionResult,
+              }
             : {})}
         />
       )}

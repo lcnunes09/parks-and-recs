@@ -24,6 +24,7 @@ import {
   diaryOf,
   wantsOf,
   type FreeTimeView,
+  type HireActionResult,
   type ModelRules,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
@@ -59,6 +60,8 @@ export interface AgentCardProps {
   readonly onClearDiary?: (agentId: string) => void;
   /** Sends a confirmed "Let go" for a hired teammate (`kind === HIRED_KIND`). */
   readonly onLetGo?: (agentId: string) => boolean;
+  /** The office's reply to the most recent hire/let-go action, so the card closes only once confirmed. */
+  readonly letGoResult?: HireActionResult | undefined;
 }
 
 const asIs = (agentId: string) => agentId;
@@ -109,6 +112,7 @@ export function AgentCard({
   freeTimeOn = true,
   onClearDiary,
   onLetGo,
+  letGoResult,
 }: AgentCardProps) {
   const [diaryOpen, setDiaryOpen] = useState(false);
   const [letGoOpen, setLetGoOpen] = useState(false);
@@ -125,6 +129,16 @@ export function AgentCard({
     setLettingGo(false);
     setLetGoError(undefined);
   }, [row.agentId]);
+
+  useEffect(() => {
+    if (!lettingGo || letGoResult === undefined || letGoResult.agentId !== row.agentId) return;
+    setLettingGo(false);
+    if (letGoResult.outcome === "ok" || letGoResult.outcome === "not-found") {
+      onClose();
+      return;
+    }
+    setLetGoError("Could not let this teammate go. Nothing was changed. Try again.");
+  }, [lettingGo, letGoResult, row.agentId, onClose]);
 
   useEffect(() => {
     if (letGoOpen) cancelLetGoButton.current?.focus();
@@ -379,9 +393,7 @@ export function AgentCard({
                     if (!sent) {
                       setLettingGo(false);
                       setLetGoError("Could not reach the office. Nothing was changed. Try again.");
-                      return;
                     }
-                    onClose();
                   }}
                 >
                   {lettingGo ? "Letting go…" : "Yes, let go"}
