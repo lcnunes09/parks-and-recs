@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { harnessFor } from "./harness.ts";
-import { outsideToolOf } from "./outside-tools.ts";
+import { outsideToolOf, outsideToolOfSource } from "./outside-tools.ts";
 import { parseRoster } from "./roster.ts";
 
 describe("Outside tools are marked (add-codex-agent)", () => {
@@ -27,5 +27,13 @@ describe("Outside tools are marked (add-codex-agent)", () => {
     );
     expect(remy).not.toHaveProperty("model");
     expect(leo?.model).toEqual({ id: "claude-sonnet-5-5", source: "team-default" });
+  });
+
+  it("maps event sources to outside tools so shared teammates show the active session's tool (add-antigravity-agent)", () => {
+    expect(outsideToolOfSource("antigravity_hook")).toBe("Antigravity");
+    expect(outsideToolOfSource("codex_hook")).toBe("OpenAI Codex");
+    expect(outsideToolOfSource("claude_code_hook")).toBeUndefined();
+    expect(outsideToolOfSource("scheduled_task")).toBeUndefined();
+    expect(outsideToolOfSource(undefined)).toBeUndefined();
   });
 });

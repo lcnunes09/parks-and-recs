@@ -47,6 +47,7 @@ export interface ModelAlertInput {
     readonly sessionId?: string | undefined;
     readonly project?: string | undefined;
     readonly runsIn?: RunsIn | undefined;
+    readonly outsideTool?: string | undefined;
   }[];
   readonly approvals: readonly ModelApproval[];
 }
@@ -78,6 +79,7 @@ export function modelAlerts({ team, agents, approvals }: ModelAlertInput): Model
     }
   }
   for (const agent of agents) {
+    if (agent.outsideTool !== undefined) continue;
     const subject: ModelSubject = {
       agentId: agent.agentId,
       sessionId: agent.sessionId,

@@ -83,6 +83,19 @@ describe("modelAlerts (spec: Alert on a model you did not approve)", () => {
     ).toEqual([]);
   });
 
+  it("exempts a shared teammate while its active session runs in Antigravity, then judges it again in Claude", () => {
+    expect(
+      modelAlerts({
+        team,
+        agents: [
+          { agentId: "builder", model: "gemini-pro", outsideTool: "Antigravity" },
+          { agentId: "generalist", model: "claude-opus-5-5" },
+        ],
+        approvals: [],
+      }),
+    ).toEqual([{ agentId: "generalist", model: "claude-opus-5-5", where: "session", runs: "local" }]);
+  });
+
   it("still alerts on a Claude agent next to the Codex teammate", () => {
     const withRemy: AlertTeamMember[] = [...team, { agentId: "codex", kind: "codex-session" }];
     expect(

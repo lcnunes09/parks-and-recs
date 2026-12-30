@@ -5,6 +5,7 @@
  */
 export const ASKING_TOOLS: ReadonlySet<string> = new Set([
   "AskUserQuestion",
+  "ask_question",
   "mcp__hearthbot__request_decision",
 ]);
 

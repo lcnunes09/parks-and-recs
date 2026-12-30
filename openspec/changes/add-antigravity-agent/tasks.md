@@ -4,10 +4,10 @@
 
 ## 2. Core: event source, session-level outside tool, and tool vocabulary
 
-- [ ] 2.1 Core (`packages/core/src/events/event-types.ts`, `parse-agent-event.test.ts`): add `"antigravity_hook"` to `EVENT_SOURCES`; verify Antigravity notes are accepted and unknown sources refused, test first
-- [ ] 2.2 Core (`packages/core/src/team/outside-tools.ts`, `state/engine.ts`, `state/derive-agent-states.ts`): add `outsideToolOfSource(source)`, record `source` on `SessionState`, and expose `outsideTool` on `AgentDisplayState` so shared teammates and extras reflect the active session's tool, test first
-- [ ] 2.3 Core (`packages/core/src/view/harness-words.ts`, `models/model-alerts.ts`): prefer live session `outsideTool` over static roster `kind` for the badge, card `"Runs in"` line, `permissionChips`, and Claude model-rule exemption, test first
-- [ ] 2.4 Core (`packages/core/src/view/harness-words.ts`, `view/tool-words.ts`, `view/tool-effects.ts`, `state/asking-tools.ts`): add Antigravity snake_case tool names (`read_file`, `edit_file`, `write_file`, `run_command`, `search_web`, `ask_question`, `invoke_subagent`, `send_message`, `exit_plan_mode`, `update_steps`, `update_focus`) and `"Antigravity"` chip text, test first
+- [x] 2.1 Core (`packages/core/src/events/event-types.ts`, `parse-agent-event.test.ts`): add `"antigravity_hook"` to `EVENT_SOURCES`; verify Antigravity notes are accepted and unknown sources refused, test first
+- [x] 2.2 Core (`packages/core/src/team/outside-tools.ts`, `state/engine.ts`, `state/derive-agent-states.ts`): add `outsideToolOfSource(source)`, record `source` on `SessionState`, and expose `outsideTool` on `AgentDisplayState` so shared teammates and extras reflect the active session's tool, test first
+- [x] 2.3 Core (`packages/core/src/view/harness-words.ts`, `models/model-alerts.ts`): prefer live session `outsideTool` over static roster `kind` for the badge, card `"Runs in"` line, `permissionChips`, and Claude model-rule exemption, test first
+- [x] 2.4 Core (`packages/core/src/view/harness-words.ts`, `view/tool-words.ts`, `view/tool-effects.ts`, `state/asking-tools.ts`): add Antigravity snake_case tool names (`read_file`, `edit_file`, `write_file`, `run_command`, `search_web`, `ask_question`, `invoke_subagent`, `send_message`, `exit_plan_mode`, `update_steps`, `update_focus`) and `"Antigravity"` chip text, test first
 
 ## 3. Hooks and Antigravity plugin
 

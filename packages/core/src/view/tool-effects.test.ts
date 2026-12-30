@@ -22,6 +22,16 @@ describe("toolEffect: which desk effect a tool shows, from its name only (show-t
   });
 
   it.each([
+    ["edit_file", "edit"],
+    ["write_file", "edit"],
+    ["run_command", "run"],
+    ["search_web", "search"],
+    ["read_file", "none"],
+  ])("Antigravity's %s → %s", (tool, effect) => {
+    expect(toolEffect(tool)).toBe(effect);
+  });
+
+  it.each([
     ["Read"],
     ["Agent"],
     ["TodoWrite"],

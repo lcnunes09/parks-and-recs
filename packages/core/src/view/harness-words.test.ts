@@ -381,3 +381,48 @@ describe("Outside tools are marked (add-codex-agent)", () => {
     );
   });
 });
+
+describe("Session-level outside tool and Antigravity tools (add-antigravity-agent)", () => {
+  it("shows the Antigravity badge and Runs in line while a shared teammate runs an Antigravity session", () => {
+    const leoInAntigravity = {
+      outsideTool: "Antigravity",
+      model: "gemini-pro",
+      lastHeardAt: NOW - MIN,
+      member: { harness: builderHarness },
+    };
+    expect(outsideToolChip(leoInAntigravity)).toEqual({
+      text: "Antigravity",
+      words: "Runs in Antigravity",
+    });
+    const lines = new Map(howItRuns(leoInAntigravity, titleOf, NOW));
+    expect(lines.get("Runs in")).toBe("Antigravity");
+    expect(lines.get("Model")).toBe("gemini-pro");
+    expect(lines.get("Starts with")).toBe("Set in Antigravity (not reported)");
+    expect(permissionChips(builderHarness, "Antigravity")).toEqual([
+      { level: "can", words: "Set in Antigravity (not reported)" },
+    ]);
+    expect(towerRow(leoInAntigravity, titleOf, NOW).canUse).toBe("Set in Antigravity (not reported)");
+  });
+
+  it("says Not reported instead of Claude Code's default when an Antigravity session omits its model", () => {
+    const leoInAntigravity = { outsideTool: "Antigravity", member: { harness: builderHarness } };
+    expect(new Map(howItRuns(leoInAntigravity, titleOf, NOW)).get("Model")).toBe("Not reported");
+  });
+
+  it("clears the badge and restores Claude Code behavior when outsideTool is absent", () => {
+    const leoInClaude = { member: { harness: builderHarness } };
+    expect(outsideToolChip(leoInClaude)).toBeUndefined();
+    expect(new Map(howItRuns(leoInClaude, titleOf, NOW)).has("Runs in")).toBe(false);
+    expect(new Map(howItRuns(leoInClaude, titleOf, NOW)).get("Model")).toBe("Default (set in Claude Code)");
+  });
+
+  it("classifies Antigravity snake_case tool names into reading, editing, command, and web", () => {
+    expect(["read_file", "edit_file", "write_file", "run_command", "search_web"].map(toolKind)).toEqual([
+      "reading",
+      "editing",
+      "editing",
+      "command",
+      "web",
+    ]);
+  });
+});
