@@ -3,5 +3,5 @@
 # so an exception can never be forgotten.
 #
 # None right now. The tar exceptions were removed because the root package.json forces
-# tar 8.1.6 (an npm override), which contains the fixes.
+# tar 8.1.9 (an npm override), which contains the fixes.
 
