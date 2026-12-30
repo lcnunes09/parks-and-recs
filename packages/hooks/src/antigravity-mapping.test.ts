@@ -106,6 +106,19 @@ describe("antigravityToEvent (add-antigravity-agent)", () => {
     expect(JSON.stringify(event)).not.toContain("TOP SECRET");
   });
 
+  it("does not emit subagent_finished on PostToolUse of invoke_subagent (async background launch)", () => {
+    const event = antigravityToEvent(
+      "PostToolUse",
+      {
+        conversationId: "conv-parent",
+        cwd: "/home/me/parks-and-recs",
+        toolCall: { name: "invoke_subagent", args: { TypeName: "spec-writer", Prompt: "secret" } },
+      },
+      ctx(),
+    );
+    expect(event).toBeNull();
+  });
+
   it("falls back to tool_started when invoke_subagent targets a non-roster type", () => {
     const event = antigravityToEvent(
       "PreToolUse",

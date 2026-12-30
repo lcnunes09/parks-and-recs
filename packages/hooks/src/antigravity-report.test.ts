@@ -93,4 +93,34 @@ describe("runAntigravityReporter", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("hands the parent invoke_subagent TypeName to the next child SessionStart in the same project", async () => {
+    const queue: { project: string; role: string; at: number }[] = [];
+    const handoff = {
+      record: (project: string, role: string, at: number) => {
+        queue.push({ project, role, at });
+      },
+      claim: (project: string) => {
+        const idx = queue.findIndex((e) => e.project === project);
+        return idx === -1 ? undefined : queue.splice(idx, 1)[0]?.role;
+      },
+    };
+    const parent = harness(
+      JSON.stringify({
+        conversationId: "parent-1",
+        cwd: "/repo/parks-and-recs",
+        toolCall: { name: "invoke_subagent", args: { TypeName: "builder", Prompt: "secret" } },
+      }),
+      { hookName: "PreToolUse", handoff },
+    );
+    await parent.run();
+    expect(parent.sent[0]).toMatchObject({ type: "subagent_started", helper: "builder" });
+
+    const child = harness(JSON.stringify({ conversationId: "child-1", cwd: "/repo/parks-and-recs" }), {
+      hookName: "SessionStart",
+      handoff,
+    });
+    await child.run();
+    expect(child.sent[0]).toMatchObject({ type: "session_started", role: "builder" });
+  });
 });

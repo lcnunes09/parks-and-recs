@@ -116,6 +116,7 @@ const SHARED_RULES = `# Parks & Recs team rules
 - Test first: write the failing test, make it pass, then refactor.
 - Never merge a pull request, delete data, or add a dependency without the owner's sign-off.
 - Never commit secrets, tokens, or keys.
+- Before presenting any pull request or finished code change to the owner, always delegate it to \`reviewer\` (and \`qa-tester\` for user-facing changes) first, and resolve any findings before handing off.
 - When a phase ends, write a short hand-off note naming the next role, the feature, and where the result is.
 `;
 
