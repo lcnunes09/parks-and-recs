@@ -125,13 +125,16 @@ export function TeammatesView({
                       {nameOf(row)}
                     </button>
                     <Star row={row} />
+                    {row.newHire === true && <span className="pill-new">New</span>}
                     <span className="job">
                       <span className="role">{teammateRole(row, rows)}</span>
                     </span>
                   </span>
                 </th>
                 <td data-label="On now">
-                  {noRole.has(row.agentId) ? (
+                  {row.newHire === true ? (
+                    <span className="new-hire-status">New, has not reported yet</span>
+                  ) : noRole.has(row.agentId) ? (
                     <span className="needs-role">No role yet · held here</span>
                   ) : isFree(row, holding) ? (
                     <span className="quiet">Free</span>

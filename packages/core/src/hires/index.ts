@@ -5,6 +5,8 @@ export {
   HIRED_KIND,
   hiredRosterAgents,
   lookFor,
+  MAX_HIRED,
+  MAX_WAITING,
   type AdmitResult,
   type HireRecord,
   type HireStatus,

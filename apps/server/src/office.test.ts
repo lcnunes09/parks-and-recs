@@ -416,23 +416,60 @@ describe("startOffice and agents that join (new-agents-join-office)", () => {
     source: "scheduled_task",
   });
 
+  async function sendHireAction(port: number, agentId: string, action: object): Promise<string> {
+    const socket = new WebSocket(`ws://127.0.0.1:${String(port)}/live`);
+    await new Promise<void>((resolve) => {
+      socket.addEventListener(
+        "open",
+        () => {
+          resolve();
+        },
+        { once: true },
+      );
+    });
+    const outcome = new Promise<string>((resolve, reject) => {
+      socket.addEventListener("message", (event) => {
+        const msg = JSON.parse(String(event.data)) as {
+          type?: string;
+          agentId?: string;
+          outcome?: string;
+        };
+        if (msg.type === "hire_action_result" && msg.agentId === agentId && msg.outcome !== undefined) {
+          resolve(msg.outcome);
+        }
+      });
+      socket.addEventListener("error", reject, { once: true });
+    });
+    socket.send(key);
+    await new Promise<void>((resolve) => {
+      socket.addEventListener(
+        "message",
+        () => {
+          resolve();
+        },
+        { once: true },
+      );
+    });
+    socket.send(JSON.stringify({ type: "hire_action", agentId, action }));
+    const result = await outcome;
+    socket.close();
+    return result;
+  }
+
   it("asks about a stranger instead of drawing it, then hires it with no restart and keeps it after one", async () => {
     const { office, config } = await start(TOKEN);
     const port = office.address.port;
 
     await call(port, "/events", { method: "POST", body: JSON.stringify(noteFrom("mystery")) });
     const asked = (await (await call(port, "/hires")).json()) as { strangers: string[] };
-    const answer = await call(port, "/hires/mystery", {
-      method: "POST",
-      body: JSON.stringify({ action: "hire-stranger" }),
-    });
+    const outcome = await sendHireAction(port, "mystery", { action: "hire-stranger" });
     const after = (await (await call(port, "/hires")).json()) as {
       hired: { agentId: string }[];
       strangers: string[];
     };
 
     expect(asked.strangers).toEqual(["mystery"]);
-    expect(answer.status).toBe(204);
+    expect(outcome).toBe("ok");
     expect(after.hired.map((h) => h.agentId)).toEqual(["mystery"]);
     expect(after.strangers).toEqual([]);
 
@@ -456,15 +493,12 @@ describe("startOffice and agents that join (new-agents-join-office)", () => {
     const { office } = await start(TOKEN);
     const port = office.address.port;
     await call(port, "/events", { method: "POST", body: JSON.stringify(noteFrom("mystery")) });
-    await call(port, "/hires/mystery", { method: "POST", body: JSON.stringify({ action: "hire-stranger" }) });
+    await sendHireAction(port, "mystery", { action: "hire-stranger" });
 
-    const gone = await call(port, "/hires/mystery", {
-      method: "POST",
-      body: JSON.stringify({ action: "let-go" }),
-    });
+    const outcome = await sendHireAction(port, "mystery", { action: "let-go" });
     const view = (await (await call(port, "/hires")).json()) as { hired: unknown[] };
 
-    expect(gone.status).toBe(204);
+    expect(outcome).toBe("ok");
     expect(view.hired).toEqual([]);
   });
 });

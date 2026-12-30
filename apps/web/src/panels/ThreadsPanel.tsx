@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactElement } fr
 import {
   MODEL_TOOL,
   type FeatureView,
+  type HireRecord,
   type PullRequestFacts,
   type PullRequestHealthStatus,
   type UnreadLookup,
@@ -38,6 +39,7 @@ import { PullRequestLinesView } from "./PullRequestLines.tsx";
 import { FoldHeader } from "./FoldHeader.tsx";
 import { JoinRequests } from "./JoinRequests.tsx";
 import { RequestsGroup, type RequestChoice, type SeeRequest } from "./RequestsGroup.tsx";
+import { HireRows } from "./HireRows.tsx";
 import { ReleaseRows } from "./ReleaseRows.tsx";
 import { ArchiveLink } from "./ArchiveLink.tsx";
 import { ModelChip, ModelNeeds, ModelNotes, type AnswerQuestion } from "./ModelRule.tsx";
@@ -70,6 +72,9 @@ export interface ThreadsPanelProps {
   /** Rosa's releases that wait for you (rosa-releases-any-project), each with a button that opens its card. */
   readonly releases?: readonly ReleaseEntry[];
   readonly onReviewRelease?: (id: string) => void;
+  /** Waiting agent introductions (hire-cards-and-local-introduction). */
+  readonly hires?: readonly HireRecord[];
+  readonly onReviewHire?: (agentId: string) => void;
   readonly onJoinAnswer?: (id: string, answer: "approve" | "refuse") => void;
   /** Wishes free agents filed for you (local-free-time-choices), shown quietly under Join requests. */
   readonly requests?: readonly RequestRow[];
@@ -573,6 +578,7 @@ export function ThreadsPanel(props: ThreadsPanelProps) {
             entries={releases}
             onReview={props.onReviewRelease ?? (() => undefined)}
           />
+          <HireRows waiting={props.hires ?? []} onReview={props.onReviewHire ?? (() => undefined)} />
           <JoinRequests waiting={joinRequests} now={now} onAnswer={props.onJoinAnswer} />
           <RequestsGroup
             requests={props.requests ?? []}

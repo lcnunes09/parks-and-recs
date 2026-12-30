@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { InProcessEventBus } from "../bus/in-process-event-bus.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import { SqliteEventLog } from "../event-log/sqlite-event-log.ts";
-import type { HireDesk } from "../hires/hire-desk.ts";
+import type { HireDesk, LocalIntroduceResult } from "../hires/hire-desk.ts";
 import { OfficeProjection } from "../projection/office-projection.ts";
 import { recordActivity } from "../record-activity.ts";
 import { manualClock, testRoster } from "../test-support/events.ts";
@@ -19,19 +19,20 @@ afterEach(async () => {
 
 function setup() {
   const calls: string[] = [];
-  const result = { value: "ok" as "ok" | "not-found" | "name-taken" };
+  const introduceResult = { value: "taken" as LocalIntroduceResult };
   const desk = {
     view: () => ({ waiting: [], hired: [], strangers: ["mystery"], stillReporting: [] }),
-    hire: (id: string) => (calls.push(`hire ${id}`), result.value),
-    decline: (id: string) => (calls.push(`decline ${id}`), result.value),
-    letGo: (id: string) => (calls.push(`let-go ${id}`), result.value),
-    rename: (id: string, name: string) => (calls.push(`rename ${id} ${name}`), result.value),
-    changeLook: (id: string, look: { style?: string }) => (
-      calls.push(`look ${id} ${look.style ?? ""}`),
-      result.value
+    introduce: (intro: { agentId: string }) => (
+      calls.push(`introduce ${intro.agentId}`),
+      introduceResult.value
     ),
-    setFunBudget: (id: string, on: boolean) => (calls.push(`fun ${id} ${String(on)}`), result.value),
-    hireStranger: (id: string) => (calls.push(`hire-stranger ${id}`), result.value),
+    hire: (id: string) => (calls.push(`hire ${id}`), "ok" as const),
+    decline: (id: string) => (calls.push(`decline ${id}`), "ok" as const),
+    letGo: (id: string) => (calls.push(`let-go ${id}`), "ok" as const),
+    rename: (id: string, name: string) => (calls.push(`rename ${id} ${name}`), "ok" as const),
+    changeLook: (id: string) => (calls.push(`look ${id}`), "ok" as const),
+    setFunBudget: (id: string) => (calls.push(`fun ${id}`), "ok" as const),
+    hireStranger: (id: string) => (calls.push(`hire-stranger ${id}`), "ok" as const),
     ignoreStranger: (id: string) => void calls.push(`ignore ${id}`),
   } as unknown as HireDesk;
   const log = SqliteEventLog.open(":memory:");
@@ -49,24 +50,37 @@ function setup() {
     hires: desk,
   });
   apps.push(app);
-  return { app, calls, result };
+  return { app, calls, introduceResult };
 }
-const post = (app: OfficeApp, id: string, body: unknown, headers: Record<string, string> = HEADERS) =>
-  app.inject({ method: "POST", url: `/hires/${id}`, headers, payload: body as object });
 
-describe("the hires routes (the owner's answers)", () => {
-  it("need the office key", async () => {
+const introPayload = (extra: Record<string, unknown> = {}) => ({
+  agentId: "playtester",
+  name: "Playtester",
+  title: "Game QA helper",
+  runsOn: "local",
+  model: "claude-sonnet-4-6",
+  project: "sonctka-plays",
+  ...extra,
+});
+
+describe("GET /hires and POST /hires (local introductions)", () => {
+  it("needs the office key for both GET /hires and POST /hires", async () => {
     const { app, calls } = setup();
 
-    const noKey = await app.inject({ method: "GET", url: "/hires", headers: { host: HEADERS.host } });
-    const answer = await post(app, "wren", { action: "hire" }, { host: HEADERS.host });
+    const noKeyGet = await app.inject({ method: "GET", url: "/hires", headers: { host: HEADERS.host } });
+    const noKeyPost = await app.inject({
+      method: "POST",
+      url: "/hires",
+      headers: { host: HEADERS.host },
+      payload: introPayload(),
+    });
 
-    expect(noKey.statusCode).toBe(401);
-    expect(answer.statusCode).toBe(401);
+    expect(noKeyGet.statusCode).toBe(401);
+    expect(noKeyPost.statusCode).toBe(401);
     expect(calls).toEqual([]);
   });
 
-  it("list the waiting requests, hires and strangers", async () => {
+  it("lists the waiting requests, hires and strangers", async () => {
     const { app } = setup();
 
     const response = await app.inject({ method: "GET", url: "/hires", headers: HEADERS });
@@ -74,49 +88,89 @@ describe("the hires routes (the owner's answers)", () => {
     expect(response.json()).toEqual({ waiting: [], hired: [], strangers: ["mystery"], stillReporting: [] });
   });
 
-  it.each([
-    [{ action: "hire" }, "hire wren"],
-    [{ action: "decline" }, "decline wren"],
-    [{ action: "let-go" }, "let-go wren"],
-    [{ action: "rename", name: "Juno" }, "rename wren Juno"],
-    [{ action: "look", look: { style: "afro" } }, "look wren afro"],
-    [{ action: "fun-budget", on: true }, "fun wren true"],
-    [{ action: "hire-stranger" }, "hire-stranger wren"],
-    [{ action: "ignore-stranger" }, "ignore wren"],
-  ])("do what the owner asked: %j", async (body, expected) => {
+  it("accepts a valid local introduction with 202", async () => {
     const { app, calls } = setup();
 
-    const response = await post(app, "wren", body);
+    const response = await app.inject({
+      method: "POST",
+      url: "/hires",
+      headers: HEADERS,
+      payload: introPayload(),
+    });
 
-    expect(response.statusCode).toBe(204);
-    expect(calls).toEqual([expected]);
+    expect(response.statusCode).toBe(202);
+    expect(response.json()).toEqual({ status: "accepted" });
+    expect(calls).toEqual(["introduce playtester"]);
   });
 
-  it.each([
-    ["an unknown action", { action: "fire-everyone" }],
-    ["a name with markup", { action: "rename", name: "<b>x</b>" }],
-    ["a look colour that is not a plain hex colour", { action: "look", look: { skin: "url(x)" } }],
-    ["an unknown hair style", { action: "look", look: { style: "mohawk" } }],
-    ["a fun budget that is not true or false", { action: "fun-budget", on: "yes" }],
-  ])("refuse %s", async (_label, body) => {
+  it("refuses invalid payloads, markup, and secrets with 400 and fixed error reasons", async () => {
     const { app, calls } = setup();
 
-    expect((await post(app, "wren", body)).statusCode).toBe(400);
+    const badMarkup = await app.inject({
+      method: "POST",
+      url: "/hires",
+      headers: HEADERS,
+      payload: introPayload({ name: "<b>hidden-words</b>" }),
+    });
+    const secret = await app.inject({
+      method: "POST",
+      url: "/hires",
+      headers: HEADERS,
+      payload: introPayload({ title: "sk-ant-api03-1234567890abcdefghijklmnop" }),
+    });
+    const tooBig = await app.inject({
+      method: "POST",
+      url: "/hires",
+      headers: HEADERS,
+      payload: introPayload({ pad: "x".repeat(2500) }),
+    });
+
+    expect(badMarkup.statusCode).toBe(400);
+    expect(badMarkup.body).not.toContain("hidden-words");
+    expect(secret.statusCode).toBe(400);
+    expect(secret.body).not.toContain("sk-ant-api03");
+    expect(tooBig.statusCode).toBe(400);
     expect(calls).toEqual([]);
   });
 
-  it("refuse an agent id that is not a plain id", async () => {
-    const { app } = setup();
+  it("returns 409 when already known and 429 when the waiting queue is full", async () => {
+    const { app, introduceResult } = setup();
 
-    expect((await post(app, "Bad..Id", { action: "hire" })).statusCode).toBe(400);
+    introduceResult.value = "already-known";
+    const known = await app.inject({
+      method: "POST",
+      url: "/hires",
+      headers: HEADERS,
+      payload: introPayload(),
+    });
+    expect(known.statusCode).toBe(409);
+
+    introduceResult.value = "too-many-waiting";
+    const full = await app.inject({
+      method: "POST",
+      url: "/hires",
+      headers: HEADERS,
+      payload: introPayload(),
+    });
+    expect(full.statusCode).toBe(429);
   });
 
-  it("say why a hire was not made, in fixed words", async () => {
-    const { app, result } = setup();
+  it.each([
+    { action: "hire" },
+    { action: "decline" },
+    { action: "rename", name: "Juno" },
+    { action: "let-go" },
+  ])("refuses HTTP owner mutation via POST /hires/:id: %j", async (body) => {
+    const { app, calls } = setup();
 
-    result.value = "name-taken";
-    expect((await post(app, "wren", { action: "rename", name: "Leo" })).statusCode).toBe(409);
-    result.value = "not-found";
-    expect((await post(app, "wren", { action: "hire" })).statusCode).toBe(404);
+    const response = await app.inject({
+      method: "POST",
+      url: "/hires/playtester",
+      headers: HEADERS,
+      payload: body,
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(calls).toEqual([]);
   });
 });

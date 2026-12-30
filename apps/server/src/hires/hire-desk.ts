@@ -3,6 +3,8 @@ import {
   freeName,
   hiredRosterAgents,
   lookFor,
+  MAX_HIRED,
+  MAX_WAITING,
   seatTeam,
   tierOf,
   StrangerHold,
@@ -62,7 +64,8 @@ export interface HiresView {
   readonly stillReporting: readonly string[];
 }
 
-type Result = "ok" | "not-found" | "name-taken";
+export type HireResult = "ok" | "not-found" | "name-taken" | "limit-reached";
+export type LocalIntroduceResult = "taken" | "already-known" | "too-many-waiting";
 
 /**
  * The owner's hired agents (new-agents-join-office): the list, the desks, who may report, and the strangers.
@@ -139,10 +142,33 @@ export class HireDesk<Note extends GateNote = GateNote> {
     else this.deps.bus.publish({ kind: "hires_changed" });
   }
 
-  hire(agentId: string): Result {
+  /** Takes an introduction from a project on this computer and queues it as pending (never hires). */
+  introduce(introduction: Introduction): LocalIntroduceResult {
+    if (this.deps.fileAgents().some((a) => a.id === introduction.agentId)) return "already-known";
+    const existing = this.records.get(introduction.agentId);
+    if (existing !== undefined && (existing.status === "hired" || existing.status === "retired"))
+      return "already-known";
+    if (existing?.status !== "pending" && this.count("pending") >= MAX_WAITING) return "too-many-waiting";
+    const { name } = freeName(introduction.name, this.namesExcept(introduction.agentId));
+    const record: HireRecord = {
+      agentId: introduction.agentId,
+      status: "pending",
+      name,
+      introduction,
+      funBudget: false,
+    };
+    this.records.set(record.agentId, record);
+    this.deps.book.save(record);
+    this.deps.publish?.(record, true);
+    this.deps.bus.publish({ kind: "hires_changed" });
+    return "taken";
+  }
+
+  hire(agentId: string): HireResult {
     const record = this.records.get(agentId);
     if (record === undefined || record.status === "declined") return "not-found";
     if (record.status === "hired") return "ok";
+    if (this.count("hired") >= MAX_HIRED) return "limit-reached";
     const taken = this.namesExcept(agentId);
     const { name } = freeName(record.name, taken);
     this.change({ ...record, status: "hired", name });
@@ -152,7 +178,7 @@ export class HireDesk<Note extends GateNote = GateNote> {
     return "ok";
   }
 
-  decline(agentId: string): Result {
+  decline(agentId: string): HireResult {
     const record = this.records.get(agentId);
     if (record?.status !== "pending") return "not-found";
     this.holds.take(agentId, this.deps.now());
@@ -161,14 +187,14 @@ export class HireDesk<Note extends GateNote = GateNote> {
   }
 
   /** Lets a hire go: it leaves the team and frees its desk; its record and past notes stay. */
-  letGo(agentId: string): Result {
+  letGo(agentId: string): HireResult {
     const record = this.records.get(agentId);
     if (record?.status !== "hired") return "not-found";
     this.change({ ...record, status: "retired" });
     return "ok";
   }
 
-  rename(agentId: string, name: string): Result {
+  rename(agentId: string, name: string): HireResult {
     const record = this.records.get(agentId);
     if (record === undefined || record.status === "declined") return "not-found";
     if (this.namesExcept(agentId).some((taken) => taken.toLowerCase() === name.toLowerCase()))
@@ -177,14 +203,14 @@ export class HireDesk<Note extends GateNote = GateNote> {
     return "ok";
   }
 
-  changeLook(agentId: string, look: AgentLook): Result {
+  changeLook(agentId: string, look: AgentLook): HireResult {
     const record = this.records.get(agentId);
     if (record === undefined || record.status === "declined") return "not-found";
     this.change({ ...record, look: { ...record.look, ...look } });
     return "ok";
   }
 
-  setFunBudget(agentId: string, on: boolean): Result {
+  setFunBudget(agentId: string, on: boolean): HireResult {
     const record = this.records.get(agentId);
     if (record === undefined || record.status === "declined") return "not-found";
     this.change({ ...record, funBudget: on });
@@ -217,7 +243,7 @@ export class HireDesk<Note extends GateNote = GateNote> {
   }
 
   /** The owner said hire to "someone unknown is reporting": it introduces itself from where its notes came from. */
-  hireStranger(agentId: string): Result {
+  hireStranger(agentId: string): HireResult {
     if (!this.holds.names(this.deps.now()).includes(agentId)) return "not-found";
     const held = this.holds.take(agentId, this.deps.now());
     const source = held[0]?.source;

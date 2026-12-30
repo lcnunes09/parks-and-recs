@@ -7807,3 +7807,352 @@ li.merged .ready-meta {
   align-items: center;
   min-height: 24px;
 }
+
+/* ── Hire cards and local agent introduction (hire-cards-and-local-introduction) ── */
+
+.hire-rows-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.hire-rows-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.hire-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hire-row {
+  background: var(--orange-soft);
+  border: 1px solid var(--orange);
+  border-left: 4px solid var(--orange);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hire-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.hire-row-name {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.hire-source-chip {
+  background: var(--slate-soft);
+  color: var(--slate);
+}
+
+.hire-row-summary {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hire-row-state {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--orange-ink);
+}
+
+.hire-review {
+  width: 100%;
+  min-height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--orange-ink);
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hire-card-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 30, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 60;
+}
+
+.hire-card-wrap {
+  width: 100%;
+  max-width: 480px;
+}
+
+.hire-card {
+  width: 100%;
+  max-height: calc(100dvh - 80px);
+}
+
+.hire-status-chip {
+  color: var(--orange-ink);
+  font-weight: 600;
+}
+
+.hire-rename {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.hire-rename label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.hire-rename input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.hire-rename input[aria-invalid="true"] {
+  border-color: var(--low-ink);
+}
+
+.hire-rename-help {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.hire-rename-error {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--low-ink);
+}
+
+.hire-source {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--slate-soft);
+  color: var(--slate);
+  font-size: 12px;
+}
+
+.hire-details {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 12px;
+  margin: 0;
+}
+
+.hire-details dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.hire-details dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.hire-model-ok {
+  margin-left: 6px;
+  background: var(--slate-soft);
+  color: var(--slate);
+}
+
+.hire-signoff-list {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.hire-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.hire-card-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hire-card-helper {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.hire-card-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.hire-decline {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hire-approve {
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--orange-ink);
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hire-approve:disabled,
+.hire-decline:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pill-new {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--teal);
+  background: var(--teal-soft);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.dot-new {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--teal);
+}
+
+.new-hire-status {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.agent-card-manage {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.let-go-btn {
+  align-self: flex-start;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.let-go-confirm.calm {
+  padding: 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--slate-soft);
+  color: var(--ink);
+}
+
+.let-go-confirm h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.let-go-confirm p {
+  margin: 0 0 10px;
+  font-size: 12px;
+}
+
+.let-go-error {
+  color: var(--low-ink);
+  font-weight: 600;
+}
+
+.let-go-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 600px) {
+  .hire-review,
+  .hire-approve,
+  .hire-decline {
+    min-height: 44px;
+  }
+
+  .hire-card-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .hire-card-wrap {
+    max-width: 100%;
+  }
+
+  .hire-card {
+    max-height: calc(100dvh - 24px);
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .hire-card-actions {
+    flex-direction: column-reverse;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hire-card-backdrop,
+  .hire-card,
+  .hire-row,
+  .pill-new {
+    animation: none;
+    transition: none;
+  }
+}

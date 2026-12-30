@@ -36,7 +36,10 @@ import {
   NO_FREE_TIME,
   type FreeTimeView,
   type OfficeCodeView,
+  NO_HIRES,
   NO_RELEASES,
+  type HireActionResult,
+  type HiresView,
   type ReleasesView,
 } from "../office-model/index.ts";
 import {
@@ -124,6 +127,11 @@ export interface OfficeState {
   readonly freeTime: FreeTimeView;
   /** Rosa's releases, as the office keeps them (rosa-releases-any-project). */
   readonly releases: ReleasesView;
+  /** Waiting introductions and hired teammates (hire-cards-and-local-introduction). */
+  readonly hires: HiresView;
+  /** The office's last answer to a hire_action sent from this window. */
+  readonly hireActionResult: HireActionResult | undefined;
+  readonly clearHireActionResult: () => void;
   /** What is and is not connected, for the Connections card. Nothing until an office that knows sends it. */
   readonly connections: Connections | undefined;
   /** The agent library's cards for the Details page. */
@@ -231,6 +239,11 @@ export function createOfficeStore({
     localFunFailed: false,
     freeTime: NO_FREE_TIME,
     releases: NO_RELEASES,
+    hires: NO_HIRES,
+    hireActionResult: undefined,
+    clearHireActionResult: () => {
+      set({ hireActionResult: undefined });
+    },
     connections: undefined,
     library: [],
     libraryOpen: undefined,
@@ -281,6 +294,8 @@ export function createOfficeStore({
             localFunFailed: false,
             freeTime: event.freeTime ?? NO_FREE_TIME,
             releases: event.releases ?? NO_RELEASES,
+            hires: event.hires ?? NO_HIRES,
+            hireActionResult: undefined,
             connections: event.connections,
             library: event.library ?? [],
             agentVersions: event.agentVersions ?? {},
@@ -288,6 +303,12 @@ export function createOfficeStore({
           return;
         case "releases":
           set({ releases: event.releases });
+          return;
+        case "hires":
+          set({ hires: event.hires });
+          return;
+        case "hire_action_result":
+          set({ hireActionResult: event.result });
           return;
         case "connections":
           set({ connections: event.connections });

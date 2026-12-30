@@ -88,14 +88,18 @@ describe("POST /hires (an introduction)", () => {
     expect(await answer.text()).not.toContain("hidden-words");
   });
 
-  it("keeps every waiting request, however many arrive, and loses none in a flood", async () => {
+  it("refuses a sixth waiting request without pushing the five existing ones out", async () => {
     const { call } = relay();
-    for (let i = 0; i < 40; i += 1) {
+    for (let i = 0; i < 5; i += 1) {
       const answer = await call("/hires", send("POST", intro(`w${String(i)}`), WRITE));
       expect(answer.status).toBe(202);
     }
 
-    expect(await hires(call)).toHaveLength(40);
+    const sixth = await call("/hires", send("POST", intro("sixth"), WRITE));
+
+    expect(sixth.status).toBe(429);
+    expect(await sixth.text()).toBe("too many waiting introductions");
+    expect(await hires(call)).toHaveLength(5);
   });
 
   it("still refuses a body that is too big", async () => {
@@ -108,8 +112,10 @@ describe("POST /hires (an introduction)", () => {
 
   it("tells a sender who goes faster than the per-minute protection to try again shortly, and loses nothing held", async () => {
     const { call, clock } = relay();
-    for (let i = 0; i < 60; i += 1)
+    for (let i = 0; i < 60; i += 1) {
       expect((await call("/hires", send("POST", intro(`w${String(i)}`), WRITE))).status).toBe(202);
+      await call(`/hires/w${String(i)}`, send("PUT", recordFor(`w${String(i)}`, "declined"), COMPUTER));
+    }
 
     const flood = await call("/hires", send("POST", intro("too-fast"), WRITE));
 

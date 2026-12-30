@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { admit, freeName, hiredRosterAgents, lookFor, type HireRecord } from "./hires.ts";
+import {
+  admit,
+  freeName,
+  hiredRosterAgents,
+  lookFor,
+  MAX_HIRED,
+  MAX_WAITING,
+  type HireRecord,
+} from "./hires.ts";
 import { parseIntroduction } from "./introduction.ts";
 
 const intro = (agentId: string, extra: Record<string, unknown> = {}) => {
@@ -41,14 +49,26 @@ describe("admit", () => {
     expect(result.ok && result.nameChanged).toBe(true);
   });
 
-  it("accepts any number of waiting requests and hires, so no work is hidden", () => {
-    const many = Array.from({ length: 40 }, (_, i) =>
-      record(`w${String(i)}`, i % 2 === 0 ? "pending" : "hired"),
-    );
+  it("defines MAX_HIRED = 12 and MAX_WAITING = 5", () => {
+    expect(MAX_HIRED).toBe(12);
+    expect(MAX_WAITING).toBe(5);
+  });
 
-    const result = admit(many, intro("one-more"), []);
+  it("refuses a sixth waiting request without evicting the five existing ones", () => {
+    const waiting = Array.from({ length: MAX_WAITING }, (_, i) => record(`w${String(i)}`, "pending"));
+
+    const result = admit(waiting, intro("sixth"), []);
+
+    expect(result).toEqual({ ok: false, reason: "too-many-waiting" });
+  });
+
+  it("replaces an existing waiting request even when five are already waiting", () => {
+    const waiting = Array.from({ length: MAX_WAITING }, (_, i) => record(`w${String(i)}`, "pending"));
+
+    const result = admit(waiting, intro("w0", { title: "Updated" }), []);
 
     expect(result.ok && result.record.status).toBe("pending");
+    expect(result.ok && result.record.introduction.title).toBe("Updated");
   });
 
   it("replaces a waiting request from the same agent instead of adding a second", () => {

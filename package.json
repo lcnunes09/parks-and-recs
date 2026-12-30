@@ -33,6 +33,7 @@
     "office:restart": "node packages/updater/src/cli.ts restart",
     "office:start": "node apps/server/src/main.ts",
     "office:open": "node apps/server/src/open-cli.ts",
+    "office:introduce-agent": "node apps/server/src/hires/introduce-cli.ts",
     "office:setup": "node apps/server/src/setup/cli.ts",
     "office:github-repos": "node apps/server/src/setup/github-repos-cli.ts",
     "office:code": "node apps/server/src/setup/code-cli.ts",
