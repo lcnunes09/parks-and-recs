@@ -77,6 +77,7 @@ export const E2E_FILE_SECONDS: Readonly<Record<string, number>> = {
   "tokens.spec.ts": 37,
   "left-column.spec.ts": 35,
   "release-board.spec.ts": 31,
+  "antigravity.spec.ts": 30,
   "answers.spec.ts": 28,
   "connections-design.spec.ts": 26,
   "local-fun-design.spec.ts": 40,

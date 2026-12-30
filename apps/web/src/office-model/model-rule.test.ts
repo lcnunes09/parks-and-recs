@@ -198,6 +198,19 @@ describe("outside tools (spec: Codex model on the card)", () => {
       modelChip({ agentId: "generalist", model: "gpt-5.3-codex", member: {} }, NO_MODEL_RULES)?.state,
     ).toBe("not-approved");
   });
+
+  it("exempts a shared teammate while its active session runs in Antigravity", () => {
+    const leo = {
+      agentId: "builder",
+      model: "gemini-3-pro",
+      outsideTool: "Antigravity",
+      member: { kind: "claude-code-subagent" },
+    };
+    expect(modelChip(leo, NO_MODEL_RULES)).toEqual({ words: "gemini-3-pro", state: "ok" });
+    expect(modelLine(leo, NO_MODEL_RULES)).toBe(
+      "gemini-3-pro (reported by Antigravity; the Sonnet 5.5 rule is for the Claude team)",
+    );
+  });
 });
 
 describe("whereToChange (show-pr-status-always)", () => {

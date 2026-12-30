@@ -91,6 +91,8 @@ export interface ModelRow {
     readonly model?: ModelChoice | undefined;
     readonly shifts?: readonly Shift[] | undefined;
   };
+  /** The outside tool the active session runs in, when not Claude Code (add-antigravity-agent). */
+  readonly outsideTool?: string | undefined;
   /** The project as the office names it (not renamed), for a project approval. */
   readonly projectKey?: string | undefined;
 }
@@ -143,7 +145,8 @@ export function modelChip(
   const model = modelOf(row);
   if (model === undefined) return undefined;
   // The house rule is for the Claude team: an outside tool's model is a plain fact, never "Not approved".
-  if (outsideToolOf(row.member.kind) !== undefined) return { words: modelWords(model), state: "ok" };
+  if ((row.outsideTool ?? outsideToolOf(row.member.kind)) !== undefined)
+    return { words: modelWords(model), state: "ok" };
   const decided = verdict(subjectOf(row, rules), model, rules.approvals);
   if (!decided.ok) return { words: `${modelWords(model)} · not approved`, state: "not-approved" };
   return { words: modelWords(model), state: decided.source === "approval" ? "approved" : "ok" };
@@ -178,7 +181,7 @@ export function modelLine(row: ModelRow, rules: ModelRules): string {
   const facts = modelFacts(row);
   if (facts === undefined) return "Not reported";
   const model = facts.id;
-  const tool = outsideToolOf(row.member.kind);
+  const tool = row.outsideTool ?? outsideToolOf(row.member.kind);
   if (tool !== undefined)
     return `${modelWords(model)} (reported by ${tool}; the Sonnet 5.5 rule is for the Claude team)`;
   if (facts.from === "log") return `${modelWords(model)} (from the session log)`;

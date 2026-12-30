@@ -18,9 +18,9 @@
 
 ## 4. Web and Docs
 
-- [ ] 4.1 Web (`apps/web/src/store/office-store.ts`, `office-model/model-rule.ts`, `panels/HarnessIcons.tsx`): display session-level `"Antigravity"` badge and `"Runs in: Antigravity"` card line on shared teammates and extras, exempt active Antigravity sessions from Claude model warnings, and replace the hardcoded `"Codex"` extra teammate title with the session's outside tool / role label, test first
-- [ ] 4.2 Web e2e (`apps/web/e2e/`): two parallel Antigravity Builder sessions seat on Leo and an extra teammate (both with the Antigravity badge), an Antigravity `ask_question` moves the teammate into Needs you, and a subsequent Claude Code session on Leo clears the Antigravity badge
-- [ ] 4.3 Docs (`docs/install.md`, `README.md`): document connecting and disconnecting Antigravity, toggling the plugin in Antigravity Customizations, and the known hook gaps (no permission-dialog or session-end hooks yet)
+- [x] 4.1 Web (`apps/web/src/store/office-store.ts`, `office-model/model-rule.ts`, `panels/HarnessIcons.tsx`): display session-level `"Antigravity"` badge and `"Runs in: Antigravity"` card line on shared teammates and extras, exempt active Antigravity sessions from Claude model warnings, and replace the hardcoded `"Codex"` extra teammate title with the session's outside tool / role label, test first
+- [x] 4.2 Web e2e (`apps/web/e2e/`): two parallel Antigravity Builder sessions seat on Leo and an extra teammate (both with the Antigravity badge), an Antigravity `ask_question` moves the teammate into Needs you, and a subsequent Claude Code session on Leo clears the Antigravity badge
+- [x] 4.3 Docs (`docs/install.md`, `README.md`): document connecting and disconnecting Antigravity, toggling the plugin in Antigravity Customizations, and the known hook gaps (no permission-dialog or session-end hooks yet)
 
 ## 5. Check
 

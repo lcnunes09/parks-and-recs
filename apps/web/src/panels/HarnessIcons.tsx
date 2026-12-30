@@ -69,7 +69,7 @@ export function BadgeIcon({ badge }: { readonly badge: RunBadge }) {
 }
 
 /** A small chip naming the outside tool an agent works through, read aloud as "Runs in OpenAI Codex". */
-export function OutsideToolChip({ row }: { readonly row: Pick<HarnessRow, "member"> }) {
+export function OutsideToolChip({ row }: { readonly row: Pick<HarnessRow, "member" | "outsideTool"> }) {
   const chip = outsideToolChip(row);
   if (chip === undefined) return null;
   return (
@@ -112,7 +112,7 @@ export function HowItRuns({
       ? [[label, words]]
       : [[label, model.line], ...model.shifts.map((shift): [string, string] => ["Shift", shift])],
   );
-  const chips = permissionChips(row.member.harness);
+  const chips = permissionChips(row.member.harness, row.outsideTool);
   const levels = [...CHIP_WORDS.keys()].filter((level) => chips.some((c) => c.level === level));
   return (
     <section className="how-it-runs" aria-label="How it runs">
