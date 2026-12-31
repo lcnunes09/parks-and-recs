@@ -139,7 +139,7 @@ export class HireDesk<Note extends GateNote = GateNote> {
       if (record.status === "hired" && before?.status !== "hired") this.joinHeld(record.agentId);
     }
     if (teamChanged) this.rebuild();
-    else this.deps.bus.publish({ kind: "hires_changed" });
+    this.deps.bus.publish({ kind: "hires_changed" });
   }
 
   /** Takes an introduction from a project on this computer and queues it as pending (never hires). */
@@ -293,7 +293,7 @@ export class HireDesk<Note extends GateNote = GateNote> {
     this.deps.book.save(record);
     this.deps.publish?.(record, false);
     if (rebuild) this.rebuild();
-    else this.deps.bus.publish({ kind: "hires_changed" });
+    this.deps.bus.publish({ kind: "hires_changed" });
   }
 
   private joinHeld(agentId: string): void {

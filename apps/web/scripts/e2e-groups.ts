@@ -87,6 +87,8 @@ export const E2E_FILE_SECONDS: Readonly<Record<string, number>> = {
   "free-time-requests-design.spec.ts": 150,
   "filter-popup.spec.ts": 23,
   "heading-row.spec.ts": 22,
+  "hire-cards-design.spec.ts": 30,
+  "hire-cards.spec.ts": 30,
   "archive.spec.ts": 18,
   "chat-strip-follow.spec.ts": 17,
   "projects.spec.ts": 14,
