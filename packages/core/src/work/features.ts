@@ -468,6 +468,8 @@ export interface LoneRow {
   readonly threadId?: string;
   /** The thread's name without its role tag; absent when the thread was never named. */
   readonly title?: string;
+  /** Short sanitized prompt topic, present only when the owner opted into shareTopic. */
+  readonly topic?: string;
   /** The name of the thread's branch, shown when the thread was never named. */
   readonly branch?: string;
   /** The pull request the thread opened ("owner/repo#12"), for the row's badge. */
@@ -523,6 +525,7 @@ export function loneRowsFrom(
       ...(state.model !== undefined ? { model: state.model } : {}),
       ...(state.threadId !== undefined ? { threadId: state.threadId } : {}),
       ...(title !== undefined && title !== "" ? { title } : {}),
+      ...(state.topic !== undefined && state.topic !== "" ? { topic: state.topic } : {}),
       ...(state.branch !== undefined ? { branch: state.branch } : {}),
       ...(shown !== undefined ? { pullRequest: shown } : {}),
       ...(all.length > 0 ? { pullRequests: all } : {}),

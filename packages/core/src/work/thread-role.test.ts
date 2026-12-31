@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { roleKeyOfTag, roleOfTitle, ROLE_NAMES, ROLE_TAGS, titleWithoutRole } from "./thread-role.ts";
+import {
+  roleKeyOfTag,
+  roleOfKey,
+  roleOfTitle,
+  ROLE_NAMES,
+  ROLE_TAGS,
+  titleWithoutRole,
+} from "./thread-role.ts";
 
 describe("roleOfTitle", () => {
   it.each([
@@ -11,8 +18,15 @@ describe("roleOfTitle", () => {
     ["QA tester: Check the board", "qa-tester"],
     ["Release keeper: Publish v0.4", "release-keeper"],
     ["Generalist: Look into the slow start", "generalist"],
+    ["Coordinator: Run the feature pipeline", "generalist"],
   ])("reads %s as %s", (title, skill) => {
     expect(roleOfTitle(title)?.skill).toBe(skill);
+  });
+
+  it("reads coordinator role key identically to generalist", () => {
+    expect(roleOfKey("coordinator")).toEqual({ skill: "generalist" });
+    expect(roleKeyOfTag("Coordinator")).toBe("coordinator");
+    expect(titleWithoutRole("Coordinator: Ship hire cards")).toBe("Ship hire cards");
   });
 
   it("marks a quick fix as quick, and nothing else", () => {
@@ -42,10 +56,11 @@ describe("roleOfTitle", () => {
     expect(roleOfTitle("Write a spec")).toBeUndefined();
   });
 
-  it("lists exactly eight tags", () => {
+  it("lists exactly nine tags", () => {
     expect([...ROLE_TAGS.keys()].sort()).toEqual(
       [
         "builder",
+        "coordinator",
         "generalist",
         "qa tester",
         "quick fix",

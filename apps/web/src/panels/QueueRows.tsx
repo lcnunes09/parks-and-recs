@@ -48,11 +48,17 @@ export function NoRoleRow({
           }}
         >
           <option value="">Choose a role…</option>
-          {[...ROLE_TAGS.entries()].map(([key, role]) => (
-            <option key={key} value={key}>
-              {role.quick === true ? "Quick fix" : (ROLE_NAMES.get(role.skill) ?? key)}
-            </option>
-          ))}
+          {[...ROLE_TAGS.entries()]
+            .filter(([key, role], index, all) =>
+              all.findIndex(([, other]) => other.skill === role.skill && other.quick === role.quick) === index
+                ? key !== ""
+                : false,
+            )
+            .map(([key, role]) => (
+              <option key={key} value={key}>
+                {role.quick === true ? "Quick fix" : (ROLE_NAMES.get(role.skill) ?? key)}
+              </option>
+            ))}
         </select>
       )}
     </li>

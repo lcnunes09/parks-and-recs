@@ -341,7 +341,9 @@ export function seatedSessionsFrom(
       session: {
         state: {
           ...withQuietPeriod({ ...raw, agentId }, nowMs),
-          ...(seat !== undefined && raw.role === undefined ? { roleMissing: true as const } : {}),
+          ...(seat !== undefined && raw.role === undefined && raw.delegated !== true
+            ? { roleMissing: true as const }
+            : {}),
         },
         endsAt: shownUntil(raw),
         seatEndsAt: seatEnd(raw),

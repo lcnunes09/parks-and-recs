@@ -46,6 +46,8 @@ export interface SessionState {
   readonly branch?: string;
   /** Set once a note says the session is the project's own chat; it sticks for the whole session. */
   readonly chat?: true;
+  /** Set once this session delegates work to a subagent; sticks for the whole session. */
+  readonly delegated?: true;
   /** When this session last handed work to the reviewer, and when that hand-off last ended (work-pipeline). */
   readonly reviewStartedAt?: number;
   readonly reviewEndedAt?: number;
@@ -151,6 +153,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
   const feature = previous?.feature ?? event.feature;
   const branch = event.branch ?? previous?.branch;
   const chat = previous?.chat === true || event.sessionKind === "chat";
+  const delegated = previous?.delegated === true || event.type === "subagent_started";
   const reviewStartedAt = reviewTimes(previous, event).startedAt;
   const reviewEndedAt = reviewTimes(previous, event).endedAt;
   const sessionName = event.sessionName ?? previous?.sessionName;
@@ -191,6 +194,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
     ...(rulesVersion !== undefined ? { rulesVersion } : {}),
     ...(branch !== undefined ? { branch } : {}),
     ...(chat ? { chat: true as const } : {}),
+    ...(delegated ? { delegated: true as const } : {}),
     ...(reviewStartedAt !== undefined ? { reviewStartedAt } : {}),
     ...(reviewEndedAt !== undefined ? { reviewEndedAt } : {}),
     ...(sessionName !== undefined ? { sessionName } : {}),
