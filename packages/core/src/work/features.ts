@@ -470,6 +470,8 @@ export interface LoneRow {
   readonly title?: string;
   /** Short sanitized prompt topic, present only when the owner opted into shareTopic. */
   readonly topic?: string;
+  /** First non-empty sanitized prompt topic for the thread, kept sticky for fallback thread titles. */
+  readonly firstTopic?: string;
   /** The name of the thread's branch, shown when the thread was never named. */
   readonly branch?: string;
   /** The pull request the thread opened ("owner/repo#12"), for the row's badge. */
@@ -526,6 +528,7 @@ export function loneRowsFrom(
       ...(state.threadId !== undefined ? { threadId: state.threadId } : {}),
       ...(title !== undefined && title !== "" ? { title } : {}),
       ...(state.topic !== undefined && state.topic !== "" ? { topic: state.topic } : {}),
+      ...(state.firstTopic !== undefined && state.firstTopic !== "" ? { firstTopic: state.firstTopic } : {}),
       ...(state.branch !== undefined ? { branch: state.branch } : {}),
       ...(shown !== undefined ? { pullRequest: shown } : {}),
       ...(all.length > 0 ? { pullRequests: all } : {}),

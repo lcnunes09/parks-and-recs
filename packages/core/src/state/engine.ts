@@ -67,6 +67,8 @@ export interface SessionState {
   readonly pullRequests?: readonly string[];
   /** The first words of the latest prompt, only when you switched the topic on. */
   readonly topic?: string;
+  /** The first non-empty prompt topic seen in this session, kept sticky for fallback thread titles. */
+  readonly firstTopic?: string;
   /** The permission mode from the latest note that had one (harness in the office). */
   readonly permissionMode?: PermissionMode;
   /** Roster helpers this session has started and not yet seen finish (open hand-offs). */
@@ -180,6 +182,9 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
         );
   // The topic belongs to one prompt: a new prompt replaces it, even with nothing.
   const topic = event.type === "prompt_received" ? event.topic : (event.topic ?? previous?.topic);
+  // The first non-empty topic sticks for the whole session so a thread's fallback title never jumps to a follow-up.
+  const firstTopic =
+    previous?.firstTopic ?? (event.topic !== undefined && event.topic !== "" ? event.topic : undefined);
   const permissionMode = event.permissionMode ?? previous?.permissionMode;
   const helpers = helpersAfter(previous?.helpers, event);
   return {
@@ -205,6 +210,7 @@ function factsAfter(previous: SessionState | undefined, event: AgentEvent) {
     ...(pullRequest !== undefined ? { pullRequest } : {}),
     ...(pullRequests !== undefined ? { pullRequests } : {}),
     ...(topic !== undefined ? { topic } : {}),
+    ...(firstTopic !== undefined ? { firstTopic } : {}),
   };
 }
 
