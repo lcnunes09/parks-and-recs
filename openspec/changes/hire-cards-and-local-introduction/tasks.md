@@ -29,9 +29,9 @@
 - [x] 5.1 Build the "New teammates" waiting row in Needs you and the Hire card component (creator's-words labels, rename with name-taken handling, model-approval wording, 12/12 disabled Hire, Decline), matching the approved prototype.
 - [x] 5.2 Render the **New** mark on newly hired desks/portraits (`newHire: true`) and `"New, has not reported yet"` on their card, cleared on first real report.
 - [x] 5.3 Add the **Let go** button with one confirmation dialog on hired teammates' cards (`kind === HIRED_KIND`), hidden for built-in roster agents.
-- [ ] 5.4 Run design-check screenshots against the approved prototype and include them in the UI PR.
+- [x] 5.4 Run design-check screenshots against the approved prototype and include them in the UI PR.
 
 ## 6. Verification and owner walkthrough
 
-- [ ] 6.1 End-to-end test: local introduction -> waiting row appears in two browser windows -> rename & Hire in window 1 -> desk shows New in both windows -> first note clears New -> Let go with confirmation removes teammate and frees desk in both windows.
+- [x] 6.1 End-to-end test: local introduction -> waiting row appears in two browser windows -> rename & Hire in window 1 -> desk shows New in both windows -> first note clears New -> Let go with confirmation removes teammate and frees desk in both windows.
 - [ ] 6.2 **Owner sign-off:** Walk through introducing a real agent from a local project, approving it, checking two windows agree, and letting it go.

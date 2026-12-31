@@ -346,4 +346,17 @@ describe("HireDesk and notes (the gate)", () => {
 
     expect(desk.gate(note("watcher"))).toBe("drop");
   });
+
+  it("publishes hires_changed alongside team_changed when hiring and letting go", () => {
+    const { desk, told } = setup();
+    desk.takeFromRelay([pending("watcher")]);
+    told.length = 0;
+
+    expect(desk.hire("watcher")).toBe("ok");
+    expect(told).toEqual([{ kind: "team_changed" }, { kind: "hires_changed" }]);
+
+    told.length = 0;
+    expect(desk.letGo("watcher")).toBe("ok");
+    expect(told).toEqual([{ kind: "team_changed" }, { kind: "hires_changed" }]);
+  });
 });

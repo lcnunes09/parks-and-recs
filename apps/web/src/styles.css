@@ -7885,8 +7885,8 @@ li.merged .ready-meta {
   min-height: 36px;
   border: 0;
   border-radius: 8px;
-  background: var(--orange-ink);
-  color: #ffffff;
+  background: var(--ink);
+  color: var(--panel);
   font-weight: 600;
   cursor: pointer;
 }
@@ -7910,6 +7910,15 @@ li.merged .ready-meta {
 .hire-card {
   width: 100%;
   max-height: calc(100dvh - 80px);
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.hire-card .card-body {
+  background: var(--panel);
 }
 
 .hire-status-chip {
@@ -8033,8 +8042,8 @@ li.merged .ready-meta {
   padding: 8px 16px;
   border: 0;
   border-radius: 8px;
-  background: var(--orange-ink);
-  color: #ffffff;
+  background: var(--ink);
+  color: var(--panel);
   font-weight: 600;
   cursor: pointer;
 }
