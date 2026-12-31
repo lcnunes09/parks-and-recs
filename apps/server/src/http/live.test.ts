@@ -31,6 +31,7 @@ type Extras = Partial<
     | "agentVersions"
     | "libraryAddress"
     | "desks"
+    | "hires"
   >
 >;
 
@@ -725,6 +726,85 @@ describe("GET /live", () => {
         built: ["hires:0"],
       });
     });
+  });
+
+  it("sends initial hires snapshot, broadcasts hires_changed, and handles owner hire_action messages", async () => {
+    const view = { waiting: [], hired: [], strangers: ["mystery"], stillReporting: [] };
+    const result = { value: "ok" as "ok" | "not-found" | "name-taken" | "limit-reached" };
+    const calls: string[] = [];
+    const hires = {
+      view: () => view,
+      introduce: () => "taken" as const,
+      hire: (id: string) => (calls.push(`hire ${id}`), result.value),
+      decline: (id: string) => (calls.push(`decline ${id}`), result.value),
+      letGo: (id: string) => (calls.push(`let-go ${id}`), result.value),
+      rename: (id: string, name: string) => (calls.push(`rename ${id} ${name}`), result.value),
+      changeLook: (id: string) => (calls.push(`look ${id}`), result.value),
+      setFunBudget: (id: string) => (calls.push(`fun ${id}`), result.value),
+      hireStranger: (id: string) => (calls.push(`hire-stranger ${id}`), result.value),
+      ignoreStranger: (id: string) => void calls.push(`ignore ${id}`),
+    };
+    const { port, bus } = await setup({ hires });
+    const w1 = await openWindow(port);
+    const w2 = await openWindow(port);
+    w1.socket.send(TOKEN);
+    w2.socket.send(TOKEN);
+
+    await eventually(() => {
+      expect(w1.received[0]).toMatchObject({ type: "snapshot", hires: view });
+      expect(w2.received[0]).toMatchObject({ type: "snapshot", hires: view });
+    });
+
+    w1.socket.send(
+      JSON.stringify({ type: "hire_action", agentId: "playtester", action: { action: "hire" } }),
+    );
+    await eventually(() => {
+      expect(w1.received.find((m) => (m as { type: string }).type === "hire_action_result")).toEqual({
+        type: "hire_action_result",
+        agentId: "playtester",
+        outcome: "ok",
+      });
+    });
+
+    result.value = "name-taken";
+    w1.socket.send(
+      JSON.stringify({
+        type: "hire_action",
+        agentId: "playtester",
+        action: { action: "rename", name: "Sam" },
+      }),
+    );
+    await eventually(() => {
+      expect(w1.received).toContainEqual({
+        type: "hire_action_result",
+        agentId: "playtester",
+        outcome: "name-taken",
+      });
+    });
+
+    result.value = "limit-reached";
+    w1.socket.send(JSON.stringify({ type: "hire_action", agentId: "extra", action: { action: "hire" } }));
+    await eventually(() => {
+      expect(w1.received).toContainEqual({
+        type: "hire_action_result",
+        agentId: "extra",
+        outcome: "limit-reached",
+      });
+    });
+
+    bus.publish({ kind: "hires_changed" });
+    await eventually(() => {
+      expect(w1.received.find((m) => (m as { type: string }).type === "hires")).toEqual({
+        type: "hires",
+        hires: view,
+      });
+      expect(w2.received.find((m) => (m as { type: string }).type === "hires")).toEqual({
+        type: "hires",
+        hires: view,
+      });
+    });
+
+    expect(calls).toEqual(["hire playtester", "rename playtester Sam", "hire extra"]);
   });
 
   it("tells the window the Cloud crew relay is set up, and nothing more about it", async () => {

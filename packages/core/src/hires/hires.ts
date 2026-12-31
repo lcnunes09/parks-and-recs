@@ -6,6 +6,12 @@ import type { Introduction } from "./introduction.ts";
 /** What a hired agent is called in the team list. The office reads this only in the hire code (decision 11). */
 export const HIRED_KIND = "hired-agent";
 
+/** Maximum hired teammates in the office at once. */
+export const MAX_HIRED = 12;
+
+/** Maximum waiting introductions in Needs you at once. */
+export const MAX_WAITING = 5;
+
 /** "declined" is a tombstone: it tells every computer to forget a waiting request, and may be introduced again. */
 export type HireStatus = "pending" | "hired" | "retired" | "declined";
 
@@ -62,11 +68,12 @@ export function freeName(
 
 export type AdmitResult =
   | { readonly ok: true; readonly record: HireRecord; readonly nameChanged: boolean }
-  | { readonly ok: false; readonly reason: "already-known" };
+  | { readonly ok: false; readonly reason: "already-known" | "too-many-waiting" };
 
 /**
  * Turns an introduction into a waiting request, or says why not. A hired or let-go agent is never re-introduced
- * (the owner hires again from its card). A second request from a waiting agent replaces the first.
+ * (the owner hires again from its card). A second request from a waiting agent replaces the first without taking
+ * another waiting slot. At most MAX_WAITING requests wait at once.
  * `takenNames` are the names of the team and every other hire, so a name is never given twice.
  */
 export function admit(
@@ -77,6 +84,10 @@ export function admit(
   const existing = records.find((r) => r.agentId === introduction.agentId);
   if (existing !== undefined && (existing.status === "hired" || existing.status === "retired"))
     return { ok: false, reason: "already-known" };
+  if (existing?.status !== "pending") {
+    const waiting = records.filter((r) => r.status === "pending").length;
+    if (waiting >= MAX_WAITING) return { ok: false, reason: "too-many-waiting" };
+  }
   const { name, changed } = freeName(introduction.name, takenNames);
   return {
     ok: true,

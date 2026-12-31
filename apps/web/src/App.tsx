@@ -1,6 +1,8 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { useStore } from "zustand";
+import type { HireAction } from "@parks-and-recs/core";
 import { AgentCard } from "./panels/AgentCard.tsx";
+import { HireCard } from "./panels/HireCard.tsx";
 import { ChatSection } from "./panels/ChatSection.tsx";
 import { FreeSection } from "./panels/FreeSection.tsx";
 import type { Turn } from "./panels/left-column-sizes.ts";
@@ -171,6 +173,8 @@ export interface AppProps {
   readonly onAddEnvironment?: (name: string) => void;
   /** Sends your press on a Release card (Release, Not now, Check again, edit). Left out (as in tests), the card only reads. */
   readonly onReleasePress?: (press: ReleasePress | AskedPress | InstallPress | ConnectPress) => void;
+  /** Sends an owner decision (hire, decline, rename, let-go, etc.) over the live office socket. */
+  readonly onHireAction?: (agentId: string, action: HireAction) => boolean;
   /** The office icon's own drawing, for the tab's waiting badge. Left out, only the tab title counts. */
   readonly iconSvg?: string;
   /** The projects the Threads panel showed last time (empty means every project), so a reload keeps your choice. */
@@ -210,6 +214,7 @@ export function App({
   freeTimeActions,
   onAddEnvironment,
   onReleasePress,
+  onHireAction,
   iconSvg,
   shownProjects = [],
   knownProjects = [],
@@ -249,6 +254,10 @@ export function App({
   const pullRequestUnread = useMemo(() => unreadLookup(pullRequests), [pullRequests]);
   const notReadCount = useMemo(() => unreadCount(pullRequests), [pullRequests]);
   const releases = useStore(store, (s) => s.releases);
+  const hires = useStore(store, (s) => s.hires);
+  const hireActionResult = useStore(store, (s) => s.hireActionResult);
+  const clearHireActionResult = useStore(store, (s) => s.clearHireActionResult);
+  const [hireOpen, setHireOpen] = useState<string | undefined>();
   const connections = useStore(store, (s) => s.connections);
   const library = useStore(store, (s) => s.library);
   const libraryOpen = useStore(store, (s) => s.libraryOpen);
@@ -389,7 +398,8 @@ export function App({
   // "See request" in the Free-time log: back to the office, to that entry, ringed for two seconds.
   const [seeRequest, setSeeRequest] = useState<SeeRequest | undefined>();
   // One number for everything that waits on you: the summary line, the panel, the tab, the lantern and the N key.
-  const waitingOnYou = queue.count + officeCode.waiting.length + releaseNeedsYou(releases).length;
+  const waitingOnYou =
+    queue.count + officeCode.waiting.length + releaseNeedsYou(releases).length + hires.waiting.length;
   // Pull requests ready to merge: their own count and list, read from the same GitHub reading as the row chips.
   // Never part of the Needs you queue above, the lantern, the N key or any sound.
   const readyToMerge = useReadyToMerge(pullRequests);
@@ -434,6 +444,7 @@ export function App({
   const releaseCard = [...releases.open, ...releases.held, ...releases.done].find(
     (r) => r.id === releaseOpen,
   );
+  const hireCard = hires.waiting.find((record) => record.agentId === hireOpen);
   const floating = has3D && Room !== undefined;
   // The saved choice only counts for projects that have a thread now; with none of them present, every project shows
   // (and the choice stays saved for when they come back).
@@ -567,6 +578,11 @@ export function App({
           releases={releaseNeedsYou(releases)}
           releaseCards={releases}
           onReviewRelease={setReleaseOpen}
+          hires={hires.waiting}
+          onReviewHire={(agentId) => {
+            clearHireActionResult();
+            setHireOpen(agentId);
+          }}
           {...(officeCodeActions ? { onJoinAnswer: officeCodeActions.answer } : {})}
           requests={freeTime.requests}
           requestsCounted={localFun?.countRequests === true}
@@ -826,6 +842,21 @@ export function App({
           }}
         />
       )}
+      {hireCard !== undefined && (
+        <HireCard
+          record={hireCard}
+          hiredCount={hires.hired.length}
+          lastResult={hireActionResult}
+          onAction={(agentId, action) => {
+            clearHireActionResult();
+            return onHireAction?.(agentId, action) ?? false;
+          }}
+          onClose={() => {
+            clearHireActionResult();
+            setHireOpen(undefined);
+          }}
+        />
+      )}
       {card && (
         <AgentCard
           row={card}
@@ -839,6 +870,15 @@ export function App({
           freeTime={freeTime}
           freeTimeOn={localFun?.on === true && localFun.choices}
           {...(freeTimeActions ? { onClearDiary: freeTimeActions.clearDiary } : {})}
+          {...(onHireAction
+            ? {
+                onLetGo: (agentId: string) => {
+                  clearHireActionResult();
+                  return onHireAction(agentId, { action: "let-go" });
+                },
+                letGoResult: hireActionResult,
+              }
+            : {})}
         />
       )}
       {youOpen && (

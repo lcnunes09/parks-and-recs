@@ -1,10 +1,11 @@
 import type { AgentLook, HireAction } from "@parks-and-recs/core";
-import type { HireDesk } from "./hire-desk.ts";
+import type { HireDesk, HireResult } from "./hire-desk.ts";
 
 /** What the routes need from the hired list (so the page, the routes and tests do not depend on the whole desk). */
 export type HiresPort = Pick<
   HireDesk,
   | "view"
+  | "introduce"
   | "hire"
   | "decline"
   | "letGo"
@@ -16,11 +17,7 @@ export type HiresPort = Pick<
 >;
 
 /** Does what the owner asked, and says in fixed words how it went. */
-export function applyHireAction(
-  desk: HiresPort,
-  agentId: string,
-  action: HireAction,
-): "ok" | "not-found" | "name-taken" {
+export function applyHireAction(desk: HiresPort, agentId: string, action: HireAction): HireResult {
   switch (action.action) {
     case "hire":
       return desk.hire(agentId);

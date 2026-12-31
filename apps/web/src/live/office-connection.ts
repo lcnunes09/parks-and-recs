@@ -24,6 +24,7 @@ import {
   type WaitingThread,
   type Connections,
   type HeardProject,
+  type HireAction,
   type LifeView,
   type NeedsYouAlerts,
   type ProjectAliases,
@@ -55,10 +56,14 @@ import {
   type WorkView,
   parseCodeResult,
   parseFreeTimeView,
+  parseHireActionResult,
+  parseHiresView,
   parseLocalFunView,
   parseOfficeCodeView,
   parseReleasesView,
   type FreeTimeView,
+  type HireActionResult,
+  type HiresView,
   type LocalFunChange,
   type LocalFunView,
   type ReleasesView,
@@ -125,6 +130,8 @@ export type ConnectionEvent =
       readonly freeTime?: FreeTimeView;
       /** Rosa's releases: cards waiting for you, held notes and done (rosa-releases-any-project). */
       readonly releases?: ReleasesView;
+      /** Hired teammates and waiting introductions (hire-cards-and-local-introduction). */
+      readonly hires?: HiresView;
       /** What is and is not connected (connect-every-project). Left out by an older office. */
       readonly connections?: Connections;
       /** The agent library's cards for the Details page (shared-agent-library). Left out by an older office. */
@@ -141,6 +148,10 @@ export type ConnectionEvent =
   | { readonly type: "local_fun_failed" }
   /** A release card opened, changed or closed. */
   | { readonly type: "releases"; readonly releases: ReleasesView }
+  /** The waiting introductions or hired teammates changed. */
+  | { readonly type: "hires"; readonly hires: HiresView }
+  /** The office's reply to an owner hire_action sent from this window. */
+  | { readonly type: "hire_action_result"; readonly result: HireActionResult }
   /** The library changed: its cards again. */
   | { readonly type: "library"; readonly library: readonly LibraryCard[] }
   /** The shared library address (or why there is none), for the strip on Details. */
@@ -429,6 +440,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     const localFun = parseLocalFunView(message.localFun);
     const freeTime = parseFreeTimeView(message.freeTime);
     const releases = parseReleasesView(message.releases);
+    const hires = parseHiresView(message.hires);
     const connections = parseConnections(message.connections);
     const library = parseLibraryCards(message.library);
     const agentVersions = agentVersionsOf(message.agentVersions);
@@ -459,6 +471,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(localFun !== undefined ? { localFun } : {}),
       ...(freeTime !== undefined ? { freeTime } : {}),
       ...(releases !== undefined ? { releases } : {}),
+      ...(hires !== undefined ? { hires } : {}),
       ...(connections !== undefined ? { connections } : {}),
       ...(library !== undefined ? { library } : {}),
       ...(agentVersions !== undefined ? { agentVersions } : {}),
@@ -500,6 +513,14 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
   if (message.type === "releases") {
     const releases = parseReleasesView(message.releases);
     return releases === undefined ? undefined : { type: "releases", releases };
+  }
+  if (message.type === "hires") {
+    const hires = parseHiresView(message.hires);
+    return hires === undefined ? undefined : { type: "hires", hires };
+  }
+  if (message.type === "hire_action_result") {
+    const result = parseHireActionResult(message);
+    return result === undefined ? undefined : { type: "hire_action_result", result };
   }
   if (message.type === "office_code") {
     const officeCode = parseOfficeCodeView(message.officeCode);
@@ -872,6 +893,13 @@ export class OfficeConnection {
   checkLocalFun(): boolean {
     if (!this.live || this.socket === undefined) return false;
     this.socket.send(JSON.stringify({ type: "local_fun_check" }));
+    return true;
+  }
+
+  /** Sends an owner decision (hire, decline, rename, let-go, etc.) for a waiting or hired agent. */
+  sendHireAction(agentId: string, action: HireAction): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "hire_action", agentId, action }));
     return true;
   }
 

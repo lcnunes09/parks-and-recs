@@ -1,8 +1,9 @@
 import type { Socket } from "node:net";
 import {
+  MAX_INTRODUCTION_BYTES,
   MODEL_NAME,
   parseAgentEvent,
-  parseHireAction,
+  parseIntroduction,
   parseQuestionAsk,
   planLimitsSchema,
   type AgentEvent,
@@ -23,7 +24,7 @@ import { registerAgentLibraryRoutes } from "./agent-library-routes.ts";
 import { registerLocalFunRoutes } from "./local-fun-routes.ts";
 import type { LocalFun } from "../local-fun/local-fun.ts";
 import type { AgentLibrary } from "../agent-library/agent-library.ts";
-import { applyHireAction, type HiresPort } from "../hires/hire-action.ts";
+import type { HiresPort } from "../hires/hire-action.ts";
 import type { ModelRules } from "../models/model-rules.ts";
 import type { OfficeProjection } from "../projection/office-projection.ts";
 import { parseReleaseRequest, type Releases } from "../release/releases.ts";
@@ -298,15 +299,16 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
   const { hires } = deps;
   if (hires !== undefined) {
     app.get("/hires", withKey, async (_request, reply) => reply.code(200).send(hires.view()));
-    app.post<{ Params: { id: string } }>("/hires/:id", withKey, async (request, reply) => {
-      const { id } = request.params;
-      const action = parseHireAction(request.body);
-      if (!AGENT_ID.test(id) || action === undefined)
-        return reply.code(400).send({ error: "not a hire answer" });
-      const outcome = applyHireAction(hires, id, action);
-      if (outcome === "ok") return reply.code(204).send();
-      if (outcome === "not-found") return reply.code(404).send({ error: "no such agent" });
-      return reply.code(409).send({ error: outcome });
+    // Local projects introduce a waiting request here. Owner decisions (hire, decline, rename, let-go)
+    // live only on the authenticated live window socket, so a local caller holding OFFICE_TOKEN can never self-approve.
+    app.post("/hires", { ...withKey, bodyLimit: MAX_INTRODUCTION_BYTES }, async (request, reply) => {
+      const parsed = parseIntroduction(request.body);
+      if (!parsed.ok) return reply.code(400).send({ errors: parsed.errors.map((error) => error.reason) });
+      const outcome = hires.introduce(parsed.introduction);
+      if (outcome === "taken") return reply.code(202).send({ status: "accepted" });
+      if (outcome === "too-many-waiting")
+        return reply.code(429).send({ error: "too many waiting introductions" });
+      return reply.code(409).send({ error: "this agent is already known" });
     });
   }
 
@@ -412,6 +414,7 @@ export function buildOfficeApp(deps: OfficeAppDeps): OfficeApp {
         ...(deps.freeTime !== undefined ? { freeTime: deps.freeTime } : {}),
         ...(deps.agentVersions !== undefined ? { agentVersions: deps.agentVersions } : {}),
         ...(deps.releases !== undefined ? { releases: deps.releases } : {}),
+        ...(deps.hires !== undefined ? { hires: deps.hires } : {}),
         ...(deps.officeCode !== undefined ? { officeCode: deps.officeCode } : {}),
         ...(deps.localFun !== undefined ? { localFun: deps.localFun } : {}),
         ...(questions !== undefined

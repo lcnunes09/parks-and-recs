@@ -304,5 +304,16 @@ export {
   type ReleaseEntry,
   type ReleasesView,
 } from "./releases.ts";
+export {
+  NO_HIRES,
+  parseHireActionResult,
+  parseHiresView,
+  renameError,
+  runsOnLabel,
+  sourceChipLabel,
+  type HireActionOutcome,
+  type HireActionResult,
+  type HiresView,
+} from "./hires-view.ts";
 export { isPageStale } from "./page-version.ts";
 export * from "./release-history-words.ts";

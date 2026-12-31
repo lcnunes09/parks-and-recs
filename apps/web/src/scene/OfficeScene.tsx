@@ -140,17 +140,24 @@ function Tag({
         {bubble !== undefined && <span className="bubble-tail" aria-hidden="true" />}
         <button
           type="button"
+          aria-label={row.newHire === true ? `${nameOf(row)} — New, has not reported yet` : undefined}
+          title={row.newHire === true ? `${nameOf(row)} — New, has not reported yet` : undefined}
           onClick={() => {
             onSelect(row.agentId);
           }}
         >
-          <span className="dot" style={{ backgroundColor: status.colour }} />
+          {row.newHire === true ? (
+            <span className="dot dot-new" aria-hidden="true" />
+          ) : (
+            <span className="dot" style={{ backgroundColor: status.colour }} />
+          )}
           <BadgeIcon badge={runBadge(row, titleOf)} />
           {nameOf(row)}
+          {row.newHire === true && <span className="pill-new">New</span>}
           {row.state === "calling_tool" && row.tool !== undefined && (
             <ToolIcon tool={row.tool} words={doingNow(row)} />
           )}
-          {status.tag !== undefined ? (
+          {row.newHire === true ? null : status.tag !== undefined ? (
             <span className="chip">{status.tag}</span>
           ) : (
             working && row.project !== undefined && <span className="chip">{row.project}</span>

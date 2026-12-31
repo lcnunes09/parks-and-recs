@@ -146,6 +146,7 @@ const show = (iconSvg?: string) => {
         onReleasePress={(press) => {
           connection.pressRelease(press);
         }}
+        onHireAction={(agentId, action) => connection.sendHireAction(agentId, action)}
         localFunActions={{
           change: (change) => {
             connection.changeLocalFun(change);

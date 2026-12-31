@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { HIRED_KIND } from "@parks-and-recs/core";
 import {
   type AgentLife,
   cardRoleOf,
@@ -23,6 +24,7 @@ import {
   diaryOf,
   wantsOf,
   type FreeTimeView,
+  type HireActionResult,
   type ModelRules,
 } from "../office-model/index.ts";
 import type { AgentRow } from "../store/office-store.ts";
@@ -56,6 +58,10 @@ export interface AgentCardProps {
   readonly freeTimeOn?: boolean;
   /** Sends a confirmed "Clear diary". Left out, the diary can only be read. */
   readonly onClearDiary?: (agentId: string) => void;
+  /** Sends a confirmed "Let go" for a hired teammate (`kind === HIRED_KIND`). */
+  readonly onLetGo?: (agentId: string) => boolean;
+  /** The office's reply to the most recent hire/let-go action, so the card closes only once confirmed. */
+  readonly letGoResult?: HireActionResult | undefined;
 }
 
 const asIs = (agentId: string) => agentId;
@@ -105,13 +111,50 @@ export function AgentCard({
   freeTime,
   freeTimeOn = true,
   onClearDiary,
+  onLetGo,
+  letGoResult,
 }: AgentCardProps) {
   const [diaryOpen, setDiaryOpen] = useState(false);
+  const [letGoOpen, setLetGoOpen] = useState(false);
+  const [lettingGo, setLettingGo] = useState(false);
+  const [letGoError, setLetGoError] = useState<string | undefined>(undefined);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const letGoButton = useRef<HTMLButtonElement>(null);
+  const cancelLetGoButton = useRef<HTMLButtonElement>(null);
+  const letGoOpenRef = useRef(false);
+  letGoOpenRef.current = letGoOpen;
+
+  useEffect(() => {
+    setLetGoOpen(false);
+    setLettingGo(false);
+    setLetGoError(undefined);
+  }, [row.agentId]);
+
+  useEffect(() => {
+    if (!lettingGo || letGoResult === undefined || letGoResult.agentId !== row.agentId) return;
+    setLettingGo(false);
+    if (letGoResult.outcome === "ok" || letGoResult.outcome === "not-found") {
+      onClose();
+      return;
+    }
+    setLetGoError("Could not let this teammate go. Nothing was changed. Try again.");
+  }, [lettingGo, letGoResult, row.agentId, onClose]);
+
+  useEffect(() => {
+    if (letGoOpen) cancelLetGoButton.current?.focus();
+  }, [letGoOpen]);
+
   useEffect(() => {
     closeButton.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      if (letGoOpenRef.current) {
+        event.stopPropagation();
+        setLetGoOpen(false);
+        letGoButton.current?.focus();
+        return;
+      }
+      onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -120,6 +163,8 @@ export function AgentCard({
   }, [onClose]);
 
   const { member } = row;
+  const isNewHire = row.newHire === true;
+  const isHired = member.kind === HIRED_KIND;
   const place = life && where(life);
   const role = extraRoleLine(row, team) ?? cardRoleOf(row);
   return (
@@ -131,14 +176,21 @@ export function AgentCard({
         <>
           {nameOf(row)}
           <Star row={row} />
+          {isNewHire && <span className="pill-new">New</span>}
           <OutsideToolChip row={row} />
         </>
       }
       role={role}
       status={
-        <>
-          <StatusDot agent={row} quiet={quietNews(row, now) !== undefined} /> {STATUS[row.state].word}
-        </>
+        isNewHire ? (
+          <span className="new-hire-status">
+            <span className="dot dot-new" aria-hidden="true" /> New, has not reported yet
+          </span>
+        ) : (
+          <>
+            <StatusDot agent={row} quiet={quietNews(row, now) !== undefined} /> {STATUS[row.state].word}
+          </>
+        )
       }
       closeLabel="Close teammate card"
       closeRef={closeButton}
@@ -149,7 +201,7 @@ export function AgentCard({
         <dt>Feeling</dt>
         <dd>{moodWord(moodOf(row.state, life))}</dd>
         <dt>Doing now</dt>
-        <dd>{doingNow(row)}</dd>
+        <dd>{isNewHire ? "New, has not reported yet" : doingNow(row)}</dd>
         {freeTime !== undefined && (
           <WantsRows
             name={nameOf(row)}
@@ -190,7 +242,7 @@ export function AgentCard({
           </>
         )}
         <dt>How long</dt>
-        <dd>{sinceWords(row.since, now) || "—"}</dd>
+        <dd>{isNewHire ? "Waiting for first report" : sinceWords(row.since, now) || "—"}</dd>
         {quietNews(row, now) !== undefined && (
           <>
             <dt>Last news</dt>
@@ -282,6 +334,75 @@ export function AgentCard({
           ? {}
           : { model: { line: modelLine(row, modelRules), shifts: shiftLines(row, modelRules) } })}
       />
+      {isHired && onLetGo !== undefined && (
+        <div className="agent-card-manage">
+          <button
+            ref={letGoButton}
+            type="button"
+            className="let-go-btn warn"
+            disabled={lettingGo}
+            onClick={() => {
+              setLetGoError(undefined);
+              setLetGoOpen(true);
+            }}
+          >
+            Let go
+          </button>
+          {letGoOpen && (
+            <div
+              className="let-go-confirm calm"
+              role="alertdialog"
+              aria-labelledby="let-go-confirm-title"
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.stopPropagation();
+                  setLetGoOpen(false);
+                  letGoButton.current?.focus();
+                }
+              }}
+            >
+              <h3 id="let-go-confirm-title">{`Let go of ${nameOf(row)}?`}</h3>
+              <p>
+                {`This removes ${nameOf(row)} from the office and frees their desk. Their past notes stay in history. The real task keeps running until you pause or delete it where it was created.`}
+              </p>
+              {letGoError !== undefined && (
+                <p className="let-go-error" role="alert">
+                  {letGoError}
+                </p>
+              )}
+              <div className="let-go-actions">
+                <button
+                  ref={cancelLetGoButton}
+                  type="button"
+                  disabled={lettingGo}
+                  onClick={() => {
+                    setLetGoOpen(false);
+                    letGoButton.current?.focus();
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="warn"
+                  disabled={lettingGo}
+                  onClick={() => {
+                    setLettingGo(true);
+                    setLetGoError(undefined);
+                    const sent = onLetGo(row.agentId);
+                    if (!sent) {
+                      setLettingGo(false);
+                      setLetGoError("Could not reach the office. Nothing was changed. Try again.");
+                    }
+                  }}
+                >
+                  {lettingGo ? "Letting go…" : "Yes, let go"}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </CardFrame>
   );
 }

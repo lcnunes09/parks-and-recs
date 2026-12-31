@@ -5,6 +5,7 @@
  */
 import {
   LIBRARY_LIMITS,
+  MAX_WAITING,
   type LibraryRecord,
   RELEASE_REQUEST_LIMITS,
   type HireRecord,
@@ -60,6 +61,7 @@ export interface Shelf {
   /** Rows changed after number `seq`, oldest change first, at most `limit` (an indexed read). */
   hiresAfter(seq: number, limit: number): HireRow[];
   /** How many rows have this status (an indexed read). */
+  countHires(status: string): number;
   /** Stores a row under its id with the next change number, and returns that number. */
   putHire(agentId: string, status: string, record: object): number;
   /** One shared agent's row, by its address word (a keyed read). */
@@ -203,6 +205,10 @@ export class MemoryShelf implements Shelf {
       .filter((row) => row.seq > seq)
       .sort((a, b) => a.seq - b.seq)
       .slice(0, limit);
+  }
+
+  countHires(status: string): number {
+    return [...this.hireRows.values()].filter((row) => row.status === status).length;
   }
 
   putHire(agentId: string, status: string, record: object): number {
@@ -379,7 +385,7 @@ export const JOIN_LIMITS = { waiting: 5, lapseMs: 24 * 60 * 60 * 1_000 } as cons
 export type KnockResult = "taken" | "too-many-waiting" | "known";
 export type JoinAnswerResult = "saved" | "not-found" | "not-allowed";
 
-export type IntroduceResult = "taken" | "already-known" | "too-fast";
+export type IntroduceResult = "taken" | "already-known" | "too-fast" | "too-many-waiting";
 /** Why the owner's answer was not kept. */
 export type AnswerResult = "saved" | "not-found" | "not-allowed";
 
@@ -461,16 +467,18 @@ export class Mailbox {
 
   /**
    * Keeps an introduction as a waiting request (new-agents-join-office). It never makes a hire: only the owner's
-   * answer does. A waiting request from the same agent is replaced; there is no limit on how many wait or are hired, only a per-minute speed limit.
+   * answer does. A waiting request from the same agent is replaced; at most MAX_WAITING wait at once, plus a
+   * per-minute speed limit.
    */
   introduce(introduction: Introduction): IntroduceResult {
     const { shelf } = this.deps;
     const existing = shelf.hire(introduction.agentId);
     if (existing !== undefined && (existing.status === "hired" || existing.status === "retired"))
       return "already-known";
-    // Per-minute protection against a flood. Only new requests count; what is already held is never touched.
+    // Per-minute protection against a flood and waiting-queue cap. Only new requests count; what is already held is never touched.
     const now = this.deps.now();
     if (existing?.status !== "pending") {
+      if (shelf.countHires("pending") >= MAX_WAITING) return "too-many-waiting";
       if (now - this.introWindowStart >= 60_000) {
         this.introWindowStart = now;
         this.introductions = 0;

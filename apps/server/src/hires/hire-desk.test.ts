@@ -1,4 +1,6 @@
 import {
+  MAX_HIRED,
+  MAX_WAITING,
   parseIntroduction,
   seatTeam,
   teamFrom,
@@ -144,17 +146,76 @@ describe("HireDesk", () => {
     expect(again?.look).toEqual(named?.look);
   });
 
-  it("refuses to hire what never introduced itself, and accepts as many hires as come", () => {
+  it("refuses to hire what never introduced itself, and enforces MAX_HIRED = 12", () => {
     const { desk } = setup();
 
     expect(desk.hire("ghost")).toBe("not-found");
-    for (let i = 0; i < 12; i += 1) {
+    for (let i = 0; i < MAX_HIRED; i += 1) {
       desk.takeFromRelay([pending(`h${String(i)}`, `N${String(i)}`)]);
-      desk.hire(`h${String(i)}`);
+      expect(desk.hire(`h${String(i)}`)).toBe("ok");
     }
     desk.takeFromRelay([pending("late", "Late")]);
 
-    expect(desk.hire("late")).toBe("ok");
+    expect(desk.hire("late")).toBe("limit-reached");
+    expect(desk.view().hired).toHaveLength(MAX_HIRED);
+    expect(desk.view().waiting.map((r) => r.agentId)).toEqual(["late"]);
+  });
+
+  it("introduces a valid local agent as pending, emits hires_changed, and publishes to relay", () => {
+    const { desk, team, told, sent } = setup();
+    const calls: { record: HireRecord; introduced: boolean }[] = [];
+    const stored = new Map<string, HireRecord>();
+    const bus = new InProcessEventBus<OfficeMessage>();
+    bus.subscribe((m) => told.push(m));
+    const localDesk = new HireDesk({
+      book: { load: () => [...stored.values()], save: (r) => void stored.set(r.agentId, r) },
+      bus,
+      fileAgents: () => FILE_TEAM,
+      loadSeats: () => new Map(),
+      saveSeats: () => undefined,
+      team: [],
+      seats: new Map(),
+      now: () => 1_000,
+      publish: (r, introduced) => void calls.push({ record: r, introduced }),
+    });
+
+    const outcome = localDesk.introduce(intro("playtester", { name: "Sam", title: "QA helper" }));
+
+    expect(outcome).toBe("taken");
+    expect(localDesk.view().waiting).toHaveLength(1);
+    expect(localDesk.view().waiting[0]?.name).not.toBe("Sam");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.introduced).toBe(true);
+    expect(calls[0]?.record.status).toBe("pending");
+    expect(told.some((m) => m.kind === "hires_changed")).toBe(true);
+    expect(team.map((m) => m.agentId)).toEqual(["generalist", "builder"]);
+    expect(desk.view().waiting).toEqual([]);
+    expect(sent).toEqual([]);
+  });
+
+  it("refuses local introductions for fileAgents, hired, and retired ids", () => {
+    const { desk } = setup();
+    desk.takeFromRelay([pending("hired-one"), pending("retired-one")]);
+    desk.hire("hired-one");
+    desk.hire("retired-one");
+    desk.letGo("retired-one");
+
+    expect(desk.introduce(intro("builder"))).toBe("already-known");
+    expect(desk.introduce(intro("hired-one"))).toBe("already-known");
+    expect(desk.introduce(intro("retired-one"))).toBe("already-known");
+  });
+
+  it("replaces an existing pending intro without using a new slot and enforces MAX_WAITING = 5", () => {
+    const { desk } = setup();
+    for (let i = 0; i < MAX_WAITING; i += 1) {
+      expect(desk.introduce(intro(`w${String(i)}`, { name: `W${String(i)}` }))).toBe("taken");
+    }
+
+    expect(desk.introduce(intro("sixth", { name: "Sixth" }))).toBe("too-many-waiting");
+    expect(desk.view().waiting).toHaveLength(MAX_WAITING);
+    expect(desk.introduce(intro("w0", { name: "W0", title: "Updated" }))).toBe("taken");
+    expect(desk.view().waiting).toHaveLength(MAX_WAITING);
+    expect(desk.view().waiting.find((r) => r.agentId === "w0")?.introduction.title).toBe("Updated");
   });
 
   it("lets the owner rename (to a free name only), change the look and switch the fun budget", () => {

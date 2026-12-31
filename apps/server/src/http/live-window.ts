@@ -7,10 +7,12 @@ import {
   MODEL_NAME,
   MODEL_TOOL,
   parseAlerts,
+  parseHireAction,
   isFeatureName,
   roleOfKey,
   STAGES,
   type ChatLine,
+  type HireAction,
   type Stage,
   type LifeView,
   type NeedsYouAlerts,
@@ -28,6 +30,7 @@ import type { DesksView } from "../seats/office-desks.ts";
 import type { OfficeMessage } from "../bus/office-messages.ts";
 import type { AlertSettings } from "../alerts/alert-settings.ts";
 import type { FeatureDesk } from "../work/feature-desk.ts";
+import { applyHireAction, type HiresPort } from "../hires/hire-action.ts";
 import { parseReleasePress, type Releases } from "../release/releases.ts";
 import type { ProjectNameSettings } from "../project-names/project-names.ts";
 import type { AgentDraft, AgentLibrary } from "../agent-library/agent-library.ts";
@@ -88,6 +91,8 @@ export interface LiveWindowDeps {
   readonly device?: string;
   /** Rosa's releases. Only a window can press Release, Not now, Check again or edit (never an HTTP route). */
   readonly releases?: Releases;
+  /** Hired agents and waiting introductions. Only a window can hire, decline, rename, or let go. */
+  readonly hires?: HiresPort;
   /** Open approvals the window may answer, when answering from the office is on. */
   readonly questions?: QuestionDesk;
   /** Free-time choices (local-free-time-choices). Left out, the window's wishes are ignored. */
@@ -214,6 +219,18 @@ function parseJson(text: string): Record<string, unknown> | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** Your owner action on a waiting introduction or hired teammate from a live office window. */
+export function parseHireActionMessage(
+  text: string,
+): { readonly agentId: string; readonly action: HireAction } | undefined {
+  const message = parseJson(text);
+  if (message?.type !== "hire_action") return undefined;
+  const { agentId, action } = message;
+  if (typeof agentId !== "string" || !AGENT_ID.test(agentId)) return undefined;
+  const parsed = parseHireAction(action);
+  return parsed === undefined ? undefined : { agentId, action: parsed };
 }
 
 /** An agent id as the roster and the notes write it. */
@@ -506,6 +523,7 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       ...(deps.desks !== undefined ? { desks: deps.desks.view() } : {}),
       ...(deps.questions !== undefined ? { questions: deps.questions.questions() } : {}),
       ...(deps.releases !== undefined ? { releases: deps.releases.view() } : {}),
+      ...(deps.hires !== undefined ? { hires: deps.hires.view() } : {}),
       budget: deps.budget?.() ?? OFF,
       cloudCrew: cloudCrewFlag(deps),
       ...(deps.life !== undefined ? { life: deps.life.view() } : {}),
@@ -555,6 +573,8 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (message.kind === "alerts_changed") send({ type: "alerts", alerts: message.alerts });
       if (message.kind === "releases_changed" && deps.releases !== undefined)
         send({ type: "releases", releases: deps.releases.view() });
+      if (message.kind === "hires_changed" && deps.hires !== undefined)
+        send({ type: "hires", hires: deps.hires.view() });
       if (message.kind === "joins_changed" && deps.officeCode !== undefined)
         send({ type: "office_code", officeCode: deps.officeCode.view() });
       if (message.kind === "agent_library_changed" && deps.library !== undefined) {
@@ -608,6 +628,12 @@ export function handleLiveWindow(socket: LiveSocket, deps: LiveWindowDeps): void
       if (releasePress !== undefined && deps.releases !== undefined) {
         // Only this window message counts as the owner's press; a failure leaves the card as it was.
         void deps.releases.press(releasePress).catch(() => undefined);
+        return;
+      }
+      const hireAction = deps.hires === undefined ? undefined : parseHireActionMessage(text);
+      if (hireAction !== undefined && deps.hires !== undefined) {
+        const outcome = applyHireAction(deps.hires, hireAction.agentId, hireAction.action);
+        send({ type: "hire_action_result", agentId: hireAction.agentId, outcome });
         return;
       }
       const modelAction = deps.modelRules === undefined ? undefined : parseModelAction(text);
