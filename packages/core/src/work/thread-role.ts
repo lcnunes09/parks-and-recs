@@ -19,6 +19,7 @@ export const ROLE_TAGS: ReadonlyMap<string, ThreadRole> = new Map<string, Thread
   ["qa tester", { skill: "qa-tester" }],
   ["release keeper", { skill: "release-keeper" }],
   ["generalist", { skill: "generalist" }],
+  ["coordinator", { skill: "generalist" }],
 ]);
 
 /** Each role's name as screens write it ("QA tester"), by the teammate id the role seats. */

@@ -2004,3 +2004,36 @@ describe("standInTitle", () => {
     expect(standInTitle("Generalist", "x")).toBeUndefined();
   });
 });
+
+describe("opted-in sanitized topic title fallback", () => {
+  it("prefers explicit title over topic, falls back to topic when title is absent, and keeps Needs fixing when both are absent", () => {
+    const withBoth = panel({
+      threads: { lone: [lone({ title: "Explicit title", topic: "Fallback topic" })], waiting: [] },
+    }).groups[0]?.rows[0];
+    expect(withBoth?.title).toBe("Explicit title");
+    expect(withBoth?.titleMissing).toBeUndefined();
+
+    const topicOnly = panel({
+      threads: { lone: [lone({ topic: "Ship hire cards" })], waiting: [] },
+    }).groups[0]?.rows[0];
+    expect(topicOnly?.title).toBe("Ship hire cards");
+    expect(topicOnly?.titleMissing).toBeUndefined();
+    expect(topicOnly?.fixWords).toBeUndefined();
+
+    const neither = panel({
+      threads: { lone: [lone({ roleMissing: true })], waiting: [] },
+    }).groups[0]?.rows[0];
+    expect(neither?.title).toBe("Needs fixing: no title and no role");
+    expect(neither?.titleMissing).toBe(true);
+  });
+
+  it("renders a delegating coordinator with no explicit title/role and opted-in topic cleanly", () => {
+    const coordinator = panel({
+      threads: { lone: [lone({ topic: "Coordinate PR 567" })], waiting: [] },
+    }).groups[0]?.rows[0];
+    expect(coordinator?.title).toBe("Coordinate PR 567");
+    expect(coordinator?.titleMissing).toBeUndefined();
+    expect(coordinator?.roleMissing).toBeUndefined();
+    expect(coordinator?.fixWords).toBeUndefined();
+  });
+});

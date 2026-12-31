@@ -634,6 +634,8 @@ function loneRow(
       thread.project,
       names,
       holderRow === undefined ? undefined : teammateRole(holderRow, rows),
+      undefined,
+      thread.topic,
     ),
     project: thread.project,
     state,
@@ -726,18 +728,25 @@ function titleAndFixing(
   names: ProjectNames,
   role?: string,
   feature?: string,
+  topic?: string,
 ): Pick<PanelRow, "title" | "titleMissing" | "standIn" | "projectMissing" | "fixWords"> {
   const own = new Map(Object.entries(names)).get(project);
   const projectMissing = project === UNKNOWN_PROJECT && (own === undefined || own === "");
-  const parts = missingParts({ title: title === undefined, role: roleMissing, project: projectMissing });
-  // A thread with no title but a known role shows that role in its place; the quiet line still says the title was not read.
-  const standIn = title === undefined && !roleMissing ? standInTitle(role, feature) : undefined;
+  const cleanTopic = nonEmpty(topic);
+  const resolvedTitle = title ?? cleanTopic;
+  const parts = missingParts({
+    title: resolvedTitle === undefined,
+    role: roleMissing,
+    project: projectMissing,
+  });
+  // A thread with no title (or opted-in topic) but a known role shows that role in its place.
+  const standIn = resolvedTitle === undefined && !roleMissing ? standInTitle(role, feature) : undefined;
   return {
-    title: title ?? standIn ?? fixingLine(parts),
-    ...(title === undefined ? { titleMissing: true as const } : {}),
+    title: resolvedTitle ?? standIn ?? fixingLine(parts),
+    ...(resolvedTitle === undefined ? { titleMissing: true as const } : {}),
     ...(standIn !== undefined ? { standIn: true as const } : {}),
     ...(projectMissing ? { projectMissing: true as const } : {}),
-    ...((title !== undefined || standIn !== undefined) && parts.length > 0
+    ...((resolvedTitle !== undefined || standIn !== undefined) && parts.length > 0
       ? { fixWords: fixingLine(parts) }
       : {}),
   };
