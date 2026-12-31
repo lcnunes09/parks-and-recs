@@ -89,6 +89,12 @@ function endOf(item: OpenCandidate, facts: PullRequestFacts): PullRequestFact | 
   return last;
 }
 
+/** True when any pull request linked to the row is explicitly known to be open. */
+function hasOpenPullRequest(item: OpenCandidate, facts: PullRequestFacts): boolean {
+  const refs = item.pullRequests ?? (item.pullRequest === undefined ? [] : [item.pullRequest]);
+  return refs.some((ref) => facts.get(ref.toLowerCase())?.state === "open");
+}
+
 /** Whether, and why, one piece of work belongs in the Archive right now. Undefined means it stays at home. */
 export function archiveReasonOf(
   item: OpenCandidate,
@@ -112,6 +118,8 @@ export function archiveReasonOf(
     const again = item.lastNewsAt !== undefined && item.lastNewsAt > item.publishedAt + RELEASE_GRACE_MS;
     if (!again) return { reason: "published", at: item.publishedAt };
   }
+  // A row with any open linked pull request stays visible regardless of reply or waiting quiet timers.
+  if (hasOpenPullRequest(item, facts)) return undefined;
   // Quiet time: a row with a pull request keeps the long period and, when it only sits quiet, is settled by the pull
   // request alone. A row with none and nothing to ask the owner leaves sooner (clear-stale-rows).
   const hasPullRequest = (item.pullRequests?.length ?? 0) > 0 || item.pullRequest !== undefined;

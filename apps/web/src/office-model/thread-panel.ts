@@ -374,6 +374,7 @@ function candidatesOf(
       ...calm(key),
       ...(news !== undefined ? { lastNewsAt: news } : {}),
       ...(r.pullRequest !== undefined ? { pullRequest: r.pullRequest } : {}),
+      ...(r.pullRequests !== undefined && r.pullRequests.length > 0 ? { pullRequests: r.pullRequests } : {}),
     });
   }
   return out;
