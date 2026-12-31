@@ -52,6 +52,7 @@ describe("the office's icon", () => {
       name: string;
       short_name: string;
       start_url: string;
+      scope: string;
       display: string;
       icons: { src: string; sizes: string; type: string }[];
     };
@@ -60,7 +61,8 @@ describe("the office's icon", () => {
       name: "Parks & Recs office",
       short_name: "Parks & Recs",
       start_url: "/",
-      display: "browser",
+      scope: "/",
+      display: "standalone",
     });
     expect(manifest.icons.map((icon) => icon.sizes)).toEqual(["192x192", "512x512"]);
     for (const icon of manifest.icons) {
