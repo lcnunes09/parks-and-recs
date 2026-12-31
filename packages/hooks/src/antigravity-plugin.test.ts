@@ -73,6 +73,10 @@ describe("buildAntigravityPluginFiles", () => {
     const rules = files.get("rules/AGENTS.md") ?? "";
     expect(rules.startsWith("---")).toBe(false);
     expect(rules).toContain("Role: <role>");
+    expect(rules).toContain("docs/introduce-an-agent.md");
+    expect(rules).toContain("office:introduce-agent");
+    expect(rules).toContain("team/roster.yaml");
+    expect(rules).toContain("never approve yourself");
     expect(files.get("agents/builder.md")).toContain("You are the Builder.");
   });
 });

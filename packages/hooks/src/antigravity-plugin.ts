@@ -118,6 +118,7 @@ const SHARED_RULES = `# Parks & Recs team rules
 - Never commit secrets, tokens, or keys.
 - Before presenting any pull request or finished code change to the owner, always delegate it to \`reviewer\` (and \`qa-tester\` for user-facing changes) first, and resolve any findings before handing off.
 - When a phase ends, write a short hand-off note naming the next role, the feature, and where the result is.
+- To propose or introduce a new agent for this project, read \`docs/introduce-an-agent.md\` in the parks-and-recs repo and run \`office:introduce-agent\`; never edit \`team/roster.yaml\` and never approve yourself.
 `;
 
 export interface AntigravityPluginInput {
