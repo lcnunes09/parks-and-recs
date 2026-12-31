@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { REPLY_GRACE_MS } from "../state/work-states.ts";
 import {
   ARCHIVE_AFTER_MS,
   MERGE_GRACE_MS,
@@ -358,5 +359,74 @@ describe("answered and quiet rows with no pull request leave sooner (clear-stale
     const old = answered({ lastNewsAt: NOW - 2 * HOUR });
     expect(archiveReasonOf(old, NOW, noFacts)?.reason).toBe("quiet");
     expect(archiveReasonOf({ ...old, lastNewsAt: NOW - 1 * MIN }, NOW, noFacts)).toBeUndefined();
+  });
+});
+
+describe("keeping threads with an open pull request visible", () => {
+  const MIN = 60_000;
+  const openFacts = new Map([
+    ["o/r#10", { state: "open" as const }],
+    ["o/r#11", { state: "merged" as const, at: NOW - 1 * HOUR }],
+  ]);
+  const allEndedFacts = new Map([
+    ["o/r#10", { state: "merged" as const, at: NOW - 30 * MIN }],
+    ["o/r#11", { state: "closed" as const, at: NOW - 1 * HOUR }],
+  ]);
+
+  it("keeps an answered row with an open PR visible past REPLY_GRACE_MS and STALE_ANSWER_MS", () => {
+    const item = {
+      key: "a",
+      waiting: false,
+      idle: true,
+      needsOwner: false,
+      answered: true,
+      pullRequest: "o/r#10",
+      lastNewsAt: NOW - 2 * HOUR,
+    };
+
+    expect(archiveReasonOf(item, NOW, openFacts)).toBeUndefined();
+  });
+
+  it("keeps a waiting row with an open PR visible past ARCHIVE_AFTER_MS", () => {
+    const item = {
+      key: "w",
+      waiting: true,
+      pullRequest: "o/r#10",
+      lastNewsAt: NOW - 48 * HOUR,
+    };
+
+    expect(archiveReasonOf(item, NOW, openFacts)).toBeUndefined();
+  });
+
+  it("keeps a row with one merged PR and one open PR visible until all PRs end", () => {
+    const item = {
+      key: "m",
+      waiting: true,
+      pullRequests: ["o/r#11", "o/r#10"],
+      lastNewsAt: NOW - 48 * HOUR,
+    };
+
+    expect(archiveReasonOf(item, NOW, openFacts)).toBeUndefined();
+    expect(archiveReasonOf(item, NOW, allEndedFacts)).toEqual({
+      reason: "merged",
+      at: NOW - 30 * MIN,
+    });
+  });
+
+  it("still archives an answered row with no PR at REPLY_GRACE_MS", () => {
+    const item = {
+      key: "plain",
+      waiting: false,
+      idle: true,
+      needsOwner: false,
+      answered: true,
+      lastNewsAt: NOW - REPLY_GRACE_MS,
+    };
+
+    expect(archiveReasonOf(item, NOW, noFacts)).toEqual({
+      reason: "quiet",
+      at: NOW,
+      after: REPLY_GRACE_MS,
+    });
   });
 });

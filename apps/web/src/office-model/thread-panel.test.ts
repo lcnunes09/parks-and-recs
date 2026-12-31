@@ -2037,3 +2037,52 @@ describe("opted-in sanitized topic title fallback", () => {
     expect(coordinator?.fixWords).toBeUndefined();
   });
 });
+
+describe("keeping threads with an open pull request visible", () => {
+  it("keeps an answered agent row visible when any of its pullRequests is open", () => {
+    const result = buildThreadPanel({
+      rows: changed("builder", {
+        state: "replied",
+        lastHeardAt: NOW - 120 * MIN,
+        since: NOW - 120 * MIN,
+        pullRequest: "o/r#11",
+        pullRequests: ["o/r#11", "o/r#10"],
+      }),
+      features: [],
+      threads: NO_THREADS,
+      names: {},
+      now: NOW,
+      pullRequestFacts: new Map([
+        ["o/r#11", { state: "merged", at: NOW - 60 * MIN }],
+        ["o/r#10", { state: "open" }],
+      ]),
+    });
+
+    expect(result.groups.flatMap((g) => g.rows).some((r) => r.key === "agent:builder")).toBe(true);
+    expect(result.archived.some((a) => a.row.key === "agent:builder")).toBe(false);
+  });
+
+  it("keeps a feature row visible while a PR linked from one of its steps is open", () => {
+    const result = buildThreadPanel({
+      rows: team,
+      features: [
+        feature({
+          name: "hire-cards",
+          waiting: "review",
+          working: [],
+          lastSeenAt: NOW - 48 * 60 * MIN,
+          pullRequests: ["o/r#567"],
+        }),
+      ],
+      threads: NO_THREADS,
+      names: {},
+      now: NOW,
+      pullRequestFacts: new Map([["o/r#567", { state: "open" }]]),
+    });
+
+    expect(
+      result.groups.flatMap((g) => g.rows).some((r) => r.key === "feature:parks-and-recs/hire-cards"),
+    ).toBe(true);
+    expect(result.archived.some((a) => a.row.key === "feature:parks-and-recs/hire-cards")).toBe(false);
+  });
+});
