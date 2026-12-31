@@ -2027,6 +2027,27 @@ describe("opted-in sanitized topic title fallback", () => {
     expect(neither?.titleMissing).toBe(true);
   });
 
+  it("prefers firstTopic over a newer mutable topic when falling back for the thread title", () => {
+    const multiTurn = panel({
+      threads: {
+        lone: [lone({ firstTopic: "Fix login button", topic: "WOW thanks!" })],
+        waiting: [],
+      },
+    }).groups[0]?.rows[0];
+    expect(multiTurn?.title).toBe("Fix login button");
+    expect(multiTurn?.titleMissing).toBeUndefined();
+    expect(multiTurn?.fixWords).toBeUndefined();
+
+    const withExplicitTitle = panel({
+      threads: {
+        lone: [lone({ title: "Explicit title", firstTopic: "Fix login button", topic: "WOW thanks!" })],
+        waiting: [],
+      },
+    }).groups[0]?.rows[0];
+    expect(withExplicitTitle?.title).toBe("Explicit title");
+    expect(withExplicitTitle?.titleMissing).toBeUndefined();
+  });
+
   it("renders a delegating coordinator with no explicit title/role and opted-in topic cleanly", () => {
     const coordinator = panel({
       threads: { lone: [lone({ topic: "Coordinate PR 567" })], waiting: [] },

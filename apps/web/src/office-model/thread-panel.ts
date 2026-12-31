@@ -636,7 +636,7 @@ function loneRow(
       names,
       holderRow === undefined ? undefined : teammateRole(holderRow, rows),
       undefined,
-      thread.topic,
+      thread.firstTopic ?? thread.topic,
     ),
     project: thread.project,
     state,

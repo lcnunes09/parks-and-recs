@@ -475,6 +475,45 @@ describe("session facts", () => {
     expect(stateOf("builder", cleared, T0 + 2).topic).toBeUndefined();
   });
 
+  it("keeps firstTopic sticky across follow-up prompts even when topic changes or clears", () => {
+    const events = [
+      event("prompt_received", { at: T0, topic: "Fix login button" }),
+      event("tool_started", { at: T0 + 1 }),
+      event("prompt_received", { at: T0 + 2, topic: "WOW thanks!" }),
+      event("prompt_received", { at: T0 + 3 }),
+    ];
+    const sessionAfter = (slice: AgentEvent[]) =>
+      [...slice.reduce(applyEvent, emptyEngineState()).sessions.values()][0];
+
+    const afterFirst = sessionAfter(events.slice(0, 2));
+    expect(afterFirst?.firstTopic).toBe("Fix login button");
+    expect(afterFirst?.topic).toBe("Fix login button");
+
+    const afterFollowUp = sessionAfter(events.slice(0, 3));
+    expect(afterFollowUp?.firstTopic).toBe("Fix login button");
+    expect(afterFollowUp?.topic).toBe("WOW thanks!");
+
+    const afterEmptyPrompt = sessionAfter(events);
+    expect(afterEmptyPrompt?.firstTopic).toBe("Fix login button");
+    expect(afterEmptyPrompt?.topic).toBeUndefined();
+  });
+
+  it("sets firstTopic from the first non-empty topic if earlier prompts had none", () => {
+    const events = [
+      event("prompt_received", { at: T0 }),
+      event("prompt_received", { at: T0 + 1, topic: "" }),
+      event("prompt_received", { at: T0 + 2, topic: "Ship hire cards" }),
+      event("prompt_received", { at: T0 + 3, topic: "Nice work!" }),
+    ];
+    const sessionAfter = (slice: AgentEvent[]) =>
+      [...slice.reduce(applyEvent, emptyEngineState()).sessions.values()][0];
+
+    expect(sessionAfter(events.slice(0, 2))?.firstTopic).toBeUndefined();
+    const after = sessionAfter(events);
+    expect(after?.firstTopic).toBe("Ship hire cards");
+    expect(after?.topic).toBe("Nice work!");
+  });
+
   it("Two sessions told apart: shows the facts of the session that decided the state", () => {
     const events = [
       event("session_started", { sessionId: "a", sessionName: "Fix login" }),

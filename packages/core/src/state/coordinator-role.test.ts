@@ -49,8 +49,29 @@ describe("uniform coordinator delegation rule", () => {
       const [lone] = loneRowsFrom(state, clock(T0 + 3_000), roster);
       expect(lone?.roleMissing).toBeUndefined();
       expect(lone?.topic).toBe("Ship hire cards");
+      expect(lone?.firstTopic).toBe("Ship hire cards");
     },
   );
+
+  it("keeps lone row firstTopic pinned to the initial prompt across follow-up turns", () => {
+    let state = emptyEngineState();
+    state = applyEvent(
+      state,
+      makeEvent("claude_code_hook", "prompt_received", T0, { topic: "Fix login button" }),
+    );
+    state = applyEvent(
+      state,
+      makeEvent("claude_code_hook", "subagent_started", T0 + 1_000, { helper: "builder" }),
+    );
+    state = applyEvent(
+      state,
+      makeEvent("claude_code_hook", "prompt_received", T0 + 2_000, { topic: "WOW thanks!" }),
+    );
+
+    const [lone] = loneRowsFrom(state, clock(T0 + 3_000), roster);
+    expect(lone?.firstTopic).toBe("Fix login button");
+    expect(lone?.topic).toBe("WOW thanks!");
+  });
 
   it("still flags an unlabelled session that never delegates with roleMissing", () => {
     let state = emptyEngineState();
