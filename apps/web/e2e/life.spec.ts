@@ -32,19 +32,21 @@ test("you walk on a click but not on a drag; an agent called back to work ends a
   const sent: string[] = [];
   page.on("request", (request) => sent.push(request.url()));
 
-  // Dragging is not walking.
+  // Dragging is not walking. Drag and click on the open lawn (bottom-left of the lot, clear of desks,
+  // wandering agents and name tags) so the click reaches WalkableFloor instead of selecting an agent
+  // (which closes the You card and stops the click from reaching the floor).
   await openYouCard(page);
   const you = page.getByRole("dialog", { name: "You" });
   await expect(you).toContainText("At your desk");
-  await page.mouse.move(900, 450);
+  await page.mouse.move(520, 820);
   await page.mouse.down();
-  await page.mouse.move(980, 470, { steps: 5 });
+  await page.mouse.move(600, 840, { steps: 5 });
   await page.mouse.up();
   await page.waitForTimeout(1_500);
   await expect(you).toContainText("At your desk");
 
   // Click to walk: the office moves you in its next second.
-  await page.mouse.click(900, 450);
+  await page.mouse.click(520, 820);
   await expect(you).toContainText(/Walking|Out and about/, { timeout: 5_000 });
   await page.keyboard.press("Escape");
 
