@@ -73,6 +73,8 @@ describe("buildAntigravityPluginFiles", () => {
     const rules = files.get("rules/AGENTS.md") ?? "";
     expect(rules.startsWith("---")).toBe(false);
     expect(rules).toContain("Role: <role>");
+    expect(rules).toContain("invoke_subagent");
+    expect(rules).toContain("short descriptive task label");
     expect(rules).toContain("docs/introduce-an-agent.md");
     expect(rules).toContain("office:introduce-agent");
     expect(rules).toContain("team/roster.yaml");

@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import type { AgentRow } from "../store/office-store.ts";
 import {
   buildThreadPanel,
+  isBareRoleLabel,
   isWorkingRow,
   panelCounts,
   phaseWords,
   readableName,
   standInTitle,
+  titleAndFixing,
   visibleGroups,
   workingIn,
   type ThreadPanelInput,
@@ -2056,6 +2058,118 @@ describe("opted-in sanitized topic title fallback", () => {
     expect(coordinator?.titleMissing).toBeUndefined();
     expect(coordinator?.roleMissing).toBeUndefined();
     expect(coordinator?.fixWords).toBeUndefined();
+  });
+});
+
+describe("descriptive thread titles for bare role labels", () => {
+  it("falls back to firstTopic when a lone thread title is only a bare role label", () => {
+    for (const bareRole of [
+      "Builder",
+      "builder",
+      "Reviewer",
+      "QA tester",
+      "Spec writer",
+      "UX designer",
+      "Release keeper",
+      "Quick fix",
+      "Generalist",
+      "Extra Generalist",
+      "Coordinator",
+    ]) {
+      const [row] =
+        panel({
+          threads: {
+            lone: [
+              lone({
+                title: bareRole,
+                firstTopic: "Auth token refresh fix",
+                topic: "thanks!",
+                teammate: "builder",
+              }),
+            ],
+            waiting: [],
+          },
+        }).groups[0]?.rows ?? [];
+      expect(row?.title, `bare role "${bareRole}"`).toBe("Auth token refresh fix");
+      expect(row?.titleMissing).toBeUndefined();
+      expect(row?.standIn).toBeUndefined();
+      expect(row?.fixWords).toBeUndefined();
+    }
+  });
+
+  it("prefers a formatted feature over bare role label and raw firstTopic when titleAndFixing receives a feature", () => {
+    const resolved = titleAndFixing(
+      "Builder",
+      false,
+      "parks-and-recs",
+      {},
+      "Builder",
+      "auth-token-fix",
+      "hey can you help with this?",
+    );
+    expect(resolved).toEqual({ title: "Auth token fix" });
+
+    const [waitingRow] =
+      panel({
+        threads: {
+          lone: [],
+          waiting: [
+            {
+              sessionId: "w-bare",
+              project: "parks-and-recs",
+              skill: "reviewer",
+              since: NOW - MIN,
+              sessionName: "Reviewer",
+            },
+          ],
+        },
+      }).groups[0]?.rows ?? [];
+    expect(waitingRow?.title).toBe("Reviewer");
+    expect(waitingRow?.standIn).toBe(true);
+    expect(waitingRow?.fixWords).toBeUndefined();
+  });
+
+  it("identifies bare role labels case-insensitively and ignores descriptive titles", () => {
+    expect(isBareRoleLabel("Builder")).toBe(true);
+    expect(isBareRoleLabel("  extra   generalist ")).toBe(true);
+    expect(isBareRoleLabel("QA-tester")).toBe(true);
+    expect(isBareRoleLabel("Auth Token Fix")).toBe(false);
+    expect(isBareRoleLabel("PR #42 Review")).toBe(false);
+    expect(isBareRoleLabel(undefined)).toBe(false);
+  });
+
+  it("keeps a descriptive task title as the headline even when topic exists", () => {
+    const [row] =
+      panel({
+        threads: {
+          lone: [
+            lone({
+              title: "PR #42 Review",
+              firstTopic: "hey can you check this?",
+              teammate: "reviewer",
+            }),
+          ],
+          waiting: [],
+        },
+      }).groups[0]?.rows ?? [];
+    expect(row?.title).toBe("PR #42 Review");
+    expect(row?.standIn).toBeUndefined();
+    expect(row?.titleMissing).toBeUndefined();
+    expect(row?.fixWords).toBeUndefined();
+  });
+
+  it("falls back to the role stand-in without a duplicate no-title warning when bare role has no topic", () => {
+    const [row] =
+      panel({
+        threads: {
+          lone: [lone({ title: "Builder", teammate: "builder" })],
+          waiting: [],
+        },
+      }).groups[0]?.rows ?? [];
+    expect(row?.title).toBe("Builder");
+    expect(row?.standIn).toBe(true);
+    expect(row?.titleMissing).toBeUndefined();
+    expect(row?.fixWords).toBeUndefined();
   });
 });
 

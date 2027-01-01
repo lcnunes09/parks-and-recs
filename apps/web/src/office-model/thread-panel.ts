@@ -31,7 +31,10 @@ import {
   type ProjectAliases,
   type ProjectNames,
   type WaitingThread,
+  ROLE_NAMES,
+  ROLE_TAGS,
   ROLE_TO_STAGE,
+  roleKeyOfTag,
   type Stage,
   type ThreadBoard,
   type WaitingWords,
@@ -716,13 +719,34 @@ function fixingLine(parts: readonly string[]): string {
   return `Needs fixing: ${head.length === 0 ? (last ?? "") : `${head.join(", ")} and ${last ?? ""}`}`;
 }
 
+const BARE_ROLE_NAMES: ReadonlySet<string> = new Set([
+  ...[...ROLE_TAGS.keys()].map((k) => k.toLowerCase()),
+  ...[...ROLE_NAMES.values()].map((v) => v.toLowerCase()),
+]);
+
+/** Whether a thread title is only a bare role label (e.g. "Builder", "Extra Generalist"), not a task title. */
+export function isBareRoleLabel(text: string | undefined): boolean {
+  if (text === undefined) return false;
+  const normalized = text
+    .trim()
+    .replace(/[\s_-]+/g, " ")
+    .toLowerCase();
+  if (normalized === "") return false;
+  const stripped = normalized.replace(/^extra\s+/, "");
+  return BARE_ROLE_NAMES.has(stripped) || roleKeyOfTag(stripped) !== undefined;
+}
+
 /**
  * What a row says when its thread reported no title (show-real-thread-titles, section 20.4 of the Team Area Threads
  * drawing): a plain warning, never a branch name, a project name or a made-up label. A thread with a title but no
  * role or no project name gets the same quiet line under its state instead. The project counts as missing only for
  * the reserved project the owner has not named; it is never an alert and adds to no count.
+ *
+ * When a thread's title is only a bare role label (e.g. "Builder" or "Reviewer"), prefer a formatted feature name
+ * over both the bare role label and raw firstTopic; otherwise prefer a sanitized firstTopic; otherwise fall back to
+ * the role stand-in without adding a duplicate "no title" warning when the role is already known.
  */
-function titleAndFixing(
+export function titleAndFixing(
   title: string | undefined,
   roleMissing: boolean,
   project: string,
@@ -733,8 +757,37 @@ function titleAndFixing(
 ): Pick<PanelRow, "title" | "titleMissing" | "standIn" | "projectMissing" | "fixWords"> {
   const own = new Map(Object.entries(names)).get(project);
   const projectMissing = project === UNKNOWN_PROJECT && (own === undefined || own === "");
+  const cleanTitle = nonEmpty(title);
   const cleanTopic = nonEmpty(topic);
-  const resolvedTitle = title ?? cleanTopic;
+  const bareRoleTitle = cleanTitle !== undefined && isBareRoleLabel(cleanTitle);
+  if (bareRoleTitle) {
+    const cleanFeature = nonEmpty(feature);
+    const featureLabel =
+      cleanFeature !== undefined && cleanFeature.toLowerCase() !== "none"
+        ? readableName(cleanFeature)
+        : undefined;
+    const preferred = featureLabel ?? cleanTopic;
+    const parts = missingParts({
+      title: false,
+      role: roleMissing,
+      project: projectMissing,
+    });
+    if (preferred !== undefined) {
+      return {
+        title: preferred,
+        ...(projectMissing ? { projectMissing: true as const } : {}),
+        ...(parts.length > 0 ? { fixWords: fixingLine(parts) } : {}),
+      };
+    }
+    const standIn = !roleMissing ? standInTitle(role, feature) : undefined;
+    return {
+      title: standIn ?? cleanTitle,
+      ...(standIn !== undefined ? { standIn: true as const } : {}),
+      ...(projectMissing ? { projectMissing: true as const } : {}),
+      ...(parts.length > 0 ? { fixWords: fixingLine(parts) } : {}),
+    };
+  }
+  const resolvedTitle = cleanTitle ?? cleanTopic;
   const parts = missingParts({
     title: resolvedTitle === undefined,
     role: roleMissing,
