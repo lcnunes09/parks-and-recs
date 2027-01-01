@@ -17,17 +17,40 @@ let office: TestOffice;
 test.beforeAll(async () => {
   test.setTimeout(90_000);
   service = createServer((request, response) => {
-    response.writeHead(200, { "content-type": "application/json" });
     if (request.url === "/v1/models") {
+      response.writeHead(200, { "content-type": "application/json" });
       response.end(JSON.stringify({ data: [{ id: "qwen3:14b" }] }));
       return;
     }
-    response.end(
-      JSON.stringify({
-        choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ wish: WISH }) } }],
-        usage: { prompt_tokens: 10, completion_tokens: 5 },
-      }),
-    );
+    let body = "";
+    request.setEncoding("utf8");
+    request.on("data", (chunk: string) => {
+      body += chunk;
+    });
+    request.on("end", () => {
+      let schemaName = "wish";
+      try {
+        const parsed = JSON.parse(body) as { response_format?: { json_schema?: { name?: string } } };
+        if (typeof parsed.response_format?.json_schema?.name === "string") {
+          schemaName = parsed.response_format.json_schema.name;
+        }
+      } catch {
+        // Leave schemaName as "wish".
+      }
+      // Answer banter/invite ("lines") requests with a valid line too: returning a wish shape
+      // makes LocalFun treat the service as "unusable" for 5 minutes, starving the wish request.
+      const content =
+        schemaName === "lines"
+          ? { lines: [{ speaker: "generalist", text: "Fancy a quick break?" }] }
+          : { wish: WISH };
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(
+        JSON.stringify({
+          choices: [{ finish_reason: "stop", message: { content: JSON.stringify(content) } }],
+          usage: { prompt_tokens: 10, completion_tokens: 5 },
+        }),
+      );
+    });
   });
   await new Promise<void>((resolve) => service.listen(0, "127.0.0.1", resolve));
   const { port } = service.address() as { port: number };
