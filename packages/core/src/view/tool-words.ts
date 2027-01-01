@@ -33,6 +33,7 @@ const TOOL_PHRASES: ReadonlyMap<string, string> = new Map([
   ["exit_plan_mode", "Finishing a plan"],
   ["update_steps", "Updating its to-do list"],
   ["update_focus", "Updating its status"],
+  ["generate_image", "Generating an image"],
 ]);
 
 /** Connector (MCP server) names people know, in their usual spelling. Keys are lower case. */

@@ -76,7 +76,8 @@ function cwdOf(fields: Record<string, unknown>): string | undefined {
 /**
  * Builds an allow-listed activity note from one Antigravity camelCase hook payload.
  * Reads ONLY `conversationId`, `cwd`/`workspacePaths`, `modelName`, `invocationNum`, `toolCall.name`,
- * `toolCall.args.TypeName` (strictly for `invoke_subagent`, matched against `rosterIds`), and `lastUserInput`
+ * `toolCall.args.TypeName` (strictly for `invoke_subagent`, matched against `rosterIds`),
+ * `toolCall.args.Role` (strictly on `PreToolUse` of `invoke_subagent`, sanitized to 48 chars), and `lastUserInput`
  * (strictly on `PreInvocation` when `invocationNum === 0`, passed only to `firstLinesOf()` and discarded).
  * Never sends prompts, replies, code, commands, file paths, transcripts, or secrets.
  */
@@ -112,6 +113,8 @@ export function antigravityToEvent(
       if (hookName === "PostToolUse") return null;
       type = "subagent_started";
       helper = typeName;
+    }
+    if (hookName === "PreToolUse") {
       subagentTitle = subagentTitleOf(args === undefined ? undefined : textField(args, "Role"));
     }
   }

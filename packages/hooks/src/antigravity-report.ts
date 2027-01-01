@@ -15,22 +15,22 @@ const HANDOFF_TTL_MS = 15_000;
 
 interface HandoffEntry {
   readonly project: string;
-  readonly role: string;
+  readonly role?: string;
   readonly title?: string;
   readonly at: number;
 }
 
 export interface ClaimedHandoff {
-  readonly role: string;
+  readonly role?: string;
   readonly title?: string;
 }
 
 export interface SubagentHandoffStore {
-  readonly record: (project: string, role: string, at: number, title?: string) => void;
+  readonly record: (project: string, role: string | undefined, at: number, title?: string) => void;
   readonly claim: (project: string, at: number) => ClaimedHandoff | undefined;
 }
 
-/** Tiny role-only FIFO store so a child subagent's SessionStart inherits the parent's invoke_subagent TypeName and short Role title. */
+/** Tiny FIFO store so a child subagent's SessionStart inherits the parent's invoke_subagent TypeName (if on the roster) and short Role title. */
 export function fileHandoffStore(path: string): SubagentHandoffStore {
   const load = (nowMs: number): HandoffEntry[] => {
     try {
@@ -42,8 +42,9 @@ export function fileHandoffStore(path: string): SubagentHandoffStore {
         const row = entry as Record<string, unknown>;
         return (
           typeof row.project === "string" &&
-          typeof row.role === "string" &&
+          (row.role === undefined || typeof row.role === "string") &&
           (row.title === undefined || typeof row.title === "string") &&
+          (row.role !== undefined || row.title !== undefined) &&
           typeof row.at === "number" &&
           nowMs - row.at <= HANDOFF_TTL_MS
         );
@@ -63,7 +64,12 @@ export function fileHandoffStore(path: string): SubagentHandoffStore {
   return {
     record(project, role, at, title) {
       const entries = load(at);
-      entries.push({ project, role, ...(title !== undefined ? { title } : {}), at });
+      entries.push({
+        project,
+        ...(role !== undefined ? { role } : {}),
+        ...(title !== undefined ? { title } : {}),
+        at,
+      });
       save(entries);
     },
     claim(project, at) {
@@ -73,7 +79,10 @@ export function fileHandoffStore(path: string): SubagentHandoffStore {
       const [found] = entries.splice(index, 1);
       save(entries);
       if (found === undefined) return undefined;
-      return { role: found.role, ...(found.title !== undefined ? { title: found.title } : {}) };
+      return {
+        ...(found.role !== undefined ? { role: found.role } : {}),
+        ...(found.title !== undefined ? { title: found.title } : {}),
+      };
     },
   };
 }
@@ -131,12 +140,18 @@ export async function runAntigravityReporter(deps: AntigravityReporterDeps): Pro
       if (roleKey !== undefined) {
         deps.handoff?.record(event.project, roleKey, now.getTime(), event.sessionName);
       }
+    } else if (
+      event.type === "tool_started" &&
+      event.tool === "invoke_subagent" &&
+      event.sessionName !== undefined
+    ) {
+      deps.handoff?.record(event.project, undefined, now.getTime(), event.sessionName);
     } else if (event.type === "session_started" && event.role === undefined) {
       const claimed = deps.handoff?.claim(event.project, now.getTime());
       if (claimed !== undefined) {
         event = {
           ...event,
-          role: claimed.role,
+          ...(claimed.role !== undefined ? { role: claimed.role } : {}),
           ...(event.sessionName === undefined && claimed.title !== undefined
             ? { sessionName: claimed.title }
             : {}),
