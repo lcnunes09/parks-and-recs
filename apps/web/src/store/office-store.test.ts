@@ -732,4 +732,13 @@ describe("projects shown under another (match-project-name-and-titles)", () => {
     expect(store.getState().projectAliases).toEqual({});
     expect(store.getState().showUnderRefused).toBeUndefined();
   });
+
+  it("keeps hidden projects from snapshot and project_hidden updates", () => {
+    const store = createOfficeStore();
+    store.getState().apply({ type: "snapshot", agents: [], team: [], projectHidden: ["ng-cli"] });
+    expect(store.getState().projectHidden).toEqual(["ng-cli"]);
+
+    store.getState().apply({ type: "project_hidden", hidden: [] });
+    expect(store.getState().projectHidden).toEqual([]);
+  });
 });

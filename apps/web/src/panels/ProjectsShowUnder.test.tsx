@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { row } from "../test-support/rows.ts";
 import { ProjectsTab } from "./ProjectsTab.tsx";
@@ -83,6 +83,54 @@ describe("ProjectsTab: show under", () => {
     expect(screen.getByText("Hidden projects (1)")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Show ng-cli in Projects" }));
     expect(onSetHidden).toHaveBeenLastCalledWith("ng-cli", false);
+  });
+
+  it("hides from RenameForm, pauses the undo toast on hover/focus, and auto-dismisses it", () => {
+    vi.useFakeTimers();
+    try {
+      const onSetHidden = vi.fn();
+      const { rerender } = render(
+        <ProjectsTab rows={rows} heard={heard} now={NOW} onRename={vi.fn()} onSetHidden={onSetHidden} />,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Hide ng-cli from Projects" }));
+      expect(onSetHidden).toHaveBeenCalledWith("ng-cli", true);
+      const toast = screen.getByRole("status");
+
+      fireEvent.mouseEnter(toast);
+      act(() => {
+        vi.advanceTimersByTime(6_500);
+      });
+      expect(screen.getByRole("status")).toBeDefined();
+
+      fireEvent.mouseLeave(toast);
+      fireEvent.focus(toast);
+      act(() => {
+        vi.advanceTimersByTime(6_500);
+      });
+      expect(screen.getByRole("status")).toBeDefined();
+
+      fireEvent.blur(toast);
+      act(() => {
+        vi.advanceTimersByTime(6_500);
+      });
+      expect(screen.queryByRole("status")).toBeNull();
+
+      rerender(
+        <ProjectsTab
+          rows={rows}
+          heard={heard}
+          now={NOW}
+          hidden={["next-game", "ng-cli"]}
+          onSetHidden={onSetHidden}
+        />,
+      );
+      expect(
+        screen.getByText("All projects are hidden. Open Hidden projects below to bring one back."),
+      ).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("does not offer a project that holds others to be shown under another (no chains)", () => {

@@ -25,7 +25,9 @@ test("Projects remembers: parks-and-recs shows with its last work even when nobo
   await office.post("tool_started", "builder", { tool: "Read", project: "budget-app", occurredAt: longAgo });
 
   await page.getByRole("tab", { name: "Projects" }).click();
-  const card = page.getByRole("heading", { level: 3, name: "parks-and-recs" }).locator("..");
+  const card = page.locator("ul.projects > li", {
+    has: page.getByRole("heading", { level: 3, name: "parks-and-recs" }),
+  });
   await expect(card).toContainText("Last work 2 h ago");
   await expect(card).toContainText("Nobody working here right now");
   // Past 30 days the office forgets a project.
