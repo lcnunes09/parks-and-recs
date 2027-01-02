@@ -33,6 +33,7 @@ describe("toolWords: what a tool step means, in plain words", () => {
     ["exit_plan_mode", "Finishing a plan"],
     ["update_steps", "Updating its to-do list"],
     ["update_focus", "Updating its status"],
+    ["generate_image", "Generating an image"],
   ])("Antigravity %s → %s", (tool, words) => {
     expect(toolWords(tool)).toBe(words);
   });

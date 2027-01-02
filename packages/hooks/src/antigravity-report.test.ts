@@ -95,10 +95,15 @@ describe("runAntigravityReporter", () => {
   });
 
   it("hands the parent invoke_subagent TypeName and Role title to the next child SessionStart in the same project", async () => {
-    const queue: { project: string; role: string; title?: string; at: number }[] = [];
+    const queue: { project: string; role?: string; title?: string; at: number }[] = [];
     const handoff = {
-      record: (project: string, role: string, at: number, title?: string) => {
-        queue.push({ project, role, ...(title !== undefined ? { title } : {}), at });
+      record: (project: string, role: string | undefined, at: number, title?: string) => {
+        queue.push({
+          project,
+          ...(role !== undefined ? { role } : {}),
+          ...(title !== undefined ? { title } : {}),
+          at,
+        });
       },
       claim: (project: string) => {
         const idx = queue.findIndex((e) => e.project === project);
@@ -106,7 +111,10 @@ describe("runAntigravityReporter", () => {
         const found = queue.splice(idx, 1)[0];
         return found === undefined
           ? undefined
-          : { role: found.role, ...(found.title !== undefined ? { title: found.title } : {}) };
+          : {
+              ...(found.role !== undefined ? { role: found.role } : {}),
+              ...(found.title !== undefined ? { title: found.title } : {}),
+            };
       },
     };
     const parent = harness(
@@ -138,6 +146,50 @@ describe("runAntigravityReporter", () => {
       sessionName: "Hire Cards Builder",
     });
   });
+
+  it.each([
+    ["image-generator", "Image Generator"],
+    ["quick-fix", "Quick Fix"],
+  ])(
+    "hands a non-roster invoke_subagent (%s) Role title to the next child SessionStart without forging a role",
+    async (typeName, roleTitle) => {
+      const dir = mkdtempSync(join(tmpdir(), "ag-handoff-title-only-"));
+      try {
+        const handoff = fileHandoffStore(join(dir, "handoff.json"));
+        const parent = harness(
+          JSON.stringify({
+            conversationId: "parent-2",
+            cwd: "/repo/parks-and-recs",
+            toolCall: {
+              name: "invoke_subagent",
+              args: { TypeName: typeName, Role: roleTitle, Prompt: "secret" },
+            },
+          }),
+          { hookName: "PreToolUse", handoff },
+        );
+        await parent.run();
+        expect(parent.sent[0]).toMatchObject({
+          type: "tool_started",
+          tool: "invoke_subagent",
+          sessionName: roleTitle,
+        });
+        expect(parent.sent[0]).not.toHaveProperty("helper");
+
+        const child = harness(JSON.stringify({ conversationId: "child-2", cwd: "/repo/parks-and-recs" }), {
+          hookName: "SessionStart",
+          handoff,
+        });
+        await child.run();
+        expect(child.sent[0]).toMatchObject({
+          type: "session_started",
+          sessionName: roleTitle,
+        });
+        expect(child.sent[0]).not.toHaveProperty("role");
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 });
 
 describe("fileHandoffStore", () => {
@@ -163,6 +215,8 @@ describe("fileHandoffStore", () => {
       writeFileSync(path, JSON.stringify({ not: "an array" }), "utf8");
       expect(store.claim("parks-and-recs", 25_000)).toBeUndefined();
       writeFileSync(path, JSON.stringify([{ project: 1, role: "builder", at: 25_000 }]), "utf8");
+      expect(store.claim("parks-and-recs", 25_000)).toBeUndefined();
+      writeFileSync(path, JSON.stringify([{ project: "parks-and-recs", at: 25_000 }]), "utf8");
       expect(store.claim("parks-and-recs", 25_000)).toBeUndefined();
     } finally {
       rmSync(dir, { recursive: true, force: true });

@@ -140,6 +140,29 @@ describe("antigravityToEvent (add-antigravity-agent)", () => {
     expect(event).not.toHaveProperty("helper");
   });
 
+  it("forwards a sanitized short Role title for non-roster invoke_subagent without forging helper or leaking Prompt", () => {
+    const longRole = `Image Generator ${"x".repeat(60)}`;
+    const event = antigravityToEvent(
+      "PreToolUse",
+      {
+        conversationId: "conv-parent",
+        cwd: "/home/me/parks-and-recs",
+        toolCall: {
+          name: "invoke_subagent",
+          args: { TypeName: "image-generator", Role: longRole, Prompt: "TOP SECRET PROMPT" },
+        },
+      },
+      ctx(),
+    );
+    expect(event).toMatchObject({
+      type: "tool_started",
+      tool: "invoke_subagent",
+      sessionName: longRole.slice(0, 48).trim(),
+    });
+    expect(event).not.toHaveProperty("helper");
+    expect(JSON.stringify(event)).not.toContain("TOP SECRET");
+  });
+
   it("never leaks toolCall.args, transcriptPath, or artifactDirectoryPath", () => {
     const event = antigravityToEvent(
       "PreToolUse",
