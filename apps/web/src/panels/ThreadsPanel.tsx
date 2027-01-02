@@ -61,7 +61,6 @@ export interface ThreadsPanelProps {
   readonly questions?: readonly Question[];
   readonly onAnswer?: AnswerQuestion;
   readonly onApproveFeature?: (project: string, feature: string, stage: string) => void;
-  readonly onChooseRole?: (sessionId: string, role: string) => void;
   /** Opens the Archive page. Left out, the column draws no Archive link. */
   readonly onOpenArchive?: () => void;
   /** Opens the Board's Teammates view. Left out, there is no link. */
@@ -268,9 +267,6 @@ function Row({
           {row.agentLine.newer !== undefined && <span className="agent-newer"> · {row.agentLine.newer}</span>}
         </p>
       )}
-      {row.roleMissing === true && props.onChooseRole !== undefined && row.sessionId !== undefined && (
-        <RolePicker title={row.title} sessionId={row.sessionId} onChooseRole={props.onChooseRole} />
-      )}
       <Steps row={row} />
       {row.holder !== undefined && holderRow !== undefined && (
         <p className="holder">
@@ -329,16 +325,6 @@ function NoDesk({ facts }: { readonly facts: NonNullable<PanelRow["noDesk"]> }) 
   );
 }
 
-/** The six roles you can choose for a thread that named none, as the closed list keys them (never guessed). */
-const ROLE_CHOICES: readonly (readonly [key: string, name: string])[] = [
-  ["spec writer", "Spec writer"],
-  ["builder", "Builder"],
-  ["reviewer", "Reviewer"],
-  ["qa tester", "QA tester"],
-  ["release keeper", "Release keeper"],
-  ["ux designer", "UX designer"],
-];
-
 /** The warning triangle of a "Needs fixing" line: words carry the meaning, the mark only helps the eye. */
 function FixMark(): ReactElement {
   return (
@@ -346,45 +332,6 @@ function FixMark(): ReactElement {
       <path d="M8 1.8 15 14H1z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
       <path d="M8 6v4M8 11.6v.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
-  );
-}
-
-/**
- * One tap per role, always visible on a "Role not chosen" row however many there are (section 13 of the Team Area
- * Threads design). A tap sends the choice and the row says so at once; the office then seats the thread on that
- * teammate and keeps the choice on every computer.
- */
-function RolePicker({
-  title,
-  sessionId,
-  onChooseRole,
-}: {
-  readonly title: string;
-  readonly sessionId: string;
-  readonly onChooseRole: (sessionId: string, role: string) => void;
-}) {
-  const [chose, setChose] = useState<string | undefined>(undefined);
-  if (chose !== undefined) {
-    return <p className="role-chose">You chose {chose}. The same on your other computers.</p>;
-  }
-  return (
-    <div className="role-pick" role="group" aria-label={`Choose a role for ${title}`}>
-      <span className="role-pick-label">Choose a role</span>
-      <div className="role-buttons">
-        {ROLE_CHOICES.map(([key, name]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => {
-              setChose(name);
-              onChooseRole(sessionId, key);
-            }}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }
 
