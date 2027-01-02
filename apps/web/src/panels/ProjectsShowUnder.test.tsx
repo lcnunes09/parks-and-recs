@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { row } from "../test-support/rows.ts";
 import { ProjectsTab } from "./ProjectsTab.tsx";
@@ -31,23 +31,106 @@ describe("ProjectsTab: show under", () => {
     expect([...select.options].map((o) => o.value)).toEqual(["", "next-game"]);
   });
 
-  it("merges two projects into one card, says what is also shown there, and undoes it", () => {
+  it("renders paired Linked repos pills with individual Unlink buttons and aggregates grouped features", () => {
     const onShowUnder = vi.fn();
     render(
       <ProjectsTab
         rows={rows}
-        heard={heard}
+        heard={[...heard, { name: "promo-site", lastNoteAt: NOW - 180_000 }]}
         now={NOW}
-        aliases={{ "ng-cli": "next-game" }}
+        aliases={{ "ng-cli": "next-game", "promo-site": "next-game" }}
         onShowUnder={onShowUnder}
+        features={[
+          {
+            project: "ng-cli",
+            name: "cli-refresh",
+            stage: "build",
+            steps: [{ stage: "build", seen: true, teammate: "extra:nova", working: true }],
+            working: ["extra:nova"],
+            lastSeenAt: NOW - 60_000,
+          },
+        ]}
       />,
     );
 
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["next-game"]);
-    expect(screen.getByText(/Also shown here: ng-cli/)).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Undo showing ng-cli here" }));
+    expect(screen.getByText("Linked repos (2)")).toBeDefined();
+    expect(screen.getByText("cli-refresh")).toBeDefined();
+    expect(screen.getByText("from ng-cli")).toBeDefined();
+    expect(screen.getByText(/Nova working/)).toBeDefined();
 
+    fireEvent.click(screen.getByRole("button", { name: "Unlink ng-cli from next-game" }));
     expect(onShowUnder).toHaveBeenCalledWith("ng-cli", "");
+  });
+
+  it("hides a project with an undo toast and restores it from Hidden projects", () => {
+    const onSetHidden = vi.fn();
+    const { rerender } = render(
+      <ProjectsTab rows={rows} heard={heard} now={NOW} onSetHidden={onSetHidden} />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide ng-cli from Projects" }));
+    expect(onSetHidden).toHaveBeenCalledWith("ng-cli", true);
+    expect(screen.getByRole("status").textContent).toContain('Hid "ng-cli"');
+
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(onSetHidden).toHaveBeenLastCalledWith("ng-cli", false);
+
+    rerender(
+      <ProjectsTab rows={rows} heard={heard} now={NOW} hidden={["ng-cli"]} onSetHidden={onSetHidden} />,
+    );
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["next-game"]);
+    expect(screen.getByText("Hidden projects (1)")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Show ng-cli in Projects" }));
+    expect(onSetHidden).toHaveBeenLastCalledWith("ng-cli", false);
+  });
+
+  it("hides from RenameForm, pauses the undo toast on hover/focus, and auto-dismisses it", () => {
+    vi.useFakeTimers();
+    try {
+      const onSetHidden = vi.fn();
+      const { rerender } = render(
+        <ProjectsTab rows={rows} heard={heard} now={NOW} onRename={vi.fn()} onSetHidden={onSetHidden} />,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Hide ng-cli from Projects" }));
+      expect(onSetHidden).toHaveBeenCalledWith("ng-cli", true);
+      const toast = screen.getByRole("status");
+
+      fireEvent.mouseEnter(toast);
+      act(() => {
+        vi.advanceTimersByTime(6_500);
+      });
+      expect(screen.getByRole("status")).toBeDefined();
+
+      fireEvent.mouseLeave(toast);
+      fireEvent.focus(toast);
+      act(() => {
+        vi.advanceTimersByTime(6_500);
+      });
+      expect(screen.getByRole("status")).toBeDefined();
+
+      fireEvent.blur(toast);
+      act(() => {
+        vi.advanceTimersByTime(6_500);
+      });
+      expect(screen.queryByRole("status")).toBeNull();
+
+      rerender(
+        <ProjectsTab
+          rows={rows}
+          heard={heard}
+          now={NOW}
+          hidden={["next-game", "ng-cli"]}
+          onSetHidden={onSetHidden}
+        />,
+      );
+      expect(
+        screen.getByText("All projects are hidden. Open Hidden projects below to bring one back."),
+      ).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("does not offer a project that holds others to be shown under another (no chains)", () => {

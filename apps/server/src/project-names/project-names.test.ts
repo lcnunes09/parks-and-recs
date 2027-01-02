@@ -86,4 +86,33 @@ describe("ProjectNameSettings (spec: tidy-office-panels, Rename a project)", () 
 
     expect(second.view()).toEqual({ unknown: "Taxes" });
   });
+
+  it("hides and restores projects, persists across restart, refuses unknown projects, and emits project_hidden_changed", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "hidden-")), "office.db");
+    const bus = new InProcessEventBus<OfficeMessage>();
+    const heard: OfficeMessage[] = [];
+    bus.subscribe((message) => heard.push(message));
+    const first = new ProjectNameSettings({
+      book: open(path),
+      bus,
+      projects: () => ["parks-and-recs", "unknown"],
+    });
+
+    expect(first.hidden()).toEqual([]);
+    expect(first.setHidden("nope", true)).toEqual({ ok: false, reason: "unknown-project" });
+    expect(first.setHidden("unknown", true)).toEqual({ ok: true });
+    expect(first.hidden()).toEqual(["unknown"]);
+    expect(heard).toEqual([{ kind: "project_hidden_changed", hidden: ["unknown"] }]);
+    books[0]?.close();
+    books.length = 0;
+
+    const second = new ProjectNameSettings({
+      book: open(path),
+      bus,
+      projects: () => ["parks-and-recs", "unknown"],
+    });
+    expect(second.hidden()).toEqual(["unknown"]);
+    expect(second.setHidden("unknown", false)).toEqual({ ok: true });
+    expect(second.hidden()).toEqual([]);
+  });
 });

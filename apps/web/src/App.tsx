@@ -163,6 +163,8 @@ export interface AppProps {
   readonly onRenameProject?: (project: string, name: string) => void;
   /** Shows a project under another's name, or undoes it with an empty target ("Show under"). */
   readonly onShowProjectUnder?: (project: string, target: string) => void;
+  /** Hides or restores a project on the Projects tab (reversible; deletes no events). */
+  readonly onSetProjectHidden?: (project: string, hidden: boolean) => void;
   /** What the Office code card and the join requests can ask of the office. Left out (as in tests), they only show. */
   readonly officeCodeActions?: OfficeCodeActions;
   /** Local fun's switches and Check (local-fun-writer). Left out, the card only shows its state. */
@@ -209,6 +211,7 @@ export function App({
   onLibraryEdit,
   onRenameProject,
   onShowProjectUnder,
+  onSetProjectHidden,
   officeCodeActions,
   localFunActions,
   freeTimeActions,
@@ -279,6 +282,7 @@ export function App({
   const heardProjects = useStore(store, (s) => s.projects);
   const projectNames = useStore(store, (s) => s.projectNames);
   const projectAliases = useStore(store, (s) => s.projectAliases);
+  const projectHidden = useStore(store, (s) => s.projectHidden);
   const refusedShowUnder = useStore(store, (s) => s.showUnderRefused);
   const refusedRename = useStore(store, (s) => s.renameRefused);
   // Without office life (as in most tests) a still, empty life store stands in, so the hooks below always run.
@@ -653,6 +657,8 @@ export function App({
                 {...(refusedRename ? { refused: refusedRename } : {})}
                 {...(onRenameProject ? { onRename: onRenameProject } : {})}
                 aliases={projectAliases}
+                hidden={projectHidden}
+                {...(onSetProjectHidden ? { onSetHidden: onSetProjectHidden } : {})}
                 {...(onShowProjectUnder ? { onShowUnder: onShowProjectUnder } : {})}
                 {...(refusedShowUnder ? { showUnderRefused: refusedShowUnder } : {})}
                 {...(heardProjects ? { heard: heardProjects } : {})}

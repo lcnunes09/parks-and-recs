@@ -58,6 +58,8 @@ export type OfficeMessage =
   | { readonly kind: "project_names_changed"; readonly names: ProjectNames }
   /** You showed a project under another's name, or undid it: every window groups the same way. */
   | { readonly kind: "project_aliases_changed"; readonly aliases: ProjectAliases }
+  /** You hid or restored a project on the Projects tab: every window updates live. */
+  | { readonly kind: "project_hidden_changed"; readonly hidden: readonly string[] }
   /** What is and is not connected changed, or you named an environment: windows get the new rows (connect-every-project). */
   | { readonly kind: "connections_changed" }
   /** A release card opened, changed or closed, or Rosa's board changed: windows get the new releases. */

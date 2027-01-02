@@ -753,6 +753,33 @@ describe("parseMessage: projects shown under another (match-project-name-and-tit
   });
 });
 
+describe("parseMessage: hidden projects (projects-page-redesign-and-hide)", () => {
+  it("reads hidden projects from snapshot and updates, keeping only strings", () => {
+    const snapshot = JSON.stringify({
+      type: "snapshot",
+      agents: [],
+      team: [],
+      projectHidden: ["ng-cli", 42],
+    });
+
+    expect(parseMessage(snapshot)).toMatchObject({ projectHidden: ["ng-cli"] });
+    expect(parseMessage(JSON.stringify({ type: "project_hidden", hidden: ["ng-cli"] }))).toEqual({
+      type: "project_hidden",
+      hidden: ["ng-cli"],
+    });
+    expect(parseMessage(JSON.stringify({ type: "project_hidden", hidden: [123] }))).toBeUndefined();
+    expect(parseMessage(JSON.stringify({ type: "project_hidden", hidden: "no" }))).toBeUndefined();
+  });
+
+  it("sends project_hide only when live", () => {
+    const h = harness();
+    h.connection.start();
+    expect(h.connection.setProjectHidden("ng-cli", true)).toBe(false);
+    h.last().handlers.onOpen();
+    expect(h.connection.setProjectHidden("ng-cli", true)).toBe(false);
+  });
+});
+
 describe("parseMessage: connections (connect-every-project)", () => {
   const connections = {
     rows: [{ kind: "computer-app", label: "Claude Code in Ubuntu", state: "connected" }],
