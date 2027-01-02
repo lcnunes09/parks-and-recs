@@ -3145,54 +3145,6 @@ a.thread-link {
   font-weight: 500;
 }
 
-.role-pick {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px dashed var(--line);
-}
-
-.role-pick-label,
-.role-chose {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.role-chose {
-  margin: 6px 0 0;
-}
-
-.role-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 4px;
-}
-
-.role-buttons button {
-  min-height: 30px;
-  padding: 3px 11px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--panel);
-  color: var(--ink);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.role-buttons button:focus-visible {
-  outline: 2px solid var(--green);
-  outline-offset: 2px;
-}
-
-/* On a phone the taps are 44px tall and wrap onto two rows. */
-@media (max-width: 640px) {
-  .role-buttons button {
-    min-height: 44px;
-    padding: 6px 14px;
-  }
-}
-
 .thread-row .holding-line {
   display: block;
   margin: 2px 0 0;

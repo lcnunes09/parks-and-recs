@@ -577,7 +577,6 @@ export function App({
           modelRules={modelRules}
           {...(onAnswer ? { onAnswer: answer } : {})}
           {...(onApproveFeature ? { onApproveFeature } : {})}
-          {...(onChooseRole ? { onChooseRole } : {})}
           joinRequests={officeCode.waiting}
           releases={releaseNeedsYou(releases)}
           releaseCards={releases}

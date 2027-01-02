@@ -54,7 +54,7 @@ test("choosing a role for a thread with no role seats it on that teammate and ke
   );
 });
 
-test("in the Threads panel a thread with no role is a slate dashed row with the role buttons always visible", async ({
+test("in the Threads panel a thread with no role is a slate dashed row with no inline role buttons", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -70,8 +70,7 @@ test("in the Threads panel a thread with no role is a slate dashed row with the 
   await expect(row).toContainText(/Needs fixing: no (title and no )?role/);
   const border = await row.evaluate((el) => getComputedStyle(el).borderTopStyle);
   expect(border).toBe("dashed");
-  await expect(row.getByRole("button", { name: "Reviewer" })).toBeVisible();
+  await expect(row.getByRole("group", { name: /Choose a role/ })).toHaveCount(0);
+  await expect(row.getByRole("button", { name: "Reviewer" })).toHaveCount(0);
   await page.screenshot({ path: "design-shots/desktop-holding-place.png" });
-  await row.getByRole("button", { name: "Reviewer" }).click();
-  await expect(panel.locator("article.thread-row.holding")).toHaveCount(0);
 });
