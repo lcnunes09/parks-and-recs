@@ -47,6 +47,7 @@ describe("uniform coordinator delegation rule", () => {
       expect(seated?.session.state.roleMissing).toBeUndefined();
 
       const [lone] = loneRowsFrom(state, clock(T0 + 3_000), roster);
+      expect(lone?.delegated).toBe(true);
       expect(lone?.roleMissing).toBeUndefined();
       expect(lone?.topic).toBe("Ship hire cards");
       expect(lone?.firstTopic).toBe("Ship hire cards");
@@ -82,6 +83,7 @@ describe("uniform coordinator delegation rule", () => {
     expect(seated?.session.state.roleMissing).toBe(true);
 
     const [lone] = loneRowsFrom(state, clock(T0 + 1_000), roster);
+    expect(lone?.delegated).toBeUndefined();
     expect(lone?.roleMissing).toBe(true);
     expect(lone?.topic).toBeUndefined();
   });

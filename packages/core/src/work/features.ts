@@ -489,6 +489,8 @@ export interface LoneRow {
   readonly waiting?: WaitingWords;
   /** Set when the thread named no role, so it sits at a holding place and the owner can choose one. */
   readonly roleMissing?: true;
+  /** Set when the thread delegates work to subagents (sticky once subagent_started is seen). */
+  readonly delegated?: true;
   /** When the thread started, in milliseconds since the epoch. */
   readonly since: number;
 }
@@ -536,6 +538,7 @@ export function loneRowsFrom(
       live: liveOf(state),
       ...(waiting !== undefined ? { waiting } : {}),
       ...(state.roleMissing === true ? { roleMissing: true as const } : {}),
+      ...(state.delegated === true ? { delegated: true as const } : {}),
       since: state.sessionSince,
     });
   }
