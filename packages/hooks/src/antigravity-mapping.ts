@@ -73,6 +73,15 @@ function cwdOf(fields: Record<string, unknown>): string | undefined {
   return undefined;
 }
 
+/** Reads `toolCall.args.TypeName` from an `invoke_subagent` hook payload, if present. */
+export function invokeSubagentTypeName(payload: unknown): string | undefined {
+  const fields = asRecord(payload);
+  const toolCall = fields === undefined ? undefined : asRecord(fields.toolCall);
+  if (toolCall === undefined || textField(toolCall, "name") !== "invoke_subagent") return undefined;
+  const args = asRecord(toolCall.args);
+  return args === undefined ? undefined : textField(args, "TypeName");
+}
+
 /**
  * Builds an allow-listed activity note from one Antigravity camelCase hook payload.
  * Reads ONLY `conversationId`, `cwd`/`workspacePaths`, `modelName`, `invocationNum`, `toolCall.name`,

@@ -147,49 +147,118 @@ describe("runAntigravityReporter", () => {
     });
   });
 
-  it.each([
-    ["image-generator", "Image Generator"],
-    ["quick-fix", "Quick Fix"],
-  ])(
-    "hands a non-roster invoke_subagent (%s) Role title to the next child SessionStart without forging a role",
-    async (typeName, roleTitle) => {
-      const dir = mkdtempSync(join(tmpdir(), "ag-handoff-title-only-"));
-      try {
-        const handoff = fileHandoffStore(join(dir, "handoff.json"));
-        const parent = harness(
-          JSON.stringify({
-            conversationId: "parent-2",
-            cwd: "/repo/parks-and-recs",
-            toolCall: {
-              name: "invoke_subagent",
-              args: { TypeName: typeName, Role: roleTitle, Prompt: "secret" },
-            },
-          }),
-          { hookName: "PreToolUse", handoff },
-        );
-        await parent.run();
-        expect(parent.sent[0]).toMatchObject({
-          type: "tool_started",
-          tool: "invoke_subagent",
-          sessionName: roleTitle,
-        });
-        expect(parent.sent[0]).not.toHaveProperty("helper");
+  it("hands a non-roster invoke_subagent (image-generator) Role title to the next child SessionStart without forging a role", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ag-handoff-title-only-"));
+    try {
+      const handoff = fileHandoffStore(join(dir, "handoff.json"));
+      const parent = harness(
+        JSON.stringify({
+          conversationId: "parent-2",
+          cwd: "/repo/parks-and-recs",
+          toolCall: {
+            name: "invoke_subagent",
+            args: { TypeName: "image-generator", Role: "Image Generator", Prompt: "secret" },
+          },
+        }),
+        { hookName: "PreToolUse", handoff },
+      );
+      await parent.run();
+      expect(parent.sent[0]).toMatchObject({
+        type: "tool_started",
+        tool: "invoke_subagent",
+        sessionName: "Image Generator",
+      });
+      expect(parent.sent[0]).not.toHaveProperty("helper");
 
-        const child = harness(JSON.stringify({ conversationId: "child-2", cwd: "/repo/parks-and-recs" }), {
-          hookName: "SessionStart",
-          handoff,
-        });
-        await child.run();
-        expect(child.sent[0]).toMatchObject({
-          type: "session_started",
-          sessionName: roleTitle,
-        });
-        expect(child.sent[0]).not.toHaveProperty("role");
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
-      }
-    },
-  );
+      const child = harness(JSON.stringify({ conversationId: "child-2", cwd: "/repo/parks-and-recs" }), {
+        hookName: "SessionStart",
+        handoff,
+      });
+      await child.run();
+      expect(child.sent[0]).toMatchObject({
+        type: "session_started",
+        sessionName: "Image Generator",
+      });
+      expect(child.sent[0]).not.toHaveProperty("role");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("hands a valid non-roster role tag (quick-fix) and Role title to the next child SessionStart without forging helper", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ag-handoff-quick-fix-"));
+    try {
+      const handoff = fileHandoffStore(join(dir, "handoff.json"));
+      const parent = harness(
+        JSON.stringify({
+          conversationId: "parent-3",
+          cwd: "/repo/parks-and-recs",
+          toolCall: {
+            name: "invoke_subagent",
+            args: { TypeName: "quick-fix", Role: "PR 581 CI Fix", Prompt: "secret" },
+          },
+        }),
+        { hookName: "PreToolUse", handoff },
+      );
+      await parent.run();
+      expect(parent.sent[0]).toMatchObject({
+        type: "tool_started",
+        tool: "invoke_subagent",
+        sessionName: "PR 581 CI Fix",
+      });
+      expect(parent.sent[0]).not.toHaveProperty("helper");
+
+      const child = harness(JSON.stringify({ conversationId: "child-3", cwd: "/repo/parks-and-recs" }), {
+        hookName: "SessionStart",
+        handoff,
+      });
+      await child.run();
+      expect(child.sent[0]).toMatchObject({
+        type: "session_started",
+        role: "quick fix",
+        sessionName: "PR 581 CI Fix",
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("hands a valid non-roster role tag (quick-fix) to the next child SessionStart even when Role title is omitted", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ag-handoff-quick-fix-no-title-"));
+    try {
+      const handoff = fileHandoffStore(join(dir, "handoff.json"));
+      const parent = harness(
+        JSON.stringify({
+          conversationId: "parent-4",
+          cwd: "/repo/parks-and-recs",
+          toolCall: {
+            name: "invoke_subagent",
+            args: { TypeName: "quick-fix", Prompt: "secret" },
+          },
+        }),
+        { hookName: "PreToolUse", handoff },
+      );
+      await parent.run();
+      expect(parent.sent[0]).toMatchObject({
+        type: "tool_started",
+        tool: "invoke_subagent",
+      });
+      expect(parent.sent[0]).not.toHaveProperty("helper");
+
+      const child = harness(JSON.stringify({ conversationId: "child-4", cwd: "/repo/parks-and-recs" }), {
+        hookName: "SessionStart",
+        handoff,
+      });
+      await child.run();
+      expect(child.sent[0]).toMatchObject({
+        type: "session_started",
+        role: "quick fix",
+      });
+      expect(child.sent[0]).not.toHaveProperty("sessionName");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("fileHandoffStore", () => {
