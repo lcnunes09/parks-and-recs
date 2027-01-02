@@ -53,10 +53,10 @@ for (const view of VIEWS) {
       await page.emulateMedia({ colorScheme: scheme });
       await open(page);
 
-      // The role row: slate dashed mark, the six buttons always visible.
+      // The role row: slate dashed mark, no inline role buttons.
       const row = page.locator("article.thread-row.holding").first();
       await expect(row).toContainText(/Needs fixing: no (title and no )?role/);
-      await expect(row.getByRole("button", { name: "Builder" })).toBeVisible();
+      await expect(row.getByRole("button", { name: "Builder" })).toHaveCount(0);
       await expect(page.locator(".role-line").first()).toContainText(/need a role|needs a role/);
       await page.screenshot({ path: `${SHOTS}/connections-${view.name}-${scheme}-role-row.png` });
 
