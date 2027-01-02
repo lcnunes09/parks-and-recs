@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseOfficeToken, parseRoster, roleKeyOfTag, type RunsIn } from "@parks-and-recs/core";
-import { antigravityToEvent } from "./antigravity-mapping.ts";
+import { antigravityToEvent, invokeSubagentTypeName } from "./antigravity-mapping.ts";
 import { DEFAULT_AGENT } from "./default-agent.ts";
 import { projectNameFor } from "./project-name.ts";
 import { portFrom, sharesTopic } from "./reporter.ts";
@@ -30,7 +30,7 @@ export interface SubagentHandoffStore {
   readonly claim: (project: string, at: number) => ClaimedHandoff | undefined;
 }
 
-/** Tiny FIFO store so a child subagent's SessionStart inherits the parent's invoke_subagent TypeName (if on the roster) and short Role title. */
+/** Tiny FIFO store so a child subagent's SessionStart inherits the parent's invoke_subagent role tag and short Role title. */
 export function fileHandoffStore(path: string): SubagentHandoffStore {
   const load = (nowMs: number): HandoffEntry[] => {
     try {
@@ -140,12 +140,11 @@ export async function runAntigravityReporter(deps: AntigravityReporterDeps): Pro
       if (roleKey !== undefined) {
         deps.handoff?.record(event.project, roleKey, now.getTime(), event.sessionName);
       }
-    } else if (
-      event.type === "tool_started" &&
-      event.tool === "invoke_subagent" &&
-      event.sessionName !== undefined
-    ) {
-      deps.handoff?.record(event.project, undefined, now.getTime(), event.sessionName);
+    } else if (event.type === "tool_started" && event.tool === "invoke_subagent") {
+      const roleKey = roleKeyOfTag(invokeSubagentTypeName(payload));
+      if (roleKey !== undefined || event.sessionName !== undefined) {
+        deps.handoff?.record(event.project, roleKey, now.getTime(), event.sessionName);
+      }
     } else if (event.type === "session_started" && event.role === undefined) {
       const claimed = deps.handoff?.claim(event.project, now.getTime());
       if (claimed !== undefined) {
