@@ -640,6 +640,7 @@ function loneRow(
       holderRow === undefined ? undefined : teammateRole(holderRow, rows),
       undefined,
       thread.firstTopic ?? thread.topic,
+      thread.delegated === true,
     ),
     project: thread.project,
     state,
@@ -754,18 +755,19 @@ export function titleAndFixing(
   role?: string,
   feature?: string,
   topic?: string,
+  delegated?: boolean,
 ): Pick<PanelRow, "title" | "titleMissing" | "standIn" | "projectMissing" | "fixWords"> {
   const own = new Map(Object.entries(names)).get(project);
   const projectMissing = project === UNKNOWN_PROJECT && (own === undefined || own === "");
   const cleanTitle = nonEmpty(title);
   const cleanTopic = nonEmpty(topic);
+  const cleanFeature = nonEmpty(feature);
+  const featureLabel =
+    cleanFeature !== undefined && cleanFeature.toLowerCase() !== "none"
+      ? readableName(cleanFeature)
+      : undefined;
   const bareRoleTitle = cleanTitle !== undefined && isBareRoleLabel(cleanTitle);
   if (bareRoleTitle) {
-    const cleanFeature = nonEmpty(feature);
-    const featureLabel =
-      cleanFeature !== undefined && cleanFeature.toLowerCase() !== "none"
-        ? readableName(cleanFeature)
-        : undefined;
     const preferred = featureLabel ?? cleanTopic;
     const parts = missingParts({
       title: false,
@@ -779,7 +781,11 @@ export function titleAndFixing(
         ...(parts.length > 0 ? { fixWords: fixingLine(parts) } : {}),
       };
     }
-    const standIn = !roleMissing ? standInTitle(role, feature) : undefined;
+    const standIn = !roleMissing
+      ? (standInTitle(role, feature) ?? (delegated === true ? "Coordinator" : undefined))
+      : delegated === true
+        ? "Coordinator"
+        : undefined;
     return {
       title: standIn ?? cleanTitle,
       ...(standIn !== undefined ? { standIn: true as const } : {}),
@@ -787,7 +793,20 @@ export function titleAndFixing(
       ...(parts.length > 0 ? { fixWords: fixingLine(parts) } : {}),
     };
   }
-  const resolvedTitle = cleanTitle ?? cleanTopic;
+  const resolvedTitle = cleanTitle ?? cleanTopic ?? (delegated === true ? featureLabel : undefined);
+  if (resolvedTitle === undefined && delegated === true) {
+    const parts = missingParts({
+      title: false,
+      role: roleMissing,
+      project: projectMissing,
+    });
+    return {
+      title: "Coordinator",
+      standIn: true as const,
+      ...(projectMissing ? { projectMissing: true as const } : {}),
+      ...(parts.length > 0 ? { fixWords: fixingLine(parts) } : {}),
+    };
+  }
   const parts = missingParts({
     title: resolvedTitle === undefined,
     role: roleMissing,

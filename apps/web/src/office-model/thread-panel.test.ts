@@ -2059,6 +2059,64 @@ describe("opted-in sanitized topic title fallback", () => {
     expect(coordinator?.roleMissing).toBeUndefined();
     expect(coordinator?.fixWords).toBeUndefined();
   });
+
+  it("shows Coordinator stand-in without a no-title warning when delegated is true and no title, feature, or topic exists", () => {
+    const coordinator = panel({
+      threads: { lone: [lone({ delegated: true })], waiting: [] },
+    }).groups[0]?.rows[0];
+    expect(coordinator).toMatchObject({ title: "Coordinator", standIn: true });
+    expect(coordinator?.titleMissing).toBeUndefined();
+    expect(coordinator?.fixWords).toBeUndefined();
+
+    const unknownProject = panel({
+      threads: { lone: [lone({ delegated: true, project: "unknown" })], waiting: [] },
+    }).groups[0]?.rows[0];
+    expect(unknownProject).toMatchObject({
+      title: "Coordinator",
+      standIn: true,
+      projectMissing: true,
+      fixWords: "Needs fixing: no project name",
+    });
+    expect(unknownProject?.titleMissing).toBeUndefined();
+  });
+
+  it("keeps explicit title, feature, and firstTopic higher priority than the Coordinator stand-in when delegated is true", () => {
+    const withTitle = panel({
+      threads: {
+        lone: [lone({ delegated: true, title: "Ship release", firstTopic: "Fix login" })],
+        waiting: [],
+      },
+    }).groups[0]?.rows[0];
+    expect(withTitle?.title).toBe("Ship release");
+    expect(withTitle?.standIn).toBeUndefined();
+    expect(withTitle?.titleMissing).toBeUndefined();
+
+    const withFirstTopic = panel({
+      threads: { lone: [lone({ delegated: true, firstTopic: "Coordinate PR 600" })], waiting: [] },
+    }).groups[0]?.rows[0];
+    expect(withFirstTopic?.title).toBe("Coordinate PR 600");
+    expect(withFirstTopic?.standIn).toBeUndefined();
+    expect(withFirstTopic?.titleMissing).toBeUndefined();
+
+    const withFeature = titleAndFixing(
+      undefined,
+      false,
+      "parks-and-recs",
+      {},
+      "Generalist",
+      "hire-cards",
+      undefined,
+      true,
+    );
+    expect(withFeature).toEqual({ title: "Hire cards" });
+
+    const bareRoleNoTopic = panel({
+      threads: { lone: [lone({ delegated: true, title: "Generalist" })], waiting: [] },
+    }).groups[0]?.rows[0];
+    expect(bareRoleNoTopic).toMatchObject({ title: "Coordinator", standIn: true });
+    expect(bareRoleNoTopic?.titleMissing).toBeUndefined();
+    expect(bareRoleNoTopic?.fixWords).toBeUndefined();
+  });
 });
 
 describe("descriptive thread titles for bare role labels", () => {
