@@ -11,10 +11,15 @@ link to GitHub.
 
 1. On GitHub: **Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token**.
 2. Resource owner: you. Repository access: **Only select repositories**, then pick this repository and any other you want the office to read (see "Which repositories are read").
-3. Permissions: **Pull requests: Read-only** (Metadata read-only is added for you). To also show whether checks
-   passed, add **Checks: Read-only** and **Commit statuses: Read-only** (see "Pull request health on rows" below).
-   Nothing else, and never a write permission.
-4. Choose a short expiry (90 days is fine) and copy the token (it starts with `github_pat_`).
+3. Permissions: **Pull requests: Read-only** (Metadata read-only is added for you). Nothing else, and never a write
+   permission. You can also add **Commit statuses: Read-only** for legacy commit statuses, but GitHub does **not**
+   offer a **Checks** permission on fine-grained tokens (searching `checks` shows "No items available"; GitHub
+   restricts `Checks` to GitHub Apps and Classic tokens). To read GitHub Actions check runs today, create a **Classic
+   token** (**Personal access tokens, Tokens (classic)**) with `repo` (or `public_repo` for public repositories only)
+   instead — noting that Classic tokens grant broader access than read-only fine-grained tokens, even though Parks &
+   Recs only ever sends `GET` requests (see "Pull request health on rows" below).
+4. Choose a short expiry (90 days is fine) and copy the token (it starts with `github_pat_` for a fine-grained
+   token, or `ghp_` for a Classic token).
 5. Save it on the computer that runs the office. Paste this into a terminal, then paste the token when it asks
    (nothing shows while you paste; press Enter). It replaces an older token line if there is one:
 
@@ -68,16 +73,20 @@ the tab count, and the office never fixes, updates, re-runs or merges anything b
 
 What each part needs:
 
-| What shows                                     | Token permission                                                             |
-| ---------------------------------------------- | ---------------------------------------------------------------------------- |
-| Needs an update from main                      | Pull requests: Read-only (already in the setup above)                        |
-| Checks failing, Checks running, Ready to merge | Pull requests, plus **Checks: Read-only** and **Commit statuses: Read-only** |
+| What shows                                     | Token permission                                                                                                                      |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Needs an update from main                      | Fine-grained token with **Pull requests: Read-only** (already in the setup above), or Classic `repo` / `public_repo`                  |
+| Legacy commit statuses only                    | Add **Commit statuses: Read-only** on a fine-grained token (does not include GitHub Actions check runs)                               |
+| Checks failing, Checks running, Ready to merge | **Classic token** with `repo` (or `public_repo` for public repositories only); GitHub does not expose `Checks` on fine-grained tokens |
 
-Without the two optional permissions nothing breaks: rows still show **Needs an update from main**, never "Checks
+Without a token that can read checks nothing breaks: rows still show **Needs an update from main**, never "Checks
 running", "Checks failing" or "Ready to merge" (the office will not guess), and the Control tower's "Pull requests on GitHub" card shows
-one quiet dashed note naming the repositories where checks cannot be read. To allow it, edit the token on GitHub
-(Settings, Developer settings, Fine-grained tokens, your token, Permissions), add the two read-only permissions, and
-save. The token string does not change, so there is nothing to paste again.
+one quiet dashed note naming the repositories where checks cannot be read. Fine-grained tokens cannot add `Checks`
+(searching for it shows "No items available"). To allow reading GitHub Actions check runs, create a Classic token
+(**Settings, Developer settings, Personal access tokens, Tokens (classic), Generate new token**) with `repo` (or
+`public_repo` for public repositories only), replace the token with step 5 above, and restart the office. Classic
+tokens grant broader access than read-only fine-grained tokens even though Parks & Recs only ever sends `GET`
+requests.
 
 Only `GET` requests are made. Check names, logs, reasons, titles and authors are never read into the office, only
 whether checks passed, failed or are running. Per reading it looks at no more than 20 open pull requests, each at most
@@ -90,12 +99,12 @@ An open pull request that the office could not read shows a quiet grey **Checks 
 (on a Threads row and on a Board card). It is not a result: it only means the office has no reading, so it never says
 a pull request is fine. Hover it, focus it, or tap it for the reason, and use the fix below:
 
-| Reason shown                                                 | What to do                                                                                           |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| The read token cannot see this repository.                   | Edit the token on GitHub and add that repository under "Repository access".                          |
-| The read token cannot read checks.                           | Add the two optional read-only permissions above (Checks, Commit statuses).                          |
-| Reading this pull request failed. The office will try again. | Nothing to do; it is tried again on the next reading.                                                |
-| Not read yet. It is next in line.                            | Nothing to do; each reading looks at 20 pull requests at most, so a busy project catches up in turn. |
+| Reason shown                                                 | What to do                                                                                                                                                           |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The read token cannot see this repository.                   | Edit the token on GitHub and add that repository under "Repository access".                                                                                          |
+| The read token cannot read checks.                           | Fine-grained tokens cannot include `Checks`. Use a Classic token with `repo` (or `public_repo` for public repos), save it with step 5 above, and restart the office. |
+| Reading this pull request failed. The office will try again. | Nothing to do; it is tried again on the next reading.                                                                                                                |
+| Not read yet. It is next in line.                            | Nothing to do; each reading looks at 20 pull requests at most, so a busy project catches up in turn.                                                                 |
 
 A pull request with conflicts keeps its **Needs an update from main** chip. The not-read line never counts in Needs
 you and makes no sound. The "Ready to merge" list counts only pull requests whose checks were read, and ends with
