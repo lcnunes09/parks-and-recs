@@ -92,6 +92,24 @@ describe("contrast", () => {
     });
   }
 
+  // Feature step chips and status pills on Projects tab (light and dark mode >= 4.5:1).
+  for (const scheme of ["light", "dark"] as const) {
+    for (const step of ["done", "now", "ready", "todo"] as const) {
+      it(`the feature step.${step} chip is readable (${scheme})`, () => {
+        expect(
+          ratio(token(`step-${step}-ink`, scheme), token(`step-${step}-bg`, scheme)),
+        ).toBeGreaterThanOrEqual(MIN);
+      });
+    }
+
+    it(`the waitfor and readyfor status pills are readable (${scheme})`, () => {
+      expect(ratio(token("orange-ink", scheme), token("ask-tint", scheme))).toBeGreaterThanOrEqual(MIN);
+      expect(
+        ratio(token("install-green", scheme), token("install-green-soft", scheme)),
+      ).toBeGreaterThanOrEqual(MIN);
+    });
+  }
+
   // The card's Project chip: solid soft yellow with near-black bold words, at least 7:1 in both looks.
   // The chip has one value for both looks (set once, in the light colours), so one check covers both.
   it("the Project chip's words are easy to read on its yellow in light and dark", () => {

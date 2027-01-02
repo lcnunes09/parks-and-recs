@@ -196,3 +196,32 @@ describe("Showing a project under another from a window (spec: match-project-nam
     expect(projectNames.aliases()).toEqual({});
   });
 });
+
+describe("Hiding and restoring a project from a window (projects-page-redesign-and-hide)", () => {
+  it("sends projectHidden in the initial snapshot and broadcasts project_hide changes live", async () => {
+    const { port, projectNames } = await setup();
+    projectNames.setHidden("unknown", true);
+    const laptop = await openWindow(port);
+    const phone = await openWindow(port);
+    await eventually(() => {
+      expect(laptop.received[0]).toMatchObject({ type: "snapshot", projectHidden: ["unknown"] });
+      expect(phone.received[0]).toMatchObject({ type: "snapshot", projectHidden: ["unknown"] });
+    });
+
+    laptop.socket.send(JSON.stringify({ type: "project_hide", project: "unknown", hidden: false }));
+    await eventually(() => {
+      expect(phone.received).toContainEqual({ type: "project_hidden", hidden: [] });
+      expect(laptop.received).toContainEqual({ type: "project_hidden", hidden: [] });
+    });
+    expect(projectNames.hidden()).toEqual([]);
+  });
+
+  it("ignores malformed project_hide messages", async () => {
+    const { port, projectNames } = await setup();
+    const { socket } = await openWindow(port);
+    socket.send(JSON.stringify({ type: "project_hide", project: "", hidden: true }));
+    socket.send(JSON.stringify({ type: "project_hide", project: "unknown", hidden: "yes" }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(projectNames.hidden()).toEqual([]);
+  });
+});

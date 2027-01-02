@@ -48,6 +48,19 @@
   --pr-running-ink: #3f5a75;
   --pr-running-fill: #eef2f6;
   --pr-running-edge: #7e93a8;
+  /* Feature step chips (projects-page-redesign-and-hide): readable in light and dark mode (>= 4.5:1). */
+  --step-done-bg: #e8f2ea;
+  --step-done-ink: #1f5c3a;
+  --step-done-edge: #9fd6a5;
+  --step-now-bg: #e3f0fb;
+  --step-now-ink: #1a4d8f;
+  --step-now-edge: #6ca4df;
+  --step-ready-bg: #eef5f0;
+  --step-ready-ink: #245c40;
+  --step-ready-edge: #2f6f4f;
+  --step-todo-bg: #f2f4f2;
+  --step-todo-ink: #4b5851;
+  --step-todo-edge: #c8d3cb;
   /* A row that needs fixing (no title or no role): yellow, dashed and marked, never the orange of an ask. */
   --radius: 12px;
   /* The Board's Threads | Teammates switch: track and pill, each with words that read on it. */
@@ -88,6 +101,18 @@
     --pr-failing-ink: #e6d5ab;
     --pr-failing-fill: #38301f;
     --pr-ready-ink: #8fd1a5;
+    --step-done-bg: #1f3a2c;
+    --step-done-ink: #9ce0b8;
+    --step-done-edge: #3f7a58;
+    --step-now-bg: #1b2b3b;
+    --step-now-ink: #a9cdf0;
+    --step-now-edge: #4c7cb0;
+    --step-ready-bg: #1d2d25;
+    --step-ready-ink: #8fd1a5;
+    --step-ready-edge: #5fa87c;
+    --step-todo-bg: #26302b;
+    --step-todo-ink: #b8c7be;
+    --step-todo-edge: #3d4c44;
     --pr-ready-fill: #1f3a2c;
     --pr-running-ink: #b9cde0;
     --pr-running-fill: #26303a;
@@ -1182,14 +1207,17 @@ code {
 
 .projects {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
 }
 
 .projects > li {
-  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
   border: 1px solid var(--line);
-  border-top: 6px solid;
+  border-top: 5px solid;
   border-radius: 16px;
   background: var(--panel);
 }
@@ -2338,53 +2366,63 @@ code {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 0 8px;
-  border: 1px solid var(--line);
+  padding: 2px 9px;
+  border: 1px solid var(--step-todo-edge);
   border-radius: 999px;
-  background: #fff;
-  font-size: 0.72rem;
+  background: var(--step-todo-bg);
+  color: var(--step-todo-ink);
+  font-size: 0.75rem;
+  line-height: 1.35;
   white-space: nowrap;
 }
 
 .step.done {
-  background: #eef3ef;
-  color: #2f4f3a;
+  background: var(--step-done-bg);
+  color: var(--step-done-ink);
+  border-color: var(--step-done-edge);
 }
 
 .step.now {
-  border-color: #2f7de1;
-  color: #1d4f9a;
+  background: var(--step-now-bg);
+  border-color: var(--step-now-edge);
+  color: var(--step-now-ink);
   font-weight: 600;
 }
 
 .step.ready {
+  background: var(--step-ready-bg);
   border-style: dashed;
-  border-color: #2f6f4f;
-  color: #2f6f4f;
+  border-color: var(--step-ready-edge);
+  color: var(--step-ready-ink);
   font-weight: 600;
 }
 
 .step.todo {
-  color: var(--muted);
+  background: var(--step-todo-bg);
+  border-color: var(--step-todo-edge);
+  color: var(--step-todo-ink);
 }
 
 .waitfor,
 .readyfor {
   display: inline-block;
-  padding: 0 8px;
+  padding: 2px 9px;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
+  line-height: 1.35;
   font-weight: 600;
 }
 
 .waitfor {
-  background: #fdece4;
-  color: #b23c0c;
+  background: var(--ask-tint);
+  color: var(--orange-ink);
+  border: 1px solid color-mix(in srgb, var(--orange) 40%, transparent);
 }
 
 .readyfor {
-  background: #e6f2ea;
-  color: #2f6f4f;
+  background: var(--install-green-soft);
+  color: var(--install-green);
+  border: 1px solid var(--install-green-line);
 }
 
 .projects > li ul.feats {
@@ -2463,7 +2501,7 @@ code {
   padding: 0.15rem 0.4rem;
 }
 .projects [role="alert"] {
-  color: #9a3b00;
+  color: var(--low-ink);
   font-size: 0.78rem;
   margin: 0.15rem 0;
 }
@@ -8163,5 +8201,209 @@ li.merged .ready-meta {
   .pill-new {
     animation: none;
     transition: none;
+  }
+}
+
+/* ── Projects page polish, linked repos, and hide/restore (projects-page-redesign-and-hide) ── */
+
+.project-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.project-card-head h3 {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.project-card-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  flex: none;
+}
+
+.project-hide,
+.hidden-projects-restore,
+.linked-repo-unlink {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.project-hide:hover,
+.hidden-projects-restore:hover,
+.linked-repo-unlink:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+.linked-repos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.linked-repos-label {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.linked-repo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.linked-repo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--slate-soft);
+  color: var(--slate);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.linked-repo-unlink {
+  border: 0;
+  background: transparent;
+  color: var(--slate);
+  padding: 2px 6px;
+  font-size: 12px;
+  border-radius: 999px;
+}
+
+.feat-source {
+  font-size: 11px;
+  color: var(--muted);
+  margin-left: 4px;
+}
+
+.hidden-projects {
+  margin-top: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 10px 14px;
+}
+
+.hidden-projects summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.hidden-projects-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hidden-projects-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.hidden-projects-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hidden-projects-name {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.hidden-projects-restore {
+  color: var(--ink);
+  flex: none;
+}
+
+.hide-toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--panel);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  font-weight: 500;
+  z-index: 50;
+}
+
+.hide-toast button {
+  border: 1px solid var(--panel);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--panel);
+  font-weight: 600;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+@media (max-width: 760px) {
+  .projects > li {
+    padding: 16px;
+  }
+
+  .projects .rename,
+  .project-hide,
+  .hidden-projects-restore,
+  .linked-repo-unlink {
+    min-height: 44px;
+    padding: 6px 12px;
+  }
+
+  .hide-toast {
+    bottom: 72px;
+    left: 16px;
+    right: 16px;
+    transform: none;
+    justify-content: space-between;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hide-toast {
+    transition: none;
+    animation: none;
   }
 }

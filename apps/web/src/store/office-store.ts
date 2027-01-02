@@ -115,6 +115,8 @@ export interface OfficeState {
   readonly projectNames: ProjectNames;
   /** Which project each project is shown under, by the office's own names ("Show under"). */
   readonly projectAliases: ProjectAliases;
+  /** Projects hidden from the main Projects grid (reversible; never deletes data). */
+  readonly projectHidden: readonly string[];
   /** The office's last "no" to a Show under choice, shown on that card. */
   readonly showUnderRefused: { readonly project: string; readonly reason: string } | undefined;
   /** The Office code card and requests to join, as the office keeps them. Never the code. */
@@ -233,6 +235,7 @@ export function createOfficeStore({
     projects: undefined,
     projectNames: {},
     projectAliases: {},
+    projectHidden: [],
     showUnderRefused: undefined,
     officeCode: NO_OFFICE_CODE,
     localFun: undefined,
@@ -289,6 +292,7 @@ export function createOfficeStore({
             projects: event.projects,
             projectNames: event.projectNames ?? {},
             projectAliases: event.projectAliases ?? {},
+            projectHidden: event.projectHidden ?? [],
             officeCode: event.officeCode ?? NO_OFFICE_CODE,
             localFun: event.localFun,
             localFunFailed: false,
@@ -367,6 +371,9 @@ export function createOfficeStore({
           return;
         case "project_aliases":
           set({ projectAliases: event.aliases, showUnderRefused: undefined });
+          return;
+        case "project_hidden":
+          set({ projectHidden: event.hidden });
           return;
         case "show_under_refused":
           set({ showUnderRefused: { project: event.project, reason: event.reason } });

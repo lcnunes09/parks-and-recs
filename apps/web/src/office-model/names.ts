@@ -24,7 +24,15 @@ export function cardRoleOf(row: Named): string | undefined {
   return parts.length === 0 ? undefined : parts.join(" · ");
 }
 
-/** For lookups that may miss (an agent that left the roster): the name, else the id. */
+/** Formats a departed extra teammate id ("extra:nova" -> "Nova", "extra:patch-bot" -> "Patch bot"). */
+export function friendlyId(agentId: string): string {
+  if (!agentId.startsWith("extra:")) return agentId;
+  const raw = agentId.slice("extra:".length).replace(/[-_]+/g, " ").trim();
+  if (raw.length === 0) return agentId;
+  return raw.charAt(0).toUpperCase() + raw.slice(1);
+}
+
+/** For lookups that may miss (an agent that left the roster): the name, else a friendly id. */
 export function nameOrId(row: Named | undefined, agentId: string): string {
-  return row === undefined ? agentId : nameOf(row);
+  return row === undefined ? friendlyId(agentId) : nameOf(row);
 }

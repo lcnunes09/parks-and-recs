@@ -9,6 +9,9 @@ const SCHEMA = `
   CREATE TABLE IF NOT EXISTS project_aliases (
     project TEXT PRIMARY KEY,
     shown_under TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS hidden_projects (
+    project TEXT PRIMARY KEY
   )`;
 
 /**
@@ -70,6 +73,21 @@ export class SqliteProjectNameBook {
          ON CONFLICT (project) DO UPDATE SET shown_under = excluded.shown_under`,
       )
       .run(project, shownUnder);
+  }
+
+  loadHidden(): string[] {
+    const rows = this.db.prepare("SELECT project FROM hidden_projects ORDER BY project").all() as readonly {
+      readonly project: string;
+    }[];
+    return rows.map((row) => row.project);
+  }
+
+  saveHidden(project: string, hidden: boolean): void {
+    if (hidden) {
+      this.db.prepare("INSERT OR IGNORE INTO hidden_projects (project) VALUES (?)").run(project);
+      return;
+    }
+    this.db.prepare("DELETE FROM hidden_projects WHERE project = ?").run(project);
   }
 
   close(): void {

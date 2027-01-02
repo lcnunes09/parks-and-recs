@@ -8,11 +8,15 @@ export interface ProjectNameDeps {
     save(project: string, name: string): void;
     loadAliases?(): ProjectAliases;
     saveAlias?(project: string, shownUnder: string): void;
+    loadHidden?(): readonly string[];
+    saveHidden?(project: string, hidden: boolean): void;
   };
   readonly bus: EventBus<OfficeMessage>;
   /** The projects the office knows now, by the name it gives them before you rename anything. */
   readonly projects: () => readonly string[];
 }
+
+export type HideResult = { readonly ok: true } | { readonly ok: false; readonly reason: "unknown-project" };
 
 export type ShowUnderResult =
   { readonly ok: true } | { readonly ok: false; readonly reason: "invalid" | "unknown-project" };
@@ -27,12 +31,34 @@ export type RenameResult =
 export class ProjectNameSettings {
   private names: ProjectNames;
   private shownUnder: ProjectAliases;
+  private hiddenProjects: Set<string>;
   private readonly deps: ProjectNameDeps;
 
   constructor(deps: ProjectNameDeps) {
     this.deps = deps;
     this.names = deps.book.load();
     this.shownUnder = deps.book.loadAliases?.() ?? {};
+    this.hiddenProjects = new Set(deps.book.loadHidden?.() ?? []);
+  }
+
+  /** Projects hidden from the main Projects grid (reversible; deletes no events). */
+  hidden(): readonly string[] {
+    return [...this.hiddenProjects].sort();
+  }
+
+  /** Hides or restores a project on the Projects tab, persists it, and notifies every window. */
+  setHidden(project: string, hidden: boolean): HideResult {
+    const known = this.deps.projects();
+    if (!known.includes(project) && !this.hiddenProjects.has(project)) {
+      return { ok: false, reason: "unknown-project" };
+    }
+    const wasHidden = this.hiddenProjects.has(project);
+    if (wasHidden === hidden) return { ok: true };
+    if (hidden) this.hiddenProjects.add(project);
+    else this.hiddenProjects.delete(project);
+    this.deps.book.saveHidden?.(project, hidden);
+    this.deps.bus.publish({ kind: "project_hidden_changed", hidden: this.hidden() });
+    return { ok: true };
   }
 
   /** Which project each project is shown under (the owner's "Show under" choices). */

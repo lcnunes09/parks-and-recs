@@ -143,6 +143,9 @@ const show = (iconSvg?: string) => {
         onShowProjectUnder={(project, target) => {
           connection.showProjectUnder(project, target);
         }}
+        onSetProjectHidden={(project, hidden) => {
+          connection.setProjectHidden(project, hidden);
+        }}
         onReleasePress={(press) => {
           connection.pressRelease(press);
         }}

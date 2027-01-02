@@ -122,6 +122,8 @@ export type ConnectionEvent =
       readonly projectNames?: ProjectNames;
       /** Which project each project is shown under ("Show under"). Left out by an older office. */
       readonly projectAliases?: ProjectAliases;
+      /** Projects hidden from the main Projects grid (projects-page-redesign-and-hide). */
+      readonly projectHidden?: readonly string[];
       /** The Office code card and the requests to join (join-with-office-code). Never the code itself. */
       readonly officeCode?: OfficeCodeView;
       /** Local fun: the owner's switches and the chip (local-fun-writer). Left out by an older office. */
@@ -180,6 +182,8 @@ export type ConnectionEvent =
   | { readonly type: "project_names"; readonly names: ProjectNames }
   /** You showed a project under another, or undid it (in this or another window). */
   | { readonly type: "project_aliases"; readonly aliases: ProjectAliases }
+  /** You hid or restored a project on the Projects tab (in this or another window). */
+  | { readonly type: "project_hidden"; readonly hidden: readonly string[] }
   /** The office kept things as they were: the project is unknown, or the choice would make a chain or a loop. */
   | {
       readonly type: "show_under_refused";
@@ -434,6 +438,9 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
     const alerts = parseAlerts(message.alerts);
     const projectNames = projectNamesOf(message.projectNames);
     const projectAliases = projectAliasesOf(message.projectAliases);
+    const projectHidden = Array.isArray(message.projectHidden)
+      ? message.projectHidden.filter((item): item is string => typeof item === "string")
+      : undefined;
     const threads = threadBoardOf(message.threads);
     const pullRequests = pullRequestReadingOf(message.pullRequests);
     const officeCode = parseOfficeCodeView(message.officeCode);
@@ -467,6 +474,7 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
       ...(Array.isArray(message.projects) ? { projects: message.projects.filter(isHeardProject) } : {}),
       ...(projectNames !== undefined ? { projectNames } : {}),
       ...(projectAliases !== undefined ? { projectAliases } : {}),
+      ...(projectHidden !== undefined ? { projectHidden } : {}),
       ...(officeCode !== undefined ? { officeCode } : {}),
       ...(localFun !== undefined ? { localFun } : {}),
       ...(freeTime !== undefined ? { freeTime } : {}),
@@ -568,6 +576,11 @@ export function parseMessage(text: string): ConnectionEvent | undefined {
   if (message.type === "project_aliases") {
     const aliases = projectAliasesOf(message.aliases);
     return aliases === undefined ? undefined : { type: "project_aliases", aliases };
+  }
+  if (message.type === "project_hidden") {
+    return Array.isArray(message.hidden) && message.hidden.every((item) => typeof item === "string")
+      ? { type: "project_hidden", hidden: [...message.hidden] }
+      : undefined;
   }
   if (
     message.type === "show_under_refused" &&
@@ -900,6 +913,13 @@ export class OfficeConnection {
   sendHireAction(agentId: string, action: HireAction): boolean {
     if (!this.live || this.socket === undefined) return false;
     this.socket.send(JSON.stringify({ type: "hire_action", agentId, action }));
+    return true;
+  }
+
+  /** Hides or restores a project on the Projects tab (reversible; deletes no events). */
+  setProjectHidden(project: string, hidden: boolean): boolean {
+    if (!this.live || this.socket === undefined) return false;
+    this.socket.send(JSON.stringify({ type: "project_hide", project, hidden }));
     return true;
   }
 
